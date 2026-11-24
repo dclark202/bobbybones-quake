@@ -177,7 +177,7 @@ rep('''        """a death on the lab map: back to the room's own spot, not to a 
 rep('''        s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | ((k_ == COURSE) & ~self.gun[lis]))
+        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
         d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         seen = self.acquired[lis] & ~alone
@@ -186,7 +186,7 @@ rep('''        s = self.state
         lis = self.others[src].reshape(-1)                  # every other member of the shooter's group
         src = np.repeat(src, self.G - 1)
         k_ = np.repeat(self.kind, self.G)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | ((k_ == COURSE) & ~self.gun[lis]))
+        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
         d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         acq_p = self.acquired[lis] if self.G == 2 else self.acq2[lis, (self.slot[src] - self.slot[lis]) % self.G - 1]
@@ -478,12 +478,12 @@ s = s[:a] + '''        # senses: sight (line of sight + field of view) and heari
             vis = np.zeros(n, bool)
             if len(cand):
                 vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
-            vis &= (pkind != MOVE) & (pkind != SOLO) & ((pkind != COURSE) | self.gun)   # movement / solo / course: no other player
+            vis &= (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & ((pkind != COURSE) | self.gun)   # movement / solo / race / course: no other player
             if RESPAWN_QL:                                   # (RESPAWN_QL) a body waiting to respawn is out of play: not seen
                 vis &= self.rsp_wait[opp] <= 0
-            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
             if HEAR_FIX:                                     # (HEAR_FIX) only a footstep or a jump of his on this frame tells
-                heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+                heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
             if RESPAWN_QL:                                   # (RESPAWN_QL) ... nor heard
                 heard &= self.rsp_wait[opp] <= 0
             if HEAR_QL:                                      # (HEAR_QL) only what the game sends him

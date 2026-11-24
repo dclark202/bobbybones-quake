@@ -1887,6 +1887,8 @@ if CONTEST:                                                 # (2.2c) the contest
     PAY_TERMS = PAY_TERMS + ("contest", "contest_sec")
 if RAIL_CHAIN:                                              # (2.2c) the rail chain's terms, with the switch only
     PAY_TERMS = PAY_TERMS + ("rail_pick", "rail_line")
+if float(os.environ.get("RACE") or 0.0) > 0:               # (2.3a, RACE) the race's two terms, with the switch only (see RACE)
+    PAY_TERMS = PAY_TERMS + ("race", "progress")
 PT_IX = {k_: i_ for i_, k_ in enumerate(PAY_TERMS)}
 WS_COLS = ("his shadow WIN_PAY in games, summed", "its size", "his flat frag pay in games, summed", "its size", "his frames in games",
            "his games' frags (+1) and deaths (-1) counted")
@@ -2206,6 +2208,82 @@ RDR_COLS = ("drills begun", "drills ended", "placements", "of them after a death
             "the placements' distance, summed", "his deaths in drills", "rail shots (all bands)", "rail hits", "the target's reversals",
             "his frames with the railgun in hand", "items touched (not taken)", "weapons other than the rail taken away (a placement's spawn loadout included)")
 assert not RDRILL or (0.0 <= RDRILL_P < 1.0 and PAY_SPLIT and GAME_ON), "RDRILL: RDRILL_P a share of the playing time, under 1; it needs PAY_SPLIT=1 and whole games"
+#   RACE=1, RACE_P=<share>   (2.3a, docs/runs/2.3/2.3a/CARD.md: "movement learnt by racing"; owner 2026-11-23: "20% race share") RACE
+#                 STRETCHES: a round kind of its own (RCE), not a game: a share RACE_P of the playing time (live; drawn at a round's end
+#                 before the drill's and the games' draws, as RDRILL's: a match's first round after the simulator is made is a race
+#                 with the chance RACE_P, begun at a drawn point of its stretch), RACE_LEN (60) seconds long. EVERY SEAT OF THE MATCH
+#                 RACES ALONE: each runs its own legs one after another; the two never see, hear, hit or block each other (the
+#                 senses as a MOVE round's; a shot, a rocket's body hit and a blast never touch the other seat), no item is taken.
+#                 A LEG: from the map's fixed list (RACE_LEGS, sim/race_legs.json, tools/run/race_legs.py: about 200 a map, half to an
+#                 item the item picker can choose, a quarter to any floor spot of the walking map, a quarter to a spot at least 64
+#                 units above the start within 400 units across; made from the walking map, nothing from the pros), drawn evenly. He
+#                 is put at its start with a speed drawn evenly 0 .. 320 along a direction drawn evenly, his view any yaw and a pitch
+#                 drawn evenly from level to straight down (89), a stack drawn evenly (health 50 .. 200, armor 0 .. 150), the machine
+#                 gun and the gauntlet; the rocket launcher (10 rockets) and the plasma gun (50 cells) on half the legs and always on
+#                 the high legs; the weapon in hand drawn evenly among his guns. THE DESTINATION IS SHOWN AS A GAME'S TARGET: his
+#                 intention is the leg's (an item leg: that item, exactly its row; a spot leg: a row of its own, after the holding
+#                 places', shown as a holding place is without the "stand there" and holding-place flags), so the way's seconds and
+#                 next step, the jump ahead, the legs' features and the item flags are the very inputs a game's target gives; no
+#                 input says "a race" (the trainer masks his target and its way, never chosen in a race). A leg ends when he reaches
+#                 the destination (his box within 36 units across and PICK_Z in height, as a pickup), dies, or the time limit passes
+#                 (twice the walker's time from the start, at least 6 s, at most 25 s; a leg the walker has no way to: twice the
+#                 straight line / 320). Then the next leg at once.
+#                 THE PAY on a racing seat's frames: ONLY three terms, every other term exactly 0 (needs PAY_SPLIT): "race" (at the
+#                 leg's end RACE_PAY, the size of a frag's pay, for a finish under the GHOST's time, -RACE_PAY otherwise: slower, dead
+#                 or out of time), "progress" (each frame gamma x PHI(after) - PHI(before), PHI = k x (T0 - T), T the remaining
+#                 time to the destination from the walking map's table (the walker's; in the air from the floor under him; a point
+#                 the walker has no way from: 2 x T0 + 5 s when the leg has a walker's way, else the straight line / 320 on the whole
+#                 leg), T0 its value at the leg's start, k = RACE_PAY / max(T0, 1 s): a whole leg's progress sums to RACE_PAY; at
+#                 the start PHI = 0, so any stretch that ends where it began nets gamma^n x PHI - PHI <= 0 there, and going away
+#                 gives back what coming nearer paid), and "dmg_taken" (his own splash, falls and hazards at the game's price).
+#                 r_long, the win pay and the shadow: 0. RACE_GAMMA = the trainer's gamma (0.999).
+#                 GHOSTS (RACE_GHOSTS, a json the side process tools/run/race_ghosts.py writes every 10 updates, read again when it
+#                 changes): per map and leg, the times of each measured save (null: not finished); a leg's ghost is drawn evenly
+#                 among the saves with a value (a save that did not finish: no time to beat but the limit), the walker's time when
+#                 the table has none. RACE_OWN (live 0 .. 1; change 8): the travel-time inputs to an item (the routes' seconds and
+#                 his chosen way's seconds, in games) times (1 - RACE_OWN + RACE_OWN x f), f = min(1, his median time / the
+#                 walker's) of the latest measured save on the item leg whose start is nearest him (within RACE_OWN_R units; else
+#                 1): identical while no time of his beats the walker's.
+#                 RACE_ALL=1: a test only (every round a race from the first frame). RACE_FIX=1: a measurement only (the legs of the
+#                 list and the readout legs in order, each RACE_REPS times, starts drawn from the leg's own seed; no stretch end;
+#                 every run into env.rc_log). Counters: stats["race"] (RC_COLS), stats["rc_kind"], stats["rc_pt"] (his racing
+#                 frames: each term's sum and size), stats["rj_game"], stats["self_game"]. The trainer is told a racing seat by
+#                 info's "rdr" (3). Off (RACE unset): nothing of it runs, not one draw.
+RACE = float(os.environ.get("RACE") or 0.0) > 0
+RACE_P = float(os.environ.get("RACE_P") or 0.0)
+RACE_OWN = float(os.environ.get("RACE_OWN") or 0.0)
+RACE_ALL = float(os.environ.get("RACE_ALL") or 0.0) > 0     # (a TEST only)
+RACE_FIX = float(os.environ.get("RACE_FIX") or 0.0) > 0     # (a MEASUREMENT only: tools/run/race_ghosts.py)
+RACE_REPS = int(float(os.environ.get("RACE_REPS") or 2.0))
+RCE = 7                                                   # (RACE) the round kind (after RDR)
+RACE_LEN, RACE_PAY, RACE_GAMMA = 60.0, 1.0, float(os.environ.get("RACE_GAMMA") or 0.999)
+RACE_LIM = (2.0, 6.0, 25.0)                               # the time limit: x the walker's time, at least, at most (seconds)
+RACE_HP, RACE_AR, RACE_ARMED = (50.0, 200.0), (0.0, 150.0), 0.5
+RACE_AMMO = {"rl": 10.0, "pg": 50.0}
+RACE_PITCH, RACE_SPEED, RACE_REACH = 89.0, 320.0, 36.0
+RACE_OWN_R = 400.0
+RACE_LEGS = os.environ.get("RACE_LEGS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "race_legs.json")
+RACE_GHOSTS = os.environ.get("RACE_GHOSTS") or ""
+RC_COLS = ("stretches begun", "stretches ended", "legs begun", "legs finished", "legs won", "legs lost by time", "legs lost by death",
+           "legs finished slower than the ghost", "legs cut by the stretch's end", "his racing frames", "race pay", "progress pay",
+           "self damage", "rockets fired", "plasma fired", "rocket self damage", "plasma self damage", "items touched (not taken)",
+           "finish time summed", "the walker's time of finished legs summed", "the ghost's time summed (legs begun)", "ghost table reads",
+           "high legs finished", "of them by rocket", "of them by plasma", "of them by neither", "health and armor spent on finished legs")
+RC_KIND = ("item", "floor", "high")
+#   RACE_LOG=1, RACE_LOG_DIR=<folder>   (2.3a, the owner's addition for 2.3b: the routes the item picker will choose among, built from his own race lines;
+#                 LOGGING ONLY: it reads the state, draws nothing, changes nothing, so the training's numbers are those without it, to the bit) every
+#                 race leg's row (map, leg, the update the trainer last wrote into <dir>/update.json, the result won / lost / timed out / died, the
+#                 time, health and armor spent, rockets and plasma fired, take-offs, top and mean speed) and, for one leg in RACE_LOG_SAMPLE (10;
+#                 by the process's count of legs, no draw), THE PATH: the walking map's points of the floor under him, each with the frame of the
+#                 leg it was entered at (a time per stretch); and, in games, for each trip of his to a big item (MH, RA, YA, YA2, RL, RG, LG) the
+#                 walking map's points it passed (a count table a map and item, per update). Appended to <dir>/train_<map>_<pid>.jsonl every 60 s
+#                 (or 500 rows) by the simulator's own process (a worker: the rollout never waits on the trainer for it). The ghost measurement
+#                 (RACE_FIX) keeps every leg's path and his place every 5th frame in env.rc_log (tools/run/race_hook.py, race_ghosts.py).
+RACE_LOG = float(os.environ.get("RACE_LOG") or 0.0) > 0
+RACE_LOG_DIR = os.environ.get("RACE_LOG_DIR") or ""
+RACE_LOG_SAMPLE = int(float(os.environ.get("RACE_LOG_SAMPLE") or 10))
+RCL_ITEMS = ("MH", "RA", "YA", "YA2", "RL", "RG", "LG")
+assert not RACE or (RDRILL and PAY_SPLIT and GAME_ON and 0.0 <= RACE_P < 1.0), "RACE: needs RDRILL=1 (the trainer's channel), PAY_SPLIT=1, whole games; RACE_P under 1"
 #   PRO_START_P=<share>   (v0.3.7, the owner's go of 2026-10-19: "this is what I thought they were. Can we do that instead?")
 #                 pro starts: rounds that begin at a moment of a pros' duel on this map (sim/pro_moments/<map>.npz of
 #                 tools/pro_moments.py: every few seconds of the demos' live games, both players in play, the items' states
@@ -2332,7 +2410,11 @@ MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_fe
                  "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first",    # (the pre-aim counters, STAGGER_START)
                  "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire",   # (2.1: a force and a drill are the seat's, not the moment's)
                  "rdr_m", "rdr_pat", "rdr_k", "rdr_dir", "rdr_tmr", "rdr_jump", "rdr_home", "rdr_u", "rdr_v", "rdr_lane", "rdr_d", "rdr_on",   # (RDRILL: a drill's
-                 "rdr_prev", "rdr_ammo", "rdr_m0", "rdr_first")                                                                                       # state is the match's, never a moment's)
+                 "rdr_prev", "rdr_ammo", "rdr_m0", "rdr_first",                                                                                       # state is the match's, never a moment's)
+                 "rc_m", "rc_m0", "rc_first", "rc_on", "rc_leg", "rc_rep", "rc_t", "rc_lim", "rc_ghost", "rc_phi", "rc_k", "rc_t0", "rc_row",   # (RACE: a race's state is
+                 "rc_int", "rc_new", "rc_st0", "rc_sw", "rc_fired", "rc_dmg", "rc_W", "rc_euc", "rc_log", "rc_fixq", "rc_g0", "rc_tg",       # the seat's, never a moment's)
+                 "rc_legs", "rc_Tw", "rc_rows", "rc_own", "rc_gh", "rc_gh_t", "rc_gh_m", "rc_cut", "rc_ro", "rc_spl", "rc_rlspl", "rce_rng",
+                 "rcl_path", "rcl_pos", "rcl_to", "rcl_vmax", "rcl_vsum", "rcl_gr", "rcl_buf", "rcl_legs", "rcl_t", "rcl_tn", "rcl_trip", "_rcl_last", "_rc_nd")
 MOMENT_HIST = ("opp_hist", "v02_q", "drift_q")                          # the last frames' sightings: lists of tuples of arrays a player a row
 #   HIGH_PAY      who stands higher (B-160: he fights from below; owner, 2026-10-09: "fights from the low ground"): a hit
 #                 from above counts for more, to the one who deals it and to the one who takes it, and a hit from below
@@ -2491,6 +2573,7 @@ LIVE_VARS = ("ITEM_FLAT", "SPEED_PAY", "SPEED_PAY_RUN", "HOP_PAY", "HOP_QUIET", 
              "NEAR_PAY", "NEAR_OUT",                                                                                # (2.2b, NEAR_MISS: the near miss's pay in points of damage, its outer distance)
              "CONTEST_W", "CEDE_W", "RAIL_PICK_PAY", "RAIL_LINE_PAY",                                               # (2.2c: the contest pay's share and the free pickup's charge; the rail chain's two)
              "RDRILL_P",                                                                                            # (2.2e, RDRILL: the rail drill's share of the playing time, read at each round's draw)
+             "RACE_P", "RACE_OWN",                                                                                  # (2.3a, RACE: the races' share of the playing time; his own times into the travel-time inputs)
              ) + WIN_LIVE + AIM2_LIVE                                                                              # (v0.5.1, the cross-fade to the win pay; AIM2)
 LIVE_STR = ("ITEM_FLAT", "BIG_PICK_SEQ", "DRILL_INS_VERBS", "FIN_RATE")                   # (B-265) the live names whose value is a string, not one number
 
@@ -2567,6 +2650,12 @@ def live_values(get):
         raise ValueError("RDRILL_P must be within 0 .. 0.5")
     if v["RDRILL_P"] > 0 and not RDRILL:
         raise ValueError("RDRILL_P above 0: the run did not start with RDRILL=1")
+    v["RACE_P"] = float(get("RACE_P") or 0.0)                # (2.3a, RACE) the races' share of the playing time; unset: 0
+    v["RACE_OWN"] = float(get("RACE_OWN") or 0.0)            # ... his own times into the travel-time inputs (change 8); unset: 0
+    if not 0.0 <= v["RACE_P"] <= 0.6 or not 0.0 <= v["RACE_OWN"] <= 1.0:
+        raise ValueError("RACE_P must be within 0 .. 0.6 and RACE_OWN within 0 .. 1")
+    if (v["RACE_P"] > 0 or v["RACE_OWN"] > 0) and not RACE:
+        raise ValueError("RACE_P or RACE_OWN above 0: the run did not start with RACE=1")
     cf_ = get("CONTACT_FREE")                                # (b1.4a) the chance a contact is free of the lock, live; unset: 0
     v["CONTACT_FREE"] = float(cf_) if (cf_ or "").strip() else 0.0
     if not 0.0 <= v["CONTACT_FREE"] <= 1.0:
@@ -4711,6 +4800,9 @@ class DuelEnv:
                         for j_ in range(self.hold_n):
                             self.intent_gi[HOLD_INTENT + j_] = self.hold_g0 + j_
                         self.hold_tg = [[float(x_) for x_ in p_] for p_ in self.hold_pos]
+        self.rc_tg = []                                     # (RACE) the spot legs' destinations as goals of his legs' network (after the holding places)
+        if RACE:                                             # (RACE) this map's legs; the spot legs' rows after the holding places' (before any field is linked)
+            self._rc_rows(bsp)
         self.bsp_path = bsp                                 # (1.9a: item_race finds the map's walking table by it)
         self.om = None                                      # (1.7, COMBAT) the map's numbers for the order (tools/order_maps.py)
         if (COMBAT or INSTR or DESC_OX or FIGHT) and self.route is not None:     # (2.1, INSTR: the seconds of walking to the instruction's place; 2.2a: DESC_OX; 2.2b: FIGHT)
@@ -5121,8 +5213,8 @@ class DuelEnv:
                 tg = [e["origin"] for e in self.w.entities
                       if e.get("classname", "").startswith(M.GOAL_CLASSES) and "origin" in e
                       and not (T.v14 and e["classname"] == "item_quad")]
-                T.field = (M.NavField(nav, tg + self.hold_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
-                           if T.v14 else M.NavField(nav, tg + self.hold_tg, world=self.w))     # (TARGETS: the holding places after its own goals)
+                T.field = (M.NavField(nav, tg + self.hold_tg + self.rc_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
+                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.rc_tg, world=self.w))     # (TARGETS: the holding places after its own goals; RACE: the spot legs after them)
                 T.goal_pos = T.field.goals
                 T.jump_obs = bool(ck["jumps"]) if "jumps" in ck.files else False   # trained with the five inputs of a jump ahead
                 T.hand = bool(ck["hand"]) if "hand" in ck.files else False         # ... under his finger limits, with the five inputs of the hand
@@ -5330,6 +5422,8 @@ class DuelEnv:
             self._rail_start_init(bsp)
         if RDRILL:                                           # (RDRILL) the rail drill's lines of this map, its state, its books
             self._rdr_init(bsp, seed)
+        if RACE:                                             # (RACE) the races' state, their own random stream, the books
+            self._rc_init(seed)
         if PRO_START_P > 0:                                 # (PRO_START_P) the moments of the pros' duels on this map
             self._pro_start_init(bsp)
         if OPENINGS:                                         # (OPENINGS) the pros' openings by spawn point
@@ -5935,6 +6029,8 @@ class DuelEnv:
             self.t_route = np.where(hd.min(1) < 48.0, hd.argmin(1), -1).astype(np.int32)
             if self.hold_tg:                                 # (TARGETS: a holding place's row -> its goal, after the network's own)
                 self.t_route = np.concatenate([self.t_route, len(self.t_nav[1]) + np.arange(len(self.hold_tg), dtype=np.int32)])
+            if RACE and self.rc_tg:                          # (RACE) a spot leg's row -> its goal, after the holding places'
+                self.t_route = np.concatenate([self.t_route, len(self.t_nav[1]) + len(self.hold_tg) + np.arange(len(self.rc_tg), dtype=np.int32)])
         if self.jrun[ri].any():                              # the players of a jump run: the network's ways with the pros' jumps
             if not getattr(T, "jump_obs", False):
                 ri = ri[~self.jrun[ri]]                      # (a network that was not trained on them has nothing to say there)
@@ -5957,7 +6053,7 @@ class DuelEnv:
         if len(ri) and self.route_o is not None and getattr(T, "jump_obs", False):   # (JUMP_OPEN: its ways with the open jumps)
             import movement_env as M
             if getattr(self, "t_field_o", None) is None:
-                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg, world=self.w, hazard=True, starts=self.spawns,
+                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.rc_tg, world=self.w, hazard=True, starts=self.spawns,
                                             drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
                                             jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
             T.field = self.t_field_o
@@ -6172,6 +6268,8 @@ class DuelEnv:
             pt = np.where(on[:, None], bel_[ri], 0.0).astype(np.float32)
         if legs and LEGS_STAND and getattr(self, "hold_tg", None) and k is not None:      # (hold_tg: stage B part 2's places as his legs' goals)
             st = np.asarray(k)[ri] >= globals().get("HOLD_INTENT", 1 << 30)
+            if RACE:                                         # (RACE) a race's spot: reached as an item is, not held
+                st = st & (self.rc_leg[ri] < 0)
         if on.any() or st.any():
             d_ = pt - self.state[ri, :3]
             off = (np.degrees(np.arctan2(d_[:, 1], d_[:, 0])) - self.yaw[ri] + 180.0) % 360.0 - 180.0
@@ -6186,6 +6284,8 @@ class DuelEnv:
         if not len(ri):
             return
         gi = self._trip_goal((self.run_k if k is None else k)[ri], R.locate(s[ri, :3]), R, who=ri)
+        if RACE:                                             # (RACE) a racing seat's target: his leg's destination's row
+            gi = np.where(self.rc_leg[ri] >= 0, self.rc_row[ri], gi)
         tg = np.where(gi >= 0, self.t_route[np.maximum(gi, 0)], -1)
         if land:
             tg = np.where(self.jrun_over[ri] | self.jrun_past[ri], tg, len(self.t_nav[1]) + self.jrun_k[ri])
@@ -7599,6 +7699,8 @@ class DuelEnv:
     def note_death(self, v, killer):
         """player v died: his killer knows, and those in earshot"""
         s = self.state
+        if RACE and self.rc_m[self._match_of(int(v))]:      # (RACE) each seat races alone: nobody hears of a death there
+            return
         for j in self._mates(v):
             if j == killer or np.linalg.norm(s[j, :3] - s[v, :3]) < HEAR_EVT or HEAR_QL:     # (HEAR_QL: the obituary goes to all)
                 self.e_life[j, self._slot(v)] = 0.0
@@ -7641,6 +7743,10 @@ class DuelEnv:
             t = R.T[gi, node]
             for m_, X_ in alt:
                 t = np.where(m_, X_.T[gi, node], t)
+            if RACE and RACE_OWN > 0:                        # (RACE, change 8) his own times on the item legs to this item (games and races alike)
+                fo_ = self.rc_own_factor(np.full(len(node), gi), pos)
+                if (fo_ != 1.0).any():                       # (a factor of 1 leaves the number as it was, to the bit)
+                    t = np.where((t < 1e8) & (fo_ != 1.0), t * fo_, t).astype(np.asarray(t).dtype)
             v_, c_ = np.minimum((t + off) / 10.0, 2.0) * (t < 1e8), ROUTE_ITEMS.index(lab)
             if self.route_goal.index(lab) == gi:
                 out[:, c_] = v_
@@ -7668,6 +7774,9 @@ class DuelEnv:
             alt = self._alt()
             for m_, X_ in alt:                               # (a jump run, or jumps open in games: the ways with those jumps)
                 gi[m_] = self._trip_goal(k[m_], node[m_], X_, who=np.nonzero(m_)[0])
+            rcr_ = (self.rc_leg[:n] >= 0) if RACE else None  # (RACE) a racing seat's target: his leg's destination, by its own row
+            if RACE:
+                gi = np.where(rcr_, self.rc_row[:n], gi)
             valid = gi >= 0
             g = np.maximum(gi, 0)
             off = np.linalg.norm(R.nodes[node] - pos, axis=1) / 320.0
@@ -7679,9 +7788,16 @@ class DuelEnv:
                 t, nx, via_ = np.where(m_, X_.T[g, node], t), np.where(m_, X_.next[g, node], nx), np.where(m_[:, None], X_.via[g, node], via_)
                 gp_ = np.where(m_[:, None], X_.goals[g], gp_)    # (RJ_RUN_P: a try's goal row is the landing)
             if WAYS:                                         # (his way: the seconds and the next step of the set he chose; N_B3 reads the rest)
-                self._way_obs = (g, node, valid & (t < 1e8) & (self.run_k < 0), t)
+                self._way_obs = (g, node, valid & (t < 1e8) & (self.run_k < 0) & (~rcr_ if RACE else True), t)
                 t, nx, via_ = self._on_way(g, node, t, nx, via_)
             ok = valid & (t < 1e8)
+            if RACE and RACE_OWN > 0:                        # (RACE, change 8) his own times on the item legs: the travel time to an item he goes for in a game
+                it_ = ~rcr_ & (k >= 1) & (k < EN_INTENT) & ok
+                if it_.any():
+                    fo_ = self.rc_own_factor(g[it_], pos[it_])
+                    if (fo_ != 1.0).any():                   # (a factor of 1 leaves the number as it was, to the bit)
+                        t = np.array(t, copy=True)
+                        t[it_] = np.where(fo_ != 1.0, t[it_] * fo_, t[it_]).astype(t.dtype)
             wp = np.where((nx >= 0)[:, None], R.nodes[np.maximum(nx, 0)], gp_)
             wp = np.where(((self.state[:len(node), 6] > 0.5) & ~np.isnan(via_[:, 0]))[:, None], via_, wp)   # a jump pad's plate, a teleporter's entrance
             out[:, 0] = np.minimum((t + off) / 10.0, 2.0) * ok
@@ -8508,6 +8624,14 @@ class DuelEnv:
             if f_.any():
                 choice = np.where(f_, self.ins_tg[:n], choice)
                 live, may = live | f_, may | f_
+        if RACE:                                             # (RACE) a racing seat's target is his leg's destination: read at a leg's start, held
+            rcs_ = who & (self.rc_leg[:n] >= 0)              # (his own reading is not applied; the trainer masks it there)
+            if rcs_.any():
+                choice = np.where(rcs_, self.rc_int[:n], choice)
+                live = np.where(rcs_, self.rc_new[:n] | self.intent_new[:n], live)
+                may = may | rcs_
+                fq_ = fq_ & ~rcs_
+                self.rc_new[:n] = np.where(rcs_, False, self.rc_new[:n])
         live = live & may
         if KEEP_ZONE:
             self.keep_rec2 = (live.copy(), may.copy(), np.asarray(choice).copy())   # (a record for the tests: the reading as applied)
@@ -8573,6 +8697,8 @@ class DuelEnv:
             if way is not None:
                 self.way = np.where(live, np.clip(np.asarray(way, np.int64), 0, N_WAYS - 1), self.way)
             self.way_live = live if way is not None else np.zeros(n, bool)
+            if RACE:                                         # (RACE) in a race: the shortest way
+                self.way = np.where(self.rc_leg[:n] >= 0, 0, self.way)
         return live
 
     def _eye(self, s):
@@ -8594,7 +8720,7 @@ class DuelEnv:
         s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | ((k_ == COURSE) & ~self.gun[lis]))
+        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
         d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         seen = self.acquired[lis] & ~alone
@@ -8657,7 +8783,7 @@ class DuelEnv:
         s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[src]
-        ok = (np.linalg.norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE) & (k_ != SOLO)
+        ok = (np.linalg.norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE) & (k_ != SOLO) & (k_ != RCE)
         if HEAR_QL:                                          # (HEAR_QL) where the game sends it
             ok &= self._hear_ok(lis, src)
         if RESPAWN_QL:                                       # (RESPAWN_QL) a body waiting to respawn makes no sound
@@ -9234,7 +9360,7 @@ class DuelEnv:
             foe = oth[:, 0]
         grp = np.arange(n) // (oth.shape[1] + 1)
         kd = self.kind[grp]
-        about = (kd != MOVE) & (kd != SOLO) & ((kd != COURSE) | self.gun)
+        about = (kd != MOVE) & (kd != SOLO) & (kd != RCE) & ((kd != COURSE) | self.gun)
         ok = about & (self.hp[:n] > 0) & (self.hp[foe] > 0)
         s = self.state
         me, en = S.at(s[:n, :3]), S.at(s[foe, :3])
@@ -10452,6 +10578,8 @@ class DuelEnv:
             ii = np.nonzero(m_)[0]
             node = J.locate(pos[ii])
             gi = self._trip_goal(self.intent[ii], node, J, who=ii)
+            if RACE:                                         # (RACE) a racing seat's target: his leg's destination's row
+                gi = np.where(self.rc_leg[ii] >= 0, self.rc_row[ii], gi)
             g = np.maximum(gi, 0)
             jd_, ji_ = J.jd[g, node], J.ji[g, node]
             if WAYS and J is self.way_field and getattr(J, "wjd", None) is not None and (self.way[ii] > 0).any():
@@ -10669,7 +10797,7 @@ class DuelEnv:
         out[:, 4] = np.minimum(self.es_pin[ar, so], 30.0) / 30.0
         out[:, 5] = (h + a) < ES_WEAK
         grp = ar // (self._others_arr().shape[1] + 1)
-        out[np.isin(self.kind[grp], (MOVE, SOLO))] = 0.0     # (no enemy about)
+        out[np.isin(self.kind[grp], (MOVE, SOLO, RCE))] = 0.0     # (no enemy about)
         return out
 
     @staticmethod
@@ -10980,14 +11108,14 @@ class DuelEnv:
         if self._hd_live():                                  # (HEAD_EVENTS) his pickup by class; another's, seen or heard
             c_ = self._hd_class(it)
             self.hd_ev[i, HEAD_COL["took_" + c_]] += 1.0
-            if int(self.kind[self._match_of(i)]) not in (MOVE, SOLO):
+            if int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
                 a2_ = getattr(self, "acq2", None)
                 for j in self._mates(i):
                     sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
                     if sees or (np.linalg.norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                         self.hd_ev[j, HEAD_COL["en_took_" + c_]] += 1.0
         lab = self.item_def[it][4]
-        if EN_STACK and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO):
+        if EN_STACK and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack
             a2_ = getattr(self, "acq2", None)
             for j in self._mates(i):
@@ -10995,7 +11123,7 @@ class DuelEnv:
                 if sees or (np.linalg.norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                     self._es_take(j, self._slot(i), kd_, float(val_), float(cap_))
         k = 0 if lab == "MH" else 1 if lab == "RA" else 2 if lab in ("YA", "GA") else -1
-        if k < 0 or int(self.kind[self._match_of(i)]) in (MOVE, SOLO):     # (alone on the map: nobody else is about)
+        if k < 0 or int(self.kind[self._match_of(i)]) in (MOVE, SOLO, RCE):     # (alone on the map: nobody else is about)
             return
         s = self.state
         a2_ = getattr(self, "acq2", None)
@@ -11310,7 +11438,10 @@ class DuelEnv:
         if not self.hold_n:
             return np.zeros(len(j), bool)
         d = self.state[ii, :3] - self.hold_pos[np.clip(j, 0, self.hold_n - 1)]
-        return (j >= 0) & (j < self.hold_n) & (np.hypot(d[:, 0], d[:, 1]) < HOLD_R) & (np.abs(d[:, 2]) < HOLD_Z)
+        at_ = (j >= 0) & (j < self.hold_n) & (np.hypot(d[:, 0], d[:, 1]) < HOLD_R) & (np.abs(d[:, 2]) < HOLD_Z)
+        if RACE:                                             # (RACE) a race's spot is no holding place
+            at_ = at_ & (self.rc_leg[np.asarray(ii)] < 0)
+        return at_
 
     def note_holds(self):
         """TARGETS: who stands at the holding place that is his intention: it is reached (he may choose anew at every
@@ -11344,6 +11475,8 @@ class DuelEnv:
         blk[:, :H, 4:6] = self.hold_feat[None, :, :]
         if self.hold_n:
             blk[:, :H, 6] = (self.intent[:n, None] - HOLD_INTENT) == np.arange(H)[None, :]
+            if RACE:                                         # (RACE) a race's spot is no holding place
+                blk[:, :H, 6] *= (self.rc_leg[:n] < 0)[:, None]
         blk[:, :H, 7] = 1.0
         return blk.reshape(n, -1)
 
@@ -11509,6 +11642,8 @@ class DuelEnv:
         """player i's weapon wpn hits player v for dmg, pushing along kdir"""
         if RESPAWN_QL and self.rsp_wait[v] > 0:             # (RESPAWN_QL) a body waiting to respawn: the shot stops on it, nothing more
             return
+        if RACE and int(i) != int(v) and self.rc_m[self._match_of(int(v))]:    # (RACE) each seat races alone: another's shot never touches him
+            return
         if KNOCK_QL and wpn in KNOCK_QL_F:                  # (KNOCK_QL) per bullet, tick or pellet, as the game: int points, no floor
             kb1 = min(200, int(float(W_DMG[wpn]) * KNOCK_QL_F[wpn]))
             n_ = max(1, int(round(float(dmg) / float(W_DMG[wpn]))))
@@ -11606,7 +11741,7 @@ class DuelEnv:
             dn = float(np.linalg.norm(dq))
             dirq = (dq / dn).astype(np.float32) if dn > 1e-9 else np.array([0.0, 0.0, -1.0], np.float32)
             d_on, ep = None, hitpt[q]
-            for v_ in self._mates(int(i)):                         # the first body on the way (the trace's end there,
+            for v_ in (() if (RACE and self.rc_m[self._match_of(int(i))]) else self._mates(int(i))):   # the first body on the way (the trace's end there,
                 if bool(self._seg_box(p0[q:q + 1], hitpt[q:q + 1], s[v_:v_ + 1, :3],          # its box entered 1/8 short)
                                       np.where(self.duck[v_:v_ + 1], TOP_DUCK, TOP))[0]):
                     e_ = self._box_entry(p0[q], hitpt[q], s[v_, :3], TOP_DUCK if self.duck[v_] else TOP)
@@ -11674,7 +11809,7 @@ class DuelEnv:
                 if MISSILE_POINT else float(self.w.trace(mz, pa, mask=self.sight)["fraction"])
             hp_ = (mz + (pa - mz) * fr).astype(np.float32)
             d_on, ep = None, hp_
-            for v_ in self._mates(int(i)):
+            for v_ in (() if (RACE and self.rc_m[self._match_of(int(i))]) else self._mates(int(i))):    # (RACE: no body but his own in a race)
                 if bool(self._seg_box(mz[None], hp_[None], s[v_:v_ + 1, :3], np.where(self.duck[v_:v_ + 1], TOP_DUCK, TOP))[0]):
                     e_ = self._box_entry(mz, hp_, s[v_, :3], TOP_DUCK if self.duck[v_] else TOP)
                     if d_on is None or np.linalg.norm(e_ - mz) < np.linalg.norm(ep - mz):
@@ -12251,6 +12386,8 @@ class DuelEnv:
         for v, dmg, kpts, kdir, is_direct in victims:
             if RESPAWN_QL and self.rsp_wait[v] > 0:         # (RESPAWN_QL) a body waiting to respawn: the blast does nothing to it
                 continue
+            if RACE and v != i and self.rc_m[self._match_of(int(i))]:   # (RACE) a race: the blast touches only him
+                continue
             take = dmg * (SELF_FACTOR if v == i else 1.0)
             kf = W_KNOCK[wpn] if is_direct else (SPLASH_KNOCK_SELF if v == i else SPLASH_KNOCK)
             self.w.knockback(int(v), np.asarray(kdir, np.float32) * (1000.0 * kf * kpts / 200.0), int(min(200, kpts)))
@@ -12259,6 +12396,12 @@ class DuelEnv:
             st["dmg_taken"][v] += took_s
             if SELF_DEBT and v == i:
                 self.self_debt[v] += took_s
+            if RACE and v == i:                             # (RACE) his own splash: the games' counters (all; rockets apart), a race leg's by rocket or plasma
+                self.rc_spl[v] += took_s
+                if wpn == RL:
+                    self.rc_rlspl[v] += took_s
+                if wpn in (RL, PG) and self.rc_m[self._match_of(int(v))] and self.rc_leg[v] >= 0:
+                    self.rc_sw[v, 0 if wpn == RL else 1] += took_s
             if v != i:
                 st["dmg_enemy"][v] += took_s                 # (DMG_ENEMY_ONLY)
                 st["attacker"][v] = i
@@ -12317,6 +12460,8 @@ class DuelEnv:
         for v, dmg, kpts, kdir, is_direct in victims:
             if RESPAWN_QL and self.rsp_wait[v] > 0:         # (RESPAWN_QL) a body waiting to respawn: the blast does nothing to it
                 continue
+            if RACE and v != i and self.rc_m[self._match_of(int(i))]:   # (RACE) a race: the blast touches only him
+                continue
             take = float(max(1, int(dmg * SELF_FACTOR) if v == i else int(dmg)))     # G_Damage: at least 1
             if kpts > 0:
                 self.w.knockback(int(v), np.asarray(kdir, np.float32) * (5.0 * kpts), int(min(200, kpts)))
@@ -12325,6 +12470,12 @@ class DuelEnv:
             st["dmg_taken"][v] += took_s
             if SELF_DEBT and v == i:
                 self.self_debt[v] += took_s
+            if RACE and v == i:                             # (RACE) his own splash: the games' counters (all; rockets apart), a race leg's by rocket or plasma
+                self.rc_spl[v] += took_s
+                if wpn == RL:
+                    self.rc_rlspl[v] += took_s
+                if wpn in (RL, PG) and self.rc_m[self._match_of(int(v))] and self.rc_leg[v] >= 0:
+                    self.rc_sw[v, 0 if wpn == RL else 1] += took_s
             if v != i:
                 st["dmg_enemy"][v] += took_s                 # (DMG_ENEMY_ONLY)
                 st["attacker"][v] = i
@@ -14256,6 +14407,532 @@ class DuelEnv:
         self.script[self._seats(m)] = 0
         self.stats["rdrill"][1] += 1
 
+    # ---------------------------------------------------------------- the races (RACE, 2.3a)
+    def _rc_rows(self, bsp):
+        """(RACE) this map's legs (sim/race_legs.json {"maps": {map: {"legs": [...], "readout": [...]}}}, a leg {"s": start, "d":
+        destination, "kind": 0 item / 1 floor / 2 high, "item": the item's label or ""}): an item leg's row is its item's own route
+        row; the spot legs get rows of their own (RouteField.add_goals, right after the holding places' rows: their goals of his
+        legs' network follow the holding places' in the same order). Per leg: the walker's table row (the walking map's alone), his
+        time from the start, the straight line, the time limit"""
+        mp_ = os.path.splitext(os.path.basename(bsp))[0].lower()
+        self.rc_legs, self.rc_ro, self.rc_Tw, self.rc_g0 = [], [], {}, -1
+        R = self.route
+        if R is None:
+            return
+        with open(RACE_LEGS, encoding="utf-8") as fh_:
+            d_ = json.load(fh_).get("maps", {}).get(mp_, {})
+        ip_ = np.asarray(self.item_pos, np.float64)
+        spots_ = []
+        for src_, dst_ in ((d_.get("legs") or [], self.rc_legs), (d_.get("readout") or [], self.rc_ro)):
+            for L_ in src_:
+                g_ = dict(s=np.asarray(L_["s"], np.float32), d=np.asarray(L_["d"], np.float32), kind=int(L_["kind"]), item=str(L_.get("item") or ""),
+                          name=str(L_.get("name") or ""))
+                if g_["kind"] == 0:                          # (an item leg: the route row whose item lies at the destination)
+                    rows_ = [r_ for r_, k_ in enumerate(self.route_item) if np.linalg.norm(ip_[k_] - g_["d"]) < 1.0]
+                    assert rows_ and self.route_goal[rows_[0]] == g_["item"], "RACE: {} leg to {} at {}: no such item row".format(mp_, g_["item"], g_["d"])
+                    g_["row"] = int(rows_[0])
+                else:
+                    g_["row"] = -1 - len(spots_)
+                    spots_.append(g_["d"])
+                dst_.append(g_)
+        g0_ = R.add_goals(np.array(spots_, np.float32).reshape(-1, 3)) if spots_ else len(R.goals)
+        assert g0_ == len(self.route_item) + self.hold_n, "RACE: the spot legs' rows must follow the holding places' ({} != {})".format(g0_, len(self.route_item) + self.hold_n)
+        self.rc_g0 = g0_
+        self.rc_tg = [[float(x_) for x_ in p_] for p_ in spots_]
+        for g_ in self.rc_legs + self.rc_ro:
+            if g_["row"] < 0:
+                g_["row"] = g0_ + (-1 - g_["row"])
+                self.rc_Tw[g_["row"]] = R.T[g_["row"]].copy()          # (made from the walking map alone: add_goals)
+            elif g_["row"] not in self.rc_Tw:
+                self.rc_Tw[g_["row"]] = np.asarray(R.T_walk[g_["row"]], np.float32).copy()   # (the walker's table, the pros' ways not in it)
+            nd_ = int(R.locate(g_["s"][None])[0])
+            w_ = float(self.rc_Tw[g_["row"]][nd_])
+            g_["W"] = w_ + float(np.linalg.norm(R.nodes[nd_] - g_["s"])) / 320.0 if w_ < 1e8 else None
+            g_["euc"] = float(np.linalg.norm(g_["d"] - g_["s"])) / 320.0
+            base_ = g_["W"] if g_["W"] is not None else g_["euc"]
+            g_["lim"] = float(min(RACE_LIM[2], max(RACE_LIM[1], RACE_LIM[0] * base_)))
+
+    def _rc_init(self, seed):
+        """(RACE) the races' state a match and a seat, their own random stream (the simulator's other draws untouched), the books, the
+        ghost table"""
+        M, n = self.M, self.n
+        if not hasattr(self, "rc_legs"):
+            self.rc_legs, self.rc_ro, self.rc_Tw, self.rc_g0 = [], [], {}, -1
+        self.rce_rng = np.random.default_rng(int(seed) * 7919 + 4421)
+        self.rc_m = np.zeros(M, bool)                        # match m is in a race stretch
+        self.rc_m0 = np.zeros(M, bool)                       # ... on the frame a step plays (set at the step's start)
+        self.rc_first = np.ones(M, bool)                     # ... its first round since the simulator was made is still to be drawn
+        self.rc_cut = np.zeros(M, bool)                      # ... its stretch ended in this step (paid by _rc_end; set at the step's start)
+        self.rc_on = np.zeros(n, bool)                       # seat i races on the coming frame (what the trainer is told)
+        self.rc_leg = np.full(n, -1, np.int64)               # ... its leg (-1: none), the rep (RACE_FIX)
+        self.rc_rep = np.zeros(n, np.int64)
+        self.rc_t = np.zeros(n, np.float64)                  # ... seconds into the leg, the limit, the ghost's time
+        self.rc_lim = np.zeros(n, np.float64)
+        self.rc_ghost = np.zeros(n, np.float64)
+        self.rc_phi = np.zeros(n, np.float64)                # ... the potential as last paid, its scale, T at the leg's start
+        self.rc_k = np.zeros(n, np.float64)
+        self.rc_t0 = np.zeros(n, np.float64)
+        self.rc_row = np.full(n, -1, np.int64)               # ... the destination's route row, the intention it is shown as
+        self.rc_int = np.zeros(n, np.int64)
+        self.rc_new = np.zeros(n, bool)                      # ... a leg began since his intention was last read
+        self.rc_st0 = np.zeros(n, np.float64)                # ... health and armor at the leg's start
+        self.rc_sw = np.zeros((n, 2), np.float64)            # ... his own splash this leg: rockets, plasma
+        self.rc_fired = np.zeros((n, 2), np.float64)         # ... rockets, plasma fired this leg
+        self.rc_dmg = np.zeros(n, np.float64)                # ... self damage this leg
+        self.rc_spl = np.zeros(n, np.float64)                # his own splash this frame (any round): the games' counters
+        self.rc_rlspl = np.zeros(n, np.float64)              # ... of rockets
+        self.rc_log = []                                     # (RACE_FIX) every run, finished or not
+        self._rcl_last = {}
+        self.rc_fixq = 0
+        self.rc_gh, self.rc_gh_t, self.rc_gh_m, self.rc_own = None, -1e9, None, {}
+        self.stats["race"] = np.zeros(len(RC_COLS))
+        self.stats["rc_kind"] = np.zeros((len(RC_KIND), 4))  # by the leg's kind: begun, finished, won, finished by rocket or plasma
+        self.stats["rc_pt"] = np.zeros((2, len(PAY_TERMS)))
+        self.stats["rj_game"] = np.zeros(3)                  # his seats in games: rocket jumps (own rocket splash, then 250 u/s up or more), their self damage, seat-frames
+        self.stats["self_game"] = np.zeros(6)                # ... fall damage, hazard damage, own splash, seat-frames, trip frames over 400, take-offs
+        if RACE_LOG or RACE_FIX:                             # (RACE_LOG, RACE_FIX) the legs' paths and rows (reads only; no draw)
+            self.rcl_path = [[] for _ in range(n)]           # per seat: [(walking-map point, frame of the leg it was entered at), ...]
+            self.rcl_pos = [[] for _ in range(n)]            # ... (RACE_FIX) his place every 5th frame
+            self.rcl_to = np.zeros(n, np.int64)              # ... take-offs this leg
+            self.rcl_vmax = np.zeros(n, np.float64)          # ... top and summed speed (over the ground) this leg
+            self.rcl_vsum = np.zeros(n, np.float64)
+            self.rcl_gr = np.ones(n, bool)                   # ... on the floor on the frame before
+            self.rcl_buf, self.rcl_legs = [], 0
+            import time as time_
+            self.rcl_t = time_.time()
+            self.rcl_tn = np.full(n, -1, np.int64)           # (games) the walking map's point each seat was last counted at on a trip
+            self.rcl_trip = {}                               # (games) item label -> counts by walking-map point
+        self._rc_ghost_read(force=True)
+
+    def _rc_ghost_read(self, force=False):
+        """(RACE) the ghost table (RACE_GHOSTS), read again when the file changed (looked at every 20 s of the process's clock); and
+        change 8's factors from its latest save"""
+        if not RACE_GHOSTS or not self.rc_legs:
+            return
+        import time as time_
+        now_ = time_.time()
+        if not force and now_ - self.rc_gh_t < 20.0:
+            return
+        self.rc_gh_t = now_
+        try:
+            mt_ = os.path.getmtime(RACE_GHOSTS)
+            if mt_ == self.rc_gh_m:
+                return
+            with open(RACE_GHOSTS, encoding="utf-8") as fh_:
+                d_ = json.load(fh_)
+        except (OSError, ValueError):
+            return
+        mp_ = os.path.splitext(os.path.basename(self.bsp_path))[0].lower()
+        g_ = (d_.get("maps") or {}).get(mp_)
+        if not g_ or not g_.get("times") or len(g_["times"][0]) != len(self.rc_legs):
+            return
+        self.rc_gh_m = mt_
+        self.rc_gh = [[[(float(x_) if x_ is not None else None) for x_ in leg_] for leg_ in sv_] for sv_ in g_["times"]]
+        self.stats["race"][21] += 1
+        own_ = {}                                            # (change 8) per item row: the item legs' starts and his saving factor
+        last_ = self.rc_gh[-1]
+        for l_, L_ in enumerate(self.rc_legs):
+            if L_["kind"] != 0 or L_["W"] is None:
+                continue
+            t_ = [x_ if x_ is not None else np.inf for x_ in last_[l_]] if last_[l_] else []
+            md_ = float(np.median(t_)) if t_ else np.inf
+            f_ = min(1.0, md_ / max(L_["W"], 1e-3)) if np.isfinite(md_) else 1.0
+            own_.setdefault(L_["row"], ([], []))
+            own_[L_["row"]][0].append(L_["s"])
+            own_[L_["row"]][1].append(f_)
+        self.rc_own = {r_: (np.asarray(s_, np.float32), np.asarray(f_, np.float64)) for r_, (s_, f_) in own_.items()}
+
+    def rc_own_factor(self, rows, pos):
+        """(RACE, change 8) the factor on the travel time to the items of route rows `rows` [k] from places pos [k, 3]: 1 - RACE_OWN +
+        RACE_OWN x f, f his saving on the item leg to that row whose start is nearest, within RACE_OWN_R units (else 1)"""
+        out = np.ones(len(pos), np.float64)
+        if not RACE or RACE_OWN <= 0 or not getattr(self, "rc_own", None):
+            return out
+        rows = np.asarray(rows)
+        for r_, (S_, F_) in self.rc_own.items():
+            w_ = np.nonzero(rows == r_)[0]
+            if not len(w_):
+                continue
+            d_ = np.linalg.norm(np.asarray(pos, np.float32)[w_, None, :] - S_[None, :, :], axis=2)
+            j_ = d_.argmin(1)
+            f_ = np.where(d_[np.arange(len(w_)), j_] <= RACE_OWN_R, F_[j_], 1.0)
+            out[w_] = 1.0 - RACE_OWN + RACE_OWN * f_
+        return out
+
+    def _rc_ghost(self, l, rng):
+        """(RACE) leg l's ghost: a save drawn evenly among those with a time on it, then one of its runs (a run that did not finish:
+        nothing to beat but the limit); the walker's time when the table has none"""
+        L_ = self.rc_legs[l]
+        if self.rc_gh is not None:
+            sv_ = [s_ for s_ in self.rc_gh if l < len(s_) and s_[l]]
+            if sv_:
+                s_ = sv_[int(rng.integers(len(sv_)))]
+                x_ = s_[l][int(rng.integers(len(s_[l])))]
+                return float(x_) if x_ is not None else np.inf
+        return float(L_["W"]) if L_["W"] is not None else np.inf
+
+    def _rc_draw(self, m):
+        """(RACE) is match m's new round a race stretch? By its share of the playing time against the other rounds' mean length (as
+        the drill's draw); a match's first round: a stretch with the chance RACE_P itself, begun at a drawn point. Its own stream;
+        none drawn at RACE_P 0 or on a map without legs. -> 0 no, 1 a stretch from its start, 2 begun at a drawn point"""
+        first_ = bool(self.rc_first[m])
+        self.rc_first[m] = False
+        if (RACE_ALL or RACE_FIX) and self.rc_legs and self._game_ok():
+            return 1
+        if RACE_P <= 0 or not self.rc_legs or not self._game_ok():
+            return 0
+        if first_:
+            return 2 if self.rce_rng.random() < RACE_P else 0
+        lo_ = self._rdr_other_len()
+        p_ = RACE_P * lo_ / (RACE_P * lo_ + (1.0 - RACE_P) * RACE_LEN)
+        return 1 if self.rce_rng.random() < p_ else 0
+
+    def _rc_start(self, m, stagger=False):
+        """(RACE) match m begins a race stretch: kind RCE, not a game; every seat on a leg of its own"""
+        q = self._seats(m)
+        self.kind[m], self.mode[m] = RCE, -1
+        self.script[q] = 0
+        self.goal[q] = -1
+        for i in q:
+            self.load_sets[int(i)] = None
+        self.frags_r[q] = 0
+        self.snd_t[q] = 99.0
+        self.item_up[m] = True
+        self.item_t[m] = 0.0
+        self.contest_t[m] = -1.0
+        self.rc_m[m] = True
+        if stagger:                                          # (the first round of a match: a drawn point of the stretch, in whole frames)
+            self.round_t[m] = np.float32(int(self.rce_rng.integers(0, int(round(RACE_LEN / DT)))) * DT)
+        self.stats["race"][0] += 1
+        for i in q:
+            self._rc_leg(int(i))
+
+    def _rc_next(self):
+        """(RACE_FIX) the next run of the measurement: (leg, rep); None when every run is given. The legs of the list, then the
+        readout legs (their index after the list's), RACE_REPS times over"""
+        L_, R_ = len(self.rc_legs), len(self.rc_ro)
+        k_ = self.rc_fixq
+        if k_ >= (L_ + R_) * RACE_REPS:
+            return None
+        self.rc_fixq += 1
+        rep_, l_ = divmod(k_, L_ + R_)
+        return l_, rep_
+
+    def _rc_leg(self, i):
+        """(RACE) seat i begins its next leg (RACE_FIX: the measurement's next run, or none left: he stands, out of the races)"""
+        if RACE_FIX:
+            nx_ = self._rc_next()
+            if nx_ is None:
+                self.rc_leg[i] = -1
+                self.rc_row[i] = -1
+                return
+            l, rep = nx_
+            rng = np.random.default_rng([int(l), int(rep), 9173])
+        else:
+            l, rep = int(self.rce_rng.integers(len(self.rc_legs))), 0
+            rng = self.rce_rng
+        L_ = (self.rc_legs + self.rc_ro)[l]
+        sp_, an_ = float(rng.uniform(0.0, RACE_SPEED)), float(rng.uniform(-math.pi, math.pi))
+        yw_, pt_ = float(rng.uniform(-180.0, 180.0)), float(rng.uniform(0.0, RACE_PITCH))
+        p_ = L_["s"]
+        self.w.reset(i, (float(p_[0]), float(p_[1]), float(p_[2]) + 9.0), (sp_ * math.cos(an_), sp_ * math.sin(an_), 0.0), yw_)
+        self._fresh(i, yw_)
+        self.pitch[i] = pt_
+        self.hp[i], self.armor[i] = float(rng.uniform(*RACE_HP)), float(rng.uniform(*RACE_AR))
+        self.cool[i], self.fire_cd[i] = 0.0, 0.0
+        self.fire_q[i] = False
+        self.zoom[i], self.duck[i] = False, False
+        self.ra[i] = False
+        self.vis_run[i], self.acquired[i], self.visible[i] = 0, False, False
+        self.rsp_wait[i] = 0
+        self.has[i] = False
+        self.ammo[i] = 0.0
+        self.has[i, MG] = self.has[i, G] = True
+        self.ammo[i, MG] = LOADOUTS["all"][1][MG]
+        guns_ = [MG]
+        if L_["kind"] == 2 or rng.random() < RACE_ARMED:
+            self.has[i, RL], self.has[i, PG] = True, True
+            self.ammo[i, RL], self.ammo[i, PG] = RACE_AMMO["rl"], RACE_AMMO["pg"]
+            guns_ += [RL, PG]
+        self.weapon[i] = int(guns_[int(rng.integers(len(guns_)))])
+        for h_ in self.opp_hist:                             # (what was on its way to his eyes was of the places before)
+            h_[1][i] = False
+        for q_ in getattr(self, "v02_q", ()):
+            q_[0][i] = False
+            q_[1][i] = False
+        self.rc_leg[i], self.rc_rep[i] = l, rep
+        self.rc_row[i] = L_["row"]
+        self.rc_int[i] = INTENTS.index(L_["item"]) if L_["kind"] == 0 else HOLD_INTENT
+        self.intent[i], self.intent_t[i] = self.rc_int[i], 0.0
+        self.intent_done[i] = False
+        self.intent_new[i] = True
+        self.rc_new[i] = True
+        self.way[i] = 0
+        self.state = self.w.state()
+        self._replaced = True
+        T0_ = float(self._rc_T(np.array([i]))[0])
+        self.rc_t0[i] = T0_
+        self.rc_k[i] = RACE_PAY / max(T0_, 1.0)
+        self.rc_phi[i] = 0.0
+        self.rc_t[i] = 0.0
+        self.rc_lim[i] = L_["lim"]
+        self.rc_ghost[i] = self._rc_ghost(l, rng) if l < len(self.rc_legs) else np.inf
+        self.rc_st0[i] = float(self.hp[i] + self.armor[i])
+        self.rc_sw[i] = 0.0
+        self.rc_fired[i] = 0.0
+        self.rc_dmg[i] = 0.0
+        if RACE_LOG or RACE_FIX:                             # (the log: a new leg's path)
+            self.rcl_path[i], self.rcl_pos[i] = [], []
+            self.rcl_to[i], self.rcl_vmax[i], self.rcl_vsum[i], self.rcl_gr[i] = 0, 0.0, 0.0, True
+        R = self.stats["race"]
+        R[2] += 1
+        R[20] += min(self.rc_ghost[i], L_["lim"])
+        self.stats["rc_kind"][L_["kind"], 0] += 1
+
+    def _rc_T(self, ii):
+        """(RACE) the remaining time [len(ii)] of seats ii to their leg's destination: the walker's table at the walking map's point of
+        the floor under him (in the air: straight down, at most 2048 units), plus the step to that point at 320; a point the walker has
+        no way from: 2 x his time from the leg's start + 5 s; a leg the walker has no way to at all: the straight line / 320"""
+        ii = np.asarray(ii, np.int64)
+        out = np.zeros(len(ii), np.float64)
+        if not len(ii):
+            return out
+        R = self.route
+        s = self.w.state()
+        P = s[ii, :3].astype(np.float32).copy()
+        air_ = s[ii, 6] < 0.5
+        if air_.any():
+            fr_ = self.w.rays(P[air_], np.array([[0, 0, -1.0]], np.float32), 2048.0)[:, 0]
+            dz_ = np.where(fr_ < 1.0, fr_ * 2048.0 + float(MINS[2]), 0.0)       # (to an origin standing on the floor below: 24 above it)
+            P[air_, 2] -= np.maximum(dz_, 0.0).astype(np.float32)
+        nd_ = R.locate(P)
+        self._rc_nd = nd_                                    # (RACE_LOG: the points under these seats, read by the log)
+        off_ = np.linalg.norm(R.nodes[nd_] - P, axis=1) / 320.0
+        allL_ = self.rc_legs + self.rc_ro
+        for k_, i in enumerate(ii):
+            L_ = allL_[int(self.rc_leg[i])]
+            if L_["W"] is None:
+                out[k_] = float(np.linalg.norm(L_["d"] - P[k_])) / 320.0
+                continue
+            t_ = float(self.rc_Tw[L_["row"]][nd_[k_]])
+            out[k_] = t_ + float(off_[k_]) if t_ < 1e8 else 2.0 * L_["W"] + 5.0
+        return out
+
+    def _rc_step(self, st, died, fall, reward, do_fire, do_w):
+        """(RACE) a frame's end in the races, before the senses: each racing seat's progress pay; a leg reached, lost or out of time:
+        the race pay, the counters, the next leg; the seats flagged for the trainer"""
+        n = self.n
+        self.rc_on = np.zeros(n, bool)
+        R = self.stats["race"]
+        m0 = np.nonzero(self.rc_m0 & self.rc_m & ~self.rc_cut)[0]    # (this frame's races, not cut by a round's end in this step: _rc_end paid those)
+        if len(m0):
+            q_ = np.concatenate([self._seats(int(m)) for m in m0])
+            q_ = q_[(self.rc_leg[q_] >= 0) & (self.script[q_] == 0)]
+            if len(q_):
+                s = self.w.state()
+                self.rc_t[q_] += DT
+                R[9] += float(len(q_))
+                df_, dw_ = np.asarray(do_fire, bool)[q_], np.asarray(do_w)[q_]     # (the shots that left on this frame: rockets, plasma)
+                for j_, w_ in ((0, RL), (1, PG)):
+                    sh_ = df_ & (dw_ == w_)
+                    self.rc_fired[q_[sh_], j_] += 1.0
+                    R[13 + j_] += float(sh_.sum())
+                tk_ = np.asarray(st["dmg_taken"], np.float64)[q_] + (0.0 if fall is None else np.asarray(fall, np.float64)[q_])
+                self.rc_dmg[q_] += tk_
+                R[12] += float(tk_.sum())
+                allL_ = self.rc_legs + self.rc_ro
+                D_ = np.stack([allL_[int(l_)]["d"] for l_ in self.rc_leg[q_]]).astype(np.float64)
+                dxy_ = np.hypot(s[q_, 0] - D_[:, 0], s[q_, 1] - D_[:, 1])
+                dz_ = np.abs(s[q_, 2] - D_[:, 2])
+                alive_ = (self.hp[q_] > 0) & ~np.asarray(died, bool)[q_] & (self.rsp_wait[q_] <= 0)
+                got_ = alive_ & (dxy_ < RACE_REACH) & (dz_ < PICK_Z)
+                dead_ = ~alive_
+                late_ = ~got_ & ~dead_ & (self.rc_t[q_] >= self.rc_lim[q_] - 0.5 * DT)
+                T_ = np.where(got_, 0.0, self._rc_T(q_))
+                if RACE_LOG or RACE_FIX:                     # (the log: reads only)
+                    self._rcl_frame(q_, s, self._rc_nd)
+                phi_ = self.rc_k[q_] * (self.rc_t0[q_] - T_)
+                F_ = RACE_GAMMA * phi_ - self.rc_phi[q_]
+                self.rc_phi[q_] = phi_
+                reward[q_] += F_.astype(reward.dtype)
+                self._pt("progress", q_, F_)
+                R[11] += float(F_.sum())
+                for k_ in np.nonzero(got_ | dead_ | late_)[0]:
+                    i = int(q_[k_])
+                    l_ = int(self.rc_leg[i])
+                    L_ = allL_[l_]
+                    won_ = bool(got_[k_]) and self.rc_t[i] < self.rc_ghost[i]
+                    pay_ = RACE_PAY if won_ else -RACE_PAY
+                    if l_ < len(self.rc_legs):               # (a readout leg pays nothing: measurement only)
+                        reward[i] += np.float32(pay_)
+                        self._pt("race", i, pay_)
+                        R[10] += pay_
+                    kd_ = L_["kind"]
+                    sp_ = float(max(0.0, self.rc_st0[i] - float(self.hp[i] + self.armor[i])))
+                    by_ = 1 if self.rc_sw[i, 0] > 0 else 2 if self.rc_sw[i, 1] > 0 else 0
+                    if got_[k_]:
+                        R[3] += 1
+                        R[18] += self.rc_t[i]
+                        R[19] += L_["W"] if L_["W"] is not None else L_["lim"]
+                        R[26] += sp_
+                        self.stats["rc_kind"][kd_, 1] += 1
+                        if by_:
+                            self.stats["rc_kind"][kd_, 3] += 1
+                        if kd_ == 2:
+                            R[22] += 1
+                            R[23 + (0 if by_ == 1 else 1 if by_ == 2 else 2)] += 1
+                        if won_:
+                            R[4] += 1
+                            self.stats["rc_kind"][kd_, 2] += 1
+                        else:
+                            R[7] += 1
+                    elif dead_[k_]:
+                        R[6] += 1
+                    else:
+                        R[5] += 1
+                    R[15] += self.rc_sw[i, 0]
+                    R[16] += self.rc_sw[i, 1]
+                    if RACE_LOG or RACE_FIX:                 # (the log: this leg's row, and its path where kept)
+                        self._rcl_end(i, l_, L_, "won" if won_ else ("lost" if got_[k_] else ("died" if dead_[k_] else "timed out")), sp_)
+                    if RACE_FIX:
+                        self.rc_log.append(dict(leg=l_, rep=int(self.rc_rep[i]), readout=l_ >= len(self.rc_legs), kind=kd_, name=L_["name"],
+                                                t=float(self.rc_t[i]) if got_[k_] else None, how="made" if got_[k_] else "died" if dead_[k_] else "time",
+                                                spent=sp_ if got_[k_] else None, by=("rocket", "plasma", "neither")[by_ - 1] if by_ else "neither",
+                                                self_dmg=float(self.rc_dmg[i]), rl_self=float(self.rc_sw[i, 0]), pg_self=float(self.rc_sw[i, 1]),
+                                                rockets=float(self.rc_fired[i, 0]), plasma=float(self.rc_fired[i, 1]), W=L_["W"], lim=L_["lim"],
+                                                **self._rcl_last))
+                    self._rc_leg(i)
+                    self._rc_ghost_read()
+        if RACE_LOG and not RACE_FIX:                        # (the log: written every 60 s or 500 rows)
+            self._rcl_flush()
+        ms = np.nonzero(self.rc_m)[0]                        # (the races going on after this step: the next frame's)
+        if len(ms):
+            q2_ = np.concatenate([self._seats(int(m)) for m in ms])
+            self.rc_on[q2_] = (self.rc_leg[q2_] >= 0) & (self.script[q2_] == 0)
+
+    def _rcl_frame(self, q_, s, nd_):
+        """(RACE_LOG, RACE_FIX) a racing frame of seats q_: the walking map's point under him (entered: with the leg's frame), take-offs, speed,
+        his place every 5th frame (RACE_FIX). Reads only"""
+        fr_ = np.rint(self.rc_t[q_] / DT).astype(np.int64)
+        gr_ = s[q_, 6] > 0.5
+        sp_ = np.hypot(s[q_, 3], s[q_, 4])
+        self.rcl_to[q_] += (self.rcl_gr[q_] & ~gr_ & (s[q_, 5] > 100.0)).astype(np.int64)
+        self.rcl_gr[q_] = gr_
+        self.rcl_vmax[q_] = np.maximum(self.rcl_vmax[q_], sp_)
+        self.rcl_vsum[q_] += sp_
+        for k_, i in enumerate(q_):
+            p_ = self.rcl_path[i]
+            if not p_ or p_[-1][0] != int(nd_[k_]):
+                p_.append((int(nd_[k_]), int(fr_[k_])))
+            if RACE_FIX and fr_[k_] % 5 == 0:
+                self.rcl_pos[i].append([round(float(x_), 1) for x_ in s[i, :3]])
+
+    def _rcl_update(self):
+        """(RACE_LOG) the trainer's update now (<dir>/update.json, written at each rollout's start); None: not known"""
+        try:
+            with open(os.path.join(RACE_LOG_DIR, "update.json"), encoding="utf-8") as fh_:
+                return int(json.load(fh_)["update"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _rcl_end(self, i, l_, L_, how, spent):
+        """(RACE_LOG, RACE_FIX) leg l_ of seat i ended: its row (and its path for one leg in RACE_LOG_SAMPLE; every leg in the measurement)"""
+        n_fr = max(1, int(round(self.rc_t[i] / DT)))
+        row = dict(leg=int(l_), how=how, t=round(float(self.rc_t[i]), 3), spent=round(float(spent), 1), rockets=int(self.rc_fired[i, 0]),
+                   plasma=int(self.rc_fired[i, 1]), takeoffs=int(self.rcl_to[i]), vmax=round(float(self.rcl_vmax[i]), 1),
+                   vmean=round(float(self.rcl_vsum[i] / n_fr), 1), kind=int(L_["kind"]), W=L_["W"], lim=L_["lim"])
+        self.rcl_legs += 1
+        keep_ = RACE_FIX or (self.rcl_legs % max(1, RACE_LOG_SAMPLE) == 0)
+        if keep_:
+            row["path"] = [list(x_) for x_ in self.rcl_path[i]]
+        if RACE_FIX:
+            row["pos5"] = list(self.rcl_pos[i])
+        self._rcl_last = {k_: v_ for k_, v_ in row.items() if k_ in ("takeoffs", "vmax", "vmean", "path", "pos5")}
+        if RACE_LOG and not RACE_FIX:
+            self.rcl_buf.append(row)
+
+    def _rcl_trips(self, node):
+        """(RACE_LOG) his trips in games to a big item: the walking map's points they pass (counted when a seat enters one). Reads only"""
+        n = self.n
+        g_ = self._others_arr().shape[1] + 1
+        k_ = self.kind[np.arange(n) // g_]
+        gm_ = (self.game[np.arange(n) // g_] > 0) if GAME_ON else np.ones(n, bool)
+        on_ = ((self.script[:n] == 0) & (k_ == NORMAL) & gm_ & (self.hp[:n] > 0) & (self.intent[:n] >= 1) & (self.intent[:n] < EN_INTENT)
+               & self._counted(np.arange(n)) & ((self.rc_leg[:n] < 0) if RACE else True))
+        new_ = on_ & (np.asarray(node)[:n] != self.rcl_tn)
+        for i in np.nonzero(new_)[0]:
+            lab_ = INTENTS[int(self.intent[i])]
+            if lab_ in RCL_ITEMS:
+                t_ = self.rcl_trip.get(lab_)
+                if t_ is None:
+                    t_ = self.rcl_trip[lab_] = np.zeros(len(self.route.nodes), np.int64)
+                t_[int(node[i])] += 1
+        self.rcl_tn = np.where(on_, np.asarray(node)[:n], -1)
+
+    def _rcl_flush(self, force=False):
+        """(RACE_LOG) the rows and the games' trip table appended to <dir>/train_<map>_<pid>.jsonl, every 60 s or 500 rows"""
+        import time as time_
+        if not RACE_LOG_DIR or not (force or len(self.rcl_buf) >= 500 or time_.time() - self.rcl_t > 60.0):
+            return
+        self.rcl_t = time_.time()
+        mp_ = os.path.splitext(os.path.basename(self.bsp_path))[0].lower()
+        up_ = self._rcl_update()
+        try:
+            os.makedirs(RACE_LOG_DIR, exist_ok=True)
+            with open(os.path.join(RACE_LOG_DIR, "train_{}_{}.jsonl".format(mp_, os.getpid())), "a", encoding="utf-8") as fh_:
+                for r_ in self.rcl_buf:
+                    fh_.write(json.dumps(dict(r_, map=mp_, update=up_), separators=(",", ":")) + "\n")
+                for lab_, t_ in self.rcl_trip.items():
+                    nz_ = np.nonzero(t_)[0]
+                    if len(nz_):
+                        fh_.write(json.dumps(dict(trips=lab_, map=mp_, update=up_, nodes=nz_.tolist(), counts=t_[nz_].tolist()), separators=(",", ":")) + "\n")
+        except OSError:
+            return
+        self.rcl_buf = []
+        self.rcl_trip = {}
+
+    def _rc_pay(self, reward):
+        """(RACE) his racing frames: the pay is ONLY the race pay, the progress pay and his own damage at the game's price (the terms
+        race, progress, dmg_taken, as booked), every other term exactly 0; r_long, the win pay and the shadow 0. Before _pt_end"""
+        q_ = np.nonzero(np.repeat(self.rc_m0, self.n // self.M)[:self.n])[0]    # (the matches racing on this frame)
+        if not len(q_):
+            return
+        keep_ = np.zeros(len(PAY_TERMS), bool)
+        keep_[[PT_IX["race"], PT_IX["progress"], PT_IX["dmg_taken"]]] = True
+        self.pt[np.ix_(q_, ~keep_)] = 0.0
+        reward[q_] = self.pt[q_][:, keep_].sum(1).astype(reward.dtype)
+        self.r_long[q_] = 0.0
+        if getattr(self, "win_pay", None) is not None and len(self.win_pay) >= self.n:
+            self.win_pay[q_] = 0.0
+        if WIN_SHADOW and getattr(self, "win_shadow", None) is not None:
+            self.win_shadow[q_] = 0.0
+            self.ws_flat[q_] = 0.0
+        c_ = q_[self.script[q_] == 0]
+        P_ = self.stats["rc_pt"]
+        P_[0] += self.pt[c_].sum(0)
+        P_[1] += np.abs(self.pt[c_]).sum(0)
+
+    def _rc_end(self, m, reward):
+        """(RACE) match m's stretch is over (its round's end, before the next round is set up): each seat's last progress pay where it
+        stands (the potential's sum telescopes to the end), its leg cut (no race pay), the match free for the next draw"""
+        q = self._seats(m)
+        q_ = q[(self.rc_leg[q] >= 0) & (self.script[q] == 0)]
+        R = self.stats["race"]
+        if len(q_) and self.rc_m0[m]:
+            T_ = self._rc_T(q_)
+            phi_ = self.rc_k[q_] * (self.rc_t0[q_] - T_)
+            F_ = RACE_GAMMA * phi_ - self.rc_phi[q_]
+            reward[q_] += F_.astype(reward.dtype)
+            self._pt("progress", q_, F_)
+            R[11] += float(F_.sum())
+        R[8] += float(len(q_))
+        R[1] += 1
+        self.rc_cut[m] = True
+        self.rc_m[m] = False
+        self.rc_leg[q] = -1
+        self.rc_row[q] = -1
+        self.rc_on[q] = False
+
     def _moment_keep(self, kd, mo):
         bank, cap = self.mom_bank[kd], (SPAWN_BANK, MID_BANK)[kd]
         if len(bank) < cap:
@@ -15601,7 +16278,7 @@ class DuelEnv:
         out[:, C["en_left"]] = -si * d[:, 0] + c * d[:, 1]
         out[:, C["en_up"]] = d[:, 2]
         kd = self.kind[grp]
-        about = (kd != MOVE) & (kd != SOLO) & ((kd != COURSE) | self.gun)      # (the rounds in which he can see another player)
+        about = (kd != MOVE) & (kd != SOLO) & (kd != RCE) & ((kd != COURSE) | self.gun)      # (the rounds in which he can see another player)
         out[:, C["en_alive"]] = about & (self.hp[foe] > 0)
         out[:, C["en_in_view"]] = np.asarray(self.visible, bool)
         for k_, id_ in enumerate(self.big_ids):              # the mega, the red armor
@@ -15839,6 +16516,11 @@ class DuelEnv:
             self._cb_begin()
         if RDRILL:                                           # (RDRILL) the matches in a drill on this frame (its pay and counters are theirs,
             self.rdr_m0 = self.rdr_m.copy()                  # whatever this step's round ends begin)
+        if RACE:                                             # (RACE) the matches racing on this frame; none cut yet; this frame's own splash
+            self.rc_m0 = self.rc_m.copy()
+            self.rc_cut[:] = False
+            self.rc_spl = np.zeros(self.n, np.float64)
+            self.rc_rlspl = np.zeros(self.n, np.float64)
         if a.ndim == 2 and a.shape[1] == len(ACTION_DIMS) + 1:
             self.keep_in = a[:, -1].astype(np.int64)
             a = a[:, :-1]
@@ -16094,7 +16776,7 @@ class DuelEnv:
             c_ = self._counted(np.arange(self.n))
             jc_ += (float((ok_ & c_).sum()), float((off_ & c_).sum()), JUMP_COST * float((off_ & c_).sum()))
         self._ps("hop", reward)
-        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE) & ((pkind != COURSE) | self.gun)
+        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE) & (pkind != RCE) & ((pkind != COURSE) | self.gun)
         if BLIND_RULE:                                       # (rockets by where they land, below; plasma and grenades free)
             bill = blind & np.isin(self.weapon, (MG, SG, LG, RG, HMG))
             pf_ = np.nonzero(bill & (self.seen_t <= PREFIRE_T))[0]
@@ -16128,7 +16810,7 @@ class DuelEnv:
         else:
             reward -= BLIND_FIRE_W * BLIND_FIRE_COST * blind
         self._ps("blind_fire", reward)
-        fight = human & (pkind != MOVE) & ((pkind != COURSE) | self.gun)
+        fight = human & (pkind != MOVE) & (pkind != RCE) & ((pkind != COURSE) | self.gun)
         if LEGS:
             lg_, up_ = self.legs_on, human & (self.hp > 0)
             gm_ = up_ & (pkind == NORMAL) & (self.run_k < 0)
@@ -16282,7 +16964,7 @@ class DuelEnv:
                 self.stats["shot_fac"] += float(fac_.sum())
         self._ps("shot_price", reward)
         if BLIND_RULE:
-            br_ = np.nonzero(use & (self.weapon == RL) & (self.script == 0) & (self.seen_t > 1.0) & (pkind != MOVE)
+            br_ = np.nonzero(use & (self.weapon == RL) & (self.script == 0) & (self.seen_t > 1.0) & (pkind != MOVE) & (pkind != RCE)
                              & ((pkind != COURSE) | self.gun))[0]
             if len(br_):
                 self._blind_rockets(br_, s, reward)
@@ -16331,6 +17013,8 @@ class DuelEnv:
             for i in np.nonzero(do_fire)[0]:
                 wpn = int(do_w[i])
                 hm = int(self.script[i] == 0)               # statistics count policy players only
+                if RACE and self.rc_m[self._match_of(int(i))]:      # (RACE) a race's shots are not the games' (their own counters: stats["race"])
+                    hm = 0
                 kind = W_KIND[wpn]
                 name = WEAPONS[wpn]
                 v = i ^ 1
@@ -16544,6 +17228,15 @@ class DuelEnv:
         self._ps("high", reward)
         self._rail(s, st, do_fire, do_w, reward)            # (RAIL_FAR_PAY) the long rail's pay (switch on) and its counters (always)
         self._ps("rail", reward)
+        if RACE:                                             # (RACE) his seats in games: falls, hazards, his own splash; rocket jumps (his own rocket's splash,
+            gm_ = (pkind == NORMAL) & (self.script == 0) & (self.run_k < 0) & self._counted(ar) & (self.hp > -1e9)   # then 250 units a second up or more)
+            G_, J_ = self.stats["self_game"], self.stats["rj_game"]
+            fl_ = np.asarray(fall, np.float64) if fall is not None else np.zeros(n)
+            hz_ = np.maximum(0.0, np.asarray(st["dmg_taken"], np.float64) - np.asarray(st["dmg_enemy"], np.float64) - self.rc_spl)
+            to_ = gm_ & (prev[:, 6] > 0.5) & (s[:, 6] < 0.5) & (s[:, 5] > 100.0) & (self.hp > 0)     # (a take-off: from the floor, rising)
+            G_ += (float(fl_[gm_].sum()), float(hz_[gm_].sum()), float(self.rc_spl[gm_].sum()), float(gm_.sum()), 0.0, float(to_.sum()))
+            rj_ = gm_ & (self.rc_rlspl > 0) & (s[:, 5] >= 250.0)
+            J_ += (float(rj_.sum()), float(self.rc_rlspl[rj_].sum()), float(gm_.sum()))
         if STYLE_P > 0:                                      # playing styles: his weapon, at its distance (see STYLES)
             live = (pkind == NORMAL) & (self.script == 0) & (self.hp > 0) & (self.run_k < 0)
             sw = STYLE_W[self.style]
@@ -16617,6 +17310,9 @@ class DuelEnv:
                     continue                                  # aim / drill / movement rounds: no weapons or ammo (item runs: everything)
                 if RDRILL and self.rdr_m[m]:                  # (RDRILL) a rail drill: no item of any kind
                     self.stats["rdrill"][12] += 1
+                    continue
+                if RACE and self.rc_m[m]:                     # (RACE) a race: no item of any kind
+                    self.stats["race"][17] += 1
                     continue
                 if JUMP_PAST_PICK and self.jrun[i] and not self.jrun_past[i] and it == self.jrun_it[i]:
                     continue                                  # (JUMP_PAST_PICK) a jump run's own target: only once he is past the jump
@@ -16822,6 +17518,8 @@ class DuelEnv:
             # he can be there. Only steady movement counts; a changed intention starts a new count.
             R_ = self.route
             node = R_.locate(s[:, :3])
+            if RACE and RACE_LOG:                            # (RACE_LOG) his trips in games: the points they pass (reads only)
+                self._rcl_trips(node)
             gi_ = self._trip_goal(self.intent, node)
             alt_ = self._alt()
             for m_, X_ in alt_:                              # (a jump run, or jumps open in games: the ways with those jumps)
@@ -16891,6 +17589,8 @@ class DuelEnv:
             gain = np.maximum(0.0, self.intent_best - phi)
             self.intent_best = np.minimum(self.intent_best, phi).astype(np.float32)
             pay = valid & soon & ~self.intent_changed & ~self.intent_done & (self.script == 0) & (self.hp > 0) & ~self.rjrun   # (RJ_RUN_P: nothing for the way)
+            if RACE:                                         # (RACE) a race's way is paid by its own progress pay, never as a game's trip
+                pay = pay & (self.rc_leg < 0)
             if self.hold_n:                                  # (nothing is paid for the way to a holding place, nor for speed on it)
                 pay = pay & (self.intent < HOLD_INTENT)
             if HUNT:                                         # (B-256: nor for the way to the enemy, nor for speed on it)
@@ -16957,6 +17657,8 @@ class DuelEnv:
                 self.stats["pace_frames"] += int((fast & (sp_h > 320.0)).sum())
                 self.stats["trip_frames"] += int(trip.sum())
                 self.stats["trip_speed"] += float(sp_h[trip].sum())
+                if RACE:                                     # (RACE) the share of trip time over 400
+                    self.stats["self_game"][4] += int((trip & (sp_h > 400.0)).sum())
             self._ps("intent_switch", reward)
             run = in_run & (self.script == 0)
             if run.any():                                   # item runs: the way gained against the clock, a bonus on taking it
@@ -17225,6 +17927,8 @@ class DuelEnv:
         klen = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
         if RDRILL:                                           # (RDRILL) a drill lasts RDR_LEN seconds to the frame (no round_fac)
             klen = np.where(self.kind == RDR, (RDR_LEN - 0.5 * DT) / self.round_fac, klen)
+        if RACE:                                             # (RACE) a stretch lasts RACE_LEN seconds to the frame (no round_fac); the measurement's never ends
+            klen = np.where(self.kind == RCE, (1e9 if RACE_FIX else RACE_LEN - 0.5 * DT) / self.round_fac, klen)
         if self.fixed_kind is not None:
             klen = np.full(self.M, self.round_len)
         ends = np.nonzero(self.round_t > klen * self.round_fac)[0]
@@ -17253,6 +17957,8 @@ class DuelEnv:
                 self._game_end(int(m))
             if RDRILL and self.rdr_m[m]:                     # (RDRILL) a drill is over
                 self._rdr_end(int(m))
+            if RACE and self.rc_m[m]:                        # (RACE) a race stretch is over: the last progress paid where they stand
+                self._rc_end(int(m), reward)
             self.round_fac[m] = self.rng.uniform(0.67, 1.33)
             self.drop_w[m] = -1
             self.run_k[self._seats(int(m))] = -1
@@ -17265,6 +17971,12 @@ class DuelEnv:
             if q_ is not None:
                 self.round_t[m] = 0.0
                 done[q_] = True
+                continue
+            rck_ = self._rc_draw(int(m)) if RACE else 0
+            if rck_:                                         # (RACE) a race stretch, in its share of the playing time (before the drill's and the games' draws)
+                self.round_t[m] = 0.0
+                self._rc_start(int(m), stagger=rck_ == 2)
+                done[self._seats(int(m))] = True
                 continue
             rdk_ = self._rdr_draw(int(m)) if RDRILL else 0
             if rdk_:                                         # (RDRILL) a rail drill, in its share of the playing time (before the games' draw)
@@ -17370,6 +18082,8 @@ class DuelEnv:
             self._pro_put = []
         if RDRILL:                                           # (RDRILL) the drills' placements, loadouts, counters; his seats flagged
             self._rdr_step(s, st, do_fire, do_w, died)
+        if RACE:                                             # (RACE) the legs: progress, ends, the race pay, the next legs; his seats flagged
+            self._rc_step(st, died, fall, reward, do_fire, do_w)
         if len(dead) or len(out) or len(ends) or self._replaced:
             self.state = s = self.w.state()
             self._replaced = False
@@ -17387,13 +18101,13 @@ class DuelEnv:
         if len(cand):
             vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
         pkind = np.repeat(self.kind, 2)
-        vis &= (pkind != MOVE) & (pkind != SOLO) & ((pkind != COURSE) | self.gun)   # movement / solo / course: no other player
+        vis &= (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & ((pkind != COURSE) | self.gun)   # movement / solo / race / course: no other player
         if RESPAWN_QL:                                       # (RESPAWN_QL) a body waiting to respawn is out of play: not seen
             vis &= self.rsp_wait[opp] <= 0
         self.visible = vis
-        heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+        heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
         if HEAR_FIX:                                         # (HEAR_FIX) only a footstep or a jump of his on this frame tells
-            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
         if RESPAWN_QL:                                       # (RESPAWN_QL) ... nor heard
             heard &= self.rsp_wait[opp] <= 0
         if HEAR_QL:                                          # (HEAR_QL) only what the game sends him
@@ -17443,6 +18157,8 @@ class DuelEnv:
             self._space_pay(reward)
         if RDRILL:                                           # (RDRILL) his drill frames: the hands' damage pay of a landed rail and the far rail only
             self._rdr_pay(reward)
+        if RACE:                                             # (RACE) his racing frames: the race pay, the progress pay and his own damage only
+            self._rc_pay(reward)
         self._pt_end(info)
         info["r_long"] = self.r_long.copy()                  # the game's part of this frame's pay, per player
         if LEGS_LAB:                                         # (stage C, part 1) what his legs chose on the frames they carried him, or

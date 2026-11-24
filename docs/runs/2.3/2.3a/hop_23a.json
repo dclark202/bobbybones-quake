@@ -1,0 +1,26 @@
+{
+ "0": {
+  "seat_min": 123.8,
+  "trip_speed": 316.6,
+  "over_320": 0.45,
+  "over_400": 0.145,
+  "takeoffs_per_min": 17.4,
+  "frags_per_seat_min": 0.921,
+  "big_items_per_seat_min": 3.271,
+  "own_deaths_per_seat_min": 0.065,
+  "rl_hit": 0.4049,
+  "lg_hit": 0.4029
+ },
+ "1": {
+  "seat_min": 123.8,
+  "trip_speed": 317.8,
+  "over_320": 0.442,
+  "over_400": 0.159,
+  "takeoffs_per_min": 16.9,
+  "frags_per_seat_min": 0.961,
+  "big_items_per_seat_min": 3.344,
+  "own_deaths_per_seat_min": 0.04,
+  "rl_hit": 0.3789,
+  "lg_hit": 0.4282
+ }
+}

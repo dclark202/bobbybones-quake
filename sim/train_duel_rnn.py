@@ -210,7 +210,10 @@ def worker(remote, bsp, matches, seed, nav, loadout, item_reward, drill_p, drill
             delta["way_trips"] = list(getattr(env, "way_trips", ()))      # (WAYS) this step's trips between two places: [from, to, 16 points]
             if getattr(E_, "RDRILL", False):                 # (2.2e, RDRILL) per seat (a list: not summed), on the frame the inputs just sent describe (the
                 rq_ = np.repeat(env.rdr_m, env.n // env.M)[:env.n]    # next frame played): 1 his seat in a rail drill, 2 the drill's target's seat, 0 neither
-                delta["rdr"] = [np.where(np.asarray(env.rdr_on[:env.n], bool), 1, np.where(rq_, 2, 0)).astype(np.int8)]
+                rv_ = np.where(np.asarray(env.rdr_on[:env.n], bool), 1, np.where(rq_, 2, 0))
+                if getattr(E_, "RACE", False):               # (2.3a, RACE) 3: a seat racing on the coming frame (any seat of a race match)
+                    rv_ = np.where(np.asarray(env.rc_on[:env.n], bool), 3, rv_)
+                delta["rdr"] = [rv_.astype(np.int8)]
             # frags scored by even (learner) players and by odd players, for learner-vs-snapshot win tracking
             ev = info["events"]
             delta["kills_even"] = sum(1 for e in ev if e["killer"] >= 0 and e["killer"] != e["victim"] and e["killer"] % G % 2 == 0)
@@ -420,6 +423,8 @@ LIVE_RANGE["RAIL_PICK_PAY"] = (0.0, 1.0)
 LIVE_RANGE["RAIL_LINE_PAY"] = (0.0, 1.0)
 LIVE_RANGE["RAIL_FAR_PAY"] = (0.0, 1.0)
 LIVE_RANGE["RDRILL_P"] = (0.0, 0.5)                                  # (2.2e, the simulator's RDRILL) the rail drill's share of the playing time
+LIVE_RANGE["RACE_P"] = (0.0, 0.6)                                    # (2.3a, the simulator's RACE) the races' share of the playing time
+LIVE_RANGE["RACE_OWN"] = (0.0, 1.0)                                  # ... his own times into the travel-time inputs (change 8)
 LIVE_RANGE["KEEPQ_G"] = (0.0, 1.0)                         # his quiet seconds the keep choice's quiet layer decides (with KEEP_ZONE=1; the
 LIVE_RANGE["KEEP_TEACH"] = (0.0, 100.0)                      # rest: the lock rule); the weight of the keep choice's lesson toward the stay
 LIVE_RANGE["STAY_W"] = (0.0, 100.0)                          # value's sign (both layers, all run); a factor on the stay value's own lesson
@@ -2089,6 +2094,9 @@ def main():
     FRZ_ = [bool(a.freeze_choice)]                           # (2.1a, --freeze-choice: read by head_masks)
 
     def head_masks(dc, lv, ll, lo, act=None, so=None, ent=False, lt=None, wl=None, wd=None, rd=None):
+        rc = None
+        if isinstance(rd, tuple):                            # (2.3a, RACE) (the drill's frames, the races' frames)
+            rd, rc = rd
         """per output: the frames its choice counted on (None: every frame). dc: the left hand's outputs were read, lv: the
         intention was read, ll: the switch to his legs was read, lo: his legs moved him (their outputs were not his).
         (LEGS_KEYS_ADD) act: his choices [..., outputs]: on his legs his own output of a column counts where he chose "mine"
@@ -2123,6 +2131,8 @@ def main():
                 m = lo * 0.0
             if rd is not None and j in (I_HEAD, W_HEAD, HAND_HEAD) and j >= 0:   # (2.2e, RDRILL) a drill's frames: his target, its way and the
                 m = (1.0 - rd) if m is None else m * (1.0 - rd)  # weapon key count nothing there (the rail is all he has; no item lies there)
+            if rc is not None and j in (I_HEAD, W_HEAD) and j >= 0:      # (2.3a, RACE) a race's frames: his target and its way count nothing
+                m = (1.0 - rc) if m is None else m * (1.0 - rc)  # there (the leg's destination is his target); the weapon key, fire, view, jump learn
             out.append(m)
         return out
 
@@ -2717,6 +2727,13 @@ def main():
     # plan into the hands' GRU is a number there (no gradient into the head); every other lesson (the item picker's, the fight network's and
     # the lever's, the brain's forecasts, the hands' own forecasts --aux, the teachers) leaves the drill's frames out. Off: nothing of it runs.
     RDR_ON = bool(getattr(E_, "RDRILL", False))
+    # (2.3a, the simulator's RACE: docs/runs/2.3/2.3a/CARD.md) WHO LEARNS FROM A RACE'S FRAMES: only the hands, as the drill's (the same channel,
+    # code 3 a racing seat). On a race's frames: the hands' PPO terms (every output but the target and its way: head_masks' rc; the weapon key,
+    # fire, the view and the jump learn there), their value and entropy; the item picker's plan into the hands' GRU a number there; every other
+    # lesson (the item picker's, the fight network's and the lever's, the brain's forecasts, the hands' own forecasts --aux, the teachers)
+    # leaves the race's frames out (b_rdx: any seat of a match in a drill or a race). The hands are told nothing of a race (no vector). Off:
+    # nothing of it runs.
+    RCE_ON = RDR_ON and bool(getattr(E_, "RACE", False))
 
     def head_logits(lg, ta, wa):
         """(--head) his logits with the head's target and way added to the intention's and the way's"""
@@ -6544,11 +6561,20 @@ def main():
         ACT, in the rollout's thread); C the carry from rollout to rollout (the simulators' last frame, the memories),
         updated at the end -> the rollout's buffers and counts (None: stopped by `stop`)"""
         obs, teach, hand, aux, legs_x, scr, h, h_opp = (C[k_] for k_ in ("obs", "teach", "hand", "aux", "legs_x", "scr", "h", "h_opp"))
+        if getattr(E_, "RACE_LOG", False) and getattr(E_, "RACE_LOG_DIR", ""):   # (2.3a, RACE_LOG) the update the simulators' race rows are tagged with
+            try:
+                os.makedirs(E_.RACE_LOG_DIR, exist_ok=True)
+                with open(os.path.join(E_.RACE_LOG_DIR, "update.json.tmp"), "w") as fh_rl:
+                    json.dump({"update": int(UPD_DONE0 + upd)}, fh_rl)
+                os.replace(os.path.join(E_.RACE_LOG_DIR, "update.json.tmp"), os.path.join(E_.RACE_LOG_DIR, "update.json"))
+            except OSError:
+                pass
         rdr_np = C.get("rdr") if C.get("rdr") is not None else np.zeros(N, np.int8)   # (2.2e, RDRILL) each seat's frame about to be played: 1 his in
         if C.get("rdr") is None and RDR_ON and os.environ.get("RDRILL_ALL") == "1":   # a drill, 2 the drill's target, 0 neither (RDRILL_ALL, a test only:
             rdr_np = np.where(np.arange(N) % 2 == 0, 1, 2).astype(np.int8)         # every match in a drill from the simulators' first frame)
         b_rdr = torch.zeros(T, N, dtype=torch.bool, device=dev) if RDR_ON else None   # ... his drill frames (the hands are told; the hands' lessons)
         b_rdx = torch.zeros(T, N, dtype=torch.bool, device=dev) if RDR_ON else None   # ... any seat of a match in a drill (every other lesson leaves it out)
+        b_rce = torch.zeros(T, N, dtype=torch.bool, device=dev) if RCE_ON else None   # (2.3a, RACE) ... his racing frames (the hands' lessons; masks)
         b_hand = torch.zeros_like(B_HAND) if (OVL and B_HAND is not None) else B_HAND   # (--overlap: one a rollout)
         rjl = C.get("rjl")
         b_rj = torch.zeros(T, N, dtype=torch.int8, device=dev) if RJ_LAB else None     # (--rj-teach) the label of each frame's action
@@ -6988,6 +7014,8 @@ def main():
                 rdt_ = torch.from_numpy(rdh_).to(dev)
                 b_rdr[t] = rdt_
                 b_rdx[t] = torch.from_numpy(np.asarray(rdr_np) > 0).to(dev)
+                if RCE_ON:
+                    b_rce[t] = torch.from_numpy(np.asarray(rdr_np) == 3).to(dev)
                 rd_t = rdt_.float() if bool(rdh_.any()) else None
             if ATT_MEM:
                 b_hq[t] = h.half().cpu()
@@ -8030,7 +8058,7 @@ def main():
                 dec, live, ll, lo, act, b_so[t], lt=live * (1.0 - b_oon[t]) if CMB else (live * (1.0 - b_jl[t].float()) if FGT else None),
                 wl=b_wl[t] if b_wl is not None else None,
                 wd=b_wd[t] if b_wd is not None else None,
-                rd=b_rdr[t].float() if RDR_ON else None)))           # (2.2e: the same masks as every learning pass, or the ratio lies)
+                rd=((b_rdr[t].float(), b_rce[t].float()) if RCE_ON else b_rdr[t].float()) if RDR_ON else None)))   # (2.2e: the same masks as every learning pass, or the ratio lies)
             if KEEP:                                                     # (1.4c) the keep choice joins what he did, where it decided
                 b_logp[t] = b_logp[t] + b_lpk[t] * b_kl[t]
                 if KQ:                                                   # (2.1) the quiet layer too, where it decided
@@ -8359,7 +8387,7 @@ def main():
             C["ix"] = IX_                                                # (2.1) the candidates for the next rollout's first reading
             IB_["secs"] = BK * 0.025 * float(IB_["read"].sum()) * float(mine_i.sum())
         return dict(b_hr=b_hr, b_obs=b_obs, b_hq=b_hq, b_rl=b_rl, b_val2=b_val2, b_act=b_act, b_logp=b_logp, b_val=b_val, b_rew=b_rew,
-                    b_done=b_done, b_w=b_w, b_live=b_live, b_dec=b_dec, b_ll=b_ll, b_so=b_so, b_lo=b_lo, b_lx=b_lx, b_lr=b_lr, b_rdr=b_rdr,
+                    b_done=b_done, b_w=b_w, b_live=b_live, b_dec=b_dec, b_ll=b_ll, b_so=b_so, b_lo=b_lo, b_lx=b_lx, b_lr=b_lr, b_rdr=b_rdr, b_rce=b_rce,
                     b_llp=b_llp, b_lab=b_lab, b_iteach=b_iteach, b_teach=b_teach, b_aux=b_aux, b_ht=b_ht, b_bel=b_bel, b_ev=b_ev,
                     b_wg=b_wg, b_wb=b_wb, b_hand=b_hand, b_rj=b_rj, b_rjc=b_rjc, ctl_b=ctl_b, fod_b=fod_b, spr_b=spr_b, h0=h0, raw=raw, agg=agg, agg_map=agg_map, lk=lk, trips=trips,
                     b_wd=b_wd,
@@ -8470,6 +8498,11 @@ def main():
         B_RDR = R.get("b_rdr") if RDR_ON else None                      # (2.2e, RDRILL) the drill's frames [T, N] (his seats)
         B_RDRF = B_RDR.float() if B_RDR is not None else None
         RDR_FR = ([float((B_RDRF * (b_w > 0).float()).sum()), float((b_w > 0).float().sum())] if B_RDRF is not None else None)   # (his learner frames: in drills, all)
+        B_RCE = R.get("b_rce") if RCE_ON else None                      # (2.3a, RACE) his racing frames [T, N]
+        B_RCEF = B_RCE.float() if B_RCE is not None else None
+        RCE_FR = ([float((B_RCEF * (b_w > 0).float()).sum()), float((b_w > 0).float().sum())] if B_RCEF is not None else None)   # (his learner frames: in races, all)
+        B_HO = (B_RDR | B_RCE) if B_RCE is not None else B_RDR          # (2.2e, 2.3a) the frames only the hands learn from: a drill's, a race's
+        B_HOF = B_HO.float() if B_HO is not None else None
         RDR_ACC = [0.0, 0.0] if RDR_ON else None                         # (2.2e) the drill vector's gradient: its size summed, the steps
         RDR_NF = None                                                    # (2.2e) non-finite numbers in the learning's inputs
         RDR_SKIP = [0]                                                   # (2.2e) pieces without a learner frame, skipped
@@ -8477,6 +8510,8 @@ def main():
         if os.environ.get("RDR_PROBE"):                                  # of the network gets in each update's learning steps (its lessons), by
             if os.environ["RDR_PROBE"] == "drill" and B_RDRF is not None and bool(B_RDR.any()):   # its name's first part ("drill": the learner frames are the drill's only:
                 b_w = b_w * B_RDRF                                       # every other frame's weight 0, so what is measured came from drill frames)
+            if os.environ["RDR_PROBE"] == "race" and B_RCEF is not None and bool(B_RCE.any()):    # (2.3a: "race", the race's frames only)
+                b_w = b_w * B_RCEF
             RDR_PH = [{}, []]
             for n_p, p_p in list(pol.named_parameters()) + [("FN." + k_, v_) for k_, v_ in (FN.named_parameters() if FGT else ())] + \
                     [("WV." + k_, v_) for k_, v_ in (WV.named_parameters() if WV is not None else ())]:
@@ -8485,6 +8520,8 @@ def main():
 
         def rd_of(chunk_):
             """(2.2e) the drill's frames of these players [T, n] 0/1 for head_masks (None: off)"""
+            if B_RCEF is not None:                                       # (2.3a, RACE) with the races' frames: head_masks' rc
+                return (B_RDRF[:, chunk_], B_RCEF[:, chunk_])
             return B_RDRF[:, chunk_] if B_RDRF is not None else None
         B_WD = R.get("b_wd")                                             # (1.7c) the table's weapon key action, -1 where his own stood
         if a.adv_pay_ref > 0:                                            # (v0.6.1c, --adv-pay-ref) the advantages' factor: ref / the pay's size
@@ -9021,8 +9058,8 @@ def main():
                 if HO_[2]:
                     with torch.no_grad():
                         ho2_["gin_share"] = ho2_["gin"].norm(dim=-1).mean() / (eg_.norm(dim=-1).mean() + 1e-8)
-                if B_RDRF is not None and bool(B_RDR[:, chunk].any()):   # (2.2e, RDRILL) on a drill's frames the item picker's plan is a number:
-                    rdm_ = B_RDR[:, chunk][..., None]                    # the hands' gradient there never reaches the head
+                if B_HOF is not None and bool(B_HO[:, chunk].any()):     # (2.2e, RDRILL; 2.3a, RACE) on a drill's or a race's frames the item picker's plan is a number:
+                    rdm_ = B_HO[:, chunk][..., None]                     # the hands' gradient there never reaches the head
                     eg_ = eg_ + torch.where(rdm_, ho2_["gin"].detach(), ho2_["gin"])
                 else:
                     eg_ = eg_ + ho2_["gin"]
@@ -9170,7 +9207,7 @@ def main():
             AUX_TH, AUX_TWG = (AUX_TAILD["h"], AUX_TAILD["w"]) if AUX_TWN else (None, None)
             AUX_LIFE, AX2_ST, AUX_TAILD = AX2_["life"], AX2_["stats"], AX2_["tail"]
             if AUX_TAILD is not None:
-                AUX_TAILD.update(h=b_ht, w=(b_w[T - AUX_TW:] * (1.0 - B_RDRF[T - AUX_TW:]) if B_RDRF is not None else b_w[T - AUX_TW:]).cpu())   # (2.2e: never a drill's frame)
+                AUX_TAILD.update(h=b_ht, w=(b_w[T - AUX_TW:] * (1.0 - B_HOF[T - AUX_TW:]) if B_HOF is not None else b_w[T - AUX_TW:]).cpu())   # (2.2e: never a drill's frame; 2.3a: nor a race's)
             AX2_ = None
         if AUX_W > 0 and AUX_MEAS:                                       # (--aux-measure) bands: nothing believed, believed 0-2 s ago, 2-7.5 s, 7.5-20 s;
             mb_s = torch.zeros(4, 4, dtype=torch.float64, device=ADEV)                # frames, his memory's error, the belief's (nothing believed: the zero
@@ -9594,8 +9631,8 @@ def main():
                                              (ds[W_HEAD].probs * wyf_[..., None]).sum((0, 1)),
                                              torch.stack([((A[..., W_HEAD] == j_).float() * wyf_).sum() for j_ in range(3)])]).double()
                 loss = pg + 0.5 * vl - ent_coef * en
-                if B_RDRF is not None and bool(B_RDR[:, chunk].any()):   # (2.2e, RDRILL) the hands' PPO terms above are the only ones a drill's
-                    wgt = wgt * (1.0 - B_RDRF[:, chunk])                 # frames reach: every lesson below (the item picker's, the brain's, the
+                if B_HOF is not None and bool(B_HO[:, chunk].any()):     # (2.2e, RDRILL; 2.3a, RACE) the hands' PPO terms above are the only ones a drill's
+                    wgt = wgt * (1.0 - B_HOF[:, chunk])                  # (or a race's) frames reach: every lesson below (the item picker's, the brain's, the
                     wsum = wgt.sum().clamp(min=1.0)                      # hands' own forecasts, the teachers) counts the learner's other frames
                 if I_HEAD >= 0 and (IF_LIVE[0] > 0 or epoch == 0):      # (--item-floor) his item intentions' mean p by map, read frames
                     pi_ = ds[I_HEAD].probs                               # [T, n, intentions]
@@ -11845,6 +11882,39 @@ def main():
                 pay_other_terms_nonzero=[t_ for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_t and RP_t[1, k_] != 0.0],
                 vector_norm=round(float(pol.rdr_emb.norm()), 6), vector_grad=(round(RDR_ACC[0] / max(1.0, RDR_ACC[1]), 6) if RDR_ACC else None),
                 vector_steps=(int(RDR_ACC[1]) if RDR_ACC else None), nonfinite_inputs=RDR_NF or {}, pieces_skipped=int(RDR_SKIP[0]))
+        if RCE_ON and "race" in agg:                                     # (2.3a, RACE) the races: their share of his learning frames, the legs, the pay terms
+            RC_ = np.atleast_1d(agg["race"]).astype(np.float64)          # on his racing frames (every term but race, progress and dmg_taken must be exactly 0)
+            RK_ = np.asarray(agg.get("rc_kind", np.zeros((3, 4))), np.float64).reshape(3, 4)
+            RP_c = np.asarray(agg.get("rc_pt", np.zeros((2, len(E_.PAY_TERMS)))), np.float64).reshape(2, -1)
+            RJ_ = np.atleast_1d(agg.get("rj_game", np.zeros(3))).astype(np.float64)
+            SG_ = np.atleast_1d(agg.get("self_game", np.zeros(6))).astype(np.float64)
+            keep_c = ("race", "progress", "dmg_taken")
+            gm_min_ = max(1e-9, float(SG_[3]) * DT_MIN)
+            rec["race"] = dict(
+                share_live=float(getattr(E_, "RACE_P", 0.0)), own_live=float(getattr(E_, "RACE_OWN", 0.0)),
+                learner_frames_in_races=(round(RCE_FR[0] / max(1.0, RCE_FR[1]), 4) if RCE_FR is not None else None),
+                racing_minutes=round(float(RC_[9]) * DT_MIN, 2), stretches_begun=int(RC_[0]), stretches_ended=int(RC_[1]),
+                legs_begun=int(RC_[2]), legs_finished=int(RC_[3]), legs_won=int(RC_[4]), lost_by_time=int(RC_[5]), lost_by_death=int(RC_[6]),
+                finished_slower=int(RC_[7]), cut=int(RC_[8]),
+                by_kind={k_: dict(begun=int(RK_[j_, 0]), finished=int(RK_[j_, 1]), won=int(RK_[j_, 2]), finished_by_rocket_or_plasma=int(RK_[j_, 3]))
+                         for j_, k_ in enumerate(E_.RC_KIND)},
+                high_finished=dict(total=int(RC_[22]), rocket=int(RC_[23]), plasma=int(RC_[24]), neither=int(RC_[25])),
+                finish_over_walker=round(float(RC_[18] / max(1e-9, RC_[19])), 3) if RC_[3] > 0 else None,
+                mean_finish_s=round(float(RC_[18] / max(1.0, RC_[3])), 2), mean_ghost_s=round(float(RC_[20] / max(1.0, RC_[2])), 2),
+                spent_per_finished_leg=round(float(RC_[26] / max(1.0, RC_[3])), 1),
+                rockets=int(RC_[13]), plasma=int(RC_[14]), rocket_self_dmg=round(float(RC_[15]), 1), plasma_self_dmg=round(float(RC_[16]), 1),
+                self_dmg=round(float(RC_[12]), 1), race_pay=round(float(RC_[10]), 3), progress_pay=round(float(RC_[11]), 3),
+                items_touched=int(RC_[17]), ghost_reads=int(RC_[21]),
+                pay_terms={t_: dict(sum=float(RP_c[0, k_]), size=float(RP_c[1, k_])) for k_, t_ in enumerate(E_.PAY_TERMS) if t_ in keep_c},
+                pay_other_size=float(sum(RP_c[1, k_] for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_c)),
+                pay_other_terms_nonzero=[t_ for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_c and RP_c[1, k_] != 0.0],
+                games=dict(seat_minutes=round(gm_min_, 2), rocket_jumps_per_game=round(float(RJ_[0] / max(1e-9, RJ_[2] * DT_MIN)) * 10.0, 3),
+                           rocket_jump_self_dmg=round(float(RJ_[1] / max(1.0, RJ_[0])), 1),
+                           fall_dmg_per_min=round(float(SG_[0] / gm_min_), 3), hazard_dmg_per_min=round(float(SG_[1] / gm_min_), 3),
+                           own_splash_per_min=round(float(SG_[2] / gm_min_), 3),
+                           self_dmg_per_min=round(float((SG_[0] + SG_[1] + SG_[2]) / gm_min_), 3),
+                           trip_over_400=round(float(SG_[4] / max(1.0, float(agg.get("trip_frames", 0)))), 4),
+                           takeoffs_per_min=round(float(SG_[5] / gm_min_), 2)))
         if RDR_PH is not None:                                           # (2.2e, RDR_PROBE: a test) the gradient by part of the network, this update
             for hk_ in RDR_PH[1]:
                 hk_.remove()
@@ -11858,7 +11928,7 @@ def main():
                 g_p[0] += 1
                 g_p[1] += int(RDR_PH[0].get(n_p, 0.0) > 0.0)
                 g_p[2] += float(RDR_PH[0].get(n_p, 0.0))
-            rec["rdr_probe"] = dict(mode=os.environ.get("RDR_PROBE"), frames_drill=RDR_FR, by_part={k_: dict(tensors=v_[0], reached=v_[1], grad_abs_sum=v_[2])
+            rec["rdr_probe"] = dict(mode=os.environ.get("RDR_PROBE"), frames_drill=RDR_FR, frames_race=RCE_FR, by_part={k_: dict(tensors=v_[0], reached=v_[1], grad_abs_sum=v_[2])
                                                                                                    for k_, v_ in sorted(grp_.items())})
             print("RDR_PROBE ({}): the gradient by part (tensors reached of all, |gradient| summed): {}".format(
                 os.environ.get("RDR_PROBE"), json.dumps(rec["rdr_probe"]["by_part"])), flush=True)
