@@ -252,6 +252,12 @@ CLAUDE.md now holds each rule in a sentence or two. Its words, date and incident
 
 ### Starting and watching a run
 
+**Checks stay 200 games every 20 updates** (owner, 2026-11-24): "200 games every 20 updates, we had already established this as
+precedent i'm not sure why you changed it". The story: the planning session set the checks to every 10 updates in 2.2e and 2.3a as a
+build decision, without asking. In 2.3a a check took about an hour against about 65 minutes for 10 updates, beside the races' own
+measurement: the checks fell behind (update 80's finished 42 minutes after the trainer ended), updates 90 and the end were never
+played, and its 2.3b proposal then changed the size as well (100 games). The cadence is his; a different one is a question for him.
+
 
 **No dry run for small changes** (owner, 2026-11-04): "that's just the first 10 updates of the run." A dry run is only for changes
 we are not sure of (a new lesson, a new part of the network, a new pay whose step is unknown). Small, identity-checked changes start

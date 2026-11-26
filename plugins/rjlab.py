@@ -135,7 +135,7 @@ class rjlab(minqlx.Plugin):
         if (minqlx.get_cvar("mapname") or "").lower() != self.map:
             if now > self.next_check:
                 self.next_check = now + 15
-                minqlx.console_command("map {} ffa".format(self.map))
+                minqlx.console_command("map {} {}".format(self.map, os.environ.get("RJLAB_FACTORY", "ffa")))   # (2.3b: RJLAB_FACTORY=duel, the duel factory's movement)
             return
         b = self.bot()
         if b is None:

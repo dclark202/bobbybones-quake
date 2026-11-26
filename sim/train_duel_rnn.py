@@ -131,6 +131,9 @@ def worker(remote, bsp, matches, seed, nav, loadout, item_reward, drill_p, drill
     if hasattr(env, "legs_keep_who") and not move_only:      # (LEGS_KEEP) stretches are withheld from his seats only: the odd seats of the
         i_ = np.arange(env.n)                                # second half of a simulator's players are the league's, an older self who
         env.legs_keep_who = ~((i_ >= env.n // 2) & (i_ % G % 2 == 1))      # keeps his legs (and is never learnt from)
+    if hasattr(env, "rc_mine") and not move_only:            # (2.3b, RACE_B) the races' log: the league's seats (the odd seats of the second half) are
+        i_ = np.arange(env.n)                                # not his; his reference times are made from his own rows only
+        env.rc_mine = ~((i_ >= env.n // 2) & (i_ % G % 2 == 1))
     if move_only:                                            # a map he only learns to move on (--move-maps): every round an item
         pj_ = env.jump_run_p if getattr(env, "jump_tries", None) else 0.0   # run or a jump run, in the shares they have in the run
         pr_ = env.rj_run_p if getattr(env, "rj_live", False) else 0.0       # (RJ_RUN_P: or a rocket jump run)
@@ -213,6 +216,8 @@ def worker(remote, bsp, matches, seed, nav, loadout, item_reward, drill_p, drill
                 rv_ = np.where(np.asarray(env.rdr_on[:env.n], bool), 1, np.where(rq_, 2, 0))
                 if getattr(E_, "RACE", False):               # (2.3a, RACE) 3: a seat racing on the coming frame (any seat of a race match)
                     rv_ = np.where(np.asarray(env.rc_on[:env.n], bool), 3, rv_)
+                    if getattr(E_, "RACE_B", False):         # (2.3b, RACE_B) 4: ... on a rocket course (fire learns there)
+                        rv_ = np.where(np.asarray(env.rc_on[:env.n], bool) & np.asarray(env.rc_rk[:env.n], bool), 4, rv_)
                 delta["rdr"] = [rv_.astype(np.int8)]
             # frags scored by even (learner) players and by odd players, for learner-vs-snapshot win tracking
             ev = info["events"]
@@ -2094,8 +2099,10 @@ def main():
     FRZ_ = [bool(a.freeze_choice)]                           # (2.1a, --freeze-choice: read by head_masks)
 
     def head_masks(dc, lv, ll, lo, act=None, so=None, ent=False, lt=None, wl=None, wd=None, rd=None):
-        rc = None
-        if isinstance(rd, tuple):                            # (2.3a, RACE) (the drill's frames, the races' frames)
+        rc = rr = None
+        if isinstance(rd, tuple) and len(rd) == 3:           # (2.3b, RACE_B) (the drill's frames, the races' frames, the rocket courses' frames)
+            rd, rc, rr = rd
+        elif isinstance(rd, tuple):                          # (2.3a, RACE) (the drill's frames, the races' frames)
             rd, rc = rd
         """per output: the frames its choice counted on (None: every frame). dc: the left hand's outputs were read, lv: the
         intention was read, ll: the switch to his legs was read, lo: his legs moved him (their outputs were not his).
@@ -2133,6 +2140,9 @@ def main():
                 m = (1.0 - rd) if m is None else m * (1.0 - rd)  # weapon key count nothing there (the rail is all he has; no item lies there)
             if rc is not None and j in (I_HEAD, W_HEAD) and j >= 0:      # (2.3a, RACE) a race's frames: his target and its way count nothing
                 m = (1.0 - rc) if m is None else m * (1.0 - rc)  # there (the leg's destination is his target); the weapon key, fire, view, jump learn
+            if rr is not None and (j == HAND_HEAD or j == 5):    # (2.3b, RACE_B) a race's frames: the weapon key never; fire on a rocket course only
+                g_ = (1.0 - rc) if j == HAND_HEAD else (1.0 - rc + rr)
+                m = g_ if m is None else m * g_
             out.append(m)
         return out
 
@@ -2734,6 +2744,19 @@ def main():
     # leaves the race's frames out (b_rdx: any seat of a match in a drill or a race). The hands are told nothing of a race (no vector). Off:
     # nothing of it runs.
     RCE_ON = RDR_ON and bool(getattr(E_, "RACE", False))
+    # (2.3b, the simulator's RACE_B: docs/runs/2.3/2.3b/CARD.md changes 8 and 9) WHO LEARNS FROM A RACE'S FRAMES in 2.3b: the hands' keys, jump and
+    # view (every output but the target, its way, the weapon key and fire) on every course; FIRE ON A ROCKET COURSE ONLY (the simulators' code 4);
+    # THE WEAPON KEY NEVER. A VALUE OUTPUT OF ITS OWN for the race's frames (vr: zeros at the start, made without a draw, its own Adam at the hands'
+    # rate, its state in policy.pt "vr_opt"): on a race's frames the hands' value is vr's, on every other frame v's as before (v never learns from a
+    # race's frame, vr never from a game's; the long values v2 neither learn nor add to the advantage on a race's frame), and the advantages are
+    # scaled (mean and spread) separately over the race's frames and the other frames of each piece. The reference times (sim/race_ref.py) are
+    # made from the races' log at each rollout's start (RACE_REF). Off (RACE_B unset): 2.3a's code, as it was.
+    RCB_ON = RCE_ON and bool(getattr(E_, "RACE_B", False))
+    RREF = None
+    if RCB_ON and getattr(E_, "RACE_REF", ""):
+        assert getattr(E_, "RACE_LOG", False) and getattr(E_, "RACE_LOG_DIR", ""), "RACE_B with RACE_REF: the reference times are made from the races' log (RACE_LOG=1, RACE_LOG_DIR)"
+        import race_ref as race_ref_
+        RREF = race_ref_.RefBook(E_.RACE_LOG_DIR, E_.RACE_REF, window=int(os.environ.get("RACE_REF_WINDOW") or 32), min_n=int(os.environ.get("RACE_REF_MIN") or 8))
 
     def head_logits(lg, ta, wa):
         """(--head) his logits with the head's target and way added to the intention's and the way's"""
@@ -2834,6 +2857,11 @@ def main():
                 self.head2 = head2_.make_module(H2L)
             if RDR_ON:                                           # (2.2e, RDRILL) the hands told "a drill": zeros, made without a draw
                 self.rdr_emb = nn.Parameter(torch.zeros(256))
+            if RCB_ON:                                           # (2.3b, RACE_B) the race's own value output: zeros, made without a draw
+                with torch.random.fork_rng(devices=[]):
+                    self.vr = nn.Linear(H, 1)
+                nn.init.zeros_(self.vr.weight)
+                nn.init.zeros_(self.vr.bias)
 
         def hx(self, x):
             """(--rule-fade) the inputs as the hands read them: the rule-made columns times (1 - rfg); x itself at 0"""
@@ -2997,7 +3025,7 @@ def main():
         bad = net.load_state_dict(sd, strict=False)          # the learner's own readout reads every seat)
         odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith("aux.") and not k_.startswith("head.aux.")
                and not k_.startswith(BRAIN_PFX) and not k_.startswith("attn.btok_")      # (v0.4.1: a file without the brain's token plays it shut)
-               and k_ != "rdr_emb"]                                  # (2.2e: a file without the drill's vector: zeros, never added outside a drill)     # (v0.3.11: the belief readout, as the aux layers; v0.4.0: the belief)
+               and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias")]   # (2.2e: a file without the drill's vector: zeros, never added outside a drill; 2.3b: without the race's value: zeros, read on a race's frames only)     # (v0.3.11: the belief readout, as the aux layers; v0.4.0: the belief)
         assert not odd, "the network does not fit: {}".format(odd)
 
     HEAD_SHUT = ("plan_in.", "target.", "way.", "win.", "aux.")      # (--head) the links of a new head: zeros
@@ -3216,8 +3244,9 @@ def main():
         pol.pi.bias[sum(ACTION_DIMS[:6])] += 3.0
     opt = torch.optim.Adam([p_ for n_, p_ in pol.named_parameters() if not n_.startswith("legs.") and not (HEADL and n_.startswith("head."))
                             and not (UNI_ON and n_.startswith(UNI_PFX)) and not n_.startswith(BRAIN_PFX) and not n_.startswith("attn.btok_")
-                            and not (H2 and n_.startswith("head2.")) and n_ != "rdr_emb"],
+                            and not (H2 and n_.startswith("head2.")) and n_ != "rdr_emb" and not n_.startswith("vr.")],
                            lr=a.lr, eps=1e-5, **({"fused": True} if a.adam_fused else {}))   # (LEGS_IN: not the branch; --head: not the head)
+    VR_OPT = torch.optim.Adam(list(pol.vr.parameters()), lr=a.lr, eps=1e-5) if RCB_ON else None   # (2.3b, RACE_B) the race's value: its own Adam
     RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5) if RDR_ON else None   # (2.2e, RDRILL) the drill's vector: its own Adam at the
     #                                                          hands' rate (the main optimizer's groups and their saved state untouched; its state in policy.pt "rdr_opt")
     if HEADL:                                                # (--head) the head in a group of its own at --head-lr-scale of the rate
@@ -3371,6 +3400,12 @@ def main():
         elif RDR_OPT is not None:
             print("rail drill: the drill vector ({}) and its Adam start at zero (|vector| {:.4g})".format(
                 "in the file" if "rdr_emb" in ck["model"] else "not in the file", float(pol.rdr_emb.norm())), flush=True)
+        if VR_OPT is not None and ck.get("vr_opt") is not None:     # (2.3b) the race value's Adam, as saved (a start without it: cold)
+            VR_OPT.load_state_dict(ck["vr_opt"])
+            print("races (2.3b): the race's value output and its Adam loaded from policy.pt (|weight| {:.4g})".format(float(pol.vr.weight.norm())), flush=True)
+        elif VR_OPT is not None:
+            print("races (2.3b): the race's value output {} and its Adam starts cold (|weight| {:.4g}, bias {:.4g})".format(
+                "from the file" if "vr.weight" in ck["model"] else "at zero (not in the file)", float(pol.vr.weight.norm()), float(pol.vr.bias.sum())), flush=True)
         op_ = os.path.join(out, "opt.pt")                     # (2026-10-18) the optimizer's state from the last save, if it fits
         if os.path.exists(op_):
             try:
@@ -4088,7 +4123,8 @@ def main():
                         **({"spawn": dict(layout=SPW_L, model={k_: v_.detach().cpu() for k_, v_ in SPW.state_dict().items()})} if SPW is not None
                            else ({"spawn": SPW_CK} if SPW_CK is not None else {})),           # (2.1, --spawn-odds: the same)
                         **({"switch_fade": float(FADE[0])} if a.switch_fade else {}),
-                        **({"rdr_opt": RDR_OPT.state_dict()} if RDR_OPT is not None else {}),   # (2.2e, RDRILL: the drill vector's Adam; the vector is in "model")
+                        **({"rdr_opt": RDR_OPT.state_dict()} if RDR_OPT is not None else {}),
+                        **({"vr_opt": VR_OPT.state_dict()} if VR_OPT is not None else {}),     # (2.3b, RACE_B: the race value's Adam; vr in "model")   # (2.2e, RDRILL: the drill vector's Adam; the vector is in "model")
                         env_module=a.env, group=groups[0], groups=groups,
                         **({"inputs": INPUTS_CK, "input_names": INPUT_NAMES_CK} if INPUTS_CK else {}),   # (1.8) the cleaned list it reads, by name
                         **({"wrule": 1} if a.wrule >= 0 else {}),      # (1.7c) trained under the pros' weapon table: the checks play the save under it
@@ -6569,12 +6605,18 @@ def main():
                 os.replace(os.path.join(E_.RACE_LOG_DIR, "update.json.tmp"), os.path.join(E_.RACE_LOG_DIR, "update.json"))
             except OSError:
                 pass
+            if RREF is not None:                                         # (2.3b, RACE_B) the reference times from the races' log, written for the
+                try:                                                     # simulators (they read it again when its version changes)
+                    RREF.refresh(int(UPD_DONE0 + upd))
+                except Exception as ex_rr:                               # (the run goes on; the simulators keep the last file's times)
+                    print("races (2.3b): the reference times not made this update: {!r}".format(ex_rr), flush=True)
         rdr_np = C.get("rdr") if C.get("rdr") is not None else np.zeros(N, np.int8)   # (2.2e, RDRILL) each seat's frame about to be played: 1 his in
         if C.get("rdr") is None and RDR_ON and os.environ.get("RDRILL_ALL") == "1":   # a drill, 2 the drill's target, 0 neither (RDRILL_ALL, a test only:
             rdr_np = np.where(np.arange(N) % 2 == 0, 1, 2).astype(np.int8)         # every match in a drill from the simulators' first frame)
         b_rdr = torch.zeros(T, N, dtype=torch.bool, device=dev) if RDR_ON else None   # ... his drill frames (the hands are told; the hands' lessons)
         b_rdx = torch.zeros(T, N, dtype=torch.bool, device=dev) if RDR_ON else None   # ... any seat of a match in a drill (every other lesson leaves it out)
         b_rce = torch.zeros(T, N, dtype=torch.bool, device=dev) if RCE_ON else None   # (2.3a, RACE) ... his racing frames (the hands' lessons; masks)
+        b_rcr = torch.zeros(T, N, dtype=torch.bool, device=dev) if RCB_ON else None   # (2.3b, RACE_B) ... of them on a rocket course (fire learns there)
         b_hand = torch.zeros_like(B_HAND) if (OVL and B_HAND is not None) else B_HAND   # (--overlap: one a rollout)
         rjl = C.get("rjl")
         b_rj = torch.zeros(T, N, dtype=torch.int8, device=dev) if RJ_LAB else None     # (--rj-teach) the label of each frame's action
@@ -7014,7 +7056,10 @@ def main():
                 rdt_ = torch.from_numpy(rdh_).to(dev)
                 b_rdr[t] = rdt_
                 b_rdx[t] = torch.from_numpy(np.asarray(rdr_np) > 0).to(dev)
-                if RCE_ON:
+                if RCB_ON:                                               # (2.3b) 3 and 4 race; 4 a rocket course
+                    b_rce[t] = torch.from_numpy((np.asarray(rdr_np) == 3) | (np.asarray(rdr_np) == 4)).to(dev)
+                    b_rcr[t] = torch.from_numpy(np.asarray(rdr_np) == 4).to(dev)
+                elif RCE_ON:
                     b_rce[t] = torch.from_numpy(np.asarray(rdr_np) == 3).to(dev)
                 rd_t = rdt_.float() if bool(rdh_.any()) else None
             if ATT_MEM:
@@ -7073,6 +7118,8 @@ def main():
                     hd_secs[0] += time.time() - t_hd
                 else:
                     logits, val, h = net.step(x, h, sm=SM, xl=xlu_, bt=bt_t, g2=H2S.adds(net.head2) if H2 else None, rd=rd_t)
+                    if RCB_ON:                                           # (2.3b, RACE_B) on a race's frame the race's own value output
+                        val = torch.where(b_rce[t], net.vr(net.zl).squeeze(-1), val)
                     if H2:                                               # (--head2) its value of this frame (before its tick)
                         b_vh[t] = head2_.value(net.head2, H2S.s, h)
                         if b_vw is not None:                             # (2.1, --ins-pay-win) its value of the win-chance pay
@@ -8058,7 +8105,8 @@ def main():
                 dec, live, ll, lo, act, b_so[t], lt=live * (1.0 - b_oon[t]) if CMB else (live * (1.0 - b_jl[t].float()) if FGT else None),
                 wl=b_wl[t] if b_wl is not None else None,
                 wd=b_wd[t] if b_wd is not None else None,
-                rd=((b_rdr[t].float(), b_rce[t].float()) if RCE_ON else b_rdr[t].float()) if RDR_ON else None)))   # (2.2e: the same masks as every learning pass, or the ratio lies)
+                rd=(((b_rdr[t].float(), b_rce[t].float(), b_rcr[t].float()) if RCB_ON else (b_rdr[t].float(), b_rce[t].float())) if RCE_ON
+                    else b_rdr[t].float()) if RDR_ON else None)))   # (2.2e: the same masks as every learning pass, or the ratio lies; 2.3b: and the rocket courses)
             if KEEP:                                                     # (1.4c) the keep choice joins what he did, where it decided
                 b_logp[t] = b_logp[t] + b_lpk[t] * b_kl[t]
                 if KQ:                                                   # (2.1) the quiet layer too, where it decided
@@ -8173,6 +8221,9 @@ def main():
                     b_vh[T] = head2_.value(net.head2, H2S.s, hT_)
                     if b_vw is not None:
                         b_vw[T] = head2_.value_w(net.head2, H2S.s, hT_)
+            if RCB_ON:                                                   # (2.3b, RACE_B) the bootstrap on a race's frame: the race's own value
+                rT_ = torch.from_numpy((np.asarray(rdr_np) == 3) | (np.asarray(rdr_np) == 4)).to(dev)
+                vT_ = torch.where(rT_, net.vr(net.zl).squeeze(-1), vT_)
             b_val[T] = vT_
             if LONG:
                 b_val2[T] = net.v2(net.zl)
@@ -8387,7 +8438,7 @@ def main():
             C["ix"] = IX_                                                # (2.1) the candidates for the next rollout's first reading
             IB_["secs"] = BK * 0.025 * float(IB_["read"].sum()) * float(mine_i.sum())
         return dict(b_hr=b_hr, b_obs=b_obs, b_hq=b_hq, b_rl=b_rl, b_val2=b_val2, b_act=b_act, b_logp=b_logp, b_val=b_val, b_rew=b_rew,
-                    b_done=b_done, b_w=b_w, b_live=b_live, b_dec=b_dec, b_ll=b_ll, b_so=b_so, b_lo=b_lo, b_lx=b_lx, b_lr=b_lr, b_rdr=b_rdr, b_rce=b_rce,
+                    b_done=b_done, b_w=b_w, b_live=b_live, b_dec=b_dec, b_ll=b_ll, b_so=b_so, b_lo=b_lo, b_lx=b_lx, b_lr=b_lr, b_rdr=b_rdr, b_rce=b_rce, b_rcr=b_rcr,
                     b_llp=b_llp, b_lab=b_lab, b_iteach=b_iteach, b_teach=b_teach, b_aux=b_aux, b_ht=b_ht, b_bel=b_bel, b_ev=b_ev,
                     b_wg=b_wg, b_wb=b_wb, b_hand=b_hand, b_rj=b_rj, b_rjc=b_rjc, ctl_b=ctl_b, fod_b=fod_b, spr_b=spr_b, h0=h0, raw=raw, agg=agg, agg_map=agg_map, lk=lk, trips=trips,
                     b_wd=b_wd,
@@ -8500,10 +8551,16 @@ def main():
         RDR_FR = ([float((B_RDRF * (b_w > 0).float()).sum()), float((b_w > 0).float().sum())] if B_RDRF is not None else None)   # (his learner frames: in drills, all)
         B_RCE = R.get("b_rce") if RCE_ON else None                      # (2.3a, RACE) his racing frames [T, N]
         B_RCEF = B_RCE.float() if B_RCE is not None else None
+        B_RCR = R.get("b_rcr") if RCB_ON else None                      # (2.3b, RACE_B) his racing frames on a rocket course [T, N]
+        B_RCRF = B_RCR.float() if B_RCR is not None else None
         RCE_FR = ([float((B_RCEF * (b_w > 0).float()).sum()), float((b_w > 0).float().sum())] if B_RCEF is not None else None)   # (his learner frames: in races, all)
+        RCR_FR = (float((B_RCRF * (b_w > 0).float()).sum()) if B_RCRF is not None else None)   # (2.3b: ... of them on a rocket course)
         B_HO = (B_RDR | B_RCE) if B_RCE is not None else B_RDR          # (2.2e, 2.3a) the frames only the hands learn from: a drill's, a race's
         B_HOF = B_HO.float() if B_HO is not None else None
         RDR_ACC = [0.0, 0.0] if RDR_ON else None                         # (2.2e) the drill vector's gradient: its size summed, the steps
+        VR_ACC = [0.0, 0.0] if RCB_ON else None                          # (2.3b) the race value's gradient: its size summed, the steps
+        VEV = None                                                       # (2.3b) the hands' value error (explained variance) on game and race frames
+        VSEL_CHK = [0.0, 0]                                              # (2.3b) the game value's proof: |value read - v| on game frames (max), frames checked
         RDR_NF = None                                                    # (2.2e) non-finite numbers in the learning's inputs
         RDR_SKIP = [0]                                                   # (2.2e) pieces without a learner frame, skipped
         RDR_PH = None                                                    # (2.2e, RDR_PROBE: a TEST only, never in a run) the gradient each parameter
@@ -8512,14 +8569,27 @@ def main():
                 b_w = b_w * B_RDRF                                       # every other frame's weight 0, so what is measured came from drill frames)
             if os.environ["RDR_PROBE"] == "race" and B_RCEF is not None and bool(B_RCE.any()):    # (2.3a: "race", the race's frames only)
                 b_w = b_w * B_RCEF
+            if os.environ["RDR_PROBE"] == "race_plain" and B_RCRF is not None and bool(B_RCE.any()):   # (2.3b: the race's frames on courses that are
+                b_w = b_w * B_RCEF * (1.0 - B_RCRF)                                                  # not rocket courses only)
+            if os.environ["RDR_PROBE"] == "race_rocket" and B_RCRF is not None and bool(B_RCR.any()):  # (2.3b: the rocket courses' frames only)
+                b_w = b_w * B_RCRF
             RDR_PH = [{}, []]
             for n_p, p_p in list(pol.named_parameters()) + [("FN." + k_, v_) for k_, v_ in (FN.named_parameters() if FGT else ())] + \
                     [("WV." + k_, v_) for k_, v_ in (WV.named_parameters() if WV is not None else ())]:
                 if p_p.requires_grad:
                     RDR_PH[1].append(p_p.register_hook(lambda g_, n__=n_p: RDR_PH[0].__setitem__(n__, RDR_PH[0].get(n__, 0.0) + float(g_.detach().abs().sum()))))
+                if n_p in ("pi.weight", "pi.bias"):                      # (2.3b) the hands' output layer by output: its rows' gradient, each output apart
+                    def pi_hook_(g_, n__=n_p):
+                        for j__ in range(len(ACTION_DIMS)):
+                            k__ = "{}#{}".format(n__, j__)
+                            RDR_PH[0][k__] = RDR_PH[0].get(k__, 0.0) + float(g_[OFFS[j__]:OFFS[j__ + 1]].detach().abs().sum())
+                        return None
+                    RDR_PH[1].append(p_p.register_hook(pi_hook_))
 
         def rd_of(chunk_):
             """(2.2e) the drill's frames of these players [T, n] 0/1 for head_masks (None: off)"""
+            if B_RCRF is not None:                                       # (2.3b, RACE_B) and the rocket courses' frames: head_masks' rr
+                return (B_RDRF[:, chunk_], B_RCEF[:, chunk_], B_RCRF[:, chunk_])
             if B_RCEF is not None:                                       # (2.3a, RACE) with the races' frames: head_masks' rc
                 return (B_RDRF[:, chunk_], B_RCEF[:, chunk_])
             return B_RDRF[:, chunk_] if B_RDRF is not None else None
@@ -8886,7 +8956,10 @@ def main():
                 long_gap = float((adv2[..., 1] - adv2[..., 0]).abs().mean() / (adv.abs().mean() + 1e-8))
                 if a.long_cap > 0 and long_c * long_gap > a.long_cap:
                     long_c = a.long_cap / long_gap
-                adv = adv + long_c * (adv2[..., 1] - adv2[..., 0])
+                if B_RCRF is not None:                                   # (2.3b, RACE_B) the long values add nothing on a race's frame
+                    adv = adv + long_c * (adv2[..., 1] - adv2[..., 0]) * (1.0 - B_RCEF)
+                else:
+                    adv = adv + long_c * (adv2[..., 1] - adv2[..., 0])
             return adv, ret, ret2, long_c, long_gap
         ret2 = None
         if not DEC:
@@ -9006,6 +9079,33 @@ def main():
             """(v0.4.1) the token of these players [T, players, F] on the card, from the rollout's buffer"""
             return B_BTOK[:, chunk] if not OVL else hsel(B_BTOK, 0, chunk).transpose(0, 1).contiguous()
 
+        def race_norm_(ad_, wgt_, rc_):
+            """(2.3b, RACE_B) the advantages of a piece scaled apart over the race's frames (rc_ 1) and the others: within each, minus its
+            mean (weighted by wgt_, as the plain scaling) and over its spread (unbiased, over its learner frames wgt_ > 0; 1 under two frames)"""
+            out_ = ad_.clone()
+            for m_ in (rc_, 1.0 - rc_):
+                lw_ = (wgt_ > 0).float() * m_
+                n_ = lw_.sum()
+                if float(n_) < 1.0:
+                    continue
+                mu_ = (ad_ * wgt_ * m_).sum() / (wgt_ * m_).sum().clamp(min=1.0)
+                ml_ = (ad_ * lw_).sum() / n_
+                sd_ = (((ad_ - ml_) ** 2) * lw_).sum() / (n_ - 1.0).clamp(min=1.0)
+                sd_ = sd_.sqrt() if float(n_) >= 2.0 else torch.ones((), device=ad_.device)
+                out_ = torch.where(m_ > 0, (ad_ - mu_) / (sd_ + 1e-8), out_)
+            return out_
+
+        def vsel_(hs_, chunk_):
+            """the hands' value over these players' frames: v's; (2.3b, RACE_B) on a race's frame vr's (v gets no gradient there, vr none elsewhere)"""
+            v_ = pol.v(hs_).squeeze(-1)
+            if B_RCRF is not None and bool(B_RCE[:, chunk_].any()):
+                vs_ = torch.where(B_RCE[:, chunk_], pol.vr(hs_).squeeze(-1), v_)
+                with torch.no_grad():                            # (the proof, every pass: on a game's frame the value is v's, to the bit)
+                    VSEL_CHK[0] = max(VSEL_CHK[0], float((vs_ - v_).abs().masked_fill(B_RCE[:, chunk_], 0.0).max()))
+                    VSEL_CHK[1] += int((~B_RCE[:, chunk_]).sum())
+                return vs_
+            return v_
+
         def seq_pass(chunk, hh, xs_over=None):
             """his outputs over the rollout's whole sequences for these players: the encoder, the attention part and the output
             layers in one go each, only his memory frame by frame -> (logits, value, memories, the two long values or None).
@@ -9051,7 +9151,7 @@ def main():
                 ho_["hand_int"] = lg_h[..., HD_I0:HD_I0 + HEADL["n_target"]].detach()
                 HO_[0] = ho_
                 hd_secs[1] += time.time() - t_
-                return gd_(head_logits(lg_h, ho_["tadd"], ho_["wadd"]), hs_a), pol.v(hs_a).squeeze(-1), hs_a, (pol.v2(hs_a) if LONG else None)
+                return gd_(head_logits(lg_h, ho_["tadd"], ho_["wadd"]), hs_a), vsel_(hs_a, chunk), hs_a, (pol.v2(hs_a) if LONG else None)
             if H2:                                                       # (--head2) its sequence from the stored ticks, its plan into his fast GRU
                 ho2_ = head2_.seq(pol.head2, H2L, hsel(B_U2, 1, chunk).float(), 1.0 - b_done[:, chunk], H2_S0V0[0][chunk], H2_S0V0[1][chunk],
                                   plan_grad=H2_PG_[1])
@@ -9093,9 +9193,9 @@ def main():
                 hs_a = torch.stack(hs_l)
             if SLOW:                                                     # (--slow-mem) every output (the guessing game's too) reads z
                 hs_a = slow_z(chunk, e_, hs_a)
-            return gd_(h2pi_(hs_a), hs_a), pol.v(hs_a).squeeze(-1), hs_a, (pol.v2(hs_a) if LONG else None)
+            return gd_(h2pi_(hs_a), hs_a), vsel_(hs_a, chunk), hs_a, (pol.v2(hs_a) if LONG else None)
 
-        kl_sum, cf_sum, kl_n = 0.0, 0.0, 0                              # the policy's step, measured in the last pass
+        kl_sum, cf_sum, kl_n = 0.0, 0.0, 0                             # the policy's step, measured in the last pass
         OVK_ = [0.0]                                                     # (decoupled) KL(played || now) in the last pass
         klh = np.zeros(len(ACTION_DIMS)) if not NOSYNC else torch.zeros(len(ACTION_DIMS), dtype=torch.float64, device=dev)
         old_h = None
@@ -9360,6 +9460,14 @@ def main():
                 V_PX = V2_PX = None
                 IS_.append(time.time() - t_px)
             adv, ret, ret2, long_c, long_gap = gae_()
+        if RCB_ON and B_RCE is not None:                                 # (2.3b) the hands' value error before the update: 1 - var(ret - value) / var(ret)
+            with torch.no_grad():                                        # on his learner frames, in games and in races apart
+                VEV = {}
+                for nm_v, m_v in (("games", (b_w > 0) & ~B_RCE), ("races", (b_w > 0) & B_RCE)):
+                    if int(m_v.sum()) > 1:
+                        r_v, e_v = ret[m_v], (ret - b_val[:T])[m_v]
+                        VEV[nm_v] = dict(explained=round(float(1.0 - e_v.var() / r_v.var().clamp(min=1e-12)), 4), ret_sd=round(float(r_v.std()), 5),
+                                         err_sd=round(float(e_v.std()), 5), frames=int(m_v.sum()))
         if RDR_ON:                                                       # (2.2e) a non-finite number in what the learning reads, on the drill's frames
             with torch.no_grad():                                        # or the rest (his learner frames): counted, said in the log, in the record
                 lw_ = b_w > 0
@@ -9590,8 +9698,11 @@ def main():
                     RDR_SKIP[0] += 1                                     # seats all a drill's targets or the league's: a small run's chance): no step
                     continue                                             # (its advantages' spread would be that of no frame: NaN)
                 ad = adv[:, chunk]
-                ad = (ad - (ad * wgt).sum() / wsum) / ((ad[wgt > 0] if not NOSYNC else          # (--learn-nosync: the same frames, found on the host)
-                                                        ad.reshape(-1).index_select(0, up_(WP_H[:, hchunk(chunk)].reshape(-1).nonzero().squeeze(1)))).std() + 1e-8)
+                if B_RCRF is not None and bool(B_RCE[:, chunk].any()):  # (2.3b, RACE_B) the race's frames and the others scaled apart (each its own
+                    ad = race_norm_(ad, wgt, B_RCEF[:, chunk])         # mean, weighted as below, and spread over its learner frames)
+                else:
+                    ad = (ad - (ad * wgt).sum() / wsum) / ((ad[wgt > 0] if not NOSYNC else          # (--learn-nosync: the same frames, found on the host)
+                                                            ad.reshape(-1).index_select(0, up_(WP_H[:, hchunk(chunk)].reshape(-1).nonzero().squeeze(1)))).std() + 1e-8)
                 if DEC:                                                  # (decoupled PPO) the ratio against the learner before this update,
                     ratio = (lp - LP_PX[:, chunk]).exp()                 # the frames weighted by pi_prox / pi_played (capped)
                     isw = ISW[:, chunk]
@@ -9622,7 +9733,7 @@ def main():
                     pg = -(torch.min(ratio * ad, ratio.clamp(1 - clip, 1 + clip) * ad) * wgt).sum() / wsum
                 vl = (0.5 * (v - ret[:, chunk]).pow(2) * wgt).sum() / wsum
                 if LONG:
-                    vl = vl + (0.5 * (v2_all - ret2[:, chunk]).pow(2).sum(-1) * wgt).sum() / wsum
+                    vl = vl + (0.5 * (v2_all - ret2[:, chunk]).pow(2).sum(-1) * (wgt * (1.0 - B_RCEF[:, chunk]) if B_RCRF is not None else wgt)).sum() / wsum   # (2.3b: not on a race's frame)
                 en = (ent * wgt).sum() / wsum
                 if W_HEAD >= 0 and W_ON and epoch == 0:                  # (WAYS) how he chooses his way, on the frames it was read
                     with torch.no_grad():
@@ -10272,6 +10383,8 @@ def main():
                 opt.zero_grad()
                 if RDR_OPT is not None:                                  # (2.2e) the drill's vector is not in opt: its gradient cleared here
                     pol.rdr_emb.grad = None
+                if VR_OPT is not None:                                   # (2.3b) the race's value is not in opt: its gradient cleared here
+                    VR_OPT.zero_grad(set_to_none=True)
                 if VW_[1] > 0 and epoch in (0, 2):                       # (--value-warm) the value loss, recorded while a warm-up is set
                     j_ = 0 if epoch == 0 else 2                          # (the first pass's and the last's, on the same frames)
                     VL_ACC[j_] = vl.detach() if VL_ACC[j_] is None else VL_ACC[j_] + vl.detach()
@@ -10372,6 +10485,14 @@ def main():
                         g_["lr"] = opt.param_groups[0]["lr"]
                     RDR_OPT.step()
                     pol.rdr_emb.grad = None
+                if VR_OPT is not None and pol.vr.weight.grad is not None and not VW_ON:   # (2.3b) the race's value: a step at the hands' rate
+                    if VR_ACC is not None:
+                        VR_ACC[0] += float(pol.vr.weight.grad.norm())
+                        VR_ACC[1] += 1.0
+                    for g_ in VR_OPT.param_groups:
+                        g_["lr"] = opt.param_groups[0]["lr"]
+                    VR_OPT.step()
+                    VR_OPT.zero_grad(set_to_none=True)
                 if H2ADD and H2_L2_[0] > 0:                              # (--head2-l2, 1.3b) decoupled weight decay (AdamW's L2) on both parts'
                     with torch.no_grad():                                # own weights, one coefficient: the hands' 17 target rows and the head's
                         n2_ = int(H2L["n_target"])                       # target layer shrink by lr x wd a step. (An L2 in the loss went through
@@ -11884,7 +12005,8 @@ def main():
                 vector_steps=(int(RDR_ACC[1]) if RDR_ACC else None), nonfinite_inputs=RDR_NF or {}, pieces_skipped=int(RDR_SKIP[0]))
         if RCE_ON and "race" in agg:                                     # (2.3a, RACE) the races: their share of his learning frames, the legs, the pay terms
             RC_ = np.atleast_1d(agg["race"]).astype(np.float64)          # on his racing frames (every term but race, progress and dmg_taken must be exactly 0)
-            RK_ = np.asarray(agg.get("rc_kind", np.zeros((3, 4))), np.float64).reshape(3, 4)
+            NK_, NC_ = len(E_.RC_KIND), len(getattr(E_, "RCK_COLS", (0, 0, 0, 0)))
+            RK_ = np.asarray(agg.get("rc_kind", np.zeros((NK_, NC_))), np.float64).reshape(NK_, NC_)
             RP_c = np.asarray(agg.get("rc_pt", np.zeros((2, len(E_.PAY_TERMS)))), np.float64).reshape(2, -1)
             RJ_ = np.atleast_1d(agg.get("rj_game", np.zeros(3))).astype(np.float64)
             SG_ = np.atleast_1d(agg.get("self_game", np.zeros(6))).astype(np.float64)
@@ -11915,6 +12037,26 @@ def main():
                            self_dmg_per_min=round(float((SG_[0] + SG_[1] + SG_[2]) / gm_min_), 3),
                            trip_over_400=round(float(SG_[4] / max(1.0, float(agg.get("trip_frames", 0)))), 4),
                            takeoffs_per_min=round(float(SG_[5] / gm_min_), 2)))
+            if RCB_ON:                                                   # (2.3b, RACE_B) the courses by kind, the clock pay, the reference, the value outputs
+                KN_ = ("item", "floor", "rocket", "long", "named")
+                rec["race"]["courses"] = {KN_[j_]: dict(
+                    begun=int(RK_[j_, 0]), finished=int(RK_[j_, 1]), under_reference=int(RK_[j_, 2]), by_rocket=int(RK_[j_, 3]),
+                    over_walker=(round(float(RK_[j_, 4] / max(1e-9, RK_[j_, 5])), 4) if RK_[j_, 1] > 0 else None),
+                    mean_s=(round(float(RK_[j_, 4] / RK_[j_, 1]), 3) if RK_[j_, 1] > 0 else None),
+                    spent_per_finished=(round(float(RK_[j_, 6] / RK_[j_, 1]), 1) if RK_[j_, 1] > 0 else None),
+                    lost_death_or_lava=int(RK_[j_, 7]), lost_time=int(RK_[j_, 8]), rockets=int(RK_[j_, 9]),
+                    top_speed_mean=(round(float(RK_[j_, 10] / RK_[j_, 1]), 1) if RK_[j_, 1] > 0 else None)) for j_ in range(min(NK_, len(KN_)))}
+                rec["race"].update(
+                    A=float(getattr(E_, "RACE_A", 0.0)), lost_in_lava=int(RC_[27]), clock_pay=round(float(RC_[31]), 3), limit_charge=round(float(RC_[32]), 3),
+                    reference_reads=int(RC_[21]), reference_version_read_mean=(round(float(RC_[28] / RC_[21]), 2) if RC_[21] > 0 else None),
+                    on_own_reference=round(float(RC_[29] / max(1.0, RC_[2])), 4), K_mean=round(float(RC_[30] / max(1.0, RC_[2])), 4),
+                    reference_mean_s=round(float(RC_[33] / max(1.0, RC_[2])), 3), value=VEV,
+                    race_pay_abs_per_racing_min=round(float(RC_[34]) / max(1e-9, float(RC_[9]) * DT_MIN), 4),
+                    game_value_proof=dict(max_abs=VSEL_CHK[0], frames=VSEL_CHK[1]),
+                    vr=dict(weight_norm=round(float(pol.vr.weight.norm()), 6), bias=round(float(pol.vr.bias.sum()), 6),
+                            grad=(round(VR_ACC[0] / max(1.0, VR_ACC[1]), 6) if VR_ACC else None), steps=(int(VR_ACC[1]) if VR_ACC else None)),
+                    learner_frames_rocket=(round(RCR_FR / max(1.0, RCE_FR[1]), 4) if (RCR_FR is not None and RCE_FR is not None) else None),
+                    log=(RREF.last if RREF is not None else None))
         if RDR_PH is not None:                                           # (2.2e, RDR_PROBE: a test) the gradient by part of the network, this update
             for hk_ in RDR_PH[1]:
                 hk_.remove()
@@ -11928,8 +12070,10 @@ def main():
                 g_p[0] += 1
                 g_p[1] += int(RDR_PH[0].get(n_p, 0.0) > 0.0)
                 g_p[2] += float(RDR_PH[0].get(n_p, 0.0))
-            rec["rdr_probe"] = dict(mode=os.environ.get("RDR_PROBE"), frames_drill=RDR_FR, frames_race=RCE_FR, by_part={k_: dict(tensors=v_[0], reached=v_[1], grad_abs_sum=v_[2])
-                                                                                                   for k_, v_ in sorted(grp_.items())})
+            rec["rdr_probe"] = dict(mode=os.environ.get("RDR_PROBE"), frames_drill=RDR_FR, frames_race=RCE_FR, frames_rocket=RCR_FR,
+                                    by_part={k_: dict(tensors=v_[0], reached=v_[1], grad_abs_sum=v_[2]) for k_, v_ in sorted(grp_.items())},
+                                    pi_by_output={str(j_): float(RDR_PH[0].get("pi.weight#{}".format(j_), 0.0) + RDR_PH[0].get("pi.bias#{}".format(j_), 0.0))
+                                                  for j_ in range(len(ACTION_DIMS))})
             print("RDR_PROBE ({}): the gradient by part (tensors reached of all, |gradient| summed): {}".format(
                 os.environ.get("RDR_PROBE"), json.dumps(rec["rdr_probe"]["by_part"])), flush=True)
             RDR_PH = None

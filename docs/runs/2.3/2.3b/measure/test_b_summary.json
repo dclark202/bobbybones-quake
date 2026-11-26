@@ -1,0 +1,45 @@
+{
+ "record_on_side": "102-98",
+ "drawn": 0,
+ "games": 200,
+ "win_rate": 0.51,
+ "frag_share_mean_of_maps": 0.5171,
+ "by_map": {
+  "aerowalk": "10-10 (50% of frags)",
+  "battleforged": "13-7 (58% of frags)",
+  "bloodrun": "13-7 (59% of frags)",
+  "campgrounds": "13-7 (59% of frags)",
+  "cure": "10-10 (48% of frags)",
+  "furiousheights": "9-11 (51% of frags)",
+  "hektik": "10-10 (50% of frags)",
+  "lostworld": "5-15 (39% of frags)",
+  "sinister": "12-8 (56% of frags)",
+  "toxicity": "7-13 (47% of frags)"
+ },
+ "route_inputs": {
+  "values": 37248000,
+  "changed": 8720660,
+  "share_changed": 0.2341,
+  "factor_pct_5_25_50_75_95": [
+   0.805,
+   0.871,
+   0.915,
+   0.96,
+   0.991
+  ],
+  "mean_factor_changed": 0.9074
+ },
+ "chosen_target_travel_time": {
+  "values": 4744941,
+  "changed": 1037271,
+  "share_changed": 0.2186,
+  "factor_pct_5_25_50_75_95": [
+   0.805,
+   0.879,
+   0.916,
+   0.96,
+   0.995
+  ],
+  "mean_factor_changed": 0.9078
+ }
+}
