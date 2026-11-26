@@ -1,0 +1,4 @@
+1. the list with the rows masked: log p, entropy, probabilities equal True; the held draw's pick equal True; 20,000 draws equal False (they are not: so at NEAR_ROWS 0 the trainer's rollout draws from the 17's distribution alone, the rows left out, as before to the bit; the learner reads the rows at -inf: its log-probabilities are the 17's)
+2. GAE linear: the summed pay's advantages less the parts' sum, largest 3.28e-07; the parts at zero: the advantages equal to the bit True
+3. the checks' player (duel_eval, 2400 frames, 4 games, hektik): 2.2e's end vs the scorer at NEAR_ROWS 0: every number equal True; at NEAR_ROWS 1: different True (the rows' counters at 1: [941.0, 249.0, 5.0, 0.0, 241.0, 7491.0, 9303.0, 74424.0])
+ALL PROVED

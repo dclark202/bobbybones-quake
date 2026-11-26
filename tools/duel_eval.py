@@ -266,6 +266,11 @@ def play(job):
                         ("cmb", 1 + 4 * len(getattr(E, "CMB_KINDS", ())), bool(getattr(E, "COMBAT", False)))):   # (1.7) the order: asked, by kind
         if on_:                                                 # (v0.3.8) counters a simulator makes at their first use: made now
             env.stats.setdefault(k_, np.zeros(n_))
+    if getattr(E, "EASY_LOG", False) or getattr(E, "STUCK_LOG", False):   # (2.3c) the easy items, stuck, the rows, the new pickup pay: his side's seats
+        env.ez_who = np.zeros(n, bool)
+        env.ez_who[ev] = True
+    SK += [k for k in ("ez_pass", "ez_pick", "ez_big", "ez_dmg", "st_stuck", "st_tele", "st_jump", "nr", "nr_kind", "pick23", "sm_pass")
+           if k in env.stats and k not in SK]                   # (2.3c: --json's st_raw; the checks' easy-item share and stuck seconds)
     SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in env.stats]   # (the raw counters, every seat: --json's st_raw; 1.4c: keep; 1.7a: keep2; 1.7: cmb)
     st0 = {k: np.array(env.stats[k], np.float64).copy() for k in SK}
     side = (np.arange(n) + int(swap)) % 2                       # 0: he, 1: the opponent
@@ -330,7 +335,11 @@ def play(job):
         if getattr(pol, "needs_pose", False) or getattr(opp_pol, "needs_pose", False):
             import btoken as btoken_
             pz_, zz_ = btoken_.pose_from_env(env, mp)
+        nr_ = None                                                              # (2.3c) the nearby rows: the bound place a frame; the rows the
+        if getattr(E, "NEAR23", False) and (getattr(pol, "nrW", None) is not None or getattr(opp_pol, "nrW", None) is not None):   # simulator
+            nr_ = env.near_pack(refresh=bool(getattr(pol, "near_due", False) or getattr(opp_pol, "near_due", False)))   # makes at a keep reading
         al, h = pol.act(obs[ev][:, idx], h, None if hev_ is None else hev_[ev], xl=None if xlu_ is None else xlu_[ev],
+                        **({"nr": {k_: v_[ev] for k_, v_ in nr_.items()}} if (nr_ is not None and getattr(pol, "nrW", None) is not None) else {}),
                         **({"pose": pz_[ev], "zmap": zz_[ev]} if getattr(pol, "needs_pose", False) else {}),
                         **({"kf": kf_[ev]} if (kp_ and pol.keep_on) else {}),
                         **({"ox": (tuple(v_[ev] for v_ in ox_) if getattr(pol, "desc_due", False) else (ox_[0][ev], ox_[1][ev]))}
@@ -342,6 +351,7 @@ def play(job):
             a[ev, -1] = al[:, -1]
         if opp_pol is not None:
             ao, h2 = opp_pol.act(obs[od][:, opp_idx], h2, None if hev_ is None else hev_[od], xl=None if xlu_ is None else xlu_[od],
+                                 **({"nr": {k_: v_[od] for k_, v_ in nr_.items()}} if (nr_ is not None and getattr(opp_pol, "nrW", None) is not None) else {}),
                                  **({"pose": pz_[od], "zmap": zz_[od]} if getattr(opp_pol, "needs_pose", False) else {}),
                                  **({"kf": kf_[od]} if (kp_ and opp_pol.keep_on) else {}),
                                  **({"ox": (tuple(v_[od] for v_ in ox_) if getattr(opp_pol, "desc_due", False) else (ox_[0][od], ox_[1][od]))}
@@ -714,7 +724,22 @@ def main():
         st = {k: np.sum([np.array(r["st"][k]) for r in res], 0) for k in res[0].get("st", {})}
         if "sc_frags_w" in st:                               # (staging) the scripted opponent's frags by weapon
             row["opponent"]["frags_w"] = {w: float(x) for w, x in zip(res[0]["weapons"], np.array(st["sc_frags_w"])) if x > 0}
-        row["st_raw"] = {k: np.asarray(st[k], np.float64).tolist() for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in st}
+        row["st_raw"] = {k: np.asarray(st[k], np.float64).tolist() for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb",
+                                                                     "ez_pass", "ez_pick", "ez_big", "ez_dmg", "st_stuck", "st_jump", "nr", "nr_kind", "pick23")
+                         if k in st}                         # (2.3c: his side's easy items, stuck, take-offs, rows, pickup pay)
+        if "ez_pass" in st and "ez_dmg" in st:               # (2.3c) the card's measure: the easy items taken (detour <= 0.5 s, in his view; <= 1 s beside),
+            ezp_ = np.asarray(st["ez_pass"], np.float64)     # passes a player-minute; stuck seconds a player-minute (on the way, at the target)
+            pm_ = float(np.asarray(st["ez_dmg"])[3]) * 0.025 / 60.0      # (his seat-frames in games, as minutes)
+            row["easy"] = dict(taken_05=round(float(ezp_[0, :, :, 1].sum() / max(1.0, ezp_[0, :, :, 0].sum())), 4),
+                               passes_05=round(float(ezp_[0, :, :, 0].sum() / max(1e-9, pm_)), 3),
+                               taken_10=round(float(ezp_[1, :, :, 1].sum() / max(1.0, ezp_[1, :, :, 0].sum())), 4),
+                               weapons_lacked_05=round(float(ezp_[0, 5:12, :, 1].sum() / max(1.0, ezp_[0, 5:12, :, 0].sum())), 4),
+                               ammo_05=round(float(ezp_[0, 12:, :, 1].sum() / max(1.0, ezp_[0, 12:, :, 0].sum())), 4))
+        if "st_stuck" in st:
+            stk_ = np.asarray(st["st_stuck"], np.float64)
+            sm_ = max(1e-9, float(stk_[0]) * 0.025 / 60.0)
+            row["stuck"] = dict(on_the_way=round(float(stk_[2] * 0.025 / sm_), 3), at_target=round(float(stk_[3] * 0.025 / sm_), 3),
+                                no_way=round(float(stk_[7] * 0.025 / sm_), 3))
         if "lob" in st:                                      # (staging) the lobber's frames firing at a place: plasma, grenades; at an exit
             row["opponent"]["lob"] = [float(x) for x in np.array(st["lob"])]
         if st:                                               # the learner's side, from the simulator's counters

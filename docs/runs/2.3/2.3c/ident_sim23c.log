@@ -1,0 +1,31 @@
+   wrote data/sim_runs/scratch_23c_ident4\case0_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+   wrote data/sim_runs/scratch_23c_ident4\case0_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+case 0: off: every 2.3c switch unset (NEAR23, PICK23, WAY23), 2.2e's settings, against the tree before (1be56f1) | bloodrun 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -3.481806 b -3.481806; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident4\case1_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 20; counters {}
+   wrote data/sim_runs/scratch_23c_ident4\case1_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 20; counters {}
+case 1: off: every 2.3c switch unset, against the tree before | aerowalk 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -4.275602 b -4.275602; round ends 20 20
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident4\case2_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+   wrote data/sim_runs/scratch_23c_ident4\case2_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+case 2: off: every 2.3c switch unset, AUTO_HOP=0, against the tree before | toxicity 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -13.818624 b -13.818624; round ends 16 16
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident4\case3_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+   wrote data/sim_runs/scratch_23c_ident4\case3_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+case 3: NEAR23=1 with no row ever chosen (the actions' targets 0 .. 16) = unset (this tree): the rows change nothing until chosen | campgrounds 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -4.343324 b -4.343324; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident4\case4_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+   wrote data/sim_runs/scratch_23c_ident4\case4_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+case 4: NEAR23=1 with no row chosen = unset, Furious Heights (JUMP_OPEN's field) | furiousheights 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -6.950997 b -6.950997; round ends 16 16
+   IDENTICAL
+ALL IDENTICAL

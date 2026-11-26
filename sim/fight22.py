@@ -19,13 +19,13 @@ import numpy as np
 SPLIT = (os.environ.get("FIGHT_SPLIT") or "22b").strip()
 assert SPLIT in ("22b", "22c"), "FIGHT_SPLIT: 22b or 22c"
 ITEMS = ("item_MH", "item_RA", "item_YA", "item_flat_other", "big_order", "item_points", "item_loss", "items_other", "item_decay",
-         "stack_diff", "stack_keep")
+         "stack_diff", "stack_keep", "pick_small", "pick_weapon", "pick_ammo")      # (2.3c, PICK23: the new pickups' terms, there with the switch only)
 FIGHT = ("dmg_dealt", "dmg_taken", "rail", "frag", "death", "deaths_other", "near_miss", "high")
 if SPLIT == "22c":
     ITEMS = ITEMS + ("contest", "contest_sec", "rail_pick", "rail_line", "rail")
     FIGHT = ("dmg_dealt", "dmg_taken", "frag", "death", "deaths_other", "high")
 WIN = ("win_part", "win_pay")
-COLS = ("items", "fight", "win", "other", "dealt", "taken", "near")
+COLS = ("items", "fight", "win", "other", "dealt", "taken", "near", "way")    # (2.3c: "way", the way pay and its claw-back, a part of "other")
 
 
 def groups(terms):
@@ -36,6 +36,7 @@ def groups(terms):
     g_["other"] = [i_ for i_ in range(len(t_)) if i_ not in named_]
     for k_ in ("dmg_dealt", "dmg_taken", "near_miss"):
         g_[k_] = [t_.index(k_)] if k_ in t_ else []
+    g_["way"] = [t_.index(k_) for k_ in ("way", "way_claw") if k_ in t_]     # (2.3c: the hands' items part counts them; read only by --value-parts)
     return g_
 
 
@@ -43,7 +44,8 @@ _G = {}
 
 
 def pay_parts(E, info):
-    """[n, 7] float32 of a frame: items, fight, win, other, then (readouts) damage dealt's pay, damage taken's, the near misses'"""
+    """[n, 8] float32 of a frame: items, fight, win, other, then (readouts) damage dealt's pay, damage taken's, the near misses', the way
+    pay's (2.3c: a part of other)"""
     pt_ = info.get("pay_terms")
     if pt_ is None:
         raise RuntimeError("--fight22: the simulator gives no pay terms (PAY_SPLIT=1)")
@@ -53,7 +55,7 @@ def pay_parts(E, info):
     g_ = _G[key_]
     pt_ = np.asarray(pt_, np.float64)
     out_ = np.zeros((len(pt_), len(COLS)), np.float32)
-    for j_, k_ in enumerate(("items", "fight", "win", "other", "dmg_dealt", "dmg_taken", "near_miss")):
+    for j_, k_ in enumerate(("items", "fight", "win", "other", "dmg_dealt", "dmg_taken", "near_miss", "way")):
         if g_[k_]:
             out_[:, j_] = pt_[:, g_[k_]].sum(1)
     return out_

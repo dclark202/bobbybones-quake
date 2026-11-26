@@ -125,6 +125,7 @@ def games(pol, upd, ctrl, label, ps, table=False):
             try:
                 v = json.load(open(js))["maps"][mp]
                 res[mp] = dict(share=v["frag_share"], won=v["won"], lost=v["lost"], hit=v["he"]["hit_rate"], spm=v["he"]["shots_per_min"],
+                               easy=v.get("easy"), stuck=v.get("stuck"),    # (2.3c: his easy items taken, his stuck seconds; none without EASY_LOG / STUCK_LOG)
                                owned=v["he"].get("weapons_owned"), hand=v["he"].get("in_hand_by_distance"))   # (1.7c) the rail owned, his hand by distance
                 if CHECK_ALARMS:                             # (2.2e) the two alarms' numbers: the red armor share, his and the opponent's; empty in hand
                     res[mp].update(red=v["he"].get("red_share"), red_opp=v["opponent"].get("red_share"), empty=v["he"].get("empty_in_hand"))
@@ -138,6 +139,17 @@ def games(pol, upd, ctrl, label, ps, table=False):
     say("check update", upd, "against", label, "(ten maps, PERCEPT_SPEED {}):".format(ps), "record {}-{}".format(W_, L_),
         "win rate {:.1%}".format(W_ / max(1, W_ + L_)), "frag share {:.1%}".format(mean),
         "|", {k: "{}-{} {:.0%}".format(v["won"], v["lost"], v["share"]) for k, v in res.items() if "share" in v})
+    ez_ = {k: v["easy"] for k, v in res.items() if v.get("easy")}
+    if ez_:                                                  # (2.3c, the card: the easy items taken and the stuck seconds beside the record)
+        st_ = {k: v["stuck"] for k, v in res.items() if v.get("stuck")}
+        say("check update", upd, "against", label, "easy items taken (detour 0.5 s, in view) {:.1%} (1 s: {:.1%}; weapons lacked {:.1%}; ammo {:.1%}), "
+            "passes a player-minute {:.2f} | stuck seconds a player-minute on the way {:.2f}, at the target {:.2f}, no way {:.2f} | by map {}".format(
+                sum(v["taken_05"] for v in ez_.values()) / len(ez_), sum(v["taken_10"] for v in ez_.values()) / len(ez_),
+                sum(v["weapons_lacked_05"] for v in ez_.values()) / len(ez_), sum(v["ammo_05"] for v in ez_.values()) / len(ez_),
+                sum(v["passes_05"] for v in ez_.values()) / len(ez_),
+                sum(v["on_the_way"] for v in st_.values()) / max(1, len(st_)), sum(v["at_target"] for v in st_.values()) / max(1, len(st_)),
+                sum(v["no_way"] for v in st_.values()) / max(1, len(st_)),
+                {k: "{:.0%}".format(v["taken_05"]) for k, v in ez_.items()}))
     ow_ = {k: v["owned"] for k, v in res.items() if v.get("owned")}
     if ow_:                                                  # (1.7c) the rail owned by map: the one number the play-time rules could not move
         say("check update", upd, "weapons owned (of his time alive), rail by map:", {k: "{:.0%}".format(v["rg"]) for k, v in ow_.items()},

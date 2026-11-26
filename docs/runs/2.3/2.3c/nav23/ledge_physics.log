@@ -1,0 +1,24 @@
+== cure AUTO_HOP=0 (E.AUTO_HOP False)
+  448 832 -64: in the pit's corner (YA), his most common spot and yaw | held : start z -103.6, highest -103.9, last -103.9, ends at [399.1000061035156, 776.9000244140625, -103.9000015258789]
+  448 832 -64: in the pit's corner (YA), his most common spot and yaw | fresh: start z -103.6, highest 11.4, last -23.9, ends at [399.1000061035156, 879.5, -23.899999618530273]
+  448 832 -64: in the pit's corner (YA), his second yaw | held : start z -103.6, highest -103.9, last -103.9, ends at [426.8999938964844, 776.9000244140625, -103.9000015258789]
+  448 832 -64: in the pit's corner (YA), his second yaw | fresh: start z -103.6, highest 27.2, last 26.5, ends at [483.20001220703125, 944.9000244140625, 26.5]
+  448 832 -64: below the 56-unit step to 463 815 -48 (YA) | held : start z -103.6, highest -103.9, last -103.9, ends at [465.8999938964844, 816.9000244140625, -103.9000015258789]
+  448 832 -64: below the 56-unit step to 463 815 -48 (YA) | fresh: start z -103.6, highest -56.6, last -56.6, ends at [472.29998779296875, 816.9000244140625, -56.599998474121094]
+  448 832 -64: on the ledge below 463 863 8 (YA) | held : start z -47.6, highest -47.9, last -47.9, ends at [448.8999938964844, 832.9000244140625, -47.900001525878906]
+  448 832 -64: on the ledge below 463 863 8 (YA) | fresh: start z -47.6, highest 55.4, last 45.6, ends at [560.9000244140625, 944.9000244140625, 45.599998474121094]
+== sinister AUTO_HOP=0 (E.AUTO_HOP False)
+  704 64 64: the 32-unit step to the ledge (YA2, RL), his most common spot and yaw | held : start z 56.4, highest 56.1, last 56.1, ends at [720.9000244140625, 56.900001525878906, 56.099998474121094]
+  704 64 64: the 32-unit step to the ledge (YA2, RL), his most common spot and yaw | fresh: start z 56.4, highest 135.4, last 132.8, ends at [726.0999755859375, 342.70001220703125, 132.8000030517578]
+== cure AUTO_HOP=1 (E.AUTO_HOP True)
+  448 832 -64: in the pit's corner (YA), his most common spot and yaw | held : start z -103.6, highest 11.4, last -10.8, ends at [415.0, 894.0, -10.800000190734863]
+  448 832 -64: in the pit's corner (YA), his most common spot and yaw | fresh: start z -103.6, highest 23.9, last 23.9, ends at [431.8999938964844, 944.9000244140625, 23.899999618530273]
+  448 832 -64: in the pit's corner (YA), his second yaw | held : start z -103.6, highest 42.6, last 21.2, ends at [490.8999938964844, 944.9000244140625, 21.200000762939453]
+  448 832 -64: in the pit's corner (YA), his second yaw | fresh: start z -103.6, highest 37.0, last 15.6, ends at [491.8999938964844, 944.9000244140625, 15.600000381469727]
+  448 832 -64: below the 56-unit step to 463 815 -48 (YA) | held : start z -103.6, highest -56.6, last -68.0, ends at [471.20001220703125, 816.9000244140625, -68.0]
+  448 832 -64: below the 56-unit step to 463 815 -48 (YA) | fresh: start z -103.6, highest -56.6, last -68.0, ends at [471.5, 816.9000244140625, -68.0]
+  448 832 -64: on the ledge below 463 863 8 (YA) | held : start z -47.6, highest 73.9, last 50.9, ends at [560.9000244140625, 944.9000244140625, 50.900001525878906]
+  448 832 -64: on the ledge below 463 863 8 (YA) | fresh: start z -47.6, highest 73.9, last 50.9, ends at [560.9000244140625, 944.9000244140625, 50.900001525878906]
+== sinister AUTO_HOP=1 (E.AUTO_HOP True)
+  704 64 64: the 32-unit step to the ledge (YA2, RL), his most common spot and yaw | held : start z 56.4, highest 139.4, last 135.2, ends at [732.5999755859375, 401.1000061035156, 135.1999969482422]
+  704 64 64: the 32-unit step to the ledge (YA2, RL), his most common spot and yaw | fresh: start z 56.4, highest 139.4, last 135.2, ends at [735.2999877929688, 418.1000061035156, 135.1999969482422]

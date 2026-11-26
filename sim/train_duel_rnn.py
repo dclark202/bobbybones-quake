@@ -156,6 +156,7 @@ def worker(remote, bsp, matches, seed, nav, loadout, item_reward, drill_p, drill
     OUT_WR = os.environ.get("OUT_WINRAW") == "1"             # (2.1f, --outlook) each seat's win_raw a frame (the stream --head2-pay win pays)
     O22_ = os.environ.get("O22") == "1"                      # (2.2a, --out22) each seat's o22_pack() a frame; the description's numbers at a tick
     FG22_ = os.environ.get("FG22") == "1"                    # (2.2b, --fight22) the fight options' numbers at a tick; each seat's fight state and
+    NR23_ = os.environ.get("NR23") == "1"                    # (2.3c, --near23) the nearby rows at a keep reading, the bound place a frame
     if FG22_:                                                # his pay by part a frame; o22_pack() a frame
         import fight22 as fight22_w
     if O22_:
@@ -210,6 +211,11 @@ def worker(remote, bsp, matches, seed, nav, loadout, item_reward, drill_p, drill
                 delta["pay4"] = [fight22_w.pay_parts(E_, info)]
                 if want_:
                     delta["fgf"] = [fight22_w.pack(env)]
+            if NR23_:                                        # (2.3c, --near23) per seat (lists: not summed): the bound place (-1: none) a frame;
+                n_ = env.n                                   # the rows for the coming keep reading (made now, held by the simulator: a choice binds by them)
+                delta["nrb"] = [np.asarray(env.near_c[:n_], np.int16).copy() if getattr(env, "nr_n", -1) == n_ else np.full(n_, -1, np.int16)]
+                if want_:
+                    delta["near"] = [env.near_pack(refresh=True)]
             delta["way_trips"] = list(getattr(env, "way_trips", ()))      # (WAYS) this step's trips between two places: [from, to, 16 points]
             if getattr(E_, "RDRILL", False):                 # (2.2e, RDRILL) per seat (a list: not summed), on the frame the inputs just sent describe (the
                 rq_ = np.repeat(env.rdr_m, env.n // env.M)[:env.n]    # next frame played): 1 his seat in a rail drill, 2 the drill's target's seat, 0 neither
@@ -398,6 +404,8 @@ LIVE_RANGE["BRANCH_LONG_P"] = (0.0, 1.0)                     # window; the long 
 LIVE_RANGE["INS_LONG_W"] = (0.0, 1.0)
 LIVE_TRAINER = LIVE_TRAINER + ("KEEPQ_G", "KEEP_TEACH", "STAY_W", "BRANCH_ZONE_P")   # (2.1, owner 11-14: the lock's replacement) the share of
 LIVE_RANGE["HELD_G"] = (0.0, 1.0)
+LIVE_TRAINER = LIVE_TRAINER + ("NEAR_ROWS",)                       # (2.3c, --near23) the nearby rows' share: 0 masked out, 1 open
+LIVE_RANGE["NEAR_ROWS"] = (0.0, 1.0)
 LIVE_TRAINER = LIVE_TRAINER + ("PULL_G",)                          # (2.1d, --pull) the pull's strength: PULL_G x log(the plan's odds) on his target scores
 LIVE_RANGE["PULL_G"] = (0.0, 5.0)
 LIVE_TRAINER = LIVE_TRAINER + ("SLOW_MIX", "SLOW_BACK", "SLOW_PICK")   # (2.1e, --slow-half) the pull's source mix (0: the fast plan, 1: the picked slow
@@ -429,6 +437,7 @@ LIVE_RANGE["RAIL_LINE_PAY"] = (0.0, 1.0)
 LIVE_RANGE["RAIL_FAR_PAY"] = (0.0, 1.0)
 LIVE_RANGE["RDRILL_P"] = (0.0, 0.5)                                  # (2.2e, the simulator's RDRILL) the rail drill's share of the playing time
 LIVE_RANGE["RACE_P"] = (0.0, 0.6)                                    # (2.3a, the simulator's RACE) the races' share of the playing time
+LIVE_RANGE["SMALL_W"] = (0.0, 5.0)                                   # (2.3c, the simulator's PICK23) the new pickups' pay scale
 LIVE_RANGE["RACE_OWN"] = (0.0, 1.0)                                  # ... his own times into the travel-time inputs (change 8)
 LIVE_RANGE["KEEPQ_G"] = (0.0, 1.0)                         # his quiet seconds the keep choice's quiet layer decides (with KEEP_ZONE=1; the
 LIVE_RANGE["KEEP_TEACH"] = (0.0, 100.0)                      # rest: the lock rule); the weight of the keep choice's lesson toward the stay
@@ -1341,6 +1350,20 @@ def main():
                     "picker's score of 'the enemy' (rounded to half precision, stored as played); no fight options, no practice, no weapon "
                     "nudge, nothing shut; it learns by PPO from his every target decision with its own pay; its two forecasts as 2.2b's")
     ap.add_argument("--lev-g", type=float, default=0.0, help="(--lever) the start of live LEV_G: the lever's share (0: he plays as without it)")
+    ap.add_argument("--near23", type=int, default=0, help="(2.3c, docs/runs/2.3/2.3c/CARD.md change 1; the simulator's NEAR23=1, --head2, --held 1) "
+                    "THE ITEM PICKER'S 8 NEARBY-PICKUP ROWS: one shared scorer (sim/near23.py, the policy's 'near', its own Adam 'nr_opt' at "
+                    "--near-lr, the decay H2_L2 on its layers from the first update) on each row's numbers and the item picker's state, its "
+                    "scores in the one target list beside the 17 (the action's value 17 + the row), held dice by place; its gradient only "
+                    "in the item picker's own term. Live NEAR_ROWS (0: masked out exactly; above: OFF x (1 - share) on the rows' logits); the "
+                    "league's seats never play them. 0: nothing of it")
+    ap.add_argument("--near-rows", type=float, default=0.0, help="(--near23) the start of live NEAR_ROWS (0 .. 1)")
+    ap.add_argument("--near-lr", type=float, default=1e-4, help="(--near23) the scorer's Adam's rate")
+    ap.add_argument("--near-hid", type=int, default=64, help="(--near23) the scorer's width (a new scorer only; a file's keeps its own)")
+    ap.add_argument("--value-parts", type=int, default=0, help="(2.3c change 4) 1: ONE VALUE ESTIMATE PER PAY PART: the hands' value = v (combat: "
+                    "everything but the items and the win part) + vpi (items: the item group's pay and the way pay) + vpw (the win part); the item "
+                    "picker's = its v (items) + h2vw (the win part x --win-scale-items); vpi, vpw, h2vw at zero at the start, their own Adam "
+                    "('vp_opt'). Each part learns its own return (GAE of its own pay, the same gamma and lambda); the advantages are those of "
+                    "the summed value (GAE is linear: the sum of the parts' advantages). Each part's explained variance in the record")
     ap.add_argument("--lev-from", type=int, default=0, help="(--lever) the rollouts of the run's updates up to this one (its own count, as --h2-choice-warm's) "
                     "play the lever at share 0 whatever LEV_G says; from the next one at LEV_G (2.2c: 10, the lever on from update 11's rollout, "
                     "with the item picker's choices taught again)")
@@ -1991,6 +2014,8 @@ def main():
     print("the judge's guard: " + ("--old-judge-replay 1: " if not ok_g_ else "") + why_g_, flush=True)
     if a.fight22:                                            # (2.2b) ... and the fight options' numbers at a tick, each seat's fight state, his pay by
         os.environ["FG22"] = "1"                             # part a frame, o22_pack() a frame (the tracker's truths): reads only
+    if a.near23:                                             # (2.3c) ... and the nearby rows at a keep reading, the bound place a frame: reads only
+        os.environ["NR23"] = "1"
     if a.obs_half:                                         # (retired 2026-11-15) refused: the inputs are always rounded at their source
         print("--obs-half is retired (owner, 2026-11-15): the inputs are now always rounded to half precision at their source, "
               "played and learnt alike; remove it from the command",
@@ -2242,6 +2267,7 @@ def main():
     RF_CK = None                                             # (--rule-fade, v0.4.2a) the faded columns and the gate: come with the network
     INPUTS_CK = INPUT_NAMES_CK = None                        # (1.8, sim/input_list.py) the cleaned list the network reads
     H2_CK = None                                             # (--head2, v0.4.3) the strategy head's layout: comes with the network
+    NR_CK0 = None                                            # (--near23, 2.3c) the start file (its scorer's layout)
     WV_CK = None                                             # (--win-value, v0.4.3) the shadow win value: its layout and weights
     MS_CK = APR_CK = None                                    # (2.1, --map-sense, --appraise) top-level entries too, never in "model"
     STAY_CK = None                                           # (2.1, --stay) the same
@@ -2254,6 +2280,7 @@ def main():
     INS_CK = KN_CK = SPW_CK = None
     if a.resume and os.path.exists(os.path.join(out, "policy.pt")):
         ck0_ = torch.load(os.path.join(out, "policy.pt"), weights_only=False, map_location="cpu")
+        NR_CK0 = ck0_                                        # (2.3c, --near23) the file's scorer layout is read from it
         ATT = ck0_.get("attn")
         SLOW_CK = ck0_.get("slow")
         HEAD_CK = ck0_.get("head")
@@ -2737,6 +2764,15 @@ def main():
     # plan into the hands' GRU is a number there (no gradient into the head); every other lesson (the item picker's, the fight network's and
     # the lever's, the brain's forecasts, the hands' own forecasts --aux, the teachers) leaves the drill's frames out. Off: nothing of it runs.
     RDR_ON = bool(getattr(E_, "RDRILL", False))
+    NR_ON = bool(a.near23)                                   # (2.3c, --near23) the item picker's nearby rows (sim/near23.py)
+    assert not NR_ON or bool(getattr(E_, "NEAR23", False)), "--near23 1: the simulator with NEAR23=1"
+    assert not NR_ON or (H2 and a.held), "--near23 1: with --head2 and --held 1"
+    VP_ON = bool(a.value_parts)                              # (2.3c, --value-parts) one value estimate per pay part
+    if NR_ON or VP_ON:
+        import near23 as near23_
+    NR_L = None
+    if NR_ON:                                                # (the scorer's layout: the file's own, else a new one)
+        NR_L = (NR_CK0 or {}).get("near23") or near23_.layout(int(E_.NR_F), int(H2L["size"]), a.near_hid)
     # (2.3a, the simulator's RACE: docs/runs/2.3/2.3a/CARD.md) WHO LEARNS FROM A RACE'S FRAMES: only the hands, as the drill's (the same channel,
     # code 3 a racing seat). On a race's frames: the hands' PPO terms (every output but the target and its way: head_masks' rc; the weapon key,
     # fire, the view and the jump learn there), their value and entropy; the item picker's plan into the hands' GRU a number there; every other
@@ -2857,6 +2893,17 @@ def main():
                 self.head2 = head2_.make_module(H2L)
             if RDR_ON:                                           # (2.2e, RDRILL) the hands told "a drill": zeros, made without a draw
                 self.rdr_emb = nn.Parameter(torch.zeros(256))
+            if NR_ON:                                            # (2.3c, --near23) the nearby rows' scorer: its last layer at zero, its own stream
+                self.near = near23_.make_module(NR_L)
+            if VP_ON:                                            # (2.3c, --value-parts) the items' and the win part's values (the hands'; the item
+                with torch.random.fork_rng(devices=[]):          # picker's win part on its value's input): zeros, made without a draw
+                    self.vpi = nn.Linear(H, 1)
+                    self.vpw = nn.Linear(H, 1)
+                    if H2:
+                        self.h2vw = nn.Linear(int(H2L["size"]) + H, 1)
+                for m_ in [self.vpi, self.vpw] + ([self.h2vw] if H2 else []):
+                    nn.init.zeros_(m_.weight)
+                    nn.init.zeros_(m_.bias)
             if RCB_ON:                                           # (2.3b, RACE_B) the race's own value output: zeros, made without a draw
                 with torch.random.fork_rng(devices=[]):
                     self.vr = nn.Linear(H, 1)
@@ -2989,7 +3036,23 @@ def main():
             lp_ = torch.where(v_ == 3, torch.logsumexp(self.logits[..., [0, 2]], -1), lp_)
             return torch.where(v_ == 4, torch.zeros_like(lp_), lp_)
 
+    import threading as threading_nr                         # (2.3c, --near23) the rows' logits the next dists() reads with the intention's: [..., SLOTS];
+    NRH_T = threading_nr.local()                             # one holder a thread (--overlap: the next rollout plays in a thread of its own while
+
+    class NrHold:                                            # this update learns)
+        def __getitem__(self, i_):
+            return getattr(NRH_T, "v", None)
+
+        def __setitem__(self, i_, v_):
+            NRH_T.v = v_
+    NRH_ = NrHold()
+
     def dists(logits):
+        if NR_ON and NRH_[0] is not None and tuple(NRH_[0].shape[:-1]) == tuple(logits.shape[:-1]):   # (2.3c) the intention's list: the 17 and the rows
+            ls_ = list(logits.split(ACTION_DIMS, -1))
+            out_ = [(JumpCat if (JE and j_ == V_HEAD) else torch.distributions.Categorical)(logits=l) for j_, l in enumerate(ls_)]
+            out_[I_HEAD] = torch.distributions.Categorical(logits=torch.cat([ls_[I_HEAD], NRH_[0].to(ls_[I_HEAD].dtype)], -1))
+            return out_
         if JE:
             return [(JumpCat if j_ == V_HEAD else torch.distributions.Categorical)(logits=l) for j_, l in enumerate(logits.split(ACTION_DIMS, -1))]
         return [torch.distributions.Categorical(logits=l) for l in logits.split(ACTION_DIMS, -1)]
@@ -3025,7 +3088,7 @@ def main():
         bad = net.load_state_dict(sd, strict=False)          # the learner's own readout reads every seat)
         odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith("aux.") and not k_.startswith("head.aux.")
                and not k_.startswith(BRAIN_PFX) and not k_.startswith("attn.btok_")      # (v0.4.1: a file without the brain's token plays it shut)
-               and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias")]   # (2.2e: a file without the drill's vector: zeros, never added outside a drill; 2.3b: without the race's value: zeros, read on a race's frames only)     # (v0.3.11: the belief readout, as the aux layers; v0.4.0: the belief)
+               and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias") and not k_.startswith(("near.", "vpi.", "vpw.", "h2vw."))]   # (2.2e: a file without the drill's vector: zeros, never added outside a drill; 2.3b: without the race's value: zeros, read on a race's frames only)     # (v0.3.11: the belief readout, as the aux layers; v0.4.0: the belief)
         assert not odd, "the network does not fit: {}".format(odd)
 
     HEAD_SHUT = ("plan_in.", "target.", "way.", "win.", "aux.")      # (--head) the links of a new head: zeros
@@ -3244,9 +3307,13 @@ def main():
         pol.pi.bias[sum(ACTION_DIMS[:6])] += 3.0
     opt = torch.optim.Adam([p_ for n_, p_ in pol.named_parameters() if not n_.startswith("legs.") and not (HEADL and n_.startswith("head."))
                             and not (UNI_ON and n_.startswith(UNI_PFX)) and not n_.startswith(BRAIN_PFX) and not n_.startswith("attn.btok_")
-                            and not (H2 and n_.startswith("head2.")) and n_ != "rdr_emb" and not n_.startswith("vr.")],
+                            and not (H2 and n_.startswith("head2.")) and n_ != "rdr_emb" and not n_.startswith("vr.")
+                            and not n_.startswith(("near.", "vpi.", "vpw.", "h2vw."))],
                            lr=a.lr, eps=1e-5, **({"fused": True} if a.adam_fused else {}))   # (LEGS_IN: not the branch; --head: not the head)
     VR_OPT = torch.optim.Adam(list(pol.vr.parameters()), lr=a.lr, eps=1e-5) if RCB_ON else None   # (2.3b, RACE_B) the race's value: its own Adam
+    NR_OPT = torch.optim.Adam(list(pol.near.parameters()), lr=a.near_lr, eps=1e-5) if NR_ON else None   # (2.3c) the nearby rows' scorer: its own Adam
+    VP_OPT = (torch.optim.Adam(list(pol.vpi.parameters()) + list(pol.vpw.parameters()) + (list(pol.h2vw.parameters()) if H2 else []), lr=a.lr, eps=1e-5)
+              if VP_ON else None)                            # (2.3c) the value parts: their own Adam at the hands' rate
     RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5) if RDR_ON else None   # (2.2e, RDRILL) the drill's vector: its own Adam at the
     #                                                          hands' rate (the main optimizer's groups and their saved state untouched; its state in policy.pt "rdr_opt")
     if HEADL:                                                # (--head) the head in a group of its own at --head-lr-scale of the rate
@@ -3400,6 +3467,17 @@ def main():
         elif RDR_OPT is not None:
             print("rail drill: the drill vector ({}) and its Adam start at zero (|vector| {:.4g})".format(
                 "in the file" if "rdr_emb" in ck["model"] else "not in the file", float(pol.rdr_emb.norm())), flush=True)
+        if NR_OPT is not None and ck.get("nr_opt") is not None:     # (2.3c) the nearby rows' scorer's Adam, as saved (a start without it: cold)
+            NR_OPT.load_state_dict(ck["nr_opt"])
+        if NR_ON:
+            print("nearby rows (2.3c): the scorer {} (|v| {:.4g}), its Adam {}".format("from the file" if "near.v.weight" in ck["model"] else "new (not in the file)",
+                  float(pol.near.v.weight.norm()), "from the file" if ck.get("nr_opt") is not None else "cold"), flush=True)
+        if VP_OPT is not None and ck.get("vp_opt") is not None:     # (2.3c) the value parts' Adam, as saved
+            VP_OPT.load_state_dict(ck["vp_opt"])
+        if VP_ON:
+            print("value parts (2.3c): vpi, vpw{} {} (|vpi| {:.4g}, |vpw| {:.4g}), their Adam {}".format(
+                ", h2vw" if H2 else "", "from the file" if "vpi.weight" in ck["model"] else "at zero (not in the file)", float(pol.vpi.weight.norm()),
+                float(pol.vpw.weight.norm()), "from the file" if ck.get("vp_opt") is not None else "cold"), flush=True)
         if VR_OPT is not None and ck.get("vr_opt") is not None:     # (2.3b) the race value's Adam, as saved (a start without it: cold)
             VR_OPT.load_state_dict(ck["vr_opt"])
             print("races (2.3b): the race's value output and its Adam loaded from policy.pt (|weight| {:.4g})".format(float(pol.vr.weight.norm())), flush=True)
@@ -4124,7 +4202,9 @@ def main():
                            else ({"spawn": SPW_CK} if SPW_CK is not None else {})),           # (2.1, --spawn-odds: the same)
                         **({"switch_fade": float(FADE[0])} if a.switch_fade else {}),
                         **({"rdr_opt": RDR_OPT.state_dict()} if RDR_OPT is not None else {}),
-                        **({"vr_opt": VR_OPT.state_dict()} if VR_OPT is not None else {}),     # (2.3b, RACE_B: the race value's Adam; vr in "model")   # (2.2e, RDRILL: the drill vector's Adam; the vector is in "model")
+                        **({"vr_opt": VR_OPT.state_dict()} if VR_OPT is not None else {}),
+                        **({"nr_opt": NR_OPT.state_dict(), "near23": NR_L} if NR_OPT is not None else {}),   # (2.3c: the scorer is in "model": near.*)
+                        **({"vp_opt": VP_OPT.state_dict()} if VP_OPT is not None else {}),           # (2.3c: vpi, vpw, h2vw are in "model")     # (2.3b, RACE_B: the race value's Adam; vr in "model")   # (2.2e, RDRILL: the drill vector's Adam; the vector is in "model")
                         env_module=a.env, group=groups[0], groups=groups,
                         **({"inputs": INPUTS_CK, "input_names": INPUT_NAMES_CK} if INPUTS_CK else {}),   # (1.8) the cleaned list it reads, by name
                         **({"wrule": 1} if a.wrule >= 0 else {}),      # (1.7c) trained under the pros' weapon table: the checks play the save under it
@@ -4313,6 +4393,8 @@ def main():
     H2_M, H2_CW, SEEK_W = [0.0], [1.0], [1.0]                # (b1.4a) the mix, a factor on the copy lesson, a factor on the way pay (all live)
     KEEP_GV = [0.0]                                          # (1.4c) the keep choice's share (live KEEP_G)
     HELD_GV = [0.0]                                          # (2.1c) the held draw's share of his trips (live HELD_G)
+    NRV_ = [float(a.near_rows)]                              # (2.3c, --near23) the nearby rows' share (live NEAR_ROWS)
+    NRGEN = None                                             # (2.3c) the nearby rows' held numbers: a stream of their own (the 17's untouched)
     HELD = bool(H2 and a.held)
     assert not a.held or H2, "--held: only with --head2"
     assert not (HELD and (KEEP or ORDER)), "--held: not with a keep choice in the network or --ordered-heads (the held draw is the only decider)"
@@ -4863,7 +4945,11 @@ def main():
                         e_ = e_.to(dev)
                         xe_ = X[jE_[e_].cpu(), sE_[e_].cpu()].to(dev).float()
                         Le_, _ = FN(xe_)
-                        z_ = ev_["it"].to(dev)[e_].float() + fightnet_.lever_vec(ev_["g"].to(dev)[e_].float() * Le_, ACTION_DIMS[I_HEAD], torch)
+                        lvv_ = fightnet_.lever_vec(ev_["g"].to(dev)[e_].float() * Le_, ACTION_DIMS[I_HEAD], torch)
+                        it_l = ev_["it"].to(dev)[e_].float()
+                        if it_l.shape[-1] > lvv_.shape[-1]:              # (2.3c) the nearby rows beside the 17: the lever adds nothing there
+                            lvv_ = torch.cat([lvv_, torch.zeros(lvv_.shape[0], it_l.shape[-1] - lvv_.shape[-1], device=lvv_.device)], -1)
+                        z_ = it_l + lvv_
                         lp_ = torch.log_softmax(z_, -1).gather(1, pk_e[e_][:, None]).squeeze(1)
                         lp0_ = ev_["lp"].to(dev)[e_].float()
                         ae_ = fightnet_.std_adv(AE_[e_], torch.ones_like(AE_[e_]))
@@ -4973,7 +5059,8 @@ def main():
         out_ = dict(played=dict(FGR["dials"], h2_wadd=float(H2_WADD_V[0]), gate=float(FGT_GATE_V[0])), lever=dict(by_state=by_, sizes=sizes_),
                     play=play_, contest=con_, rail=rail_, pay_terms=terms_, projectiles=proj_,
                     near_miss=dict(bursts_near_unhurt=int(nm_[0]), paid=int(nm_[1]), pay_sum=round(float(nm_[3]), 5)),
-                    nonfinite=int(np.asarray(FGR["cnt"])[46]), lesson=FG_ST[0], tracker_pass=(O22_ST[0] or {}).get("pass"))
+                    nonfinite=int(np.asarray(FGR["cnt"])[46]), lesson=FG_ST[0], tracker_pass=(O22_ST[0] or {}).get("pass"),
+                    **({"tracker": (O22_ST[0] or {}).get("tracker"), "readouts_cal": (O22_ST[0] or {}).get("readouts_cal")} if (NR_ON or VP_ON) else {}))
         if rw_ is not None:
             out_["rail_would"] = rw_
         if fs_ is not None:
@@ -5412,6 +5499,23 @@ def main():
         if nb_ is not None:
             P_ = tracker_.predict(pol.head2.trk, nb_["X"], dev)
             acc_.add_b("all", P_[:, :tracker_.NB].numpy(), nb_["Y"][:, :tracker_.NB].numpy(), nb_["M"][:, :tracker_.NB].numpy())
+            if NR_ON or VP_ON:                                   # (2.3c, the card's readouts) fight odds (1 - fo_lose) and danger (idie5): how well their
+                try:                                             # odds match what happened, by tenths, before they learn from these rows (prequential)
+                    pr_ = P_[:, :tracker_.NB].numpy().astype(np.float64)      # (tracker.predict gives the chances already: readable())
+                    yy_, mm_ = nb_["Y"][:, :tracker_.NB].numpy(), nb_["M"][:, :tracker_.NB].numpy().astype(bool)
+                    cal_ = {}
+                    for nm_, j_, flip_ in (("fight_odds", tracker_.OUTS.index("fo_lose"), True), ("danger", tracker_.OUTS.index("idie5"), False)):
+                        m_ = mm_[:, j_]
+                        p_ = (1.0 - pr_[m_, j_]) if flip_ else pr_[m_, j_]
+                        y_ = (1.0 - yy_[m_, j_]) if flip_ else yy_[m_, j_]
+                        b_ = np.minimum((p_ * 10).astype(np.int64), 9)
+                        cal_[nm_] = dict(rows=int(m_.sum()), base=round(float(y_.mean()), 4) if m_.any() else None,
+                                         brier=round(float(((p_ - y_) ** 2).mean()), 5) if m_.any() else None,
+                                         tenths=[[int((b_ == k_).sum()), round(float(p_[b_ == k_].mean()), 3) if (b_ == k_).any() else None,
+                                                  round(float(y_[b_ == k_].mean()), 3) if (b_ == k_).any() else None] for k_ in range(10)])
+                    st_["readouts_cal"] = cal_
+                except Exception as e_cal:                       # noqa: BLE001  (a readout: never stops the run)
+                    st_["readouts_cal"] = dict(error=repr(e_cal)[:200])
             add_q("all", P_, nb_["Y"], nb_["M"], nb_["rule"], nb_["seen"])
             for q_ in torch.unique(nb_["q"]).tolist():
                 s_ = nb_["q"] == q_
@@ -5482,6 +5586,9 @@ def main():
             HELD_GV[0] = float(pol.head2.held_g)
             HGEN = torch.Generator(device=dev)
             HGEN.manual_seed(2121)
+            if NR_ON:                                        # (2.3c) the nearby rows' held numbers: their own stream
+                NRGEN = torch.Generator(device=dev)
+                NRGEN.manual_seed(2303)
             print("held draw (2.1c): share {:.4f} of his trips (the rest: the lock rule, INTENT_HOLD)".format(HELD_GV[0]), flush=True)
         if KEEP:                                             # (1.4c) the keep choice's share: the file's own unless set; live KEEP_G
             with torch.no_grad():
@@ -5680,6 +5787,7 @@ def main():
                 "jump_tries", "jump_over", "jump_short", "jump_far", "jump_frames", "move_frames", "move_arrive", "move_speed", "move_fast",
                 "rj_tries", "rj_over", "rj_frames", "rj_shots",
                 "hurt_dmg", "legs", "games", "open", "moments", "overtime", "rail_start", "pro_start", "people_start", "gen_start", "run_item")
+    MAP_KEYS = MAP_KEYS + ("st_stuck", "ez_pass", "st_jump", "nr")      # (2.3c) the stuck counter, the easy items, take-offs, the rows: by map too
     LIVE_PATH = os.path.join(out, "live.json")                         # (B-265) pay weights changed while the run trains
     LIVE_ON = hasattr(E_, "live_set")
     LIVE_START = {k_: os.environ.get(k_) for k_ in getattr(E_, "LIVE_VARS", ())}      # the run's start: its environment
@@ -5794,7 +5902,11 @@ def main():
 
         def __getitem__(self, j_):
             if j_ not in self.d:
-                self.d[j_] = (JumpCat if (JE and j_ == V_HEAD) else torch.distributions.Categorical)(logits=self.parts[j_])
+                nh_ = NRH_[0] if NR_ON else None              # (2.3c) the intention's list with the rows, as dists()
+                if nh_ is not None and j_ == I_HEAD and tuple(nh_.shape[:-1]) == tuple(self.parts[j_].shape[:-1]):
+                    self.d[j_] = torch.distributions.Categorical(logits=torch.cat([self.parts[j_], nh_.to(self.parts[j_].dtype)], -1))
+                else:
+                    self.d[j_] = (JumpCat if (JE and j_ == V_HEAD) else torch.distributions.Categorical)(logits=self.parts[j_])
             return self.d[j_]
 
         def __len__(self):
@@ -5939,6 +6051,11 @@ def main():
                             KEEPQ_GV[0] = min(1.0, max(0.0, float(lt_["KEEPQ_G"])))
                         else:
                             print("live: KEEPQ_G ignored (the network has no quiet layer)", flush=True)
+                    if "NEAR_ROWS" in lt_:                                             # (2.3c) the nearby rows' share, from the next rollout
+                        if NR_ON:
+                            NRV_[0] = min(1.0, max(0.0, float(lt_["NEAR_ROWS"])))
+                        else:
+                            print("live: NEAR_ROWS ignored (the run has no --near23 1)", flush=True)
                     if "HELD_G" in lt_:                                                # (2.1c) the held draw's share, from the next rollout
                         if HELD:
                             HELD_GV[0] = min(1.0, max(0.0, float(lt_["HELD_G"])))
@@ -6042,6 +6159,7 @@ def main():
                                   **({"BRANCH_ZONE_P": BR_ZP[0]} if BR_KEEP else {}),
                                   **({"KEEPQ_G": KEEPQ_GV[0]} if KQ else {}),
                                   **({"HELD_G": HELD_GV[0]} if HELD else {}),
+                                  **({"NEAR_ROWS": NRV_[0]} if NR_ON else {}),
                                   **({"PULL_G": PULL_GV[0]} if PULL else {}),
                                   **({"SLOW_MIX": SH_MIX[0], "SLOW_BACK": SH_BACK[0], "SLOW_PICK": SH_PICK[0]} if SHALF else {}),
                                   **({"OUT_G": OUT_GV[0], "OUT_PICK": OUT_PK[0], "OUT_TRIAL": OUT_TR[0]} if OUTL else {}),
@@ -6652,6 +6770,12 @@ def main():
         b_val = torch.zeros(T + 1, N, device=dev)
         b_rew = torch.zeros(T, N, device=dev)
         b_hr = torch.zeros(T, N, device=dev) if a.head2_pay != "all" else None   # (--head2-pay) the head's own pay
+        b_rpi = b_rpw = b_vpi = b_vpw = b_hrw = b_vhw = None             # (2.3c, --value-parts) the pay parts and their values
+        if VP_ON:
+            b_rpi, b_rpw = torch.zeros(T, N, device=dev), torch.zeros(T, N, device=dev)     # the hands' items and win parts of his pay (combat: the rest)
+            b_vpi, b_vpw = torch.zeros(T + 1, N, device=dev), torch.zeros(T + 1, N, device=dev)   # their values (b_val holds the sum)
+            if H2:
+                b_hrw, b_vhw = torch.zeros(T, N, device=dev), torch.zeros(T + 1, N, device=dev)  # the item picker's win part and its value (b_vh: the sum)
         b_done = torch.zeros(T, N, device=dev)
         b_w = torch.zeros(T, N, device=dev)
         b_live = torch.zeros(T, N, device=dev)                           # the intention head was read on that frame
@@ -6778,6 +6902,21 @@ def main():
             b_hchg = torch.zeros(T, N, dtype=torch.bool, device=dev)     # (a readout: the proof's worst frame) a change of target mid-trip on the frame
             b_hon = torch.zeros(T, N, dtype=torch.bool, device=dev)
             HD_CNT = torch.zeros(5, device=dev)                          # his seat-frames; on the held draw; readings applied there; of them a new draw; a change mid-trip
+        NR_ = NRP_ = None                                                # (2.3c, --near23) THE NEARBY ROWS: their logits as played (held from a keep
+        if NR_ON:                                                        # reading to the next), their numbers and places, the held numbers by place, the
+            NR_ = C.get("nr")                                            # bound place; carried to the next rollout. The rows of a reading are made by the
+            if NR_ is None:                                              # simulators on the frame before it (the workers' want_), as the fight's options
+                NR_ = dict(lg=torch.full((N, near23_.SLOTS), float("-inf"), device=dev), cand=torch.full((N, near23_.SLOTS), -1, dtype=torch.long, device=dev),
+                           gn=-torch.log(-torch.log(torch.rand(N, near23_.CMAX, generator=NRGEN, device=dev).clamp(1e-12, 1.0 - 1e-7))),
+                           bound=torch.full((N,), -1, dtype=torch.long, device=dev), X=None, valid=None, play=torch.zeros(N, dtype=torch.bool, device=dev))
+            NJ_ = T // BK
+            b_nrx = torch.zeros(NJ_, N, near23_.SLOTS, int(NR_L["nf"]), dtype=torch.float16)   # (each reading's rows' numbers: on the host)
+            b_nrv = torch.zeros(NJ_, N, near23_.SLOTS, dtype=torch.bool)                       # ... valid
+            b_nrp = torch.zeros(NJ_, N, dtype=torch.bool)                                      # ... the seats that played them (his)
+            b_nrl = torch.full((NJ_, N, near23_.SLOTS), float("-inf"), device=dev)             # ... their logits as played
+            NR_SH = float(NRV_[0])                                       # (this rollout's share)
+            NRS_ = torch.zeros(10, dtype=torch.float64, device=dev)      # (readouts: his readings with a row, rows, the size summed, its max; draws of a
+            #                                                              row on a held trip, of the 17; his seat-frames bound; readings; -; -)
         b_prf = b_stk = None                                             # (readouts: the proof's worst frame) the plan's refreshes, the slow halves' ticks
         PIH_PLAY = bool(PIH and PLAN is not None)                        # (2.1d) the plan inside the head is played: its odds of every seat made and
         b_pull = TL0_ = b_xp = None                                      # held here, OUTSIDE the readouts' guard (with the pull they are part of play:
@@ -7118,10 +7257,17 @@ def main():
                     hd_secs[0] += time.time() - t_hd
                 else:
                     logits, val, h = net.step(x, h, sm=SM, xl=xlu_, bt=bt_t, g2=H2S.adds(net.head2) if H2 else None, rd=rd_t)
+                    if VP_ON:                                            # (2.3c, --value-parts) the items' and the win part's values beside v (combat)
+                        b_vpi[t] = net.vpi(net.zl).squeeze(-1).float()
+                        b_vpw[t] = net.vpw(net.zl).squeeze(-1).float()
+                        val = val + b_vpi[t] + b_vpw[t]
                     if RCB_ON:                                           # (2.3b, RACE_B) on a race's frame the race's own value output
                         val = torch.where(b_rce[t], net.vr(net.zl).squeeze(-1), val)
                     if H2:                                               # (--head2) its value of this frame (before its tick)
                         b_vh[t] = head2_.value(net.head2, H2S.s, h)
+                        if b_vhw is not None:                            # (2.3c, --value-parts) the item picker's win part's value: the sum in b_vh
+                            b_vhw[t] = net.h2vw(torch.cat([H2S.s, h], -1)).squeeze(-1).float()
+                            b_vh[t] = b_vh[t] + b_vhw[t]
                         if b_vw is not None:                             # (2.1, --ins-pay-win) its value of the win-chance pay
                             b_vw[t] = head2_.value_w(net.head2, H2S.s, h)
                         s_keep_ = H2S.s                                  # (1.4c) the state this frame's outputs read (before its tick)
@@ -7359,11 +7505,39 @@ def main():
                                                  torch.zeros((), dtype=torch.float64, device=dev), torch.zeros((), dtype=torch.float64, device=dev),
                                                  torch.zeros((), dtype=torch.float64, device=dev)])
                     logits = wkey_add(logits, wa_h.float())
+                if NR_ON and t % BK == 0:                                # (2.3c, --near23) A KEEP READING OF THE NEARBY ROWS: the scorer on the item
+                    if NRP_ is not None:                                 # picker's state his outputs read (held from its tick) and each row's numbers,
+                        NR_["X"] = torch.from_numpy(np.asarray(NRP_["feat"], np.float16)).to(dev)     # his seats only (a league seat never plays
+                        NR_["valid"] = torch.from_numpy(np.asarray(NRP_["valid"], bool)).to(dev)      # them); held to the next reading, stored as played
+                        NR_["cand"] = torch.from_numpy(np.asarray(NRP_["cand"], np.int64)).to(dev)
+                        NRP_ = None
+                    j_n = t // BK
+                    if NR_["X"] is not None:
+                        NR_["play"] = (~snap_players) if has_snaps else torch.ones(N, dtype=torch.bool, device=dev)
+                        with torch.no_grad():
+                            sc_n = near23_.scores(net.near, H2S.s, NR_["X"]).float()
+                        NR_["lg"] = near23_.row_logits(sc_n, NR_["valid"], NR_["play"], NR_SH)
+                        b_nrx[j_n] = NR_["X"].half().cpu()
+                        b_nrv[j_n] = NR_["valid"].cpu()
+                        b_nrp[j_n] = NR_["play"].cpu()
+                        b_nrl[j_n] = NR_["lg"]
+                        mr_n = NR_["play"] & NR_["valid"].any(1)
+                        if bool(mr_n.any()):                             # (rule 13: the rows' scores' size at his readings)
+                            sz_n = near23_.size(sc_n, NR_["valid"])[mr_n]
+                            NRS_[0] += float(mr_n.sum())
+                            NRS_[1] += float(NR_["valid"][mr_n].sum())
+                            NRS_[2] += float(sz_n.sum())
+                            NRS_[3] = max(float(NRS_[3]), float(sz_n.max()))
+                    else:
+                        b_nrl[j_n] = NR_["lg"]
                 if LONG:
                     b_val2[t] = net.v2(net.zl)
                 if ORDER:                                                # (--ordered-heads) drawn in order
                     act, ds = draw(net, logits)
                 else:
+                    NRH_[0] = NR_["lg"] if (NR_ON and NR_SH > 0) else None   # (2.3c) the intention's distribution over the 17 and the rows (at share 0
+                    #                                                      the 17's alone: a draw from the list with the rows at -inf is not the same
+                    #                                                      draw under one seed, near_ident.py; the log-probabilities are, to the bit)
                     ds = dists(logits)
                     act = torch.stack([d.sample() for d in ds], -1)
                 lps = [d.log_prob(act[:, i]) for i, d in enumerate(ds)]
@@ -7406,11 +7580,14 @@ def main():
                     act = torch.where(snap_players[:, None], act_o, act)
                 if HELD:                                                 # (2.1c) the held draw. A seat whose target ended (or is "nothing", once a
                     cur_h = HD_["kf"][:, 2].long()                       # second) gets new random numbers and a new coin for the trip; under the
-                    fr_ = HD_["te"] | ((cur_h == 0) & (t % 40 == 0))     # coin its target is the highest of its scores plus its numbers, at every
+                    fr_ = HD_["te"] | ((cur_h == 0) & (t % 40 == 0) & ((NR_["bound"] < 0) if NR_ON else True))     # coin its target is the highest of its scores plus its numbers, at every
                     if fr_.any():                                        # keep reading (five a second; the simulator's keep column: d 1, c 1), and
                         gn_ = -torch.log(-torch.log(torch.rand(N, NI_H, generator=HGEN, device=dev).clamp(1e-12, 1.0 - 1e-7)))
                         cn_h = torch.rand(N, generator=HGEN, device=dev) < ((snap_players.float() * HG_OPP + (~snap_players).float() * HG_PLAY) if has_snaps else HG_PLAY)
                         HD_["g"] = torch.where(fr_[:, None], gn_, HD_["g"])   # changes only when his scores cross. The numbers are Gumbel's: a new
+                        if NR_ON:                                        # (2.3c) the rows' numbers by place: drawn anew with the trip's, their own stream
+                            gnn_ = -torch.log(-torch.log(torch.rand(N, near23_.CMAX, generator=NRGEN, device=dev).clamp(1e-12, 1.0 - 1e-7)))
+                            NR_["gn"] = torch.where(fr_[:, None], gnn_, NR_["gn"])
                         HD_["on"] = torch.where(fr_, cn_h, HD_["on"])    # draw is exactly a draw from his choice's probabilities
                         if OUT_PLAY and TR_ON:                           # (2.1f) TRIAL TRIPS: with its share, his new draw on a held trip goes to a
                             trn_ = (torch.rand(N, generator=OTGEN, device=dev) < TR_PLAY) & MINE_O & HD_["on"]   # target drawn evenly among those his
@@ -7423,7 +7600,14 @@ def main():
                         li_ = torch.where(snap_players[:, None], lo[:, HD_I0:HD_I0 + NI_H].float(), li_)
                     if OUT_PLAY and TRNEW_ is not None:                  # (2.1f) a trial trip's numbers: drawn from the Gumbel law GIVEN that the pick is
                         HD_["g"] = torch.where(TRNEW_[:, None], outlook_.gumbel_given_top(torch.log_softmax(li_, -1), OTR_["goal"], OTGEN), HD_["g"])
-                    ah_ = (torch.log_softmax(li_, -1) + HD_["g"]).argmax(-1)    # the trial's target: the trip then runs as any held trip, its
+                    if NR_ON:                                            # (2.3c) the held draw over the 17 and the rows: the rows' numbers held by place
+                        ah_ = (torch.log_softmax(torch.cat([li_, NR_["lg"]], -1), -1)
+                               + torch.cat([HD_["g"], near23_.held_noise(NR_["gn"], NR_["cand"])], -1)).argmax(-1)
+                        mn_ = HD_["on"] & NR_["play"] & ((t % BK == 0) | fr_)
+                        NRS_[4] += float((mn_ & (ah_ >= NI_H)).sum())
+                        NRS_[5] += float((mn_ & (ah_ < NI_H)).sum())
+                    else:
+                        ah_ = (torch.log_softmax(li_, -1) + HD_["g"]).argmax(-1)    # the trial's target: the trip then runs as any held trip, its
                     if OUT_PLAY and TRNEW_ is not None:                  # mid-trip changes when his scores cross; the pick at the draw set exactly
                         ah_ = torch.where(TRNEW_, OTR_["goal"], ah_)
                     FQ_F = None
@@ -7825,6 +8009,14 @@ def main():
             if FGT:                                                      # (2.2b) each seat's fight state, his pay by part, the options of the coming reading
                 FG_["st"] = torch.from_numpy(np.concatenate([r[3]["fg"][0] for r in res])).to(dev)
                 pay4_ = torch.from_numpy(np.concatenate([r[3]["pay4"][0] for r in res])).to(dev)
+                if VP_ON:                                                # (2.3c, --value-parts) the hands' items part (the item group, the way pay) and
+                    b_rpi[t] = (pay4_[:, 0] + pay4_[:, 7]).float()      # the win part
+                    b_rpw[t] = pay4_[:, 2].float()
+                    if b_hrw is not None:                                # ... the item picker's win part (x its scale)
+                        b_hrw[t] = float(a.win_scale_items) * pay4_[:, 2].float()
+                if NR_ON:                                                # (2.3c, readouts) the way pay of his seats, his seat-frames
+                    NRS_[8] += float(pay4_[:, 7][MINE_F].sum())
+                    NRS_[9] += float(MINE_F.sum())
                 FPAY_[t] = pay4_[MI_F][:, :3]
                 if LEVER:                                                # (2.2c, readouts) his damage dealt's pay
                     LVF_[2] += float(pay4_[MI_F][:, 4].sum())
@@ -7920,6 +8112,13 @@ def main():
             if HELD:                                                     # (2.1c) a seat on the held draw learns its target where it was a decision:
                 kf_n = torch.from_numpy(np.concatenate([r[23] for r in res]).astype(np.float32)).to(dev)   # a new draw applied, or a change
                 chg_ = kf_n[:, 2] != HD_["kf"][:, 2]                     # mid-trip (his scores crossed); a reading that kept the target is none
+                if NR_ON:                                                # (2.3c) another bound place is another target (the intention "nothing" both times)
+                    nrb_n = torch.from_numpy(np.concatenate([r[3]["nrb"][0] for r in res]).astype(np.int64)).to(dev)
+                    chg_ = chg_ | (nrb_n != NR_["bound"])
+                    NRS_[6] += float(((nrb_n >= 0) & NR_["play"]).sum())
+                    NR_["bound"] = nrb_n
+                    if "near" in res[0][3]:                              # (the rows for the coming reading)
+                        NRP_ = {k_: np.concatenate([r[3]["near"][0][k_] for r in res]) for k_ in ("feat", "valid", "cand")}
                 b_hchg[t] = chg_ & ~b_hfr[t]
                 dec_h = b_hfr[t] | chg_
                 if SH_PLAY:                                              # (2.1e, channel 4) a change of mind: his target changed on this frame without
@@ -8026,6 +8225,8 @@ def main():
                         la_e = FG_["levadd"][em_]
                         it_e = FG_["it"][em_].float().clone()
                         it_e[:, int(E_.EN_INTENT)] = it_e[:, int(E_.EN_INTENT)] - la_e
+                        if NR_ON:                                        # (2.3c) the list he drew from: the 17 and the nearby rows (as played)
+                            it_e = torch.cat([it_e, NR_["lg"][em_].float()], -1)
                         FEV_.append(dict(t=t, i=em_, pick=b_act[t, em_, I_HEAD].long(), lp=b_lpi[t][em_].float(), it=it_e,
                                          la=la_e, g=torch.full((len(em_),), LV_G, device=dev), draw=b_hfr[t][em_]))
                 if FGT and not LEVER:                                    # (2.2b) on the one list a change between fight options (the same target, the
@@ -8219,11 +8420,18 @@ def main():
                     FV_[J_F] = FV_[J_F - 1]
                 if H2:
                     b_vh[T] = head2_.value(net.head2, H2S.s, hT_)
+                    if b_vhw is not None:                                # (2.3c, --value-parts) the bootstrap's win part
+                        b_vhw[T] = net.h2vw(torch.cat([H2S.s, hT_], -1)).squeeze(-1).float()
+                        b_vh[T] = b_vh[T] + b_vhw[T]
                     if b_vw is not None:
                         b_vw[T] = head2_.value_w(net.head2, H2S.s, hT_)
             if RCB_ON:                                                   # (2.3b, RACE_B) the bootstrap on a race's frame: the race's own value
                 rT_ = torch.from_numpy((np.asarray(rdr_np) == 3) | (np.asarray(rdr_np) == 4)).to(dev)
                 vT_ = torch.where(rT_, net.vr(net.zl).squeeze(-1), vT_)
+            if VP_ON:                                                    # (2.3c, --value-parts) the bootstrap's parts (net.zl: the last frame's memory)
+                b_vpi[T] = net.vpi(net.zl).squeeze(-1).float()
+                b_vpw[T] = net.vpw(net.zl).squeeze(-1).float()
+                vT_ = vT_ + b_vpi[T] + b_vpw[T]
             b_val[T] = vT_
             if LONG:
                 b_val2[T] = net.v2(net.zl)
@@ -8303,6 +8511,13 @@ def main():
         if HELD:
             HELD_R = (HG_PLAY, [float(x_) for x_ in HD_CNT.cpu()])   # (handed to its own update through R: --overlap)
             C["hd"] = HD_                                                # (2.1c) the held draw's numbers, coins and ends, carried to the next rollout
+            if NR_ON:                                                    # (2.3c) the rows, their logits, held numbers and the bound place, carried too
+                if NRP_ is not None:                                     # (the rows made on the last frame: the next rollout's first reading)
+                    NR_["X"] = torch.from_numpy(np.asarray(NRP_["feat"], np.float16)).to(dev)
+                    NR_["valid"] = torch.from_numpy(np.asarray(NRP_["valid"], bool)).to(dev)
+                    NR_["cand"] = torch.from_numpy(np.asarray(NRP_["cand"], np.int64)).to(dev)
+                C["nr"] = NR_
+                NRH_[0] = None
         PULL_R = PLAN_ROWS = None                                        # (2.1d) the pull as played; the plan's rows for its lesson in the learner
         if PIH_PLAY:
             C["pl"], C["pj"] = PL_, PJ0_ + T // BK                       # (the odds held and the run's count of keep readings, carried over)
@@ -8454,7 +8669,10 @@ def main():
                     b_pull=b_pull, pull=PULL_R, plan_rows=PLAN_ROWS, b_xp=b_xp, slow=SH_R, slow_rows=SH_ROWS,
                     b_out=b_out, b_ow=b_ow, out=OUT_R, out_rows=OUT_ROWS,
                     b_o22=b_o22, b_owi=b_owi, b_vwi=b_vwi, o22=O22_R, o22_rows=O22_ROWS, trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT,
-                    b_hfr=b_hfr if HELD else None, b_hchg=b_hchg if HELD else None, b_prf=b_prf, b_stk=b_stk, fg=FGR_)
+                    b_hfr=b_hfr if HELD else None, b_hchg=b_hchg if HELD else None, b_prf=b_prf, b_stk=b_stk, fg=FGR_,
+                    b_nrx=b_nrx if NR_ON else None, b_nrv=b_nrv if NR_ON else None, b_nrp=b_nrp if NR_ON else None, b_nrl=b_nrl if NR_ON else None,
+                    nr_sh=NR_SH if NR_ON else None, nrs=NRS_ if NR_ON else None,
+                    b_rpi=b_rpi, b_rpw=b_rpw, b_vpi=b_vpi, b_vpw=b_vpw, b_hrw=b_hrw, b_vhw=b_vhw)
 
     def launch(upd):
         """(--overlap) between two rollouts: what comes before rollout `upd`, pol copied into ACT, the rollout started in a thread"""
@@ -8702,6 +8920,9 @@ def main():
         if H2:                                                           # (--head2) its ticks' inputs, values and the intention as played; learnt
             B_U2, B_VH, B_LPI, H2_S0V0, H2G_R = R["b_u2"], R["b_vh"], R["b_lpi"], R["h2s0"], float(R["h2g"])    # at the gate it was played at
             H2M_R = float(R.get("h2m") or 0.0)                           # (b1.4a) ... and the mix
+        B_NRX, B_NRV, B_NRP, B_NRL, NR_SHL = R.get("b_nrx"), R.get("b_nrv"), R.get("b_nrp"), R.get("b_nrl"), R.get("nr_sh")   # (2.3c) the rows as played
+        SGI_ = torch.arange(T, device=dev) // BK                         # (each frame's keep reading)
+        NR_ACC = torch.zeros(8, dtype=torch.float64, device=dev)          # (2.3c, first pass) the rows' term: frames, clipped share; size sum, its readings
         B_KD, B_KX, B_KL, B_LPK = (R.get(k_) for k_ in ("b_kd", "b_kx", "b_kl", "b_lpk"))      # (1.4c) the keep choice as played
         KG_R = float(R.get("kg") or 0.0)                                 # ... at the share it was played at
         B_KQD, B_KQX, B_KQL, B_LPQ, B_SV, B_KM = (R.get(k_) for k_ in ("b_kqd", "b_kqx", "b_kql", "b_lpq", "b_sv", "b_km"))   # (2.1) the quiet
@@ -9095,9 +9316,24 @@ def main():
                 out_ = torch.where(m_ > 0, (ad_ - mu_) / (sd_ + 1e-8), out_)
             return out_
 
+        VPP_ = [None]                                                    # (2.3c, --value-parts) the last vsel_'s parts
+
+        def nrg_(s_held_, chunk_):
+            """(2.3c, --near23) the rows' logits of these players a frame [T, players, SLOTS], WITH the scorer's gradient: the scorer on the
+            item picker's state at each keep reading (s_held every BK frames) and the rows as played (their numbers, valid, the seats that played
+            them, the share of the rollout)"""
+            ci_ = chunk_.cpu()
+            Xc_ = B_NRX[:, ci_].to(dev).float()
+            sc_ = near23_.scores(pol.near, s_held_[::BK], Xc_)
+            return near23_.row_logits(sc_, B_NRV[:, ci_].to(dev), B_NRP[:, ci_].to(dev), float(NR_SHL))[SGI_], sc_, B_NRV[:, ci_].to(dev) & B_NRP[:, ci_].to(dev)[..., None]
+
         def vsel_(hs_, chunk_):
             """the hands' value over these players' frames: v's; (2.3b, RACE_B) on a race's frame vr's (v gets no gradient there, vr none elsewhere)"""
             v_ = pol.v(hs_).squeeze(-1)
+            if VP_ON:                                            # (2.3c, --value-parts) v (combat) + vpi (items) + vpw (the win part); the parts kept
+                vi_, vw_ = pol.vpi(hs_).squeeze(-1), pol.vpw(hs_).squeeze(-1)
+                VPP_[0] = (v_, vi_, vw_)
+                return v_ + vi_ + vw_
             if B_RCRF is not None and bool(B_RCE[:, chunk_].any()):
                 vs_ = torch.where(B_RCE[:, chunk_], pol.vr(hs_).squeeze(-1), v_)
                 with torch.no_grad():                            # (the proof, every pass: on a game's frame the value is v's, to the bit)
@@ -9193,6 +9429,8 @@ def main():
                 hs_a = torch.stack(hs_l)
             if SLOW:                                                     # (--slow-mem) every output (the guessing game's too) reads z
                 hs_a = slow_z(chunk, e_, hs_a)
+            if NR_ON and B_NRL is not None:                              # (2.3c) the rows' logits as played: the intention's list reads them
+                NRH_[0] = B_NRL[:, chunk][SGI_]
             return gd_(h2pi_(hs_a), hs_a), vsel_(hs_a, chunk), hs_a, (pol.v2(hs_a) if LONG else None)
 
         kl_sum, cf_sum, kl_n = 0.0, 0.0, 0                             # the policy's step, measured in the last pass
@@ -9386,6 +9624,8 @@ def main():
                 LPF_PX = torch.zeros(T, N, device=dev) if FCR else None
                 V_PX = torch.zeros(T, N, device=dev)
                 V2_PX = torch.zeros(T, N, 2, device=dev) if LONG else None
+                VPI_PX = torch.zeros(T, N, device=dev) if VP_ON else None    # (2.3c, --value-parts) the parts' values of the learner before the update
+                VPW_PX = torch.zeros(T, N, device=dev) if VP_ON else None
                 if a.kl_heads and (update % a.kl_heads == 0 or update <= 20):
                     old_h = torch.zeros(T, N, len(ACTION_DIMS), device=dev)
                 t_px = time.time()
@@ -9432,6 +9672,8 @@ def main():
                             INS_PX[0][:, ipx_[2]] = head2_.ins_loss(pol.head2, ipx_[1], ipx_[0], 0.0, 0.0, 0.0)[1]["lp"]
                     LP_PX[:, chunk] = lp_
                     V_PX[:, chunk] = v_
+                    if VP_ON and VPP_[0] is not None:
+                        VPI_PX[:, chunk], VPW_PX[:, chunk] = VPP_[0][1], VPP_[0][2]
                     if LONG:
                         V2_PX[:, chunk] = v2_
                 lg_ = v_ = hs_ = v2_ = lp_ = None
@@ -9455,11 +9697,34 @@ def main():
                 d_ = r_ = None
                 if a.overlap_prox_values:                                # the baseline and the targets: the learner's values (the last
                     b_val[:T] = V_PX                                     # frame's bootstrap, b_val[T], stays the played network's)
+                    if VP_ON:                                            # (2.3c) ... and the parts' (their sum is the baseline above)
+                        R["b_vpi"][:T], R["b_vpw"][:T] = VPI_PX, VPW_PX
                     if LONG:
                         b_val2[:T] = V2_PX
                 V_PX = V2_PX = None
                 IS_.append(time.time() - t_px)
             adv, ret, ret2, long_c, long_gap = gae_()
+        RET_PC = RET_PI = RET_PW = RET_HW = None                         # (2.3c, --value-parts) each part's return: GAE of its own pay from its own value
+        VP_EV = None                                                     # (the same gamma and lambda: their advantages sum to the advantage above)
+        if VP_ON:
+            _, RET_PI = head2_.gae(R["b_rpi"], R["b_vpi"], b_done, gamma, lam)
+            _, RET_PW = head2_.gae(R["b_rpw"], R["b_vpw"], b_done, gamma, lam)
+            RET_PC = ret - RET_PI - RET_PW
+            if H2 and R.get("b_hrw") is not None:
+                _, RET_HW = head2_.gae(R["b_hrw"], R["b_vhw"], b_done, float(H2L["gamma"]), a.head2_lam if a.head2_lam > 0 else lam)
+            with torch.no_grad():                                        # (each part's explained variance before the update, his learner frames:
+                lw_ = (b_w > 0).float()                                  # 1 - var(ret - value) / var(ret))
+                def ev_(r_, v_):
+                    m_ = lw_.sum().clamp(min=1.0)
+                    dr_ = r_ - (r_ * lw_).sum() / m_
+                    e_ = (r_ - v_)
+                    de_ = e_ - (e_ * lw_).sum() / m_
+                    vr_ = (dr_.pow(2) * lw_).sum() / m_
+                    return round(float(1.0 - (de_.pow(2) * lw_).sum() / m_ / vr_.clamp(min=1e-12)), 4)
+                VP_EV = dict(hands=dict(combat=ev_(RET_PC, b_val[:T] - R["b_vpi"][:T] - R["b_vpw"][:T]), items=ev_(RET_PI, R["b_vpi"][:T]),
+                                        win=ev_(RET_PW, R["b_vpw"][:T]), whole=ev_(ret, b_val[:T]),
+                                        pay_abs=dict(items=round(float(R["b_rpi"].abs().mean()), 6), win=round(float(R["b_rpw"].abs().mean()), 6),
+                                                     all=round(float(b_rew.abs().mean()), 6))))
         if RCB_ON and B_RCE is not None:                                 # (2.3b) the hands' value error before the update: 1 - var(ret - value) / var(ret)
             with torch.no_grad():                                        # on his learner frames, in games and in races apart
                 VEV = {}
@@ -9510,6 +9775,17 @@ def main():
                 B_HR = B_HW
             H2_PAYS = [float(B_HR.abs().mean()), float(b_rew.abs().mean())]   # (a frame's |pay|: the head's, his)
             ADV_H, RET_H = head2_.gae(B_HR, B_VH, b_done, float(H2L["gamma"]), a.head2_lam if a.head2_lam > 0 else lam)    # (1.3b: --head2-lam)
+            if VP_ON and RET_HW is not None and VP_EV is not None:      # (2.3c) the item picker's parts' explained variance before the update
+                with torch.no_grad():
+                    lw_ = (b_w > 0).float()
+                    def evh_(r_, v_):
+                        m_ = lw_.sum().clamp(min=1.0)
+                        dr_ = r_ - (r_ * lw_).sum() / m_
+                        e_ = r_ - v_
+                        de_ = e_ - (e_ * lw_).sum() / m_
+                        return round(float(1.0 - (de_.pow(2) * lw_).sum() / m_ / ((dr_.pow(2) * lw_).sum() / m_).clamp(min=1e-12)), 4)
+                    VP_EV["item_picker"] = dict(items=evh_(RET_H - RET_HW, B_VH[:T] - R["b_vhw"][:T]), win=evh_(RET_HW, R["b_vhw"][:T]),
+                                                whole=evh_(RET_H, B_VH[:T]))
             ADV_W = RET_W = None
             HW_ACC = torch.zeros(2, dtype=torch.float64, device=dev)     # (its value's loss, summed; the weights)
             if HW_INS and B_VW is not None:                              # the instruction's own advantage and returns: the win chance alone
@@ -9731,7 +10007,11 @@ def main():
                                     mk_ = 1.0 if hm[j] is None else hm[j]
                                     klh[j] += FV_(((old_h[:, chunk, j] - dd.log_prob(A[..., j])) * mk_ * wgt).sum() / wsum)
                     pg = -(torch.min(ratio * ad, ratio.clamp(1 - clip, 1 + clip) * ad) * wgt).sum() / wsum
-                vl = (0.5 * (v - ret[:, chunk]).pow(2) * wgt).sum() / wsum
+                if VP_ON and VPP_[0] is not None:                        # (2.3c, --value-parts) each part against its own return
+                    vc_, vi_, vw_ = VPP_[0]
+                    vl = (0.5 * ((vc_ - RET_PC[:, chunk]).pow(2) + (vi_ - RET_PI[:, chunk]).pow(2) + (vw_ - RET_PW[:, chunk]).pow(2)) * wgt).sum() / wsum
+                else:
+                    vl = (0.5 * (v - ret[:, chunk]).pow(2) * wgt).sum() / wsum
                 if LONG:
                     vl = vl + (0.5 * (v2_all - ret2[:, chunk]).pow(2).sum(-1) * (wgt * (1.0 - B_RCEF[:, chunk]) if B_RCRF is not None else wgt)).sum() / wsum   # (2.3b: not on a race's frame)
                 en = (ent * wgt).sum() / wsum
@@ -9746,7 +10026,7 @@ def main():
                     wgt = wgt * (1.0 - B_HOF[:, chunk])                  # (or a race's) frames reach: every lesson below (the item picker's, the brain's, the
                     wsum = wgt.sum().clamp(min=1.0)                      # hands' own forecasts, the teachers) counts the learner's other frames
                 if I_HEAD >= 0 and (IF_LIVE[0] > 0 or epoch == 0):      # (--item-floor) his item intentions' mean p by map, read frames
-                    pi_ = ds[I_HEAD].probs                               # [T, n, intentions]
+                    pi_ = ds[I_HEAD].probs[..., :ACTION_DIMS[I_HEAD]]    # [T, n, intentions] (2.3c: the 17 targets', not the nearby rows')
                     mr_ = lv * wgt                                       # (his own seats, the frames his intention was read)
                     oh_ = IF_ONE[chunk]                                  # [n, maps]
                     sp_ = torch.einsum("tn,tnk,nm->mk", mr_, pi_, oh_)
@@ -9788,7 +10068,12 @@ def main():
                         lmx_ = lmx_ + ho2_["out"]
                     if ho2_.get("lev") is not None:                      # (2.2c) the lever as played, a number, the same way
                         lmx_ = lmx_ + ho2_["lev"]
-                    lpi_ = torch.log_softmax(lmx_, -1).gather(-1, A[..., I_HEAD:I_HEAD + 1]).squeeze(-1)
+                    NRG_ = None
+                    if NR_ON and B_NRX is not None:                      # (2.3c) the list with the rows: here as numbers (their own term below)
+                        NRG_, nsc_, nok_ = nrg_(ho2_["s_held"], chunk)
+                        lpi_ = torch.log_softmax(torch.cat([lmx_, NRG_.detach()], -1), -1).gather(-1, A[..., I_HEAD:I_HEAD + 1]).squeeze(-1)
+                    else:
+                        lpi_ = torch.log_softmax(lmx_, -1).gather(-1, A[..., I_HEAD:I_HEAD + 1]).squeeze(-1)
                     if B_JL is not None:                                 # (2.2b) on the one list: the list's (the four scores as played, numbers)
                         lpi_ = torch.where(B_JL[:, chunk] > 0, jlp_(lmx_, chunk), lpi_)
                     if KEEP:                                             # (1.4c) his target where it was read, the keep choice where it decided
@@ -9807,6 +10092,25 @@ def main():
                     pg2t_ = torch.min(r2_ * ah_, r2_.clamp(1 - clip, 1 + clip) * ah_)
                     pg2t_ = torch.where(ah_ < 0, torch.max(pg2t_, 3.0 * ah_), pg2t_)     # (the second clip: a bad choice's ratio counts at most 3)
                     pg2_ = -((ISW2[:, chunk] if DEC else 1.0) * pg2t_ * m2_).sum() / ms2_
+                    pgn_ = 0.0
+                    if NRG_ is not None:                                 # (2.3c, --near23) THE ROWS' OWN TERM: the same clipped term on the same frames
+                        lpn_ = torch.log_softmax(torch.cat([lmx_.detach(), NRG_], -1), -1).gather(-1, A[..., I_HEAD:I_HEAD + 1]).squeeze(-1)   # and
+                        rn_ = (lpn_ - (LPI_PX if DEC else B_LPI)[:, chunk]).clamp(max=30.0).exp()     # advantage, every other part of the list a number:
+                        pgnt_ = torch.min(rn_ * ah_, rn_.clamp(1 - clip, 1 + clip) * ah_)            # the scorer learns from every update (the item
+                        pgnt_ = torch.where(ah_ < 0, torch.max(pgnt_, 3.0 * ah_), pgnt_)              # picker's warm-up and freeze do not hold it)
+                        pgn_ = -((ISW2[:, chunk] if DEC else 1.0) * pgnt_ * m2_).sum() / ms2_
+                        if epoch == 0:
+                            with torch.no_grad():
+                                mrw_ = m2_ * (A[..., I_HEAD] >= ACTION_DIMS[I_HEAD]).float()
+                                NR_ACC[0] += m2_.sum().double()
+                                NR_ACC[1] += mrw_.sum().double()
+                                NR_ACC[2] += ((((rn_ - 1.0).abs() > clip).float()) * m2_).sum().double()
+                                okr_ = nok_.any(-1)
+                                if bool(okr_.any()):
+                                    sz_ = near23_.size(nsc_, nok_)[okr_]
+                                    NR_ACC[3] += sz_.sum().double()
+                                    NR_ACC[4] += float(okr_.sum())
+                                    NR_ACC[5] = torch.maximum(NR_ACC[5], sz_.max().double())
                     if CMB and ORD_REF is not None:                      # (1.7b, --ord-kl) the KL from the start's order to the head's, where asked
                         klo_ = head2_.order_kl(ORD_REF, ho2_["okl"], ho2_["ops"], ho2_["xo"], ho2_["co"], torch.arange(T, device=dev) // BK)
                         mo_ = B_OL[:, chunk] * wgt
@@ -9918,8 +10222,26 @@ def main():
                             WP_ACC[10] += ((ho2_["w"].argmax(-1) == A[..., HAND_HEAD]).float() * mv_).sum().double()
                             WP_ACC[11] += ((ds[HAND_HEAD].probs.argmax(-1) == A[..., HAND_HEAD]).float() * mk2_).sum().double()
                     vh_ = head2_.value(pol.head2, ho2_["s_held"], hs_all.detach())
-                    vl2_ = (0.5 * (vh_ - RET_H[:, chunk]).pow(2) * wgt).sum() / wsum
-                    loss = loss + (0.0 if (FRZ or (FGT and UPD_DONE0 + update <= a.h2_choice_warm)) else (min(1.0, max(0.0, H2_PG_[0] * H2_PG_[2])) if H2ADD else H2_PG_[0] * H2_PG_[2])) * pg2_ + a.head2_v * vl2_   # (2.1a, --freeze-choice: the policy term off; 2.2b: the item picker's first updates: its forecast alone)
+                    if VP_ON and RET_HW is not None:                     # (2.3c, --value-parts) the item picker's parts: its v (items), h2vw (the win part)
+                        vhw_ = pol.h2vw(torch.cat([ho2_["s_held"], hs_all.detach()], -1)).squeeze(-1)
+                        vl2_ = (0.5 * ((vh_ - (RET_H - RET_HW)[:, chunk]).pow(2) + (vhw_ - RET_HW[:, chunk]).pow(2)) * wgt).sum() / wsum
+                    else:
+                        vl2_ = (0.5 * (vh_ - RET_H[:, chunk]).pow(2) * wgt).sum() / wsum
+                    loss = loss + (0.0 if (FRZ or (FGT and UPD_DONE0 + update <= a.h2_choice_warm)) else (min(1.0, max(0.0, H2_PG_[0] * H2_PG_[2])) if H2ADD else H2_PG_[0] * H2_PG_[2])) * pg2_ + a.head2_v * vl2_ + pgn_   # (2.1a, --freeze-choice: the policy term off; 2.2b: the item picker's first updates: its forecast alone)
+                    if NR_ON and os.environ.get("NR_PROBE") == "1" and epoch == 0 and k_mb == 0:   # (2.3c, the gradient probe: a test switch) which
+                        def gn_(t_, ps_):                                # term reaches the rows' scorer and the value parts: each term's gradient on each
+                            if not torch.is_tensor(t_) or not t_.requires_grad:   # part's weights, alone
+                                return 0.0
+                            g_ = torch.autograd.grad(t_, ps_, retain_graph=True, allow_unused=True)
+                            return round(float(sum(float(x_.norm()) ** 2 for x_ in g_ if x_ is not None) ** 0.5), 8)
+                        nps_ = list(pol.near.parameters())
+                        vps_ = (list(pol.vpi.parameters()) + list(pol.vpw.parameters())) if VP_ON else []
+                        hps_ = [p_ for n_, p_ in pol.named_parameters() if n_.startswith("pi.")]
+                        print("NR_PROBE update {}: the rows' scorer: their own term {} | the item picker's term {} | the hands' term {} | the hands' value {} "
+                              "| the item picker's value {} || the value parts (vpi, vpw): the hands' value {} | the hands' term {} | the rows' term {} "
+                              "|| the hands' output layer: the hands' term {} | the rows' term {}".format(
+                                  update, gn_(pgn_, nps_), gn_(pg2_, nps_), gn_(pg, nps_), gn_(vl, nps_), gn_(vl2_, nps_), gn_(vl, vps_) if vps_ else None,
+                                  gn_(pg, vps_) if vps_ else None, gn_(pgn_, vps_) if vps_ else None, gn_(pg, hps_), gn_(pgn_, hps_)), flush=True)
                     if RET_W is not None:                                # (2.1, --ins-pay-win) the head's value of the win-chance pay: its own
                         vw_ = head2_.value_w(pol.head2, ho2_["s_held"], hs_all.detach())     # layer on the same state, the same weight
                         vlw_ = (0.5 * (vw_ - RET_W[:, chunk]).pow(2) * wgt).sum() / wsum
@@ -10485,6 +10807,21 @@ def main():
                         g_["lr"] = opt.param_groups[0]["lr"]
                     RDR_OPT.step()
                     pol.rdr_emb.grad = None
+                if NR_OPT is not None and not VW_ON:                    # (2.3c, --near23) the rows' scorer: a step of its own Adam, its decay (rule 13)
+                    if any(p_.grad is not None for p_ in pol.near.parameters()):
+                        NR_ACC[6] += float(sum(float(p_.grad.norm()) ** 2 for p_ in pol.near.parameters() if p_.grad is not None) ** 0.5)
+                        NR_ACC[7] += 1.0
+                        NR_OPT.step()
+                    NR_OPT.zero_grad(set_to_none=True)
+                    if H2_L2_[0] > 0:
+                        with torch.no_grad():
+                            for p_ in (pol.near.ss.weight, pol.near.xs.weight, pol.near.v.weight):
+                                p_.mul_(1.0 - float(a.near_lr) * float(H2_L2_[0]))
+                if VP_OPT is not None and not VW_ON:                    # (2.3c, --value-parts) the parts' values: a step at the hands' rate
+                    for g_ in VP_OPT.param_groups:
+                        g_["lr"] = opt.param_groups[0]["lr"]
+                    VP_OPT.step()
+                    VP_OPT.zero_grad(set_to_none=True)
                 if VR_OPT is not None and pol.vr.weight.grad is not None and not VW_ON:   # (2.3b) the race's value: a step at the hands' rate
                     if VR_ACC is not None:
                         VR_ACC[0] += float(pol.vr.weight.grad.norm())
@@ -11228,6 +11565,18 @@ def main():
                                            way_add=q_(SUM_ACC[11], SUM_ACC[10])) if CMB else None),
                     fire=dict(add=round(FADD_V[0], 5), fsc=round(float(pol.head2.fsc.weight.norm()), 5), credit=round(H2_FPG[0], 4) if FCR else None,
                               frames=int(ca_[14]), pg=q_(ca_[15], ca_[14], 6), clip_share=q_(ca_[16], ca_[14])) if FIRE else None)
+            if NR_ON or VP_ON or ("ez_pass" in agg) or ("st_stuck" in agg):   # (2.3c, the card's "Reported every update") the easy items, the rows,
+                try:                                                    # the pickup pay, stuck, take-offs, the value parts (a readout: never stops the run)
+                    import near23 as near23_r
+                    rec["c23"] = near23_r.record(agg, agg_map, None, list(E_.EZ_KINDS), list(E_.EZ_VARS), list(getattr(E_, "NR_STATS", ())),
+                                                 nrs=(R.get("nrs").cpu().numpy() if R.get("nrs") is not None else None),
+                                                 nr_acc=(NR_ACC.cpu().numpy() if NR_ON else None), vp_ev=VP_EV, pick23=bool(getattr(E_, "PICK23", False)))
+                    rec["c23"]["near_rows_share"] = round(float(NR_SHL), 4) if NR_ON and NR_SHL is not None else None
+                    rec["c23"]["readouts_cal"] = (O22_ST[0] or {}).get("readouts_cal")   # (fight odds, danger: by tenths [rows, predicted, observed])
+                    for ln_ in near23_r.flags(rec["c23"]):
+                        print(ln_, flush=True)
+                except Exception as e_c23:                               # noqa: BLE001
+                    rec["c23"] = dict(record_error=repr(e_c23)[:300])
             if HELD and HELD_ST[0] is not None:                          # (2.1c) the held draw of his seats this rollout: the share played, the share
                 HG_R, hc_ = HELD_ST[0]                 # of seat-frames on it, its readings a seat-second, the share that were new
                 rec["held"] = dict(g=round(HG_R, 5), g_next=round(HELD_GV[0], 5), share=round(hc_[1] / max(1.0, hc_[0]), 4),   # draws, changes mid-trip a

@@ -1,0 +1,5 @@
+A standing on the rocket launcher held: 60.0 s on RL (bloodrun): seat 0's new pay 0.1200 (small 0.0000, weapon 0.0000, ammo 0.1200); pickups counted [0, 0, 12]; allowed at most 0.1600: OK
+B fire then refill at the rocket launcher: 60.0 s on RL (bloodrun): seat 0's new pay 0.0000 (small 0.0000, weapon 0.0000, ammo 0.0000); pickups counted [0, 0, 12]; allowed at most 0.0000: OK
+C a weapon he lacks, a new life every 10 s: 60.0 s on RL (bloodrun): seat 0's new pay 0.8400 (small -0.0300, weapon 0.6000, ammo 0.2400); pickups counted [3, 6, 3]; allowed at most 1.0800: OK
+D a bubble loop above 100: 120.0 s on hp (bloodrun): seat 0's new pay 0.0200 (small 0.0200, weapon 0.0000, ammo 0.0000); pickups counted [2, 0, 0]; allowed at most 0.0400: OK
+FARM TESTS PASSED

@@ -1067,9 +1067,13 @@ class duelbot(minqlx.Plugin):
         elif hasattr(_net, "order_due") and _net.order_due(self.P) and hasattr(self.env, "order_feat"):
             X_, C_, _ = self.env.order_feat()                # (1.7) a keep reading: the combat order's candidates now (the checks' and the
             kw_["ox"] = (X_[:1], C_[:1])                     # trainer's: after the head's tick)
+        if self.P.get("_near") is not None and hasattr(_net, "near_due") and hasattr(self.env, "near_pack"):   # (2.3c) the item picker's nearby rows:
+            pk_n = self.env.near_pack(refresh=_net.near_due(self.P))      # the bound place a frame, the rows the simulator makes at a keep reading
+            kw_["nr"] = {k_: np.asarray(v_)[:1] for k_, v_ in pk_n.items()}
         self.P["_wdial"] = self.WDIAL_LEVELS.get(getattr(self, "wdial", "off"), 0.0)    # (!weapons) the dial's push, read in step()
         self.P["_wdial_mode"] = "replace" if getattr(self, "wdial", "off") == self.WDIAL_REPLACE else None    # (!weapons pros) the table chooses
         acts, self.h = _net.step(self.P, self.attn, obs, self.h, self.rng, ev, xl=xl, **kw_, **pz)
+        self.mind_obs = obs                                  # (2.3c: the mind view's readouts read this frame's inputs)
         if hasattr(_net, "brain_feed"):                      # (v0.4.2a) the brain's answer for the simulator's readers (a network with them)
             _net.brain_feed(self.P, self.env, self.h, [0])   # (2.2c, AHEAD_IN: with the brain's places ahead, read by observe() next frame)
         fs_ = _net.fight_scores(self.P) if hasattr(_net, "fight_scores") else None
@@ -2401,7 +2405,10 @@ class duelbot(minqlx.Plugin):
             rec = _mind.build(now, self.mapname, me, en, seen, tok, br_.s[0] if br_ is not None else None, P, self.mind_pl,
                               (float(env.frags_r[0]), float(env.frags_r[1])), left, zones=self.mind_zones, frame=self.mind_fr,
                               mem=self.h[0, :P["whh"].shape[1]],             # (the hands' fast GRU memory: the readout "both", the win value)
-                              stack=self.mind_stack(env))
+                              stack=self.mind_stack(env),
+                              c23=(_mind.c23_of(P, env, br_.s[0] if br_ is not None else None,
+                                                _net.norm_cols(P, np.asarray(self.mind_obs, np.float32)[:1])[0] if getattr(self, "mind_obs", None) is not None else None,
+                                                self.h[0, :P["whh"].shape[1]]) if hasattr(_mind, "c23_of") else None))
             rec["hp"] = [int(env.hp[0]), int(env.hp[1])]
             self.mind_w.write(rec)
         except Exception as e:                               # noqa: BLE001 - never in the way of play

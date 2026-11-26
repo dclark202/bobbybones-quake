@@ -81,6 +81,16 @@ def load(path):
         base = P["_slow"][3] if "_slow" in P else P["whh"].shape[1]
         P["_head"] = (lay, {k[len("head."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("head.")}, head_,
                       head_.np_state_width(lay), base)
+    P["_near"] = None                                        # (2.3c, sim/near23.py) the item picker's nearby rows: (layout, the scorer's weights, the share; each
+    if "near23" in P and "near.v.weight" in P:               # seat's rows' logits as played, their places, the held numbers by place, its stream)
+        if "/sim" not in sys.path and os.path.isdir("/sim"):
+            sys.path.insert(0, "/sim")
+        import near23 as near23_n
+        sh_n = float(np.asarray(P["near_rows"])) if "near_rows" in P else 0.0
+        if os.environ.get("NET_NEAR_ROWS", "") != "":
+            sh_n = float(os.environ["NET_NEAR_ROWS"])
+        P["_near"] = dict(L=json.loads(str(P["near23"])), W={k[len("near."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("near.")},
+                          share=sh_n, mod=near23_n, lg=None, cand=None, gn=None, rng=np.random.default_rng(2303))
     P["_head2"] = None                                       # (v0.4.3) the strategy head: (layout, weights, head2, its state's width, where
     if "head2" in P:                                         # its state starts, played: its gate open and its links not at zero; the readouts)
         if "/sim" not in sys.path and os.path.isdir("/sim"):
@@ -594,6 +604,18 @@ def order_due(P):
     return order_on(P) and kr_ is not None and bool(np.asarray(kr_).any())
 
 
+def norm_cols(P, obs):
+    """(2.3c, the mind view's readouts) the simulator's whole input rows -> the network's own columns (a cleaned list: by name), normalised as
+    step() normalises them"""
+    obs = np.asarray(obs, np.float32)
+    mean = P["obs_mean"]
+    if P.get("_src") is not None and obs.shape[1] != len(mean):
+        obs = obs[:, P["_src"]]
+    if obs.shape[1] > len(mean):
+        obs = obs[:, :len(mean)]
+    return norm(P, obs)
+
+
 def norm(P, obs):
     """the network's raw inputs [B, its list] -> what its readers read: the trainer's norm() (sim/train_duel_rnn.py) and
     test_suite.Policy.norm, bit for bit (obs float32 as observe() gives them, the mean and variance as the checkpoint keeps them)"""
@@ -603,7 +625,14 @@ def norm(P, obs):
     return x
 
 
-def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, mapname=None):
+def near_due(P):
+    """(2.3c) a keep reading on the coming frame with the nearby rows playing: give step() nr= with the rows (env.near_pack(refresh=True))"""
+    NR_ = P.get("_near")
+    kr_ = P.get("_k_r")
+    return NR_ is not None and NR_["share"] > 0 and kr_ is not None and bool(np.any(kr_))
+
+
+def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, mapname=None, nr=None):
     """one frame for B players: obs [B, inputs] as the simulator's observe() gives them, h [B, memory]. Returns the
     choices [B, outputs] (sampled, as in training; one random number per player and output from rng, a numpy Generator)
     kf [B, KEEP_FEAT] (1.4c, 1.7a; keep_g(P) above 0): the simulator's keep_feat() rows after the frame before; the keep column
@@ -782,7 +811,8 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         first_ = HD_ is None or len(HD_["g"]) != B_
         if first_:
             HD_ = P["_hd"] = dict(g=np.zeros((B_, si_.stop - si_.start), np.float32), on=np.zeros(B_, bool), t=0, rng=np.random.default_rng(2121))
-        fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (HD_["t"] % 40 == 0)) | first_
+        NR_ = P.get("_near") if nr is not None else None   # (2.3c) the nearby rows: a bound place is a target
+        fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (HD_["t"] % 40 == 0) & ((np.asarray(nr["bound"]) < 0) if NR_ is not None else True)) | first_
         if slow_on(P):                                                          # (2.1e) the slow half's ticks (clock, the roll moment, a
             kr_s = P.get("_k_r")                                                # change of mind), before the pull and the head's tick
             P["_shalf"]["st"].step(kf[:, 2], fr_, np.asarray(kr_s, bool) if (kr_s is not None and len(kr_s) == B_) else None, h2s,
@@ -820,6 +850,28 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
             HD_["g"] = np.where(fr_[:, None], gn_, HD_["g"])
             HD_["on"] = np.where(fr_, cn_, HD_["on"])
         pk_ = (lsm_ + HD_["g"]).argmax(1)
+        P["_near_pick"] = None
+        if NR_ is not None:                                  # (2.3c) THE NEARBY ROWS, as test_suite.Policy and the trainer play them: their logits made at a
+            mn_ = NR_["mod"]                                 # seat's keep reading, held between; the held draw over the 17 and the rows, a row's number held by
+            if NR_["lg"] is None or len(NR_["lg"]) != B_:    # its place
+                NR_["lg"] = np.full((B_, mn_.SLOTS), -np.inf, np.float32)
+                NR_["cand"] = np.full((B_, mn_.SLOTS), -1, np.int64)
+                NR_["gn"] = NR_["rng"].gumbel(size=(B_, mn_.CMAX)).astype(np.float32)
+            kr_n = P.get("_k_r")
+            if "feat" in nr and kr_n is not None and len(kr_n) == B_ and np.asarray(kr_n).any():
+                r_n = np.nonzero(np.asarray(kr_n, bool))[0]
+                sc_n = mn_.np_scores(NR_["W"], np.asarray(h2s, np.float32)[r_n, :int(NR_["L"]["s"])], np.asarray(nr["feat"], np.float32)[r_n])
+                NR_["lg"][r_n] = mn_.np_row_logits(sc_n, np.asarray(nr["valid"], bool)[r_n], np.ones(len(r_n), bool), NR_["share"])
+                NR_["cand"][r_n] = np.asarray(nr["cand"], np.int64)[r_n]
+            if fr_.any():
+                NR_["gn"] = np.where(fr_[:, None], NR_["rng"].gumbel(size=(B_, mn_.CMAX)).astype(np.float32), NR_["gn"])
+            l25_ = np.concatenate([li_, NR_["lg"]], 1)
+            lsm25_ = l25_ - np.log(np.exp(l25_).sum(1, keepdims=True))
+            g25_ = np.concatenate([HD_["g"], np.where(NR_["cand"] >= 0, np.take_along_axis(NR_["gn"], np.maximum(NR_["cand"], 0), 1), 0.0)], 1)
+            pk_ = (lsm25_ + g25_).argmax(1)
+            P["_near_pick"] = np.where(HD_["on"] & (pk_ >= lsm_.shape[1]), pk_, -1)   # (a row: the intention's value 17 + the row, after the draw)
+            P["_near_lg"] = NR_["lg"].copy()                 # (the mind view: the rows' logits as played)
+            pk_ = np.where(pk_ >= lsm_.shape[1], 0, pk_)
         if HD_["on"].any():                                  # (whoever draws from these logits draws the held target: the others shut)
             logits = logits.copy()
             tl_ = logits[:, si_]
@@ -959,6 +1011,8 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         P["_wdial_add"] = _weapon_dial().push(obs_full, wd_)
         logits[:, int(o_[6]) + 1:int(o_[6]) + 4] += P["_wdial_add"]
     out = draw(P, logits, rng)
+    if P.get("_near_pick") is not None:                      # (2.3c) a nearby row drawn by the held draw: the intention's value 17 + the row
+        out[:, 10] = np.where(P["_near_pick"] >= 0, P["_near_pick"], out[:, 10])
     if P.get("_no_switch") is None:                          # (v0.3.5, NO_SWITCH) the switch retired: drawn as before, then off
         P["_no_switch"] = str(json.loads(str(P["env_vars"])).get("NO_SWITCH", "0")) not in ("0", "", "0.0") if "env_vars" in P else False
     if P["_no_switch"] and out.shape[1] > 11:

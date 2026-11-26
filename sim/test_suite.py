@@ -302,6 +302,18 @@ class Policy:
         self.hrng = np.random.default_rng(int(seed) + 2121)  # ... its numbers and coins: a stream of their own
         self.hd_g = self.hd_on = self.held_pick = None       # ... each seat's held numbers, its trip's coin; this frame's targets under it
         self.hd_t = 0
+        self.nrW = self.nrL = None                           # (2.3c, sim/near23.py) the item picker's nearby rows: the scorer (the policy's near.*), its layout,
+        self.nr_share = 0.0                                  # the share they play at (the save's live NEAR_ROWS; NET_NEAR_ROWS or set_near_share() over it;
+        self.nr_lg = self.nr_cand = self.nr_gn = None        # 0: masked out exactly), each seat's rows' logits as played (held from its keep reading), their
+        self.nrng = np.random.default_rng(int(seed) + 2303)  # places, the held numbers by place (a stream of their own: the 17's untouched)
+        if ck.get("near23") is not None and "near.v.weight" in ck["model"]:
+            self.nrW = {k_[5:]: np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_, np.float32)
+                        for k_, v_ in ck["model"].items() if k_.startswith("near.")}
+            self.nrL = ck["near23"]
+            lv_ = ck.get("live") or {}                           # (the save's live values: the trainer's under "trainer")
+            self.nr_share = float((lv_.get("trainer") or {}).get("NEAR_ROWS", lv_.get("NEAR_ROWS", 0.0)) or 0.0)
+            if os.environ.get("NET_NEAR_ROWS", "") != "":
+                self.nr_share = float(os.environ["NET_NEAR_ROWS"])
         self.kq_on, self.keepq_g = False, 0.0                # (2.1) the keep choice's quiet layer (sim/head2.py keepq) and its share (the file's
         self.stayL = self.stayW = None                       # head2.keepq_g); the stay value (sim/stay.py, the checkpoint's "stay"; none: 0)
         self.sv = None                                       # ... made at each keep reading of a seat, held between (the trainer's SV_)
@@ -364,6 +376,15 @@ class Policy:
     def needs_xl(self):
         """(--legs-feat, --legs-guide) act() needs the branch's inputs (xl=, the simulator's legs_prep() of the frame)"""
         return self.uniD is not None or self.uniG is not None or self.uniT is not None
+
+    @property
+    def near_due(self):
+        """(2.3c) a keep reading of some seat on the coming frame with the rows playing: give act() nr= with the rows (env.near_pack(refresh=True))"""
+        return self.nrW is not None and self.nr_share > 0 and self.k_r is not None and bool(np.any(self.k_r))
+
+    def set_near_share(self, v):
+        """(2.3c) the share the nearby rows play at (0: masked out exactly)"""
+        self.nr_share = float(v)
 
     def zeros(self, n):
         return np.zeros((n, self.W), np.float32)
@@ -728,7 +749,7 @@ class Policy:
             x[:, -2:] = obs[:, -2:]                          # stay as they are (the trainer's HAS_CELLS)
         return x
 
-    def act(self, obs, h, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, fx=None):
+    def act(self, obs, h, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, fx=None, nr=None):
         """events [B, 32]: the head's tick events (events()); None: zeros. xl [B, the branch's inputs]: (--legs-feat,
         --legs-guide, while their parts are not at zero) the simulator's legs_prep() rows of this frame. kf [B, KEEP_FEAT]: (1.4c,
         with keep_on) the simulator's keep_feat() rows after the frame before: one more column comes back, the keep choice.
@@ -895,7 +916,8 @@ class Policy:
             B_, first_ = len(logits), False                                            # and a new coin; under the coin its target is the
             if self.hd_g is None or len(self.hd_g) != B_:                              # highest of its scores plus its numbers, read at
                 self.hd_g, self.hd_on, first_ = np.zeros((B_, si_.stop - si_.start), np.float32), np.zeros(B_, bool), True   # every keep
-            fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (self.hd_t % 40 == 0)) | first_     # reading (the column: d 1, c 1)
+            nr_on_ = self.nrW is not None and nr is not None                           # (2.3c) the nearby rows: a bound place is a target
+            fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (self.hd_t % 40 == 0) & ((np.asarray(nr["bound"]) < 0) if nr_on_ else True)) | first_     # reading (the column: d 1, c 1)
             if self.sh_on:                                                             # (2.1e) the slow half's ticks (clock, the roll moment,
                 self.sh.step(kf[:, 2], fr_, self.k_r if (self.k_r is not None and len(self.k_r) == B_) else None, h2s,   # a change of mind),
                              head2_.np_goal_u(self.h2, kf, self.hd_on))                # before the pull and the head's tick read it
@@ -934,6 +956,23 @@ class Policy:
                 self.hd_g = np.where(fr_[:, None], gn_, self.hd_g)
                 self.hd_on = np.where(fr_, cn_, self.hd_on)
             self.held_pick = (self.hd_on.copy(), (lsm_ + self.hd_g).argmax(1))
+            if nr_on_:                                       # (2.3c) THE NEARBY ROWS, as the trainer's rollout: their logits made at a seat's keep reading
+                import near23 as near23_g                    # (the scorer on the item picker's state the outputs read, the rows the simulator made on the
+                if self.nr_lg is None or len(self.nr_lg) != B_:   # frame before), held between; the held draw over the 17 and the rows, a row's number
+                    self.nr_lg = np.full((B_, near23_g.SLOTS), -np.inf, np.float32)   # held by its place
+                    self.nr_cand = np.full((B_, near23_g.SLOTS), -1, np.int64)
+                    self.nr_gn = self.nrng.gumbel(size=(B_, near23_g.CMAX)).astype(np.float32)
+                if "feat" in nr and self.k_r is not None and len(self.k_r) == B_ and self.k_r.any():
+                    r_n = np.nonzero(self.k_r)[0]
+                    sc_n = near23_g.np_scores(self.nrW, np.asarray(h2s, np.float32)[r_n, :int(self.nrL["s"])], np.asarray(nr["feat"], np.float32)[r_n])
+                    self.nr_lg[r_n] = near23_g.np_row_logits(sc_n, np.asarray(nr["valid"], bool)[r_n], np.ones(len(r_n), bool), self.nr_share)
+                    self.nr_cand[r_n] = np.asarray(nr["cand"], np.int64)[r_n]
+                if fr_.any():
+                    self.nr_gn = np.where(fr_[:, None], self.nrng.gumbel(size=(B_, near23_g.CMAX)).astype(np.float32), self.nr_gn)
+                l25_ = np.concatenate([li_, self.nr_lg], 1)
+                lsm25_ = l25_ - np.log(np.exp(l25_).sum(1, keepdims=True))
+                g25_ = np.concatenate([self.hd_g, np.where(self.nr_cand >= 0, np.take_along_axis(self.nr_gn, np.maximum(self.nr_cand, 0), 1), 0.0)], 1)
+                self.held_pick = (self.hd_on.copy(), (lsm25_ + g25_).argmax(1))
             self.fg_q = None
             if self.fgt is not None and self.fight_g > 0:    # (2.2b) THE ONE LIST: at a new trip its coin (FGT_G) and the four's own numbers; under
                 if fr_.any():                                # it the items with "the enemy" and the places shut beside the four scores of the valid options

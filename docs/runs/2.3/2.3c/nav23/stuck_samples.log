@@ -1,0 +1,103 @@
+sinister: player-minutes 448.0; stuck (on the way + at target) 1588.8 s
+
+== cell centre (704, 64, 64) (index 5,0,0): on the way 630.7 s, at target 0.0 s, 140.76 s per 100 player-min (on the way)
+   samples 6286 (every 4th frame); speed median 0, share under 50: 0.90; on floor 0.98; legs on 0.00, legs moved him 0.00; no way 0.00
+   intents [('YA2', 5283), ('RL', 849), ('LG', 154)]
+   positions: x 666..721 (median 721), y 57..57 (57), z 56..56 (56)
+   most common 16-unit spots (x, y, z/8): [((720, 64, 56), 5147), ((704, 64, 56), 351), ((656, 64, 56), 201), ((688, 64, 56), 184), ((672, 64, 56), 120), ((640, 64, 56), 70), ((720, 64, 112), 14), ((720, 80, 112), 11)]
+   node -> next (count): [((1164, 1166), 5720), ((1092, 1094), 311), ((1024, 1094), 179), ((1166, 1168), 41), ((1162, 1160), 14), ((1090, 1160), 8), ((1094, 1096), 6), ((1023, 1088), 5)]
+   next points: [((719, 111, 92), 5720), ((671, 111, 88), 490), ((719, 159, 92), 41), ((719, -33, 0), 22), ((671, 159, 88), 8), ((671, -33, 0), 5)]
+   keys (fwd, side, up, turn) after the legs: [((2, 1, 1, 13), 2829), ((2, 1, 1, 12), 636), ((2, 0, 1, 13), 464), ((2, 1, 0, 13), 357), ((2, 1, 1, 8), 343), ((2, 1, 1, 9), 204)]
+   way's next point from him: median dx -2 dy 54 dz 36, dist median 54
+
+== cell centre (832, -576, -64) (index 6,-5,-1): on the way 44.9 s, at target 0.0 s, 10.03 s per 100 player-min (on the way)
+   samples 447 (every 4th frame); speed median 0, share under 50: 0.93; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 0.00
+   intents [('RA', 447)]
+   positions: x 777..785 (median 785), y -537..-527 (-537), z -48..-48 (-48)
+   most common 16-unit spots (x, y, z/8): [((784, -544, -48), 285), ((784, -528, -48), 144), ((768, -544, -48), 10), ((768, -528, -48), 8)]
+   node -> next (count): [((1207, 1816), 447)]
+   next points: [((1487, 975, 504), 447)]
+   keys (fwd, side, up, turn) after the legs: [((1, 2, 0, 13), 39), ((0, 2, 0, 13), 32), ((0, 2, 0, 9), 30), ((2, 1, 0, 13), 24), ((0, 2, 0, 8), 20), ((1, 1, 0, 13), 19)]
+   way's next point from him: median dx 702 dy 1512 dz 552, dist median 1667
+
+== cell centre (832, -704, -64) (index 6,-6,-1): on the way 35.5 s, at target 0.0 s, 7.93 s per 100 player-min (on the way)
+   samples 354 (every 4th frame); speed median 0, share under 50: 0.99; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 0.00
+   intents [('MH', 200), ('RA', 154)]
+   positions: x 782..785 (median 785), y -679..-679 (-679), z -48..-48 (-48)
+   most common 16-unit spots (x, y, z/8): [((784, -672, -48), 351), ((768, -672, -48), 3)]
+   node -> next (count): [((1205, 1816), 354)]
+   next points: [((1487, 975, 504), 354)]
+   keys (fwd, side, up, turn) after the legs: [((2, 1, 0, 9), 93), ((2, 1, 0, 13), 68), ((2, 1, 0, 8), 34), ((2, 1, 0, 10), 33), ((2, 1, 0, 15), 23), ((2, 1, 0, 12), 16)]
+   way's next point from him: median dx 702 dy 1654 dz 552, dist median 1797
+cure: player-minutes 400.0; stuck (on the way + at target) 893.8 s
+
+== cell centre (448, 832, -64) (index 3,6,-1): on the way 54.5 s, at target 0.0 s, 13.63 s per 100 player-min (on the way)
+   samples 542 (every 4th frame); speed median 0, share under 50: 0.87; on floor 0.97; legs on 0.00, legs moved him 0.00; no way 0.00
+   intents [('YA', 542)]
+   positions: x 399..463 (median 424), y 777..833 (817), z -104..-48 (-104)
+   most common 16-unit spots (x, y, z/8): [((400, 784, -104), 158), ((464, 816, -104), 155), ((448, 832, -48), 57), ((400, 832, -48), 44), ((416, 832, -48), 40), ((432, 832, -48), 34), ((400, 768, -104), 18), ((464, 800, -104), 11)]
+   node -> next (count): [((631, 632), 181), ((730, 696), 170), ((632, 696), 109), ((696, 697), 77), ((695, 696), 3), ((634, 697), 2)]
+   next points: [((463, 815, -47), 282), ((415, 815, -47), 181), ((463, 863, 8), 79)]
+   keys (fwd, side, up, turn) after the legs: [((2, 0, 1, 13), 65), ((2, 0, 1, 8), 64), ((2, 0, 1, 12), 63), ((2, 0, 1, 9), 62), ((2, 0, 1, 14), 41), ((2, 0, 1, 18), 32)]
+   way's next point from him: median dx 16 dy 22 dz 56, dist median 41
+aerowalk: player-minutes 432.0; stuck (on the way + at target) 323.9 s
+
+== cell centre (960, -704, 192) (index 7,-6,1): on the way 0.0 s, at target 0.0 s, 0.00 s per 100 player-min (on the way)
+   samples 668 (every 4th frame); speed median 4, share under 50: 0.71; on floor 0.98; legs on 0.00, legs moved him 0.00; no way 1.00
+   intents [('RA', 668)]
+   positions: x 916..980 (median 941), y -685..-645 (-685), z 144..144 (144)
+   most common 16-unit spots (x, y, z/8): [((944, -688, 144), 292), ((976, -656, 144), 83), ((928, -688, 144), 61), ((976, -640, 144), 60), ((960, -672, 144), 54), ((944, -672, 144), 46), ((912, -688, 144), 25), ((960, -656, 144), 15)]
+   node -> next (count): [((856, -1), 507), ((882, -1), 153), ((829, -1), 8)]
+   next points: []
+   keys (fwd, side, up, turn) after the legs: [((0, 0, 0, 13), 220), ((0, 0, 0, 9), 84), ((0, 0, 0, 10), 69), ((0, 0, 0, 5), 36), ((0, 0, 0, 7), 32), ((1, 0, 0, 13), 29)]
+   way's next point from him: median dx nan dy nan dz nan, dist median nan
+
+== cell centre (448, 448, 320) (index 3,3,2): on the way 0.0 s, at target 0.0 s, 0.00 s per 100 player-min (on the way)
+   samples 94 (every 4th frame); speed median 197, share under 50: 0.19; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 1.00
+   intents [('RA', 94)]
+   positions: x 422..469 (median 469), y 393..510 (467), z 376..376 (376)
+   most common 16-unit spots (x, y, z/8): [((464, 464, 376), 17), ((464, 512, 376), 16), ((464, 496, 376), 11), ((464, 416, 376), 10), ((464, 400, 376), 7), ((464, 448, 376), 7), ((464, 480, 376), 7), ((464, 432, 376), 5)]
+   node -> next (count): [((633, -1), 34), ((629, -1), 28), ((631, -1), 26), ((602, -1), 4), ((600, -1), 2)]
+   next points: []
+   keys (fwd, side, up, turn) after the legs: [((0, 0, 0, 13), 16), ((2, 0, 0, 13), 15), ((0, 0, 0, 9), 8), ((1, 0, 0, 13), 7), ((0, 0, 0, 12), 4), ((0, 0, 0, 10), 4)]
+   way's next point from him: median dx nan dy nan dz nan, dist median nan
+
+== cell centre (448, 320, 320) (index 3,2,2): on the way 0.0 s, at target 0.0 s, 0.00 s per 100 player-min (on the way)
+   samples 132 (every 4th frame); speed median 170, share under 50: 0.33; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 1.00
+   intents [('RA', 132)]
+   positions: x 408..469 (median 466), y 264..373 (288), z 376..376 (376)
+   most common 16-unit spots (x, y, z/8): [((464, 272, 376), 48), ((464, 352, 376), 6), ((464, 304, 376), 6), ((432, 368, 376), 5), ((448, 256, 376), 5), ((464, 336, 376), 5), ((464, 288, 376), 4), ((464, 320, 376), 4)]
+   node -> next (count): [((623, -1), 61), ((625, -1), 35), ((627, -1), 20), ((596, -1), 5), ((594, -1), 4), ((598, -1), 3), ((629, -1), 1), ((559, -1), 1)]
+   next points: []
+   keys (fwd, side, up, turn) after the legs: [((0, 0, 0, 13), 17), ((0, 0, 0, 10), 16), ((2, 0, 0, 13), 13), ((0, 0, 0, 15), 7), ((1, 0, 0, 13), 5), ((2, 2, 0, 13), 5)]
+   way's next point from him: median dx nan dy nan dz nan, dist median nan
+
+== cell centre (576, -704, 320) (index 4,-6,2): on the way 0.0 s, at target 0.0 s, 0.00 s per 100 player-min (on the way)
+   samples 424 (every 4th frame); speed median 2, share under 50: 0.83; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 1.00
+   intents [('RA', 424)]
+   positions: x 529..598 (median 545), y -685..-680 (-685), z 376..376 (376)
+   most common 16-unit spots (x, y, z/8): [((528, -688, 376), 181), ((592, -688, 376), 81), ((576, -688, 376), 78), ((544, -688, 376), 25), ((560, -688, 376), 18), ((512, -672, 376), 11), ((640, -688, 376), 10), ((528, -672, 376), 7)]
+   node -> next (count): [((653, -1), 307), ((670, -1), 90), ((693, -1), 17), ((636, -1), 10)]
+   next points: []
+   keys (fwd, side, up, turn) after the legs: [((0, 0, 0, 13), 163), ((0, 0, 0, 10), 72), ((0, 0, 0, 9), 35), ((0, 0, 0, 7), 27), ((1, 0, 0, 13), 20), ((0, 0, 0, 4), 14)]
+   way's next point from him: median dx nan dy nan dz nan, dist median nan
+
+== cell centre (448, 576, 320) (index 3,4,2): on the way 0.0 s, at target 0.0 s, 0.00 s per 100 player-min (on the way)
+   samples 233 (every 4th frame); speed median 3, share under 50: 0.71; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 1.00
+   intents [('RA', 233)]
+   positions: x 388..469 (median 456), y 515..598 (522), z 376..376 (376)
+   most common 16-unit spots (x, y, z/8): [((464, 512, 376), 108), ((384, 592, 376), 30), ((400, 592, 376), 18), ((400, 576, 376), 16), ((416, 560, 376), 14), ((464, 528, 376), 10), ((432, 560, 376), 8), ((448, 528, 376), 7)]
+   node -> next (count): [((633, -1), 131), ((606, -1), 71), ((573, -1), 28), ((604, -1), 2), ((569, -1), 1)]
+   next points: []
+   keys (fwd, side, up, turn) after the legs: [((0, 0, 0, 13), 73), ((0, 0, 0, 9), 36), ((0, 0, 0, 10), 18), ((1, 0, 0, 13), 14), ((0, 0, 0, 4), 13), ((0, 0, 0, 5), 10)]
+   way's next point from him: median dx nan dy nan dz nan, dist median nan
+
+== cell centre (-64, -576, 320) (index -1,-5,2): on the way 0.7 s, at target 0.0 s, 0.16 s per 100 player-min (on the way)
+   samples 33 (every 4th frame); speed median 0, share under 50: 0.67; on floor 1.00; legs on 0.00, legs moved him 0.00; no way 0.79
+   intents [('RA', 26), ('MH', 7)]
+   positions: x -49..-30 (median -49), y -525..-515 (-525), z 376..376 (376)
+   most common 16-unit spots (x, y, z/8): [((-48, -528, 376), 26), ((-48, -512, 376), 4), ((-16, -528, 376), 2), ((-32, -528, 376), 1)]
+   node -> next (count): [((248, -1), 26), ((248, 113), 7)]
+   next points: [((-313, -305, 144), 7)]
+   keys (fwd, side, up, turn) after the legs: [((2, 0, 0, 13), 9), ((2, 0, 0, 8), 3), ((2, 0, 0, 5), 2), ((2, 0, 0, 4), 2), ((2, 0, 0, 14), 2), ((2, 0, 1, 10), 2)]
+   way's next point from him: median dx -264 dy 220 dz -232, dist median 344

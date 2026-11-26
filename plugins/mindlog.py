@@ -242,7 +242,7 @@ def target_names(n):
     return list(INTENTS[:n]) + ["?{}".format(i) for i in range(len(INTENTS), n)]
 
 
-def build(t, mapname, me, en, seen, tok, s, P, places, score, left, zones=None, frame=0, mem=None, stack=None):
+def build(t, mapname, me, en, seen, tok, s, P, places, score, left, zones=None, frame=0, mem=None, stack=None, c23=None):
     """one line of the log as a dict.
     me, en   [x, y, z, yaw] (Bobby, the opponent: the truth);  seen  the opponent noticed in view this frame
     tok      the brain's answer: dict(ok, P [3], ls [2] (log spreads, thousands of units), unseen, zone [24] odds) or None
@@ -285,6 +285,7 @@ def build(t, mapname, me, en, seen, tok, s, P, places, score, left, zones=None, 
         if nm is not None:                                   # (v0.4.2b) which readout, and its four outputs
             rec["ctl_src"] = nm
             rec["ctl4"] = {o_: round(float(pc[i]), 3) for i, o_ in enumerate(outs[:len(pc)])}
+    rec["c23"] = c23                                         # (2.3c) the diagnostics of c23_of(), or None
     rec["score"] = [int(score[0]), int(score[1])]
     rec["left"] = round(float(left), 1)
     tab = win_table()
@@ -298,6 +299,94 @@ def build(t, mapname, me, en, seen, tok, s, P, places, score, left, zones=None, 
     if tab is not None and stack is not None:                # the referee: the table with the stack term
         rec["win_ref"] = round(stack_p(score[0] - score[1], left, tab, stack["hp"], stack["ar"], stack["dead"], stack["big"], stack.get("coef")), 4)
     return rec
+
+
+EZ_KINDS = ("bubbles", "25 health", "50 health", "shards", "green armor", "RL lacked", "RG lacked", "LG lacked", "SG lacked", "GL lacked",
+            "PG lacked", "HMG lacked", "ammo box", "weapon held (ammo)")     # (2.3c: sim/duel_env.py EZ_KINDS, the nearby rows' kinds)
+WNAMES = ("RL", "RG", "LG", "MG", "SG", "GL", "PG", "HMG", "G")
+JUMP_MARK = ("none", "speed", "height", "speed+height")
+
+
+def _sig(z):
+    return 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, float(z)))))
+
+
+def _trk_params(P):
+    """(2.3c) the tracker inside the item picker (the export's head2.trk.*) and its layout, cached in P; None without it"""
+    if "_trk23" not in P:
+        P["_trk23"] = None
+        try:
+            if "head2" in P and "head2.trk.l3.weight" in P:
+                import tracker as tracker_m
+                L_ = json.loads(str(P["head2"])).get("trk22")
+                PW_ = tracker_m.np_params({k: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("head2.trk.")}, prefix="head2.trk.")
+                if L_ is not None and PW_ is not None:
+                    P["_trk23"] = (L_, PW_, tracker_m)
+        except Exception:                                    # noqa: BLE001 - a readout only
+            P["_trk23"] = None
+    return P["_trk23"]
+
+
+def c23_of(P, env, s_brain, x_norm, mem, seat=0):
+    """(2.3c, docs/runs/2.3/2.3c/CARD.md change 5) the mind view's diagnostics of seat `seat` (numbers only, nothing plays them):
+      fight_odds   his chance of not dying first if a fight is on now (1 - the tracker's fo_lose; shown only alive with a fight on: the enemy
+                   in his view or seen within 1 s); fight_win  his chance of winning a fight that ends in a death (p_win / (p_win + p_lose))
+      danger       his chance of being fragged within 5 s (the tracker's idie5; alive only)
+      top3         the item picker's three likeliest choices as drawn [name, odds] (the 17 targets' logits as drawn, the nearby rows' as played;
+                   a row named by its kind and its place's nearest item)
+      ammo         by weapon he holds;  values  the hands' value parts {combat, items, win} (v, vpi, vpw of the export, on the hands' memory)
+      stuck        the STUCK_LOG spell (alive, the enemy out of view 2 s, no new ground on the way to the same target for 4 s);  jump  the last
+                   landing's gain (none, speed, height, speed+height) and its frame"""
+    out = {}
+    alive = bool(env.hp[seat] > 0)
+    T_ = _trk_params(P)
+    out["fight_odds"] = out["fight_win"] = out["danger"] = None
+    if T_ is not None and s_brain is not None and x_norm is not None:
+        L_, PW_, tm_ = T_
+        o_ = tm_.np_forward(PW_, tm_.np_inp(L_, np.asarray(s_brain, np.float32)[None], np.asarray(x_norm, np.float32)[None]))[0]
+        pw_, pl_ = _sig(o_[tm_.OUTS.index("fo_win")]), _sig(o_[tm_.OUTS.index("fo_lose")])
+        fight_on = bool(np.asarray(env.visible)[seat]) or float(np.asarray(env.seen_t)[seat]) < 1.0
+        if alive:
+            out["danger"] = round(_sig(o_[tm_.OUTS.index("idie5")]), 3)
+            if fight_on:
+                out["fight_odds"] = round(1.0 - pl_, 3)
+                out["fight_win"] = round(pw_ / max(1e-6, pw_ + pl_), 3)
+    tl_ = P.get("_target_logits")
+    out["top3"] = None
+    if tl_ is not None:
+        tl_ = np.asarray(tl_, np.float64)[seat]
+        nl_ = P.get("_near_lg")
+        names = list(INTENTS[:len(tl_)])
+        lg_ = list(tl_)
+        if nl_ is not None and getattr(env, "nr_slot_c", None) is not None:
+            for k_, v_ in enumerate(np.asarray(nl_, np.float64)[seat]):
+                c_ = int(env.nr_slot_c[seat, k_])
+                kd_ = int(env.nr_ckind[seat, c_]) if c_ >= 0 else -1
+                nm_ = "row {}".format(k_ + 1)
+                if c_ >= 0:
+                    p_ = env.nr_pts[c_]
+                    d_ = np.linalg.norm(env.item_pos - p_, axis=1)
+                    it_ = env.item_def[int(d_.argmin())]
+                    nm_ = "{} ({} at {:.0f} {:.0f} {:.0f})".format(EZ_KINDS[kd_] if kd_ >= 0 else "?", it_[4] or it_[0], p_[0], p_[1], p_[2])
+                names.append(nm_)
+                lg_.append(v_)
+        lg_ = np.asarray(lg_, np.float64)
+        fin_ = np.isfinite(lg_)
+        pr_ = np.zeros(len(lg_))
+        pr_[fin_] = np.exp(lg_[fin_] - lg_[fin_].max())
+        pr_ /= pr_.sum()
+        out["top3"] = [[names[i_], round(float(pr_[i_]), 3)] for i_ in np.argsort(-pr_)[:3]]
+    out["ammo"] = {WNAMES[w_]: int(env.ammo[seat, w_]) for w_ in range(min(8, env.ammo.shape[1])) if bool(env.has[seat, w_])}
+    out["values"] = None
+    if mem is not None and "v.weight" in P:
+        m_ = np.asarray(mem, np.float32)
+        val_ = lambda k_: float((np.asarray(P[k_ + ".weight"], np.float32) @ m_)[0] + np.asarray(P[k_ + ".bias"], np.float32)[0])   # noqa: E731
+        out["values"] = dict(combat=round(val_("v"), 4), items=round(val_("vpi"), 4) if "vpi.weight" in P else None,
+                             win=round(val_("vpw"), 4) if "vpw.weight" in P else None)
+    out["stuck"] = bool(env.st_in[seat]) if getattr(env, "st_in", None) is not None and len(env.st_in) > seat else None
+    lj_ = getattr(env, "st_lj", None)
+    out["jump"] = [JUMP_MARK[int(lj_[seat])], int(env.st_lj_f[seat])] if (lj_ is not None and len(lj_) > seat and env.st_lj_f[seat] >= 0) else None
+    return out
 
 
 def meta(mapname, items, holds, version="", note=""):

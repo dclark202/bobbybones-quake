@@ -164,6 +164,14 @@ if brain and not a.no_readouts:                              # (sim/ahead.py) an
         mind["win_value"] = np.array(json.dumps(wv_["layout"]))  # view only (Linear-ReLU-Linear on the brain's 256 then the hands' 512)
         mind.update({"win_value." + k: np.asarray(v.detach().cpu().numpy() if hasattr(v, "detach") else v, np.float32) for k, v in wv_["model"].items()})
         assert all("win_value.{}.{}".format(i_, w_) in mind for i_ in (0, 2) for w_ in ("weight", "bias")), "win_value: not a Linear-ReLU-Linear"
+near23 = {}                                                  # (2.3c, sim/near23.py) the item picker's nearby rows: the scorer, its layout as text, the share
+if ck.get("near23") is not None and "near.v.weight" in sd:   # they play at (the save's live NEAR_ROWS): plugins/netpass.py plays them as test_suite.Policy
+    lv_ = ck.get("live") or {}                               # (the save's live values: the trainer's under "trainer")
+    near23 = {"near23": np.array(json.dumps(ck["near23"])),
+              "near_rows": np.array(np.float32(float((lv_.get("trainer") or {}).get("NEAR_ROWS", lv_.get("NEAR_ROWS", 0.0)) or 0.0)))}
+    near23.update({k: v for k, v in sd.items() if k.startswith("near.")})
+if "vpi.weight" in sd:                                       # (2.3c) the hands' value parts (v: combat, vpi: items, vpw: win): the mind view shows them
+    near23.update({k: v for k, v in sd.items() if k.split(".")[0] in ("v", "vpi", "vpw")})
 head2 = {}                                                   # (v0.4.3, sim/head2.py) the strategy head: its layout as text, its weights
 if ck.get("head2") is not None:                              # (its value is the trainer's alone), the readout ahead and an "in control"
     assert brain, "the strategy head reads the brain: the checkpoint has no brain token"     # readout it reads; plugins/netpass.py steps it
@@ -276,7 +284,7 @@ np.savez(a.out, w0=sd["enc.0.weight"], b0=sd["enc.0.bias"], w1=sd["enc.2.weight"
          action_dims=np.array(ck["action_dims"]), run=np.array(a.run), env=np.array(a.env),
          minutes=np.array(ck.get("minutes", 0.0)), react_ms=np.array(ck.get("react_ms", 150.0)), acquire_ms=np.array(ck.get("acquire_ms", 0.0)), no_walk=np.array(bool(ck.get("no_walk", False))),
          env_vars=np.array(json.dumps(env_vars)), version=np.array(a.version or version_name(a.run)),
-         updated=np.array(a.updated or datetime.date.today().isoformat()), **attn, **slow, **head, **order, **legs, **legs_in, **uni, **brain, **{**mind, **head2}, **rfade, **inlist, **insx, **fight, **({"round_secs": np.array(round_secs)} if round_secs > 0 else {}))
+         updated=np.array(a.updated or datetime.date.today().isoformat()), **attn, **slow, **head, **order, **legs, **legs_in, **uni, **brain, **{**mind, **head2}, **near23, **rfade, **inlist, **insx, **fight, **({"round_secs": np.array(round_secs)} if round_secs > 0 else {}))
 print("wrote", a.out, "obs", ck["obs_dim"], "(list {}: {} of the simulator's {})".format(I_["list"], I_["n"], I_["full"]) if inlist else "", "actions", ck["action_dims"], "minutes", round(ck.get("minutes", 0.0)), "switches", env_vars,
       "round", round_secs or "plugin default",
       "| attention: {} tokens, door {}".format(ck["attn"]["tokens"], "open" if np.abs(attn["attn.door.weight"]).sum() > 0 else "shut (the part is skipped)") if attn else "",

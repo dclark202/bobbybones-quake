@@ -95,6 +95,11 @@ def settings(ps, pol=None):
             for k_ in ("OUT_LIVE", "FG_IN_G"):
                 if ev_.get(k_) not in (None, ""):
                     S_[k_] = str(ev_[k_])
+        for k_ in ("NEAR23", "EASY_LOG", "STUCK_LOG", "PICK23", "WAY23"):   # (2.3c) his nearby rows (a network without them plays as before with it on),
+            if ev_.get(k_) not in (None, "", "0", 0, "0.0"):    # the counters of the checks' easy-item share and stuck seconds (logging only)
+                S_[k_] = "1"
+        if ev_.get("AUTO_HOP") not in (None, ""):            # (2.3c: AUTO_HOP=0 on both seats of the checks: the save's own setting, one simulator)
+            S_["AUTO_HOP"] = str(ev_["AUTO_HOP"])
     return ["{}={}".format(k, v) for k, v in S_.items() if k != "OVERTIME"] + ["OVERTIME=1"]
 
 
