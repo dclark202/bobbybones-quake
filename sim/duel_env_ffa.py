@@ -1292,6 +1292,49 @@ ITEM_DECAY = float(os.environ.get("ITEM_DECAY") or 0.0)
 #                 ITEM_RATE_HP / _AR's, and the decay costs MIX x ITEM_DECAY (b1.2d, owner: "fade over 40 updates from where they are now")
 ITEM_PT_MIX = float(os.environ.get("ITEM_PT_MIX") or 1.0)
 SM_PASS = float(os.environ.get("SM_PASS") or 0.0) > 0
+# 2.3c (docs/runs/2.3/2.3c/measure/, the owner's go of 2026-11-25: "he takes all the easy items he sees"), both off by default, LOGGING ONLY
+# (they read the state, draw nothing, change nothing: the game's numbers are those without them, to the bit). Every seat of a game counts
+# (no count_even): a game frame is a NORMAL match's, no script, run, drill, race or items room.
+#   EASY_LOG=1    THE EASY ITEMS' PASSES. A candidate: a small health or armor place as SM_ITEMS groups them (bubbles, 25 and 50 health,
+#                 shards, the green armor), every weapon on the map, every ammo box. Looked at every EZ_EVERY frames (0.1 s). A pass of
+#                 variant v (EZ_VARS: the detour at most 0.5 or 1 s; the place in his view, or only known there) OPENS when, at once: he is
+#                 alive; the enemy has not been in his view (env.visible) for EZ_UNSEEN (2) s; the place is there BY HIS KNOWLEDGE (a member
+#                 believed there: sm_bel for the small places, bel_t for the route items (the big weapons), for the rest (the lesser weapons,
+#                 the ammo boxes) a belief of the same rule kept here: seen there 99, seen gone resp / 2, heard taken in earshot 0, + time);
+#                 it gives him something now (health or armor under the item's cap, by the members believed there; a weapon he lacks;
+#                 ammo under AMMO_MAX for a weapon he holds: an ammo box, or the weapon itself held); in his view (a member inside his
+#                 sight cone, within BELIEF_SEE, the line to it clear: the item belief's own look) for the view variants; and its DETOUR
+#                 = way(him -> place) + way(place -> his target) - way(him -> his target) is at most the variant's (the route field's
+#                 seconds: him -> place by the walking map's own table to that place, the rest by the route's table of his target; no
+#                 target, or no way to it: way(him -> place)). A pass CLOSES when the detour is over EZ_CLOSE (1.5) s, the place is gone
+#                 (truth: no member up), or he dies; TAKEN when he picks up one of its members while it is open. Counted stats["ez_pass"]
+#                 [variant, kind (EZ_KINDS), band (the item's own pool at the pass's opening under 100 / 100 or more; weapons and
+#                 ammo: 0), EZ_COLS]: passes, taken, the points offered (health / armor by the believed members; a weapon lacked 25; ammo
+#                 EZ_AMMO_PT (10) points a box's worth) and their pay at the 2.3c table (EZ_LO 0.004 a point landing at or under 100,
+#                 EZ_HI 0.002 above; a weapon lacked 25 x EZ_LO; ammo x EZ_LO); the same of the passes taken. stats["ez_pick"] [kind,
+#                 3]: every pickup of those kinds in games (pass or not): pickups, points, pay at the table; stats["ez_big"] [MH, RA, YA:
+#                 pickups, points at or under 100, points above]; stats["ez_dmg"]: damage dealt to the enemy, taken, seat-frames in games,
+#                 of them alive.
+#   STUCK_LOG=1   NO NEW GROUND. Per seat a trip: his chosen target (the intention and its route row); its best (least) way seconds so
+#                 far (the way pay's own phi); new ground = the way 0.25 s (ST_NEW) under the trip's best. A STUCK spell begins on a frame
+#                 he is alive, the enemy out of his view for 2 s (ST_UNSEEN), the trip the same and no new ground for 4 s (ST_AFTER); it
+#                 runs until new ground, a new trip (a target changed, a new life) or his death. Counted stats["st_stuck"] (ST_COLS) and by
+#                 128-unit cell of where he stands (env.st_cells: cell -> [seconds stuck on the way (way left 0.5 s or more), seconds
+#                 stuck at the target (under 0.5 s: waiting, holding), the speed summed (seconds x units/s), the way left summed, then
+#                 seconds by intention]); teleports (a frame's move over 250 units while alive, a teleporter's entrance within 200 units
+#                 of where he was): stats["st_tele"] by teleporter (env.tele_in's order), the last column: none near.
+EASY_LOG = float(os.environ.get("EASY_LOG") or 0.0) > 0
+STUCK_LOG = float(os.environ.get("STUCK_LOG") or 0.0) > 0
+EZ_KINDS = ("bubbles", "25 health", "50 health", "shards", "green armor", "RL lacked", "RG lacked", "LG lacked", "SG lacked", "GL lacked",
+            "PG lacked", "HMG lacked", "ammo box", "weapon held (ammo)")
+EZ_W = (RL, RG, LG, SG, GL, PG, HMG)                         # (the weapons' kinds 5 .. 11, in this order)
+EZ_VARS = ((0.5, True), (1.0, True), (0.5, False), (1.0, False))     # (the detour at most; in his view (True) or known there (False))
+EZ_COLS = ("passes", "taken", "points offered", "pay offered", "points taken", "pay taken")
+EZ_CLOSE, EZ_UNSEEN, EZ_EVERY, EZ_LO, EZ_HI, EZ_WPN, EZ_AMMO_PT = 1.5, 2.0, 4, 0.004, 0.002, 25.0, 10.0
+ST_COLS = ("seat-frames in games", "alive", "stuck on the way (frames)", "stuck at the target (frames)", "spells begun",
+           "the 4 s before each spell (frames)", "stuck with the enemy in view (frames)", "stuck with no way to the target (frames)",
+           "teleports", "alive with no target (frames)")
+ST_NEW, ST_UNSEEN, ST_AFTER, ST_CELL, ST_AT = 0.25, 2.0, 4.0, 128.0, 0.5
 # v15 (2026-10-10), both off by default:
 #   JUMPS=1       the pros' jumps that a walker cannot make (tools/pro_gaps.py -> sim/pro_gaps/<map>.json) are links of a
 #                 second set of ways (route_j), which are his in a jump run: a share of the playing time (JUMP_RUN_P, beside
@@ -7612,6 +7655,362 @@ class DuelEnv:
             resp = float(self.item_def[it][2])
             bt = self.sm_bel[sees, g]
             self.sm_bel[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
+
+    # ---- (2.3c) EASY_LOG, STUCK_LOG: counters only (see their switches). Nothing here draws a number or writes the game's state.
+    def _ez_game(self):
+        """(EASY_LOG, STUCK_LOG) [n] the seats on a game frame: a NORMAL match's, no script, run, jump run, items room, drill or race"""
+        n = self.n
+        g_ = self._others_arr().shape[1] + 1
+        ok = np.repeat(np.asarray(self.kind) == NORMAL, g_)[:n] & (np.asarray(self.script)[:n] == 0) & (np.asarray(self.run_k)[:n] < 0)
+        ok &= ~np.asarray(self.jrun, bool)[:n] & ~np.asarray(self.items_room, bool)[:n]
+        if RDRILL and getattr(self, "rdr_m", None) is not None:
+            ok &= ~np.repeat(np.asarray(self.rdr_m, bool), g_)[:n]
+        if RACE and getattr(self, "rc_m", None) is not None:
+            ok &= ~np.repeat(np.asarray(self.rc_m, bool), g_)[:n]
+        if getattr(self, "lab", None) is not None:
+            ok[:] = False
+        return ok
+
+    def _ez_init(self):
+        """(EASY_LOG, STUCK_LOG) the counters' books for this simulator's seats; with EASY_LOG the candidates (small places, weapons, ammo
+        boxes), where each one's belief is read, and the walking map's seconds from every point to each place (its own table: the route's
+        goals are not touched)"""
+        import heapq
+        n, R_ = self.n, self.route
+        self.ez_n = n
+        self.ez_unseen = np.full(n, 99.0, np.float64)
+        self.ez_tick = 0
+        if STUCK_LOG:
+            self.stats.setdefault("st_stuck", np.zeros(len(ST_COLS)))
+            self.stats.setdefault("st_tele", np.zeros(len(self.tele_in) + 1))
+            self.st_cells = getattr(self, "st_cells", None) or {}
+            self.st_int = np.full(n, -1, np.int64)
+            self.st_g = np.full(n, -1, np.int64)
+            self.st_lt = np.zeros(n, np.float64)
+            self.st_best = np.full(n, 1e9, np.float64)
+            self.st_since = np.zeros(n, np.float64)
+            self.st_in = np.zeros(n, bool)
+            self.st_on = np.zeros(n, bool)
+            self.st_pos = np.asarray(self.state[:n, :3], np.float64).copy()
+        if not EASY_LOG:
+            return
+        self.stats.setdefault("ez_pass", np.zeros((len(EZ_VARS), len(EZ_KINDS), 2, len(EZ_COLS) + 1)))   # (the last column: opened while truly gone)
+        self.stats.setdefault("ez_pick", np.zeros((len(EZ_KINDS), 3)))
+        self.stats.setdefault("ez_big", np.zeros((3, 3)))
+        self.stats.setdefault("ez_dmg", np.zeros(6))      # dealt to the enemy, taken from the enemy, taken otherwise, seat-frames in games, alive, -
+        sm_of = {int(k_): j_ for j_, k_ in enumerate(self.sm_ids)}
+        rt_of = {}
+        for g_, k_ in enumerate(self.route_item):
+            rt_of.setdefault(int(k_), g_)
+        cands = []                                           # (kind >= 0 a small place, -1 a weapon, -2 an ammo box; members; weapon)
+        for g_ in self.sm_places:
+            mem_ = [int(self.sm_ids[k_]) for k_ in g_]
+            cands.append((SM_KINDS[tuple(self.item_def[mem_[0]][:2])], mem_, -1))
+        for k_, d_ in enumerate(self.item_def):
+            if d_[0] == "wp" and int(d_[1]) in EZ_W:
+                cands.append((-1, [k_], int(d_[1])))
+            elif d_[0] == "am":
+                cands.append((-2, [k_], int(d_[1])))
+        self.ez_c = cands
+        C = len(cands)
+        items_ = sorted({k_ for _, m_, _ in cands for k_ in m_})
+        self.ez_items = np.array(items_, np.int64)
+        col_ = {k_: j_ for j_, k_ in enumerate(items_)}
+        self.ez_mb = np.zeros((len(items_), C), np.int64)   # member item x place
+        for c_, (_, m_, _) in enumerate(cands):
+            for k_ in m_:
+                self.ez_mb[col_[k_], c_] = 1
+        self.ez_cand_of = {k_: c_ for c_, (_, m_, _) in enumerate(cands) for k_ in m_}
+        self.ez_resp = np.array([float(self.item_def[k_][2]) for k_ in items_], np.float64)
+        sm_ok = SM_ITEMS
+        self.ez_src = np.array([0 if (k_ in sm_of and sm_ok) else 1 if (k_ in rt_of and ITEM_BELIEF) else 2 for k_ in items_], np.int64)
+        own_ = [j_ for j_, k_ in enumerate(items_) if self.ez_src[j_] == 2]
+        self.ez_sidx = np.array([sm_of[k_] if self.ez_src[j_] == 0 else rt_of[k_] if self.ez_src[j_] == 1 else own_.index(j_)
+                                 for j_, k_ in enumerate(items_)], np.int64)
+        self.ez_owncol = np.array(own_, np.int64)
+        self.ez_bel = np.full((n, len(own_)), 99.0, np.float64)
+        self.ez_prev = None
+        pts_ = []
+        for _, m_, _ in cands:                               # a place's point: its member nearest its middle (as _sm)
+            q_ = self.item_pos[m_]
+            pts_.append(q_[np.linalg.norm(q_ - q_.mean(0), axis=1).argmin()])
+        pts_ = np.array(pts_, np.float32).reshape(-1, 3)
+        V = len(EZ_VARS)
+        self.ez_open = np.zeros((V, n, C), bool)
+        self.ez_ok = np.zeros((V, n, C), np.int64)
+        self.ez_ob = np.zeros((V, n, C), np.int64)
+        self.ez_op = np.zeros((V, n, C), np.float64)
+        self.ez_opay = np.zeros((V, n, C), np.float64)
+        self.ez_took = np.zeros((n, C), bool)
+        box_ = np.ones(NW, np.float64)
+        for d_ in ITEM_DEFS.values():
+            if d_[0] == "am":
+                box_[int(d_[1])] = float(d_[3])
+        self.ez_box = box_
+        if R_ is None or not C:
+            self.ez_T = None
+            return
+        self.ez_node = np.asarray(R_.locate(pts_), np.int64)
+        self.ez_off = (np.linalg.norm(R_.nodes[self.ez_node] - pts_, axis=1) / 320.0).astype(np.float64)
+        self.ez_T = np.full((C, len(R_.nodes)), 1e9, np.float32)
+        for c_, b_ in enumerate(self.ez_node):               # (the route's own search: radj, the seconds from every point to the place)
+            dist, pq = {int(b_): 0.0}, [(0.0, int(b_))]
+            while pq:
+                d, u = heapq.heappop(pq)
+                if d > dist.get(u, 1e18):
+                    continue
+                for v, c in R_.radj[u]:
+                    if d + c < dist.get(v, 1e18):
+                        dist[v] = d + c
+                        heapq.heappush(pq, (d + c, v))
+            for v, d in dist.items():
+                self.ez_T[c_, v] = d
+
+    def _ez_frame(self, s, node, valid, gi, phi, tb):
+        """(EASY_LOG, STUCK_LOG) a frame's counting, from the chosen way's numbers of this frame (node: where each seat stands on the
+        walking map; gi, valid: his target's route row; phi: the seconds of his way to it, the way pay's; tb: the route table's)"""
+        n = self.n
+        if getattr(self, "ez_n", -1) != n:
+            self._ez_init()
+        gm = self._ez_game()
+        alive = np.asarray(self.hp[:n] > 0, bool)
+        if RESPAWN_QL:
+            alive &= np.asarray(self.rsp_wait[:n]) <= 0
+        vis = np.asarray(self.visible, bool)[:n]
+        self.ez_unseen = np.where(vis, 0.0, np.minimum(self.ez_unseen + DT, 99.0))
+        valid = np.asarray(valid, bool)[:n]
+        gi = np.asarray(gi, np.int64)[:n]
+        phi = np.asarray(phi, np.float64)[:n]
+        if STUCK_LOG:
+            self._st_frame(s, node, valid, gi, phi, gm, alive, vis)
+        if EASY_LOG:
+            self.stats["ez_dmg"][3] += float(gm.sum())
+            self.stats["ez_dmg"][4] += float((gm & alive).sum())
+            self.ez_tick += 1
+            if self.ez_tick % EZ_EVERY == 0 and self.ez_T is not None:
+                self._ez_look(s, node, valid, gi, np.asarray(tb, np.float64)[:n], gm, alive)
+
+    def _ez_look(self, s, node, valid, gi, tb, gm, alive):
+        """(EASY_LOG) the look at the candidates every EZ_EVERY frames: the belief of the lesser weapons and ammo boxes, then the passes"""
+        n = self.n
+        R_ = self.route
+        C = len(self.ez_c)
+        gsz = self._others_arr().shape[1] + 1
+        grp = np.arange(n) // gsz
+        tk = EZ_EVERY * DT
+        items = self.ez_items
+        I = len(items)
+        on = gm & alive
+        up_t = self.item_up[grp][:, items]                   # [n, I] the truth
+        # 1. the look: each member in each seat's view (his sight cone, within BELIEF_SEE, the line to it clear), as the item belief's
+        pos = np.asarray(s[:n, :3], np.float64)
+        eye = self._eye(np.asarray(s[:n], np.float32)).astype(np.float64)
+        yr_, pr_ = np.radians(np.asarray(self.yaw[:n], np.float64)), np.radians(np.asarray(self.pitch[:n], np.float64))
+        fdir = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
+        tov = np.asarray(self.item_pos[items], np.float64)[None, :, :] - eye[:, None, :]
+        dd = np.linalg.norm(tov, axis=2) + 1e-6
+        u = tov / dd[:, :, None]
+        cone = np.asarray(self.fov()[2], np.float64)[:n]
+        cand = ((u * fdir[:, None, :]).sum(2) > cone[:, None]) & (dd < BELIEF_SEE) & on[:, None]
+        seen = np.zeros((n, I), bool)
+        ii, kk = np.nonzero(cand)
+        if len(ii):
+            fr = self.w.rays_each(eye[ii].astype(np.float32), u[ii, kk][:, None, :].astype(np.float32), BELIEF_SEE, mask=self.sight)[:, 0]
+            ok_ = fr * BELIEF_SEE >= dd[ii, kk] - 24
+            seen[ii[ok_], kk[ok_]] = True
+        # 2. the belief kept here (the items no other belief keeps): heard taken in earshot 0; seen there 99, seen gone resp / 2; + time
+        oc_ = self.ez_owncol
+        if len(oc_):
+            self.ez_bel = np.minimum(self.ez_bel + tk, 99.0)
+            upo_ = self.item_up[:, items[oc_]]
+            if self.ez_prev is not None and self.ez_prev.shape == upo_.shape:
+                for m_, o_ in zip(*np.nonzero(self.ez_prev & ~upo_)):
+                    q_ = np.arange(m_ * gsz, min((m_ + 1) * gsz, n))
+                    ip_ = self.item_pos[items[oc_[o_]]]
+                    near_ = np.linalg.norm(np.asarray(s[q_, :3], np.float64) - ip_, axis=1) < self._evt_reach(q_)
+                    if HEAR_QL:
+                        near_ &= self._hear_ok(q_, pos=ip_)
+                    self.ez_bel[q_[near_], o_] = 0.0
+            self.ez_prev = upo_.copy()
+            rs_ = self.ez_resp[oc_][None, :]
+            self.ez_bel = np.where(seen[:, oc_], np.where(up_t[:, oc_], 99.0, np.where(self.ez_bel >= rs_, rs_ / 2.0, self.ez_bel)), self.ez_bel)
+        # 3. each member there by his knowledge
+        bel = np.zeros((n, I), bool)
+        src, sidx, rsp = self.ez_src, self.ez_sidx, self.ez_resp
+        for code_ in (0, 1, 2):
+            j_ = np.nonzero(src == code_)[0]
+            if not len(j_):
+                continue
+            B_ = self.sm_bel if code_ == 0 else self.bel_t if code_ == 1 else self.ez_bel
+            if B_ is None or len(B_) < n:
+                bel[:, j_] = up_t[:, j_]
+            else:
+                bel[:, j_] = np.asarray(B_[:n][:, sidx[j_]], np.float64) >= rsp[j_][None, :]
+        Mb = self.ez_mb
+        nb = bel.astype(np.int64) @ Mb                       # [n, C] members believed there
+        there = nb > 0
+        seen_c = (seen.astype(np.int64) @ Mb) > 0
+        gone = (up_t.astype(np.int64) @ Mb) == 0             # (the truth: no member up)
+        # 4. what each place would give him now: the kind, the points, their pay at the 2.3c table, the band
+        hp_, ar_ = np.asarray(self.hp[:n], np.float64), np.asarray(self.armor[:n], np.float64)
+        has_, am_ = np.asarray(self.has[:n], bool), np.asarray(self.ammo[:n], np.float64)
+        kd = np.full((n, C), -1, np.int64)
+        pts = np.zeros((n, C), np.float64)
+        pay = np.zeros((n, C), np.float64)
+        band = np.zeros((n, C), np.int64)
+        for c_, (k_, m_, w_) in enumerate(self.ez_c):
+            if k_ >= 0:
+                knd_, val_, _, cap_, _ = self.item_def[m_[0]]
+                hv_ = hp_ if knd_ == "hp" else ar_
+                g_ = np.maximum(0.0, np.minimum(float(cap_), hv_ + float(val_) * nb[:, c_]) - hv_)
+                lo_ = np.minimum(np.maximum(0.0, 100.0 - hv_), g_)
+                kd[:, c_] = np.where(g_ > 0, k_, -1)
+                pts[:, c_] = g_
+                pay[:, c_] = EZ_LO * lo_ + EZ_HI * (g_ - lo_)
+                band[:, c_] = (hv_ >= 100.0).astype(np.int64)
+            else:
+                amt_ = float(self.item_def[m_[0]][3])
+                ga_ = np.minimum(np.maximum(0.0, float(AMMO_MAX[w_]) - am_[:, w_]), amt_)
+                held_ = has_[:, w_] & (ga_ > 0)
+                apt_ = EZ_AMMO_PT * ga_ / self.ez_box[w_]
+                if k_ == -1:
+                    lack_ = ~has_[:, w_]
+                    kd[:, c_] = np.where(lack_, 5 + EZ_W.index(w_), np.where(held_, 13, -1))
+                    pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
+                else:
+                    kd[:, c_] = np.where(held_, 12, -1)
+                    pts[:, c_] = np.where(held_, apt_, 0.0)
+                pay[:, c_] = EZ_LO * pts[:, c_]
+        # 5. the detour: way(him -> place) + way(place -> target) - way(him -> target); no target or no way to it: way(him -> place)
+        off_ = np.linalg.norm(R_.nodes[node[:n]] - pos, axis=1) / 320.0
+        hi_ = np.asarray(self.ez_T[:, node[:n]], np.float64).T + off_[:, None]
+        tg_ = valid & (tb < 1e8) & (np.asarray(self.intent[:n]) > 0)
+        it_ = np.asarray(R_.T[np.maximum(gi, 0)[:, None], self.ez_node[None, :]], np.float64) + self.ez_off[None, :]
+        det = np.where(tg_[:, None], hi_ + it_ - (tb + off_)[:, None], hi_)
+        # 6. the passes, by variant
+        P = self.stats["ez_pass"]
+        took = self.ez_took
+        unseen_ = (self.ez_unseen >= EZ_UNSEEN)[:, None]
+        for v_, (dmax_, view_) in enumerate(EZ_VARS):
+            op_ = self.ez_open[v_]
+            hit_ = op_ & took
+            if hit_.any():
+                a_, b_ = np.nonzero(hit_)
+                K_, B_ = self.ez_ok[v_][a_, b_], self.ez_ob[v_][a_, b_]
+                np.add.at(P[v_], (K_, B_, 1), 1.0)
+                np.add.at(P[v_], (K_, B_, 4), self.ez_op[v_][a_, b_])
+                np.add.at(P[v_], (K_, B_, 5), self.ez_opay[v_][a_, b_])
+            op_ = op_ & ~hit_ & ~gone & (det <= EZ_CLOSE) & on[:, None]
+            cond_ = on[:, None] & unseen_ & there & (kd >= 0) & (det <= dmax_) & ~took & ~op_
+            if view_:
+                cond_ &= seen_c
+            if cond_.any():
+                a_, b_ = np.nonzero(cond_)
+                K_, B_ = kd[a_, b_], band[a_, b_]
+                self.ez_ok[v_][a_, b_], self.ez_ob[v_][a_, b_] = K_, B_
+                self.ez_op[v_][a_, b_], self.ez_opay[v_][a_, b_] = pts[a_, b_], pay[a_, b_]
+                np.add.at(P[v_], (K_, B_, 0), 1.0)
+                np.add.at(P[v_], (K_, B_, 2), pts[a_, b_])
+                np.add.at(P[v_], (K_, B_, 3), pay[a_, b_])
+                np.add.at(P[v_], (K_, B_, 6), gone[a_, b_].astype(np.float64))
+            self.ez_open[v_] = op_ | cond_
+        self.ez_took[:] = False
+
+    def _ez_pick(self, i, it, gain, new_wp):
+        """(EASY_LOG) seat i took item it (after the pickup: gain, the health or armor it added; new_wp, a weapon he lacked)"""
+        if getattr(self, "ez_n", -1) != self.n or not self._ez_game()[i]:
+            return
+        kind, val, resp, cap, lab = self.item_def[it]
+        if lab in ("MH", "RA", "YA"):
+            old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
+            lo_ = min(max(0.0, 100.0 - old_), float(gain))
+            self.stats["ez_big"][("MH", "RA", "YA").index(lab)] += (1.0, lo_, float(gain) - lo_)
+        c_ = self.ez_cand_of.get(int(it))
+        if c_ is None:
+            return
+        self.ez_took[i, c_] = True
+        k_, m_, w_ = self.ez_c[c_]
+        if k_ >= 0:
+            old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
+            lo_ = min(max(0.0, 100.0 - old_), float(gain))
+            self.stats["ez_pick"][k_] += (1.0, float(gain), EZ_LO * lo_ + EZ_HI * (float(gain) - lo_))
+        elif k_ == -1 and new_wp:
+            self.stats["ez_pick"][5 + EZ_W.index(w_)] += (1.0, EZ_WPN, EZ_WPN * EZ_LO)
+        else:                                                # (ammo: a full box's worth, nominal; the amount before it is not kept)
+            p_ = EZ_AMMO_PT * float(cap) / self.ez_box[w_]
+            self.stats["ez_pick"][13 if k_ == -1 else 12] += (1.0, p_, p_ * EZ_LO)
+
+    def _ez_dmg(self, st, taken):
+        """(EASY_LOG) a frame's damage on game seats: dealt to an enemy, taken from an enemy, taken otherwise (own splash, falls, hazards)"""
+        if getattr(self, "ez_n", -1) != self.n:
+            return
+        n = self.n
+        gm = self._ez_game()
+        de_ = np.zeros(n, np.float64)
+        for (i_, v_), d_ in st["by"].items():
+            if int(i_) != int(v_) and int(i_) < n:
+                de_[int(i_)] += float(d_)
+        te_ = np.asarray(st["dmg_enemy"], np.float64)[:n]
+        to_ = np.asarray(taken, np.float64)[:n]
+        D = self.stats["ez_dmg"]
+        D[0] += float(de_[gm].sum())
+        D[1] += float(te_[gm].sum())
+        D[2] += float(np.maximum(0.0, to_ - te_)[gm].sum())
+
+    def _st_frame(self, s, node, valid, gi, phi, gm, alive, vis):
+        """(STUCK_LOG) the trips, new ground, the stuck spells and where they are; teleports"""
+        n = self.n
+        S = self.stats["st_stuck"]
+        on = gm & alive
+        S[0] += float(gm.sum())
+        S[1] += float(on.sum())
+        S[9] += float((on & ~valid).sum())
+        tg_ = np.where(valid, gi, -1)
+        it_ = np.asarray(self.intent[:n], np.int64)
+        lt_ = np.asarray(self.life_t[:n], np.float64)
+        pos = np.asarray(s[:n, :3], np.float64)
+        mv_ = on & self.st_on & (lt_ >= self.st_lt) & (np.linalg.norm(pos - self.st_pos, axis=1) > 250.0)
+        for i_ in np.nonzero(mv_)[0]:                        # teleports: by the entrance nearest where he was
+            S[8] += 1
+            k_ = len(self.tele_in)
+            if len(self.tele_in):
+                d_ = np.linalg.norm(self.tele_in - self.st_pos[i_], axis=1)
+                if d_.min() < 200.0:
+                    k_ = int(d_.argmin())
+            self.stats["st_tele"][k_] += 1
+        way_ = valid & (phi < 1e8)
+        new_trip = (it_ != self.st_int) | (tg_ != self.st_g) | ~on | (lt_ < self.st_lt) | ~valid
+        newg = ~new_trip & way_ & (phi <= self.st_best - ST_NEW)
+        reset_ = new_trip | newg
+        self.st_best = np.where(reset_, np.where(way_, phi, 1e9), self.st_best)
+        self.st_since = np.where(reset_, 0.0, self.st_since + DT)
+        self.st_in &= ~reset_
+        begin = ~self.st_in & on & valid & (self.st_since >= ST_AFTER) & (self.ez_unseen >= ST_UNSEEN)
+        S[4] += float(begin.sum())
+        S[5] += float(begin.sum()) * ST_AFTER / DT
+        self.st_in |= begin
+        st_ = self.st_in & on
+        at_ = st_ & way_ & (phi < ST_AT)
+        rt_ = st_ & way_ & (phi >= ST_AT)
+        S[2] += float(rt_.sum())
+        S[3] += float(at_.sum())
+        S[6] += float((st_ & vis).sum())
+        S[7] += float((st_ & ~way_).sum())
+        if st_.any():
+            sp_ = np.hypot(np.asarray(s[:n, 3], np.float64), np.asarray(s[:n, 4], np.float64))
+            for i_ in np.nonzero(st_)[0]:
+                c_ = tuple(int(x_) for x_ in np.floor(pos[i_] / ST_CELL))
+                r_ = self.st_cells.get(c_)
+                if r_ is None:
+                    r_ = self.st_cells[c_] = np.zeros(4 + len(INTENTS))
+                r_[0] += DT * float(rt_[i_])
+                r_[1] += DT * float(at_[i_])
+                r_[2] += DT * float(sp_[i_])
+                r_[3] += DT * float(phi[i_] if way_[i_] else 0.0)
+                if 0 <= it_[i_] < len(INTENTS):
+                    r_[4 + it_[i_]] += DT
+        self.st_int, self.st_g, self.st_lt, self.st_on = it_.copy(), tg_.copy(), lt_.copy(), on.copy()
+        self.st_pos = pos.copy()
 
     def _sm(self, pos, rot):
         """the inputs of N_ITEMS (see SM_ITEMS); zeros with it off"""
@@ -17557,6 +17956,8 @@ class DuelEnv:
             np.add.at(st_[:, 7], self.style[live], self.has[live][:, [RL, RG, LG]].sum(1))
         self._ps("style", reward)
         self.dmg_life += dealt
+        if EASY_LOG:                                         # (2.3c, EASY_LOG) the damage of game seats, counted (reads only)
+            self._ez_dmg(st, taken)
         if COMBAT and "cmb" in self.stats:                   # (1.7) damage dealt under each order
             cnt_ = self._counted(ar[:self.n]) & (dealt[:self.n] > 0)
             np.add.at(self.stats["cmb"], 1 + 3 * len(CMB_KINDS) + self.cmb_k[:self.n][cnt_], dealt[:self.n][cnt_])   # (by kind)
@@ -17666,6 +18067,8 @@ class DuelEnv:
                     self.stats["big_wait"][k_] += float(self.item_up_t[m, it])
                     self.stats["big_taken"][k_] += 1
                 new_wp = took and kind == "wp" and not had_wp
+                if EASY_LOG and took:                        # (2.3c, EASY_LOG) the pickup, counted (reads only)
+                    self._ez_pick(int(i), int(it), float(gain), bool(new_wp))
                 if took and kind == "wp" and not self.first_wp[i]:
                     self.first_wp[i] = True
                     self.stats["first_wp"] += np.array([float(self.life_t[i]), 1.0])
@@ -17834,6 +18237,8 @@ class DuelEnv:
             if WAYS:                                         # his way: the seconds to go by the set he chose
                 t_ = self._on_way(g_, node, tb_)[0]
             phi = np.where(valid, t_ + np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0, 0.0)
+            if EASY_LOG or STUCK_LOG:                        # (2.3c, EASY_LOG / STUCK_LOG) the counters: reads only
+                self._ez_frame(s, node, valid, g_, phi, tb_)
             grp = np.arange(n) // (self._others_arr().shape[1] + 1)
             it_ = np.array(self.route_item)[np.minimum(g_, len(self.route_item) - 1)]     # (a holding place's row is no item's: "soon" below)
             soon = self.item_up[grp, it_] | (self.item_t[grp, it_] < phi + 5.0) | (self.intent >= EN_INTENT)

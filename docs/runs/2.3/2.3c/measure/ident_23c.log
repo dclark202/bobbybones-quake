@@ -1,0 +1,31 @@
+   wrote data/sim_runs/scratch_23c_ident2\case0_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+   wrote data/sim_runs/scratch_23c_ident2\case0_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+case 0: off: both unset, 2.2e's settings, against the tree before | bloodrun 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -3.481806 b -3.481806; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident2\case1_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 22; counters {}
+   wrote data/sim_runs/scratch_23c_ident2\case1_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 22; counters {}
+case 1: off: both unset, 2.2e's settings, against the tree before | toxicity 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -7.239115 b -7.239115; round ends 22 22
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident2\case2_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+   wrote data/sim_runs/scratch_23c_ident2\case2_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {"ez_pass": 63836.118, "ez_pick": 538.9800000000001, "ez_big": 202.0, "ez_dmg": 51586.34432220459, "st_stuck": 54831.0, "st_tele": 16.0, "passes (variant 0.5 s, known)": 1073.0, "stuck frames": 0.0}
+case 2: on = off: EASY_LOG=1 STUCK_LOG=1 against both unset (this tree) | campgrounds 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -5.947308 b -5.947308; round ends 16 16
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident2\case3_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 18; counters {}
+   wrote data/sim_runs/scratch_23c_ident2\case3_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 18; counters {"ez_pass": 67008.98244996034, "ez_pick": 970.7717039337158, "ez_big": 708.0, "ez_dmg": 45809.960149765015, "st_stuck": 47299.0, "st_tele": 40.0, "passes (variant 0.5 s, known)": 961.0, "stuck frames": 0.0}
+case 3: on = off: EASY_LOG=1 STUCK_LOG=1 against both unset (this tree) | aerowalk 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -6.829363 b -6.829363; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident2\case4_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {}
+   wrote data/sim_runs/scratch_23c_ident2\case4_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 16; counters {"ez_pass": 68215.17368408508, "ez_pick": 791.209280456543, "ez_big": 133.72541046142578, "ez_dmg": 51559.245243628815, "st_stuck": 53873.0, "st_tele": 47.0, "passes (variant 0.5 s, known)": 1202.0, "stuck frames": 0.0}
+case 4: on = off, AUTO_HOP=0 in both | hektik 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -4.988350 b -4.988350; round ends 16 16
+   IDENTICAL
+ALL IDENTICAL
