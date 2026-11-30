@@ -338,8 +338,18 @@ def play(job):
         nr_ = None                                                              # (2.3c) the nearby rows: the bound place a frame; the rows the
         if getattr(E, "NEAR23", False) and (getattr(pol, "nrW", None) is not None or getattr(opp_pol, "nrW", None) is not None):   # simulator
             nr_ = env.near_pack(refresh=bool(getattr(pol, "near_due", False) or getattr(opp_pol, "near_due", False)))   # makes at a keep reading
+        via_ = None
+        if getattr(E, "VIA24", False) and (getattr(pol, "viaW", None) is not None or getattr(opp_pol, "viaW", None) is not None):
+            via_ = env.via_pack(refresh=bool(getattr(pol, "via_due", False) or (opp_pol is not None and getattr(opp_pol, "via_due", False))))
+        w24_ = None
+        if getattr(E, "W24_FEAT", False) and hasattr(env, "w24_feat") and (
+                (getattr(pol, "w24_w", None) is not None and getattr(pol, "w24_g", 0.0) > 0) or
+                (opp_pol is not None and getattr(opp_pol, "w24_w", None) is not None and getattr(opp_pol, "w24_g", 0.0) > 0)):
+            w24_ = env.w24_feat()
         al, h = pol.act(obs[ev][:, idx], h, None if hev_ is None else hev_[ev], xl=None if xlu_ is None else xlu_[ev],
+                        **({"w24": w24_[ev]} if (w24_ is not None and getattr(pol, "w24_w", None) is not None and getattr(pol, "w24_g", 0.0) > 0) else {}),
                         **({"nr": {k_: v_[ev] for k_, v_ in nr_.items()}} if (nr_ is not None and getattr(pol, "nrW", None) is not None) else {}),
+                        **({"via": {k_: v_[ev] for k_, v_ in via_.items()}} if (via_ is not None and getattr(pol, "viaW", None) is not None) else {}),
                         **({"pose": pz_[ev], "zmap": zz_[ev]} if getattr(pol, "needs_pose", False) else {}),
                         **({"kf": kf_[ev]} if (kp_ and pol.keep_on) else {}),
                         **({"ox": (tuple(v_[ev] for v_ in ox_) if getattr(pol, "desc_due", False) else (ox_[0][ev], ox_[1][ev]))}
@@ -351,7 +361,9 @@ def play(job):
             a[ev, -1] = al[:, -1]
         if opp_pol is not None:
             ao, h2 = opp_pol.act(obs[od][:, opp_idx], h2, None if hev_ is None else hev_[od], xl=None if xlu_ is None else xlu_[od],
+                                 **({"w24": w24_[od]} if (w24_ is not None and getattr(opp_pol, "w24_w", None) is not None and getattr(opp_pol, "w24_g", 0.0) > 0) else {}),
                                  **({"nr": {k_: v_[od] for k_, v_ in nr_.items()}} if (nr_ is not None and getattr(opp_pol, "nrW", None) is not None) else {}),
+                                 **({"via": {k_: v_[od] for k_, v_ in via_.items()}} if (via_ is not None and getattr(opp_pol, "viaW", None) is not None) else {}),
                                  **({"pose": pz_[od], "zmap": zz_[od]} if getattr(opp_pol, "needs_pose", False) else {}),
                                  **({"kf": kf_[od]} if (kp_ and opp_pol.keep_on) else {}),
                                  **({"ox": (tuple(v_[od] for v_ in ox_) if getattr(opp_pol, "desc_due", False) else (ox_[0][od], ox_[1][od]))}
@@ -407,6 +419,17 @@ def play(job):
                     env.instr_pick(ci_, wi_, wh_, qi_)
                 else:
                     env.instr_pick(ci_, wi_, wh_)
+        if getattr(E, "VIA24", False) and hasattr(env, "via_in"):
+            vc_, vm_ = np.zeros(n, np.int64), np.zeros(n, bool)
+            for p_, rows_ in ((pol, ev), (opp_pol, od)):
+                vp_ = getattr(p_, "via_pick", None) if p_ is not None else None
+                if vp_ is not None and float(getattr(p_, "via_g", 0.0)) > 0:
+                    q_ = np.asarray(rows_)[vp_[0]]
+                    vc_[q_] = vp_[1]
+                    vm_[q_] = True
+                    p_.via_pick = None
+            if vm_.any():
+                env.via_in(vc_, vm_)
         if BH_ is not None and hasattr(BH_, "act"):                             # (2.0c) a measurement's own keys for some seats
             BH_.act(t, obs, a)
         obs, r, done, info = env.step(a)                                        # falls in; a scripted seat's is never drawn: general)
@@ -606,8 +629,8 @@ def main():
         pol.set_fight(g=a.lev_g)
         print("lever: his share {:g} (what it adds to 'the enemy' and shows the hands: share x its number)".format(pol.lev_g), flush=True)
     if getattr(pol, "h2", None) is not None:
-        print("strategy head: gate {:g}, mix {:g} ({})".format(float(pol.h2W["gate"]), float(pol.h2W.get("mix", 0.0)),
-              "played" if pol.h2_live else "shut or at zero: the network without it"), flush=True)
+        print("strategy head: gate {:g}, mix {:g}, add {:g} ({})".format(float(pol.h2W["gate"]), float(pol.h2W.get("mix", 0.0)),
+              float(pol.h2W.get("add", 0.0)), "played" if pol.h2_live else "shut or at zero: the network without it"), flush=True)
     if getattr(pol, "rf", None) is not None:
         print("rule fade: g {:g} ({}); the simulator's readers {}".format(pol.rfg, "none" if pol.rfg <= 0 else "{} columns faded".format(len(pol.rf_cols)),
               "on the brain's answer for a life drawn at g (BRAIN_READ=1)" if pol.rf_read else "on the rule"), flush=True)

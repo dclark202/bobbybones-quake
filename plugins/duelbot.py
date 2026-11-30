@@ -1070,10 +1070,39 @@ class duelbot(minqlx.Plugin):
         if self.P.get("_near") is not None and hasattr(_net, "near_due") and hasattr(self.env, "near_pack"):   # (2.3c) the item picker's nearby rows:
             pk_n = self.env.near_pack(refresh=_net.near_due(self.P))      # the bound place a frame, the rows the simulator makes at a keep reading
             kw_["nr"] = {k_: np.asarray(v_)[:1] for k_, v_ in pk_n.items()}
+        if self.P.get("_via") is not None and hasattr(_net, "via_due") and hasattr(self.env, "via_pack"):    # (2.4b) via24 candidate pack
+            pk_v = self.env.via_pack(refresh=_net.via_due(self.P))
+            kw_["via"] = {k_: np.asarray(v_)[:1] for k_, v_ in pk_v.items()}
+        if self.P.get("_w24") is not None and self.P["_w24"][1] > 0 and hasattr(self, "env"):
+            if hasattr(self.env, "w24_feat") and getattr(self.E, "W24_FEAT", False):
+                kw_["w24"] = np.asarray(self.env.w24_feat())[:1]
+            else:
+                w24_ = np.zeros((1, int(self.P["_w24"][0].shape[1])), np.float32)
+                hp_ = float(self.env.hp[0]) if hasattr(self.env, "hp") else 0.0
+                if hp_ > 0:
+                    c_ = float(self.env.cool[0]) if hasattr(self.env, "cool") else 0.0
+                    fc_ = float(self.env.fire_cd[0]) if hasattr(self.env, "fire_cd") else 0.0
+                    sw_ = float(getattr(self.E, "SWITCH", 0.25))
+                    w24_[0, 0] = np.clip(c_ / 1.5, 0.0, 2.0)
+                    w24_[0, 1] = np.clip(max(0.0, c_ - fc_) / max(sw_, 1e-6), 0.0, 2.0)
+                    acq_ = bool(self.env.acquired[0]) and bool(self.env.visible[0])
+                    if acq_:
+                        d_ = float(np.linalg.norm(np.asarray(self.env.known[0], np.float32) - np.asarray(self.env.state[0, :3], np.float32)))
+                        w24_[0, 2] = np.clip(d_ / 1000.0, 0.0, 2.5)
+                        w24_[0, 3] = np.clip((768.0 - d_) / 256.0, -2.0, 2.0)
+                kw_["w24"] = w24_.astype(np.float16)
         self.P["_wdial"] = self.WDIAL_LEVELS.get(getattr(self, "wdial", "off"), 0.0)    # (!weapons) the dial's push, read in step()
         self.P["_wdial_mode"] = "replace" if getattr(self, "wdial", "off") == self.WDIAL_REPLACE else None    # (!weapons pros) the table chooses
         acts, self.h = _net.step(self.P, self.attn, obs, self.h, self.rng, ev, xl=xl, **kw_, **pz)
         self.mind_obs = obs                                  # (2.3c: the mind view's readouts read this frame's inputs)
+        if self.P.get("_via_pick") is not None and hasattr(self.env, "via_in") and getattr(self.E, "VIA24", False):
+            r_v, ch_v = self.P["_via_pick"]
+            vc_ = np.zeros(self.env.n, np.int64)
+            vm_ = np.zeros(self.env.n, bool)
+            vc_[r_v] = ch_v
+            vm_[r_v] = True
+            self.env.via_in(vc_, vm_)
+            self.P["_via_pick"] = None
         if hasattr(_net, "brain_feed"):                      # (v0.4.2a) the brain's answer for the simulator's readers (a network with them)
             _net.brain_feed(self.P, self.env, self.h, [0])   # (2.2c, AHEAD_IN: with the brain's places ahead, read by observe() next frame)
         fs_ = _net.fight_scores(self.P) if hasattr(_net, "fight_scores") else None

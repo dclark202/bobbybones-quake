@@ -151,6 +151,12 @@ class Policy:
         self.rf = ck.get("rule_fade")                        # (v0.4.2a, sim/rule_fade.py) the rule-made columns faded out of the hands
         self.rf_cols = np.asarray(self.rf["cols"], np.int64) if self.rf is not None else np.zeros(0, np.int64)
         self.rfg = float(self.rf.get("g", 0.0)) if self.rf is not None else 0.0
+        self.rf_clean = np.asarray((self.rf.get("clean") or {}).get("cols") or (), np.int64) if self.rf is not None else np.zeros(0, np.int64)
+        self.rf_clean_g = float((self.rf.get("clean") or {}).get("g", 0.0)) if (self.rf is not None and self.rf.get("clean")) else 0.0
+        self.w24_w = np.asarray(sd["w24_emb.weight"], np.float32) if "w24_emb.weight" in sd else None
+        self.w24_g = float((ck.get("w24") or {}).get("g", 0.0)) if self.w24_w is not None else 0.0
+        self.legs_yaw_g = float(ck.get("legs_yaw_g", 1.0))
+        self.legs_look_fade = float(ck.get("legs_look_fade", 0.0))
         self.rf_read = bool(self.rf.get("readers")) if self.rf is not None else False    # (BRAIN_READ in training: the simulator's
         #                                                      readers on the brain's answer: the checks give it, brain_answer())
         self.legsP = None                                    # (LEGS_IN, B-253) his legs' branch, if the network has it inside
@@ -314,6 +320,17 @@ class Policy:
             self.nr_share = float((lv_.get("trainer") or {}).get("NEAR_ROWS", lv_.get("NEAR_ROWS", 0.0)) or 0.0)
             if os.environ.get("NET_NEAR_ROWS", "") != "":
                 self.nr_share = float(os.environ["NET_NEAR_ROWS"])
+        self.viaW = self.viaL = None                         # (2.4b, sim/via24.py) learned intermediate via-point bend scorer
+        self.via_g = 0.0
+        self.via_gn = self.via_pick = self.via_last_lg = None
+        self.viang = np.random.default_rng(int(seed) + 2402)
+        if ck.get("via24") is not None and "via.v.weight" in ck["model"]:
+            self.viaW = {k_[4:]: np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_, np.float32)
+                         for k_, v_ in ck["model"].items() if k_.startswith("via.")}
+            self.viaL = ck["via24"]
+            self.via_g = float(ck.get("via_g", 0.0))
+            if os.environ.get("NET_VIA_G", "") != "":
+                self.via_g = float(os.environ["NET_VIA_G"])
         self.kq_on, self.keepq_g = False, 0.0                # (2.1) the keep choice's quiet layer (sim/head2.py keepq) and its share (the file's
         self.stayL = self.stayW = None                       # head2.keepq_g); the stay value (sim/stay.py, the checkpoint's "stay"; none: 0)
         self.sv = None                                       # ... made at each keep reading of a seat, held between (the trainer's SV_)
@@ -385,6 +402,15 @@ class Policy:
     def set_near_share(self, v):
         """(2.3c) the share the nearby rows play at (0: masked out exactly)"""
         self.nr_share = float(v)
+
+    @property
+    def via_due(self):
+        """(2.4b) a keep reading of some seat on the coming frame with via24 playing"""
+        return self.viaW is not None and self.via_g > 0 and self.k_r is not None and bool(np.any(self.k_r))
+
+    def set_via_g(self, v):
+        """(2.4b) set via24 gate (0: straight only)"""
+        self.via_g = float(v)
 
     def zeros(self, n):
         return np.zeros((n, self.W), np.float32)
@@ -538,8 +564,13 @@ class Policy:
         if self.legsP is None:
             return None
         w0, b0, w1, b1, wp, bp = self.legsP
-        xl = np.asarray(xl, np.float32)[:, :w0.shape[1]]     # (a branch without the three inputs of a look point: the old inputs come first)
-        lg = (np.tanh(np.tanh(np.asarray(xl, np.float32) @ w0.T + b0) @ w1.T + b1) @ wp.T + bp).astype(np.float32)
+        xl = np.asarray(xl, np.float32)
+        look_s_ = (1.0 - float(self.legs_look_fade)) * float(self.legs_yaw_g)
+        if look_s_ < 1.0 and xl.shape[-1] >= 63:
+            xl = xl.copy()
+            xl[..., 61:63] *= np.float32(look_s_)
+        xl = xl[:, :w0.shape[1]]                             # (a branch without the three inputs of a look point: the old inputs come first)
+        lg = (np.tanh(np.tanh(xl @ w0.T + b0) @ w1.T + b1) @ wp.T + bp).astype(np.float32)
         if self.uniR is not None:                            # (--legs-residual) from his memory of the frame (act()'s, or zo)
             import legs_unify as LU_
             zo = self.last_zo if zo is None else zo
@@ -749,7 +780,7 @@ class Policy:
             x[:, -2:] = obs[:, -2:]                          # stay as they are (the trainer's HAS_CELLS)
         return x
 
-    def act(self, obs, h, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, fx=None, nr=None):
+    def act(self, obs, h, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, fx=None, nr=None, w24=None, via=None):
         """events [B, 32]: the head's tick events (events()); None: zeros. xl [B, the branch's inputs]: (--legs-feat,
         --legs-guide, while their parts are not at zero) the simulator's legs_prep() rows of this frame. kf [B, KEEP_FEAT]: (1.4c,
         with keep_on) the simulator's keep_feat() rows after the frame before: one more column comes back, the keep choice.
@@ -759,8 +790,13 @@ class Policy:
         if self.needs_xl:
             import legs_unify as LU_
             assert xl is not None, "this network's legs_door or guide is open: give act() the branch's inputs (xl=env.legs_prep())"
-            ok_ = LU_.np_way(xl)
-            h2_, lgl_ = LU_.np_branch(self.legsP, xl)
+            xl_b = xl
+            look_s_ = (1.0 - float(self.legs_look_fade)) * float(self.legs_yaw_g)
+            if look_s_ < 1.0 and np.asarray(xl).shape[-1] >= 63:
+                xl_b = np.array(xl, np.float32, copy=True)
+                xl_b[..., 61:63] *= np.float32(look_s_)
+            ok_ = LU_.np_way(xl_b)
+            h2_, lgl_ = LU_.np_branch(self.legsP, xl_b)
             dadd = LU_.np_door(self.uniD[0], self.uniD[1], h2_, ok_) if self.uniD is not None else None
             gadd = LU_.np_guide_add(self.uni, self.uniG, lgl_, ok_, sum(self.dims)) if self.uniG is not None else None
         hh = hb = h2s = ohs = ist = None
@@ -788,6 +824,9 @@ class Policy:
         if self.rf is not None and (self.rf.get("more") or {}).get("cols") and float(self.rf["more"].get("g", 0.0)) > 0:   # (1.8) its second group:
             import rule_fade as rfade_                       # the strategy inputs out of the hands (the head reads xa)
             x = rfade_.apply_np(x, [int(c_) for c_ in self.rf["more"]["cols"]], float(self.rf["more"]["g"]))
+        if len(self.rf_clean) and self.rf_clean_g > 0:       # (2.4a) its clean-slate group out of the hands (the head reads xa)
+            import rule_fade as rfade_
+            x = rfade_.apply_np(x, self.rf_clean, self.rf_clean_g)
         xh = x                                               # (the hands' attention reads these)
         if self.cell is not None:
             ids = np.clip(obs[:, -2:].astype(np.int64), 0, len(self.cell) - 1)
@@ -822,6 +861,8 @@ class Policy:
             import head2 as head2_
             g2_, b2 = head2_.np_adds(self.h2W, self.h2, h2s)
             xf = xf + g2_
+        if w24 is not None and self.w24_w is not None and self.w24_g > 0:   # (2.4a, --w24) weapon timing embedding into fast GRU
+            xf = xf + np.float32(self.w24_g) * (np.asarray(w24, np.float32) @ self.w24_w.T)
         gi = xf @ self.wih.T + self.bih
         gh = h @ self.whh.T + self.bhh
         H = self.H
@@ -890,11 +931,16 @@ class Policy:
             logits[:, self.head_si] += t_add
             logits[:, self.head_sw] += w_add
             h = np.concatenate([h, hh], 1)
-        if gadd is not None:                                 # (--legs-guide) the branch's choice on his movement outputs
-            logits = logits + gadd
+        u_add = gadd.copy() if (gadd is not None and self.legs_yaw_g < 1.0) else gadd
         if self.uniT is not None:                            # (--legs-gate) g(zo) x the legs' choice, the motor layer
             import legs_unify as LU_
-            logits = logits + LU_.np_gate_add(self.uni, *self.uniT, zo, h2_, lgl_, ok_, sum(self.dims))
+            tg_ = LU_.np_gate_add(self.uni, *self.uniT, zo, h2_, lgl_, ok_, sum(self.dims))
+            u_add = tg_ if u_add is None else (u_add + tg_)
+        if u_add is not None:
+            if self.legs_yaw_g < 1.0:
+                o3_ = int(np.sum(self.dims[:3]))
+                u_add[..., o3_:o3_ + int(self.dims[3])] *= np.float32(self.legs_yaw_g)
+            logits = logits + u_add
         self.last_zo = zo
         self.last_logits = logits                            # (sim/brain_fit.py: the play effect of a brain, the distributions per output)
         if bt is not None:
@@ -958,21 +1004,44 @@ class Policy:
             self.held_pick = (self.hd_on.copy(), (lsm_ + self.hd_g).argmax(1))
             if nr_on_:                                       # (2.3c) THE NEARBY ROWS, as the trainer's rollout: their logits made at a seat's keep reading
                 import near23 as near23_g                    # (the scorer on the item picker's state the outputs read, the rows the simulator made on the
+                nr_gdim_ = near23_g.SLOTS if self.nrL.get("slot_gumbel") else near23_g.CMAX
                 if self.nr_lg is None or len(self.nr_lg) != B_:   # frame before), held between; the held draw over the 17 and the rows, a row's number
                     self.nr_lg = np.full((B_, near23_g.SLOTS), -np.inf, np.float32)   # held by its place
                     self.nr_cand = np.full((B_, near23_g.SLOTS), -1, np.int64)
-                    self.nr_gn = self.nrng.gumbel(size=(B_, near23_g.CMAX)).astype(np.float32)
+                    self.nr_gn = self.nrng.gumbel(size=(B_, nr_gdim_)).astype(np.float32)
                 if "feat" in nr and self.k_r is not None and len(self.k_r) == B_ and self.k_r.any():
                     r_n = np.nonzero(self.k_r)[0]
                     sc_n = near23_g.np_scores(self.nrW, np.asarray(h2s, np.float32)[r_n, :int(self.nrL["s"])], np.asarray(nr["feat"], np.float32)[r_n])
-                    self.nr_lg[r_n] = near23_g.np_row_logits(sc_n, np.asarray(nr["valid"], bool)[r_n], np.ones(len(r_n), bool), self.nr_share)
+                    self.nr_lg[r_n] = near23_g.np_row_logits(sc_n, np.asarray(nr["valid"], bool)[r_n], np.ones(len(r_n), bool), self.nr_share,
+                                                             base=float(self.nrL.get("base", 0.0)))
                     self.nr_cand[r_n] = np.asarray(nr["cand"], np.int64)[r_n]
                 if fr_.any():
-                    self.nr_gn = np.where(fr_[:, None], self.nrng.gumbel(size=(B_, near23_g.CMAX)).astype(np.float32), self.nr_gn)
+                    self.nr_gn = np.where(fr_[:, None], self.nrng.gumbel(size=(B_, nr_gdim_)).astype(np.float32), self.nr_gn)
                 l25_ = np.concatenate([li_, self.nr_lg], 1)
                 lsm25_ = l25_ - np.log(np.exp(l25_).sum(1, keepdims=True))
-                g25_ = np.concatenate([self.hd_g, np.where(self.nr_cand >= 0, np.take_along_axis(self.nr_gn, np.maximum(self.nr_cand, 0), 1), 0.0)], 1)
+                rn_ = (np.where(self.nr_cand >= 0, self.nr_gn, 0.0) if self.nr_gn.shape[1] == near23_g.SLOTS
+                       else np.where(self.nr_cand >= 0, np.take_along_axis(self.nr_gn, np.maximum(self.nr_cand, 0), 1), 0.0))
+                g25_ = np.concatenate([self.hd_g, rn_], 1)
                 self.held_pick = (self.hd_on.copy(), (lsm25_ + g25_).argmax(1))
+            self.via_pick = self.via_last_lg = None
+            if self.viaW is not None and self.via_g > 0:
+                import via24 as via24_g
+                if self.via_gn is None or len(self.via_gn) != B_:
+                    self.via_gn = self.viang.gumbel(size=(B_, via24_g.CMAX + 1)).astype(np.float32)
+                if fr_.any():
+                    self.via_gn = np.where(fr_[:, None], self.viang.gumbel(size=(B_, via24_g.CMAX + 1)).astype(np.float32), self.via_gn)
+                if via is not None and "feat" in via and self.k_r is not None and len(self.k_r) == B_ and self.k_r.any():
+                    r_v = np.nonzero(self.k_r)[0]
+                    ctx_v = np.concatenate([np.asarray(h2s, np.float32)[r_v, :int(self.h2["size"])],
+                                            np.asarray(hfast, np.float32)[r_v, :self.H]], 1)
+                    sc_v = via24_g.np_scores(self.viaW, ctx_v, np.asarray(via["feat"], np.float32)[r_v])
+                    lg_v = via24_g.np_via_logits(sc_v, np.asarray(via["valid"], bool)[r_v], np.ones(len(r_v), bool),
+                                                   self.via_g, base=float(self.viaL.get("base", -1.0)))
+                    lsm_v = lg_v - lg_v.max(1, keepdims=True)
+                    lsm_v = lsm_v - np.log(np.exp(lsm_v).sum(1, keepdims=True))
+                    gn_v = via24_g.np_held_noise(self.via_gn[r_v], np.asarray(via["cand"], np.int64)[r_v])
+                    self.via_pick = (r_v, (lsm_v + gn_v).argmax(1))
+                    self.via_last_lg = lg_v
             self.fg_q = None
             if self.fgt is not None and self.fight_g > 0:    # (2.2b) THE ONE LIST: at a new trip its coin (FGT_G) and the four's own numbers; under
                 if fr_.any():                                # it the items with "the enemy" and the places shut beside the four scores of the valid options
@@ -1197,7 +1266,8 @@ def run_room(E, env, pol, room):
     base = {k: np.copy(v) for k, v in env.stats.items()}
     frames = int(room["secs"] / E.DT)
     for _ in range(frames):
-        act, h = pol.act(obs, h, pol.events(env, h))
+        w24_ = env.w24_feat() if (getattr(pol, "w24_w", None) is not None and getattr(pol, "w24_g", 0.0) > 0 and hasattr(env, "w24_feat")) else None
+        act, h = pol.act(obs, h, pol.events(env, h), w24=w24_)
         obs, _, done, _ = env.step(act)
         pol.clear(h, done)
     d = {k: env.stats[k] - base[k] for k in env.stats}
@@ -1271,7 +1341,8 @@ def run_lab_room(E, env, pol, room):
     obs, _, done, _ = env.step(np.zeros((n, len(pol.dims)), np.int64))
     frames = int(room["secs"] / E.DT) - 1
     for _ in range(frames):
-        act, h = pol.act(obs, h, pol.events(env, h))
+        w24_ = env.w24_feat() if (getattr(pol, "w24_w", None) is not None and getattr(pol, "w24_g", 0.0) > 0 and hasattr(env, "w24_feat")) else None
+        act, h = pol.act(obs, h, pol.events(env, h), w24=w24_)
         obs, _, done, _ = env.step(act)
         pol.clear(h, done)
     if "course" in room:                                     # close the attempts still running

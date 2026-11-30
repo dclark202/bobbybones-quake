@@ -48,11 +48,12 @@ def make_module(L):
 Ring = control_.Ring
 
 
-def batch(ring, g0, aux, ix):
+def batch(ring, g0, aux, ix, rdx=None):
     """this rollout's labels: aux [T + 1, n, C] (b_aux, rows g0 .. g0 + T), ix: column -> index -> (states [B, width] float16, targets
-    [B, 27]) on the host, the kept rows where sp_ok; None if none"""
+    [B, 27]) on the host, the kept rows where sp_ok (and not a drill frame if rdx is given); None if none"""
     T = aux.shape[0] - 1
     xs, ys, ms = [], [], []
+    rdx_c = rdx.detach().cpu().bool() if rdx is not None else None
     for t in range(T):
         s_ = ring.get(int(g0) + t)
         if s_ is None:
@@ -62,7 +63,10 @@ def batch(ring, g0, aux, ix):
                         a_[:, ix["sp_agg"]].float()[:, None], a_[:, ix["sp_z0"]:ix["sp_z0"] + SP_Z].float()], 1)
         xs.append(s_.clone())
         ys.append(y_)
-        ms.append(a_[:, ix["sp_ok"]] > 0)
+        m_ = a_[:, ix["sp_ok"]] > 0
+        if rdx_c is not None:
+            m_ = m_ & (~rdx_c[t])
+        ms.append(m_)
     if not xs:
         return None
     X, Y, M = torch.cat(xs, 0), torch.cat(ys, 0), torch.cat(ms, 0)

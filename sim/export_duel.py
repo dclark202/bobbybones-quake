@@ -164,6 +164,10 @@ if brain and not a.no_readouts:                              # (sim/ahead.py) an
         mind["win_value"] = np.array(json.dumps(wv_["layout"]))  # view only (Linear-ReLU-Linear on the brain's 256 then the hands' 512)
         mind.update({"win_value." + k: np.asarray(v.detach().cpu().numpy() if hasattr(v, "detach") else v, np.float32) for k, v in wv_["model"].items()})
         assert all("win_value.{}.{}".format(i_, w_) in mind for i_ in (0, 2) for w_ in ("weight", "bias")), "win_value: not a Linear-ReLU-Linear"
+    r24_ = ck.get("readouts24")                              # (2.4a) silent strategic readouts: layout & weights for mind view
+    if isinstance(r24_, dict) and r24_.get("model") is not None:
+        mind["readouts24"] = np.array(json.dumps(r24_["layout"]))
+        mind.update({"readouts24." + k: np.asarray(v.detach().cpu().numpy() if hasattr(v, "detach") else v, np.float32) for k, v in r24_["model"].items()})
 near23 = {}                                                  # (2.3c, sim/near23.py) the item picker's nearby rows: the scorer, its layout as text, the share
 if ck.get("near23") is not None and "near.v.weight" in sd:   # they play at (the save's live NEAR_ROWS): plugins/netpass.py plays them as test_suite.Policy
     lv_ = ck.get("live") or {}                               # (the save's live values: the trainer's under "trainer")
@@ -258,8 +262,25 @@ if ck.get("rule_fade") is not None:                          # fades them as tes
         rf_["g"] = float(a.rule_fade_g)
     assert not (rf_.get("readers") and float(rf_.get("g", 0.0)) > 0) or brain, "the rule fade's readers need the brain in the file"
     rfade = {"rule_fade": np.array(json.dumps(rf_))}
+    if rf_.get("clean"):
+        cl_rf = dict(rf_["clean"])
+        rfade["rf_clean_cols"] = np.asarray([int(c_) for c_ in (cl_rf.get("cols") or ())], np.int64)
+        rfade["rf_clean_g"] = np.array(np.float32(float(cl_rf.get("g", 0.0))))
 else:
     assert a.rule_fade_g < 0, "--rule-fade-g: this network has no rule fade"
+w24x = {}
+if ck.get("w24") is not None and "w24_emb.weight" in sd:
+    w24x = {"w24": np.array(json.dumps(ck["w24"])),
+            "w24_w": np.asarray(sd["w24_emb.weight"], np.float32),
+            "w24_g": np.array(np.float32(float((ck["w24"] or {}).get("g", 0.0))))}
+if "legs_yaw_g" in ck:
+    w24x["legs_yaw_g"] = np.array(np.float32(float(ck["legs_yaw_g"])))
+if "legs_look_fade" in ck:
+    w24x["legs_look_fade"] = np.array(np.float32(float(ck["legs_look_fade"])))
+if ck.get("via24") is not None and "via.v.weight" in sd:
+    w24x["via24"] = np.array(json.dumps(ck["via24"]))
+    w24x["via_g"] = np.array(np.float32(float(ck.get("via_g", 0.0))))
+    w24x.update({k: v for k, v in sd.items() if k.startswith("via.")})
 # (2026-11-11, the cleaned input lists: sim/input_list.py) A network of a list reads its own columns, by name. The file carries where
 # each of them sits in the simulator's full list (input_src), the list's sizes and the names; plugins/netpass.py takes those columns
 # out of the simulator's inputs. The simulator named in the file is the FULL one (duel_env_ffa): the list's own module
@@ -284,7 +305,7 @@ np.savez(a.out, w0=sd["enc.0.weight"], b0=sd["enc.0.bias"], w1=sd["enc.2.weight"
          action_dims=np.array(ck["action_dims"]), run=np.array(a.run), env=np.array(a.env),
          minutes=np.array(ck.get("minutes", 0.0)), react_ms=np.array(ck.get("react_ms", 150.0)), acquire_ms=np.array(ck.get("acquire_ms", 0.0)), no_walk=np.array(bool(ck.get("no_walk", False))),
          env_vars=np.array(json.dumps(env_vars)), version=np.array(a.version or version_name(a.run)),
-         updated=np.array(a.updated or datetime.date.today().isoformat()), **attn, **slow, **head, **order, **legs, **legs_in, **uni, **brain, **{**mind, **head2}, **near23, **rfade, **inlist, **insx, **fight, **({"round_secs": np.array(round_secs)} if round_secs > 0 else {}))
+         updated=np.array(a.updated or datetime.date.today().isoformat()), **attn, **slow, **head, **order, **legs, **legs_in, **uni, **brain, **{**mind, **head2}, **near23, **rfade, **w24x, **inlist, **insx, **fight, **({"round_secs": np.array(round_secs)} if round_secs > 0 else {}))
 print("wrote", a.out, "obs", ck["obs_dim"], "(list {}: {} of the simulator's {})".format(I_["list"], I_["n"], I_["full"]) if inlist else "", "actions", ck["action_dims"], "minutes", round(ck.get("minutes", 0.0)), "switches", env_vars,
       "round", round_secs or "plugin default",
       "| attention: {} tokens, door {}".format(ck["attn"]["tokens"], "open" if np.abs(attn["attn.door.weight"]).sum() > 0 else "shut (the part is skipped)") if attn else "",

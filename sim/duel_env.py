@@ -1365,6 +1365,12 @@ ST_TELE = 8                                                  # (STUCK_LOG) telep
 #                 the trainer's --intent-seek (2.3c: 0.5) as before: new ground of the trip's way, running best, given up = taken back.
 #   SMALL_W       (live, 1) the scale of every PICK23 pay and the nearby rows' worth (not the mega, red or yellow armor's).
 NEAR23 = float(os.environ.get("NEAR23") or 0.0) > 0
+VIA24 = float(os.environ.get("VIA24") or 0.0) > 0
+NEAR_FIX24 = float(os.environ.get("NEAR_FIX24") or 0.0) > 0
+NOWAY_MAX = float(os.environ.get("NOWAY_MAX") or 0.0)
+WKEY_FREE = float(os.environ.get("WKEY_FREE") or 0.0) > 0
+N_W24 = 20
+W24_FEAT = float(os.environ.get("W24_FEAT") or 0.0) > 0
 PICK23 = float(os.environ.get("PICK23") or 0.0) > 0
 WAY23 = float(os.environ.get("WAY23") or 0.0) > 0
 SMALL_W = float(os.environ.get("SMALL_W") or 1.0)
@@ -1374,8 +1380,12 @@ NR_COLS = tuple("kind " + k_ for k_ in EZ_KINDS) + ("place: forward", "place: le
 NR_F = len(NR_COLS)
 NR_STATS = ("readings on a row", "choices of a row (a new place)", "trips taken", "trips gone", "trips changed", "seat-frames bound",
             "seat-frames with a valid row", "valid rows summed")
+VIA_SLOTS, VIA_F = 4, 24                                   # (2.4b, VIA24) up to 4 corridor candidates; 13 kind + 11 features
+VIA_HI_MAX, VIA_DET_MAX, VIA_BOUND_HI, VIA_TIMEOUT = 1.5, 0.75, 2.2, 1.5
+VIA_13_MAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, 11, 12], np.int64)   # map EZ_KINDS (14) -> 13-way one-hot
+VIA_STATS = ("readings", "bends", "taken", "gone_or_timeout", "aborted", "seat_frames_bound", "seat_frames_game", "valid_slots_sum")
 assert not NEAR23 or len(EZ_KINDS) == 14, "NEAR23: the rows' kind columns are EASY_LOG's"
-PLAY_VARS = PLAY_VARS + ("NEAR23", "EASY_LOG", "STUCK_LOG")       # (2.3c: a network with the rows plays with them; its checks count his easy items, stuck)
+PLAY_VARS = PLAY_VARS + ("NEAR23", "NEAR_FIX24", "VIA24", "NOWAY_MAX", "WKEY_FREE", "W24_FEAT", "EASY_LOG", "STUCK_LOG")       # (2.3c/2.4a/2.4b: the rows, via24, fixes, weapon key, counters)
 # v15 (2026-10-10), both off by default:
 #   JUMPS=1       the pros' jumps that a walker cannot make (tools/pro_gaps.py -> sim/pro_gaps/<map>.json) are links of a
 #                 second set of ways (route_j), which are his in a jump run: a share of the playing time (JUMP_RUN_P, beside
@@ -4934,6 +4944,18 @@ class DuelEnv:
         self.rc_tg = []                                     # (RACE) the spot legs' destinations as goals of his legs' network (after the holding places)
         if RACE:                                             # (RACE) this map's legs; the spot legs' rows after the holding places' (before any field is linked)
             self._rc_rows(bsp)
+        self.nr_tg = []                                     # (2.4a/2.4b, NEAR_FIX24/VIA24) the nearby candidates' places as goals of his legs' network
+        if ((NEAR23 and NEAR_FIX24) or VIA24) and self.route is not None:
+            nr_mems_ = []
+            for g_ in self.sm_places:
+                nr_mems_.append([int(self.sm_ids[k_]) for k_ in g_])
+            for k_, d_ in enumerate(self.item_def):
+                if (d_[0] == "wp" and int(d_[1]) in EZ_W) or d_[0] == "am":
+                    nr_mems_.append([k_])
+            for m_ in nr_mems_:
+                q_ = self.item_pos[m_]
+                p_ = q_[np.linalg.norm(q_ - q_.mean(0), axis=1).argmin()]
+                self.nr_tg.append([float(x_) for x_ in p_])
         self.bsp_path = bsp                                 # (1.9a: item_race finds the map's walking table by it)
         self.om = None                                      # (1.7, COMBAT) the map's numbers for the order (tools/order_maps.py)
         if (COMBAT or INSTR or DESC_OX or FIGHT) and self.route is not None:     # (2.1, INSTR: the seconds of walking to the instruction's place; 2.2a: DESC_OX; 2.2b: FIGHT)
@@ -5344,8 +5366,8 @@ class DuelEnv:
                 tg = [e["origin"] for e in self.w.entities
                       if e.get("classname", "").startswith(M.GOAL_CLASSES) and "origin" in e
                       and not (T.v14 and e["classname"] == "item_quad")]
-                T.field = (M.NavField(nav, tg + self.hold_tg + self.rc_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
-                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.rc_tg, world=self.w))     # (TARGETS: the holding places after its own goals; RACE: the spot legs after them)
+                T.field = (M.NavField(nav, tg + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
+                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w))     # (TARGETS: the holding places after its own goals; RACE: the spot legs; 2.4a: nr_tg)
                 T.goal_pos = T.field.goals
                 T.jump_obs = bool(ck["jumps"]) if "jumps" in ck.files else False   # trained with the five inputs of a jump ahead
                 T.hand = bool(ck["hand"]) if "hand" in ck.files else False         # ... under his finger limits, with the five inputs of the hand
@@ -5586,6 +5608,9 @@ class DuelEnv:
         self.yaw[i], self.pitch[i] = yaw, 0.0
         if NEAR23 and getattr(self, "nr_n", -1) == self.n:   # (2.3c, NEAR23) a new life: no place bound
             self.near_c[i] = -1
+        if VIA24 and getattr(self, "nr_n", -1) == self.n:    # (2.4b, VIA24) a new life: no via-point bound
+            self.via_c[i] = -1
+            self.via_t[i] = 0.0
         if BRAIN_READ:                                       # (v0.4.2a) a new life: on the brain's answer with chance g
             self.brain_draw(i)
         self.lava_t[i] = 0.0
@@ -5701,6 +5726,8 @@ class DuelEnv:
         self.acquired[i] = False
         self.ra[i] = False
         self.fire_q[i] = False
+        if WKEY_FREE and getattr(self, "wkey_hold", None) is not None and i < len(self.wkey_hold):
+            self.wkey_hold[i] = 4
 
     def _new_goal(self, i):
         """movement round: pick a big item 1.5-12 s away (by the nav graph) as player i's goal"""
@@ -6186,7 +6213,7 @@ class DuelEnv:
         if len(ri) and self.route_o is not None and getattr(T, "jump_obs", False):   # (JUMP_OPEN: its ways with the open jumps)
             import movement_env as M
             if getattr(self, "t_field_o", None) is None:
-                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.rc_tg, world=self.w, hazard=True, starts=self.spawns,
+                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
                                             drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
                                             jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
             T.field = self.t_field_o
@@ -6277,7 +6304,7 @@ class DuelEnv:
     def _brain_count(self, key, rows):
         """(BRAIN_READ) a reader read these seats: his seats counted, those on the brain"""
         r = np.asarray(rows, np.int64)
-        if not len(r):
+        if not len(r) or key not in BRAIN_READERS:
             return
         c = (self.script[r] == 0) & self._counted(r)
         st = self.stats.setdefault("brain_read", np.zeros(2 * len(BRAIN_READERS)))
@@ -6416,10 +6443,21 @@ class DuelEnv:
         T, s = self.teacher, self.state
         if not len(ri):
             return
-        gi = self._trip_goal((self.run_k if k is None else k)[ri], R.locate(s[ri, :3]), R, who=ri)
+        kk_ = (self.run_k if k is None else k)[ri]
+        gi = self._trip_goal(kk_, R.locate(s[ri, :3]), R, who=ri)
         if RACE:                                             # (RACE) a racing seat's target: his leg's destination's row
             gi = np.where(self.rc_leg[ri] >= 0, self.rc_row[ri], gi)
-        tg = np.where(gi >= 0, self.t_route[np.maximum(gi, 0)], -1)
+        tg = np.where((gi >= 0) & (gi < len(self.t_route)), self.t_route[np.minimum(np.maximum(gi, 0), max(0, len(self.t_route) - 1))], -1)
+        if NEAR23 and NEAR_FIX24 and getattr(self, "nr_n", -1) == self.n and self.nr_tg:
+            nb_m = (kk_ == 0) & (self.near_c[ri] >= 0)
+            if nb_m.any():
+                n0_ = len(self.t_nav[1]) + len(self.hold_tg) + len(self.rc_tg)
+                tg = np.where(nb_m, n0_ + self.near_c[ri], tg)
+        if VIA24 and getattr(self, "nr_n", -1) == self.n and self.nr_tg:
+            vb_m = (kk_ > 0) & (kk_ != EN_INTENT) & (self.via_c[ri] >= 0)
+            if vb_m.any():
+                n0_ = len(self.t_nav[1]) + len(self.hold_tg) + len(self.rc_tg)
+                tg = np.where(vb_m, n0_ + self.via_c[ri], tg)
         if land:
             tg = np.where(self.jrun_over[ri] | self.jrun_past[ri], tg, len(self.t_nav[1]) + self.jrun_k[ri])
         T.n, T.state, T.yaw = len(ri), s[ri], self.yaw[ri]
@@ -6594,7 +6632,8 @@ class DuelEnv:
         item of his run, or of his intention) and not standing at his holding place. Returns (the targets, the seats)."""
         ri = np.nonzero(on)[0]
         k = np.where(self.run_k > 0, self.run_k, self.intent)       # his target: the item of his run, or of his intention
-        ri = ri[(k[ri] > 0) & ~self.rjrun[ri]]                      # (RJ_RUN_P: in a rocket jump run his own keys move him)
+        has_t_ = (k[ri] > 0) | ((self.near_c[ri] >= 0) if (NEAR23 and NEAR_FIX24 and getattr(self, "nr_n", -1) == self.n) else False)
+        ri = ri[has_t_ & ~self.rjrun[ri]]                           # (RJ_RUN_P: in a rocket jump run his own keys move him)
         if self.hold_n:                                      # at his holding place there is no further way: he holds it on his own feet
             ri = ri[~self._hold_at(ri, k[ri])]
         if LEGS_STAND and getattr(self, "hold_tg", None) and getattr(self.teacher, "c2", 0):    # (stage C part 2) at his holding place
@@ -7880,6 +7919,14 @@ class DuelEnv:
         self.nr_ckind = np.full((n, max(C, 1)), -1, np.int64)
         self.stats.setdefault("nr", np.zeros(len(NR_STATS)))
         self.stats.setdefault("nr_kind", np.zeros((len(EZ_KINDS), 3)))   # by the row's kind: chosen, taken, gone
+        self.via_c = np.full(n, -1, np.int64)
+        self.via_t = np.zeros(n, np.float32)
+        self.via_slot_c = np.full((n, VIA_SLOTS), -1, np.int64)
+        self.via_feat = np.zeros((n, VIA_SLOTS, VIA_F), np.float32)
+        self.via_valid = np.zeros((n, VIA_SLOTS), bool)
+        if VIA24:
+            self.stats.setdefault("via", np.zeros(len(VIA_STATS)))
+            self.stats.setdefault("via_kind", np.zeros((len(EZ_KINDS), 3)))   # by kind: bends, taken, gone_or_timeout
 
     def _nr_look(self, s):
         """(NEAR23) every NR_LOOK frames: each member in each seat's view (the item belief's look), the belief kept here (the items no
@@ -8015,12 +8062,54 @@ class DuelEnv:
         b_ = self.near_c >= 0
         self.nr_ok = b_ & self.nr_cok[np.arange(n), np.maximum(self.near_c, 0)] if b_.any() else np.zeros(n, bool)
         self.nr_last = (np.asarray(s[:n, :3], np.float64).copy(), np.asarray(node[:n], np.int64).copy(), np.asarray(valid, bool)[:n].copy(),
-                        np.asarray(gi, np.int64)[:n].copy(), np.asarray(tb, np.float64)[:n].copy(), [(np.asarray(m_, bool).copy(), X_) for m_, X_ in alt])
+                        np.asarray(gi, np.int64)[:n].copy(), np.asarray(tb, np.float64)[:n].copy(), [(np.asarray(m_, bool).copy(), X_) for m_, X_ in alt],
+                        np.asarray(phi, np.float64)[:n].copy())
+        if NEAR23:
+            gm_ = self._ez_game() & np.asarray(self.hp[:n] > 0, bool)
+            N_ = self.stats["nr"]
+            N_[5] += float((gm_ & b_).sum())
+            N_[6] += float((gm_ & self.nr_valid.any(1)).sum())
+            N_[7] += float(self.nr_valid[gm_].sum())
+        if VIA24:
+            self._via_frame(s, node, valid, gi, phi, tb, alt)
+
+    def _via_frame(self, s, node, valid, gi, phi, tb, alt):
+        """(2.4b, VIA24) update bound via-point timer, clear on death/macro change/empty/timeout/too-far, update stats."""
+        n = self.n
+        self.via_t = np.where(self.via_c >= 0, self.via_t + DT, 0.0).astype(np.float32)
+        clr0_ = (self.via_c >= 0) & ((np.asarray(self.hp[:n]) <= 0) | (np.asarray(self.intent[:n]) <= 0) | (np.asarray(self.intent[:n]) == EN_INTENT))
+        if clr0_.any():
+            self.via_c = np.where(clr0_, -1, self.via_c)
+            self.via_t = np.where(clr0_, 0.0, self.via_t)
+        bnd_ = np.nonzero(self.via_c >= 0)[0]
+        if len(bnd_):
+            nd_ = np.asarray(node[:n], np.int64)
+            off_ = np.linalg.norm(self.route.nodes[nd_] - np.asarray(s[:n, :3], np.float64), axis=1) / 320.0
+            fld_ = [(np.ones(n, bool), self.route)] + [(np.asarray(m_, bool)[:n], X_) for m_, X_ in alt]
+            hi_b = np.full(len(bnd_), 1e9, np.float64)
+            for m_, X_ in fld_:
+                g0_ = self.nr_g0.get(id(X_))
+                if g0_ is None:
+                    continue
+                hit_ = m_[bnd_]
+                if hit_.any():
+                    bi_ = bnd_[hit_]
+                    hi_b[hit_] = np.asarray(X_.T[g0_ + self.via_c[bi_], nd_[bi_]], np.float64) + off_[bi_]
+            cs_ = self._ez_game()
+            for idx_b, i in enumerate(bnd_):
+                c = int(self.via_c[i])
+                if (not self.nr_cok[i, c]) or (self.via_t[i] >= VIA_TIMEOUT) or (hi_b[idx_b] > VIA_BOUND_HI):
+                    if bool(cs_[i]):
+                        self.stats["via"][3] += 1.0
+                        kk_ = int(self.nr_ckind[i, c])
+                        if kk_ >= 0:
+                            self.stats["via_kind"][kk_, 2] += 1.0
+                    self.via_c[i] = -1
+                    self.via_t[i] = 0.0
         gm_ = self._ez_game() & np.asarray(self.hp[:n] > 0, bool)
-        N_ = self.stats["nr"]
-        N_[5] += float((gm_ & b_).sum())
-        N_[6] += float((gm_ & self.nr_valid.any(1)).sum())
-        N_[7] += float(self.nr_valid[gm_].sum())
+        V_ = self.stats["via"]
+        V_[5] += float((gm_ & (self.via_c >= 0)).sum())
+        V_[6] += float(gm_.sum())
 
     def _nr_rows(self):
         """(NEAR23) each seat's rows from the last frame's numbers (nr_last): the NR_SLOTS nearest by the way's seconds of the places there by
@@ -8029,7 +8118,7 @@ class DuelEnv:
         C = len(self.nr_c)
         if getattr(self, "nr_last", None) is None or not C:
             return
-        pos, nd_, valid, gi, tb, alt = self.nr_last
+        pos, nd_, valid, gi, tb, alt = self.nr_last[:6]
         ar = np.arange(n)
         alive = np.asarray(self.hp[:n] > 0, bool)
         off_ = np.linalg.norm(self.route.nodes[nd_] - pos, axis=1) / 320.0
@@ -8112,6 +8201,203 @@ class DuelEnv:
         cn_ = np.where(isn_, self.nr_slot_c[ar, np.clip(k_, 0, NR_SLOTS - 1)], -1)
         isn_ = isn_ & (cn_ >= 0)
         return np.where(choice >= len(INTENTS), 0, choice), np.where(isn_, cn_, -1), isn_
+
+    def _via_rows(self):
+        """(2.4b, VIA24) select up to VIA_SLOTS=4 local corridor candidates and build [n, 4, 24] features."""
+        n = self.n
+        C = len(self.nr_c)
+        if getattr(self, "nr_last", None) is None or not C:
+            return
+        pos, nd_, valid, gi, tb, alt, macro_phi = self.nr_last
+        ar = np.arange(n)
+        alive = np.asarray(self.hp[:n] > 0, bool)
+        off_ = np.linalg.norm(self.route.nodes[nd_] - pos, axis=1) / 320.0
+        hi_ = np.full((n, C), 1e9, np.float64)
+        it_ = np.full((n, C), 1e9, np.float64)
+        fld_ = [(np.ones(n, bool), self.route)]
+        for m_, X_ in alt:
+            fld_.append((np.asarray(m_, bool)[:n], X_))
+        for m_, X_ in fld_:
+            g0_ = self.nr_g0.get(id(X_))
+            if g0_ is None or not m_.any():
+                continue
+            w_ = np.nonzero(m_)[0]
+            hi_[w_] = np.asarray(X_.T[g0_:g0_ + C][:, nd_[w_]], np.float64).T + off_[w_, None]
+            it_[w_] = np.asarray(X_.T[np.maximum(gi[w_], 0)[:, None], self.nr_node[None, :]], np.float64) + self.nr_off[None, :]
+        active_ = alive & (np.asarray(self.intent[:n]) > 0) & (np.asarray(self.intent[:n]) != EN_INTENT) & valid & (tb < 1e8)
+        det_ = np.where(active_[:, None], hi_ + it_ - (tb + off_)[:, None], hi_)
+        elig = active_[:, None] & self.nr_cok & (hi_ <= VIA_HI_MAX) & (det_ <= VIA_DET_MAX) & (self.nr_seen > 0)
+        has_b = active_ & (self.via_c >= 0)
+        if has_b.any():
+            bi_ = np.nonzero(has_b)[0]
+            bc_ = self.via_c[bi_]
+            keep_b = self.nr_cok[bi_, bc_] & (hi_[bi_, bc_] <= VIA_BOUND_HI)
+            elig[bi_[keep_b], bc_[keep_b]] = True
+        key_ = np.where(elig, hi_, np.inf)
+        if has_b.any():
+            bi_ = np.nonzero(has_b)[0]
+            bc_ = self.via_c[bi_]
+            keep_b = elig[bi_, bc_]
+            key_[bi_[keep_b], bc_[keep_b]] = -1.0
+        order_ = np.argsort(key_, axis=1, kind="stable")[:, :VIA_SLOTS]
+        val_ = np.take_along_axis(elig, order_, 1)
+        if order_.shape[1] < VIA_SLOTS:
+            pad_ = VIA_SLOTS - order_.shape[1]
+            order_ = np.concatenate([order_, np.zeros((n, pad_), np.int64)], 1)
+            val_ = np.concatenate([val_, np.zeros((n, pad_), bool)], 1)
+        self.via_slot_c = np.where(val_, order_, -1)
+        self.via_valid = val_
+        F = np.zeros((n, VIA_SLOTS, VIA_F), np.float32)
+        yw_ = np.radians(np.asarray(self.yaw[:n], np.float64))
+        c_, s_ = np.cos(yw_), np.sin(yw_)
+        vis_f = np.asarray(self.visible[:n], np.float32)
+        mphi_f = np.clip(np.where(active_, macro_phi, 0.0) / 10.0, 0.0, 2.0).astype(np.float32)
+        for k_ in range(VIA_SLOTS):
+            cc_ = order_[:, k_]
+            v_ = val_[:, k_]
+            kd_ = self.nr_ckind[ar, cc_]
+            k13_ = np.where(kd_ >= 0, VIA_13_MAP[np.clip(kd_, 0, len(VIA_13_MAP) - 1)], -1)
+            mk13_ = v_ & (k13_ >= 0)
+            if mk13_.any():
+                F[ar[mk13_], k_, k13_[mk13_]] = 1.0
+            d_ = self.nr_pts[cc_].astype(np.float64) - pos
+            F[:, k_, 13] = np.clip((c_ * d_[:, 0] + s_ * d_[:, 1]) / 500.0, -2.0, 2.0)
+            F[:, k_, 14] = np.clip((-s_ * d_[:, 0] + c_ * d_[:, 1]) / 500.0, -2.0, 2.0)
+            F[:, k_, 15] = np.clip(d_[:, 2] / 500.0, -2.0, 2.0)
+            F[:, k_, 16] = np.clip(hi_[ar, cc_] / 1.5, 0.0, 2.0)
+            F[:, k_, 17] = np.clip(det_[ar, cc_] / 0.75, -2.0, 2.0)
+            F[:, k_, 18] = np.clip(self.nr_cpts[ar, cc_] / 50.0, 0.0, 2.0)
+            F[:, k_, 19] = np.clip(self.nr_cpay[ar, cc_] * 10.0, 0.0, 2.0)
+            F[:, k_, 20] = (self.via_c == cc_).astype(np.float32)
+            F[:, k_, 21] = vis_f
+            F[:, k_, 22] = mphi_f
+            F[:, k_, 23] = 1.0
+            F[:, k_, :] *= v_[:, None]
+        self.via_feat = F
+
+    def via_pack(self, refresh=True):
+        """(2.4b, VIA24) return via-point candidate pack for keep readings."""
+        n = self.n
+        if refresh and getattr(self, "nr_n", -1) == n:
+            self._via_rows()
+        if getattr(self, "nr_n", -1) != n:
+            z_ = np.zeros((n, VIA_SLOTS), bool)
+            return dict(feat=np.zeros((n, VIA_SLOTS, VIA_F), np.float16), cand=np.full((n, VIA_SLOTS), -1, np.int16),
+                        valid=z_, bound=np.full(n, -1, np.int16))
+        return dict(feat=self.via_feat.astype(np.float16), cand=self.via_slot_c.astype(np.int16),
+                    valid=self.via_valid.copy(), bound=self.via_c.astype(np.int16))
+
+    def via_in(self, vchoice, mask=None):
+        """(2.4b, VIA24) apply via-point choices (0=straight/abort, 1..4=slot 0..3) on masked seats."""
+        if not VIA24 or getattr(self, "nr_n", -1) != self.n:
+            return
+        n = self.n
+        vc = np.asarray(vchoice, np.int64)[:n]
+        mk = np.ones(n, bool) if mask is None else np.asarray(mask, bool)[:n]
+        if not mk.any():
+            return
+        cs_ = self._ez_game()
+        st = self.stats["via"]
+        for i in np.nonzero(mk)[0]:
+            if self.hp[i] <= 0 or self.intent[i] <= 0 or self.intent[i] == EN_INTENT:
+                self.via_c[i] = -1
+                self.via_t[i] = 0.0
+                continue
+            if bool(cs_[i]) and bool(self.via_valid[i].any()):
+                st[0] += 1.0
+                st[7] += float(self.via_valid[i].sum())
+            c_ = int(vc[i])
+            if c_ == 0:
+                if self.via_c[i] >= 0:
+                    if bool(cs_[i]):
+                        st[4] += 1.0
+                    self.via_c[i] = -1
+                    self.via_t[i] = 0.0
+            elif 1 <= c_ <= VIA_SLOTS:
+                nc = int(self.via_slot_c[i, c_ - 1])
+                if nc >= 0 and nc != self.via_c[i]:
+                    if bool(cs_[i]):
+                        st[1] += 1.0
+                        kk_ = int(self.nr_ckind[i, nc])
+                        if kk_ >= 0:
+                            self.stats["via_kind"][kk_, 0] += 1.0
+                    self.via_c[i] = nc
+                    self.via_t[i] = 0.0
+
+    def w24_feat(self):
+        """(2.4a, W24_FEAT) 20 perceived weapon/range, doorway-emergence, and MH/RA pad sightline features [n, 20] float16:
+        0..3: remaining cooldown / 1.5 s, remaining switch raise / SWITCH, perceived enemy dist / 1000, signed 768u LG margin / 256;
+        4..11: perceived doorway-emergence sightline (_bel_src('emerge'), active when alive & ~visible & bel_ok & bt <= 8.0);
+        12..19: MH (12..15) and RA (16..19) pad sightlines [sin(rad(ey)), cos(rad(ey)), clip(ep/30, -1, 1), los] when alive & present."""
+        n = self.n
+        out = np.zeros((n, N_W24), np.float32)
+        if not W24_FEAT:
+            return out.astype(np.float16)
+        alive_b = np.asarray(self.hp[:n] > 0, bool)
+        alive = alive_b.astype(np.float32)
+        c_ = np.asarray(self.cool[:n], np.float32)
+        fc_ = np.asarray(self.fire_cd[:n], np.float32)
+        out[:, 0] = np.clip(c_ / 1.5, 0.0, 2.0) * alive
+        out[:, 1] = np.clip(np.maximum(0.0, c_ - fc_) / SWITCH, 0.0, 2.0) * alive
+        vis = np.asarray(self.visible[:n], bool)
+        acq = np.asarray(self.acquired[:n], bool) & vis & alive_b
+        if acq.any():
+            d_ = np.linalg.norm(np.asarray(self.known[:n], np.float32) - np.asarray(self.state[:n, :3], np.float32), axis=1)
+            out[:, 2] = np.where(acq, np.clip(d_ / 1000.0, 0.0, 2.5), 0.0)
+            out[:, 3] = np.where(acq, np.clip((768.0 - d_) / 256.0, -2.0, 2.0), 0.0)
+        eye = self._eye(self.state[:n])
+        yr = np.radians(np.asarray(self.yaw[:n], np.float32))
+        pr = np.radians(np.asarray(self.pitch[:n], np.float32))
+        R, W = self.route, getattr(self, "v02_ways", None)
+        bel, bel_ok = self._bel_src("emerge", np.arange(n))
+        if R is not None and W is not None and bel is not None and bel_ok is not None and len(bel) >= n:
+            if getattr(self, "w24_emg_pt", None) is None or len(self.w24_emg_pt) != n:
+                self.w24_emg_pt = np.zeros((n, 3), np.float32)
+                self.w24_emg_ok = np.zeros((n, 3), bool)
+                self.w24_emg_tick = 0
+            if getattr(self, "emg_links", None) is None:
+                self.emg_links = self._emg_fwd()
+            self.w24_emg_tick += 1
+            bt = np.asarray(getattr(self, "v02_bt_now", np.full(n, 99.0, np.float32)), np.float32)[:n]
+            live = alive_b & ~vis & np.asarray(bel_ok, bool)[:n] & (bt <= 8.0)
+            self.w24_emg_ok[~live] = False
+            due = np.nonzero(live & (((self.w24_emg_tick + np.arange(n)) % EMG_EVERY == 0) | ~self.w24_emg_ok[:, 0]))[0]
+            if len(due):
+                pt_, j0_, way = self._emerge_path(due, np.asarray(bel, np.float32)[due], eye[due].astype(np.float32))
+                self.w24_emg_pt[due] = pt_
+                self.w24_emg_ok[due, 0] = True
+                self.w24_emg_ok[due, 1] = j0_
+                self.w24_emg_ok[due, 2] = way
+            on = live & self.w24_emg_ok[:, 0]
+            pw = on & self.w24_emg_ok[:, 2]
+            if on.any():
+                ey_e, ep_e = self._aim_at(eye, self.w24_emg_pt, yr, pr)
+                de = np.linalg.norm(self.w24_emg_pt - eye, axis=1)
+                out[:, 4] = on.astype(np.float32)
+                out[:, 5] = np.sin(np.radians(ey_e)) * pw
+                out[:, 6] = np.cos(np.radians(ey_e)) * pw
+                out[:, 7] = np.clip(ey_e / 30.0, -1.0, 1.0) * pw
+                out[:, 8] = np.clip(ep_e / 15.0, -1.0, 1.0) * pw
+                out[:, 9] = np.minimum(de / 1500.0, 2.0) * pw
+                out[:, 10] = (on & self.w24_emg_ok[:, 1]).astype(np.float32)
+                out[:, 11] = pw.astype(np.float32)
+        al_i = np.nonzero(alive_b)[0]
+        if len(al_i) and getattr(self, "slot_items", None) is not None:
+            pos_al = np.asarray(self.state[al_i, :3], np.float32)
+            for j_ in (0, 1):
+                ids_ = self.slot_items[j_] if j_ < len(self.slot_items) else ()
+                if not len(ids_):
+                    continue
+                ip_j = self.item_pos[ids_].astype(np.float32) + np.array([0.0, 0.0, 16.0], np.float32)
+                pad_pt = np.repeat(ip_j, len(al_i), axis=0) if len(ids_) == 1 else ip_j[np.linalg.norm(ip_j[None, :, :] - pos_al[:, None, :], axis=2).argmin(1)]
+                ey_p, ep_p = self._aim_at(eye[al_i], pad_pt, yr[al_i], pr[al_i])
+                los_p = self._los(eye[al_i].astype(np.float32), pad_pt)
+                c0 = 12 + 4 * j_
+                out[al_i, c0] = np.sin(np.radians(ey_p))
+                out[al_i, c0 + 1] = np.cos(np.radians(ey_p))
+                out[al_i, c0 + 2] = np.clip(ep_p / 30.0, -1.0, 1.0)
+                out[al_i, c0 + 3] = los_p.astype(np.float32)
+        return out.astype(np.float16)
 
     def _pick23(self, i, it, gain, new_wp):
         """(PICK23) the pay of seat i's pickup of item it (after it: gain the health or armor it added, new_wp a weapon he lacked) by the
@@ -8703,6 +8989,30 @@ class DuelEnv:
                         t[it_] = np.where(fo_ != 1.0, t[it_] * fo_, t[it_]).astype(t.dtype)
             wp = np.where((nx >= 0)[:, None], R.nodes[np.maximum(nx, 0)], gp_)
             wp = np.where(((self.state[:len(node), 6] > 0.5) & ~np.isnan(via_[:, 0]))[:, None], via_, wp)   # a jump pad's plate, a teleporter's entrance
+            if VIA24 and getattr(self, "nr_n", -1) == n and self.nr_tg:
+                vb_ = (k > 0) & (k != EN_INTENT) & (self.via_c[:n] >= 0) & (self.run_k[:n] < 0)
+                if vb_.any():
+                    g0_r = self.nr_g0.get(id(R))
+                    if g0_r is not None:
+                        gv_ = g0_r + self.via_c[vb_]
+                        tv_ = R.T[gv_, node[vb_]]
+                        nxv_ = R.walk[gv_, node[vb_]]
+                        viav_ = R.via[gv_, node[vb_]]
+                        gpv_ = R.goals[gv_]
+                        for m_, X_ in alt:
+                            mv_ = m_[vb_]
+                            if mv_.any():
+                                g0_x = self.nr_g0.get(id(X_), g0_r)
+                                gvx_ = g0_x + self.via_c[vb_]
+                                tv_ = np.where(mv_, X_.T[gvx_, node[vb_]], tv_)
+                                nxv_ = np.where(mv_, X_.next[gvx_, node[vb_]], nxv_)
+                                viav_ = np.where(mv_[:, None], X_.via[gvx_, node[vb_]], viav_)
+                                gpv_ = np.where(mv_[:, None], X_.goals[gvx_], gpv_)
+                        okv_ = tv_ < 1e8
+                        wpv_ = np.where((nxv_ >= 0)[:, None], R.nodes[np.maximum(nxv_, 0)], gpv_)
+                        wpv_ = np.where(((self.state[:len(node), 6][vb_] > 0.5) & ~np.isnan(viav_[:, 0]))[:, None], viav_, wpv_)
+                        wp[vb_] = np.where(okv_[:, None], wpv_, wp[vb_])
+                        ok[vb_] = ok[vb_] | okv_
             out[:, 0] = np.minimum((t + off) / 10.0, 2.0) * ok
             out[:, 1:4] = np.clip(rot(wp - pos) / 200.0, -1.0, 1.0) * ok[:, None]
             grp = np.arange(n) // (self._others_arr().shape[1] + 1)
@@ -9476,15 +9786,16 @@ class DuelEnv:
             choice = np.where(co_ > 0, EN_INTENT, choice)
         if FIGHT:                                            # (2.2b) a fight option: "the enemy", its point the option's
             choice = np.where(fq_, EN_INTENT, choice)
-        may = (self.intent == 0) | self.intent_done | (self.intent_t >= (INTENT_HOLD if self.hold_seat is None else self.hold_seat[:n])) | self.intent_gone     # a choice holds (INTENT_HOLD)
+        no_tgt_ = ((self.intent == 0) & (self.near_c[:n] < 0)) if (NEAR23 and NEAR_FIX24 and getattr(self, "nr_n", -1) == n) else (self.intent == 0)
+        may = no_tgt_ | self.intent_done | (self.intent_t >= (INTENT_HOLD if self.hold_seat is None else self.hold_seat[:n])) | self.intent_gone     # a choice holds (INTENT_HOLD)
         if TARGETS_FREE == 1:                                # (a holding place can be left at any reading, as "nothing")
             may = may | (self.intent >= HOLD_INTENT)
         elif TARGETS_FREE >= 2:                              # (... for an item only)
             may = may | ((self.intent >= HOLD_INTENT) & (choice >= 1) & (choice < HOLD_INTENT))
         if ct_on:
             may = may | self.ct_free
-        forced_ = (self.intent == 0) | self.intent_done | self.intent_gone | self.intent_new
-        ended_ = (self.intent == 0) | (self.intent_done & ~self.intent_arr) | self.intent_gone | self.intent_new   # (1.7a) an arrival is not an end
+        forced_ = no_tgt_ | self.intent_done | self.intent_gone | self.intent_new
+        ended_ = no_tgt_ | (self.intent_done & ~self.intent_arr) | self.intent_gone | self.intent_new   # (1.7a) an arrival is not an end
         lrn_ = kread_ & ~ended_                              # (1.4c, 1.7a) the keep choice: a seat's own decision at a reading not forced
         rule_may_ = may
         if KEEP_ZONE:                                        # (2.1) the zone layer's draw in contact and at an arrival, the quiet layer's in quiet
@@ -9569,6 +9880,11 @@ class DuelEnv:
                 np.add.at(self.stats["nr_kind"][:, 0], np.maximum(self.nr_ckind[np.nonzero(nw_)[0], nrc_[nw_]], 0), 1.0)
             self.near_c = np.where(live, nrc_, self.near_c[:n])
         self.intent = np.where(live, choice, self.intent)
+        if VIA24 and getattr(self, "nr_n", -1) == n:        # (2.4b, VIA24) clear via-point if macro target changed or cleared
+            clr_v_ = (self.via_c[:n] >= 0) & (changed | (self.intent[:n] <= 0) | (self.intent[:n] == EN_INTENT))
+            if clr_v_.any():
+                self.via_c[:n] = np.where(clr_v_, -1, self.via_c[:n])
+                self.via_t[:n] = np.where(clr_v_, 0.0, self.via_t[:n])
         if WAY23:                                            # (2.3c, WAY23) a new trip's worth by the table, at its choice
             if getattr(self, "way_worth", None) is None or len(self.way_worth) != n:
                 self.way_worth = np.zeros(n, np.float64)
@@ -10106,7 +10422,8 @@ class DuelEnv:
                 out[:, c0_ + 5] = of_
             else:
                 out[:, c0_ + 4] = of_
-        out[:, 15] = np.where(self.intent[:n] > 0, np.minimum(self.intent_t[:n] / 10.0, 2.0), 0.0)
+        on_tgt_ = (self.intent[:n] > 0) | ((self.near_c[:n] >= 0) if (NEAR23 and NEAR_FIX24 and getattr(self, "nr_n", -1) == n) else False)
+        out[:, 15] = np.where(on_tgt_, np.minimum(self.intent_t[:n] / 10.0, 2.0), 0.0)
         sc_ = np.asarray(self.fg_score, np.float32)
         if len(sc_) == n:
             out[:, 16:20] = np.clip(sc_, -5.0, 5.0)
@@ -11923,6 +12240,45 @@ class DuelEnv:
                 to[a_, j_], co[a_, j_] = b_, c_
         return to, co
 
+    def _emerge_path(self, due, bel_due, eye_due):
+        """(EMERGE_IN / W24_FEAT) greedy shortest-path doorway emergence point for seats `due` given believed positions `bel_due`."""
+        R, W = self.route, self.v02_ways
+        to_, co_ = self.emg_links
+        u = R.locate(bel_due).astype(np.int64)
+        me = R.locate(self.state[due, :3]).astype(np.int64)
+        way = W[me, u] < 255
+        path = np.full((len(due), EMG_STEPS + 1), -1, np.int64)
+        path[:, 0] = u
+        cur, act = u.copy(), way & (u != me)
+        L = np.ones(len(due), np.int64)
+        for k_ in range(1, EMG_STEPS + 1):              # the greedy way: the link that leaves the least way to him
+            a_ = np.nonzero(act)[0]
+            if not len(a_):
+                break
+            cand = to_[cur[a_]]
+            wv = np.where(cand == me[a_, None], 0.0, np.where(cand >= 0, W[me[a_, None], np.maximum(cand, 0)], 255).astype(np.float64))
+            wv = np.where(wv >= 255, 1e9, wv / 16.0)
+            c_ = np.where(cand >= 0, co_[cur[a_]] + wv, 1e18)
+            nx = cand[np.arange(len(a_)), c_.argmin(1)]
+            bad = (nx < 0) | (path[a_, :k_] == nx[:, None]).any(1)
+            ok_ = ~bad
+            path[a_[ok_], k_] = nx[ok_]
+            cur[a_[ok_]] = nx[ok_]
+            L[a_[ok_]] += 1
+            act[a_[bad]] = False
+            act[a_[ok_]] = nx[ok_] != me[a_[ok_]]
+        ii, kk = np.nonzero(path >= 0)
+        pts = (R.nodes[path[ii, kk]] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
+        fr = self.w.lines(eye_due[ii], pts) if self.sight is None else self.w.lines(eye_due[ii], pts, mask=self.sight)
+        vis = np.zeros(path.shape, bool)
+        vis[ii, kk] = fr >= 0.999
+        kk = np.arange(path.shape[1])[None, :]           # walked back from his own point while the eyes see it: the point is
+        brk = np.ones(path.shape, bool)                  # after the last break (a hidden point) on the way, or his own point
+        brk[:, 1:] = ~(vis[:, :-1] & vis[:, 1:])         # when he does not see even that
+        j_ = np.where(brk & (kk >= 1) & (kk <= (L - 1)[:, None]), kk, 0).max(1)
+        pt = (R.nodes[path[np.arange(len(due)), j_]] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
+        return np.where(way[:, None], pt, 0.0), (way & (j_ == 0) & vis[np.arange(len(due)), 0]), way
+
     def _emerge(self, eye, yaw, pit, visible):
         """the inputs of N_EMG (see EMERGE_IN): the emergence point of the enemy he believes in. Keeps the point (emg_pt,
         emg_ok: worked out, at the belief, a way) between its readings."""
@@ -11944,45 +12300,10 @@ class DuelEnv:
         self.emg_ok[~live] = False
         due = np.nonzero(live & ((self.emg_tick + np.arange(n)) % EMG_EVERY == 0))[0]
         if len(due):
-            to_, co_ = self.emg_links
-            bel = np.asarray(self.v02_bel, np.float32)[due]
-            u = R.locate(bel).astype(np.int64)
-            me = R.locate(self.state[due, :3]).astype(np.int64)
-            way = W[me, u] < 255
-            path = np.full((len(due), EMG_STEPS + 1), -1, np.int64)
-            path[:, 0] = u
-            cur, act = u.copy(), way & (u != me)
-            L = np.ones(len(due), np.int64)
-            for k_ in range(1, EMG_STEPS + 1):              # the greedy way: the link that leaves the least way to him
-                a_ = np.nonzero(act)[0]
-                if not len(a_):
-                    break
-                cand = to_[cur[a_]]
-                wv = np.where(cand == me[a_, None], 0.0, np.where(cand >= 0, W[me[a_, None], np.maximum(cand, 0)], 255).astype(np.float64))
-                wv = np.where(wv >= 255, 1e9, wv / 16.0)
-                c_ = np.where(cand >= 0, co_[cur[a_]] + wv, 1e18)
-                nx = cand[np.arange(len(a_)), c_.argmin(1)]
-                bad = (nx < 0) | (path[a_, :k_] == nx[:, None]).any(1)
-                ok_ = ~bad
-                path[a_[ok_], k_] = nx[ok_]
-                cur[a_[ok_]] = nx[ok_]
-                L[a_[ok_]] += 1
-                act[a_[bad]] = False
-                act[a_[ok_]] = nx[ok_] != me[a_[ok_]]
-            e_ = eye[due].astype(np.float32)
-            ii, kk = np.nonzero(path >= 0)
-            pts = (R.nodes[path[ii, kk]] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
-            fr = self.w.lines(e_[ii], pts) if self.sight is None else self.w.lines(e_[ii], pts, mask=self.sight)
-            vis = np.zeros(path.shape, bool)
-            vis[ii, kk] = fr >= 0.999
-            kk = np.arange(path.shape[1])[None, :]           # walked back from his own point while the eyes see it: the point is
-            brk = np.ones(path.shape, bool)                  # after the last break (a hidden point) on the way, or his own point
-            brk[:, 1:] = ~(vis[:, :-1] & vis[:, 1:])         # when he does not see even that
-            j_ = np.where(brk & (kk >= 1) & (kk <= (L - 1)[:, None]), kk, 0).max(1)
-            pt = (R.nodes[path[np.arange(len(due)), j_]] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
-            self.emg_pt[due] = np.where(way[:, None], pt, 0.0)
+            pt_, j0_, way = self._emerge_path(due, np.asarray(self.v02_bel, np.float32)[due], eye[due].astype(np.float32))
+            self.emg_pt[due] = pt_
             self.emg_ok[due, 0] = True
-            self.emg_ok[due, 1] = way & (j_ == 0) & vis[np.arange(len(due)), 0]
+            self.emg_ok[due, 1] = j0_
             self.emg_ok[due, 2] = way
         on = live & self.emg_ok[:, 0]
         pw = on & self.emg_ok[:, 2]
@@ -17211,9 +17532,18 @@ class DuelEnv:
             btw_ = who & ~dec & self.key_jump
             self.stats["jump_every"] += np.array([btw_.sum(), (btw_ & j_new & ~j_now).sum(), (who & dec & j_new & ~j_now).sum(),
                                                   (btw_ & ~j_new & j_now).sum(), (who & dec & ~j_new & j_now).sum()], np.float64)
-        # index finger: a weapon key first, then strafe right
+        # index finger: a weapon key first, then strafe right (WKEY_FREE: weapon keys on own 100 ms hold, off the D strafe finger)
         w_want = (a[:, 6] > 0) & (a[:, 6] - 1 != self.weapon)
-        w_ok = act(INDEX, w_want)
+        if WKEY_FREE:
+            if getattr(self, "wkey_hold", None) is None or len(self.wkey_hold) != len(a):
+                self.wkey_hold = np.full(len(a), 4, np.int64)
+            self.wkey_hold += 1
+            w_ok = who & w_want & (self.wkey_hold >= 4)
+            self.wkey_hold[w_ok] = 0
+            self.stats["key_changes"] += int(w_ok.sum())
+            self.stats["key_blocked"] += int((who & w_want & ~w_ok).sum())
+        else:
+            w_ok = act(INDEX, w_want)
         a[:, 6] = np.where(who & w_want & ~w_ok, 0, a[:, 6])
         d_now, d_want = last[:, 1] == 2, a[:, 1] == 2
         d_new = np.where(act(INDEX, d_now != d_want), d_want, d_now)
@@ -18570,6 +18900,14 @@ class DuelEnv:
                             kk_ = int(self.nr_ckind[i, self.near_c[i]])
                             if kk_ >= 0:
                                 self.stats["nr_kind"][kk_, 1] += 1
+                    if VIA24 and getattr(self, "nr_n", -1) == self.n and self.via_c[i] >= 0 and self.nr_cand_of.get(int(it), -2) == self.via_c[i]:
+                        if bool(self._ez_game()[i]):
+                            self.stats["via"][2] += 1
+                            kk_ = int(self.nr_ckind[i, self.via_c[i]])
+                            if kk_ >= 0:
+                                self.stats["via_kind"][kk_, 1] += 1
+                        self.via_c[i] = -1
+                        self.via_t[i] = 0.0
                     want_ = lab if lab in ("MH", "RA") else WEAPONS[int(val)].upper() if kind == "wp" else ""
                     if lab == "YA" and it in self.route_item:
                         want_ = self.route_goal[self.route_item.index(it)]    # YA or YA2
@@ -18665,9 +19003,9 @@ class DuelEnv:
             phi = np.where(valid, t_ + np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0, 0.0)
             if EASY_LOG or STUCK_LOG:                        # (2.3c, EASY_LOG / STUCK_LOG) the counters: reads only
                 self._ez_frame(s, node, valid, g_, phi, tb_)
-            if PICK23 or NEAR23 or WAY23:                    # (2.3c) the running best of each weapon's ammo this life
+            if PICK23 or NEAR23 or VIA24 or WAY23:           # (2.3c/2.4b) the running best of each weapon's ammo this life
                 self._am_frame()
-            if NEAR23:                                       # (2.3c, NEAR23) the bound place's state and the rows for the coming frame
+            if NEAR23 or VIA24:                              # (2.3c/2.4b) the bound place's state and the rows for the coming frame
                 self._nr_frame(s, node, valid, g_, phi, tb_, alt_)
             grp = np.arange(n) // (self._others_arr().shape[1] + 1)
             it_ = np.array(self.route_item)[np.minimum(g_, len(self.route_item) - 1)]     # (a holding place's row is no item's: "soon" below)
@@ -18711,6 +19049,13 @@ class DuelEnv:
                 self.stats["hold_frames"] += np.array([up_.sum(), (up_ & self.legs_on).sum(), (up_ & at_).sum(),
                                                        (up_ & np.asarray(self.visible, bool)[:len(up_)]).sum(), new_.sum(),
                                                        np.hypot(s[:, 3], s[:, 4])[up_ & ~at_].sum()], np.float64)
+            if NOWAY_MAX > 0:                                # (2.4a, NOWAY_MAX) a target with no walking/open-jump route is let go after NOWAY_MAX s
+                if getattr(self, "noway_t", None) is None or len(self.noway_t) != n:
+                    self.noway_t = np.zeros(n, np.float32)
+                has_tg_ = (self.intent[:n] > 0) | (nb_ if nb_ is not None else False)
+                nw_m_ = has_tg_ & (self.hp[:n] > 0) & (~valid[:n] | (t_[:n] >= 1e8)) & ~self.intent_changed[:n]
+                self.noway_t = np.where(nw_m_, self.noway_t + DT, 0.0).astype(np.float32)
+                self.intent_gone = self.intent_gone | (self.noway_t >= NOWAY_MAX)
             if WAYS and self.way_field is not None:          # (see WAYS, "the pay")
                 off_ = np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
                 p3_ = np.stack([np.where(valid, self._on_way(g_, node, tb_, w=np.full(n, k_, np.int64))[0] + off_, 0.0) for k_ in range(N_WAYS)], 1)

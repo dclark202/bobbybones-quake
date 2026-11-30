@@ -290,4 +290,11 @@ own first updates, its alarms and the trainer's own proofs in `metrics.jsonl` ar
    (`0x3C3C`, `CHECK_BATCH=4`); 14-17 left for the owner. Checks every 20 updates, 200 games (`CHECK_EVERY=20`, `CHECK_GAMES=20`),
    against the control; every fourth against the long-term control.
 
+**Link written files instead of pasting them; mathematical framing over CS jargon** (owner, 2026-11-29): When a writeup (`CARD.md`,
+`BUILD.md`, design doc) already exists on disk, link the `.md` file rather than pasting its body into the chat. Keep answers concise,
+built around mathematical and statistical intuition (his background is pure math and data science, not CS/coding), define terms
+explicitly, and explain any domain or systems jargon when used. Carbon (`pro`) stays on theory, design and organization; Neon (`flash`)
+handles mechanical coding and tests.
+
+
 

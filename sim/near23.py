@@ -21,8 +21,13 @@ OFF = -12.0                                                  # (the opening: the
 CMAX = 256                                                   # (the held draw's table of numbers by candidate: more than any map's candidates)
 
 
-def layout(nf, s_size, hid=64):
-    return dict(version=VERSION, nf=int(nf), s=int(s_size), hid=int(hid), slots=SLOTS, off=OFF)
+def layout(nf, s_size, hid=64, base=0.0, slot_gumbel=False):
+    out = dict(version=VERSION, nf=int(nf), s=int(s_size), hid=int(hid), slots=SLOTS, off=OFF)
+    if float(base) != 0.0:
+        out["base"] = float(base)
+    if slot_gumbel:
+        out["slot_gumbel"] = 1
+    return out
 
 
 def make_module(L, seed=2303):
@@ -51,15 +56,15 @@ def scores(mod, s, X):
     return mod.v(h_).squeeze(-1)
 
 
-def row_logits(sc, valid, play, share):
+def row_logits(sc, valid, play, share, base=0.0):
     """the rows' logits as played (torch): sc [..., SLOTS], valid [..., SLOTS] bool, play [...] bool (a seat that plays the rows), share
-    (live NEAR_ROWS, 0 .. 1)"""
+    (live NEAR_ROWS, 0 .. 1), base (2.4a: constant offset matching the pull's mean)"""
     import torch
     ninf = torch.full_like(sc, float("-inf"))
     if share <= 0.0:
         return ninf
     ok_ = valid & play[..., None]
-    return torch.where(ok_, sc + OFF * (1.0 - float(share)), ninf)
+    return torch.where(ok_, sc + float(base) + OFF * (1.0 - float(share)), ninf)
 
 
 def np_scores(W, s, X):
@@ -70,20 +75,22 @@ def np_scores(W, s, X):
     return (h_ @ W["v.weight"].T)[..., 0] + W["v.bias"][0]
 
 
-def np_row_logits(sc, valid, play, share):
+def np_row_logits(sc, valid, play, share, base=0.0):
     sc = np.asarray(sc, np.float32)
     out = np.full(sc.shape, -np.inf, np.float32)
     if share <= 0.0:
         return out
     ok_ = np.asarray(valid, bool) & np.asarray(play, bool)[..., None]
-    return np.where(ok_, sc + np.float32(OFF * (1.0 - float(share))), out).astype(np.float32)
+    return np.where(ok_, sc + np.float32(float(base) + OFF * (1.0 - float(share))), out).astype(np.float32)
 
 
 def held_noise(G, cand):
-    """the rows' Gumbel numbers [..., SLOTS] from a seat's table of numbers by candidate G [..., CMAX] and the rows' candidates (-1: none: 0)
-    (torch)"""
+    """the rows' Gumbel numbers [..., SLOTS] from a seat's table of numbers by candidate G [..., CMAX] (or [..., SLOTS] when slot_gumbel)
+    and the rows' candidates (-1: none: 0) (torch)"""
     import torch
     c_ = cand.long()
+    if G.shape[-1] == SLOTS:
+        return torch.where(c_ >= 0, G, torch.zeros_like(G))
     return torch.where(c_ >= 0, G.gather(-1, c_.clamp(0, G.shape[-1] - 1)), torch.zeros_like(c_, dtype=G.dtype))
 
 
