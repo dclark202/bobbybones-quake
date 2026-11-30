@@ -35,6 +35,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qsim  # noqa: E402
 from qsim import World  # noqa: E402
 import jump_links as JL  # noqa: E402
 import rocket_jumps as RJM  # noqa: E402
@@ -3981,6 +3982,22 @@ def _phi(x):
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
+_NAV_JSON_CACHE = [None, None, None]
+
+
+def _load_nav_json(nav_path):
+    """1-entry cache for nav_<map>_sim.json so DuelEnv + RouteField parse it once per map load instead of 4-5x."""
+    try:
+        mt = os.stat(nav_path).st_mtime_ns
+    except OSError:
+        mt = None
+    if _NAV_JSON_CACHE[0] != nav_path or _NAV_JSON_CACHE[1] != mt:
+        with open(nav_path, encoding="utf-8") as f:
+            _NAV_JSON_CACHE[:] = [nav_path, mt, json.load(f)]
+    g = _NAV_JSON_CACHE[2]
+    return dict(g, edges=list(g["edges"])) if "edges" in g else dict(g)
+
+
 class RouteField:
     """a map's walking graph (sim/build_nav.py) -> seconds to each goal and the next step of the way, from anywhere.
     Plain numpy (the Anaconda Python's scipy is broken): the nearest graph point comes from a table over a grid."""
@@ -3993,7 +4010,7 @@ class RouteField:
         further than this from the entrance is left out (WALK_FIX: the walking map has such links from 360 to 410
         units away at 0.1 s; the way then "teleported" out of Cure's pool and the walker swam at its wall)."""
         import heapq
-        g = json.load(open(nav_path))
+        g = _load_nav_json(nav_path)
         self.nav_path = nav_path
         self.nodes = np.array(g["nodes"], np.float32)
         n = len(self.nodes)
@@ -4074,6 +4091,11 @@ class RouteField:
         dims = np.ceil((self.nodes.max(0) + 64.0 - self.lo) / self.CELL).astype(int)
         self.dims = dims
         self.table = self._grid(nav_path, dims, w)
+        self._lo32 = np.ascontiguousarray(self.lo, np.float32)
+        self._dims32 = np.ascontiguousarray(self.dims, np.int32)
+        self._dims_m1 = (self.dims - 1).astype(np.int64)
+        self._table_c = np.ascontiguousarray(self.table, np.int32)
+        self._table_flat = self._table_c.ravel()
         self.goals = np.array(goals, np.float32).reshape(-1, 3)
         G = len(self.goals)
         self.T = np.full((G, n), 1e9, np.float32)
@@ -4257,18 +4279,26 @@ class RouteField:
         n = len(nodes)
         key = "{}x{}x{}_{}_{}".format(dims[0], dims[1], dims[2], n, int(self.CELL))
         ext = ".grid.npz"
+        legacy_ext = None
         if self.dead.any():                                  # its own file: the plain table is another run's
             import zlib
-            key += "_live{}".format(zlib.crc32(self.dead.tobytes()) & 0xffffffff)
-            ext = ".grid_live.npz"
+            crc = zlib.crc32(self.dead.tobytes()) & 0xffffffff
+            key += "_live{}".format(crc)
+            ext = ".grid_{:08x}.npz".format(crc)
+            legacy_ext = ".grid_live.npz"
         paths = [nav_path + ext]
         if os.environ.get("ROUTE_CACHE"):
             paths.insert(0, os.path.join(os.environ["ROUTE_CACHE"], os.path.basename(nav_path) + ext))
-        for p in paths:
+        read_paths = list(paths)
+        if legacy_ext is not None:
+            if os.environ.get("ROUTE_CACHE"):
+                read_paths.append(os.path.join(os.environ["ROUTE_CACHE"], os.path.basename(nav_path) + legacy_ext))
+            read_paths.append(nav_path + legacy_ext)
+        for p in read_paths:
             try:
-                z = np.load(p)
-                if str(z["key"]) == key:
-                    return z["table"]
+                with np.load(p) as z:
+                    if str(z["key"]) == key:
+                        return z["table"]
             except (OSError, KeyError, ValueError):
                 pass
         dims = np.asarray(dims, np.int64)
@@ -4307,8 +4337,11 @@ class RouteField:
         return table
 
     def locate(self, pos):
-        c = np.clip(((pos - self.lo) / self.CELL).astype(np.int64), 0, self.dims - 1)
-        return self.table[c[:, 0], c[:, 1], c[:, 2]]
+        out = qsim.locate_grid(pos, self._lo32, self._dims32, self._table_c)
+        if out is not None:
+            return out
+        c = np.clip(((pos - self.lo) * 0.03125).astype(np.int64), 0, self._dims_m1)
+        return self._table_flat[(c[:, 0] * int(self._dims32[1]) + c[:, 1]) * int(self._dims32[2]) + c[:, 2]]
 
     def from_node(self, a):
         """seconds from point a to every point of the walking map (worked out once per point and kept)"""
@@ -4563,7 +4596,7 @@ class DuelEnv:
         self.clock_t = self.clock_game = self.clock_score = self.clock_len = None
         self.spots = None
         if nav and os.path.exists(nav):
-            self.spots = np.array(json.load(open(nav))["nodes"], np.float32)
+            self.spots = np.array(_load_nav_json(nav)["nodes"], np.float32)
         ang = np.linspace(0, 2 * np.pi, N_WALL, endpoint=False)
         self.wall_dirs = np.stack([np.cos(ang), np.sin(ang)], 1).astype(np.float32)
         fang = np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False)
@@ -4851,14 +4884,14 @@ class DuelEnv:
             if self.route_goal:
                 avoid_ = None
                 if LAVA:                                     # the points of the walking map that stand in lava or slime
-                    nodes_ = np.array(json.load(open(nav))["nodes"], np.float32)
+                    nodes_ = np.array(_load_nav_json(nav)["nodes"], np.float32)
                     avoid_ = (self.w.contents_n(nodes_ + np.array([0, 0, MINS[2] + 1.0], np.float32)) & (C_LAVA | C_SLIME)) != 0
                 more_ = dict(avoid=avoid_) if avoid_ is not None else {}
                 if WALK_FIX:
                     more_["starts"] = self.spawns
                     more_["tele_far"] = TELE_FAR
                     if getattr(self.w, "solids", None):      # teleporter links whose straight line to the entrance is shut
-                        g_ = json.load(open(nav))
+                        g_ = _load_nav_json(nav)
                         nd_ = np.array(g_["nodes"], np.float32)
                         tin_ = np.array([c for k, c, d in spots if k == 1], np.float32).reshape(-1, 3)
                         tout_ = np.array([d for k, c, d in spots if k == 1], np.float32).reshape(-1, 3)
@@ -4870,7 +4903,7 @@ class DuelEnv:
                                     drop_.add((int(a_), int(b_)))
                         more_["drop"] = drop_
                     if LAVA:                                 # jumps and drops whose line passes over lava or slime: left out. A scripted
-                        g_ = json.load(open(nav))            # walker lands in it (on Lost World the stand-in died in the lava 2.6 times a
+                        g_ = _load_nav_json(nav)             # walker lands in it (on Lost World the stand-in died in the lava 2.6 times a
                         nd_ = np.array(g_["nodes"], np.float32)       # game; at Toxicity's acid stone it stood 27% of its time)
                         air_ = [(a_, b_) for a_, b_, t_, kind_ in g_["edges"] if kind_ == "air"]
                         if air_:
@@ -6533,7 +6566,7 @@ class DuelEnv:
                 or not np.array_equal(r_[0][ri], self.state[ri, :3]) or not np.array_equal(r_[1][ri], self.yaw[ri])
                 or not (np.array_equal(T.wall_dirs[:, :2], self.wall_dirs) and np.array_equal(T.floor_off, self.floor_off))):
             return (idx, None, None)
-        return (idx, r_[2][ri], r_[3][ri])
+        return (idx, r_[2][ri], r_[3][ri], r_[4][ri] if len(r_) > 4 else None)
 
     def _legs_count(self, sp):
         """(LEGS_LABEL, LEGS_KEEP) stats["legs_keep"], columns 1 to 6: the frames with a label, apart for the stretches his
@@ -10147,7 +10180,7 @@ class DuelEnv:
         starts = np.concatenate([pos[:, None, :2] + off, np.repeat(pos[:, None, 2:3], N_FLOOR, 1)], 2)
         floors = self.w.rays(starts.reshape(-1, 3).astype(np.float32), np.array([[0, 0, -1.0]], np.float32),
                              256.0).reshape(n, N_FLOOR)
-        self._obs_rays = (pos.copy(), self.yaw.copy(), self.walls, floors)    # (the same rays his legs' inputs trace: _legs_pre)
+        self._obs_rays = (pos.copy(), self.yaw.copy(), self.walls, floors, starts)    # (the same rays his legs' inputs trace: _legs_pre)
         if self.fov_sight and not GROUND_SENSE:              # a floor spot is seen if the line from the eyes to it is in view
             fa = (np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
             down = np.arctan2(VIEW_H + floors * 256.0, 96.0)             # how far below the horizon that spot lies
@@ -11395,11 +11428,21 @@ class DuelEnv:
         if d.any():
             self.instr_pick(np.full(n, -1, np.int64), np.full(n, -1, np.int64), who=d)
 
+    def _obs_dead(self, from_end, width):
+        """(FAST_OBS) True if all `width` columns ending `from_end - width` from OBS_DIM are absent from _obs_keep_mask."""
+        if os.environ.get("FAST_OBS") != "1" or MOMENTS or (self.script > 0).any():
+            return False
+        km = getattr(self, "_obs_keep_mask", None)
+        if km is None or len(km) < from_end:
+            return False
+        i0 = len(km) - from_end
+        return not bool(km[i0:i0 + width].any())
+
     def _ins(self, pos, eye, yaw, pit, rot):
         """(2.1, INSTR) the inputs of N_INS (see there). Reads only; keeps nothing."""
         n = self.n
         out = np.zeros((n, N_INS), np.float32)
-        if not INSTR:
+        if not INSTR or self._obs_dead(N_INS + N_DG + N_FG + N_AH, N_INS):
             return out
         ar = np.arange(n)
         c1 = N_INS - N_FIN                                   # (third pass) the finish time: the weapon in his hand, for every living seat
@@ -11493,7 +11536,7 @@ class DuelEnv:
         """(1.7, COMBAT) the inputs of N_ORD (see there). Reads only; keeps nothing."""
         n = self.n
         out = np.zeros((n, N_ORD), np.float32)
-        if not COMBAT or self.om is None or self.route is None:
+        if not COMBAT or self.om is None or self.route is None or self._obs_dead(N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH, N_ORD):
             return out
         k = self.cmb_k[:n]
         fut, fok, bel, bok, pred, pok = self._cmb_ahead()
@@ -12157,7 +12200,7 @@ class DuelEnv:
         Reads the belief _v02 made this frame (v02_bel, v02_bel_ok, v02_bt_now); keeps only the map's lists (pf_lists)."""
         n = self.n
         out = np.zeros((n, N_PREF), np.float32)
-        if not PREFIRE:
+        if not PREFIRE or self._obs_dead(N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH, N_PREF):
             return out
         R, W = self.route, self.v02_ways
         if R is None or W is None:

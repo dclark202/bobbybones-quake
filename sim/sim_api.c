@@ -16,6 +16,7 @@
 #include "q3/q_shared.h"
 #include "q3/qcommon.h"
 #include "q3/bg_public.h"
+#include "q3/cm_local.h"
 
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -48,7 +49,31 @@ void QDECL Com_Error(int level, const char *fmt, ...) {
 }
 void QDECL Com_Printf(const char *fmt, ...) { (void)fmt; }
 void QDECL Com_DPrintf(const char *fmt, ...) { (void)fmt; }
-void *Hunk_Alloc(int size, ha_pref preference) { (void)preference; return calloc(1, size); }
+static void **hunk_ptrs;
+static int nhunk, cap_hunk;
+static void hunk_free_all(void) {
+    int i;
+    for (i = 0; i < nhunk; i++) free(hunk_ptrs[i]);
+    nhunk = 0;
+}
+void *Hunk_Alloc(int size, ha_pref preference) {
+    void *p = calloc(1, size > 0 ? (size_t)size : 1);
+    (void)preference;
+    if (!p) Com_Error(ERR_FATAL, "Hunk_Alloc failed on %d bytes", size);
+    if (nhunk == cap_hunk) {
+        int nc = cap_hunk ? cap_hunk * 2 : 64;
+        void **np = (void **)realloc(hunk_ptrs, (size_t)nc * sizeof(void *));
+        if (!np) { free(p); Com_Error(ERR_FATAL, "Hunk_Alloc table realloc failed"); }
+        hunk_ptrs = np;
+        cap_hunk = nc;
+    }
+    hunk_ptrs[nhunk++] = p;
+    return p;
+}
+API void qsim_free_map(void) {
+    CM_ClearMap();
+    hunk_free_all();
+}
 void *Z_Malloc(int size) { return calloc(1, size); }
 void Z_Free(void *ptr) { free(ptr); }
 void *Hunk_AllocateTempMemory(int size) { return malloc(size); }
@@ -197,7 +222,8 @@ API int qsim_load_map(const char *bsp_path) {
     int checksum;
     map_path = bsp_path;
     err_set = 1;
-    if (setjmp(err_jmp)) { err_set = 0; return -1; }
+    if (setjmp(err_jmp)) { err_set = 0; hunk_free_all(); return -1; }
+    hunk_free_all();
     CM_LoadMap("maps/sim.bsp", qfalse, &checksum);
     err_set = 0;
     return 0;
@@ -563,3 +589,41 @@ API int qsim_cluster(const float *point) { return CM_LeafCluster(CM_PointLeafnum
 
 /* contents at a point (e.g. CONTENTS_LAVA, CONTENTS_SLIME, CONTENTS_TRIGGER for hurt/void checks) */
 API int qsim_contents(const float *point) { return CM_PointContents(point, 0); }
+
+/* 1 if the loaded BSP contains any lava or slime shader, 0 otherwise (lets MoveEnv skip 2688 contents_n/frame on hazard-free maps) */
+API int qsim_has_hazard(void) {
+    int i;
+    for (i = 0; i < cm.numShaders; i++) {
+        if (cm.shaders[i].contentFlags & (CONTENTS_LAVA | CONTENTS_SLIME))
+            return 1;
+    }
+    return 0;
+}
+
+/* fast RouteField.locate: exact IEEE-754 (pos - lo) / 32.0 truncated to int64 and clamped to [0, dims-1] */
+API void qsim_locate_f32(int n, const float *pos, const float *lo, const int *dims, const int *table, int *out) {
+    int i, d0 = dims[0], d1 = dims[1], d2 = dims[2];
+    for (i = 0; i < n; i++) {
+        long long c0 = (long long)((pos[i * 3 + 0] - lo[0]) / 32.0f);
+        long long c1 = (long long)((pos[i * 3 + 1] - lo[1]) / 32.0f);
+        long long c2 = (long long)((pos[i * 3 + 2] - lo[2]) / 32.0f);
+        if (c0 < 0) c0 = 0; else if (c0 >= d0) c0 = d0 - 1;
+        if (c1 < 0) c1 = 0; else if (c1 >= d1) c1 = d1 - 1;
+        if (c2 < 0) c2 = 0; else if (c2 >= d2) c2 = d2 - 1;
+        out[i] = table[(c0 * d1 + c1) * d2 + c2];
+    }
+}
+
+API void qsim_locate_f64(int n, const double *pos, const float *lo, const int *dims, const int *table, int *out) {
+    int i, d0 = dims[0], d1 = dims[1], d2 = dims[2];
+    double l0 = (double)lo[0], l1 = (double)lo[1], l2 = (double)lo[2];
+    for (i = 0; i < n; i++) {
+        long long c0 = (long long)((pos[i * 3 + 0] - l0) / 32.0);
+        long long c1 = (long long)((pos[i * 3 + 1] - l1) / 32.0);
+        long long c2 = (long long)((pos[i * 3 + 2] - l2) / 32.0);
+        if (c0 < 0) c0 = 0; else if (c0 >= d0) c0 = d0 - 1;
+        if (c1 < 0) c1 = 0; else if (c1 >= d1) c1 = d1 - 1;
+        if (c2 < 0) c2 = 0; else if (c2 >= d2) c2 = d2 - 1;
+        out[i] = table[(c0 * d1 + c1) * d2 + c2];
+    }
+}

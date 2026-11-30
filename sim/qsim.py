@@ -77,11 +77,63 @@ def _fast(lib):
                    qsim_lines_m=[I, P, P, I, P], qsim_contents_n=[I, P, P])
     if hasattr(lib, "qsim_rays_md"):                         # the library of 2026-10-19: one ray an origin, each its own length
         sig.update(qsim_rays_md=[I, P, P, P, I, P])
+    if hasattr(lib, "qsim_locate_f32"):
+        sig.update(qsim_locate_f32=[I, P, P, P, P, P], qsim_locate_f64=[I, P, P, P, P, P])
     out = {}
     for name, at in sig.items():
         f = lib[name]                                        # (a new function object: lib's own keeps its ndpointer types)
         f.argtypes, f.restype = at, None
         out[name] = f
+    return out
+
+
+_LOC_INIT = False
+_LOC_F32 = None
+_LOC_F64 = None
+
+
+def _init_locate():
+    global _LOC_INIT, _LOC_F32, _LOC_F64
+    _LOC_INIT = True
+    try:
+        lib = ctypes.CDLL(LIB)
+        if hasattr(lib, "qsim_locate_f32") and hasattr(lib, "qsim_locate_f64"):
+            P, I = ctypes.c_void_p, ctypes.c_int
+            f32 = lib["qsim_locate_f32"]
+            f32.argtypes, f32.restype = [I, P, P, P, P, P], None
+            f64 = lib["qsim_locate_f64"]
+            f64.argtypes, f64.restype = [I, P, P, P, P, P], None
+            _LOC_F32, _LOC_F64 = f32, f64
+    except OSError:
+        pass
+
+
+def has_locate():
+    if not _LOC_INIT:
+        _init_locate()
+    return _LOC_F32 is not None
+
+
+def locate_grid(pos, lo_f32, dims_i32, table_i32):
+    """fast C RouteField.locate for 2D (n, 3) float32/float64 pos; returns None if library lacks symbol"""
+    if not _LOC_INIT:
+        _init_locate()
+    if _LOC_F32 is None:
+        return None
+    if type(pos) is not np.ndarray or pos.ndim != 2 or pos.shape[1] != 3:
+        return None
+    dt = pos.dtype
+    if dt == np.float32:
+        fn = _LOC_F32
+    elif dt == np.float64:
+        fn = _LOC_F64
+    else:
+        return None
+    p = pos if pos.flags.c_contiguous else np.ascontiguousarray(pos)
+    n = p.shape[0]
+    out = np.empty(n, np.int32)
+    if n:
+        fn(n, p.ctypes.data, lo_f32.ctypes.data, dims_i32.ctypes.data, table_i32.ctypes.data, out.ctypes.data)
     return out
 
 
@@ -124,6 +176,7 @@ class World:
                          ("gametype" not in e or "duel" in e["gametype"]) and
                          e.get("notfree", "0").strip() in ("", "0")]
         self.new = hasattr(self.lib, "qsim_version")         # the library of 2026-10-09
+        self.has_hazard = bool(self.lib.qsim_has_hazard()) if hasattr(self.lib, "qsim_has_hazard") else None
         self.fast = _fast(self.lib)
         self.solids = []
         self._out = np.zeros((self.n, 8), np.float32)

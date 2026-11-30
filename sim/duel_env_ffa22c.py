@@ -20,6 +20,8 @@ INPUT_SRC = np.asarray(INPUT_LIST["src"], np.int64)
 N_BRAIN, N_HANDS = int(INPUT_LIST["n_brain"]), int(INPUT_LIST["n_hands"])
 OBS_DIM = int(len(INPUT_SRC))
 OBS_FULL = int(_B.OBS_DIM)
+_OBS_KEEP_MASK = np.zeros(OBS_FULL, bool)
+_OBS_KEEP_MASK[INPUT_SRC] = True
 
 
 def col(group, name):
@@ -31,6 +33,7 @@ class DuelEnv(_B.DuelEnv):
     """the list is taken where the inputs leave the simulator: inside a step the simulator's own code (the moments, the scripted
     seats) sees its full list as always"""
     _in_step = False
+    _obs_keep_mask = _OBS_KEEP_MASK
 
     def observe(self):
         o = super().observe()

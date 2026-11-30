@@ -455,32 +455,32 @@ class MoveEnv:
             wps.append(rot(wp - pos) / 512.0)
         goal = rot(self.goal_pos[self.goal] - pos) / 2000.0
         # wall rays turn with the view so the first one always points forward
-        wd = self.wall_dirs
-        dirs = np.stack([c[:, None] * wd[None, :, 0] - si[:, None] * wd[None, :, 1],
-                         si[:, None] * wd[None, :, 0] + c[:, None] * wd[None, :, 1],
-                         np.zeros((self.n, N_WALL), np.float32)], 2)
         if pre_ is not None and pre_[1] is not None:
             walls = pre_[1]
-            floors = self._floor_rays(pos, c, si, fr=pre_[2])
+            floors = self._floor_rays(pos, c, si, fr=pre_[2], st_pre=(pre_[3] if len(pre_) > 3 else None))
         else:
+            wd = self.wall_dirs
+            dirs = np.stack([c[:, None] * wd[None, :, 0] - si[:, None] * wd[None, :, 1],
+                             si[:, None] * wd[None, :, 0] + c[:, None] * wd[None, :, 1],
+                             np.zeros((self.n, N_WALL), np.float32)], 2)
             walls = self.w.rays_each(pos, dirs, 512.0)
             floors = self._floor_rays(pos, c, si)
-        obs = np.concatenate([rot(vel) / 400.0, ground[:, None], np.concatenate(wps, 1), np.stack(kinds, 1) / 2.0,
-                              goal, (self.phi / 10.0)[:, None], walls, floors], 1)
+        parts = [rot(vel) / 400.0, ground[:, None], *wps, np.stack(kinds, 1) / 2.0,
+                 goal, (self.phi / 10.0)[:, None], walls, floors]
         if getattr(self, "jump_obs", False):                   # v15: the jump ahead on his way (sim/jump_links.py)
             if getattr(f, "ji", None) is not None:
                 jo = JL.inputs(f.jumps, f.jd[self.goal, idx], f.ji[self.goal, idx], np.linalg.norm(f.nodes[idx] - pos, axis=1))
             else:
                 jo = np.zeros((len(pos), JL.N_JUMP), np.float32)
-            obs = np.concatenate([obs, jo], 1)
+            parts.append(jo)
         if getattr(self, "hand", False):                       # v15: what his hand holds and can do
             ho = np.concatenate([(self.key_last[:, :2] - 1).astype(np.float32), self.key_last[:, 2:3].astype(np.float32),
                                  (self.key_tok / KEY_BURST)[:, None],
                                  (self.key_wait / KEY_EVERY)[:, None].astype(np.float32)], 1)
-            obs = np.concatenate([obs, ho], 1)
+            parts.append(ho)
         if getattr(self, "mouse", False):                      # v15: what his mouse is doing
             mo = np.stack([self.mv / TURN_CAP, self.turn_dir, self.rev_wait / getattr(self, "mouse_rev", MOUSE_REV)], 1).astype(np.float32)
-            obs = np.concatenate([obs, mo], 1)
+            parts.append(mo)
         if getattr(self, "c2", 0):                             # stage C part 2: where to look, and that he is to stand at the goal
             co = np.zeros((len(pos), N_C2), np.float32)        # (zeros where nothing is given, or nobody has set it: a teacher's asker)
             lk = getattr(self, "look_on", None)
@@ -490,18 +490,36 @@ class MoveEnv:
             st_ = getattr(self, "stand", None)
             if st_ is not None and len(st_) == len(pos):
                 co[:, 2] = st_
-            obs = np.concatenate([obs, co], 1)
+            parts.append(co)
+        if os.environ.get("FAST_LEGS_OBS") == "1":
+            tot = sum(p.shape[1] for p in parts)
+            buf = getattr(self, "_obs_buf", None)
+            if buf is None or buf.shape != (len(pos), tot):
+                buf = self._obs_buf = np.empty((len(pos), tot), np.float32)
+            o_ = 0
+            for p in parts:
+                w_ = p.shape[1]
+                buf[:, o_:o_ + w_] = p
+                o_ += w_
+            obs = buf
+        else:
+            obs = np.concatenate(parts, 1)
         if self.obs_noise:
             obs = obs + self.rng.normal(0, self.obs_noise, obs.shape)
-        return obs.astype(np.float32)
+        return obs if obs.dtype == np.float32 else obs.astype(np.float32)
 
-    def _floor_rays(self, pos, c, si, fr=None):
+    def _floor_rays(self, pos, c, si, fr=None, st_pre=None):
         """fr: the rays' fractions [players, N_FLOOR] when the caller traced these very rays already"""
-        off = np.stack([c[:, None] * self.floor_off[None, :, 0] - si[:, None] * self.floor_off[None, :, 1],
-                        si[:, None] * self.floor_off[None, :, 0] + c[:, None] * self.floor_off[None, :, 1]], 2)
-        starts = np.concatenate([pos[:, None, :2] + off, np.repeat(pos[:, None, 2:3], N_FLOOR, 1)], 2)
+        if fr is not None and getattr(self.w, "has_hazard", None) is False:
+            return np.asarray(fr, np.float32).reshape(self.n, N_FLOOR)
+        if st_pre is not None:
+            st = np.asarray(st_pre, np.float32).reshape(-1, 3)
+        else:
+            off = np.stack([c[:, None] * self.floor_off[None, :, 0] - si[:, None] * self.floor_off[None, :, 1],
+                            si[:, None] * self.floor_off[None, :, 0] + c[:, None] * self.floor_off[None, :, 1]], 2)
+            starts = np.concatenate([pos[:, None, :2] + off, np.repeat(pos[:, None, 2:3], N_FLOOR, 1)], 2)
+            st = starts.reshape(-1, 3).astype(np.float32)
         down = np.array([[0, 0, -1.0]], np.float32)
-        st = starts.reshape(-1, 3).astype(np.float32)
         fr = self.w.rays(st, down, 256.0).reshape(-1) if fr is None else np.asarray(fr, np.float32).reshape(-1)
         if getattr(self, "v14", False):                        # lava or slime where the ray ends: no floor there
             end = st + np.array([0, 0, -1.0], np.float32)[None, :] * (fr * 256.0 - 4.0)[:, None]

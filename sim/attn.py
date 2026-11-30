@@ -213,6 +213,25 @@ def make_module(lay, out_dim=256, seed=0):
                 self.register_buffer("idx_" + k_["name"], torch.tensor(k_["idx"], dtype=torch.long) % (lay["obs_dim"] + 1), persistent=False)   # -1 -> a column of zeros
                 with torch.no_grad():
                     e.weight.copy_(torch.randn(e.weight.shape, generator=g) / max(1.0, e.weight.shape[1]) ** 0.5)
+            self.fast_emb = False
+            by_w, orig_off, cur_off = {}, [], 0
+            for i_, k_ in enumerate(lay["kinds"]):
+                m_i, w_i = len(k_["idx"]), len(k_["idx"][0])
+                by_w.setdefault(w_i, []).append((i_, m_i, cur_off))
+                cur_off += m_i
+            self._fgrp = []
+            inv_perm = [0] * cur_off
+            g_pos = 0
+            for w_i, items_w in by_w.items():
+                bname = "_fidx_{}".format(w_i)
+                fidx = torch.cat([getattr(self, "idx_" + lay["kinds"][i_]["name"]) for i_, _, _ in items_w], 0)
+                self.register_buffer(bname, fidx, persistent=False)
+                self._fgrp.append((w_i, [(i_, m_i) for i_, m_i, _ in items_w], bname))
+                for _, m_i, o0 in items_w:
+                    for q_ in range(m_i):
+                        inv_perm[o0 + q_] = g_pos
+                        g_pos += 1
+            self.register_buffer("_fperm", torch.tensor(inv_perm, dtype=torch.long), persistent=False)
             self.mark = nn.Parameter(torch.randn(lay["tokens"], D, generator=g) * 0.1)
             self.b1, self.b2 = Block(), Block()
             for b in (self.b1, self.b2):
@@ -261,8 +280,17 @@ def make_module(lay, out_dim=256, seed=0):
             use_b = bt is not None and g_b > 0.0 and getattr(self, "btok_emb", None) is not None
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=AMP and x.is_cuda):
                 xp = torch.cat([x, x.new_zeros(x.shape[0], 1)], 1)
-                toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
-                t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                if self.fast_emb:
+                    grp_outs = []
+                    for _, spec, bname in self._fgrp:
+                        Xg = xp[:, getattr(self, bname)].transpose(0, 1)
+                        Wg = torch.stack([self.emb[i_].weight.t() for i_, m_i in spec for _ in range(m_i)], 0)
+                        grp_outs.append(torch.bmm(Xg, Wg).transpose(0, 1))
+                    t = torch.cat(grp_outs, 1).index_select(1, self._fperm)
+                    t = torch.cat([t, x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                else:
+                    toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
+                    t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
                 gate = self.gate
                 keep, read = self.kept()
                 if keep is not None:                             # (1.7, DROP_SHUT) a shut order token: not there at all
