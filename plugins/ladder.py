@@ -409,7 +409,7 @@ class ladder(minqlx.Plugin):
                 pass
         if time.time() > self.next_save:
             self.next_save = time.time() + 20
-            self.table.save()
+            self.save_async("ratings")
 
     def tell_listeners(self, killer, victim):
         for fn in self.listeners:
@@ -650,8 +650,54 @@ class ladder(minqlx.Plugin):
         except OSError:
             pass
 
+    def save_async(self, kind, obj=None):
+        """offload periodic ratings.json / qlstats.json atomic writes to one SCHED_IDLE thread (sync when LADDER_SYNC=1)"""
+        if os.environ.get("LADDER_SYNC") == "1" or not hasattr(minqlx, "console_print"):
+            if kind == "ratings":
+                self.table.save()
+            elif kind == "qlstats":
+                self.ql_write("qlstats.json", obj)
+            return
+        q = self.__dict__.get("_save_q")
+        if q is None:
+            import queue
+            import threading
+            q = queue.Queue(maxsize=16)
+            self._save_q = q
+
+            def _run():
+                try:
+                    os.sched_setscheduler(0, os.SCHED_IDLE, os.sched_param(0))
+                except (AttributeError, OSError):
+                    pass
+                while True:
+                    item = q.get()
+                    if item is None:
+                        return
+                    k_, path_, payload_ = item
+                    try:
+                        with open(path_ + ".tmp", "w", encoding="utf-8") as f:
+                            f.write(payload_)
+                        os.replace(path_ + ".tmp", path_)
+                    except OSError:
+                        pass
+
+            threading.Thread(target=_run, name="ladder-save", daemon=True).start()
+        try:
+            if kind == "ratings":
+                if not getattr(self.table, "dirty", True):
+                    return
+                payload = json.dumps(dict(schema=1, saved=round(time.time(), 1), players=self.table.players), indent=1)
+                self.table.dirty = False
+                q.put_nowait(("ratings", self.table.path, payload))
+            elif kind == "qlstats":
+                payload = json.dumps(obj, indent=1)
+                q.put_nowait(("qlstats", os.path.join(D, "qlstats.json"), payload))
+        except Exception:                                    # noqa: BLE001
+            pass
+
     def ql_save(self):
-        self.ql_write("qlstats.json", dict(schema=1, saved=round(time.time(), 1), players=self.ql))
+        self.save_async("qlstats", dict(schema=1, saved=round(time.time(), 1), players=dict(self.ql)))
 
     def ql_fresh(self, key, now):
         """is there an answer for this key that is not to be asked for again yet (a day; an hour after a failure; thirty

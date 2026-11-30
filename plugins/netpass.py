@@ -51,8 +51,8 @@ def sig(x):
 def load(path):
     """policy.npz -> (its arrays as a dict, the attention part or None). The attention part is (the token layout, its
     weights by the names sim/attn.py gives them); None for a network without one or with its door still shut."""
-    z = np.load(path)
-    P = {k: z[k] for k in z.files}
+    with np.load(path) as z:
+        P = {k: z[k] for k in z.files}
     A = None
     if "attn" in P:
         if "/sim" not in sys.path and os.path.isdir("/sim"):

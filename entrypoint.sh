@@ -1,5 +1,5 @@
 #!/bin/bash
-redis-server --daemonize yes >/dev/null
+[ "${QLX_REDIS:-0}" = "1" ] && redis-server --daemonize yes >/dev/null
 cp -n /ql/baseq3-extra/* /ql/baseq3/ 2>/dev/null
 cp -f /ql/baseq3-extra/workshop.txt /ql/baseq3/workshop.txt 2>/dev/null   # ours replaces the game's empty one
 /tools/watchdog.sh >/dev/null 2>&1 &
@@ -19,6 +19,7 @@ cd /ql
     +set fs_homepath /ql/home \
     +set qlx_plugins "${QLX_PLUGINS:-botctl, duelbot}" \
     +set qlx_pluginsPath /ql/minqlx-plugins \
+    +set qlx_database "${QLX_DATABASE:-none}" \
     +set qlx_owner "${QLX_OWNER:-}" \
     +set zmq_stats_enable 1 \
     +set zmq_stats_password "lab" \

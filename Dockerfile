@@ -27,7 +27,7 @@ COPY maps /ql/maps-data
 COPY docs/MAPS.md /ql/maps-data/MAPS.md
 COPY entrypoint.sh /entrypoint.sh
 COPY tools /tools
-RUN sed -i 's/\r$//' /entrypoint.sh /ql/baseq3-extra/* && chmod +x /entrypoint.sh /ql/run_server_x64_minqlx.sh
+RUN sed -i 's/\r$//' /entrypoint.sh /tools/*.sh /ql/baseq3-extra/* && chmod +x /entrypoint.sh /tools/watchdog.sh /ql/run_server_x64_minqlx.sh
 
 # One thread for the numeric library: its helper threads spin between the network's matrix products, one per core
 # (2026-10-08: an idle local server held 7 to 8 of 20 threads for a day). tools/duel_server.sh sets the same at start.

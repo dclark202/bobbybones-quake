@@ -313,3 +313,38 @@ class Redis(AbstractDatabase):
             if Redis._pool:
                 Redis._pool.disconnect()
                 Redis._pool = None
+
+
+class NullDatabase(AbstractDatabase):
+    """In-memory database stub so servers that do not use Redis can run without redis-server."""
+    _flags = {}
+
+    def connect(self):
+        return None
+
+    def close(self):
+        pass
+
+    def _sid(self, player):
+        if isinstance(player, minqlx.Player):
+            return player.steam_id
+        if isinstance(player, int):
+            return player
+        if isinstance(player, str):
+            return int(player)
+        raise ValueError("Invalid player. Use either a minqlx.Player instance or a SteamID64.")
+
+    def get_permission(self, player):
+        return 5 if self._sid(player) == minqlx.owner() else 0
+
+    def has_permission(self, player, level=5):
+        return self.get_permission(player) >= level
+
+    def set_flag(self, player, flag, value=True):
+        self._flags[(self._sid(player), flag)] = bool(value)
+
+    def clear_flag(self, player, flag):
+        self._flags.pop((self._sid(player), flag), None)
+
+    def get_flag(self, player, flag, default=False):
+        return self._flags.get((self._sid(player), flag), default)

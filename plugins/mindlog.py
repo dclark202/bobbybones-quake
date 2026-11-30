@@ -361,9 +361,11 @@ class Writer:
             if self.fh is None:
                 self.fh = open(self.path, "a", encoding="utf-8")
             self.fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
-            self.fh.flush()
             self.n += 1
+            if rec.get("k") == "meta" or self.n % 5 == 0:
+                self.fh.flush()
             if self.fh.tell() > self.rotate:
+                self.fh.flush()
                 self.fh.close()
                 self.fh = None
                 base, ext = os.path.splitext(self.path)
