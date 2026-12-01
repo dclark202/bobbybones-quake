@@ -33,8 +33,34 @@ import os
 import sys
 
 import numpy as np
+try:                                                         # (the frame budget, 2026-10-29) see _clip
+    from numpy._core.umath import clip as _UCLIP
+except ImportError:                                          # (numpy 1.x: np.clip itself)
+    _UCLIP = None
+
+
+def _clip(a, lo, hi):
+    """_clip(a, lo, hi): a float array with both bounds straight to the ufunc that np.clip ends in (np.clip ->
+    ndarray.clip -> numpy's _methods._clip -> umath.clip), without the three Python layers on the way"""
+    if _UCLIP is not None and type(a) is np.ndarray and a.dtype.kind == "f" and lo is not None and hi is not None:
+        return _UCLIP(a, lo, hi)
+    return np.clip(a, lo, hi)
+
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fastnp import norm as _norm, stack as _stack  # noqa: E402  (the frame budget, 2026-10-30)
+
+
+def _hist_pick(hist, j, pick, rows=None):
+    """_stack([h[j] for h in hist])[pick, rows] (rows: 0 .. n-1 when None) without stacking the whole history: each
+    player's one entry read where it is, in the dtype the stack would have had (the frame budget, 2026-10-30). j None:
+    the history's entries themselves"""
+    col = hist if j is None else [h_[j] for h_ in hist]
+    dt_ = np.result_type(*col)
+    pk_ = np.asarray(pick).tolist()
+    rw_ = range(len(pk_)) if rows is None else np.asarray(rows).tolist()
+    return np.array([col[p_][r_] for p_, r_ in zip(pk_, rw_)], dt_)
+import qsim  # noqa: E402
 from qsim import World  # noqa: E402
 import jump_links as JL  # noqa: E402
 import rocket_jumps as RJM  # noqa: E402
@@ -314,7 +340,7 @@ SURPRISE_MS = _aim("SURPRISE_MS", "surprise_ms")
 def surprise_frames(ecc, seen_t, ms=None):
     """frames more before an enemy who comes into view is noticed: by how far off the crosshair he is (degrees) and by
     whether he was seen or heard in the last two seconds (see the aim ability above)"""
-    return np.rint((SURPRISE_MS if ms is None else ms) * np.clip((ecc - 10.0) / 30.0, 0.0, 1.0) * np.where(seen_t < 2.0, 0.5, 1.0) / 25.0).astype(np.int64)
+    return np.rint((SURPRISE_MS if ms is None else ms) * _clip((ecc - 10.0) / 30.0, 0.0, 1.0) * np.where(seen_t < 2.0, 0.5, 1.0) / 25.0).astype(np.int64)
 # (2026-10-05, B-93) The tracking delay is an average, not a floor: with an enemy in view he is sharper for a short
 # spell (FOCUS_GAIN frames quicker) while his focus lasts, then slower than the average (FOCUS_LOSS frames) until
 # it has come back. Focus runs down at one second a second with an enemy in view and comes back at FOCUS_REFILL.
@@ -1104,7 +1130,7 @@ def turn_sum(turn, add):
     a command can ask for; where the correction is 0 the turn is left exactly as it was"""
     t_ = np.asarray(turn, np.float32)
     a_ = np.asarray(add, np.float32)
-    return np.where(a_ != 0.0, np.clip(t_ + a_, -float(TURN[-1]), float(TURN[-1])), t_).astype(np.float32)
+    return np.where(a_ != 0.0, _clip(t_ + a_, -float(TURN[-1]), float(TURN[-1])), t_).astype(np.float32)
 
 
 N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_LEGS + N_EN
@@ -1693,7 +1719,7 @@ def rc_steer(vel, tgt, side, ground, extra):
     v = np.hypot(vel[:, 0], vel[:, 1])
     h = np.where(v > 30, np.degrees(np.arctan2(vel[:, 1], vel[:, 0])), tgt)
     acc = np.where(ground, 10.0, 1.0) * RC_WISH * RC_DTS
-    th = np.where(v > RC_WISH - acc, np.degrees(np.arccos(np.clip((RC_WISH - acc) / np.maximum(v, 1e-3), -1.0, 1.0))), 0.0)
+    th = np.where(v > RC_WISH - acc, np.degrees(np.arccos(_clip((RC_WISH - acc) / np.maximum(v, 1e-3), -1.0, 1.0))), 0.0)
     th = np.minimum(88.0, th + extra)
     return h - side * th + side * 45.0
 RJ_ONLY_MAP = {}
@@ -2963,6 +2989,15 @@ KA_HEAD = len(ACTION_DIMS)                             # (LEGS_KEYS_ADD) the fir
 if LEGS_KEYS_ADD:
     ACTION_DIMS = ACTION_DIMS + (2,) * len(KA_COLS)
 N_WALL, N_FLOOR, N_PROJ = 16, 8, 2
+# (the frame budget, 2026-10-29) tables observe() used to build every frame: the same numbers, made once (read only)
+_EYE4, _EYE_NW, _EYE_INT = np.eye(4, dtype=np.float32), np.eye(NW, dtype=np.float32), np.eye(len(INTENTS), dtype=np.float32)
+_PROJ_RAD = None                                             # (made below P_RADIUS: the splash radius by weapon, 1 for the others)
+_WALL_A = (np.linspace(0, 2 * np.pi, N_WALL, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
+_FLOOR_A = (np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
+_HAZ_A = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+_HAZ_COS, _HAZ_SIN, _HAZ_SEE = np.cos(_HAZ_A), np.sin(_HAZ_A), np.abs((_HAZ_A + np.pi) % (2 * np.pi) - np.pi)
+for _t in (_EYE4, _EYE_NW, _EYE_INT, _WALL_A, _FLOOR_A, _HAZ_A, _HAZ_COS, _HAZ_SIN, _HAZ_SEE):
+    _t.flags.writeable = False
 SLOTS = ("MH", "RA", "RL", "RG", "LG", "SG", "GL", "PG", "HMG")   # nearest item of each kind is an input
 MEM_COLS = np.array([0, 1] + [2 + int(w) for w in OBS_W])  # the columns of e_got that are inputs (see N_MEM)
 OBS_BASE = 3 + 1 + 5 + 2 + N_WALL + N_FLOOR + 18 + 9 * N_PROJ + 3 * len(OBS_W) + 6 * len(SLOTS) + N_GOAL
@@ -3983,6 +4018,22 @@ def _phi(x):
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
 
+_NAV_JSON_CACHE = [None, None, None]
+
+
+def _load_nav_json(nav_path):
+    """1-entry cache for nav_<map>_sim.json so DuelEnv + RouteField parse it once per map load instead of 4-5x."""
+    try:
+        mt = os.stat(nav_path).st_mtime_ns
+    except OSError:
+        mt = None
+    if _NAV_JSON_CACHE[0] != nav_path or _NAV_JSON_CACHE[1] != mt:
+        with open(nav_path, encoding="utf-8") as f:
+            _NAV_JSON_CACHE[:] = [nav_path, mt, json.load(f)]
+    g = _NAV_JSON_CACHE[2]
+    return dict(g, edges=list(g["edges"])) if "edges" in g else dict(g)
+
+
 class RouteField:
     """a map's walking graph (sim/build_nav.py) -> seconds to each goal and the next step of the way, from anywhere.
     Plain numpy (the Anaconda Python's scipy is broken): the nearest graph point comes from a table over a grid."""
@@ -3995,7 +4046,7 @@ class RouteField:
         further than this from the entrance is left out (WALK_FIX: the walking map has such links from 360 to 410
         units away at 0.1 s; the way then "teleported" out of Cure's pool and the walker swam at its wall)."""
         import heapq
-        g = json.load(open(nav_path))
+        g = _load_nav_json(nav_path)
         self.nav_path = nav_path
         self.nodes = np.array(g["nodes"], np.float32)
         n = len(self.nodes)
@@ -4009,9 +4060,9 @@ class RouteField:
             keep = []
             for e in g["edges"]:
                 if e[3] == "tele":
-                    j = int(np.linalg.norm(tout0 - self.nodes[e[1]], axis=1).argmin())
-                    if np.linalg.norm(tout0[j] - self.nodes[e[1]]) < 150.0:
-                        d_in = float(np.linalg.norm(tin0[j] - self.nodes[e[0]]))
+                    j = int(_norm(tout0 - self.nodes[e[1]], axis=1).argmin())
+                    if _norm(tout0[j] - self.nodes[e[1]]) < 150.0:
+                        d_in = float(_norm(tin0[j] - self.nodes[e[0]]))
                         if d_in > tele_far:
                             continue
                         tele_walk[(e[0], e[1])] = d_in / 320.0
@@ -4026,12 +4077,12 @@ class RouteField:
                     fwd[b].append(a)
             for c_, d_ in pads:                               # (the pads' links, as they are added below)
                 dx = np.hypot(self.nodes[:, 0] - c_[0], self.nodes[:, 1] - c_[1])
-                land = int(np.linalg.norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
+                land = int(_norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
                 for a_ in np.nonzero((dx < 130) & (np.abs(self.nodes[:, 2] - c_[2]) < 48))[0]:
                     fwd[int(a_)].append(land)
             seen = np.zeros(n, bool)
             far_ = np.where(self.dead[:, None], 1e9, self.nodes)
-            stack = [int(np.linalg.norm(far_ - np.asarray(p_, np.float32), axis=1).argmin()) for p_ in starts]
+            stack = [int(_norm(far_ - np.asarray(p_, np.float32), axis=1).argmin()) for p_ in starts]
             for s0 in stack:
                 seen[s0] = True
             while stack:
@@ -4050,22 +4101,22 @@ class RouteField:
         if avoid is not None and np.any(avoid):
             g["edges"] = [e for e in g["edges"] if not (avoid[e[0]] or avoid[e[1]])]
         for a, b, t, kind in g["edges"]:
-            d = float(np.linalg.norm(self.nodes[a] - self.nodes[b]))
+            d = float(_norm(self.nodes[a] - self.nodes[b]))
             radj[b].append((a, 0.1 + tele_walk.get((a, b), 0.0) if kind == "tele" else (d / 320.0 if kind == "walk" else max(t, d / 900.0))))
             have.add((a, b))
             if kind != "walk":
                 special.add((a, b))
             if kind == "tele" and len(tin):                   # a teleporter: the entrance of the one that comes out at the link's end
-                j = int(np.linalg.norm(tout - self.nodes[b], axis=1).argmin())
-                if np.linalg.norm(tout[j] - self.nodes[b]) < 150.0:
+                j = int(_norm(tout - self.nodes[b], axis=1).argmin())
+                if _norm(tout[j] - self.nodes[b]) < 150.0:
                     enter[(a, b)] = tin[j]
         for a, b, t, kind in g["edges"]:                      # flat walking works both ways
             if kind == "walk" and (b, a) not in have and abs(self.nodes[a][2] - self.nodes[b][2]) < 18:
-                radj[a].append((b, float(np.linalg.norm(self.nodes[a] - self.nodes[b])) / 320.0))
+                radj[a].append((b, float(_norm(self.nodes[a] - self.nodes[b])) / 320.0))
         for c_, d_ in pads:                                   # jump pads: from the plate to where it throws him
             dx = np.hypot(self.nodes[:, 0] - c_[0], self.nodes[:, 1] - c_[1])      # (the builder's walkers get thrown off
             on = np.nonzero((dx < 130) & (np.abs(self.nodes[:, 2] - c_[2]) < 48))[0]  # the plate: link from the floor round it)
-            land = int(np.linalg.norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
+            land = int(_norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
             for a_ in on:
                 radj[land].append((int(a_), 1.2 + float(dx[a_]) / 320.0))
                 enter.setdefault((int(a_), land), np.asarray(c_, np.float32))      # a jump pad: its plate
@@ -4076,6 +4127,11 @@ class RouteField:
         dims = np.ceil((self.nodes.max(0) + 64.0 - self.lo) / self.CELL).astype(int)
         self.dims = dims
         self.table = self._grid(nav_path, dims, w)
+        self._lo32 = np.ascontiguousarray(self.lo, np.float32)
+        self._dims32 = np.ascontiguousarray(self.dims, np.int32)
+        self._dims_m1 = (self.dims - 1).astype(np.int64)
+        self._table_c = np.ascontiguousarray(self.table, np.int32)
+        self._table_flat = self._table_c.ravel()
         self.goals = np.array(goals, np.float32).reshape(-1, 3)
         G = len(self.goals)
         self.T = np.full((G, n), 1e9, np.float32)
@@ -4206,7 +4262,7 @@ class RouteField:
                     X.via[gi, a_] = e_
                 X.move[gi, a_] = k_ in self._special
         la = [JL.look_ahead(X.next[gi], X.jlink[gi], self.nodes) for gi in range(G)]
-        X.jd, X.ji = np.stack([x[0] for x in la]), np.stack([x[1] for x in la])
+        X.jd, X.ji = _stack([x[0] for x in la]), _stack([x[1] for x in la])
         X.pro_step = np.zeros((G, n), bool)
         return X
 
@@ -4259,18 +4315,26 @@ class RouteField:
         n = len(nodes)
         key = "{}x{}x{}_{}_{}".format(dims[0], dims[1], dims[2], n, int(self.CELL))
         ext = ".grid.npz"
+        legacy_ext = None
         if self.dead.any():                                  # its own file: the plain table is another run's
             import zlib
-            key += "_live{}".format(zlib.crc32(self.dead.tobytes()) & 0xffffffff)
-            ext = ".grid_live.npz"
+            crc = zlib.crc32(self.dead.tobytes()) & 0xffffffff
+            key += "_live{}".format(crc)
+            ext = ".grid_{:08x}.npz".format(crc)
+            legacy_ext = ".grid_live.npz"
         paths = [nav_path + ext]
         if os.environ.get("ROUTE_CACHE"):
             paths.insert(0, os.path.join(os.environ["ROUTE_CACHE"], os.path.basename(nav_path) + ext))
-        for p in paths:
+        read_paths = list(paths)
+        if legacy_ext is not None:
+            if os.environ.get("ROUTE_CACHE"):
+                read_paths.append(os.path.join(os.environ["ROUTE_CACHE"], os.path.basename(nav_path) + legacy_ext))
+            read_paths.append(nav_path + legacy_ext)
+        for p in read_paths:
             try:
-                z = np.load(p)
-                if str(z["key"]) == key:
-                    return z["table"]
+                with np.load(p) as z:
+                    if str(z["key"]) == key:
+                        return z["table"]
             except (OSError, KeyError, ValueError):
                 pass
         dims = np.asarray(dims, np.int64)
@@ -4278,14 +4342,14 @@ class RouteField:
         tf = np.full(int(np.prod(dims)), -1, np.int64)
         bf = np.full(int(np.prod(dims)), np.inf, np.float32)
         R = int(256 // self.CELL)
-        off = np.stack(np.meshgrid(*[np.arange(-R, R + 1)] * 3, indexing="ij"), -1).reshape(-1, 3)
+        off = _stack(np.meshgrid(*[np.arange(-R, R + 1)] * 3, indexing="ij"), -1).reshape(-1, 3)
         base = ((nodes - self.lo) / self.CELL).astype(np.int64)
         for s0 in range(0, n, 1024):
             nd = np.arange(s0, min(n, s0 + 1024))
             cells = base[nd][:, None, :] + off[None, :, :]
             ok = ((cells >= 0) & (cells < dims)).all(2)
-            ci = np.clip(cells, 0, dims - 1)
-            centers = np.stack([cx[0][ci[..., 0]], cx[1][ci[..., 1]], cx[2][ci[..., 2]]], -1)
+            ci = _clip(cells, 0, dims - 1)
+            centers = _stack([cx[0][ci[..., 0]], cx[1][ci[..., 1]], cx[2][ci[..., 2]]], -1)
             d2 = np.where(ok, (((centers - nodes[nd][:, None, :]) * w) ** 2).sum(2), np.inf).astype(np.float32).ravel()
             flat = ((ci[..., 0] * dims[1] + ci[..., 1]) * dims[2] + ci[..., 2]).ravel()
             np.minimum.at(bf, flat, d2)
@@ -4293,8 +4357,8 @@ class RouteField:
             tf[flat[hit]] = np.repeat(nd, off.shape[0])[hit]
         rest = np.nonzero(tf < 0)[0]
         if len(rest):
-            pts = np.stack(np.unravel_index(rest, tuple(dims)), 1)
-            P = np.stack([cx[0][pts[:, 0]], cx[1][pts[:, 1]], cx[2][pts[:, 2]]], 1) * w
+            pts = _stack(np.unravel_index(rest, tuple(dims)), 1)
+            P = _stack([cx[0][pts[:, 0]], cx[1][pts[:, 1]], cx[2][pts[:, 2]]], 1) * w
             nw = nodes * w
             for c0 in range(0, len(rest), 512):
                 d2 = ((P[c0:c0 + 512, None, :] - nw[None, :, :]) ** 2).sum(2)
@@ -4309,8 +4373,11 @@ class RouteField:
         return table
 
     def locate(self, pos):
-        c = np.clip(((pos - self.lo) / self.CELL).astype(np.int64), 0, self.dims - 1)
-        return self.table[c[:, 0], c[:, 1], c[:, 2]]
+        out = qsim.locate_grid(pos, self._lo32, self._dims32, self._table_c)
+        if out is not None:
+            return out
+        c = _clip(((pos - self.lo) * 0.03125).astype(np.int64), 0, self._dims_m1)
+        return self._table_flat[(c[:, 0] * int(self._dims32[1]) + c[:, 1]) * int(self._dims32[2]) + c[:, 2]]
 
     def from_node(self, a):
         """seconds from point a to every point of the walking map (worked out once per point and kept)"""
@@ -4565,11 +4632,11 @@ class DuelEnv:
         self.clock_t = self.clock_game = self.clock_score = self.clock_len = None
         self.spots = None
         if nav and os.path.exists(nav):
-            self.spots = np.array(json.load(open(nav))["nodes"], np.float32)
+            self.spots = np.array(_load_nav_json(nav)["nodes"], np.float32)
         ang = np.linspace(0, 2 * np.pi, N_WALL, endpoint=False)
-        self.wall_dirs = np.stack([np.cos(ang), np.sin(ang)], 1).astype(np.float32)
+        self.wall_dirs = _stack([np.cos(ang), np.sin(ang)], 1).astype(np.float32)
         fang = np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False)
-        self.floor_off = np.stack([np.cos(fang), np.sin(fang)], 1).astype(np.float32) * 96.0
+        self.floor_off = _stack([np.cos(fang), np.sin(fang)], 1).astype(np.float32) * 96.0
         # items
         ents = [e for e in self.w.entities if e.get("classname") in ITEM_DEFS and "origin" in e]
         self.item_pos = np.array([e["origin"] for e in ents], np.float32).reshape(-1, 3)
@@ -4631,7 +4698,7 @@ class DuelEnv:
         self.up_dirs = np.array([[0, 0, 1.0]] + [[math.cos(t) * 0.7071, math.sin(t) * 0.7071, 0.7071]
                                                  for t in np.radians([0, 90, 180, 270])], np.float32)
         la = np.linspace(0, 2 * np.pi, N_LONG, endpoint=False)
-        self.long_dirs = np.stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
+        self.long_dirs = _stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
         self.lo, self.hi = [np.asarray(v, np.float32) for v in self.w.bounds()]
         self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (N_INTENT)
         self.cell_zmid = float(self.lo[2] + self.hi[2]) / 2.0
@@ -4853,26 +4920,26 @@ class DuelEnv:
             if self.route_goal:
                 avoid_ = None
                 if LAVA:                                     # the points of the walking map that stand in lava or slime
-                    nodes_ = np.array(json.load(open(nav))["nodes"], np.float32)
+                    nodes_ = np.array(_load_nav_json(nav)["nodes"], np.float32)
                     avoid_ = (self.w.contents_n(nodes_ + np.array([0, 0, MINS[2] + 1.0], np.float32)) & (C_LAVA | C_SLIME)) != 0
                 more_ = dict(avoid=avoid_) if avoid_ is not None else {}
                 if WALK_FIX:
                     more_["starts"] = self.spawns
                     more_["tele_far"] = TELE_FAR
                     if getattr(self.w, "solids", None):      # teleporter links whose straight line to the entrance is shut
-                        g_ = json.load(open(nav))
+                        g_ = _load_nav_json(nav)
                         nd_ = np.array(g_["nodes"], np.float32)
                         tin_ = np.array([c for k, c, d in spots if k == 1], np.float32).reshape(-1, 3)
                         tout_ = np.array([d for k, c, d in spots if k == 1], np.float32).reshape(-1, 3)
                         drop_ = set()
                         for a_, b_, t_, kind_ in g_["edges"]:
                             if kind_ == "tele" and len(tin_):
-                                j_ = int(np.linalg.norm(tout_ - nd_[b_], axis=1).argmin())
-                                if np.linalg.norm(tout_[j_] - nd_[b_]) < 150.0 and self.w.trace(nd_[a_], tin_[j_])["fraction"] < 0.97:
+                                j_ = int(_norm(tout_ - nd_[b_], axis=1).argmin())
+                                if _norm(tout_[j_] - nd_[b_]) < 150.0 and self.w.trace(nd_[a_], tin_[j_])["fraction"] < 0.97:
                                     drop_.add((int(a_), int(b_)))
                         more_["drop"] = drop_
                     if LAVA:                                 # jumps and drops whose line passes over lava or slime: left out. A scripted
-                        g_ = json.load(open(nav))            # walker lands in it (on Lost World the stand-in died in the lava 2.6 times a
+                        g_ = _load_nav_json(nav)            # walker lands in it (on Lost World the stand-in died in the lava 2.6 times a
                         nd_ = np.array(g_["nodes"], np.float32)       # game; at Toxicity's acid stone it stood 27% of its time)
                         air_ = [(a_, b_) for a_, b_, t_, kind_ in g_["edges"] if kind_ == "air"]
                         if air_:
@@ -5206,7 +5273,7 @@ class DuelEnv:
                 new_ = {k_: j_ for j_, k_ in enumerate(keep_)}
                 lk2_ = [(a_, b_, t_, new_[k_]) for a_, b_, t_, k_ in lk_ if k_ in new_]   # (RJ_ONLY: its links only)
                 for j_, r_ in enumerate(self.rjs):
-                    g_ = min(items_, key=lambda q_: float(np.linalg.norm(np.asarray(R_.goals[q_]) - r_["b"])))   # (the item nearest the landing: its row)
+                    g_ = min(items_, key=lambda q_: float(_norm(np.asarray(R_.goals[q_]) - r_["b"])))   # (the item nearest the landing: its row)
                     X_ = RJ_.field(R_, g_, [l_ for l_ in lk2_ if l_[3] == j_], self.rjs, goal=r_["b"])
                     d_ = np.hypot(R_.nodes[:, 0] - r_["a"][0], R_.nodes[:, 1] - r_["a"][1])
                     st_ = np.nonzero((X_.ji[g_] == j_) & (X_.jd[g_] >= RJ_BACK[0]) & (X_.jd[g_] <= RJ_BACK[1]) & ~R_.dead)[0]   # (RJ_BACK units of way before it)
@@ -5262,7 +5329,7 @@ class DuelEnv:
                                      start=np.array(R0_["start"], np.float32), syaw=float(R0_["start_yaw"])))
                 A_ = np.array(rd_["A"], np.float32)
                 B_ = np.array(rd_["B"], np.float32)
-                U_ = (B_ - A_)[:2] / np.linalg.norm((B_ - A_)[:2])
+                U_ = (B_ - A_)[:2] / _norm((B_ - A_)[:2])
                 self.rc = dict(k=int(ks_[0]), routes=rts_, A=A_, B=B_, RA=np.array(rd_["RA"], np.float32), U=U_,
                                hop_tgt=A_[:2] + U_ * ROUTE_COPY_HOPX)
         self.rc_rng = np.random.default_rng(9173)           # (ROUTE_COPY) its own stream: which route a try takes
@@ -5339,11 +5406,11 @@ class DuelEnv:
         if self.lab is not None:
             for key, c_ in self.lab.get("courses", {}).items():
                 path = np.array(c_["path"], np.float32)
-                seg_len = np.linalg.norm(path[1:] - path[:-1], axis=1)
+                seg_len = _norm(path[1:] - path[:-1], axis=1)
                 cum = np.concatenate([[0.0], np.cumsum(seg_len)]).astype(np.float32)
                 cps = np.array([q[:3] for q in c_["checkpoints"]], np.float32)
                 cyaw = np.array([q[3] if len(q) > 3 else c_["yaw"] for q in c_["checkpoints"]], np.float32)
-                d = np.linalg.norm(path[None, :, :] - cps[:, None, :2], axis=2)
+                d = _norm(path[None, :, :] - cps[:, None, :2], axis=2)
                 self.courses.append(dict(key=key, path=path, seg_len=np.maximum(seg_len, 1e-3), cum=cum, cps=cps, cyaw=cyaw,
                                          cprog=cum[d.argmin(1)], start=np.array(c_["start"], np.float32), yaw=float(c_["yaw"]),
                                          fall_z=float(c_["fall_z"]), end_r=float(c_.get("end_r", 120)),
@@ -5382,10 +5449,10 @@ class DuelEnv:
                 self.t_mid = int(np.argmin(np.abs(M.TURN_BINS)))   # its choice "no turn"
                 self.t_field, self.t_field_j, self.t_nav = T.field, None, (nav, tg)   # (its field with the pros' jumps: _move_teach)
                 ta = np.linspace(0, 2 * np.pi, M.N_WALL, endpoint=False)
-                T.wall_dirs = np.stack([np.cos(ta), np.sin(ta), np.zeros_like(ta)], 1).astype(np.float32)
+                T.wall_dirs = _stack([np.cos(ta), np.sin(ta), np.zeros_like(ta)], 1).astype(np.float32)
                 tf = np.linspace(0, 2 * np.pi, M.N_FLOOR, endpoint=False)
-                T.floor_off = np.stack([np.cos(tf), np.sin(tf)], 1).astype(np.float32) * 96.0
-                d = np.linalg.norm(self.teacher.goal_pos[None, :, :] - self.field.goals[:, None, :], axis=2)
+                T.floor_off = _stack([np.cos(tf), np.sin(tf)], 1).astype(np.float32) * 96.0
+                d = _norm(self.teacher.goal_pos[None, :, :] - self.field.goals[:, None, :], axis=2)
                 self.t_goal = d.argmin(1).astype(np.int32)        # our goal index -> the teacher's goal index
                 self.t_turn = np.abs(TURN[None, :] - M.TURN_BINS[:, None]).argmin(1)   # teacher turn bin -> ours
         n = self.n
@@ -5798,7 +5865,7 @@ class DuelEnv:
         tp = min(float(self.prog[a_]) + float(self.rng.uniform(500, 900)), C["length"] - 150.0)
         x = float(np.interp(tp, C["cum"], C["path"][:, 0]))
         y = float(np.interp(tp, C["cum"], C["path"][:, 1]))
-        k = int(np.clip(np.searchsorted(C["cum"], tp) - 1, 0, len(C["seg_len"]) - 1))
+        k = int(_clip(np.searchsorted(C["cum"], tp) - 1, 0, len(C["seg_len"]) - 1))
         d = (C["path"][k + 1] - C["path"][k]) / C["seg_len"][k]
         off = float(self.rng.uniform(-120, 120))
         x, y = x - d[1] * off, y + d[0] * off
@@ -5827,8 +5894,8 @@ class DuelEnv:
             pos = s[idx, :3]
             a_, b_ = C["path"][:-1], C["path"][1:]
             ab = b_ - a_
-            t_ = np.clip(((pos[:, None, :2] - a_[None]) * ab[None]).sum(2) / (C["seg_len"] ** 2)[None], 0, 1)
-            d = np.linalg.norm(pos[:, None, :2] - (a_[None] + ab[None] * t_[:, :, None]), axis=2)
+            t_ = _clip(((pos[:, None, :2] - a_[None]) * ab[None]).sum(2) / (C["seg_len"] ** 2)[None], 0, 1)
+            d = _norm(pos[:, None, :2] - (a_[None] + ab[None] * t_[:, :, None]), axis=2)
             ks = np.arange(len(a_))[None, :]
             d = np.where(np.abs(ks - self.seg[idx][:, None]) <= 1, d, 1e9)      # only near the current segment
             k = d.argmin(1)
@@ -5836,7 +5903,7 @@ class DuelEnv:
             prog = C["cum"][k] + t_[ar_, k] * C["seg_len"][k]
             self.seg[idx] = k
             new = np.maximum(self.prog[idx], prog)
-            reward[idx] += MOVE_SCALE * (np.clip((new - self.prog[idx]) / 320.0, -0.5, 0.5) - DT)
+            reward[idx] += MOVE_SCALE * (_clip((new - self.prog[idx]) / 320.0, -0.5, 0.5) - DT)
             self.prog[idx] = new
             sp = np.hypot(s[idx, 3], s[idx, 4])
             self.c_t[idx] += DT
@@ -5930,7 +5997,7 @@ class DuelEnv:
                 E_ = L["env"]
                 spots = [np.array([q[0], q[1], q[2] if len(q) > 2 else E_["z"]], np.float32) for q in E_["spots"]]
                 i = int(rng.integers(len(spots)))
-                d = [float(np.linalg.norm(q - spots[i])) for q in spots]
+                d = [float(_norm(q - spots[i])) for q in spots]
                 cand = [k for k, v in enumerate(d) if 400 <= v <= 1300] or [int(np.argmax(d))]
                 j = int(rng.choice(cand))
                 home, subj = spots[i], spots[j]
@@ -5985,7 +6052,7 @@ class DuelEnv:
         if first:
             p = cand[int(rng.integers(len(cand)))]
         else:
-            d = np.array([float(np.linalg.norm(q - opp)) for q in cand])
+            d = np.array([float(_norm(q - opp)) for q in cand])
             ok = np.nonzero(d > 500)[0]
             p = cand[int(rng.choice(ok))] if len(ok) else cand[int(d.argmax())]
         face = math.degrees(math.atan2(opp[1] - p[1], opp[0] - p[0])) if not first else float(rng.uniform(-180, 180))
@@ -6093,8 +6160,8 @@ class DuelEnv:
             care = R.move[g, node] | ((nx >= 0) & R.move[g, np.maximum(nx, 0)]) | ((nx2 >= 0) & R.move[g, np.maximum(nx2, 0)])
             hop = self._pro_hop(pos) & (np.hypot(s[ri, 3], s[ri, 4]) > 200.0) & (np.abs(d[:, 2]) < 40.0) & ~care & (R.T[g, node] > 1.0)
             vert = np.where(jump | hop, 1, np.where(care, 0, -1))    # before a jump, a drop, a pad or a teleporter: feet down; else his own
-        turn = np.clip(rel_deg * 0.5, -20.0, 20.0)
-        lab = np.stack([fwd + 1, side + 1, vert, np.abs(TURN[None, :] - turn[:, None]).argmin(1)], 1)
+        turn = _clip(rel_deg * 0.5, -20.0, 20.0)
+        lab = _stack([fwd + 1, side + 1, vert, np.abs(TURN[None, :] - turn[:, None]).argmin(1)], 1)
         self.teach[ri[ok | to_drop], :4] = lab[ok | to_drop]
         if STACK_TEACH:
             self.teach[ri[n_run:], 3] = -1                   # (in a game the view is his own)
@@ -6120,8 +6187,8 @@ class DuelEnv:
     def _pro_hop(self, pos):
         """is this a place where the pros are in the air for most of their moving time (see PRO_JUMP)"""
         air, lo, zmid, cell = self.pro_air
-        cx = np.clip(((pos[:, 0] - lo[0]) / cell).astype(np.int64), 0, air.shape[2] - 1)
-        cy = np.clip(((pos[:, 1] - lo[1]) / cell).astype(np.int64), 0, air.shape[1] - 1)
+        cx = _clip(((pos[:, 0] - lo[0]) / cell).astype(np.int64), 0, air.shape[2] - 1)
+        cy = _clip(((pos[:, 1] - lo[1]) / cell).astype(np.int64), 0, air.shape[1] - 1)
         return air[(pos[:, 2] > zmid).astype(np.int64), cy, cx] > PRO_JUMP_AT
 
     def _teach_update(self):
@@ -6144,7 +6211,7 @@ class DuelEnv:
         T.goal = self.t_goal[self.goal[mi]]
         T.phi = T.field.potential(T.goal, s[mi, :3])[0]
         w0, b0, w1, b1, wp, bp, mean, var = self.teacher_w
-        x = np.clip((T.observe() - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float32)
+        x = _clip((T.observe() - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float32)
         h = np.tanh(np.tanh(x @ w0.T + b0) @ w1.T + b1)
         lg = h @ wp.T + bp
         out, j = [], 0
@@ -6159,7 +6226,7 @@ class DuelEnv:
             w_ = mi
             out[3] = np.where((sg_ != 0) & (self.turn_dir[w_] != 0) & (sg_ != self.turn_dir[w_]) & (self.rev_wait[w_] > 0), self.t_mid, out[3])
         out[3] = self.t_turn[out[3]]
-        self.teach[mi, :4] = np.stack(out, 1)
+        self.teach[mi, :4] = _stack(out, 1)
 
     def _teacher_hand(self, T, ii):
         """a movement network trained under the finger limits (train_move.py --hand) is shown the hand of the players
@@ -6169,7 +6236,7 @@ class DuelEnv:
         if not getattr(T, "hand", False):
             return
         kl = self.key_last[ii]
-        T.key_last = np.stack([kl[:, 0], kl[:, 1], (kl[:, 2] == 1).astype(np.int64)], 1)
+        T.key_last = _stack([kl[:, 0], kl[:, 1], (kl[:, 2] == 1).astype(np.int64)], 1)
         T.key_tok = self.key_tok[ii]
         T.key_wait = ((-(self.key_tick + 1 + np.asarray(ii))) % KEY_EVERY).astype(np.float32)
 
@@ -6268,7 +6335,7 @@ class DuelEnv:
     def set_brain_g(self, g):
         """(BRAIN_READ) each seat's chance that a life begun from now on reads the brain's answer: a number or [n]"""
         self._brain_init()
-        self.brain_g[:] = np.clip(np.broadcast_to(np.asarray(g, np.float32), (self.n,)), 0.0, 1.0)
+        self.brain_g[:] = _clip(np.broadcast_to(np.asarray(g, np.float32), (self.n,)), 0.0, 1.0)
 
     def brain_draw(self, i, on=None):
         """(BRAIN_READ) a life of seat(s) i begins: drawn on the brain with chance brain_g (on: given, a plugin's own draw).
@@ -6407,8 +6474,8 @@ class DuelEnv:
         if not m.any():
             return
         tr = self.state[en, :3]
-        er = np.linalg.norm(np.asarray(bel, np.float64) - tr, axis=1)
-        eb = np.linalg.norm(self.brain_bel.astype(np.float64) - tr, axis=1)
+        er = _norm(np.asarray(bel, np.float64) - tr, axis=1)
+        eb = _norm(self.brain_bel.astype(np.float64) - tr, axis=1)
         b = np.digitize(np.asarray(self.seen_t, np.float64), (2.0, 5.0, 10.0))
         st = self.stats.setdefault("brain_err", np.zeros(3 * len(BRAIN_ERR_BINS)))
         for k in range(len(BRAIN_ERR_BINS)):
@@ -6481,7 +6548,7 @@ class DuelEnv:
             lg = np.asarray(lg_in, np.float32)[ri]
         else:
             T.pre = self._legs_pre(ri, T, idx_)
-            x = np.clip((T.observe() - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float32)
+            x = _clip((T.observe() - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float32)
             if md_ == "collect":                             # (LEGS_IN) legs_prep(): the inputs, no sums, no draws
                 if c2_:
                     T.look_on = T.stand = None
@@ -6513,16 +6580,16 @@ class DuelEnv:
         if md_ == "use":                                     # (LEGS_IN) the branch's own draw, before the hand rule and the turn bins
             if getattr(self, "legs_raw", None) is None or len(self.legs_raw) != self.n:
                 self.legs_raw = np.full((self.n, 4), -1, np.int64)
-            self.legs_raw[ri[ok]] = np.stack(out, 1)[ok]
+            self.legs_raw[ri[ok]] = _stack(out, 1)[ok]
         if getattr(T, "mouse", False):                       # (a change of direction his hand cannot make yet: the view rests)
             sg_ = np.sign(self.t_bins[out[3]])
             w_ = ri
             out[3] = np.where((sg_ != 0) & (self.turn_dir[w_] != 0) & (sg_ != self.turn_dir[w_]) & (self.rev_wait[w_] > 0), self.t_mid, out[3])
         out[3] = self.t_turn[out[3]]
         if into is not None:                                 # (LEGS: its choices move him)
-            into[ri[ok]] = np.stack(out, 1)[ok]
+            into[ri[ok]] = _stack(out, 1)[ok]
             return
-        self.teach[ri[ok], :4] = np.stack(out, 1)[ok]
+        self.teach[ri[ok], :4] = _stack(out, 1)[ok]
         self.stats["move_teach_frames"] += int(ok.sum())
 
     def _legs_pre(self, ri, T, idx):
@@ -6625,7 +6692,7 @@ class DuelEnv:
             k_ = ok & self._counted(np.arange(n))
             self.stats["keys_add"] += np.concatenate([[k_.sum()], (mine_ & k_[:, None]).sum(0)]).astype(np.float64)
         if LEGS_TURN_ADD and a.shape[1] > TA_HEAD:           # his correction on top of the legs' turn (step() adds it to the command)
-            self.ta_add = np.where(ok, TA_BINS[np.clip(a[:, TA_HEAD], 0, len(TA_BINS) - 1)], 0.0).astype(np.float32)
+            self.ta_add = np.where(ok, TA_BINS[_clip(a[:, TA_HEAD], 0, len(TA_BINS) - 1)], 0.0).astype(np.float32)
             c_ = ok & self._counted(np.arange(n))
             self.stats["turn_add"] += (int(c_.sum()), int((c_ & (self.ta_add != 0)).sum()), float(np.abs(self.ta_add[c_]).sum()))
 
@@ -6686,7 +6753,7 @@ class DuelEnv:
         if game_:
             p_close = 0.0
         if avoid is not None and self.spots is not None and self.rng.random() < p_close:
-            d = np.linalg.norm(self.spots - avoid, axis=1)
+            d = _norm(self.spots - avoid, axis=1)
             cand = np.nonzero((d > self.close_band[0]) & (d < self.close_band[1]))[0]
             for k in self.rng.permutation(cand)[:24]:
                 p = self.spots[k]
@@ -6698,7 +6765,7 @@ class DuelEnv:
                     return
         k = int(self.rng.integers(len(self.spawns)))
         if avoid is not None:                            # prefer a spawn away from the opponent
-            d = np.linalg.norm(self.spawns - avoid, axis=1)
+            d = _norm(self.spawns - avoid, axis=1)
             far = np.nonzero(d > np.median(d))[0]
             if len(far):
                 k = int(self.rng.choice(far))
@@ -6838,12 +6905,12 @@ class DuelEnv:
                         continue
                     yr_, pr_ = np.radians(float(self.yaw[i_])), np.radians(float(self.pitch[i_]))
                     dv_ = np.array([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)])
-                    cos_ = float(np.dot(dv_, d_) / max(1e-6, np.linalg.norm(d_)))
+                    cos_ = float(np.dot(dv_, d_) / max(1e-6, _norm(d_)))
                     self.stats["aw_emg"][0] += 1.0
                     self.stats["aw_emg"][1] += float(cos_ >= np.cos(np.radians(30.0)))
                     self.stats["aw_emg"][3] += float(at_bel)
         ht_ = np.asarray(getattr(self, "v02_ht", np.full((n, 1), 99.0)))[:n]
-        near = ~inview & ((ht_ < 2.0).any(1) | (fresh & (np.linalg.norm(bpos - s[:n, :3], axis=1) < 700.0)))
+        near = ~inview & ((ht_ < 2.0).any(1) | (fresh & (_norm(bpos - s[:n, :3], axis=1) < 700.0)))
         sit = [inview, near, ~inview & ~near]
         ga = game & alive
         can_ = np.asarray(getattr(self, "aw_can", np.zeros(n, bool)), bool)[:n]
@@ -6863,7 +6930,7 @@ class DuelEnv:
             dt_ = t - self.aw_t0
             fin = self.aw_pend & ~np.isnan(op) & (op <= 30.0)
             nev = self.aw_pend & ~fin & (dt_ > 2.0)
-            np.add.at(self.stats["aw_snd"], np.clip((dt_[fin] / 0.1).astype(np.int64), 0, 19), 1.0)
+            np.add.at(self.stats["aw_snd"], _clip((dt_[fin] / 0.1).astype(np.int64), 0, 19), 1.0)
             self.stats["aw_snd"][20] += float(nev.sum())
             self.aw_pend &= ~(fin | nev)
         new = heard & alive & game & ~inview & ~self.aw_pend & ((t - self.aw_last) >= 1.0)
@@ -6905,7 +6972,7 @@ class DuelEnv:
         hand = turn / zs                                     # how far the hand would move
         new = self.pad + np.where(air, 0.0, hand)
         over = (np.abs(new) > half) & who & ~air
-        new = np.clip(new, -half, half)
+        new = _clip(new, -half, half)
         moved = np.where(who & ~air, (new - self.pad) * zs, np.where(who, 0.0, turn))
         self.pad = np.where(who, new, self.pad).astype(np.float32)
         start = who & ~air & (over | (lift & (np.abs(self.pad) > 0.15 * half)))
@@ -6917,7 +6984,7 @@ class DuelEnv:
         those of noisy whose sound was a footstep alone"""
         s, n = self.state, self.n
         oth = self._others_arr()
-        d = np.linalg.norm(s[oth, :3] - s[:, None, :3], axis=2)
+        d = _norm(s[oth, :3] - s[:, None, :3], axis=2)
         hum = ((self.weapon == RG) | (self.weapon == LG))[oth] & (d < HUM_RANGE)       # the weapon's hum, always there
         ok = ((noisy[oth] & (d < EAR_RANGE)) | hum) & (self.hp[oth] > 0) & (self.hp > 0)[:, None]
         if LG_DEAF:                                          # (LG_DEAF) his own lightning gun muffles footsteps and the enemy's LG hum
@@ -6949,24 +7016,24 @@ class DuelEnv:
                 mf_ = muf_[got, k[got]] & ~only_hum_
                 sd_ = HF_DIR + np.where(mf_, LGD_DIR * (dist / LGD_STEP) ** 2, 0.0)
                 ang = np.arctan2(to[:, 1], to[:, 0]) + np.radians(np.where(only_hum_, self.hf_hum[got], sd_ * z_[:, 1]))
-                up = np.clip((to[:, 2] + HF_UP * z_[:, 2]) / 200.0, -1.5, 1.5)
-                dist = np.clip(dist * (1.0 + (HF_LOUD + np.where(mf_, LGD_LOUD, 0.0)) * z_[:, 3]), 0.0, EAR_RANGE)
+                up = _clip((to[:, 2] + HF_UP * z_[:, 2]) / 200.0, -1.5, 1.5)
+                dist = _clip(dist * (1.0 + (HF_LOUD + np.where(mf_, LGD_LOUD, 0.0)) * z_[:, 3]), 0.0, EAR_RANGE)
             else:
                 ang = np.arctan2(to[:, 1], to[:, 0]) + np.radians(np.where(only_hum_, self.hf_hum[got], HF_DIR * z_[:, 1]))
-                up = np.clip((to[:, 2] + HF_UP * z_[:, 2]) / 200.0, -1.5, 1.5)
-                dist = np.clip(dist * (1.0 + HF_LOUD * z_[:, 3]), 0.0, EAR_RANGE)
+                up = _clip((to[:, 2] + HF_UP * z_[:, 2]) / 200.0, -1.5, 1.5)
+                dist = _clip(dist * (1.0 + HF_LOUD * z_[:, 3]), 0.0, EAR_RANGE)
             close = np.zeros(len(got))
         else:
             ang = np.arctan2(to[:, 1], to[:, 0]) + np.radians(self.rng.normal(0, EAR_NOISE, len(got)))
-            up = np.clip((to[:, 2] + self.rng.normal(0, 40.0, len(got))) / 200.0, -1.5, 1.5)
+            up = _clip((to[:, 2] + self.rng.normal(0, 40.0, len(got))) / 200.0, -1.5, 1.5)
             close = -((s[src, 3:6] - s[got, 3:6]) * to).sum(1) / (dist + 1e-6)          # positive: the gap is closing
-        self.ear[got] = np.stack([ang, up, 1.0 - dist / EAR_RANGE, np.clip(close / 400.0, -1.5, 1.5)], 1)
+        self.ear[got] = _stack([ang, up, 1.0 - dist / EAR_RANGE, _clip(close / 400.0, -1.5, 1.5)], 1)
         self.ear_t[got] = 0.0
         self.ear_hum[got] = np.where(hum[got, k[got]], self.weapon[src], -1)
         dz_ = up * 200.0                                     # (N_V02: when and about where he last heard that player, from
         dh_ = np.sqrt(np.maximum(dist * dist - dz_ * dz_, 0.0))     # what the sound tells him: direction, height, loudness)
         self.v02_ht[got, self._slot(src)] = 0.0
-        self.v02_hp[got, self._slot(src)] = s[got, :3] + np.stack([np.cos(ang) * dh_, np.sin(ang) * dh_, dz_], 1)
+        self.v02_hp[got, self._slot(src)] = s[got, :3] + _stack([np.cos(ang) * dh_, np.sin(ang) * dh_, dz_], 1)
 
     def _hf_steps(self, ground, ground_was, vel, duck, alive):
         """(HEAR_FIX) this frame's footsteps and jumps, for every player: a footstep every HF_STEP_FRAMES frames while on
@@ -6998,7 +7065,7 @@ class DuelEnv:
             mf_ = np.asarray(muff, bool)
             a_ = np.arctan2(tv_[:, 1], tv_[:, 0]) + np.radians((HF_DIR + np.where(mf_, LGD_DIR * (dh_ / LGD_STEP) ** 2, 0.0)) * z_[:, 0])
             r_ = dh_ * np.maximum(0.2, 1.0 + (HF_LOUD + np.where(mf_, LGD_LOUD, 0.0)) * z_[:, 1])
-        return np.stack([s[hh, 0] + np.cos(a_) * r_, s[hh, 1] + np.sin(a_) * r_, s[src, 2] + HF_UP * z_[:, 2]], 1).astype(np.float32)
+        return _stack([s[hh, 0] + np.cos(a_) * r_, s[hh, 1] + np.sin(a_) * r_, s[src, 2] + HF_UP * z_[:, 2]], 1).astype(np.float32)
 
     def _lgd_lvl(self, lis):
         """(LG_DEAF) listeners lis: 0 the LG not in his hand (or dead), 1 in hand, 2 firing it"""
@@ -7073,7 +7140,7 @@ class DuelEnv:
             for r_, dist in enumerate(HAZ_DIST):
                 sx = pos[:, 0:1] + (c[:, None] * np.cos(ang)[None] - si[:, None] * np.sin(ang)[None]) * dist
                 sy = pos[:, 1:2] + (si[:, None] * np.cos(ang)[None] + c[:, None] * np.sin(ang)[None]) * dist
-                starts = np.stack([sx, sy, np.repeat(pos[:, 2:3], 8, 1)], 2).reshape(-1, 3).astype(np.float32)
+                starts = _stack([sx, sy, np.repeat(pos[:, 2:3], 8, 1)], 2).reshape(-1, 3).astype(np.float32)
                 fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(n, 8)
                 ez = pos[:, 2:3] - fr * 1200.0               # the floor under that spot
                 for hz in self.hurt_zones:
@@ -7083,29 +7150,31 @@ class DuelEnv:
                     k0 = 16 * r_ + (8 if kill else 0)
                     haz[:, k0:k0 + 8] = np.maximum(haz[:, k0:k0 + 8], hit & see)
         elif LAVA:                                           # the game's maps: is the floor under those spots in lava or slime
-            ang = np.linspace(0, 2 * np.pi, 8, endpoint=False)
-            see = (np.abs((ang + np.pi) % (2 * np.pi) - np.pi)[None, :] <= self.fov()[0][:, None]) if (self.fov_sight and not GROUND_SENSE) else True
-            for r_, dist in enumerate(HAZ_DIST):
-                sx = pos[:, 0:1] + (c[:, None] * np.cos(ang)[None] - si[:, None] * np.sin(ang)[None]) * dist
-                sy = pos[:, 1:2] + (si[:, None] * np.cos(ang)[None] + c[:, None] * np.sin(ang)[None]) * dist
-                starts = np.stack([sx, sy, np.repeat(pos[:, 2:3], 8, 1)], 2).reshape(-1, 3).astype(np.float32)
-                fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(n, 8)
-                ez = pos[:, 2:3] - fr * 1200.0               # the floor under that spot (a liquid's bottom: the ray goes through it)
-                cc = self.w.contents_n(np.stack([sx, sy, ez + 4.0], 2).reshape(-1, 3)).reshape(n, 8)
-                haz[:, 16 * r_:16 * r_ + 8] = (((cc & (C_LAVA | C_SLIME)) != 0) & (fr < 0.999)) & see
+            see = (_HAZ_SEE[None, :] <= self.fov()[0][:, None]) if (self.fov_sight and not GROUND_SENSE) else True
+            ca_, sa_ = c[:, None] * _HAZ_COS[None], si[:, None] * _HAZ_SIN[None]     # (both radii: one call each, below)
+            cb_, sb_ = si[:, None] * _HAZ_COS[None], c[:, None] * _HAZ_SIN[None]
+            R_ = len(HAZ_DIST)
+            sx = _stack([pos[:, 0:1] + (ca_ - sa_) * dist for dist in HAZ_DIST])     # (radii, players, 8)
+            sy = _stack([pos[:, 1:2] + (cb_ + sb_) * dist for dist in HAZ_DIST])
+            starts = _stack([sx, sy, np.broadcast_to(np.repeat(pos[:, 2:3], 8, 1), sx.shape)], 3).reshape(-1, 3).astype(np.float32)
+            fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(R_, n, 8)
+            ez = pos[None, :, 2:3] - fr * 1200.0             # the floor under that spot (a liquid's bottom: the ray goes through it)
+            cc = self.w.contents_n(_stack([sx, sy, ez + 4.0], 3).reshape(-1, 3)).reshape(R_, n, 8)
+            for r_ in range(R_):
+                haz[:, 16 * r_:16 * r_ + 8] = (((cc[r_] & (C_LAVA | C_SLIME)) != 0) & (fr[r_] < 0.999)) & see
         self.last_vel = np.where(visible[:, None], opp_vel, self.last_vel).astype(np.float32)
         lv = rot(self.last_vel) / 400.0 * (seen_t < 5.0)[:, None]
         pd = np.zeros((n, 3), np.float32)
         if len(self.pads):
-            k = np.linalg.norm(self.pads[None] - pos[:, None], axis=2).argmin(1)
-            pd = np.clip(rot(self.pad_dest[k] - pos) / 1000.0, -3, 3)
+            k = _norm(self.pads[None] - pos[:, None], axis=2).argmin(1)
+            pd = _clip(rot(self.pad_dest[k] - pos) / 1000.0, -3, 3)
         own = np.zeros((n, 18), np.float32)
-        dist = np.where(self.ra, np.linalg.norm(self.rp - pos[:, None, :], axis=2), 1e9)
+        dist = np.where(self.ra, _norm(self.rp - pos[:, None, :], axis=2), 1e9)
         order = np.argsort(dist, axis=1)[:, :2]
         for j in range(2):
             idx = order[:, j]
             ok = dist[ar, idx] < 1e8
-            own[:, 9 * j:9 * j + 3] = np.clip(rot(self.rp[ar, idx] - pos) / 1000.0, -3, 3) * ok[:, None]
+            own[:, 9 * j:9 * j + 3] = _clip(rot(self.rp[ar, idx] - pos) / 1000.0, -3, 3) * ok[:, None]
             own[:, 9 * j + 3:9 * j + 6] = rot(self.rv[ar, idx]) / 1000.0 * ok[:, None]
             kind = self.rw[ar, idx]
             own[:, 9 * j + 6], own[:, 9 * j + 7], own[:, 9 * j + 8] = ok & (kind == RL), ok & (kind == GL), ok & (kind == PG)
@@ -7118,14 +7187,14 @@ class DuelEnv:
         zf = np.where(self.zoom, ZOOM, 1.0)[:, None]
         gy = (yaw[:, None, None] + DENSE_YAW[None, None, :] * zf[:, :, None]).repeat(len(DENSE_PITCH), 1).reshape(self.n, -1)
         gp = (pit[:, None, None] + DENSE_PITCH[None, :, None] * zf[:, :, None]).repeat(len(DENSE_YAW), 2).reshape(self.n, -1)
-        vd = np.stack([np.cos(gp) * np.cos(gy), np.cos(gp) * np.sin(gy), -np.sin(gp)], 2).astype(np.float32)
+        vd = _stack([np.cos(gp) * np.cos(gy), np.cos(gp) * np.sin(gy), -np.sin(gp)], 2).astype(np.float32)
         return self.w.rays_each(eye, vd, 2000.0).astype(np.float32)
 
     def _pad_ear(self, yaw):
         """the inputs of N_PAD and N_EAR"""
         rel = self.ear[:, 0] - yaw
         on = (self.ear_t < 3.0).astype(np.float32)
-        return np.stack([self.pad / (PAD_DEG / 2.0), (self.pad_lift > 0).astype(np.float32),
+        return _stack([self.pad / (PAD_DEG / 2.0), (self.pad_lift > 0).astype(np.float32),
                          (self.ear_t < 0.06).astype(np.float32), np.exp(-2.0 * self.ear_t),
                          np.sin(rel) * on, np.cos(rel) * on, self.ear[:, 1] * on, self.ear[:, 2] * on, self.ear[:, 3] * on,
                          ((self.ear_hum == RG) & (self.ear_t < 0.5)).astype(np.float32),
@@ -7135,7 +7204,7 @@ class DuelEnv:
         """(SENSE_MINOR) player j knows of v's death: he is v or the killer, has v in view, or is within earshot"""
         if j == v or j == killer:
             return True
-        return self._sees(j, v) or (np.linalg.norm(self.state[j, :3] - self.state[v, :3]) < HEAR_EVT and self._hear1(j, v))
+        return self._sees(j, v) or (_norm(self.state[j, :3] - self.state[v, :3]) < HEAR_EVT and self._hear1(j, v))
 
     def _sees(self, j, v):
         """player j has player v in view (noticed)"""
@@ -7236,7 +7305,7 @@ class DuelEnv:
         w = self.drop_w[grp]
         p = self.drop_pos[grp]
         tov = p - eye[:, None, :]
-        dd = np.linalg.norm(tov, axis=2) + 1e-6
+        dd = _norm(tov, axis=2) + 1e-6
         u = (tov / dd[:, :, None]).astype(np.float32)
         cand = (w >= 0) & ((u * fdir[:, None, :]).sum(2) > self.fov()[2][:n, None]) & (dd < 1500.0)
         sees = np.zeros(w.shape, bool)
@@ -7249,7 +7318,7 @@ class DuelEnv:
         ar = np.arange(n)
         ok = dsee[ar, j] < 1e8
         wj = w[ar, j]
-        out[:, 0:3] = np.clip(rot(p[ar, j] - pos) / 1000.0, -3, 3) * ok[:, None]
+        out[:, 0:3] = _clip(rot(p[ar, j] - pos) / 1000.0, -3, 3) * ok[:, None]
         out[:, 3] = ok
         out[:, 4], out[:, 5], out[:, 6] = ok & (wj == RL), ok & (wj == LG), ok & (wj == RG)
         out[:, 7] = np.where(ok, self.drop_t[grp][ar, j] / DROP_LIFE, 0.0)
@@ -7282,7 +7351,7 @@ class DuelEnv:
 
     def _knowledge(self):
         """how well each player knows where his enemy is, 0 to 1 (see KNOW_PAY)"""
-        return np.where(self.acquired, 1.0, 0.5 * np.clip(1.0 - self.seen_t / KNOW_FADE, 0.0, 1.0))
+        return np.where(self.acquired, 1.0, 0.5 * _clip(1.0 - self.seen_t / KNOW_FADE, 0.0, 1.0))
 
     def _note_close(self, vh, s, to, dist):
         """players vh have their enemy in view: their own speed toward him (plus = closing in), booked by health plus armor"""
@@ -7327,7 +7396,7 @@ class DuelEnv:
         cnt = (self.script[:n] == 0) & (self.run_k[:n] < 0) & self._counted(ar)
         if RDRILL:                                           # (RDRILL) the rail's counters are the games': a drill's frames are counted apart (stats["rdr_shot"])
             cnt = cnt & ~np.repeat(self.rdr_m, n // self.M)[:n]
-        d_en = np.linalg.norm(s[opp, :3] - s[:n, :3], axis=1)
+        d_en = _norm(s[opp, :3] - s[:n, :3], axis=1)
         band = np.where(d_en < RAIL_FAR_LO, 0, np.where(d_en <= RAIL_FAR_HI, 1, 2))
         alive = self.hp[:n] > 0
         R[0] += int((cnt & alive).sum())
@@ -7350,7 +7419,7 @@ class DuelEnv:
                 RS[16] += float(t_[e_].sum())
                 self.rail_shot[ar[f0_]] = True
         for i_, v_ in st.get("rail", ()):
-            d_ = float(np.linalg.norm(s[i_, :3] - s[v_, :3]))
+            d_ = float(_norm(s[i_, :3] - s[v_, :3]))
             if cnt[i_]:
                 R[4 + (0 if d_ < RAIL_FAR_LO else 1 if d_ <= RAIL_FAR_HI else 2)] += 1
                 if rs_ is not None and rs_[i_]:
@@ -7399,7 +7468,7 @@ class DuelEnv:
             self.pa_since = np.zeros(n)                      # seconds since he was placed
             self.pa_pos = pos.copy()
             self.pa_life = np.asarray(self.life_t[:n], np.float64).copy()
-        moved = np.linalg.norm(pos - self.pa_pos, axis=1) >= 100.0
+        moved = _norm(pos - self.pa_pos, axis=1) >= 100.0
         born = np.asarray(self.life_t[:n], np.float64) < self.pa_life
         self.pa_since = np.where(moved | born, 0.0, self.pa_since + DT)
         self.pa_pos = pos.copy()
@@ -7420,7 +7489,7 @@ class DuelEnv:
                 eye = self._eye(s)
                 up_ = np.array([0, 0, 8.0], np.float32)
                 ia_, ib_ = a_[r_], b_[r_]
-                near_ = np.linalg.norm(s[ib_, :3] - eye[ia_], axis=1) < 4000
+                near_ = _norm(s[ib_, :3] - eye[ia_], axis=1) < 4000
                 r_, ia_, ib_ = r_[near_], ia_[near_], ib_[near_]
                 if len(r_):
                     l1_ = self._los(eye[ia_], s[ib_, :3] + up_)
@@ -7446,11 +7515,11 @@ class DuelEnv:
         jj_ = np.concatenate([b_[f_], a_[f_]])
         eye = self._eye(s)
         yr, pr = np.radians(self.yaw[ii_]), np.radians(self.pitch[ii_])
-        fd_ = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
+        fd_ = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
         to_ = s[jj_, :3] + np.array([0, 0, 8.0], np.float32) - eye[ii_]
-        cos_ = (to_ * fd_).sum(1) / (np.linalg.norm(to_, axis=1) * np.linalg.norm(fd_, axis=1) + 1e-9)
-        err = np.degrees(np.arccos(np.clip(cos_, -1.0, 1.0)))
-        q = np.clip(1.0 - err / 60.0, 0.0, 1.0)
+        cos_ = (to_ * fd_).sum(1) / (_norm(to_, axis=1) * _norm(fd_, axis=1) + 1e-9)
+        err = np.degrees(np.arccos(_clip(cos_, -1.0, 1.0)))
+        q = _clip(1.0 - err / 60.0, 0.0, 1.0)
         if PREAIM_PAY > 0:
             k_ = len(f_)
             d_ = PREAIM_PAY * (q[:k_] - q[k_:])
@@ -7494,11 +7563,11 @@ class DuelEnv:
             kw_ = ix_[:WATCH_WIN]
             el_ = R_["alive"][kw_][:, ii_] & R_["hid"][kw_][:, ii_] & after_[:WATCH_WIN]
             yr_, pr_ = np.radians(R_["yaw"][kw_][:, ii_]), np.radians(R_["pit"][kw_][:, ii_])
-            fd_ = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 2)
+            fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 2)
             to_ = (s[jj_, :3] + np.array([0, 0, 8.0], np.float32))[None, :, :] - R_["eye"][kw_][:, ii_]
-            cos_ = (to_ * fd_).sum(2) / (np.linalg.norm(to_, axis=2) * np.linalg.norm(fd_, axis=2) + 1e-9)
-            ang_ = np.degrees(np.arccos(np.clip(cos_, -1.0, 1.0)))
-            w_ = np.clip(1.0 - ang_ / WATCH_DEG, 0.0, 1.0)
+            cos_ = (to_ * fd_).sum(2) / (_norm(to_, axis=2) * _norm(fd_, axis=2) + 1e-9)
+            ang_ = np.degrees(np.arccos(_clip(cos_, -1.0, 1.0)))
+            w_ = _clip(1.0 - ang_ / WATCH_DEG, 0.0, 1.0)
             wt_ = (0.5 + 0.5 * (WATCH_WIN - k_[:WATCH_WIN]) / max(1, WATCH_WIN - 1))[:, None] * el_
             sc_ = np.where(wt_.sum(0) > 0, (wt_ * w_).sum(0) / np.maximum(wt_.sum(0), 1e-9), 0.0)
             X_ = self.stats["watch_x"]
@@ -7549,7 +7618,7 @@ class DuelEnv:
         pm_ = np.repeat(self.mode, g_)[:n]
         game = (pk_ == NORMAL) & (pm_ < 0) & (self.run_k[:n] < 0) & ~self.jrun[:n] & ~self.rjrun[:n]
         ok_ = game & (self.script[:n] == 0) & (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0)
-        r_ = np.clip((self.lgq_t - LGQ_UNSEEN) / (LGQ_FULL - LGQ_UNSEEN), 0.0, 1.0) * (heard_t >= LGQ_HEARD) * ok_
+        r_ = _clip((self.lgq_t - LGQ_UNSEEN) / (LGQ_FULL - LGQ_UNSEEN), 0.0, 1.0) * (heard_t >= LGQ_HEARD) * ok_
         lg_ = self.weapon[:n] == LG
         cost_ = LG_QUIET_COST * r_ * lg_ * DT
         reward[:n] -= cost_.astype(reward.dtype)
@@ -8832,7 +8901,7 @@ class DuelEnv:
         n = self.n
         eye = self._eye(self.state)
         yr_, pr_ = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
+        fdir = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
         gsz = self._others_arr().shape[1] + 1
         grp = np.arange(n) // gsz
         items = np.array(self.route_item)
@@ -8842,15 +8911,15 @@ class DuelEnv:
         if self.bel_prev is not None and self.bel_prev.shape == up.shape:
             for m, g in zip(*np.nonzero(self.bel_prev & ~up)):     # taken since the last look: who is in earshot knows
                 q = np.arange(m * gsz, (m + 1) * gsz)
-                near = np.linalg.norm(pos[q] - self.item_pos[items[g]], axis=1) < self._evt_reach(q)
+                near = _norm(pos[q] - self.item_pos[items[g]], axis=1) < self._evt_reach(q)
                 if HEAR_QL:                                  # (HEAR_QL) heard where the game sends it (at the item's place)
                     near &= self._hear_ok(q, pos=self.item_pos[items[g]])
                 self.bel_t[q[near], g] = 0.0
                 if SENSE_MINOR:                                  # (SENSE_MINOR) heard, not seen: his clock starts a little off
                     ip_ = self.item_pos[items[g]]
-                    took_ = np.linalg.norm(pos[q] - ip_, axis=1) < 120.0         # (the one who took it)
+                    took_ = _norm(pos[q] - ip_, axis=1) < 120.0         # (the one who took it)
                     kn_ = np.asarray(self.known, np.float32)[q]
-                    saw_ = np.asarray(self.acquired, bool)[q] & (np.linalg.norm(kn_ - ip_, axis=1) < 150.0)
+                    saw_ = np.asarray(self.acquired, bool)[q] & (_norm(kn_ - ip_, axis=1) < 150.0)
                     hq_ = q[near & ~took_ & ~saw_]
                     if len(hq_):
                         self.bel_t[hq_, g] = self.rng.normal(0, SM_ITEM_SD, len(hq_)).astype(np.float32)
@@ -8860,7 +8929,7 @@ class DuelEnv:
             return
         for g, it in enumerate(items):
             tov = self.item_pos[it][None, :] - eye
-            dd = np.linalg.norm(tov, axis=1) + 1e-6
+            dd = _norm(tov, axis=1) + 1e-6
             u = (tov / dd[:, None]).astype(np.float32)
             ci = np.nonzero(((u * fdir).sum(1) > self.fov()[2][:n]) & (dd < BELIEF_SEE) & (self.hp > 0))[0]
             if not len(ci):
@@ -8891,17 +8960,17 @@ class DuelEnv:
                 for w_ in range(NW - 1):
                     src[w_].append(k)
         self.shot_fire = units * W_REFIRE                    # seconds of fire per minute
-        self.shot_scarce = np.clip(SHOT_REF_FIRE / np.maximum(self.shot_fire, 1e-6), 0.5, 2.0).astype(np.float32)
+        self.shot_scarce = _clip(SHOT_REF_FIRE / np.maximum(self.shot_fire, 1e-6), 0.5, 2.0).astype(np.float32)
         if self.route is not None:
             far = np.full(len(self.route.nodes), 1e9, np.float32)
-            self.shot_way = np.stack([self.route.nearest(self.item_pos[s_]) if s_ else far for s_ in src])
+            self.shot_way = _stack([self.route.nearest(self.item_pos[s_]) if s_ else far for s_ in src])
 
     def note_pickup(self, i, k):
         """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot"""
         s = self.state
         self.it_t[i, k] = 0.0
         for j in self._mates(i):
-            if np.linalg.norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i):     # (HEAR_QL: where the game sends it)
+            if _norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i):     # (HEAR_QL: where the game sends it)
                 self.it_t[j, k] = 0.0
                 if SENSE_MINOR and not self._sees(j, i):
                     self.it_t[j, k] = float(self.rng.normal(0, SM_ITEM_SD))   # (SENSE_MINOR) heard, not seen: a little off
@@ -8913,7 +8982,7 @@ class DuelEnv:
         if RACE and self.rc_m[self._match_of(int(v))]:      # (RACE) each seat races alone: nobody hears of a death there
             return
         for j in self._mates(v):
-            if j == killer or np.linalg.norm(s[j, :3] - s[v, :3]) < HEAR_EVT or HEAR_QL:     # (HEAR_QL: the obituary goes to all)
+            if j == killer or _norm(s[j, :3] - s[v, :3]) < HEAR_EVT or HEAR_QL:     # (HEAR_QL: the obituary goes to all)
                 self.e_life[j, self._slot(v)] = 0.0
                 self.e_got[j, self._slot(v)] = 0.0
                 self._v02_void(j, v)
@@ -8933,12 +9002,12 @@ class DuelEnv:
         n = self.n
         ar = np.arange(n)
         known = (self.it_t < 90.0).astype(np.float32)
-        items = np.stack([known[:, 0], np.minimum(self.it_t[:, 0] / 35.0, 2.0) * known[:, 0],
+        items = _stack([known[:, 0], np.minimum(self.it_t[:, 0] / 35.0, 2.0) * known[:, 0],
                           known[:, 1], np.minimum(self.it_t[:, 1] / 25.0, 2.0) * known[:, 1]], 1)
         el = self.e_life[ar, self._slot(opp)]
         ek = (el < 90.0).astype(np.float32)
-        life = np.stack([np.minimum(self.life_t / 30.0, 2.0), ek, np.minimum(el / 30.0, 2.0) * ek], 1)
-        focus = np.clip(self.focus / FOCUS_SECS, -0.25, 1.0)[:, None]
+        life = _stack([np.minimum(self.life_t / 30.0, 2.0), ek, np.minimum(el / 30.0, 2.0) * ek], 1)
+        focus = _clip(self.focus / FOCUS_SECS, -0.25, 1.0)[:, None]
         return np.concatenate([items, self.e_got[ar, self._slot(opp)][:, MEM_COLS], life, focus], 1).astype(np.float32)
 
     def _routes(self, pos, rot):
@@ -8948,7 +9017,7 @@ class DuelEnv:
         if R is None:
             return out
         node = R.locate(pos)
-        off = np.linalg.norm(R.nodes[node] - pos, axis=1) / 320.0
+        off = _norm(R.nodes[node] - pos, axis=1) / 320.0
         alt = self._alt()
         for gi, lab in enumerate(self.route_goal):
             t = R.T[gi, node]
@@ -8967,7 +9036,7 @@ class DuelEnv:
 
     def _cell(self, p, ok):
         """the map cell a point lies in, as a number for the learned table (see N_INTENT); 0 = unknown"""
-        c = np.clip(((p[:, :2] - self.lo[:2]) / CELL_SIZE).astype(np.int64), 0, self.cell_n - 1)
+        c = _clip(((p[:, :2] - self.lo[:2]) / CELL_SIZE).astype(np.int64), 0, self.cell_n - 1)
         layer = (p[:, 2] > self.cell_zmid).astype(np.int64)
         idx = 1 + layer * int(self.cell_n[0] * self.cell_n[1]) + c[:, 1] * int(self.cell_n[0]) + c[:, 0]
         return np.where(ok, np.minimum(idx, MAX_CELLS - 1), 0).astype(np.float32)
@@ -8990,7 +9059,7 @@ class DuelEnv:
                 gi = np.where(rcr_, self.rc_row[:n], gi)
             valid = gi >= 0
             g = np.maximum(gi, 0)
-            off = np.linalg.norm(R.nodes[node] - pos, axis=1) / 320.0
+            off = _norm(R.nodes[node] - pos, axis=1) / 320.0
             t = R.T[g, node]
             nx = R.walk[g, node]
             via_ = R.via[g, node]
@@ -9036,12 +9105,16 @@ class DuelEnv:
                         wp[vb_] = np.where(okv_[:, None], wpv_, wp[vb_])
                         ok[vb_] = ok[vb_] | okv_
             out[:, 0] = np.minimum((t + off) / 10.0, 2.0) * ok
-            out[:, 1:4] = np.clip(rot(wp - pos) / 200.0, -1.0, 1.0) * ok[:, None]
+            out[:, 1:4] = _clip(rot(wp - pos) / 200.0, -1.0, 1.0) * ok[:, None]
             grp = np.arange(n) // (self._others_arr().shape[1] + 1)
             gq_ = np.minimum(g, len(self.route_item) - 1)    # (a holding place's row is no item's: see below)
-            it = np.array(self.route_item)[gq_]
+            ri_ = getattr(self, "_ri_tab", None)             # (the frame budget, 2026-10-29: made once per map)
+            if ri_ is None or ri_[0] is not self.route_item:
+                ri_ = self._ri_tab = (self.route_item, np.array(self.route_item),
+                                      np.array([self.item_def[i_][2] for i_ in self.route_item], np.float32))
+            it = ri_[1][gq_]
             if ITEM_BELIEF:                                  # by what he knows
-                resp_ = np.array([self.item_def[i_][2] for i_ in self.route_item], np.float32)[gq_]
+                resp_ = ri_[2][gq_]
                 bt_ = self.bel_t[np.arange(n), gq_]
                 out[:, 4] = (bt_ >= resp_) * valid
                 out[:, 5] = np.minimum(np.maximum(0.0, resp_ - bt_) / 30.0, 2.0) * valid
@@ -9049,7 +9122,7 @@ class DuelEnv:
                 out[:, 4] = self.item_up[grp, it] * valid
                 out[:, 5] = np.minimum(self.item_t[grp, it] / 30.0, 2.0) * valid
         out[k >= EN_INTENT, 4:6] = 0.0                      # (the enemy, a holding place: no item, nothing to be "up")
-        oh_ = np.eye(len(INTENTS), dtype=np.float32)[k]
+        oh_ = _EYE_INT[k]
         out[:, 6:12] = oh_[:, :6]
         if NEAR23 and R is not None and getattr(self, "nr_n", -1) == n:   # (2.3c, NEAR23) a bound place: "there" by his knowledge, no time;
             nb_ = (self.near_c[:n] >= 0) & (k == 0)          # the one-hot of "nothing" cleared (no column names a pickup)
@@ -9070,10 +9143,10 @@ class DuelEnv:
         out = np.zeros((n, N_V9), np.float32)
         out[:, :4] = np.exp(-self.resp_t)
         if len(self.spawns):
-            d = np.linalg.norm(self.spawns[None, :, :] - pos[:, None, :], axis=2)
+            d = _norm(self.spawns[None, :, :] - pos[:, None, :], axis=2)
             order = np.argsort(d, axis=1)[:, :4]
             for j in range(min(4, len(self.spawns))):
-                out[:, 4 + 3 * j:7 + 3 * j] = np.clip(rot(self.spawns[order[:, j]] - pos) / 1000.0, -3, 3)
+                out[:, 4 + 3 * j:7 + 3 * j] = _clip(rot(self.spawns[order[:, j]] - pos) / 1000.0, -3, 3)
         return out
 
     def note_respawn(self, k, who=None):
@@ -9081,7 +9154,7 @@ class DuelEnv:
         kind, val, resp, cap, lab = self.item_def[k]
         cat = 0 if lab == "MH" else 1 if lab == "RA" else 2 if kind == "wp" else 3
         idx = np.arange(self.n) if who is None else np.asarray(who)
-        near = np.linalg.norm(self.state[idx, :3] - self.item_pos[k][None, :], axis=1) < HEAR_EVT
+        near = _norm(self.state[idx, :3] - self.item_pos[k][None, :], axis=1) < HEAR_EVT
         if HEAR_QL:                                          # (HEAR_QL) heard where the game sends it (at the item's place)
             near &= self._hear_ok(idx, pos=self.item_pos[k])
         self.resp_t[idx[near], cat] = 0.0
@@ -9963,7 +10036,7 @@ class DuelEnv:
         if WAYS:                                             # his way: read on the frames his intention is, held with it (see WAYS)
             self.way_was = self.way.copy()
             if way is not None:
-                self.way = np.where(live, np.clip(np.asarray(way, np.int64), 0, N_WAYS - 1), self.way)
+                self.way = np.where(live, _clip(np.asarray(way, np.int64), 0, N_WAYS - 1), self.way)
             self.way_live = live if way is not None else np.zeros(n, bool)
             if RACE:                                         # (RACE) in a race: the shortest way
                 self.way = np.where(self.rc_leg[:n] >= 0, 0, self.way)
@@ -9989,7 +10062,7 @@ class DuelEnv:
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[lis]
         alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
-        d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
+        d = _norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         seen = self.acquired[lis] & ~alone
         ok = (seen | (d < self._evt_reach(lis))) & ~alone & (self.hp[lis] > 0)
@@ -10002,14 +10075,14 @@ class DuelEnv:
             sh, li = src[hit], lis[hit]
             eye = self._eye(s)
             yr, pr = np.radians(self.yaw[sh]), np.radians(self.pitch[sh])
-            dv = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
+            dv = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
             reach = np.where(self.weapon[sh] == LG, 768.0, 4000.0)
-            along = np.clip(((eye[li] - eye[sh]) * dv).sum(1), 0.0, reach)
+            along = _clip(((eye[li] - eye[sh]) * dv).sum(1), 0.0, reach)
             near = eye[sh] + dv * along[:, None]
             to = near - eye[li]
-            dn = np.linalg.norm(to, axis=1) + 1e-6
+            dn = _norm(to, axis=1) + 1e-6
             yl, pl = np.radians(self.yaw[li]), np.radians(self.pitch[li])
-            fl = np.stack([np.cos(pl) * np.cos(yl), np.cos(pl) * np.sin(yl), -np.sin(pl)], 1)
+            fl = _stack([np.cos(pl) * np.cos(yl), np.cos(pl) * np.sin(yl), -np.sin(pl)], 1)
             vis = (self.acquired[li] | ((to * fl).sum(1) / dn > self.fov()[2][li])) & (dn < 2000.0)
             for k in np.nonzero(vis)[0]:
                 if self.acquired[li[k]] or self.w.trace(eye[li[k]], near[k].astype(np.float32), mask=self.sight)["fraction"] >= 0.999:
@@ -10022,17 +10095,17 @@ class DuelEnv:
         opp = np.arange(n) ^ 1
         t = self.shot_t
         known = (t < 5.0).astype(np.float32)
-        reload_ = np.clip((W_REFIRE[self.shot_w] - t) / 1.5, 0.0, 1.0) * known
+        reload_ = _clip((W_REFIRE[self.shot_w] - t) / 1.5, 0.0, 1.0) * known
         shots = np.concatenate([(t < 0.06).astype(np.float32)[:, None], np.exp(-2.0 * t)[:, None],
-                                (np.minimum(t, 3.0) / 3.0)[:, None], np.eye(NW, dtype=np.float32)[self.shot_w][:, OBS_W] * known[:, None],
+                                (np.minimum(t, 3.0) / 3.0)[:, None], _EYE_NW[self.shot_w][:, OBS_W] * known[:, None],
                                 reload_[:, None], (self.shot_seen & (t < 5.0)).astype(np.float32)[:, None]], 1)
         fade = np.exp(-4.0 * self.trail_t)
         on = (self.trail_t < 1.0).astype(np.float32)
-        trail = np.concatenate([np.clip(rot(self.trail_p - eye) / 500.0, -4, 4) * on[:, None], fade[:, None]], 1)
+        trail = np.concatenate([_clip(rot(self.trail_p - eye) / 500.0, -4, 4) * on[:, None], fade[:, None]], 1)
         v_ = visible.astype(np.float32)
-        body = np.stack([self.duck[opp].astype(np.float32) * v_, (self.state[opp, 6] < 0.5).astype(np.float32) * v_], 1)
+        body = _stack([self.duck[opp].astype(np.float32) * v_, (self.state[opp, 6] < 0.5).astype(np.float32) * v_], 1)
         if SENSE_MINOR:                                      # (SENSE_MINOR) as seen a reaction time ago
-            body = np.stack([self._sm_e["duck"].astype(np.float32) * v_, self._sm_e["air"].astype(np.float32) * v_], 1)
+            body = _stack([self._sm_e["duck"].astype(np.float32) * v_, self._sm_e["air"].astype(np.float32) * v_], 1)
         hand = np.concatenate([(self.key_last - np.array([1, 1, 0]))[:, :2].astype(np.float32),
                                (self.key_last[:, 2:3] == 1).astype(np.float32) - (self.key_last[:, 2:3] == 2).astype(np.float32),
                                (self.key_tok / KEY_BURST)[:, None],
@@ -10040,7 +10113,7 @@ class DuelEnv:
         mouse = np.concatenate([self.zoom.astype(np.float32)[:, None],
                                 (self.mouse_hold >= MOUSE_HOLD[None, :]).astype(np.float32)], 1)
         heard = (self.pain_t < 1.5).astype(np.float32)
-        pain = np.concatenate([np.eye(4, dtype=np.float32)[self.pain_b] * heard[:, None], np.exp(-3.0 * self.pain_t)[:, None]], 1)
+        pain = np.concatenate([_EYE4[self.pain_b] * heard[:, None], np.exp(-3.0 * self.pain_t)[:, None]], 1)
         return np.concatenate([shots, trail, body, hand, mouse, pain], 1).astype(np.float32)
 
     def _hear(self, cat, src, kind=None):
@@ -10051,13 +10124,13 @@ class DuelEnv:
         s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[src]
-        ok = (np.linalg.norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE) & (k_ != SOLO) & (k_ != RCE)
+        ok = (_norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE) & (k_ != SOLO) & (k_ != RCE)
         if HEAR_QL:                                          # (HEAR_QL) where the game sends it
             ok &= self._hear_ok(lis, src)
         if RESPAWN_QL:                                       # (RESPAWN_QL) a body waiting to respawn makes no sound
             ok &= self.rsp_wait[src] <= 0
         if LG_DEAF:                                          # (LG_DEAF) firing the lightning gun: LGD_FIRE_EVT at most
-            ok &= np.linalg.norm(s[src, :3] - s[lis, :3], axis=1) < self._evt_reach(lis)
+            ok &= _norm(s[src, :3] - s[lis, :3], axis=1) < self._evt_reach(lis)
         src, lis = src[ok], lis[ok]
         if not len(src):
             return
@@ -10079,12 +10152,12 @@ class DuelEnv:
             return out
         ar = np.arange(n)
         ip = self.item_pos[ids]
-        d = np.linalg.norm(ip[None, :, :] - pos[:, None, :], axis=2)
+        d = _norm(ip[None, :, :] - pos[:, None, :], axis=2)
         near = d.argmin(1) if rank == 0 else np.argsort(d, axis=1)[:, rank]
         it = np.array(ids)[near]
         p = self.item_pos[it]
         tov = p - eye
-        dd = np.linalg.norm(tov, axis=1) + 1e-6
+        dd = _norm(tov, axis=1) + 1e-6
         u = (tov / dd[:, None]).astype(np.float32)
         infov = ((u * fdir).sum(1) > self.fov()[2][:len(u)]) & (dd < 1500)
         sees = np.zeros(n, bool)
@@ -10099,19 +10172,50 @@ class DuelEnv:
         out[:, 5] = sees & ~isup
         return out
 
+    def _item_blocks(self, slots, pos, eye, fdir, up, rot):
+        """(the frame budget, 2026-10-29) _item_block for many (ids, rank) at once, side by side: the same numbers, with one
+        distance table, one sight cone and one call of traces (rays_md: the same trace as rays_each, ray by ray)"""
+        n = self.n
+        out = np.zeros((n, 6 * len(slots)), np.float32)
+        live = [(b_, np.array(ids), r_) for b_, (ids, r_) in enumerate(slots) if len(ids) > r_]
+        if not live:
+            return out
+        ar = np.arange(n)
+        dall = _norm(self.item_pos[None, :, :] - pos[:, None, :], axis=2)
+        its = _stack([ids_[dall[:, ids_].argmin(1) if r_ == 0 else np.argsort(dall[:, ids_], axis=1)[:, r_]]
+                        for _, ids_, r_ in live])            # (blocks, n) the item of each block, per player
+        p = self.item_pos[its]
+        tov = p - eye
+        dd = _norm(tov, axis=2) + 1e-6
+        u = (tov / dd[..., None]).astype(np.float32)
+        infov = ((u * fdir).sum(2) > self.fov()[2][:n]) & (dd < 1500)
+        sees = np.zeros(infov.shape, bool)
+        bi, ci = np.nonzero(infov)                           # only trace toward items in view and in range
+        if len(bi):
+            fr = self.w.rays_md(eye[ci], u[bi, ci], np.full(len(bi), 1500.0, np.float32), mask=self.sight)
+            sees[bi, ci] = fr * 1500.0 >= dd[bi, ci] - 24
+        isup = up[ar[None, :], its]
+        for k_, (b_, _, _) in enumerate(live):
+            o_ = out[:, 6 * b_:6 * b_ + 6]
+            o_[:, 0:3] = rot(p[k_] - pos) / 1000.0
+            o_[:, 3] = 1.0
+            o_[:, 4] = sees[k_] & isup[k_]
+            o_[:, 5] = sees[k_] & ~isup[k_]
+        return out
+
     def _los(self, a, b):
         """line of sight a -> b for many pairs (point traces)"""
         out = np.zeros(len(a), bool)
         if self.sight is None or not len(a):                 # (the one call below needs a mask)
             for k in range(len(a)):
-                out[k] = np.linalg.norm(b[k] - a[k]) < 1 or self.w.trace(a[k], b[k], mask=self.sight)["fraction"] >= 0.999
+                out[k] = _norm(b[k] - a[k]) < 1 or self.w.trace(a[k], b[k], mask=self.sight)["fraction"] >= 0.999
             return out
         a32, b32 = np.asarray(a, np.float32).reshape(-1, 3), np.asarray(b, np.float32).reshape(-1, 3)
         fr = self.w.lines(a32, b32, mask=self.sight)         # (the same point traces, one call: qsim_lines_m)
-        dv = np.linalg.norm(np.asarray(b) - np.asarray(a), axis=1)
+        dv = _norm(np.asarray(b) - np.asarray(a), axis=1)
         close = dv < 1
         for k in np.nonzero(np.abs(dv - 1.0) < 1e-3)[0]:     # (at the edge: the pair's own norm, as before)
-            close[k] = np.linalg.norm(b[k] - a[k]) < 1
+            close[k] = _norm(b[k] - a[k]) < 1
         return close | (fr >= 0.999)
 
     @staticmethod
@@ -10152,31 +10256,34 @@ class DuelEnv:
         c, si = np.cos(yaw), np.sin(yaw)
 
         def rot(v):
-            return np.stack([c * v[:, 0] + si * v[:, 1], -si * v[:, 0] + c * v[:, 1], v[:, 2]], 1)
+            a_, b_, z_ = c * v[:, 0] + si * v[:, 1], -si * v[:, 0] + c * v[:, 1], v[:, 2]
+            o_ = np.empty((len(a_), 3), np.result_type(a_, b_, z_))     # (np.stack's own result, made without it)
+            o_[:, 0], o_[:, 1], o_[:, 2] = a_, b_, z_
+            return o_
         wd = self.wall_dirs
-        dirs = np.stack([c[:, None] * wd[None, :, 0] - si[:, None] * wd[None, :, 1],
+        dirs = _stack([c[:, None] * wd[None, :, 0] - si[:, None] * wd[None, :, 1],
                          si[:, None] * wd[None, :, 0] + c[:, None] * wd[None, :, 1],
                          np.zeros((n, N_WALL), np.float32)], 2)
         walls = self.w.rays_each(pos, dirs, 512.0)
         self.walls = walls
         if self.fov_sight:                                   # only what the eyes cover (see FOV_H, FOV_V)
-            wa = (np.linspace(0, 2 * np.pi, N_WALL, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
+            wa = _WALL_A
             fh, fv, _ = self.fov()
             see = (np.abs(wa)[None, :] <= fh[:, None]) & (np.abs(pit)[:, None] <= fv[:, None])
             walls = np.where(see, walls, UNSEEN).astype(np.float32)
-        off = np.stack([c[:, None] * self.floor_off[None, :, 0] - si[:, None] * self.floor_off[None, :, 1],
+        off = _stack([c[:, None] * self.floor_off[None, :, 0] - si[:, None] * self.floor_off[None, :, 1],
                         si[:, None] * self.floor_off[None, :, 0] + c[:, None] * self.floor_off[None, :, 1]], 2)
         starts = np.concatenate([pos[:, None, :2] + off, np.repeat(pos[:, None, 2:3], N_FLOOR, 1)], 2)
         floors = self.w.rays(starts.reshape(-1, 3).astype(np.float32), np.array([[0, 0, -1.0]], np.float32),
                              256.0).reshape(n, N_FLOOR)
         self._obs_rays = (pos.copy(), self.yaw.copy(), self.walls, floors)    # (the same rays his legs' inputs trace: _legs_pre)
         if self.fov_sight and not GROUND_SENSE:              # a floor spot is seen if the line from the eyes to it is in view
-            fa = (np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
+            fa = _FLOOR_A
             down = np.arctan2(VIEW_H + floors * 256.0, 96.0)             # how far below the horizon that spot lies
             see = (np.abs(fa)[None, :] <= fh[:, None]) & (np.abs(pit[:, None] - down) <= fv[:, None])
             floors = np.where(see, floors, UNSEEN).astype(np.float32)
         eye = self._eye(s)
-        fdir = np.stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
+        fdir = _stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
         opp = np.arange(n) ^ 1
         # Reaction time: what the player knows about the opponent (where, how fast, visible or not) is
         # REACT_FRAMES old. The player's own view is current, so the crosshair-to-enemy readings respond to
@@ -10193,12 +10300,12 @@ class DuelEnv:
         rf_ = self.react_frames if self.react_seat is None else self.react_seat     # (SEAT_DELAYS) one number, or one a seat
         if self.react_seat is not None:                      # ... each seat by its own delay (react_frames is the largest)
             pk_ = np.maximum(0, len(self.opp_hist) - 1 - rf_)
-            known, visible, seen_t = (np.stack([h_[j_] for h_ in self.opp_hist])[pk_, np.arange(n)] for j_ in (0, 1, 3))
+            known, visible, seen_t = (_hist_pick(self.opp_hist, j_, pk_) for j_ in (0, 1, 3))
             if DRIFT_IN:
                 self._drift_pick = np.asarray(pk_, np.int64) - len(self.opp_hist)
         if self.focus_on:                                    # the delay per player: sharp while focus lasts, then dull
             self.focus = np.where(self.acquired, self.focus - DT, self.focus + FOCUS_REFILL * DT)
-            self.focus = np.clip(self.focus, -0.5, FOCUS_SECS).astype(np.float32)
+            self.focus = _clip(self.focus, -0.5, FOCUS_SECS).astype(np.float32)
             fg_ = self._sa("AIM2_FOCUS_GAIN")
             fg_ = (np.asarray(fg_).astype(np.int64) if np.ndim(fg_) else int(fg_)) if AIM2_FOCUS else FOCUS_GAIN
             dly = rf_ + np.where(self.focus > 0, -fg_, FOCUS_LOSS)
@@ -10208,9 +10315,9 @@ class DuelEnv:
             if DRIFT_IN:
                 self._drift_pick = np.asarray(pick - L_, np.int64)
             ar_ = np.arange(n)
-            known = np.stack([h_[0] for h_ in self.opp_hist])[pick, ar_]
-            visible = np.stack([h_[1] for h_ in self.opp_hist])[pick, ar_]
-            seen_t = np.stack([h_[3] for h_ in self.opp_hist])[pick, ar_]
+            known = _hist_pick(self.opp_hist, 0, pick, ar_)
+            visible = _hist_pick(self.opp_hist, 1, pick, ar_)
+            seen_t = _hist_pick(self.opp_hist, 3, pick, ar_)
         opp_vel = self.opp_hist[max(0, len(self.opp_hist) - 1 - self.vel_frames)][2]
         if SENSE_MINOR:                                      # (SENSE_MINOR) his facing, crouch, air and weapon as seen with his place
             self._sm_note(opp, rf_, pick if self.focus_on else None)
@@ -10249,7 +10356,7 @@ class DuelEnv:
             psp_ = self._sa("PERCEPT_SPEED")
             if np.any(np.asarray(psp_) > 0):                 # a target that crosses the view fast is judged worse
                 tb_ = known - eye
-                br_ = np.stack([np.degrees(np.arctan2(tb_[:, 1], tb_[:, 0])),
+                br_ = _stack([np.degrees(np.arctan2(tb_[:, 1], tb_[:, 0])),
                                 np.degrees(np.arctan2(tb_[:, 2], np.hypot(tb_[:, 0], tb_[:, 1]) + 1e-6))], 1).astype(np.float32)
                 dy_ = (br_[:, 0] - self.bearing[:, 0] + 180.0) % 360.0 - 180.0
                 w_ = np.hypot(dy_, br_[:, 1] - self.bearing[:, 1]) / DT * (visible & self.bearing_ok)
@@ -10264,9 +10371,9 @@ class DuelEnv:
                             self.rng.normal(0, 1, (n, 2))).astype(np.float32)
             t_ = known - eye
             hd_ = np.hypot(t_[:, 0], t_[:, 1]) + 1e-6
-            d_ = np.linalg.norm(t_, axis=1)
+            d_ = _norm(t_, axis=1)
             off = np.tan(np.radians(self.percept)) * d_[:, None] * (visible & (self.script == 0))[:, None]
-            dk_ = np.stack([-t_[:, 1] / hd_ * off[:, 0], t_[:, 0] / hd_ * off[:, 0], off[:, 1]], 1).astype(np.float32)
+            dk_ = _stack([-t_[:, 1] / hd_ * off[:, 0], t_[:, 0] / hd_ * off[:, 0], off[:, 1]], 1).astype(np.float32)
             if AIM2_SPLIT:                                   # (AIM2_SPLIT) the world picture keeps (1 - AIM2_SPLIT_W) of it
                 sw_ = self._sa("AIM2_SPLIT_W")
                 known_w = (known + ((1.0 - sw_) if not np.ndim(sw_) else (1.0 - sw_)[:, None]) * dk_).astype(np.float32)
@@ -10291,35 +10398,35 @@ class DuelEnv:
         if AIM2_SPLIT:                                       # (AIM2_SPLIT) the angles between the world's place and the aim's
             tw_ = known + np.array([0, 0, 4.0], np.float32) - eye
             hw_ = np.hypot(tw_[:, 0], tw_[:, 1]) + 1e-6
-            self._a2_dang = np.stack([np.degrees((np.arctan2(to[:, 1], to[:, 0]) - np.arctan2(tw_[:, 1], tw_[:, 0]) + np.pi)
+            self._a2_dang = _stack([np.degrees((np.arctan2(to[:, 1], to[:, 0]) - np.arctan2(tw_[:, 1], tw_[:, 0]) + np.pi)
                                                  % (2 * np.pi) - np.pi),
                                       np.degrees(-np.arctan2(to[:, 2], hd) + np.arctan2(tw_[:, 2], hw_))], 1).astype(np.float32)
         # reticle distance to the enemy, in degrees: coarse (+-15) and fine (+-2) readings, both axes
         ey = np.degrees((ang_yaw + np.pi) % (2 * np.pi) - np.pi)
         ep_ = np.degrees(ang_pit)
-        dist3 = np.linalg.norm(to, axis=1) + 1e-6
+        dist3 = _norm(to, axis=1) + 1e-6
         on_target = self._seg_box(eye, eye + fdir.astype(np.float32) * 4000.0, known_a,
                                   np.where(self.duck[opp], TOP_DUCK, TOP)) & visible
         if AIM2_SPLIT:                                       # (AIM2_SPLIT) how big he looks: by the world's distance
-            dist3 = np.linalg.norm(known + np.array([0, 0, 4.0], np.float32) - eye, axis=1) + 1e-6
+            dist3 = _norm(known + np.array([0, 0, 4.0], np.float32) - eye, axis=1) + 1e-6
         size = np.degrees(np.arctan2(20.0, dist3)) / 10.0      # how big the target looks
         opp_feat = np.concatenate([[exact], [np.exp(-seen_t)], rel.T, ovel.T, [np.sin(ang_yaw)], [np.cos(ang_yaw)],
                                    [np.cos(ang_pit)], [np.sin(ang_pit)],
-                                   [np.clip(ey / 15.0, -1, 1)], [np.clip(ey / 2.0, -1, 1)],
-                                   [np.clip(ep_ / 15.0, -1, 1)], [np.clip(ep_ / 2.0, -1, 1)],
-                                   [on_target.astype(np.float32)], [np.clip(size, 0, 1)]], 0).T * (seen_t < 5)[:, None]
+                                   [_clip(ey / 15.0, -1, 1)], [_clip(ey / 2.0, -1, 1)],
+                                   [_clip(ep_ / 15.0, -1, 1)], [_clip(ep_ / 2.0, -1, 1)],
+                                   [on_target.astype(np.float32)], [_clip(size, 0, 1)]], 0).T * (seen_t < 5)[:, None]
         # incoming projectiles (the opponent's), nearest N_PROJ: position, velocity, kind (rocket / grenade / plasma)
         rk = np.zeros((n, 9 * N_PROJ), np.float32)
         orp, orv, ora, orw = self.rp[opp], self.rv[opp], self.ra[opp], self.rw[opp]
-        dist = np.where(ora, np.linalg.norm(orp - pos[:, None, :], axis=2), 1e9)
+        dist = np.where(ora, _norm(orp - pos[:, None, :], axis=2), 1e9)
         order = np.argsort(dist, axis=1)[:, :N_PROJ]
         ar = np.arange(n)
-        for j in range(N_PROJ):
+        for j in (range(N_PROJ) if not PROJ_SEE else ()):    # (the frame budget, 2026-10-29: PROJ_SEE's block replaces it below)
             idx = order[:, j]
             ok = dist[ar, idx] < 1500
             if self.fov_sight:
                 to_p = orp[ar, idx] - eye
-                dn = np.linalg.norm(to_p, axis=1) + 1e-6
+                dn = _norm(to_p, axis=1) + 1e-6
                 ok &= ((to_p * fdir).sum(1) / dn > self.fov()[2]) | (dn < 400.0)
             rk[:, 9 * j:9 * j + 3] = rot(orp[ar, idx] - pos) / 1000.0 * ok[:, None]
             rk[:, 9 * j + 3:9 * j + 6] = rot(orv[ar, idx]) / 1000.0 * ok[:, None]
@@ -10333,8 +10440,8 @@ class DuelEnv:
         # items: where the nearest one of each big kind is (map knowledge), and whether it is up, but only
         # while looking at it from within 1500 units (no timers given: remembering them is the player's job)
         up = np.repeat(self.item_up, 2, axis=0)                               # per player (its match)
-        items = np.concatenate([self._item_block(ids, 0, pos, eye, fdir, up, rot) for ids in self.slot_items], 1)
-        own = np.stack([self.hp / 200.0, self.armor / 200.0, np.minimum(self.cool, 1.5) / 1.5, self.pitch / 90.0,
+        items = self._item_blocks([(ids, 0) for ids in self.slot_items], pos, eye, fdir, up, rot)
+        own = _stack([self.hp / 200.0, self.armor / 200.0, np.minimum(self.cool, 1.5) / 1.5, self.pitch / 90.0,
                         (self.hp <= 0).astype(np.float32)], 1)
         # movement-round goal: where it is and the next waypoint on the way (zeros in every other round)
         goal = np.zeros((n, N_GOAL), np.float32)
@@ -10348,29 +10455,29 @@ class DuelEnv:
             cg, sg = c[gi], si[gi]
 
             def rotg(v):
-                return np.stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1], v[:, 2]], 1)
+                return _stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1], v[:, 2]], 1)
             goal[gi, 0] = 1.0
             goal[gi, 1:4] = rotg(f.goals[g] - pos[gi]) / 2000.0
-            goal[gi, 4:7] = np.clip(rotg(wp - pos[gi]) / 500.0, -1, 1)
-        for cc in np.unique(self.course[self.course >= 0]):
+            goal[gi, 4:7] = _clip(rotg(wp - pos[gi]) / 500.0, -1, 1)
+        for cc in (np.unique(self.course[self.course >= 0]) if (self.course >= 0).any() else ()):
             C = self.courses[int(cc)]
             ci_ = np.nonzero(self.course == cc)[0]
             cg, sg = c[ci_], si[ci_]
 
             def ahead(dist_):
                 pr = np.minimum(self.prog[ci_] + dist_, C["cum"][-1])
-                return np.stack([np.interp(pr, C["cum"], C["path"][:, 0]), np.interp(pr, C["cum"], C["path"][:, 1])], 1)
+                return _stack([np.interp(pr, C["cum"], C["path"][:, 0]), np.interp(pr, C["cum"], C["path"][:, 1])], 1)
 
             def rotc(v):
-                return np.stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1]], 1)
+                return _stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1]], 1)
             goal[ci_, 0] = 1.0
             if self.fov_sight:                               # the track has to be seen; only its far end is known
-                goal[ci_, 1:3] = np.clip(rotc(C["path"][-1][None] - pos[ci_, :2]) / 2000.0, -3, 3)
+                goal[ci_, 1:3] = _clip(rotc(C["path"][-1][None] - pos[ci_, :2]) / 2000.0, -3, 3)
             else:
                 goal[ci_, 1:3] = rotc(ahead(600.0) - pos[ci_, :2]) / 2000.0
-                goal[ci_, 4:6] = np.clip(rotc(ahead(200.0) - pos[ci_, :2]) / 500.0, -1, 1)
+                goal[ci_, 4:6] = _clip(rotc(ahead(200.0) - pos[ci_, :2]) / 500.0, -1, 1)
         obs = np.concatenate([rot(vel) / 400.0, ground[:, None], own, self.mv / 30.0, walls, floors, opp_feat, rk,
-                              np.eye(NW, dtype=np.float32)[self.weapon][:, OBS_W], self.has[:, OBS_W].astype(np.float32),
+                              _EYE_NW[self.weapon][:, OBS_W], self.has[:, OBS_W].astype(np.float32),
                               (self.ammo / AMMO_MAX)[:, OBS_W], items, goal, self._extra(pos, vel, eye, fdir, up, rot, c, si,
                                                                                          yaw, pit, visible),
                               self._fight(pos, eye, rot, visible), self._mem(opp), self._routes(pos, rot), self._pad_ear(yaw),
@@ -11564,7 +11671,7 @@ class DuelEnv:
             self.drift_pk, self.drift_foe = np.zeros(n, np.int64), np.full(n, -1, np.int64)
             self.drift_wn, self.drift_an = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
             self.drift_q = []
-        ang = np.stack([ey, ep], 1).astype(np.float32)
+        ang = _stack([ey, ep], 1).astype(np.float32)
         pk = getattr(self, "_drift_pick", None)
         pk = np.zeros(n, np.int64) if pk is None else np.asarray(pk, np.int64).reshape(n)
         self._drift_pick = None
@@ -11575,7 +11682,7 @@ class DuelEnv:
         foe = np.asarray(opp, np.int64).reshape(n)           # as it is) and read as a new sighting (DRIFT_JUMP), the rate zeroed
         now = np.asarray(visible, bool)[:n] & (self.hp[:n] > 0)
         ok = (now & self.drift_ok & (pk == self.drift_pk) & (foe == self.drift_foe)
-              & (np.linalg.norm(pos - self.drift_pos, axis=1) < DRIFT_JUMP) & (np.linalg.norm(known - self.drift_kn, axis=1) < DRIFT_JUMP))
+              & (_norm(pos - self.drift_pos, axis=1) < DRIFT_JUMP) & (_norm(known - self.drift_kn, axis=1) < DRIFT_JUMP))
         d_ = ang - self.drift_ang
         d_[:, 0] = (d_[:, 0] + 180.0) % 360.0 - 180.0
         rate = d_ / DT                                       # degrees a second, as the perceived picture moved
@@ -11596,7 +11703,7 @@ class DuelEnv:
             rate = np.where(np.abs(rate) < DRIFT_MIN, 0.0, rate)
             sm = np.where(np.abs(sm) < DRIFT_MIN, 0.0, sm)
         sc = np.array(DRIFT_SCALE, np.float32)
-        cur = np.concatenate([np.clip(rate / sc, -1, 1), np.clip(sm / sc, -1, 1)], 1).astype(np.float32)
+        cur = np.concatenate([_clip(rate / sc, -1, 1), _clip(sm / sc, -1, 1)], 1).astype(np.float32)
         dq = int(round(DRIFT_DELAY / 1000.0 / DT))
         if dq <= 0:
             return cur
@@ -11605,7 +11712,7 @@ class DuelEnv:
             self.drift_q.pop(0)
         if len(self.drift_q) <= dq:
             return out
-        held = np.stack([q_[1] for q_ in self.drift_q]).all(0)
+        held = _stack([q_[1] for q_ in self.drift_q]).all(0)
         return np.where(held[:, None], self.drift_q[0][0], 0.0).astype(np.float32)
 
     def _sm_note(self, opp, rf_, pick):
@@ -11625,11 +11732,11 @@ class DuelEnv:
             self.sm_hist.insert(0, self.sm_hist[0])
         ar = np.arange(n)
         pk = np.asarray(pick, np.int64) if pick is not None else np.broadcast_to(np.maximum(0, L_ - 1 - np.asarray(rf_, np.int64)), (n,))
-        H = [np.stack([h_[k_] for h_ in self.sm_hist]) for k_ in range(5)]
         rho = math.exp(-DT / max(SM_FACE_TAU, 1e-3))
         self.sm_face = (rho * self.sm_face + math.sqrt(1.0 - rho * rho) * SM_FACE_DEG * self.rng.normal(0, 1, n)).astype(np.float32)
         o_ = np.asarray(opp, np.int64)
-        self._sm_e = dict(yaw=H[0][pk, o_] + self.sm_face, duck=H[1][pk, o_], air=H[2][pk, o_], weapon=H[3][pk, o_], pos=H[4][pk, o_])
+        H = [_hist_pick(self.sm_hist, k_, pk, o_) for k_ in range(5)]     # (each entry read where it is: _hist_pick)
+        self._sm_e = dict(yaw=H[0] + self.sm_face, duck=H[1], air=H[2], weapon=H[3], pos=H[4])
 
     def _vel_percept(self, v):
         """(VEL_FIX) the enemy's velocity as he reads it: times a drifting scale error (VEL_WEBER, VEL_TAU), a speed below
@@ -11689,7 +11796,7 @@ class DuelEnv:
             self.a3_e, self.a3_b, self.a3_ok = e_, np.stack([by_, bp_], 1), acq_
             row_ += [np.where(two_, np.hypot(sl_[:, 0], sl_[:, 1]) / DT, 0.0),
                      np.exp(-np.maximum(self.a3_run - 1.0, 0.0) * DT / np.asarray(self._sa("AIM3_FIX_TAU"), np.float64))]
-        self.a2_hist.append(np.stack(row_, 1))
+        self.a2_hist.append(_stack(row_, 1))
         keep = max(self.react_frames + FOCUS_LOSS, self.vel_frames) + 3
         while len(self.a2_hist) > keep:
             self.a2_hist.pop(0)
@@ -11718,10 +11825,8 @@ class DuelEnv:
         i1 = (L - 1) - back
         i0 = i1 - 1
         ok = i0 >= 0
-        A = np.stack(H)                                      # (L, n, 5)
-        ar = np.arange(n)
-        h1 = A[np.maximum(i1, 0), ar]
-        h0 = A[np.maximum(i0, 0), ar]
+        h1 = _hist_pick(H, None, np.maximum(i1, 0))         # (_stack(H): L, n, 5, read at these rows)
+        h0 = _hist_pick(H, None, np.maximum(i0, 0))
         w = lambda x: (x + 180.0) % 360.0 - 180.0
         sy = w(h1[:, 2] - h0[:, 2]) - w(h1[:, 0] - h0[:, 0])     # the target's turn across his view, a frame
         sp = (h1[:, 3] - h0[:, 3]) - (h1[:, 1] - h0[:, 1])
@@ -11729,11 +11834,11 @@ class DuelEnv:
         slip = np.where(both, np.hypot(sy * np.cos(np.radians(h1[:, 3])), sp) / DT, 0.0)
         y1, e1, by, bp = (np.radians(h1[:, j]) for j in range(4))
         cosang = np.cos(e1) * np.cos(bp) * np.cos(by - y1) + np.sin(e1) * np.sin(bp)
-        ecc = np.where((i1 >= 0) & (h1[:, 4] > 0), np.degrees(np.arccos(np.clip(cosang, -1.0, 1.0))), 0.0)
+        ecc = np.where((i1 >= 0) & (h1[:, 4] > 0), np.degrees(np.arccos(_clip(cosang, -1.0, 1.0))), 0.0)
         g_ = self._sa
         err = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
                + np.minimum(g_("AIM2_C_ECC") * np.maximum(0.0, ecc - g_("AIM2_E0")), g_("AIM2_CAP_ECC")))
-        if AIM3 and A.shape[2] >= 7:                         # (AIM3) the same two terms against the eye, blended by AIM3_W
+        if AIM3 and np.shape(H[-1])[-1] >= 7:                # (AIM3) the same two terms against the eye, blended by AIM3_W (_stack(H).shape[2])
             slip3 = np.where((i1 >= 0) & (h1[:, 4] > 0), h1[:, 5], 0.0)
             ecc3 = ecc * h1[:, 6]
             err3 = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip3 - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
@@ -11753,7 +11858,7 @@ class DuelEnv:
             self.rf_e = np.zeros(n, np.float32)
         rho = math.exp(-DT / max(RANGE_TAU, 1e-3))
         self.rf_e = (rho * self.rf_e + math.sqrt(1.0 - rho * rho) * RANGE_WEBER * self.rng.normal(0, 1, n)).astype(np.float32)
-        g_ = (np.asarray(visible, bool)[:n] & (self.script[:n] == 0)).astype(np.float32) * np.clip(self.rf_e, -0.5, 0.5)
+        g_ = (np.asarray(visible, bool)[:n] & (self.script[:n] == 0)).astype(np.float32) * _clip(self.rf_e, -0.5, 0.5)
         self._rf_g = g_                                      # (AIM2_SPLIT: the same share for the world's place)
         return (known + (known - eye) * g_[:, None]).astype(np.float32)
 
@@ -11777,7 +11882,7 @@ class DuelEnv:
         P, V = self.rp[oth].reshape(n, -1, 3), self.rv[oth].reshape(n, -1, 3)
         A, W, G = self.ra[oth].reshape(n, -1), self.rw[oth].reshape(n, -1), self.rage[oth].reshape(n, -1)
         to = P - eye[:, None, :]
-        dist = np.linalg.norm(to, axis=2) + 1e-6
+        dist = _norm(to, axis=2) + 1e-6
         see = A & (dist < PROJ_FAR) & ((to * fdir[:, None, :]).sum(2) / dist > self.fov()[2][:, None])
         ii, kk = np.nonzero(see)
         if len(ii):
@@ -11786,13 +11891,19 @@ class DuelEnv:
         if PROJ_FIX:                                         # (PROJ_FIX) noticed late, read late, the fuse only if followed
             P, V, G, see = self._proj_fix(P, V, A, G, see)
             to = P - eye[:, None, :]
-            dist = np.linalg.norm(to, axis=2) + 1e-6
+            dist = _norm(to, axis=2) + 1e-6
         d = np.where(see, dist, 1e9)
+        base, more = np.zeros((n, S6, 9), np.float32), np.zeros((n, S6, 3), np.float32)
+        if not (d < 1e8).any():                              # (the frame budget, 2026-10-29) none in sight: every row below is
+            return base[:, :N_PROJ].reshape(n, -1), np.concatenate([base[:, N_PROJ:].reshape(n, -1), more.reshape(n, -1)], 1)  # times ok = 0
         order = np.argsort(d, axis=1)[:, :S6]
         ar = np.arange(n)
-        base, more = np.zeros((n, S6, 9), np.float32), np.zeros((n, S6, 3), np.float32)
-        rad = np.ones(NW, np.float32)
-        rad[RL], rad[GL], rad[PG] = P_RADIUS[RL], P_RADIUS[GL], P_RADIUS[PG]
+        global _PROJ_RAD
+        if _PROJ_RAD is None:
+            _PROJ_RAD = np.ones(NW, np.float32)
+            _PROJ_RAD[RL], _PROJ_RAD[GL], _PROJ_RAD[PG] = P_RADIUS[RL], P_RADIUS[GL], P_RADIUS[PG]
+            _PROJ_RAD.flags.writeable = False
+        rad = _PROJ_RAD
         for j in range(order.shape[1]):
             idx = order[:, j]
             ok = d[ar, idx] < 1e8
@@ -11801,11 +11912,11 @@ class DuelEnv:
             base[:, j, 3:6] = rot(v_) / 1000.0 * ok[:, None]
             base[:, j, 6], base[:, j, 7], base[:, j, 8] = ok & (w_ == RL), ok & (w_ == GL), ok & (w_ == PG)
             rel, rv_ = p_ - pos, v_ - vel                    # (as if both kept their speed: a grenade's bounce is not foreseen)
-            t_ = np.clip(-(rel * rv_).sum(1) / np.maximum((rv_ * rv_).sum(1), 1.0), 0.0, 2.0)
-            near = np.linalg.norm(rel + rv_ * t_[:, None], axis=1)
-            more[:, j, 0] = np.where(w_ == GL, np.clip((P_FUSE[GL] - G[ar, idx]) / P_FUSE[GL], 0.0, 1.0), 0.0) * ok
+            t_ = _clip(-(rel * rv_).sum(1) / np.maximum((rv_ * rv_).sum(1), 1.0), 0.0, 2.0)
+            near = _norm(rel + rv_ * t_[:, None], axis=1)
+            more[:, j, 0] = np.where(w_ == GL, _clip((P_FUSE[GL] - G[ar, idx]) / P_FUSE[GL], 0.0, 1.0), 0.0) * ok
             more[:, j, 1] = t_ / 2.0 * ok
-            more[:, j, 2] = np.clip(near / rad[w_], 0.0, 3.0) / 3.0 * ok
+            more[:, j, 2] = _clip(near / rad[w_], 0.0, 3.0) / 3.0 * ok
         return base[:, :N_PROJ].reshape(n, -1), np.concatenate([base[:, N_PROJ:].reshape(n, -1), more.reshape(n, -1)], 1)
 
     def _proj_fix(self, P, V, A, G, see):
@@ -11856,7 +11967,7 @@ class DuelEnv:
                 jd_, ji_ = jd_.copy(), ji_.copy()
                 jd_[w_], ji_[w_] = J.wjd[self.way[ii][w_] - 1, g[w_], node[w_]], J.wji[self.way[ii][w_] - 1, g[w_], node[w_]]
             out[ii, :JL.N_JUMP] = JL.inputs(J.jumps if getattr(J, "rj", False) else self.jumps, jd_, np.where(gi >= 0, ji_, -1),   # (RJ_RUN_P, RJ_OPEN: its own list)
-                                           np.linalg.norm(J.nodes[node] - pos[ii], axis=1))
+                                           _norm(J.nodes[node] - pos[ii], axis=1))
         on = (self.weapon == GL) & (self.hp > 0) & (visible | (seen_t < GL_KNOWN))
         if on.any():
             to = known - np.array([0, 0, 20.0], np.float32) - eye       # (the floor at his feet, about)
@@ -11868,8 +11979,8 @@ class DuelEnv:
             ey = np.degrees((np.arctan2(to[:, 1], to[:, 0]) - yaw + np.pi) % (2 * np.pi) - np.pi)
             ep = np.degrees(-(th - 0.2 * np.cos(th)) - pit)
             tf = D / np.maximum(v_ * np.cos(th), 1.0)
-            out[:, JL.N_JUMP:JL.N_JUMP + 6] = np.stack([np.clip(ey / 30.0, -1, 1), np.clip(ey / 2.0, -1, 1), np.clip(ep / 15.0, -1, 1),
-                                           np.clip(ep / 2.0, -1, 1), np.clip(tf / 1.5, 0, 2), np.ones(len(pos))], 1) * reach[:, None]
+            out[:, JL.N_JUMP:JL.N_JUMP + 6] = _stack([_clip(ey / 30.0, -1, 1), _clip(ey / 2.0, -1, 1), _clip(ep / 15.0, -1, 1),
+                                           _clip(ep / 2.0, -1, 1), _clip(tf / 1.5, 0, 2), np.ones(len(pos))], 1) * reach[:, None]
         if getattr(self, "_pm", None) is not None:           # the projectiles he sees beyond the nearest two, and what each is about to do
             out[:, JL.N_JUMP + 6:N_V15 - N_LEGS - N_EN] = self._pm
         if LEGS:                                             # his legs: the switch as it stands, and that they carried him on the last frame
@@ -12098,10 +12209,10 @@ class DuelEnv:
         bp = e_ + f_ * bd[:, None]
         out[ii, 0] = 1.0
         out[ii, 1] = np.minimum(bd / 2000.0, 2.0)
-        out[ii, 2] = np.clip((bp[:, 2] - e_[:, 2]) / 300.0, -1.0, 1.0)
-        out[ii, 3] = np.clip((bd - np.linalg.norm(kn - e_, axis=1)) / 500.0, -1.0, 1.0) * vis
+        out[ii, 2] = _clip((bp[:, 2] - e_[:, 2]) / 300.0, -1.0, 1.0)
+        out[ii, 3] = _clip((bd - _norm(kn - e_, axis=1)) / 500.0, -1.0, 1.0) * vis
         kn_a = kn if (known_a is None or not AIM2_SPLIT) else known_a[ii].astype(np.float32)   # (AIM2_SPLIT) the aim's place
-        out[ii, 4] = np.clip(1.0 - np.linalg.norm(bp - kn_a, axis=1) / P_RADIUS[RL], 0.0, 1.0) * vis * (fr < 1.0)
+        out[ii, 4] = _clip(1.0 - _norm(bp - kn_a, axis=1) / P_RADIUS[RL], 0.0, 1.0) * vis * (fr < 1.0)
         jj = np.nonzero(vis)[0]
         if not len(jj):
             return out
@@ -12111,38 +12222,38 @@ class DuelEnv:
         air = self._sm_e["air"][k] if SENSE_MINOR else self.state[opp[k], 6] < 0.5
         feet = kn2 - np.array([0, 0, 24.0], np.float32)
         c_ = float(P_SPEED[RL])
-        t = np.linalg.norm(feet - e2, axis=1) / c_
+        t = _norm(feet - e2, axis=1) / c_
         for _ in range(3):                                   # the flight time and his place by then, each from the other
             t = np.minimum(t, 3.0)
             dz = np.where(air, ov[:, 2] * t - 400.0 * t * t, 0.0)
-            m = feet + np.stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)
+            m = feet + _stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)
             aimz = np.minimum(m[:, 2], feet[:, 2])           # (aimed at the floor: no higher than his feet now)
-            t = np.linalg.norm(np.stack([m[:, 0], m[:, 1], aimz], 1) - e2, axis=1) / c_
+            t = _norm(_stack([m[:, 0], m[:, 1], aimz], 1) - e2, axis=1) / c_
         t = np.minimum(t, 3.0)
         dz = np.where(air, ov[:, 2] * t - 400.0 * t * t, 0.0)
-        m = (feet + np.stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)).astype(np.float32)
+        m = (feet + _stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)).astype(np.float32)
         top = np.maximum(m[:, 2], feet[:, 2]) + 40.0
-        st = np.stack([m[:, 0], m[:, 1], top], 1).astype(np.float32)
+        st = _stack([m[:, 0], m[:, 1], top], 1).astype(np.float32)
         frd = self.w.rays(st, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
         found = frd < 1.0
         fz = np.where(found, top - frd * 1024.0, m[:, 2])
-        fp = np.stack([m[:, 0], m[:, 1], fz + PF_LIFT], 1).astype(np.float32)
+        fp = _stack([m[:, 0], m[:, 1], fz + PF_LIFT], 1).astype(np.float32)
         ey, ep = self._aim_at(e2, fp, yaw[k], pit[k])
         if AIM2_SPLIT:                                       # (AIM2_SPLIT) the sight error on the final angles only
             ey, ep = ey + self._a2_dang[k, 0], ep + self._a2_dang[k, 1]
         o = 5
         out[k, o] = 1.0
-        out[k, o + 1], out[k, o + 2] = np.clip(ey / 30.0, -1, 1), np.clip(ey / 2.0, -1, 1)
-        out[k, o + 3], out[k, o + 4] = np.clip(ep / 15.0, -1, 1), np.clip(ep / 2.0, -1, 1)
+        out[k, o + 1], out[k, o + 2] = _clip(ey / 30.0, -1, 1), _clip(ey / 2.0, -1, 1)
+        out[k, o + 3], out[k, o + 4] = _clip(ep / 15.0, -1, 1), _clip(ep / 2.0, -1, 1)
         out[k, o + 5] = found
-        out[k, o + 6] = np.clip((m[:, 2] - fz) / 200.0, 0.0, 2.0) * found
-        out[k, o + 7] = np.clip(t / 1.5, 0.0, 2.0)
+        out[k, o + 6] = _clip((m[:, 2] - fz) / 200.0, 0.0, 2.0) * found
+        out[k, o + 7] = _clip(t / 1.5, 0.0, 2.0)
         out[k, o + 8] = self._v02_clear(e2, fp)
         # ---- the nearest wall by that place, at the height of his middle
         o = 14
         mid = (fp + np.array([0, 0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
         an = np.linspace(0.0, 2 * np.pi, RAIM_WALL_N, endpoint=False)
-        dw = np.stack([np.cos(an), np.sin(an), np.zeros(RAIM_WALL_N)], 1).astype(np.float32)
+        dw = _stack([np.cos(an), np.sin(an), np.zeros(RAIM_WALL_N)], 1).astype(np.float32)
         fw = self.w.rays_each(mid, np.repeat(dw[None], len(k), 0), RAIM_WALL, mask=self.sight)
         j_ = fw.argmin(1)
         fmin = fw[np.arange(len(k)), j_]
@@ -12154,7 +12265,7 @@ class DuelEnv:
         out[k, o] = hit
         out[k, o + 1], out[k, o + 2] = np.sin(rel) * hit, np.cos(rel) * hit
         out[k, o + 3] = np.where(hit, dist / RAIM_WALL, 1.0)
-        out[k, o + 4], out[k, o + 5] = np.clip(wy / 30.0, -1, 1) * hit, np.clip(wpi / 15.0, -1, 1) * hit
+        out[k, o + 4], out[k, o + 5] = _clip(wy / 30.0, -1, 1) * hit, _clip(wpi / 15.0, -1, 1) * hit
         return out
 
     def _pf_load(self):
@@ -12210,7 +12321,7 @@ class DuelEnv:
             wb = W[pn[None, :], nb[:, None]].astype(np.float32)      # the way from the believed place to each place (16ths of a second)
             wm = W[na[:, None], pn[None, :]].astype(np.float32)      # ... from each place to him
             wbm = W[na, nb].astype(np.float32)[:, None]              # ... from the believed place to him
-            ok = (wb < 255) & (wm < 255) & (np.linalg.norm(pps[None, :, :] - p_[:, None, :], axis=2) >= PF_SELF)
+            ok = (wb < 255) & (wm < 255) & (_norm(pps[None, :, :] - p_[:, None, :], axis=2) >= PF_SELF)
             det = np.maximum(np.where(wbm < 255, wb + wm - wbm, wb + wm), 0.0) / 16.0
             score = np.where(ok, det + 0.01 * wb / 16.0, np.inf)
             order = np.argsort(score, axis=1, kind="stable")[:, :S]
@@ -12219,14 +12330,14 @@ class DuelEnv:
             pp = (pps[order] + np.array([0, 0, PF_LIFT], np.float32)).astype(np.float32)        # (k, S, 3)
             ey, ep = self._aim_at(e_[:, None, :], pp, yaw[ii][:, None], pit[ii][:, None])
             to = pp - e_[:, None, :]
-            d = np.linalg.norm(to, axis=2)
+            d = _norm(to, axis=2)
             bt = np.asarray(self.v02_bt_now, np.float32)[ii]
             since = bt - np.minimum(bt, 1.0)                 # (the believed place is where he was a second after the last news)
             blk = np.zeros((len(ii), PF_SLOTS, PF_F), np.float32)
-            blk[:, :S, 0] = np.clip(ey / 30.0, -1, 1)
-            blk[:, :S, 1] = np.clip(ep / 15.0, -1, 1)
+            blk[:, :S, 0] = _clip(ey / 30.0, -1, 1)
+            blk[:, :S, 1] = _clip(ep / 15.0, -1, 1)
             blk[:, :S, 2] = np.minimum(d / 2000.0, 1.5)
-            blk[:, :S, 3] = np.clip((wb[ar, order] / 16.0 - since[:, None]) / 5.0, -1, 1)
+            blk[:, :S, 3] = _clip((wb[ar, order] / 16.0 - since[:, None]) / 5.0, -1, 1)
             blk[:, :S, 5] = self._v02_clear(np.repeat(e_, S, axis=0), pp.reshape(-1, 3)).reshape(len(ii), S)
             blk[:, :S, 6] = np.minimum(det[ar, order] / 5.0, 1.0)
             blk[:, :S, 7] = shs[order]
@@ -12237,10 +12348,10 @@ class DuelEnv:
                 reach = disc >= 0.0
                 th = np.arctan2(v_ * v_ - np.sqrt(np.maximum(disc, 0.0)), g_ * D)
                 epg = np.degrees(-(th - 0.2 * np.cos(th)) - pit[ii][:, None])
-                blk[:, :S, 8] = np.clip(epg / 15.0, -1, 1) * reach
-                blk[:, :S, 4] = np.clip(D / np.maximum(v_ * np.cos(th), 1.0) / 1.5, 0.0, 2.0) * reach
+                blk[:, :S, 8] = _clip(epg / 15.0, -1, 1) * reach
+                blk[:, :S, 4] = _clip(D / np.maximum(v_ * np.cos(th), 1.0) / 1.5, 0.0, 2.0) * reach
             else:
-                blk[:, :S, 4] = np.clip(d / float(P_SPEED[w_]) / 1.5, 0.0, 2.0)
+                blk[:, :S, 4] = _clip(d / float(P_SPEED[w_]) / 1.5, 0.0, 2.0)
             blk[:, :S, 9] = 1.0
             blk[:, :S, 10 + kc_] = 1.0
             blk[:, :S] *= valid[:, :, None]
@@ -12330,12 +12441,12 @@ class DuelEnv:
         on = live & self.emg_ok[:, 0]
         pw = on & self.emg_ok[:, 2]
         ey, ep = self._aim_at(eye, self.emg_pt, yaw, pit)
-        d = np.linalg.norm(self.emg_pt - eye, axis=1)
+        d = _norm(self.emg_pt - eye, axis=1)
         out[:, 0] = on
         out[:, 1] = np.sin(np.radians(ey)) * pw
         out[:, 2] = np.cos(np.radians(ey)) * pw
-        out[:, 3] = np.clip(ey / 30.0, -1, 1) * pw
-        out[:, 4] = np.clip(ep / 15.0, -1, 1) * pw
+        out[:, 3] = _clip(ey / 30.0, -1, 1) * pw
+        out[:, 4] = _clip(ep / 15.0, -1, 1) * pw
         out[:, 5] = np.minimum(d / 1500.0, 2.0) * pw
         out[:, 6] = on & self.emg_ok[:, 1]
         out[:, 7] = pw
@@ -12370,7 +12481,7 @@ class DuelEnv:
         oth_ = self._others_arr()
         kn_ = self._v02_others()[2]
         near_ = ((self.v02_bt[np.arange(self.n)[:, None], self._slot(oth_)] < V02_BY_KNOWN)
-                 & (np.linalg.norm(kn_ - self.state[:, None, :3], axis=2) < EAR_RANGE)).any(1)
+                 & (_norm(kn_ - self.state[:, None, :3], axis=2) < EAR_RANGE)).any(1)
         self.v02_by = np.where((np.asarray(shot, bool) | np.asarray(hop, bool) | np.asarray(steps, bool)) & near_ & up_, 0.0, self.v02_by).astype(np.float32)
 
     def note_take(self, i, it):
@@ -12385,7 +12496,7 @@ class DuelEnv:
                 a2_ = getattr(self, "acq2", None)
                 for j in self._mates(i):
                     sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
-                    if sees or (np.linalg.norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
+                    if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                         self.hd_ev[j, HEAD_COL["en_took_" + c_]] += 1.0
         lab = self.item_def[it][4]
         if EN_STACK and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
@@ -12393,7 +12504,7 @@ class DuelEnv:
             a2_ = getattr(self, "acq2", None)
             for j in self._mates(i):
                 sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
-                if sees or (np.linalg.norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
+                if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                     self._es_take(j, self._slot(i), kd_, float(val_), float(cap_))
         k = 0 if lab == "MH" else 1 if lab == "RA" else 2 if lab in ("YA", "GA") else -1
         if k < 0 or int(self.kind[self._match_of(i)]) in (MOVE, SOLO, RCE):     # (alone on the map: nobody else is about)
@@ -12402,7 +12513,7 @@ class DuelEnv:
         a2_ = getattr(self, "acq2", None)
         for j in self._mates(i):
             sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
-            if sees or (np.linalg.norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
+            if sees or (_norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                 self.v02_pk[j, self._slot(i), k] += 1.0
 
     # ---------------------------------------------------------------- the head's events and the win label (HEAD_EVENTS)
@@ -12515,7 +12626,7 @@ class DuelEnv:
         s = self.state
         gr_ = s[:, 6] > 0.5
         pos_ = s[:, :3]
-        moved_ = np.linalg.norm(pos_ - self.hd_pos, axis=1) > 200.0
+        moved_ = _norm(pos_ - self.hd_pos, axis=1) > 200.0
         e[:, C["takeoff"]] += self.hd_gr & ~gr_ & (s[:, 5] > 100) & ~moved_
         e[:, C["fall_land"]] += ~self.hd_gr & gr_ & (self.hd_z0 - pos_[:, 2] >= HEAD_FALL_DROP) & ~moved_
         e[:, C["weapon_change"]] += (self.weapon != self.hd_w) & ~moved_ & (self.hp > 0)
@@ -12548,7 +12659,7 @@ class DuelEnv:
 
     def _v02_clear(self, a, b):
         """is the line a -> b clear, for many pairs, as the eye sees (the sight mask); b may lie V02_SEE_TOL deep in a wall"""
-        dd = np.linalg.norm(b - a, axis=1)
+        dd = _norm(b - a, axis=1)
         if self.new_lib:
             fr = self.w.lines(a, b) if self.sight is None else self.w.lines(a, b, mask=self.sight)
         else:
@@ -12577,7 +12688,7 @@ class DuelEnv:
         fresh, acq2, kn2, so = self.v02_q[0]
         if self.react_seat is not None:                      # (SEAT_DELAYS) each seat as late as its own delay
             pk_ = np.maximum(0, len(self.v02_q) - 1 - (self.react_seat + FOCUS_LOSS))
-            fresh, acq2, kn2, so = (np.stack([q_[j_] for q_ in self.v02_q])[pk_, ar] for j_ in range(4))
+            fresh, acq2, kn2, so = (_hist_pick(self.v02_q, j_, pk_) for j_ in range(4))
         if fresh.any():
             self.v02_bt[ar2, sl] = np.where(fresh, 0.0, self.v02_bt[ar2, sl])
             hi_, hk_ = np.nonzero(fresh & ~acq2)             # ... heard only (running within HEAR): the rough place
@@ -12602,7 +12713,7 @@ class DuelEnv:
                 len_ = len_ * self.round_fac
                 if GAME_ON:                                  # (a whole game or a late round: the share of the game left)
                     len_ = np.where(self.game > 0, GAME_LEN, len_)
-            left = np.clip(1.0 - self.round_t / np.maximum(len_, 1e-3), 0.0, 1.0)[grp]
+            left = _clip(1.0 - self.round_t / np.maximum(len_, 1e-3), 0.0, 1.0)[grp]
             cs_ = self._clock_seats()
             if cs_ is not None:                              # (a check: his own clock; a whole-games network: the share of the game left)
                 lg_ = len_[grp] if isinstance(len_, np.ndarray) else len_
@@ -12610,30 +12721,30 @@ class DuelEnv:
                 if self.clock_len is not None:
                     cl_ = np.asarray(self.clock_len, np.float64)
                     lg_ = np.where(cl_ > 0, cl_, lg_)
-                left = np.clip(1.0 - cs_[0] / np.maximum(lg_, 1e-3), 0.0, 1.0)
+                left = _clip(1.0 - cs_[0] / np.maximum(lg_, 1e-3), 0.0, 1.0)
         out[:, 0] = left
         out[:, 1] = self.v02_loud
         out[:, 2] = self.v02_by < 1.0
         # ---- his position
         o = V02_GAME
-        out[:, o] = np.clip((pos[:, 2] - bel[:, 2]) / 300.0, -1.0, 1.0) * bel_ok
+        out[:, o] = _clip((pos[:, 2] - bel[:, 2]) / 300.0, -1.0, 1.0) * bel_ok
         if len(self.v02_zs):
             out[:, o + 1] = np.searchsorted(self.v02_zs, pos[:, 2] + 1.0) / float(len(self.v02_zs))
         else:
-            out[:, o + 1] = np.clip((pos[:, 2] - self.lo[2]) / max(1.0, float(self.hi[2] - self.lo[2])), 0.0, 1.0)
+            out[:, o + 1] = _clip((pos[:, 2] - self.lo[2]) / max(1.0, float(self.hi[2] - self.lo[2])), 0.0, 1.0)
         if self.v02_cell is not None:
             size_, lo_, dims_, idx_, rows_ = self.v02_cell
             ci = np.floor(pos / size_).astype(np.int64) - lo_
             ok = ((ci >= 0) & (ci < dims_)).all(1)
-            ci = np.clip(ci, 0, dims_ - 1)
+            ci = _clip(ci, 0, dims_ - 1)
             out[:, o + 2:o + 9] = rows_[np.where(ok, idx_[ci[:, 0], ci[:, 1], ci[:, 2]], 0)]
         # ---- the enemy as he believes him
         o = V02_GAME + V02_POS
         ht = self.v02_ht[ar, so]
         out[:, o] = bel_ok
-        out[:, o + 1:o + 4] = np.clip(rot(bel - pos) / 1500.0, -2.0, 2.0) * bel_ok[:, None]
+        out[:, o + 1:o + 4] = _clip(rot(bel - pos) / 1500.0, -2.0, 2.0) * bel_ok[:, None]
         out[:, o + 4] = np.minimum(ht, 20.0) / 20.0
-        out[:, o + 5:o + 8] = np.clip(rot(self.v02_hp[ar, so] - pos) / 1500.0, -2.0, 2.0) * (ht < 90.0)[:, None]
+        out[:, o + 5:o + 8] = _clip(rot(self.v02_hp[ar, so] - pos) / 1500.0, -2.0, 2.0) * (ht < 90.0)[:, None]
         out[:, o + 8] = np.where(bel_ok, np.minimum(bt * 400.0, 3000.0) / 3000.0, 1.0)
         way = np.ones((n, 3), np.float32)
         R = self.route
@@ -12642,7 +12753,7 @@ class DuelEnv:
             if self.v02_ways is not None:
                 na = R.locate(pos)
                 v_ = self.v02_ways[nb, na]
-                t_ = v_ / 16.0 + np.linalg.norm(R.nodes[na] - pos, axis=1) / 320.0
+                t_ = v_ / 16.0 + _norm(R.nodes[na] - pos, axis=1) / 320.0
                 way[:, 0] = np.where(bel_ok & (v_ < 255), np.minimum(t_, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
             for j_, g_ in enumerate(self.v02_big):
                 if g_ >= 0:
@@ -12661,7 +12772,7 @@ class DuelEnv:
         o = V02_GAME + V02_POS + V02_BEL
         out[:, o:o + V02_ITEMS] = 1.0
         if self.nI:
-            d_it = np.linalg.norm(self.item_pos[None, :, :] - pos[:, None, :], axis=2)
+            d_it = _norm(self.item_pos[None, :, :] - pos[:, None, :], axis=2)
             for j_, (ids_, rank_) in enumerate(self.v02_slots):
                 if len(ids_) > rank_:
                     dj_ = d_it[:, ids_]
@@ -12672,7 +12783,7 @@ class DuelEnv:
         P = len(self.v02_pp)
         if P:
             S = min(V02_SLOTS, P)
-            d_pl = np.linalg.norm(self.v02_pp[None, :, :] - pos[:, None, :], axis=2)
+            d_pl = _norm(self.v02_pp[None, :, :] - pos[:, None, :], axis=2)
             order = np.argsort(d_pl, axis=1)[:, :S]
             self.v02_tick += 1
             sel = np.nonzero((self.v02_tick + ar) % V02_SEE_EVERY == 0)[0]      # the look: every V02_SEE_EVERY frames a player
@@ -12687,12 +12798,12 @@ class DuelEnv:
             blk[:, :S, 0] = (c[:, None] * rel[:, :, 0] + si[:, None] * rel[:, :, 1]) / 1500.0
             blk[:, :S, 1] = (-si[:, None] * rel[:, :, 0] + c[:, None] * rel[:, :, 1]) / 1500.0
             blk[:, :S, 2] = rel[:, :, 2] / 1500.0
-            blk[:, :S, :3] = np.clip(blk[:, :S, :3], -2.0, 2.0)
+            blk[:, :S, :3] = _clip(blk[:, :S, :3], -2.0, 2.0)
             blk[:, :S, 3] = np.minimum(d_pl[ar2, order] / 2000.0, 1.5)
             blk[:, :S, 4] = see
-            blk[:, :S, 5] = np.where(bel_ok[:, None], np.minimum(np.linalg.norm(pp_ - bel[:, None, :], axis=2) / 1500.0, 1.0), 1.0)
+            blk[:, :S, 5] = np.where(bel_ok[:, None], np.minimum(_norm(pp_ - bel[:, None, :], axis=2) / 1500.0, 1.0), 1.0)
             blk[:, :S, 6:10] = self.v02_pf[order]
-            nearest_ = np.linalg.norm(self.v02_pp[None, :, :] - bel[:, None, :], axis=2).argmin(1)
+            nearest_ = _norm(self.v02_pp[None, :, :] - bel[:, None, :], axis=2).argmin(1)
             blk[:, :S, 10] = (order == nearest_[:, None]) & bel_ok[:, None]
             blk[:, :S, 11] = 1.0
             out[:, o:] = blk.reshape(n, -1)
@@ -12710,7 +12821,7 @@ class DuelEnv:
         j = np.asarray(k) - HOLD_INTENT
         if not self.hold_n:
             return np.zeros(len(j), bool)
-        d = self.state[ii, :3] - self.hold_pos[np.clip(j, 0, self.hold_n - 1)]
+        d = self.state[ii, :3] - self.hold_pos[_clip(j, 0, self.hold_n - 1)]
         at_ = (j >= 0) & (j < self.hold_n) & (np.hypot(d[:, 0], d[:, 1]) < HOLD_R) & (np.abs(d[:, 2]) < HOLD_Z)
         if RACE:                                             # (RACE) a race's spot is no holding place
             at_ = at_ & (self.rc_leg[np.asarray(ii)] < 0)
@@ -12737,13 +12848,13 @@ class DuelEnv:
         blk[:, :H, 0] = (c[:, None] * rel[:, :, 0] + si[:, None] * rel[:, :, 1]) / 1500.0
         blk[:, :H, 1] = (-si[:, None] * rel[:, :, 0] + c[:, None] * rel[:, :, 1]) / 1500.0
         blk[:, :H, 2] = rel[:, :, 2] / 1500.0
-        blk[:, :H, :3] = np.clip(blk[:, :H, :3], -2.0, 2.0)
+        blk[:, :H, :3] = _clip(blk[:, :H, :3], -2.0, 2.0)
         blk[:, :H, 3] = 1.0
         R = self.route
         if R is not None and self.v02_ways is not None and len(self.hold_node) == H:
             na = R.locate(pos)
             v_ = self.v02_ways[self.hold_node[None, :], na[:, None]]     # (the way from his point to the place's, sixteenths of a second)
-            t_ = v_ / 16.0 + (np.linalg.norm(R.nodes[na] - pos, axis=1) / 320.0)[:, None]
+            t_ = v_ / 16.0 + (_norm(R.nodes[na] - pos, axis=1) / 320.0)[:, None]
             blk[:, :H, 3] = np.where(v_ < 255, np.minimum(t_, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
         blk[:, :H, 4:6] = self.hold_feat[None, :, :]
         if self.hold_n:
@@ -12766,7 +12877,7 @@ class DuelEnv:
         if X is not None and st is not None:
             g, node, ok, t = st
             for k in range(N_WAYS - 1):
-                out[:, N_WAYS + k] = np.clip((X.wT[k, g, node] - t) / B3_LONGER, 0.0, 1.0) * ok
+                out[:, N_WAYS + k] = _clip((X.wT[k, g, node] - t) / B3_LONGER, 0.0, 1.0) * ok
                 out[:, 2 * N_WAYS - 1 + k] = X.wdiff[k, g, node] * ok
         return out
 
@@ -12790,8 +12901,8 @@ class DuelEnv:
         sp = np.hypot(vel[:, 0], vel[:, 1])
         moving = sp > 50.0
         dv = np.arctan2(vel[:, 1], vel[:, 0]) - yaw
-        own = np.stack([np.clip(sp / 400.0, 0, 3), np.sin(dv) * moving, np.cos(dv) * moving,
-                        np.clip((sp - self.sp_hist[:, 3]) / 100.0, -1, 1)], 1)
+        own = _stack([_clip(sp / 400.0, 0, 3), np.sin(dv) * moving, np.cos(dv) * moving,
+                        _clip((sp - self.sp_hist[:, 3]) / 100.0, -1, 1)], 1)
         cs = LEAD_SPEED[self.weapon]
         on = visible & (cs > 0) & (self.hp > 0)
         c_ = np.maximum(cs, 1.0)
@@ -12802,16 +12913,16 @@ class DuelEnv:
             if np.any(ld_ > 0):
                 d_ = (ld_ * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT).astype(np.float32) * np.ones(self.n, np.float32)
                 r0 = r0 + np.stack([opp_vel[:, 0] * d_, opp_vel[:, 1] * d_, np.where(air, opp_vel[:, 2] * d_, 0.0)], 1).astype(np.float32)
-        t = np.linalg.norm(r0, axis=1) / c_
+        t = _norm(r0, axis=1) / c_
         for _ in range(3):                                   # the flight time and the enemy's place by then, each from the other
             t = np.minimum(t, 3.0)
             dz = np.where(air, opp_vel[:, 2] * t - 400.0 * t * t, 0.0)
-            m = r0 + np.stack([opp_vel[:, 0] * t, opp_vel[:, 1] * t, dz], 1)
-            t = np.linalg.norm(m, axis=1) / c_
+            m = r0 + _stack([opp_vel[:, 0] * t, opp_vel[:, 1] * t, dz], 1)
+            t = _norm(m, axis=1) / c_
         t = np.minimum(t, 3.0)
         meet = eye + m
         top = np.maximum(meet[:, 2], known[:, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
-        st = np.stack([meet[:, 0], meet[:, 1], top], 1).astype(np.float32)
+        st = _stack([meet[:, 0], meet[:, 1], top], 1).astype(np.float32)
         fr = self.w.rays(st, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
         floor = top - fr * 1024.0
         meet[:, 2] = np.where(fr < 1.0, np.maximum(meet[:, 2], floor + 28.0), meet[:, 2])
@@ -12822,8 +12933,8 @@ class DuelEnv:
         ef = np.degrees(-np.arctan2(floor + 2.0 - eye[:, 2], hd) - pit)
         if AIM2_SPLIT:                                       # (AIM2_SPLIT) the sight error on the final angles only
             ey, ep, ef = ey + self._a2_dang[:, 0], ep + self._a2_dang[:, 1], ef + self._a2_dang[:, 1]
-        lead = np.stack([np.clip(ey / 30.0, -1, 1), np.clip(ey / 2.0, -1, 1), np.clip(ep / 15.0, -1, 1), np.clip(ep / 2.0, -1, 1),
-                         np.clip(t / 1.5, 0, 2), np.where(fr < 1.0, np.clip((ef - ep) / 15.0, 0, 1), 1.0)], 1) * on[:, None]
+        lead = _stack([_clip(ey / 30.0, -1, 1), _clip(ey / 2.0, -1, 1), _clip(ep / 15.0, -1, 1), _clip(ep / 2.0, -1, 1),
+                         _clip(t / 1.5, 0, 2), np.where(fr < 1.0, _clip((ef - ep) / 15.0, 0, 1), 1.0)], 1) * on[:, None]
         return np.concatenate([own, lead], 1).astype(np.float32)
 
     def _extra(self, pos, vel, eye, fdir, up, rot, c, si, yaw, pit, visible):
@@ -12833,10 +12944,10 @@ class DuelEnv:
         opp = ar ^ 1
         # clock (item timers are 25 s and 35 s) and score of the round
         t = np.repeat(self.round_t, 2)
-        clock = np.stack([np.minimum(t / 120.0, 2.0), np.sin(2 * np.pi * t / 25.0), np.cos(2 * np.pi * t / 25.0),
+        clock = _stack([np.minimum(t / 120.0, 2.0), np.sin(2 * np.pi * t / 25.0), np.cos(2 * np.pi * t / 25.0),
                           np.sin(2 * np.pi * t / 35.0), np.cos(2 * np.pi * t / 35.0), np.minimum(self.frags_r / 10.0, 2.0),
                           np.minimum(self.frags_r[opp] / 10.0, 2.0),
-                          np.clip((self.frags_r - self.frags_r[opp]) / 5.0, -2, 2)], 1)
+                          _clip((self.frags_r - self.frags_r[opp]) / 5.0, -2, 2)], 1)
         if GAME_ON and self.game.any():                      # a whole game or a late round: the clock is the share of the game played
             gm_ = self.game[ar // (self._others_arr().shape[1] + 1)] > 0     # (seconds / 120 held at 2 would stand still from 4:00 on)
             clock[:, 0] = np.where(gm_, t / GAME_LEN, clock[:, 0])
@@ -12853,38 +12964,44 @@ class DuelEnv:
                 own_ = self.frags_r + adj_[:, 0]
                 best_ = (self.frags_r[oth_] + adj_[:, 1:]).max(1)
                 clock[:, 5], clock[:, 6] = np.minimum(own_ / 10.0, 2.0), np.minimum(best_ / 10.0, 2.0)
-                clock[:, 7] = np.clip((own_ - best_) / 5.0, -2, 2)
-        xitems = np.concatenate([self._item_block(ids, r, pos, eye, fdir, up, rot) for ids, r in self.xslots], 1)
+                clock[:, 7] = _clip((own_ - best_) / 5.0, -2, 2)
+        xitems = self._item_blocks(self.xslots, pos, eye, fdir, up, rot)
         # sounds: how long ago and roughly where, per category; which pickup it was
         fresh = self.snd_t < 5.0
-        rel = np.stack([rot(self.snd_pos[:, j] - pos) / 1000.0 for j in range(4)], 1) * fresh[:, :, None]
+        rel = _stack([rot(self.snd_pos[:, j] - pos) / 1000.0 for j in range(4)], 1) * fresh[:, :, None]
         snd = np.concatenate([np.exp(-self.snd_t), rel.reshape(n, 12),
-                              np.eye(4, dtype=np.float32)[self.snd_kind] * fresh[:, :1]], 1)
+                              _EYE4[self.snd_kind] * fresh[:, :1]], 1)
         # where on the map, and which map
         where = (pos - self.lo) / np.maximum(self.hi - self.lo, 1.0) * 2.0 - 1.0
         # sight: a coarse picture along the view, what is above, and long horizontal distances
         zf = np.where(self.zoom, ZOOM, 1.0)[:, None]                 # zoomed: the picture covers a smaller angle
         gy, gp = yaw[:, None] + self.view_grid[None, :, 0] * zf, pit[:, None] + self.view_grid[None, :, 1] * zf
-        vd = np.stack([np.cos(gp) * np.cos(gy), np.cos(gp) * np.sin(gy), -np.sin(gp)], 2).astype(np.float32)
+        vd = _stack([np.cos(gp) * np.cos(gy), np.cos(gp) * np.sin(gy), -np.sin(gp)], 2).astype(np.float32)
         view = self.w.rays_each(eye, vd, 2000.0, mask=self.sight)   # what he sees where he looks (a clip brush is not drawn)
         ud = self.up_dirs
-        udw = np.stack([c[:, None] * ud[None, :, 0] - si[:, None] * ud[None, :, 1],
+        udw = _stack([c[:, None] * ud[None, :, 0] - si[:, None] * ud[None, :, 1],
                         si[:, None] * ud[None, :, 0] + c[:, None] * ud[None, :, 1],
                         np.repeat(ud[None, :, 2], n, 0)], 2).astype(np.float32)
         above = self.w.rays_each(eye, udw, 512.0)
         if self.fov_sight:
-            az = np.where(np.hypot(ud[:, 0], ud[:, 1]) > 1e-3, np.arctan2(ud[:, 1], ud[:, 0]), 0.0)
-            el = np.arcsin(np.clip(ud[:, 2], -1, 1))
+            ae_ = getattr(self, "_ud_ang", None)             # (the frame budget, 2026-10-29: the fixed rays' angles made once)
+            if ae_ is None or ae_[0] is not ud:
+                ae_ = self._ud_ang = (ud, np.where(np.hypot(ud[:, 0], ud[:, 1]) > 1e-3, np.arctan2(ud[:, 1], ud[:, 0]), 0.0),
+                                      np.arcsin(_clip(ud[:, 2], -1, 1)))
+            az, el = ae_[1], ae_[2]
             fh, fv, _ = self.fov()
             see = (np.abs(az)[None, :] <= fh[:, None]) & (np.abs(el[None, :] + pit[:, None]) <= fv[:, None])
             above = np.where(see, above, UNSEEN).astype(np.float32)
         ld = self.long_dirs
-        ldw = np.stack([c[:, None] * ld[None, :, 0] - si[:, None] * ld[None, :, 1],
+        ldw = _stack([c[:, None] * ld[None, :, 0] - si[:, None] * ld[None, :, 1],
                         si[:, None] * ld[None, :, 0] + c[:, None] * ld[None, :, 1],
                         np.zeros((n, N_LONG), np.float32)], 2).astype(np.float32)
         far = self.w.rays_each(pos, ldw, 2000.0)
         if self.fov_sight:
-            la_ = np.arctan2(ld[:, 1], ld[:, 0])
+            lq_ = getattr(self, "_ld_ang", None)
+            if lq_ is None or lq_[0] is not ld:
+                lq_ = self._ld_ang = (ld, np.arctan2(ld[:, 1], ld[:, 0]))
+            la_ = lq_[1]
             see = (np.abs(la_)[None, :] <= fh[:, None]) & (np.abs(pit)[:, None] <= fv[:, None])
             far = np.where(see, far, UNSEEN).astype(np.float32)
         # the enemy while in view: weapon in hand, whether he faces this player, damage dealt to him this life
@@ -12893,18 +13010,18 @@ class DuelEnv:
         back = np.arctan2(pos[:, 1] - self.state[opp, 1], pos[:, 0] - self.state[opp, 0]) - oy
         if SENSE_MINOR:                                      # (SENSE_MINOR) from where he was seen, as his facing
             back = np.arctan2(pos[:, 1] - self._sm_e["pos"][:, 1], pos[:, 0] - self._sm_e["pos"][:, 0]) - oy
-        enemy = np.concatenate([np.eye(NW, dtype=np.float32)[self._sm_e["weapon"] if SENSE_MINOR else self.weapon[opp]][:, OBS_W] * v_,
-                                np.stack([np.sin(back), np.cos(back)], 1) * v_,
+        enemy = np.concatenate([_EYE_NW[self._sm_e["weapon"] if SENSE_MINOR else self.weapon[opp]][:, OBS_W] * v_,
+                                _stack([np.sin(back), np.cos(back)], 1) * v_,
                                 np.minimum(self.dmg_life / 200.0, 2.0)[:, None]], 1)
         # nearest teleporter (entrance and exit) and jump pad
         tp = np.zeros((n, 11), np.float32)
         if len(self.tele_in):
-            k = np.linalg.norm(self.tele_in[None] - pos[:, None], axis=2).argmin(1)
+            k = _norm(self.tele_in[None] - pos[:, None], axis=2).argmin(1)
             tp[:, 0:3] = rot(self.tele_in[k] - pos) / 1000.0
             tp[:, 3:6] = rot(self.tele_out[k] - pos) / 1000.0
             tp[:, 6] = 1.0
         if len(self.pads):
-            k = np.linalg.norm(self.pads[None] - pos[:, None], axis=2).argmin(1)
+            k = _norm(self.pads[None] - pos[:, None], axis=2).argmin(1)
             tp[:, 7:10] = rot(self.pads[k] - pos) / 1000.0
             tp[:, 10] = 1.0
         return np.concatenate([clock, xitems, snd, where, view, above, far, enemy, self.fb, tp,
@@ -13011,14 +13128,14 @@ class DuelEnv:
         for q in range(len(owner)):
             i, k, wq = owner[q], slot[q], int(wp[q])
             dq = p1r[q] - p0[q]
-            dn = float(np.linalg.norm(dq))
+            dn = float(_norm(dq))
             dirq = (dq / dn).astype(np.float32) if dn > 1e-9 else np.array([0.0, 0.0, -1.0], np.float32)
             d_on, ep = None, hitpt[q]
             for v_ in (() if (RACE and self.rc_m[self._match_of(int(i))]) else self._mates(int(i))):   # the first body on the way (the trace's end there,
                 if bool(self._seg_box(p0[q:q + 1], hitpt[q:q + 1], s[v_:v_ + 1, :3],          # its box entered 1/8 short)
                                       np.where(self.duck[v_:v_ + 1], TOP_DUCK, TOP))[0]):
                     e_ = self._box_entry(p0[q], hitpt[q], s[v_, :3], TOP_DUCK if self.duck[v_] else TOP)
-                    if d_on is None or np.linalg.norm(e_ - p0[q]) < np.linalg.norm(ep - p0[q]):
+                    if d_on is None or _norm(e_ - p0[q]) < _norm(ep - p0[q]):
                         d_on, ep = int(v_), e_
             if d_on is not None or (wall[q] and wq != GL):         # G_MissileImpact: the blast at the end, cut toward trBase
                 self.ra[i, k] = False
@@ -13035,7 +13152,7 @@ class DuelEnv:
                 # all 37, mean 0.2; Quake 3's G_BounceMissile takes the part flown, which the record does not follow)
                 vh[2] -= float(grav[q]) * (math.floor(1000.0 * DT * (1.0 - float(fr[q])) + 1e-6) / 1000.0)
                 vq = ((vh - 2.0 * float(vh @ nrm) * nrm) * GL_BOUNCE).astype(np.float32)
-                if nrm[2] > 0.2 and float(np.linalg.norm(vq)) < 40.0:
+                if nrm[2] > 0.2 and float(_norm(vq)) < 40.0:
                     self.rv[i, k] = 0.0                            # it lies one unit off the surface, cut to whole units
                     self.rrest[i, k] = True                        # (weaponlab5: at rest at -761.0, 513.0 over a floor at 512)
                     self.rp[i, k] = np.trunc(hitpt[q] + nrm)
@@ -13085,10 +13202,10 @@ class DuelEnv:
             for v_ in (() if (RACE and self.rc_m[self._match_of(int(i))]) else self._mates(int(i))):    # (RACE: no body but his own in a race)
                 if bool(self._seg_box(mz[None], hp_[None], s[v_:v_ + 1, :3], np.where(self.duck[v_:v_ + 1], TOP_DUCK, TOP))[0]):
                     e_ = self._box_entry(mz, hp_, s[v_, :3], TOP_DUCK if self.duck[v_] else TOP)
-                    if d_on is None or np.linalg.norm(e_ - mz) < np.linalg.norm(ep - mz):
+                    if d_on is None or _norm(e_ - mz) < _norm(ep - mz):
                         d_on, ep = int(v_), e_
             dq = pa - mz
-            dirq = (dq / max(1e-6, float(np.linalg.norm(dq)))).astype(np.float32)
+            dirq = (dq / max(1e-6, float(_norm(dq)))).astype(np.float32)
             if d_on is not None or (fr < 1 and wpn != GL):           # it meets him, or the plasma a wall: the blast now
                 self._explode(i, wpn, self._snap_towards(ep, mz) if MISSILE_POINT else ep, d_on,
                               dirq if d_on is not None else None, s, st, back=None if MISSILE_POINT else dirq)
@@ -13633,15 +13750,15 @@ class DuelEnv:
             c = s[v, :3]
             e2 = ep.copy()                                # measured: splash acts SPLASH_NEAR units closer than
             h = c[:2] - ep[:2]                            # the plain box distance (horizontally toward the player)
-            hl = float(np.linalg.norm(h))
+            hl = float(_norm(h))
             if hl > 1e-3:
                 e2[:2] += h / hl * min(SPLASH_NEAR, hl)
             hi_ = c + MAXS
             if self.duck[v]:
                 hi_ = hi_.copy()
                 hi_[2] = c[2] + TOP_DUCK
-            near = np.clip(e2, c + MINS, hi_)
-            d = float(np.linalg.norm(e2 - near))
+            near = _clip(e2, c + MINS, hi_)
+            d = float(_norm(e2 - near))
             R = P_RADIUS[wpn]
             if d < R and (self.w.trace(ep, c, mask=self.sight)["fraction"] >= 0.999
                           or (GL_QL and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
@@ -13649,7 +13766,7 @@ class DuelEnv:
                 f_ = 1.0 - d / R
                 kdir = c - e2
                 kdir[2] += 24.0                           # as in Quake 3: splash pushes upward
-                kn = float(np.linalg.norm(kdir))
+                kn = float(_norm(kdir))
                 kdir = kdir / kn if kn > 1e-3 else np.array([0, 0, 1.0], np.float32)
                 victims.append((v, P_SPLASH[wpn] * f_, P_SPLASH[wpn] * f_, kdir, False))
         if NEAR_MISS:                                     # (2.2b) a burst that deals the enemy nothing, near him: the near miss's pay
@@ -13714,15 +13831,15 @@ class DuelEnv:
             if self.duck[v]:
                 hi_ = hi_.copy()
                 hi_[2] = c[2] + TOP_DUCK + box_
-            near = np.clip(ep, c + MINS - box_, hi_)
-            d = float(np.linalg.norm(ep - near))
+            near = _clip(ep, c + MINS - box_, hi_)
+            d = float(_norm(ep - near))
             if d < R and (self.w.trace(ep, c, mask=self.sight)["fraction"] >= 0.999
                           or (GL_QL and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
                                             for ox_, oy_ in ((15.0, 15.0), (15.0, -15.0), (-15.0, 15.0), (-15.0, -15.0))))):
                 f_ = 1.0 - d / R
                 kdir = (c - ep).astype(np.float32)
                 kdir[2] += 24.0
-                kn = float(np.linalg.norm(kdir))
+                kn = float(_norm(kdir))
                 kdir = kdir / kn if kn > 1e-3 else np.array([0, 0, 1.0], np.float32)
                 kp = int(RL_KNOCK_BASE * f_ * (RL_KNOCK_SELF if v == i else RL_KNOCK_OTHER))
                 victims.append((v, float(int(P_SPLASH[wpn] * f_)), float(kp), kdir, False))
@@ -13803,7 +13920,7 @@ class DuelEnv:
         vis = self.visible[idx] & fighter
         tgt = np.where(vis[:, None], s[opp, :3], self.known[idx]) + np.array([0, 0, 4.0], np.float32)
         to = tgt - eye
-        dist = np.linalg.norm(to, axis=1) + 1e-6
+        dist = _norm(to, axis=1) + 1e-6
         ey = (np.degrees(np.arctan2(to[:, 1], to[:, 0])) - self.yaw[idx] + 180.0) % 360.0 - 180.0
         ep = -np.degrees(np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1]) + 1e-6)) - self.pitch[idx]
         # wander: turn toward the most open direction in the front half
@@ -13817,11 +13934,11 @@ class DuelEnv:
         ep = np.where(rush, -np.degrees(np.arctan2(to[:, 2] - 24.0, np.hypot(to[:, 0], to[:, 1]) + 1e-6))
                       - self.pitch[idx], ep)
         chase = fighter & ((self.seen_t[idx] < 2.0) | self.sc_look[idx])
-        turn = np.where(vis | chase, np.clip(ey * P_GAIN[per], -10, 10), np.clip(wander * 0.15, -6, 6))
-        turn = np.where(fighter, turn + rng.normal(0, 1.0, k) * P_NOISE[per], np.clip(wander * 0.1, -3, 3))
+        turn = np.where(vis | chase, _clip(ey * P_GAIN[per], -10, 10), _clip(wander * 0.15, -6, 6))
+        turn = np.where(fighter, turn + rng.normal(0, 1.0, k) * P_NOISE[per], _clip(wander * 0.1, -3, 3))
         if self.sc_style:
             turn = np.where(fighter, turn, 0.0)             # test-room targets keep their facing (straight strafes)
-        dpit = np.where(vis | self.sc_look[idx], np.clip(ep * 0.4, -6, 6), -self.pitch[idx] * 0.2)
+        dpit = np.where(vis | self.sc_look[idx], _clip(ep * 0.4, -6, 6), -self.pitch[idx] * 0.2)
         out = np.zeros((k, len(ACTION_DIMS)), np.int64)
         ffwd = np.where(vis, np.where(dist > P_FAR[per], 1, np.where(dist < P_NEAR[per], -1, self.sc_fwd[idx])), 1)
         hurt = (per == 4) & (self.hp[idx] + self.armor[idx] < 80)
@@ -13883,7 +14000,7 @@ class DuelEnv:
         ii = np.nonzero(who)[0]
         if not len(ii):
             return
-        d = np.linalg.norm(self.known[ii] - self.state[ii, :3], axis=1)
+        d = _norm(self.known[ii] - self.state[ii, :3], axis=1)
         ok = self.has[ii] & (self.ammo[ii] > 0)
         want = np.full(len(ii), MG, np.int64)
         want = np.where(ok[:, LG] & (d < W_RULE_LG), LG, want)
@@ -13894,7 +14011,7 @@ class DuelEnv:
         want = np.where(ok[:, RL] & (d > W_RULE_RL[0]) & (d < W_RULE_RL[1]), RL, want)
         if self.w_table is not None:                         # the pros' table in place of the distances above
             big_ = np.array([RL, RG, LG])
-            pr = np.where(ok[:, big_], self.w_table[np.clip((d / 100.0).astype(np.int64), 0, len(self.w_table) - 1)], -1.0)
+            pr = np.where(ok[:, big_], self.w_table[_clip((d / 100.0).astype(np.int64), 0, len(self.w_table) - 1)], -1.0)
             best = pr.argmax(1)
             want = np.where(pr.max(1) >= 0, big_[best], MG)
             mine = (hold[:, None] == big_[None, :])
@@ -13927,7 +14044,7 @@ class DuelEnv:
         ever = (self.hand_ever & ~new) | inview
         # a hold, as tools/pro_yardsticks.py's: within HAND_HOLD_R of where the stretch began, nobody in view, a big weapon in hand
         okh = (self.hp > 0) & ~inview & ((w == RL) | (w == RG) | (w == LG))
-        anew = ~okh | new | died | (np.linalg.norm(s[:, :3] - self.hand_p0, axis=1) > HAND_HOLD_R)
+        anew = ~okh | new | died | (_norm(s[:, :3] - self.hand_p0, axis=1) > HAND_HOLD_R)
         self.hand_p0 = np.where(anew[:, None], s[:, :3], self.hand_p0).astype(np.float32)
         self.hand_a0 = np.where(anew, okh, self.hand_a0)
         hf = np.where(anew, 0, self.hand_hf + 1)
@@ -13979,7 +14096,7 @@ class DuelEnv:
         """rockets fired with no enemy in view (see BLIND_RULE): free as a rocket jump, near where he thinks the enemy is,
         or on a way the enemy is likely to take from there; any other costs BLIND_RL_DMG points of damage"""
         yr, pr = np.radians(self.yaw[ii]), np.radians(self.pitch[ii])
-        fdir = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
+        fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
         eye = self._eye(s)[ii]
         R = self.route
         for k, i in enumerate(ii):
@@ -13991,23 +14108,23 @@ class DuelEnv:
                 if bb_ is not None:
                     B, bk_ = bb_[1][0], bool(bb_[2][0])
             how = 0
-            if np.linalg.norm(L - s[i, :3]) < BLIND_JUMP:
+            if _norm(L - s[i, :3]) < BLIND_JUMP:
                 how = 1
-            elif bk_ and np.linalg.norm(L - B) < BLIND_NEAR:
+            elif bk_ and _norm(L - B) < BLIND_NEAR:
                 how = 2
-            elif len(self.spam_places) and float(np.linalg.norm(self.spam_places - L, axis=1).min()) < BLIND_PLACES:
+            elif len(self.spam_places) and float(_norm(self.spam_places - L, axis=1).min()) < BLIND_PLACES:
                 how = 4                                      # (a place the pros fire at with nobody in view)
             elif bk_ and R is not None:
-                nb, nl, me = (int(x) for x in R.locate(np.stack([B, L, s[i, :3]]).astype(np.float32)))
-                if np.linalg.norm(R.nodes[nl] - L) < BLIND_WAY_R:
+                nb, nl, me = (int(x) for x in R.locate(_stack([B, L, s[i, :3]]).astype(np.float32)))
+                if _norm(R.nodes[nl] - L) < BLIND_WAY_R:
                     tb = R.from_node(nb)
-                    by = float(self.seen_t[i]) + float(np.linalg.norm(L - eye[k])) / P_SPEED[RL] + BLIND_SLACK
+                    by = float(self.seen_t[i]) + float(_norm(L - eye[k])) / P_SPEED[RL] + BLIND_SLACK
                     if tb[nl] <= by and (tb[nl] + R.from_node(nl)[me] <= tb[me] + BLIND_SLACK
                                          or bool((tb[nl] + R.T[:len(self.route_goal), nl] <= R.T[:len(self.route_goal), nb] + BLIND_SLACK).any())):
                         how = 3
             if not how and BLIND_AHEAD:                      # (BLIND_AHEAD) near where the brain says he will be in 1, 2 or 4 s
                 fu_ = self._blind_fut([i])
-                if fu_ is not None and bool(fu_[0][0]) and float(np.linalg.norm(fu_[1][0] - L[None, :], axis=1).min()) < BLIND_NEAR:
+                if fu_ is not None and bool(fu_[0][0]) and float(_norm(fu_[1][0] - L[None, :], axis=1).min()) < BLIND_NEAR:
                     how = 5
             self.stats["blind_rl"] += 1
             self.stats["blind_rl_how"][how] += 1
@@ -14307,7 +14424,7 @@ class DuelEnv:
             if v_ > 0 or WIN_LONG:                           # (WIN_LONG) the win part into r_long too
                 rl_ = np.asarray(self.r_long[gm], np.float64) * (1.0 - v_) + (paid_[gm] if WIN_LONG else 0.0)
                 self.r_long[gm] = rl_.astype(self.r_long.dtype)
-            info["win_blend"] = np.stack([self.wb_raw, self.wb_cb, np.where(gm, paid_, 0.0)], 1).astype(np.float32)
+            info["win_blend"] = _stack([self.wb_raw, self.wb_cb, np.where(gm, paid_, 0.0)], 1).astype(np.float32)
             if PAY_SPLIT:                                    # the terms scaled with the pay they stand for
                 cb_ix = [PT_IX[k_] for k_ in ("frag", "death", "dmg_dealt", "dmg_taken")]
                 sc_ = np.full(len(PAY_TERMS), 1.0 - v_)
@@ -14324,10 +14441,10 @@ class DuelEnv:
         """the chance of winning the game for a player d frags ahead with `left` seconds to play (win_chance.json: a
         straight line between its time steps; a lead beyond the table counts as its last column)"""
         p, step, D = self.win_tab if tab is None else tab
-        x = np.clip(np.asarray(left, np.float64) / step, 0.0, p.shape[0] - 1.0)
+        x = _clip(np.asarray(left, np.float64) / step, 0.0, p.shape[0] - 1.0)
         i0 = np.minimum(x.astype(np.int64), p.shape[0] - 2)
         f = x - i0
-        j = (np.clip(np.rint(np.asarray(d, np.float64)), -D, D) + D).astype(np.int64)
+        j = (_clip(np.rint(np.asarray(d, np.float64)), -D, D) + D).astype(np.int64)
         return p[i0, j] * (1.0 - f) + p[i0 + 1, j] * f
 
     def _game_ok(self):
@@ -14663,7 +14780,7 @@ class DuelEnv:
             d_ = json.load(fh_)
         lab_of = {}                                          # the file's item -> his intention, by its place (0: none he can name)
         for nm_, p_ in (d_.get("items") or {}).items():
-            dd_ = [float(np.linalg.norm(self.item_pos[it_] - np.array(p_, np.float32))) for it_ in self.route_item]
+            dd_ = [float(_norm(self.item_pos[it_] - np.array(p_, np.float32))) for it_ in self.route_item]
             if dd_ and min(dd_) < OPEN_ITEM_R and self.route_goal[int(np.argmin(dd_))] in INTENTS[1:EN_INTENT]:
                 lab_of[nm_] = INTENTS.index(self.route_goal[int(np.argmin(dd_))])
         best = {}
@@ -14671,7 +14788,7 @@ class DuelEnv:
             b_ = sp_.get("bsp")
             if not b_ or float(b_.get("distance", 1e9)) > OPEN_SPAWN_R:
                 continue
-            dk_ = np.linalg.norm(self.spawns - np.array(b_["pos"], np.float32)[None, :], axis=1)
+            dk_ = _norm(self.spawns - np.array(b_["pos"], np.float32)[None, :], axis=1)
             k_ = int(dk_.argmin())
             if dk_[k_] < OPEN_AT and (k_ not in best or float(b_["distance"]) < float(best[k_]["bsp"]["distance"])):
                 best[k_] = sp_
@@ -14725,7 +14842,7 @@ class DuelEnv:
         self.op_lt = self.life_t.copy()
         if new.any():
             ii = np.nonzero(new)[0]
-            dd = np.linalg.norm(self.spawns[None, :, :] - self.state[ii, None, :3], axis=2)
+            dd = _norm(self.spawns[None, :, :] - self.state[ii, None, :3], axis=2)
             k_ = dd.argmin(1)
             at = (dd[np.arange(len(ii)), k_] < OPEN_AT) & on[ii]
             self.op_sp[ii] = np.where(at, k_, -1)
@@ -14755,7 +14872,7 @@ class DuelEnv:
             tk[:, c_] |= took
             bet = v_ & (tg < t[:, c_])
             if bel is not None and bok is not None and len(bel) == n:
-                near[:, c_] = np.where(bet, np.asarray(bok, bool) & (np.linalg.norm(bel - self.item_pos[it][None, :], axis=1) < OPEN_AVOID), near[:, c_])
+                near[:, c_] = np.where(bet, np.asarray(bok, bool) & (_norm(bel - self.item_pos[it][None, :], axis=1) < OPEN_AVOID), near[:, c_])
             t[:, c_] = np.where(bet, tg, t[:, c_])
             valid[:, c_] |= v_
         fb = on & ~self.op_big & tk.any(1)                   # the first big pickup of a life: its seconds
@@ -14866,7 +14983,7 @@ class DuelEnv:
         R_ = getattr(self, "route", None)
         node_ = None
         if R_ is not None:                                   # (each place's nearest point of the walking map)
-            node_ = np.array([int(np.linalg.norm(R_.nodes - p_, axis=1).argmin()) for p_ in pos_])
+            node_ = np.array([int(_norm(R_.nodes - p_, axis=1).argmin()) for p_ in pos_])
         for it in range(self.nI):
             lab_ = self.item_def[it][4]
             if lab_ and lab_ not in self.gen_near:
@@ -14874,7 +14991,7 @@ class DuelEnv:
                     g_ = self.route_item.index(it)
                     ix_ = np.nonzero(R_.T[g_, node_] <= GEN_NEAR_S)[0]
                 else:
-                    ix_ = np.nonzero(np.linalg.norm(pos_ - self.item_pos[it], axis=1) <= GEN_NEAR)[0]
+                    ix_ = np.nonzero(_norm(pos_ - self.item_pos[it], axis=1) <= GEN_NEAR)[0]
                 if len(ix_):
                     self.gen_near[lab_] = (ix_, it)
         self.gen_mean = float(GAME_LEN - 0.5 * (GEN_T_LO + GEN_T_HI)) if PRO_START_LEN <= 0 else float(min(PRO_START_LEN, GAME_LEN - 0.5 * (GEN_T_LO + GEN_T_HI)))
@@ -14901,7 +15018,7 @@ class DuelEnv:
                 self.gen_bias = b_ if isinstance(b_, dict) else {}
                 h_ = np.power(self.gen_heat, float(self.gen_bias.get("heat", 1.0)))
                 h_ = h_ / h_.sum() if h_.sum() > 0 else np.full(len(h_), 1.0 / len(h_))
-                u_ = float(np.clip(self.gen_bias.get("uniform", 0.1), 0.0, 1.0))
+                u_ = float(_clip(self.gen_bias.get("uniform", 0.1), 0.0, 1.0))
                 self.gen_bm = np.cumsum((1.0 - u_) * h_ + u_ / len(h_))
                 self.stats["gen_start"][4] += 1
         return self.gen_bias
@@ -14918,7 +15035,7 @@ class DuelEnv:
         rng, B = self.rng_mom, self._gen_bias_now()
         mb_ = (B.get("maps") or {}).get(self.gen_map) or {}
         own_b, hand_b, near_b = mb_.get("own") or {}, mb_.get("hand") or {}, mb_.get("near") or {}
-        base_own = float(np.clip(B.get("own", 0.5), 0.0, 1.0))
+        base_own = float(_clip(B.get("own", 0.5), 0.0, 1.0))
         clock = float(rng.uniform(GEN_T_LO, GEN_T_HI))
         tot = int(rng.poisson(clock / 60.0 * rng.uniform(1.0, 3.0)))
         a_ = int(rng.binomial(tot, rng.beta(2.5, 2.5)))
@@ -14946,7 +15063,7 @@ class DuelEnv:
             j0 = self._gen_place(rng)
         p0 = self.gen_pl[j0]
         cand_ = np.array([self._gen_place(rng) for _ in range(40)])
-        d_ = np.linalg.norm(self.gen_pl[cand_] - p0, axis=1)
+        d_ = _norm(self.gen_pl[cand_] - p0, axis=1)
         eye_ = np.array([0.0, 0.0, 26.0], np.float32)
         seen_ = self.w.lines(np.repeat((p0 + eye_)[None, :], len(cand_), 0), self.gen_pl[cand_] + eye_) >= 0.999
         ok_ = np.nonzero((d_ >= GEN_FAR) & ~seen_)[0]
@@ -15020,7 +15137,7 @@ class DuelEnv:
         for j_ in range(self.nI):
             cand = [c_ for c_ in range(len(fcls)) if fcls[c_] == cls_[j_] and c_ not in used]
             if cand:
-                d_ = [float(np.linalg.norm(fpos[c_] - self.item_pos[j_])) for c_ in cand]
+                d_ = [float(_norm(fpos[c_] - self.item_pos[j_])) for c_ in cand]
                 if min(d_) <= 48.0:
                     imap[j_] = cand[int(np.argmin(d_))]
                     used.add(int(imap[j_]))
@@ -15083,11 +15200,11 @@ class DuelEnv:
         for j_, i in enumerate(q):
             s_ = j_ ^ flip                                   # (the pro this seat plays: 0 the demo's player, 1 his enemy)
             p_, v_ = P["pos"][k, s_].astype(np.float64), P["vel"][k, s_].astype(np.float64)
-            yaw_, pit_ = float(P["yaw"][k, s_]), float(np.clip(P["pitch"][k, s_], -89.0, 89.0))
+            yaw_, pit_ = float(P["yaw"][k, s_]), float(_clip(P["pitch"][k, s_], -89.0, 89.0))
             self.w.reset(i, (p_[0], p_[1], p_[2]), (v_[0], v_[1], v_[2]), yaw_)
             self.yaw[i], self.pitch[i] = yaw_, pit_
-            self.hp[i] = float(np.clip(P["hp"][k, s_], 1.0, 200.0))
-            self.armor[i] = float(np.clip(P["armor"][k, s_], 0.0, 200.0))
+            self.hp[i] = float(_clip(P["hp"][k, s_], 1.0, 200.0))
+            self.armor[i] = float(_clip(P["armor"][k, s_], 0.0, 200.0))
             has_ = P["has"][k, s_].astype(bool) & ok_w
             has_[MG] = has_[G] = True
             self.has[i] = has_
@@ -15370,8 +15487,8 @@ class DuelEnv:
                 ends = ends[::-1]
             pa, pb = ends[0][0].astype(np.float32), ends[1][0].astype(np.float32)
             room = all(not self.w.trace(p_, p_, MINS, MAXS)["startsolid"] for p_ in (pa, pb))
-            lines = bool(self._los(np.stack([pa, pb]) + np.array([0, 0, VIEW_H], np.float32),
-                                   np.stack([pb, pa]) + np.array([0, 0, 8.0], np.float32)).all())
+            lines = bool(self._los(_stack([pa, pb]) + np.array([0, 0, VIEW_H], np.float32),
+                                   _stack([pb, pa]) + np.array([0, 0, 8.0], np.float32)).all())
             if room and lines:
                 break
             RS[17] += 1
@@ -15404,7 +15521,7 @@ class DuelEnv:
         self.rail_shot[qa] = False
         RS[0] += 1
         RS[14] += float(self._counted(qa).sum())
-        RS[18] += float(np.linalg.norm(ends[0][0] - ends[1][0]))
+        RS[18] += float(_norm(ends[0][0] - ends[1][0]))
 
     # ---------------------------------------------------------------- the rail drill (RDRILL, 2.2e)
     def _rdr_init(self, bsp, seed):
@@ -16836,7 +16953,7 @@ class DuelEnv:
         kk_ = self.rjrun_k[rr]
         A_, B_, p_ = self.rj_a[kk_], self.rj_b[kk_], s[rr, :3]
         at_a = (np.hypot(p_[:, 0] - A_[:, 0], p_[:, 1] - A_[:, 1]) < RJ_EDGE) & (np.abs(p_[:, 2] - A_[:, 2]) < 64.0)
-        near_b = np.linalg.norm(p_ - B_, axis=1) < RJ_LAND
+        near_b = _norm(p_ - B_, axis=1) < RJ_LAND
         landed_ = (s[rr, 6] > 0.5) | ((prev[rr, 5] < 0.0) & (s[rr, 5] > 0.0))   # on the floor, or touched it and jumped again inside the frame
         from_, air_ = self.rjrun_from[rr] | at_a, self.rjrun_air[rr]
         ov_ = near_b & landed_ & from_ & (air_ >= 8)
@@ -16883,7 +17000,7 @@ class DuelEnv:
         for _ in range(max(1, RJ_COPY_H)):
             m_ = sm_ * m_ + (1.0 - sm_) * c_
             if cap is not None:
-                m_ = np.clip(m_, -cap, cap)
+                m_ = _clip(m_, -cap, cap)
             if HAND_BAND:
                 k_ = (1.0 - np.exp(-2.0 * np.pi * (HB_FC + HB_BETA * np.abs(h_)) * DT)).astype(np.float32)
                 h_ = h_ + k_ * (m_ - h_)
@@ -16893,7 +17010,7 @@ class DuelEnv:
             if p_ is None:
                 e_ = e_ - v_ + r_
             else:                                           # (the pitch: the ease toward level, then the movement)
-                p1_ = np.clip(p_ * lev[:, None] + v_, -89.0, 89.0)
+                p1_ = _clip(p_ * lev[:, None] + v_, -89.0, 89.0)
                 e_ = e_ - (p1_ - p_)
                 p_ = p1_
         hold_ = 0.0 if p_ is None else p_ * (1.0 - lev[:, None])      # (the pitch: the movement that holds it where it is)
@@ -17008,7 +17125,7 @@ class DuelEnv:
         bounce_ = (self.rc_vz[who] < 0.0) & (v[:, 2] > 100.0)               # (down and up again inside one frame: AUTO_HOP)
         down_ = self.rc_down[who] | ((ph == 2) & gr)
         ph = np.where((ph == 2) & ((down_ & ~gr & (v[:, 2] > 100.0)) | bounce_), 3, ph)   # (up again from the hop's landing: the gap jump)
-        over_ = gr & (np.linalg.norm(p - B, axis=1) < 110.0) & (p[:, 2] > B[2] - 40.0)
+        over_ = gr & (_norm(p - B, axis=1) < 110.0) & (p[:, 2] > B[2] - 40.0)
         ph = np.where((ph == 3) & over_, 4, ph)
         ph = np.where(self.jrun_over[who] | self.jrun_past[who], np.maximum(ph, 4), ph)
         basin_ = np.array([np.hypot(*(rts[int(r_)]["start"][:2] - p[j_, :2])) < 250.0 for j_, r_ in enumerate(self.rc_r[who])])             & (np.abs(p[:, 2] - A[2]) < 40.0)                # (near the staging spot, on its level; elsewhere: along his try's way)
@@ -17041,7 +17158,7 @@ class DuelEnv:
                 tyaw[j] = math.degrees(math.atan2(q_[1] - p[j, 1], q_[0] - p[j, 0]))
                 fwd[j] = 2
             elif ph[j] <= 1 and gr[j]:
-                d_ = np.linalg.norm(R["p"][:, :2] - p[j, :2], axis=1) + 0.1 * np.linalg.norm(R["v"][:, :2] - v[j, :2], axis=1)
+                d_ = _norm(R["p"][:, :2] - p[j, :2], axis=1) + 0.1 * _norm(R["v"][:, :2] - v[j, :2], axis=1)
                 if ph[j] == 1:                               # the maneuver: the nearest of the next few reference frames
                     lo_ = int(idx[j])
                     hi_ = min(len(d_), lo_ + 8)
@@ -17167,7 +17284,7 @@ class DuelEnv:
         self._fresh(i, face)
         self.ra[i] = False                                  # (his rockets of the last try are gone with it)
         if self.rng.random() < RJ_LOOK_P:                   # (RJ_LOOK_P) his view already down at the pros' look-down
-            self.pitch[i] = float(np.clip(r.get("look", r["pitch"]) + self.rng.uniform(-5, 5), 0.0, 89.0))   # (RJ_LOOK_CLEAR: "look")
+            self.pitch[i] = float(_clip(r.get("look", r["pitch"]) + self.rng.uniform(-5, 5), 0.0, 89.0))   # (RJ_LOOK_CLEAR: "look")
         self.hp[i], self.armor[i] = RJM.stack(r["stack"])
         self.has[i] = False
         self.ammo[i] = 0.0
@@ -17277,7 +17394,7 @@ class DuelEnv:
         out[rl, 1] = np.where(go, side + 1, out[rl, 1])
         dive = (self.wet[ri] >= 2) & (d[:, 2] < -24.0) if WALK_FIX else np.zeros(len(ri), bool)    # ... and down where it leads down
         out[rl, 2] = np.where(go, np.where(dive, 2, jump), out[rl, 2])
-        turn = np.clip(rel_deg * 0.5, -20.0, 20.0)           # nobody in view: he looks where he is going
+        turn = _clip(rel_deg * 0.5, -20.0, 20.0)           # nobody in view: he looks where he is going
         look = go & ~engaged[rl]
         out[rl, 3] = np.where(look, np.abs(TURN[None, :] - turn[:, None]).argmin(1), out[rl, 3])
 
@@ -17311,7 +17428,7 @@ class DuelEnv:
                 continue
             eye = (s[i, :3] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
             to = (P - eye).astype(np.float64)
-            D, dist = float(np.hypot(to[0], to[1])), float(np.linalg.norm(to))
+            D, dist = float(np.hypot(to[0], to[1])), float(_norm(to))
             if dist > 1800.0 or dist < 200.0:
                 continue
             if self.has[i, PG] and self.ammo[i, PG] > 0 and self.w.trace(eye, P.astype(np.float32), mask=self.sight)["fraction"] >= 0.97:
@@ -17331,8 +17448,8 @@ class DuelEnv:
                 continue
             ey = (np.degrees(np.arctan2(to[1], to[0])) - self.yaw[i] + 180.0) % 360.0 - 180.0
             ep = pit - self.pitch[i]
-            out[j, 3] = int(np.abs(TURN - np.clip(ey * 0.5, -20.0, 20.0)).argmin())
-            out[j, 4] = int(np.abs(PITCH - np.clip(ep * 0.4, -6.0, 6.0)).argmin())
+            out[j, 3] = int(np.abs(TURN - _clip(ey * 0.5, -20.0, 20.0)).argmin())
+            out[j, 4] = int(np.abs(PITCH - _clip(ep * 0.4, -6.0, 6.0)).argmin())
             out[j, 6] = 0 if self.weapon[i] == wpn else wpn + 1
             out[j, 5] = int(self.weapon[i] == wpn and abs(ey) < 5.0 and abs(ep) < 4.0)
             if out[j, 5]:
@@ -17353,7 +17470,7 @@ class DuelEnv:
         eye = np.array([0, 0, VIEW_H], np.float32)
         up30 = np.array([0, 0, 30.0], np.float32)
         for gi, gp in enumerate(R.goals):
-            d = np.linalg.norm(R.nodes[live] - gp, axis=1)
+            d = _norm(R.nodes[live] - gp, axis=1)
             cand = live[(d > 450.0) & (d < 1400.0) & (R.T_walk[gi, live] < 1e8)]
             near = live[d < 320.0]
             if not len(cand) or not len(near):
@@ -17364,10 +17481,10 @@ class DuelEnv:
             score = np.zeros(len(cand))
             for a_, c_ in enumerate(cand):
                 see = self._los(np.repeat((R.nodes[c_] + eye)[None], len(B), 0).astype(np.float32), B)
-                score[a_] = (see[:-1].mean() + 0.003 * float(np.clip(R.nodes[c_][2] - gp[2], -100.0, 300.0))) * see[-1]
+                score[a_] = (see[:-1].mean() + 0.003 * float(_clip(R.nodes[c_][2] - gp[2], -100.0, 300.0))) * see[-1]
             posts = []
             for b_ in np.argsort(-score)[:6]:
-                if score[b_] > 0.4 and all(np.linalg.norm(R.nodes[cand[b_]] - pts[q_]) > 250.0 for q_ in posts) and len(posts) < 2:
+                if score[b_] > 0.4 and all(_norm(R.nodes[cand[b_]] - pts[q_]) > 250.0 for q_ in posts) and len(posts) < 2:
                     posts.append(len(pts))
                     pts.append(R.nodes[cand[b_]].copy())
             if posts:
@@ -17393,7 +17510,7 @@ class DuelEnv:
         self.hunt_t[ri[h & engaged]] = 0.0
         start = h & (self.hunt_t[ri] > 0) & (self.x_goal[ri] < 0) & (self.hp[opp] > 0)
         if start.any():
-            sp = np.linalg.norm(self.xpts[None, :self.x_spawns] - s[opp[start], None, :3], axis=2).argmin(1)
+            sp = _norm(self.xpts[None, :self.x_spawns] - s[opp[start], None, :3], axis=2).argmin(1)
             self.x_goal[ri[start]] = sp
         self.x_goal[ri[h & (self.hunt_t[ri] <= 0)]] = -1
         hunt = h & (self.x_goal[ri] >= 0) & ~big
@@ -17427,7 +17544,7 @@ class DuelEnv:
         within HOP_QUIET_NEAR units) or his intention is one of the map's holding places"""
         q_ = (self.v02_ht < HOP_QUIET_HEARD).any(1) if getattr(self, "v02_ht", None) is not None else np.zeros(self.n, bool)
         if getattr(self, "v02_bel", None) is not None:
-            q_ = q_ | (np.asarray(self.v02_bel_ok, bool) & (np.linalg.norm(self.v02_bel - s[:, :3], axis=1) < HOP_QUIET_NEAR))
+            q_ = q_ | (np.asarray(self.v02_bel_ok, bool) & (_norm(self.v02_bel - s[:, :3], axis=1) < HOP_QUIET_NEAR))
         if self.hold_n:
             q_ = q_ | ((self.intent >= HOLD_INTENT) & (self.intent < HOLD_INTENT + HOLD_SLOTS))
         return q_
@@ -17439,7 +17556,7 @@ class DuelEnv:
         if st is None:                                       # (also when turned on by live.json in a running simulator)
             st = self.stats["rg_far"] = np.zeros(4)
         oth_ = self._others_arr()[sc_]
-        d_ = np.linalg.norm(s[oth_, :3] - s[sc_, None, :3], axis=2)
+        d_ = _norm(s[oth_, :3] - s[sc_, None, :3], axis=2)
         d_ = np.where(self.hp[oth_] > 0, d_, np.inf).min(1)
         far_ = (w_ == RG) & np.isfinite(d_) & (d_ > RG_FAR_DIST)
         st[0] += int(((w_ == RG) & np.isfinite(d_)).sum())  # rail shots with an enemy alive, far ones, their price, the
@@ -17504,7 +17621,7 @@ class DuelEnv:
         if HOP_QUIET:
             ok = ok & ~self._hop_quiet(s)
         mult = np.minimum(HOP_CHAIN_CAP, 1.0 + HOP_CHAIN_STEP * (L - 2))
-        sp_ = np.clip((hv - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
+        sp_ = _clip((hv - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
         pd_ = (gain | kept) & ok & (sp_ > 0)
         pay = np.where(pd_, HOP_CHAIN * mult * sp_, 0.0).astype(np.float32)
         st[[C["takeoffs"], C["starts"], C["gained"], C["kept"], C["lost"], C["paid"], C["pay"], C["kept_unpaid"]]] += (
@@ -17599,7 +17716,7 @@ class DuelEnv:
             a[:, 8] = self.zoom
         strafe = np.where(l_new & ~d_new, 0, np.where(d_new & ~l_new, 2, 1))       # both down cancel out
         vert = np.where(j_new, 1, np.where(c_new, 2, 0))
-        new = np.stack([f_new, strafe, vert], 1)
+        new = _stack([f_new, strafe, vert], 1)
         new = np.where(who[:, None], new, a[:, :3])
         self.key_last[:] = new
         a[:, :3] = new
@@ -17707,7 +17824,7 @@ class DuelEnv:
             if vh_ is not None and vh_.shape[1] == n:
                 cnt_ = np.maximum(self.trk_vc[foe], 1.0)
                 mv_ = vh_[:, foe].sum(0) / cnt_[:, None]
-                out[:, C["en_spd8"]] = np.linalg.norm(vh_[:, foe], axis=2).sum(0) / cnt_
+                out[:, C["en_spd8"]] = _norm(vh_[:, foe], axis=2).sum(0) / cnt_
                 out[:, C["en_mvf8"]] = c * mv_[:, 0] + si * mv_[:, 1]
                 out[:, C["en_mvl8"]] = -si * mv_[:, 0] + c * mv_[:, 1]
             zs_ = getattr(self, "trk_zseen", None)
@@ -18080,7 +18197,7 @@ class DuelEnv:
             self.stats["rsp_wait_frames"] += int(out_.sum())
         prev = self.state.copy()
         # mouse: the chosen turn speed is followed with a little inertia; jerky commands cost a little
-        cmd = np.stack([TURN[a[:, 3]], PITCH[a[:, 4]]], 1)
+        cmd = _stack([TURN[a[:, 3]], PITCH[a[:, 4]]], 1)
         if LEGS_TURN_ADD and a.shape[1] > TA_HEAD:          # (LEGS_TURN_ADD) on his legs: their turn plus his correction (_legs_step)
             cmd[:, 0] = turn_sum(cmd[:, 0], self.ta_add)
         cmd = cmd * np.where(self.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
@@ -18102,7 +18219,7 @@ class DuelEnv:
         self.mv = sm * self.mv + (1.0 - sm) * cmd
         if self.human_aim:
             zs = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
-            self.mv[:, 0] = np.clip(self.mv[:, 0], -TURN_CAP * zs, TURN_CAP * zs)
+            self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zs, TURN_CAP * zs)
             if HAND_BAND:                                    # (HAND_BAND) the view follows the hand within its bandwidth
                 v_ = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
                 mn_, mb_ = self._sa("MOTOR_NOISE"), self._sa("MOTOR_BASE")
@@ -18133,13 +18250,13 @@ class DuelEnv:
         self.weapon = want
         # as in the game: a weapon change only starts once the reload from the last shot is over
         self.cool = np.where(sw, np.maximum(self.cool, self.fire_cd + SWITCH), self.cool)
-        moves = np.stack([fwd, side, jump], 1).astype(np.int8)
+        moves = _stack([fwd, side, jump], 1).astype(np.int8)
         y0 = self.yaw.copy()
         # the view eases back toward level, but not while an enemy is in sight (no pull against vertical aim)
         lev = np.where(self.seen_t > 0.5, self.level, 1.0)
         if RJ_LOOK_FREE > 0 and self.rj_live:                # (RJ_LOOK_FREE) not in a rocket jump run
             lev = np.where(self.rjrun, 1.0, lev)
-        p1 = np.clip(self.pitch * lev + dpit, -89, 89)
+        p1 = _clip(self.pitch * lev + dpit, -89, 89)
         done_ms = 0
         hs_s1 = None                                         # (FIRE_QL) the state after the frame's first substep
         if KNOCK_NOW:                                        # (KNOCK_NOW) the frame's start, its commands, the players hit
@@ -18148,7 +18265,7 @@ class DuelEnv:
         for ms in self.substeps:
             done_ms += ms
             f = done_ms / 25.0
-            ang_ = np.stack([self.pitch + (p1 - self.pitch) * f, y0 + turn * f], 1).astype(np.float32)
+            ang_ = _stack([self.pitch + (p1 - self.pitch) * f, y0 + turn * f], 1).astype(np.float32)
             if KNOCK_NOW:
                 self.kn_subs.append((ang_, ms))
             self.w.step(moves, ang_, ms)
@@ -18178,7 +18295,7 @@ class DuelEnv:
         self.pain_t += DT
         self.trail_t += DT
         self._hear(2, np.nonzero((prev[:, 6] > 0.5) & (s[:, 6] < 0.5) & (s[:, 5] > 100))[0])      # jumps
-        self._hear(3, np.nonzero(np.linalg.norm(s[:, :3] - prev[:, :3], axis=1) > 200)[0])       # teleports
+        self._hear(3, np.nonzero(_norm(s[:, :3] - prev[:, :3], axis=1) > 200)[0])       # teleports
         self.sp_hist = np.roll(self.sp_hist, 1, 1)
         self.sp_hist[:, 0] = np.hypot(prev[:, 3], prev[:, 4])
         # fall damage (Quake 3 rule: from the speed of the landing)
@@ -18194,7 +18311,7 @@ class DuelEnv:
         self._ps("weapon_switch", reward)
         if HOP_PAY:                                          # speed gained from hop to hop (see HOP_PAY)
             hv_ = np.hypot(s[:, 3], s[:, 4])
-            hc_ = np.clip(hv_, SPEED_LO, SPEED_HI)
+            hc_ = _clip(hv_, SPEED_LO, SPEED_HI)
             giv_ = (hv_ > self.hop_sp + HOP_GIVEN) & (self.hop_best > 0)   # speed given to him in this one frame, in a chain
             self.hop_sp = hv_
             self.hop_gnd = np.where(s[:, 6] > 0.5, self.hop_gnd + 1, 0)
@@ -18239,14 +18356,14 @@ class DuelEnv:
             pf_ = np.nonzero(bill & (self.seen_t <= PREFIRE_T))[0]
             if len(pf_):                                     # pre-fire: the crosshair on where the enemy must be by now
                 yr_, pr_ = np.radians(self.yaw[pf_]), np.radians(self.pitch[pf_])
-                fd_ = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
+                fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
                 to_ = (self.known[pf_] + self.last_vel[pf_] * np.minimum(self.seen_t[pf_], 1.0)[:, None]
                        + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_])
                 bb_ = self._blind_src(pf_) if BLIND_BRAIN else None      # (BLIND_BRAIN) a life on the brain: its place
                 if bb_ is not None:
                     to_ = np.where(bb_[0][:, None], bb_[1] + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_], to_)
                 al_ = (to_ * fd_).sum(1)
-                near_ = (al_ > 0) & (np.linalg.norm(to_ - al_[:, None] * fd_, axis=1) <= PREFIRE_R)
+                near_ = (al_ > 0) & (_norm(to_ - al_[:, None] * fd_, axis=1) <= PREFIRE_R)
                 if bb_ is not None:                          # (... with no answer there: no exemption)
                     near_ &= ~(bb_[0] & ~bb_[2])
                 bill[pf_[near_]] = False
@@ -18256,10 +18373,10 @@ class DuelEnv:
                 fu_ = self._blind_fut(pa_) if len(pa_) else None
                 if fu_ is not None:
                     yr_, pr_ = np.radians(self.yaw[pa_]), np.radians(self.pitch[pa_])
-                    fd_ = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
+                    fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
                     to_ = fu_[1] + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pa_][:, None, :]     # [m, 3 horizons, 3]
                     al_ = (to_ * fd_[:, None, :]).sum(2)
-                    nf_ = fu_[0] & ((al_ > 0) & (np.linalg.norm(to_ - al_[..., None] * fd_[:, None, :], axis=2) <= PREFIRE_R)).any(1)
+                    nf_ = fu_[0] & ((al_ > 0) & (_norm(to_ - al_[..., None] * fd_[:, None, :], axis=2) <= PREFIRE_R)).any(1)
                     bill[pa_[nf_]] = False
                     self.stats["prefire_ahead"] = self.stats.get("prefire_ahead", 0) + int(nf_.sum())
             reward -= BLIND_FIRE_W * BLIND_FIRE_COST * bill     # (1.4c: BLIND_FIRE_W, 1 unset: 1.0 x the cost is the cost)
@@ -18292,8 +18409,8 @@ class DuelEnv:
         mi = np.nonzero(self.goal >= 0)[0]
         if len(mi):
             phi, _ = self.field.potential(self.goal[mi], s[mi, :3])
-            reward[mi] += MOVE_SCALE * (np.clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
-            r_long[mi] += MOVE_SCALE * (np.clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
+            reward[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
+            r_long[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
             self.phi[mi] = phi
             gp = self.field.goals[self.goal[mi]]
             arrived = (np.hypot(gp[:, 0] - s[mi, 0], gp[:, 1] - s[mi, 1]) < 40) & (np.abs(gp[:, 2] - s[mi, 2]) < 64)
@@ -18311,7 +18428,7 @@ class DuelEnv:
         st = dict(dmg_taken=np.zeros(n, np.float32), dmg_enemy=np.zeros(n, np.float32), attacker=np.full(n, -1), kill_w={}, kicked=False,
                   by={}, killer=np.full(n, -1))               # damage per (attacker, victim) this frame; who took him below zero
         if TELEFRAG:                                         # (TELEFRAG) a teleport onto the other player kills him (G_KillBox)
-            tp_ = np.nonzero((np.linalg.norm(s[:, :3] - prev[:, :3], axis=1) > 200) & (self.hp > 0) & (pkind == NORMAL)
+            tp_ = np.nonzero((_norm(s[:, :3] - prev[:, :3], axis=1) > 200) & (self.hp > 0) & (pkind == NORMAL)
                              & (self.run_k < 0))[0]          # (games only: in an item or jump run each player is alone)
             for i in tp_:
                 for v in self._mates(int(i)):
@@ -18407,10 +18524,10 @@ class DuelEnv:
             sc_ = np.nonzero(use & (self.script == 0))[0]
             if len(sc_):
                 w_ = self.weapon[sc_]
-                fac_ = self.shot_scarce[w_] * np.clip(1.5 - self.ammo[sc_, w_] / SHOT_UNIT[w_], 0.5, 1.5)
+                fac_ = self.shot_scarce[w_] * _clip(1.5 - self.ammo[sc_, w_] / SHOT_UNIT[w_], 0.5, 1.5)
                 if self.shot_way is not None:
-                    fac_ = fac_ * np.clip(self.shot_way[w_, self.route.locate(s[sc_, :3])] / SHOT_NEAR_S, 0.5, 1.5)
-                fac_ = np.clip(fac_, 0.25, 3.0)
+                    fac_ = fac_ * _clip(self.shot_way[w_, self.route.locate(s[sc_, :3])] / SHOT_NEAR_S, 0.5, 1.5)
+                fac_ = _clip(fac_, 0.25, 3.0)
                 cost_ = SHOT_COST * self.dmg_reward * SHOT_DMG[w_] * fac_ * SHOT_W[w_]
                 if RG_FAR_PRICE > 0 and (w_ == RG).any():          # (RG_FAR_PRICE) the far rail at a fixed price
                     cost_ = self._rg_far(s, sc_, w_, cost_)
@@ -18461,11 +18578,11 @@ class DuelEnv:
         self.note_shots(np.nonzero(shoot & (self.weapon != G))[0])
         if do_fire.any():
             yr, pr = np.radians(self.yaw), np.radians(self.pitch)
-            fdir = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
+            fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
             eye = self._eye(s)
             if FIRE_QL and hs_now.any():                     # (FIRE_QL) the eye and the yaw of the frame's first substep, the final pitch
                 yr = np.where(hs_now, np.radians(hs_yaw1), yr)
-                fdir[hs_now] = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)[hs_now]
+                fdir[hs_now] = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)[hs_now]
                 eye[hs_now] = self._eye(hs_s1)[hs_now]
             for i in np.nonzero(do_fire)[0]:
                 wpn = int(do_w[i])
@@ -18500,7 +18617,7 @@ class DuelEnv:
                             if got_ or tr_["fraction"] * span_ <= ahead_:     # it meets something within its first stretch
                                 self.stats[name + "_shots"] += hm
                                 self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
-                                dv_ = min(got_, key=lambda q_: float(np.linalg.norm(s[q_, :3] - mz_))) if got_ else None
+                                dv_ = min(got_, key=lambda q_: float(_norm(s[q_, :3] - mz_))) if got_ else None
                                 if MISSILE_POINT and got_:      # (MISSILE_POINT) the trace's end at the body it met
                                     near_ = self._box_entry(mz_, near_.astype(np.float32), s[dv_, :3],
                                                             TOP_DUCK if self.duck[dv_] else TOP)
@@ -18518,7 +18635,7 @@ class DuelEnv:
                         if wpn == GL:                       # Quake lofts grenades a little (forward z + 0.2)
                             d_ = fdir[i].copy()
                             d_[2] += 0.2
-                            self.rv[i, k] = d_ / np.linalg.norm(d_) * P_SPEED[wpn]
+                            self.rv[i, k] = d_ / _norm(d_) * P_SPEED[wpn]
                         if FIRE_QL and wpn != RL:           # (FIRE_QL) plasma and grenades as the game launches them
                             self._fire_launch(i, k, wpn, eye[i], fdir[i], s, st)
                             self.stats[name + "_shots"] += hm
@@ -18533,7 +18650,7 @@ class DuelEnv:
                     self.stats[name + "_shots"] += hm * SG_PELLETS
                     self.stats[name + "_shots_vis"] += hm * SG_PELLETS * int(self.visible[i])
                     to = tg_[v, :3] + np.array([0, 0, 4.0], np.float32) - eye[i]
-                    d = float(np.linalg.norm(to)) + 1e-6
+                    d = float(_norm(to)) + 1e-6
                     if self.w.trace(eye[i], tg_[v, :3] + np.array([0, 0, 4.0], np.float32), mask=self.sight)["fraction"] < 0.999:
                         continue
                     hd = math.hypot(to[0], to[1]) + 1e-6
@@ -18551,7 +18668,7 @@ class DuelEnv:
                 fd = fdir[i]
                 if MG_SPREAD > 0 and wpn in (MG, HMG):        # the bullet leaves somewhere inside the cone
                     u_ = np.cross(fd, np.array([0.0, 0.0, 1.0], np.float32))
-                    u_ = u_ / (np.linalg.norm(u_) + 1e-6)
+                    u_ = u_ / (_norm(u_) + 1e-6)
                     v_ = np.cross(fd, u_)
                     if FIRE_QL:                             # (FIRE_QL) Quake 3's Bullet_Fire: a random angle, each axis a uniform share
                         th_ = self.rng.random() * 2 * math.pi
@@ -18560,7 +18677,7 @@ class DuelEnv:
                     else:
                         ra_, th_ = math.tan(math.radians(MG_SPREAD)) * self.rng.random(), self.rng.random() * 2 * math.pi
                         fd = fd + (u_ * math.cos(th_) + v_ * math.sin(th_)) * ra_
-                    fd = (fd / np.linalg.norm(fd)).astype(np.float32)
+                    fd = (fd / _norm(fd)).astype(np.float32)
                 fr = self.w.rays_each(eye[i:i + 1], fd[None, None, :], rng_, mask=self.sight)[0, 0]
                 end = eye[i] + fd * rng_ * fr
                 self.stats[name + "_shots"] += hm
@@ -18589,7 +18706,7 @@ class DuelEnv:
             self.rage[owner, slot] += DT
             p0 = self.rp[owner, slot]
             vel = self.rv[owner, slot]
-            step_len = np.linalg.norm(vel, axis=1) * DT + 1e-6
+            step_len = _norm(vel, axis=1) * DT + 1e-6
             p1r = p0 + vel * DT
             dirs = (p1r - p0) / step_len[:, None]
             fr = self.w.rays_md(p0, dirs, step_len, mask=self.sight)     # per-projectile step length (speeds differ)
@@ -18613,7 +18730,7 @@ class DuelEnv:
                     nrm = tr["normal"]
                     vq = self.rv[i, k]
                     vq = (vq - 2.0 * float(vq @ nrm) * nrm) * GL_BOUNCE
-                    if nrm[2] > 0.2 and np.linalg.norm(vq) < 40:
+                    if nrm[2] > 0.2 and _norm(vq) < 40:
                         vq[:] = 0.0                         # resting on the floor until the fuse runs out
                     self.rv[i, k] = vq
                     self.rp[i, k] = hitpt[q] + nrm * 0.5
@@ -18638,7 +18755,7 @@ class DuelEnv:
         hurt = np.nonzero((dmg_taken > 0) & (self.hp > 0))[0]              # pain sounds: the opponent hears them within earshot
         if len(hurt):
             lis_ = hurt ^ 1
-            near_ = np.linalg.norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
+            near_ = _norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
             if HEAR_QL:                                      # (HEAR_QL) where the game sends it
                 near_ &= self._hear_ok(lis_, hurt)
             self.pain_t[lis_[near_]] = 0.0
@@ -18657,7 +18774,7 @@ class DuelEnv:
             taken = taken - (1.0 - ARMOR_COST) * self.soak
         self.soak[:] = 0.0
         if self.gun.any():                                  # run-and-gun: damage pays by how fast the runner is moving
-            gsp = np.clip(np.hypot(s[:, 3], s[:, 4]) / 320.0, 0.0, 1.5)
+            gsp = _clip(np.hypot(s[:, 3], s[:, 4]) / 320.0, 0.0, 1.5)
             self.stats["gun"][0] += float(dealt[self.gun].sum())
             dealt = np.where(self.gun, dealt * gsp, dealt)
         if DMG_ENEMY_ONLY:                                   # (the weight on an enemy's damage; his own splash, falls and hazards at full cost)
@@ -18698,7 +18815,7 @@ class DuelEnv:
             live = (pkind == NORMAL) & (self.script == 0) & (self.hp > 0) & (self.run_k < 0)
             sw = STYLE_W[self.style]
             mine = live & (sw >= 0) & (self.weapon == sw)
-            d_ = np.linalg.norm(self.known - s[:, :3], axis=1)
+            d_ = _norm(self.known - s[:, :3], axis=1)
             seen = live & self.visible
             inb = mine & seen & (d_ > STYLE_LO[self.style]) & (d_ < STYLE_HI[self.style])
             reward += STYLE_DMG * self.dmg_reward * np.where(mine, dealt, 0.0) + STYLE_BAND * inb * (DT / 60.0)
@@ -18729,7 +18846,7 @@ class DuelEnv:
             elif not af_:                                    # (AIM2_FLINCH: the sustained error only)
                 self.percept = (self.percept + add[:, None] * self.rng.normal(0, 1, (n, 2))).astype(np.float32)
         ang = np.arctan2(s[opp_all, 1] - s[:, 1], s[opp_all, 0] - s[:, 0]) - np.radians(self.yaw)
-        self.fb = np.stack([np.minimum(dealt / 100.0, 2.0), np.minimum(dmg_taken / 100.0, 2.0),
+        self.fb = _stack([np.minimum(dealt / 100.0, 2.0), np.minimum(dmg_taken / 100.0, 2.0),
                             np.sin(ang) * hitby, np.cos(ang) * hitby], 1).astype(np.float32)
         un_ = hitby[:self.n] & ~np.asarray(self.visible, bool)[:self.n]                   # (1.7a, the keep choice's number) hit, the enemy out of view
         self.khit_t = np.where(un_, 0.0, np.minimum(self.khit_t[:self.n] + DT, 99.0)).astype(np.float32)
@@ -18756,7 +18873,7 @@ class DuelEnv:
                 self.stats["big_up"][k_] += int(self.item_up[:, id_].sum())
         self.stats["big_frames"] += self.item_up.shape[0]
         if self.nI:
-            dxy = np.linalg.norm(s[:, None, :2] - self.item_pos[None, :, :2], axis=2)
+            dxy = _norm(s[:, None, :2] - self.item_pos[None, :, :2], axis=2)
             dz = np.abs(s[:, None, 2] - self.item_pos[None, :, 2])
             touch = (dxy < 36) & (dz < PICK_Z) & np.repeat(self.item_up, 2, axis=0) & (self.hp > 0)[:, None]
             for i, it in zip(*np.nonzero(touch)):
@@ -18983,7 +19100,7 @@ class DuelEnv:
             # Only steady movement counts: a jump in the figure (item taken, death, teleporter) pays nothing.
             R_ = self.route
             node = R_.locate(s[:, :3])
-            off_ = np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
+            off_ = _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
             up_ = self.item_up[np.arange(n) // (self._others_arr().shape[1] + 1)]
             phi = np.full(n, 15.0, np.float32)
             for gi, lab_ in enumerate(self.route_goal):
@@ -19022,7 +19139,7 @@ class DuelEnv:
             tb_ = t_                                         # (the shortest set's seconds)
             if WAYS:                                         # his way: the seconds to go by the set he chose
                 t_ = self._on_way(g_, node, tb_)[0]
-            phi = np.where(valid, t_ + np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0, 0.0)
+            phi = np.where(valid, t_ + _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0, 0.0)
             if EASY_LOG or STUCK_LOG:                        # (2.3c, EASY_LOG / STUCK_LOG) the counters: reads only
                 self._ez_frame(s, node, valid, g_, phi, tb_)
             if PICK23 or NEAR23 or VIA24 or WAY23:           # (2.3c/2.4b) the running best of each weapon's ammo this life
@@ -19079,8 +19196,8 @@ class DuelEnv:
                 self.noway_t = np.where(nw_m_, self.noway_t + DT, 0.0).astype(np.float32)
                 self.intent_gone = self.intent_gone | (self.noway_t >= NOWAY_MAX)
             if WAYS and self.way_field is not None:          # (see WAYS, "the pay")
-                off_ = np.linalg.norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
-                p3_ = np.stack([np.where(valid, self._on_way(g_, node, tb_, w=np.full(n, k_, np.int64))[0] + off_, 0.0) for k_ in range(N_WAYS)], 1)
+                off_ = _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
+                p3_ = _stack([np.where(valid, self._on_way(g_, node, tb_, w=np.full(n, k_, np.int64))[0] + off_, 0.0) for k_ in range(N_WAYS)], 1)
                 self.way_phi0 = np.where(self.intent_changed[:, None], np.maximum(p3_, 1.0), self.way_phi0).astype(np.float32)
                 sw_ = (self.way != self.way_was) & ~self.intent_changed & valid & ~in_run     # the way alone changed: the trip goes on, on the new set's scale
                 if sw_.any():
@@ -19149,15 +19266,15 @@ class DuelEnv:
                         eye_ = self._eye(s)[c_]
                         for o_ in self._others_arr()[c_].T:     # (every other player of his group)
                             los_ = self._los(eye_, s[o_, :3] + np.array([0, 0, 8.0], np.float32))
-                            los_ &= np.linalg.norm(s[o_, :3] - s[c_, :3], axis=1) < 4000
+                            los_ &= _norm(s[o_, :3] - s[c_, :3], axis=1) < 4000
                             if RESPAWN_QL:
                                 los_ &= self.rsp_wait[o_] <= 0
                             trip[c_[los_]] = False
                 fast = trip & (self.pace_g > 0.3)
-                pace_now = PACE_PAY * DT * np.clip(sp_h / 320.0 - 1.0, 0.0, 1.0) * fast
+                pace_now = PACE_PAY * DT * _clip(sp_h / 320.0 - 1.0, 0.0, 1.0) * fast
                 if SPEED_PAY or SPEED_PAY_RUN:               # per stretch of new ground, by the speed he covers it at (see SPEED_PAY)
                     new_ = np.minimum(np.where(pay, gain, 0.0), 3.0 * DT)      # (a teleporter's leap counts as three frames' running)
-                    sp_f = (320.0 / SPEED_HI) * new_ * np.clip((sp_h - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
+                    sp_f = (320.0 / SPEED_HI) * new_ * _clip((sp_h - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
                     run_ok = in_run & (self.script == 0) & (self.hp > 0) & ~self.rjrun     # (RJ_RUN_P: nor for speed)
                     pace_now = pace_now + SPEED_PAY * sp_f * trip
                     reward += SPEED_PAY_RUN * sp_f * run_ok
@@ -19206,7 +19323,7 @@ class DuelEnv:
                         self.jrun_spd[jr] += self._spr_now[jr]   # (its own counter: the speed pay is in reward only, not r_long)
                     self.jrun_edge[jr] |= (np.hypot(p_[:, 0] - A_[:, 0], p_[:, 1] - A_[:, 1]) < 120.0) & (np.abs(p_[:, 2] - A_[:, 2]) < 64.0)
                     landed_ = (s[jr, 6] > 0.5) | ((prev[jr, 5] < 0.0) & (s[jr, 5] > 0.0))   # on the floor, or touched it and jumped again inside the frame
-                    ov_ = ~self.jrun_over[jr] & self.jrun_edge[jr] & (np.linalg.norm(p_ - B_, axis=1) < 110.0) & (landed_ | arr[jr])
+                    ov_ = ~self.jrun_over[jr] & self.jrun_edge[jr] & (_norm(p_ - B_, axis=1) < 110.0) & (landed_ | arr[jr])
                     if JUMP_OVER_ANY:                        # (JUMP_OVER_ANY) over it from his own take-off
                         L_ = self.jrun_lift[jr]
                         gap_ = np.hypot(A_[:, 0] - B_[:, 0], A_[:, 1] - B_[:, 1])
@@ -19219,7 +19336,7 @@ class DuelEnv:
                             far_ = np.hypot(L_[:, 0] - B_[:, 0], L_[:, 1] - B_[:, 1]) >= 0.6 * gap_
                             high_ = L_[:, 2] >= np.minimum(A_[:, 2], B_[:, 2]) - 48.0
                             ring_ = 110.0
-                        at_ = (np.linalg.norm(p_ - B_, axis=1) < ring_) & (p_[:, 2] >= B_[:, 2] - 40.0)
+                        at_ = (_norm(p_ - B_, axis=1) < ring_) & (p_[:, 2] >= B_[:, 2] - 40.0)
                         if JUMP_OVER_ANY >= 2:                   # (=2) this rule alone: "been at the take-off, then at the landing
                             ov_ = ~self.jrun_over[jr] & at_ & far_ & high_ & landed_    # some way" counted walks round (Hektik 15)
                             if JUMP_OVER_ANY >= 3:               # (=3) ... and down no shorter than the gap less 64 u from the take-off
@@ -19237,7 +19354,7 @@ class DuelEnv:
                     oc_ = ov_ & self._counted(jr)
                     self.stats["jump_far"][1] += int((oc_ & ~self.jrun_far[jr]).sum())
                     self.stats["jump_far"][3] += int((oc_ & self.jrun_far[jr]).sum())
-                    past_ = ov_ | ((np.linalg.norm(p_ - B_, axis=1) < 110.0) & landed_)     # landed at the jump's landing, over it or
+                    past_ = ov_ | ((_norm(p_ - B_, axis=1) < 110.0) & landed_)     # landed at the jump's landing, over it or
                     self.jrun_past[jr[past_]] = True                                        # round it: from here the plain ways with
                     self.jrun_f[jr[past_]] = 0                                              # the pros' jumps, to the item
                     np.add.at(self.stats["jump_over"], np.minimum(kk_[ov_ & self._counted(jr)], 63), 1)
@@ -19269,7 +19386,7 @@ class DuelEnv:
         if STACK_DIFF:                                       # (v0.3.1) his stack against the enemy's, zero-sum (see STACK_DIFF)
             on_ = (pkind == NORMAL) & (self.script == 0) & (self.run_k < 0)
             st_ = np.where(self.hp > 0, np.maximum(self.hp, 0.0) + self.armor, 0.0)
-            diff_ = np.clip((st_ - st_[self._others_arr()].mean(1)) / 200.0, -1.0, 1.0)   # (a group: against the mean of the others; trained in duels only)
+            diff_ = _clip((st_ - st_[self._others_arr()].mean(1)) / 200.0, -1.0, 1.0)   # (a group: against the mean of the others; trained in duels only)
             pay_ = np.where(on_, STACK_DIFF * diff_ * (DT / 60.0), 0.0)
             reward += pay_
             r_long += pay_
@@ -19277,11 +19394,11 @@ class DuelEnv:
         if STACK_PAY or STACK_WPN or STACK_BARE or STACK_LOW:   # pay for the stack he keeps (see STACK_PAY)
             on = (pkind == NORMAL) & (self.hp > 0) & (self.script == 0) & (self.run_k < 0)
             big = self.has[:, [RL, LG, RG]].sum(1)
-            over = (np.clip(self.hp - 100.0, 0.0, 100.0) + np.clip(self.armor, 0.0, 100.0)) / 200.0
+            over = (_clip(self.hp - 100.0, 0.0, 100.0) + _clip(self.armor, 0.0, 100.0)) / 200.0
             if getattr(self, "bare_t", None) is None or len(self.bare_t) != len(self.hp):
                 self.bare_t = np.zeros(len(self.hp), np.float32)       # seconds of this life without a big weapon
             self.bare_t = np.where(on & (big == 0), self.bare_t + DT, 0.0).astype(np.float32)
-            low = np.clip((STACK_LOW_AT - (self.hp + self.armor)) / STACK_LOW_AT, 0.0, 1.0)
+            low = _clip((STACK_LOW_AT - (self.hp + self.armor)) / STACK_LOW_AT, 0.0, 1.0)
             pay = (STACK_PAY * over + STACK_WPN * big / 3.0
                    - STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP)
                    - STACK_LOW * low) * (DT / 60.0)
@@ -19609,9 +19726,9 @@ class DuelEnv:
         eye = self._eye(s)
         opp = ar ^ 1
         to = s[opp, :3] - eye
-        dist = np.linalg.norm(to, axis=1) + 1e-6
+        dist = _norm(to, axis=1) + 1e-6
         yr, pr = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
+        fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
         infov = (to * fdir).sum(1) / dist > self.fov()[2]
         cand = np.nonzero(infov & (dist < 4000))[0]
         vis = np.zeros(n, bool)
@@ -19633,7 +19750,7 @@ class DuelEnv:
             heard &= dist < self._lgd_hear_reach(ar, opp)
         vh = np.nonzero(vis & (self.script == 0))[0]        # aim quality while the opponent is in view
         if len(vh):
-            cosang = np.clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
+            cosang = _clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
             self.stats["aim_err"] += float(np.degrees(np.arccos(cosang)).sum())
             self.stats["aim_frames"] += len(vh)
             self.stats["on_target"] += int(self._seg_box(eye[vh], eye[vh] + fdir[vh].astype(np.float32) * 4000.0,
@@ -19643,7 +19760,7 @@ class DuelEnv:
             np.add.at(self.stats["w_dist"], (np.digitize(dist[nv], [300.0, 700.0]), self.weapon[nv]), 1)
             self._note_close(vh, s, to, dist)
         if SURPRISE_MS > 0:                                  # off the crosshair and unexpected: noticed later
-            ecc_ = np.degrees(np.arccos(np.clip((to * fdir).sum(1) / dist, -1.0, 1.0)))
+            ecc_ = np.degrees(np.arccos(_clip((to * fdir).sum(1) / dist, -1.0, 1.0)))
             self.acq_extra = np.where(vis & (self.vis_run == 0), surprise_frames(ecc_, self.seen_t, None if getattr(self, "seat_aim", None) is None else self._sa("SURPRISE_MS")), np.where(vis, self.acq_extra, 0))
         self.vis_run = np.where(vis, self.vis_run + 1, 0)
         acq = vis & (self.vis_run >= self._acq_need() + self.acq_extra)

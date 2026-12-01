@@ -51,8 +51,8 @@ def sig(x):
 def load(path):
     """policy.npz -> (its arrays as a dict, the attention part or None). The attention part is (the token layout, its
     weights by the names sim/attn.py gives them); None for a network without one or with its door still shut."""
-    z = np.load(path)
-    P = {k: z[k] for k in z.files}
+    with np.load(path) as z:
+        P = {k: z[k] for k in z.files}
     A = None
     if "attn" in P:
         if "/sim" not in sys.path and os.path.isdir("/sim"):
@@ -656,7 +656,10 @@ def norm_cols(P, obs):
 def norm(P, obs):
     """the network's raw inputs [B, its list] -> what its readers read: the trainer's norm() (sim/train_duel_rnn.py) and
     test_suite.Policy.norm, bit for bit (obs float32 as observe() gives them, the mean and variance as the checkpoint keeps them)"""
-    x = np.clip((obs - P["obs_mean"]) / np.sqrt(P["obs_var"] + 1e-8), -10, 10).astype(np.float16).astype(np.float32)   # (owner, 2026-11-15)
+    sd_ = P.get("_sd")                                       # (the frame budget, 2026-10-29: the scale made once per network,
+    if sd_ is None or sd_[0] is not P["obs_var"]:            # the same np.sqrt of the same numbers: bit for bit)
+        sd_ = P["_sd"] = (P["obs_var"], np.sqrt(P["obs_var"] + 1e-8))
+    x = np.clip((obs - P["obs_mean"]) / sd_[1], -10, 10).astype(np.float16).astype(np.float32)   # (owner, 2026-11-15)
     if "cell" in P:                                          # rounded to half precision at the source; the cell numbers stay as they
         x[:, -2:] = obs[:, -2:]                              # are (the trainer's HAS_CELLS)
     return x
@@ -1135,8 +1138,13 @@ def draw(P, logits, rng):
     """one sampled choice per output (one random number per player and output from rng, drawn in the outputs' order). (v0.4,
     --ordered-heads: "ordered" in the file) the ordered outputs are drawn after the one before them, its table's row of the
     choice drawn there added to their logits (order.t<output>)"""
-    dims = [int(d) for d in P["action_dims"]]
-    o = np.concatenate([[0], np.cumsum(dims)]).astype(int)
+    dr_ = P.get("_draw")                                     # (the frame budget, 2026-10-29: the tables made once per network)
+    if dr_ is None or dr_[0] is not P["action_dims"]:
+        dims_ = [int(d) for d in P["action_dims"]]
+        order_ = json.loads(str(P["ordered"])) if "ordered" in P else []
+        dr_ = P["_draw"] = (P["action_dims"], dims_, np.concatenate([[0], np.cumsum(dims_)]).astype(int), order_,
+                            {int(c_) for _, c_ in order_})
+    _, dims, o, order, later = dr_
     u = [rng.random((len(logits), 1)) for _ in dims]
     out = np.zeros((len(logits), len(dims)), np.int64)
 
@@ -1145,8 +1153,6 @@ def draw(P, logits, rng):
         p /= p.sum(1, keepdims=True)
         out[:, j] = (p.cumsum(1) > u[j]).argmax(1)
 
-    order = json.loads(str(P["ordered"])) if "ordered" in P else []
-    later = {int(c_) for _, c_ in order}
     for j in range(len(dims)):
         if j not in later:
             one(j, logits[:, o[j]:o[j + 1]])

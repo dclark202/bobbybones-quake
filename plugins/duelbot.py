@@ -57,6 +57,7 @@ sys.path.insert(0, "/sim")
 # in the gamestate is loaded in full while the map loads, cg_forceEnemyModel included.
 EARLY_BOBBY = os.environ.get("DUEL_EARLY_BOBBY", "") == "1"
 TIMING = bool(os.environ.get("DUEL_TIMING"))
+GC_FREEZE = os.environ.get("DUEL_GC_FREEZE", "") == "1"   # (the frame budget, 2026-10-30) see gc_settle
 PROFILE = int(os.environ.get("DUEL_PROFILE") or 0)          # DUEL_PROFILE=N: a cProfile of the plugin every N frames (profile_*.txt)                # DUEL_TIMING=1: the plugin's time a frame goes to timing.txt (see time_note)
 # BOBBY_AUTOHOP=1 (B-258, off by default): the game re-jumps a held jump on landing (pmove_AutoHop 1) only for a player
 # whose userinfo carries cg_autoHop 1, which a person's game sends (the owner's config has it) and a bot's has not: on
@@ -277,15 +278,25 @@ class duelbot(minqlx.Plugin):
 
     def log(self, msg):
         minqlx.console_print("[duelbot] " + msg + "\n")
-        with open(os.path.join(D, "duelbot.log"), "a") as f:
-            f.write("{} {}\n".format(time.strftime("%H:%M:%S"), msg))
+        try:
+            with open(os.path.join(D, "duelbot.log"), "a") as f:
+                f.write("{} {}\n".format(time.strftime("%H:%M:%S"), msg))
+        except OSError as e:
+            if not getattr(self, "_disk_err_said", False):
+                self._disk_err_said = True
+                minqlx.console_print("[duelbot] disk write failed ({!r}); continuing without log writes\n".format(e))
 
     def record(self, **rec):
         rec["t"] = round(time.time(), 2)
         rec["map"] = (minqlx.get_cvar("mapname") or "").lower()
         path = os.path.join(self.sess, "events.jsonl") if self.sess else os.path.join(D, "duel_live.jsonl")
-        with open(path, "a") as f:
-            f.write(json.dumps(rec) + "\n")
+        try:
+            with open(path, "a") as f:
+                f.write(json.dumps(rec) + "\n")
+        except OSError as e:
+            if not getattr(self, "_disk_err_said", False):
+                self._disk_err_said = True
+                minqlx.console_print("[duelbot] record write failed ({!r})\n".format(e))
 
     def note_person(self, p, seat):
         """a seat of this session tied to the leaderboard's anonymous key of the person in it (plugins/ladder.py; owner,
@@ -377,12 +388,14 @@ class duelbot(minqlx.Plugin):
                 self.log("inputs log: {}".format(errs.pop(0)))
 
             def write():
+                if hasattr(_mind, "idle_thread"):           # (2026-10-30, the 1-vCPU servers) only when the game leaves the core free
+                    _mind.idle_thread()
                 if prev is not None:
                     prev.join()
-                try:                                         # (stacked here too: the game's thread only hands the list over)
-                    np.savez_compressed(path, t=np.array([b[0] for b in buf]), frame=np.array([b[1] for b in buf], np.int64),
-                                        obs=np.stack([b[2] for b in buf]), h=np.stack([b[3] for b in buf]),
-                                        acts=np.stack([b[4] for b in buf]))
+                try:                                         # (stacked here too: uncompressed .npz avoids live zlib stalls; pull_sessions compresses offline)
+                    np.savez(path, t=np.array([b[0] for b in buf]), frame=np.array([b[1] for b in buf], np.int64),
+                             obs=np.stack([b[2] for b in buf]), h=np.stack([b[3] for b in buf]),
+                             acts=np.stack([b[4] for b in buf]))
                 except Exception as e:                       # noqa: BLE001 - a full disk must not stop the game
                     errs.append(type(e).__name__)
             import threading
@@ -423,16 +436,22 @@ class duelbot(minqlx.Plugin):
         oc = minqlx.ran_usercmd(opp.id)                       # the opponent's real keys and buttons this frame
         eye = env._eye(env.state)
         los = bool(env._los(eye[:1], env.state[1:2, :3] + np.array([0, 0, 8.0], np.float32))[0])
+        ms_ = minqlx.missiles()
         row = [round(now, 3), minqlx.item_states()[0], tag or "-",
                *self.player_row(bobby, bs, bcmd), *self.player_row(opp, os_, [oc[3], oc[4], oc[5], oc[1] & 1]),
                int(env.visible[bs_slot]), round(float(env.seen_t[bs_slot]), 2), int(los),
-               self.aim_err(env, bs_slot), self.aim_err(env, o_slot), len(minqlx.missiles()), oc[1],
+               self.aim_err(env, bs_slot), self.aim_err(env, o_slot), len(ms_), oc[1],
                *(minqlx.key_counts(opp.id) if hasattr(minqlx, "key_counts") else (0, 0, 0, 0, 0, 0))]
-        self.frames_f.write(",".join(str(v) for v in row) + "\n")
-        if getattr(self, "missiles_f", None):
-            for num, own, weapon, x, y, z, vx, vy, vz in minqlx.missiles():
-                who = 0 if own == bobby.id else 1 if own == opp.id else -1
-                self.missiles_f.write("{},{},{},{},{:.1f},{:.1f},{:.1f},{:.0f},{:.0f},{:.0f}\n".format(round(now, 3), num, who, weapon, x, y, z, vx, vy, vz))
+        try:
+            self.frames_f.write(",".join(str(v) for v in row) + "\n")
+            if getattr(self, "missiles_f", None):
+                for num, own, weapon, x, y, z, vx, vy, vz in ms_:
+                    who = 0 if own == bobby.id else 1 if own == opp.id else -1
+                    self.missiles_f.write("{},{},{},{},{:.1f},{:.1f},{:.1f},{:.0f},{:.0f},{:.0f}\n".format(round(now, 3), num, who, weapon, x, y, z, vx, vy, vz))
+        except OSError as e:
+            if not getattr(self, "_disk_err_said", False):
+                self._disk_err_said = True
+                minqlx.console_print("[duelbot] frame log write failed ({!r})\n".format(e))
         dmg = {}
         for who, st, other in (("bobby", bs, os_), ("opp", os_, bs)):   # damage events from health + armor drops
             tot = max(0, st.health) + st.armor
@@ -482,7 +501,7 @@ class duelbot(minqlx.Plugin):
 
     def on_player_loaded(self, player):
         if not is_bot(player):
-            player.tell("^3I'm ^5B^7o^5bbyB^7o^5nes^3, the learning Quake bot.^7 Here's some commands")
+            player.tell("^3I'm ^5BobbyBones^3, the learning Quake bot.^7 Here's some commands")
             player.tell(self.WELCOME)
             if self.FACTORY == "duel":                       # (!aim, owner, 2026-10-21: the 1v1 plugin's command)
                 player.tell(self.aim_welcome())
@@ -632,7 +651,7 @@ class duelbot(minqlx.Plugin):
             return
         for p in self.players():
             if p.id != player.id and not is_bot(p) and p.team in ("free", "red", "blue"):
-                player.tell("^5B^7o^5bbyB^7o^5nes^3 is playing {}.^7 Spectate: you play when they leave.".format(p.clean_name))
+                player.tell("^5BobbyBones^3 is playing {}.^7 Spectate: you play when they leave.".format(p.clean_name))
                 return minqlx.RET_STOP_ALL
 
     def cmd_note(self, player, msg, channel):
@@ -705,7 +724,7 @@ class duelbot(minqlx.Plugin):
                     lad.note_duel(A["key"], A.get("owner", 0), played, o, b, why != "time", "timed")
             except Exception as e:                           # noqa: BLE001
                 self.log("duel line: {}".format(type(e).__name__))
-        self.msg("^3Arena over ({})^7: ^5B^7o^5bbyB^7o^5nes^7 ^2{}^7 : ^2{}^7 opponent. Damage {} : {}.".format(why, b, o, A["dmg"][0], A["dmg"][1]))
+        self.msg("^3Arena over ({})^7: ^5BobbyBones^7 ^2{}^7 : ^2{}^7 opponent. Damage {} : {}.".format(why, b, o, A["dmg"][0], A["dmg"][1]))
 
     def arena_spot(self, other):
         """a place in the arena at least 500 units from the other player"""
@@ -732,7 +751,7 @@ class duelbot(minqlx.Plugin):
         self.room, self.queue = None, []
         if on:
             player.put("spectator")
-            self.msg("Spar: ^5B^7o^5bbyB^7o^5nes^7 against a Nightmare bot. Join the game or type !spar off to stop.")
+            self.msg("Spar: ^5BobbyBones^7 against a Nightmare bot. Join the game or type !spar off to stop.")
         else:
             for p in self.players():
                 if is_bot(p) and not is_bobby(p):
@@ -741,20 +760,21 @@ class duelbot(minqlx.Plugin):
 
     def cmd_rooms(self, player, msg, channel):
         if self.lab and "aim" not in self.lab:
-            player.tell("The training arena: play ^5B^7o^5bbyB^7o^5nes^7 freely, or ^3!duel^7 for a timed five minutes.")
+            player.tell("The training arena: play ^5BobbyBones^7 freely, or ^3!duel^7 for a timed five minutes.")
             return
         if self.lab:
             player.tell("!room aim <{}> <walk|jump|env>  (25 s, env 45 s)".format("|".join(LAB_WEAPONS)))
             player.tell("!room move <{}> (30 s or until the end)".format("|".join(self.lab.get("courses", {}))))
-            player.tell("!arena box | env | yard = fight ^5B^7o^5bbyB^7o^5nes^7 in that room for 5 minutes, full weapons (yard: the new two-level arena)")
+            player.tell("!arena box | env | yard = fight ^5BobbyBones^7 in that room for 5 minutes, full weapons (yard: the new two-level arena)")
             player.tell("!room moves = every movement course in a row, with a table of times at the end")
             player.tell("!room items (120 s): time the mega and the red armor | !room fight (60 s): the game's Nightmare bot")
             player.tell("!room suite = every room, about 20 minutes | !room off")
-            player.tell("^3!movement^7 = every movement course, timed | ^3!duel^7 = five minutes against ^5B^7o^5bbyB^7o^5nes^7 in the environment room")
+            player.tell("^3!movement^7 = every movement course, timed | ^3!duel^7 = five minutes against ^5BobbyBones^7 in the environment room")
             player.tell("^3!reflex^7 = the aim reflex test: four short aim rooms, three minutes (lightning, rail, rockets)")
             return
         player.tell("!room aim <lg|rg|rl|pg|sg|hmg|mg> <still|slow|fast|jump> [close|mid|far]  (60 s)")
         player.tell("!room choice <close|mid|far> (40 s) | move (90 s) | solo (120 s)")
+        self.ensure_renv()
         player.tell("!room ladder [{}] (120 s)".format("|".join(self.R.PERSONAS)))
         player.tell("!room suite = the standard set, about 20 minutes | !room off")
 
@@ -812,6 +832,7 @@ class duelbot(minqlx.Plugin):
             self.queue, self.room = [], None
             self.msg("Rooms off: back to the normal duel.")
             return
+        self.ensure_renv()
         specs = (LAB_SUITE if self.lab else SUITE) if a[0] == "suite" else [a]
         if a[0] == "reflex" and len(a) == 1:
             if not (self.lab and "aim" in self.lab):
@@ -926,7 +947,7 @@ class duelbot(minqlx.Plugin):
             if any(is_bobby(p) for p in self.players()):
                 self.log("early add: a Bobby is still there after the kick (seats {}); not added again".format(old))
                 return
-            minqlx.console_command("addbot bones 5 free 0 \"^6BOT ^5B^7o^5bbyB^7o^5nes\"")
+            minqlx.console_command("addbot bones 5 free 0 \"^6BOT ^5BobbyBones\"")
             ids = [p.id for p in self.players() if is_bobby(p)]
             for i in ids:
                 minqlx.set_bot_input(i, 0, 0, 0, 0, 0, 0.0, 0.0)
@@ -970,6 +991,16 @@ class duelbot(minqlx.Plugin):
         except Exception as e:                               # noqa: BLE001
             self.log("powerups: {!r}".format(e))
 
+    def ensure_renv(self):
+        """build the lab-room simulator lazily (unused on public 1v1 servers; avoids ~40 MB RSS and double BSP load)"""
+        if getattr(self, "renv", None) is not None and getattr(self, "R", None) is not None:
+            return
+        bsp, nav = getattr(self, "_setup_paths", (None, None))
+        self.R = R = importlib.import_module("duel_env")
+        if bsp:
+            self.renv = R.DuelEnv(bsp, n_matches=1, seed=2, nav=nav)
+            self.renv.lab = None
+
     def setup(self):
         mapname = (minqlx.get_cvar("mapname") or "").lower()
         self.set_cvar("g_weaponRespawn", "5")                # weapons back in 5 s, as in the simulator (ITEM_DEFS: every weapon
@@ -992,6 +1023,19 @@ class duelbot(minqlx.Plugin):
                 raise RuntimeError("no map file for " + mapname)
             with open(bsp, "wb") as f:
                 f.write(data)
+        nav = "/maps/nav_{}_sim.json".format(mapname)
+        self._setup_paths = (bsp, nav if os.path.exists(nav) else None)
+        # Release previous worlds and weights BEFORE allocating new ones (eliminates 2x reload RSS spike on 1 GB boxes)
+        self.env = None
+        self.renv = None
+        self.R = None
+        self.P = None
+        self.attn = None
+        self.aim_prof = {}
+        if GC_FREEZE:
+            import gc
+            gc.unfreeze()
+            gc.collect()
         self.P, self.attn = _net.load(os.path.join(D, "policy.npz"))     # (v0.2: with the attention part, if it has one)
         self.mapname = mapname                               # (v0.4.1: the zones' map number of the brain's token, netpass.pose)
         self.policy_mtime = os.path.getmtime(os.path.join(D, "policy.npz"))
@@ -1005,7 +1049,6 @@ class duelbot(minqlx.Plugin):
         # with the map's walking graph: without it the inputs about the way to the items, about his chosen item and the
         # map reader's numbers are all zero. It was missing here until 2026-10-08 (the free-for-all plugin had it), so
         # in every 1v1 game on a real server he played without them (he never went near the red armor on arena1).
-        nav = "/maps/nav_{}_sim.json".format(mapname)
         os.environ["ROUTE_CACHE"] = D                          # the route grid is cached here (/maps is read-only)
         self.env = E.DuelEnv(bsp, n_matches=1, seed=1, nav=nav if os.path.exists(nav) else None)
         self.legs_reuse(self.env)
@@ -1020,11 +1063,8 @@ class duelbot(minqlx.Plugin):
         self.prev_opp, self.fb_next, self.sess_t0 = None, np.zeros(4, np.float32), time.time()
         self.round_base = (0, 0)
         self.h = np.zeros((1, _net.width(self.P)), np.float32)            # (--slow-mem: wider with the slow memory)
-        # the test rooms always use the current simulator's scripted players; slot 0 = human, slot 1 = Bobby
-        self.R = R = importlib.import_module("duel_env")
-        self.renv = R.DuelEnv(bsp, n_matches=1, seed=2, nav=nav if os.path.exists(nav) else None)
-        self.renv.lab = None                                 # the plugin runs the lab rooms itself (placement, zones, jumping)
-        self.goal_labels = [d[4] for d in self.renv.item_def if d[4] in GOAL_NAMES]
+        # test-room simulator (self.renv) is built lazily in ensure_renv() only if !room is invoked
+        self.goal_labels = [d[4] for d in self.env.item_def if d[4] in GOAL_NAMES]
         self.lab = None
         rooms_json = "/ql/maps-data/{}/rooms.json".format(mapname)       # our own maps: the test lab, the training arena
         if os.path.exists(rooms_json):
@@ -1039,12 +1079,13 @@ class duelbot(minqlx.Plugin):
             mapname, minqlx.get_cvar("g_weaponRespawn"), minqlx.get_cvar("sv_mapPoolFile"), minqlx.get_cvar("g_factory")))
         self.log("ready on {}: policy {} ({} min of training), {} inputs, reaction {} ms, rooms nav {}, {}{}".format(
             mapname, self.P["run"], int(self.P["minutes"]), E.OBS_DIM, int(self.react_ms),
-            "yes" if self.renv.field is not None else "no", _net.describe(self.P, self.attn), self.v02_note(self.env, E)))
+            "yes" if self.env.field is not None else "no", _net.describe(self.P, self.attn), self.v02_note(self.env, E)))
         try:
             self.aim_build()                                 # (!aim) the settings' values, for a switch at once
         except Exception as e:                               # noqa: BLE001 - never in the way of play
             self.aim_prof, self.aim_names = {}, []
             self.log("aim: {!r}; no live aim changes".format(e))
+        self.gc_settle()                                     # freeze AFTER aim_build so aim_prof is frozen and probe dicts are collected
 
     def act(self, obs):
         """one frame of the network for the one Bobby of a 1v1 server (plugins/netpass.py: the same sums as the
@@ -1287,6 +1328,41 @@ class duelbot(minqlx.Plugin):
         if getattr(E, "DRIFT_IN", False) and hasattr(env, "drift_clear"):
             env.drift_clear()                                # (DRIFT_IN) a frame with no picture: no rate across it
 
+    def gc_settle(self):
+        """(the frame budget, 2026-10-30) DUEL_GC_FREEZE=1: once the map's simulator and network are built, what is alive is
+        moved out of Python's garbage collector's sight (gc.freeze): a full collection then looks at the objects made since,
+        not at the simulator's and the network's tens of thousands (17-24 ms a full collection on the PC, three times that
+        on a server's core, inside a game frame). The last map's objects are let back first (gc.unfreeze) and collected,
+        so a map change frees what it left. It changes no number Bobby computes. DUEL_TIMING=1: each collection's time is
+        counted for timing.txt (gc_note)."""
+        import gc
+        if TIMING and not getattr(self, "_gc_cb", None):
+            self._gc_cb = [time.perf_counter(), [0, 0, 0], 0.0, 0.0]          # (start, collections by generation, max ms, total ms)
+
+            def cb_(phase, info, c_=self._gc_cb):
+                if phase == "start":
+                    c_[0] = time.perf_counter()
+                else:
+                    ms_ = (time.perf_counter() - c_[0]) * 1000.0
+                    c_[1][info["generation"]] += 1
+                    c_[2], c_[3] = max(c_[2], ms_), c_[3] + ms_
+            gc.callbacks.append(cb_)
+        if GC_FREEZE:
+            t_ = time.perf_counter()
+            gc.unfreeze()
+            gc.collect()
+            gc.freeze()
+            self.log("gc: {} objects frozen after the load ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
+
+    def gc_note(self):
+        """the collections since the last timing line: counts by generation, the longest and the total, in ms"""
+        c_ = getattr(self, "_gc_cb", None)
+        if not c_:
+            return ""
+        s_ = " | gc {}/{}/{} max {:.1f} total {:.0f} ms{}".format(c_[1][0], c_[1][1], c_[1][2], c_[2], c_[3], " frozen" if GC_FREEZE else "")
+        c_[1], c_[2], c_[3] = [0, 0, 0], 0.0, 0.0
+        return s_
+
     def time_note(self, total):
         """DUEL_TIMING=1: the plugin's time for a frame on which the network ran: the whole frame hook, of it building
         the inputs (observe) and the network. A line per number of Bobbys alive goes to timing.txt every 2,400 such
@@ -1299,13 +1375,16 @@ class duelbot(minqlx.Plugin):
         if len(T) >= 2400:
             a = np.array(T)
             self.t_rows = []
-            with open(os.path.join(D, "timing.txt"), "a") as f:
-                for nb in np.unique(a[:, 0]):
-                    r = a[a[:, 0] == nb] * 1000.0
-                    f.write("{} {} bobbys {} frames | frame median {:.2f} p90 {:.2f} p99 {:.2f} max {:.2f}, over 15 ms {:.1%}, over 25 ms {:.1%} | inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}\n".format(
-                        time.strftime("%H:%M:%S"), int(nb), len(r), np.median(r[:, 1]), np.percentile(r[:, 1], 90), np.percentile(r[:, 1], 99), r[:, 1].max(),
-                        float((r[:, 1] > 15.0).mean()), float((r[:, 1] > 25.0).mean()),
-                        np.median(r[:, 2]), np.percentile(r[:, 2], 99), np.median(r[:, 3]), np.percentile(r[:, 3], 99)))
+            try:
+                with open(os.path.join(D, "timing.txt"), "a") as f:
+                    for nb in np.unique(a[:, 0]):
+                        r = a[a[:, 0] == nb] * 1000.0
+                        f.write("{} {} bobbys {} frames | frame median {:.2f} p90 {:.2f} p99 {:.2f} max {:.2f}, over 15 ms {:.1%}, over 25 ms {:.1%} | inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}\n".format(
+                            time.strftime("%H:%M:%S"), int(nb), len(r), np.median(r[:, 1]), np.percentile(r[:, 1], 90), np.percentile(r[:, 1], 99), r[:, 1].max(),
+                            float((r[:, 1] > 15.0).mean()), float((r[:, 1] > 25.0).mean()),
+                            np.median(r[:, 2]), np.percentile(r[:, 2], 99), np.median(r[:, 3]), np.percentile(r[:, 3], 99)).rstrip("\n") + self.gc_note() + "\n")
+            except OSError:
+                pass
 
     # ------------------------------------------------------------------ players and world
     def cast(self):
@@ -1678,6 +1757,8 @@ class duelbot(minqlx.Plugin):
     # file's env_vars, as env_module() would load it), and keeps his memory, the game clock and the session log. Only the
     # person playing the duel (or the server's owner) may change it. Back to the default on a new map and when the person in
     # the duel leaves (disconnects or goes to spectate), so the next person starts at the default (owner, 2026-10-27).
+    # Each person's own choice comes back when they are seated, on a new map too, and is said in the chat (owner, 2026-10-31):
+    # aim_choices.json in the data folder, {key: level}, the key a hash of the Steam ID; choosing the default removes the line.
     AIM_FILES = {"default": "policy_default.npz", "max": "policy_max.npz"}   # (owner, 2026-11-21: default and max only; worse/better gone)
     # (2026-10-26, owner: one aim setting, four values; a file names itself by AIM_NAME in its env_vars)
     AIM_KEEP = ("env_vars", "react_ms", "acquire_ms")        # the arrays that may differ between the files of the settings
@@ -1743,12 +1824,24 @@ class duelbot(minqlx.Plugin):
         except Exception:                                    # noqa: BLE001
             return False
 
+    @staticmethod
+    def _link_or_copy(src, tmp):
+        try:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+        except OSError:
+            pass
+        try:
+            os.link(src, tmp)
+        except OSError:
+            shutil.copyfile(src, tmp)
+
     def aim_file(self, level):
-        """copy the setting's export over policy.npz (what setup() loads at a map's load and after a restart); the hot reload
+        """place the setting's export over policy.npz (what setup() loads at a map's load and after a restart); the hot reload
         is told it is not a new network"""
         src, dst = os.path.join(D, self.AIM_FILES[level]), os.path.join(D, "policy.npz")
         tmp = dst + ".aim.tmp"
-        shutil.copyfile(src, tmp)
+        self._link_or_copy(src, tmp)
         os.replace(tmp, dst)
         if getattr(self, "ready", False):
             self.policy_mtime = os.path.getmtime(dst)
@@ -1761,20 +1854,47 @@ class duelbot(minqlx.Plugin):
         t0_ = time.perf_counter()
         self.aim_prof, self.aim_names, self.aim_bad = {}, [], {}
         E = self.E
-        try:
-            with open(E.__file__, encoding="utf-8") as f:
-                code = compile(f.read(), E.__file__, "exec")
-        except Exception as e:                               # noqa: BLE001
-            self.log("aim: the simulator's source cannot be read ({!r}): no live aim changes".format(e))
+        sig_files = []
+        for lv, fn in self.AIM_FILES.items():
+            p_ = os.path.join(D, fn)
+            if os.path.exists(p_):
+                st_ = os.stat(p_)
+                sig_files.append((lv, st_.st_ino, st_.st_mtime_ns, st_.st_size))
+        cache_key = (str(self.P.get("run", "")), int(self.P.get("minutes", -1)), str(self.P.get("env", "")), tuple(sig_files))
+        cache = self.__dict__.setdefault("_aim_cache", {})
+        if cache_key in cache:
+            prof_, names_, bad_ = cache[cache_key]
+            self.aim_prof, self.aim_names, self.aim_bad = dict(prof_), list(names_), dict(bad_)
+            self.log("aim: settings {} can be switched live ({} globals differ: {}); cached in {:.1f} ms".format(
+                "/".join(self.aim_prof) or "none", len(self.aim_names), ", ".join(self.aim_names),
+                1000.0 * (time.perf_counter() - t0_)))
             return
+        code = None
         types_ = (bool, int, float, str, tuple, frozenset, dict, np.ndarray, np.generic)
         old_set = set(getattr(duelbot, "_env_set", ()))
+        cur_lv = self.aim_level()
+        pol_st = None
+        try:
+            st0_ = os.stat(os.path.join(D, "policy.npz"))
+            pol_st = (st0_.st_ino, st0_.st_mtime_ns, st0_.st_size)
+        except OSError:
+            pass
         for lv, fn in self.AIM_FILES.items():
             path = os.path.join(D, fn)
             if not os.path.exists(path):
                 continue
             saved = None
             try:
+                st_ = os.stat(path)
+                same_as_loaded = (lv == cur_lv and pol_st is not None and (st_.st_ino, st_.st_mtime_ns, st_.st_size) == pol_st)
+                if same_as_loaded:
+                    keep = {k_: self.P[k_] for k_ in self.AIM_KEEP if k_ in self.P}
+                    ev_ = json.loads(str(keep["env_vars"]))
+                    if str(ev_.get("AIM_NAME", lv)) != lv:
+                        raise ValueError("it names itself {}".format(ev_.get("AIM_NAME")))
+                    vals = {k_: v_ for k_, v_ in E.__dict__.items() if not k_.startswith("__") and isinstance(v_, types_)}
+                    self.aim_prof[lv] = dict(vals=vals, ev=ev_, keep=keep)
+                    continue
                 with np.load(path, allow_pickle=False) as z:
                     keep = {k_: z[k_] for k_ in self.AIM_KEEP if k_ in z.files}
                     other = [k_ for k_ in z.files if k_ not in self.AIM_KEEP]
@@ -1786,6 +1906,9 @@ class duelbot(minqlx.Plugin):
                 ev_ = json.loads(str(keep["env_vars"]))
                 if str(ev_.get("AIM_NAME", lv)) != lv:
                     raise ValueError("it names itself {}".format(ev_.get("AIM_NAME")))
+                if code is None:
+                    with open(E.__file__, encoding="utf-8") as f:
+                        code = compile(f.read(), E.__file__, "exec")
                 names_ = (old_set - set(ev_)) | set(ev_)
                 saved = {k_: os.environ.get(k_) for k_ in names_}
                 for k_ in old_set - set(ev_):
@@ -1821,11 +1944,17 @@ class duelbot(minqlx.Plugin):
             for k_ in [k_ for k_ in allk if not hasattr(E, k_)]:
                 if not all(k_ in p_["vals"] and same(p_["vals"][k_], profs[0]["vals"][k_]) for p_ in profs):
                     self.log("aim: {} differs between the settings but is not in the running module".format(k_))
+            # Keep only differing globals in aim_prof to minimize memory footprint
+            for p_ in profs:
+                p_["vals"] = {k_: p_["vals"][k_] for k_ in self.aim_names if k_ in p_["vals"]}
         cur = self.aim_level()
         if cur in self.aim_prof:                             # the running module is the loaded setting's, global by global
             off_ = [k_ for k_ in self.aim_names if not same(getattr(E, k_), self.aim_prof[cur]["vals"][k_])]
             if off_:
                 self.log("aim: the running module differs from setting {} in {}".format(cur, ", ".join(off_)))
+        if len(cache) >= 4:
+            cache.pop(next(iter(cache)))
+        cache[cache_key] = (dict(self.aim_prof), list(self.aim_names), dict(self.aim_bad))
         self.log("aim: settings {} can be switched live ({} globals differ: {}); built in {:.0f} ms".format(
             "/".join(self.aim_prof) or "none", len(self.aim_names), ", ".join(self.aim_names),
             1000.0 * (time.perf_counter() - t0_)))
@@ -1883,6 +2012,7 @@ class duelbot(minqlx.Plugin):
     def aim_reset(self):
         """a new map (and the plugin's start): back to the default (owner, 2026-10-22, 2026-10-27). policy.npz is set to the
         default's file here and loaded by setup() once the map is up; the chat line comes then (aim_frame)."""
+        self.aim_for = None                                  # (aim_frame: a person's own setting comes back on the new map)
         cur = self.aim_level()                               # (a live switch leaves policy.npz as it was: both are read)
         on_disk = self.file_level(os.path.join(D, "policy.npz"))
         if cur == "?":                                       # no network loaded yet: the file's own level
@@ -1895,6 +2025,46 @@ class duelbot(minqlx.Plugin):
             self.log("new map: aim back to {} (was {})".format(self.AIM_DEFAULT, cur))
         except Exception as e:                           # noqa: BLE001
             self.log("aim reset: {!r}".format(e))
+
+    def aim_key(self, sid):
+        return hashlib.sha1(("aim" + str(sid)).encode()).hexdigest()[:16]
+
+    def aim_choices(self):
+        """{key: level}, read once; an unreadable file counts as empty"""
+        c_ = self.__dict__.get("aim_chosen")
+        if c_ is None:
+            try:
+                with open(os.path.join(D, "aim_choices.json"), encoding="utf-8") as f:
+                    c_ = json.load(f)
+                c_ = c_ if isinstance(c_, dict) else {}
+            except (OSError, ValueError):
+                c_ = {}
+            self.aim_chosen = c_
+        return c_
+
+    def aim_saved(self, sid):
+        """this person's chosen setting, None if they have not chosen one (or it is no longer on the server)"""
+        lv = self.aim_choices().get(self.aim_key(sid))
+        return lv if isinstance(lv, str) and lv in self.AIM_FILES else None
+
+    def aim_remember(self, player, level):
+        """keep the choice of the person playing the duel (the owner's from the spectators is not theirs to keep)"""
+        try:
+            if is_bot(player) or player.team not in ("free", "red", "blue"):
+                return
+            c_, k_ = self.aim_choices(), self.aim_key(player.steam_id)
+            if level == self.AIM_DEFAULT:
+                if c_.pop(k_, None) is None:
+                    return
+            else:
+                c_[k_] = level
+            path = os.path.join(D, "aim_choices.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(c_, f)
+            os.replace(path + ".tmp", path)
+            self.aim_for = str(player.steam_id)
+        except Exception as e:                               # noqa: BLE001 - the rcon console has no team or Steam ID
+            self.log("aim choice not kept: {!r}".format(e))
 
     def aim_left(self, player, why):
         """the person in the duel left (disconnected, or went to spectate): back to the default for the next person"""
@@ -2022,7 +2192,7 @@ class duelbot(minqlx.Plugin):
             if src_ == "legs.npz" and not v_.get("legs"):
                 continue                                     # (a network without legs: legs.npz is not read)
             tmp = os.path.join(D, dst_ + ".ver.tmp")
-            shutil.copyfile(s_, tmp)
+            self._link_or_copy(s_, tmp)
             pairs.append((tmp, os.path.join(D, dst_)))
         return pairs
 
@@ -2135,10 +2305,6 @@ class duelbot(minqlx.Plugin):
                 1000.0 * (time.perf_counter() - t_)))
         except Exception as e:                               # noqa: BLE001
             self.log("version reset: {!r}".format(e))
-
-    def aim_key(self, sid):
-        """a person's key in version_choices.json: a hash of the Steam ID (the same as pub-perf's aim_choices.json key)"""
-        return hashlib.sha1(("aim" + str(sid)).encode()).hexdigest()[:16]
 
     def ver_choices(self):
         """{key: version}, read once; an unreadable file counts as empty"""
@@ -2469,10 +2635,12 @@ class duelbot(minqlx.Plugin):
             player.tell("^3Aim {} is not on this server.^7".format(lv))
             return
         if lv == cur:
+            self.aim_remember(player, lv)
             self.msg("^3Aim^7 ^2{}^7 stays.".format(lv))
             return
         try:
             if self.aim_set(lv):
+                self.aim_remember(player, lv)
                 self.msg("^3Aim now^7 ^2{}^7.".format(lv))
             else:
                 player.tell("^3Aim could not be changed.^7")
@@ -2481,14 +2649,11 @@ class duelbot(minqlx.Plugin):
             player.tell("^3Aim could not be changed.^7")
 
     def aim_frame(self, now):
-        """the line of a new map's reset, once the map is up; and the reset when the person in the duel has left (checked
+        """the line of a new map's reset, once the map is up; a person's own setting when they are seated (aim_saved); and
+        the reset when the person in the duel has left (checked
         twice a second: a disconnect, a kick, a move to spectate all read the same here). Out of the game for 3 s: a game's
         start and an abort restart the game, and for a frame or so nobody reads as in it (seen on the test server: a reset
         at an abort)"""
-        if getattr(self, "aim_said", False):                 # (aim_reset) the last map ended at another setting
-            self.aim_said = False
-            if self.aim_level() == self.AIM_DEFAULT:
-                self.msg("^3Aim reset to^7 ^2{}^7.".format(self.AIM_DEFAULT))
         if now < getattr(self, "aim_check", 0.0):
             return
         self.aim_check = now + 0.5
@@ -2496,6 +2661,22 @@ class duelbot(minqlx.Plugin):
             here = {str(p.steam_id) for p in self.players() if not is_bot(p) and p.team in ("free", "red", "blue")}
         except Exception:                                    # noqa: BLE001
             return
+        kept = {sid: self.aim_saved(sid) for sid in here}
+        kept = {sid: lv for sid, lv in kept.items() if lv is not None}
+        if getattr(self, "aim_said", False):                 # (aim_reset) the last map ended at another setting
+            self.aim_said = False
+            if self.aim_level() == self.AIM_DEFAULT and not kept:
+                self.msg("^3Aim reset to^7 ^2{}^7.".format(self.AIM_DEFAULT))
+        sid_ = next(iter(here)) if len(here) == 1 else None
+        if sid_ is not None and sid_ != getattr(self, "aim_for", None) and getattr(self, "ready", False) and not self.ver_busy():
+            self.aim_for = sid_
+            lv = kept.get(sid_)
+            try:
+                if lv is not None and lv != self.aim_level() and self.aim_set(lv):
+                    self.log("aim {}: the choice of the person seated".format(lv))
+                    self.msg("^3Aim back to your last setting:^7 ^2{}^7 (^2!aim {}^7 to change)".format(lv, "|".join(self.aim_here())))
+            except Exception as e:                           # noqa: BLE001
+                self.log("aim choice {}: {!r}".format(lv, e))
         seen = self.__dict__.setdefault("aim_seen", {})     # steam id -> the last time he was in the game
         for sid in here:
             seen[sid] = now
@@ -2504,7 +2685,10 @@ class duelbot(minqlx.Plugin):
             del seen[sid]
         self.aim_who = here
         if gone:
-            self.aim_left(None, "left")
+            if getattr(self, "aim_for", None) in gone:
+                self.aim_for = None
+            if not kept:                                     # (somebody seated at their own setting: it stays)
+                self.aim_left(None, "left")
 
     # ------------------------------------------------------------------ frame
     def on_frame(self):
@@ -2599,7 +2783,7 @@ class duelbot(minqlx.Plugin):
                 if os.path.getmtime(os.path.join(D, "policy.npz")) != self.policy_mtime:
                     self.end_session()
                     self.setup()
-                    self.msg("^3New ^5B^7o^5bbyB^7o^5nes^3 loaded^7: {} at {} minutes of training.".format(
+                    self.msg("^3New ^5BobbyBones^3 loaded^7: {} at {} minutes of training.".format(
                         self.P["run"], int(self.P["minutes"])))
             except OSError:
                 pass
@@ -2641,7 +2825,7 @@ class duelbot(minqlx.Plugin):
             self.__dict__.pop("bobby_spec_t", None)
             if now > self.next_check:
                 self.next_check = now + 5
-                minqlx.console_command("addbot bones 5 free 0 \"^6BOT ^5B^7o^5bbyB^7o^5nes\"")   # (owner, 2026-10-24: BOT purple, BobbyBones light blue with the two o's white; is_bobby still finds "BobbyBones" in the clean name)
+                minqlx.console_command("addbot bones 5 free 0 \"^6BOT ^5BobbyBones\"")   # (owner, 2026-10-31: BOT purple, BobbyBones solid light blue; is_bobby still finds "BobbyBones" in the clean name)
                 for p_ in self.players():                # (put_free: in the game at once, not a queued spectator first)
                     if is_bobby(p_):
                         self.put_free(p_.id)
@@ -2710,6 +2894,8 @@ class duelbot(minqlx.Plugin):
                     if not getattr(self, "rules2", False):
                         self.head_clear()                    # older runs: memory per life. Newer: kept for the session
                     for env in (self.env, self.renv):
+                        if env is None:
+                            continue
                         env.mv[:] = 0
                         if hasattr(env, "hb"):
                             env.hb[:] = 0                    # (HAND_BAND) the view's velocity too
