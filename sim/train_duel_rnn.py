@@ -1386,6 +1386,7 @@ def main():
     ap.add_argument("--via24", type=int, default=0, help="(2.4b, docs/runs/2.4/2.4b/SPEC.md) 1: learned intermediate via-point bend scorer (sim/via24.py)")
     ap.add_argument("--via-g", type=float, default=0.0, help="(2.4b, --via24) start of live VIA_G (0 .. 1)")
     ap.add_argument("--via-base", type=float, default=-1.0, help="(2.4b, --via24) base offset on candidate bend slots 1..4 vs 0=straight")
+    ap.add_argument("--via-lam", type=float, default=0.995, help="(2.4d, --via24) GAE lambda for via24 bend PPO credit (0.998 matches head2 trip horizon)")
     ap.add_argument("--h2-cpay", type=float, default=-1.0, help="(2.4a, --value-parts, --head2) combat pay share into head2 reward + zero-init h2vc critic (0 .. 1; live H2_CPAY; -1: off)")
     ap.add_argument("--h2-hscale", type=float, default=-1.0, help="(2.4a, --head2-add) scale on hands' 17 target logits (1 -> 0 via head2.mix = 1 - s, head2.add = s; live H2_HSCALE; -1: off)")
     ap.add_argument("--clean-fade", type=float, default=-1.0, help="(2.4a) fade 83 legacy cols (b2 holds, pro-cell priors, b22b fight) out of fast hands (live CLEAN_FADE; -1: checkpoint's or off)")
@@ -9376,7 +9377,7 @@ def main():
         B_VIAX, B_VIAV, B_VIAP, B_VIAC, B_VIALP, B_VIAM = (R.get(k_) for k_ in ("b_viax", "b_viav", "b_viap", "b_viac", "b_vialp", "b_viam"))
         VIA_G_R = float(R.get("via_g") or 0.0)
         VIAS_R = R.get("vias")
-        B_W24, CFG_R, W24G_R, H2A_R, R24_B = R.get("b_w24"), float(R.get("cfg") or 0.0), float(R.get("w24g") or 0.0), float(R.get("h2a") or 1.0), R.pop("r24_b", None)
+        B_W24, CFG_R, W24G_R, H2A_R, R24_B = R.get("b_w24"), float(R.get("cfg") or 0.0), float(R.get("w24g") or 0.0), (float(R["h2a"]) if R.get("h2a") is not None else 1.0), R.pop("r24_b", None)
         LYG_R = float(R["lyg"]) if R.get("lyg") is not None else 1.0
         LLFG_R = float(R["llf"]) if R.get("llf") is not None else 0.0
         H2CP_R = float(R.get("h2cpg") or 0.0)
@@ -10298,7 +10299,7 @@ def main():
         ADV_VIA = None
         VIA_ACC = torch.zeros(5, dtype=torch.float64, device=dev) if VIA_ON else None   # [size_sum, size_n, size_max, grad_sum, grad_n]
         if VIA_ON:
-            ADV_VIA, _ = head2_.gae(b_rew, b_val, b_done, gamma, 0.995)
+            ADV_VIA, _ = head2_.gae(b_rew, b_val, b_done, gamma, float(a.via_lam))
         IF_ACC = torch.zeros(len(IF_MAPS), IF_OK.shape[1], device=dev)   # (--item-floor) epoch 0: sum of p over read frames, by map and item
         IF_CNT = torch.zeros(len(IF_MAPS), device=dev)                     # ... the read frames by map
         IF_LS = torch.zeros(4, dtype=torch.float64, device=dev)            # ... the term (sum), |grad| on the intention logits: the floor's, the bonus's, the pg's

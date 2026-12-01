@@ -1,0 +1,22 @@
+{
+ "k_items": 1.15,
+ "k_fight": 1.15,
+ "ratio_items_to_win": 0.1983067170511567,
+ "ratio_fight_to_win": 0.13455683082732155,
+ "scaled_win_over_flat_items": 5.7991,
+ "scaled_win_over_flat_fight": 8.5466,
+ "abs": {
+  "items": 13.5079,
+  "fight": 9.1655,
+  "win": 68.1162
+ },
+ "ref_23c_1p2M": {
+  "items": 1146.5541608917945,
+  "fight": 2378.3391540126554,
+  "win": 5188.772516289532,
+  "frames": 1206920,
+  "scaled_win_over_flat_items": 5.2044,
+  "scaled_win_over_flat_fight": 2.5089
+ },
+ "note": "k_items=1.15, k_fight=1.15 per Rule 14 & 2.4c CARD.md (>= flat pay and >= 1.15)"
+}

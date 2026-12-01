@@ -1372,6 +1372,8 @@ WKEY_FREE = float(os.environ.get("WKEY_FREE") or 0.0) > 0
 N_W24 = 20
 W24_FEAT = float(os.environ.get("W24_FEAT") or 0.0) > 0
 PICK23 = float(os.environ.get("PICK23") or 0.0) > 0
+PICK24 = float(os.environ.get("PICK24") or 0.0) > 0
+EZ_WPN_MINOR = 10.0
 WAY23 = float(os.environ.get("WAY23") or 0.0) > 0
 SMALL_W = float(os.environ.get("SMALL_W") or 1.0)
 NR_SLOTS, NR_LOOK = 8, 4                                   # (the rows; the look at the candidates every NR_LOOK frames: 0.1 s)
@@ -1385,7 +1387,7 @@ VIA_HI_MAX, VIA_DET_MAX, VIA_BOUND_HI, VIA_TIMEOUT = 1.5, 0.75, 2.2, 1.5
 VIA_13_MAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, 11, 12], np.int64)   # map EZ_KINDS (14) -> 13-way one-hot
 VIA_STATS = ("readings", "bends", "taken", "gone_or_timeout", "aborted", "seat_frames_bound", "seat_frames_game", "valid_slots_sum")
 assert not NEAR23 or len(EZ_KINDS) == 14, "NEAR23: the rows' kind columns are EASY_LOG's"
-PLAY_VARS = PLAY_VARS + ("NEAR23", "NEAR_FIX24", "VIA24", "NOWAY_MAX", "WKEY_FREE", "W24_FEAT", "EASY_LOG", "STUCK_LOG")       # (2.3c/2.4a/2.4b: the rows, via24, fixes, weapon key, counters)
+PLAY_VARS = PLAY_VARS + ("NEAR23", "NEAR_FIX24", "VIA24", "PICK24", "NOWAY_MAX", "WKEY_FREE", "W24_FEAT", "EASY_LOG", "STUCK_LOG")       # (2.3c/2.4a/2.4b/2.4d: the rows, via24, pick24, fixes, weapon key, counters)
 # v15 (2026-10-10), both off by default:
 #   JUMPS=1       the pros' jumps that a walker cannot make (tools/pro_gaps.py -> sim/pro_gaps/<map>.json) are links of a
 #                 second set of ways (route_j), which are his in a jump run: a share of the playing time (JUMP_RUN_P, beside
@@ -8017,11 +8019,23 @@ class DuelEnv:
                 if k_ == -1:
                     lack_ = ~has_[:, w_]
                     kd[:, c_] = np.where(lack_, 5 + EZ_W.index(w_), np.where(held_, 13, -1))
-                    pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
+                    if PICK24 and w_ not in (RL, LG, RG):
+                        pts[:, c_] = np.where(lack_, EZ_WPN_MINOR, np.where(held_, apt_, 0.0))
+                        pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
+                    elif PICK24 and BIG_PICK_SEQ and w_ in (RL, LG, RG):
+                        pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
+                        own_b_ = np.asarray(self.big_got[:n], bool) | has_[:, [RL, LG, RG]]
+                        seq_b_ = np.array(list(BIG_PICK_SEQ) + [0.0, 0.0, 0.0], np.float64)
+                        b_ix_ = (RL, LG, RG).index(w_)
+                        big_p_ = np.where(own_b_[:, b_ix_], 0.0, seq_b_[np.minimum(own_b_.sum(1), 3)])
+                        pay[:, c_] = np.where(lack_, big_p_, SMALL_W * lo_r * pts[:, c_])
+                    else:
+                        pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
+                        pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
                 else:
                     kd[:, c_] = np.where(held_, 12, -1)
                     pts[:, c_] = np.where(held_, apt_, 0.0)
-                pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
+                    pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
         return pts, pay, kd
 
     def _am_best(self):
@@ -8410,13 +8424,21 @@ class DuelEnv:
         if (kind, val) in SM_KINDS:
             old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
             lo_ = min(max(0.0, 100.0 - old_), float(gain))
-            p_ = SMALL_W * (ITEM_PT_LO * lo_ + ITEM_PT_HI * (float(gain) - lo_))
+            hi_ = float(gain) - lo_
+            p_ = SMALL_W * (ITEM_PT_LO * lo_ + ITEM_PT_HI * hi_)
+            if PICK24 and ITEM_DECAY > 0 and hi_ > 0:
+                if self.pt_bal is None or len(self.pt_bal) != self.n:
+                    self.pt_bal = np.zeros((self.n, 2), np.float64)
+                self.pt_bal[i, 0 if kind == "hp" else 1] += SMALL_W * hi_
             st_[0] += (1.0, float(gain), p_)
             return p_, "pick_small"
         if kind == "wp" and new_wp:
             best_[i, int(val)] = max(float(best_[i, int(val)]), float(self.ammo[i, int(val)]))
-            p_ = SMALL_W * ITEM_PT_LO * EZ_WPN
-            st_[1] += (1.0, EZ_WPN, p_)
+            if PICK24 and int(val) in (RL, LG, RG) and (BIG_PICK_SEQ or BIG_PICK > 0):
+                return 0.0, "pick_weapon"
+            wp_pts_ = EZ_WPN_MINOR if PICK24 else EZ_WPN
+            p_ = SMALL_W * ITEM_PT_LO * wp_pts_
+            st_[1] += (1.0, wp_pts_, p_)
             return p_, "pick_weapon"
         if kind in ("wp", "am"):
             w_ = int(val)
@@ -18824,7 +18846,7 @@ class DuelEnv:
                     if (kind, val) in PICK_BY:
                         self.stats["pick_by"][PICK_BY[(kind, val)]] += 1
                         self.stats["pick_by"][8 + PICK_BY[(kind, val)]] += float(pts_)
-                    if BIG_PICK_SEQ and kind == "wp" and not PICK23:        # (v0.3.8) the big three a life by order (2.3c PICK23: not paid)
+                    if BIG_PICK_SEQ and kind == "wp" and (not PICK23 or PICK24):        # (v0.3.8 / 2.4d PICK24) the big three a life by order
                         b_ = (RL, LG, RG).index(int(val)) if int(val) in (RL, LG, RG) else -1
                         pay_ = self._big_seq(i, b_, had_wp) if b_ >= 0 else 0.0
                         if SMALL_ZERO and pay_:              # (SMALL_ZERO) the other loses as much
@@ -18833,7 +18855,7 @@ class DuelEnv:
                                 r_long[o_] -= pay_
                                 if PAY_SPLIT:
                                     self._pt("big_order", o_, -pay_)
-                    elif BIG_PICK > 0 and kind == "wp" and not PICK23:      # (v0.3.1) the big three once a life, nothing else
+                    elif BIG_PICK > 0 and kind == "wp" and (not PICK23 or PICK24):      # (v0.3.1) the big three once a life, nothing else
                         b_ = (RL, LG, RG).index(int(val)) if int(val) in (RL, LG, RG) else -1
                         pay_ = BIG_PICK if b_ >= 0 and not self.big_got[i, b_] else 0.0
                         if b_ >= 0:
