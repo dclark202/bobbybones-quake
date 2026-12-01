@@ -6354,18 +6354,26 @@ def main():
     COMPILED = {}                                                    # (train-perf, --compile 1) compiled callables kept off pol so state_dict() is untouched
     if COMPILE_ON and dev.type == "cuda" and hasattr(torch, "compile"):
         try:
-            import torch._dynamo as _dynamo
-            _dynamo.config.suppress_errors = True
+            import triton as _triton_chk  # noqa: F401
+            _has_triton = True
         except Exception:
-            pass
-        for _cn, _cm in (("enc", pol.enc), ("attn", pol.attn), ("legs", getattr(pol, "legs", None))):
-            if _cm is not None:
-                try:
-                    COMPILED[_cn] = torch.compile(_cm, dynamic=True)
-                except Exception as _ce:
-                    print("train-perf: torch.compile({}) skipped ({}); using eager".format(_cn, _ce), flush=True)
-        if COMPILED:
-            print("train-perf: torch.compile active on {}".format(sorted(COMPILED.keys())), flush=True)
+            _has_triton = False
+        if not _has_triton:
+            print("train-perf: torch.compile skipped (triton not installed); using eager", flush=True)
+        else:
+            try:
+                import torch._dynamo as _dynamo
+                _dynamo.config.suppress_errors = True
+            except Exception:
+                pass
+            for _cn, _cm in (("enc", pol.enc), ("attn", pol.attn), ("legs", getattr(pol, "legs", None))):
+                if _cm is not None:
+                    try:
+                        COMPILED[_cn] = torch.compile(_cm, dynamic=True)
+                    except Exception as _ce:
+                        print("train-perf: torch.compile({}) skipped ({}); using eager".format(_cn, _ce), flush=True)
+            if COMPILED:
+                print("train-perf: torch.compile active on {}".format(sorted(COMPILED.keys())), flush=True)
 
     def legs_x_of(chunk):
         """(LEGS_IN) the legs' inputs of these players on the card (--learn-nosync: sent once a piece, kept for its other reads)"""
@@ -10580,18 +10588,18 @@ def main():
                             if INS_PX[0] is None:
                                 INS_PX[0] = torch.zeros(len(INS_K["js"]), len(INS_K["seats"]), device=dev)
                             INS_PX[0][:, ipx_[2]] = head2_.ins_loss(pol.head2, ipx_[1], ipx_[0], 0.0, 0.0, 0.0)[1]["lp"]
-                    LP_PX[:, chunk] = lp_
-                    V_PX[:, chunk] = v_
+                    LP_PX[:, chunk] = lp_.float()
+                    V_PX[:, chunk] = v_.float()
                     if VP_ON and VPP_[0] is not None:
-                        VPI_PX[:, chunk], VPW_PX[:, chunk] = VPP_[0][1], VPP_[0][2]
+                        VPI_PX[:, chunk], VPW_PX[:, chunk] = VPP_[0][1].float(), VPP_[0][2].float()
                     if LPV_PX is not None:
                         ch_vp_ = hchunk(chunk)
                         ctx_vp_ = torch.cat([HO2_[0]["s_held"][::BK].detach(), hs_[::BK, :, :H].detach()], -1)
                         sc_vp_ = via24_.scores(pol.via, ctx_vp_, B_VIAX[:, ch_vp_].to(dev))
                         lg_vp_ = via24_.via_logits(sc_vp_, B_VIAV[:, ch_vp_].to(dev), B_VIAP[:, ch_vp_].to(dev), VIA_G_R, base=float(VIA_L.get("base", -1.0)))
-                        LPV_PX[:, chunk] = torch.log_softmax(lg_vp_, -1).gather(-1, B_VIAC[:, ch_vp_].to(dev)[..., None]).squeeze(-1)
+                        LPV_PX[:, chunk] = torch.log_softmax(lg_vp_.float(), -1).gather(-1, B_VIAC[:, ch_vp_].to(dev)[..., None]).squeeze(-1)
                     if LONG:
-                        V2_PX[:, chunk] = v2_
+                        V2_PX[:, chunk] = v2_.float()
                 lg_ = v_ = hs_ = v2_ = lp_ = None
                 w_ = b_w
                 d_ = b_logp - LP_PX                                      # log p(played) - log p(learner before the update)
