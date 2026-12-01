@@ -3725,6 +3725,17 @@ def main():
                 "is" if d_ == 0 else "differs from", d_), flush=True)
         obs_mean, obs_var, obs_count = ck["obs_mean"], ck["obs_var"], ck["obs_count"]
         elapsed0 = ck.get("minutes", 0.0)
+        def _fix_fused_opt(o_):
+            if o_ is None or not (a.adam_fused and dev.type == "cuda"):
+                return
+            for g_ in o_.param_groups:
+                g_["fused"], g_["foreach"] = True, None
+            for st_ in o_.state.values():
+                if torch.is_tensor(st_.get("step")):
+                    st_["step"] = st_["step"].to(device=dev, dtype=torch.float32)
+                for k_ in ("exp_avg", "exp_avg_sq"):
+                    if torch.is_tensor(st_.get(k_)):
+                        st_[k_] = st_[k_].to(device=dev, dtype=torch.float32).contiguous()
         if RDR_OPT is not None and ck.get("rdr_opt") is not None:   # (2.2e) the drill vector's Adam, as saved (a start without it: cold)
             RDR_OPT.load_state_dict(ck["rdr_opt"])
             print("rail drill: the drill vector's Adam loaded from policy.pt (|vector| {:.4g})".format(float(pol.rdr_emb.norm())), flush=True)
@@ -3870,14 +3881,11 @@ def main():
                 opt.load_state_dict(os_)
                 for g_, c_ in zip(opt.param_groups, sc_):     # (the rates are this run's, not the saved ones)
                     g_["lr_scale"], g_["lr"] = c_, a.lr * c_
-                    if a.adam_fused:                          # (--adam-fused: the saved groups' own flag would put it back)
-                        g_["fused"], g_["foreach"] = True, None
+                _fix_fused_opt(opt)
                 n_st_ = 0
-                for st_ in opt.state.values():                # (a step count loaded onto the card: the default Adam reads it with
-                    if torch.is_tensor(st_.get("step")):      # .item(), a wait for the card a parameter twice every step)
-                        if a.adam_fused:
-                            st_["step"] = st_["step"].to(device=dev, dtype=torch.float32)
-                        elif a.learn_nosync and st_["step"].device.type != "cpu":
+                if not a.adam_fused:
+                    for st_ in opt.state.values():            # (a step count loaded onto the card: the default Adam reads it with
+                        if torch.is_tensor(st_.get("step")) and a.learn_nosync and st_["step"].device.type != "cpu":
                             st_["step"] = st_["step"].cpu()
                             n_st_ += 1
                 print("optimizer: its state loaded from opt.pt{}".format(
@@ -3888,6 +3896,8 @@ def main():
                 print("optimizer: opt.pt does not fit ({}): a cold start (--opt-cold-ok)".format(str(e_)[:120]), flush=True)
         else:
             print("optimizer: no opt.pt, a cold start", flush=True)
+        for _sub_o in (RDR_OPT, NR_OPT, VIA_OPT, VP_OPT, W24_OPT, VR_OPT):
+            _fix_fused_opt(_sub_o)
     trk_group()                                              # (--track) the readout's group, if the optimizer's state did not bring it
     trz_group()                                              # (--track-z) the second part's, after it
     v41_group()                                              # (v0.4.1) the token's and the ahead's, after them
@@ -4562,12 +4572,14 @@ def main():
     SHM = None                                                       # (train-perf, --shm-rollout) packed shared-memory worker transport
     if SHM_ROLL:
         from shm_rollout import ShmRollout as _ShmRollout
-        _in_sp = {"act": ((len(ACTION_DIMS) + (1 if (KEEP or HELD) else 0),), "int64")}
+        _shm_held = bool(H2 and a.held)
+        _shm_fgt = bool(a.fight22)
+        _in_sp = {"act": ((len(ACTION_DIMS) + (1 if (KEEP or _shm_held) else 0),), "int64")}
         if LEGS_IN:
             _in_sp["lgn"] = ((17,), "float32")
         if RF_READ:
             _in_sp.update(btok_bel=((3,), "float32"), btok_ok=((), "bool"), btok_band=((4,), "float32"), btok_ztop=((), "int16"), btok_fut=((3, 3), "float32"))
-        if FGT:
+        if _shm_fgt:
             _in_sp["fsn"] = ((4,), "float32")
         if VIA_ON:
             _in_sp["via_ch"] = ((), "int64")
@@ -4595,7 +4607,7 @@ def main():
             _out_sp["wv_pack"] = ((3,), "float32")
         if a.head2_pay != "all":
             _out_sp["win_blend"] = ((), "float32")
-        if KEEP or HELD:
+        if KEEP or _shm_held:
             _out_sp["kl"] = ((), "int8")
             _kf_w = int(getattr(head2_, "KEEP_FEAT", 7)) + (int(getattr(head2_, "KSIG", 5)) if getattr(E_, "KEEP_SIG", False) else 0)
             _out_sp["kf"] = ((_kf_w,), "float32")
@@ -12920,7 +12932,7 @@ def main():
         if W24_ON:
             rec["w24"] = dict(g=round(W24G_R, 5), g_next=round(float(W24_GV[0]), 5),
                               w_norm=round(float(pol.w24_emb.weight.norm()), 5),
-                              grad=round(W24_ACC[0] / max(1.0, W24_ACC[1]), 6),
+                              grad=round(float(W24_ACC[0]) / max(1.0, W24_ACC[1]), 6),
                               l2=H2_L2_[0] if H2 else 0.0)
         rec["legs_yaw"] = dict(g=round(LYG_R, 5), g_next=round(float(LEGS_YAW_G[0]), 5),
                                look_fade=round(LLFG_R, 5), look_fade_next=round(float(LEGS_LOOK_FADE_G[0]), 5))
@@ -13476,7 +13488,7 @@ def main():
                 pay_terms={t_: dict(sum=float(RP_t[0, k_]), size=float(RP_t[1, k_])) for k_, t_ in enumerate(E_.PAY_TERMS) if t_ in keep_t},
                 pay_other_size=float(sum(RP_t[1, k_] for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_t)),
                 pay_other_terms_nonzero=[t_ for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_t and RP_t[1, k_] != 0.0],
-                vector_norm=round(float(pol.rdr_emb.norm()), 6), vector_grad=(round(RDR_ACC[0] / max(1.0, RDR_ACC[1]), 6) if RDR_ACC else None),
+                vector_norm=round(float(pol.rdr_emb.norm()), 6), vector_grad=(round(float(RDR_ACC[0]) / max(1.0, RDR_ACC[1]), 6) if RDR_ACC else None),
                 vector_steps=(int(RDR_ACC[1]) if RDR_ACC else None), nonfinite_inputs=RDR_NF or {}, pieces_skipped=int(RDR_SKIP[0]))
         if RCE_ON and "race" in agg:                                     # (2.3a, RACE) the races: their share of his learning frames, the legs, the pay terms
             RC_ = np.atleast_1d(agg["race"]).astype(np.float64)          # on his racing frames (every term but race, progress and dmg_taken must be exactly 0)
