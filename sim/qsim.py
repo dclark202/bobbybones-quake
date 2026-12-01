@@ -176,6 +176,7 @@ class World:
                          ("gametype" not in e or "duel" in e["gametype"]) and
                          e.get("notfree", "0").strip() in ("", "0")]
         self.new = hasattr(self.lib, "qsim_version")         # the library of 2026-10-09
+        self.has_hazard = bool(self.lib.qsim_has_hazard()) if hasattr(self.lib, "qsim_has_hazard") else None
         self.fast = _fast(self.lib)
         self.solids = []
         self._out = np.zeros((self.n, 8), np.float32)

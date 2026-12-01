@@ -6639,7 +6639,7 @@ class DuelEnv:
                 or not np.array_equal(r_[0][ri], self.state[ri, :3]) or not np.array_equal(r_[1][ri], self.yaw[ri])
                 or not (np.array_equal(T.wall_dirs[:, :2], self.wall_dirs) and np.array_equal(T.floor_off, self.floor_off))):
             return (idx, None, None)
-        return (idx, r_[2][ri], r_[3][ri])
+        return (idx, r_[2][ri], r_[3][ri], r_[4][ri] if len(r_) > 4 else None)
 
     def _legs_count(self, sp):
         """(LEGS_LABEL, LEGS_KEEP) stats["legs_keep"], columns 1 to 6: the frames with a label, apart for the stretches his
@@ -10319,7 +10319,7 @@ class DuelEnv:
         starts = np.concatenate([pos[:, None, :2] + off, np.repeat(pos[:, None, 2:3], N_FLOOR, 1)], 2)
         floors = self.w.rays(starts.reshape(-1, 3).astype(np.float32), np.array([[0, 0, -1.0]], np.float32),
                              256.0).reshape(n, N_FLOOR)
-        self._obs_rays = (pos.copy(), self.yaw.copy(), self.walls, floors)    # (the same rays his legs' inputs trace: _legs_pre)
+        self._obs_rays = (pos.copy(), self.yaw.copy(), self.walls, floors, starts)    # (the same rays his legs' inputs trace: _legs_pre)
         if self.fov_sight and not GROUND_SENSE:              # a floor spot is seen if the line from the eyes to it is in view
             fa = _FLOOR_A
             down = np.arctan2(VIEW_H + floors * 256.0, 96.0)             # how far below the horizon that spot lies
@@ -11606,11 +11606,21 @@ class DuelEnv:
         if d.any():
             self.instr_pick(np.full(n, -1, np.int64), np.full(n, -1, np.int64), who=d)
 
+    def _obs_dead(self, from_end, width):
+        """(FAST_OBS) True if all `width` columns ending `from_end - width` from OBS_DIM are absent from _obs_keep_mask."""
+        if os.environ.get("FAST_OBS") != "1" or MOMENTS or (self.script > 0).any():
+            return False
+        km = getattr(self, "_obs_keep_mask", None)
+        if km is None or len(km) < from_end:
+            return False
+        i0 = len(km) - from_end
+        return not bool(km[i0:i0 + width].any())
+
     def _ins(self, pos, eye, yaw, pit, rot):
         """(2.1, INSTR) the inputs of N_INS (see there). Reads only; keeps nothing."""
         n = self.n
         out = np.zeros((n, N_INS), np.float32)
-        if not INSTR:
+        if not INSTR or self._obs_dead(N_INS + N_DG + N_FG + N_AH, N_INS):
             return out
         ar = np.arange(n)
         c1 = N_INS - N_FIN                                   # (third pass) the finish time: the weapon in his hand, for every living seat
@@ -11704,7 +11714,7 @@ class DuelEnv:
         """(1.7, COMBAT) the inputs of N_ORD (see there). Reads only; keeps nothing."""
         n = self.n
         out = np.zeros((n, N_ORD), np.float32)
-        if not COMBAT or self.om is None or self.route is None:
+        if not COMBAT or self.om is None or self.route is None or self._obs_dead(N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH, N_ORD):
             return out
         k = self.cmb_k[:n]
         fut, fok, bel, bok, pred, pok = self._cmb_ahead()
@@ -12372,7 +12382,7 @@ class DuelEnv:
         Reads the belief _v02 made this frame (v02_bel, v02_bel_ok, v02_bt_now); keeps only the map's lists (pf_lists)."""
         n = self.n
         out = np.zeros((n, N_PREF), np.float32)
-        if not PREFIRE:
+        if not PREFIRE or self._obs_dead(N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH, N_PREF):
             return out
         R, W = self.route, self.v02_ways
         if R is None or W is None:

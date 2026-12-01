@@ -16,6 +16,7 @@
 #include "q3/q_shared.h"
 #include "q3/qcommon.h"
 #include "q3/bg_public.h"
+#include "q3/cm_local.h"
 
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -588,6 +589,16 @@ API int qsim_cluster(const float *point) { return CM_LeafCluster(CM_PointLeafnum
 
 /* contents at a point (e.g. CONTENTS_LAVA, CONTENTS_SLIME, CONTENTS_TRIGGER for hurt/void checks) */
 API int qsim_contents(const float *point) { return CM_PointContents(point, 0); }
+
+/* 1 if the loaded BSP contains any lava or slime shader, 0 otherwise (lets MoveEnv skip 2688 contents_n/frame on hazard-free maps) */
+API int qsim_has_hazard(void) {
+    int i;
+    for (i = 0; i < cm.numShaders; i++) {
+        if (cm.shaders[i].contentFlags & (CONTENTS_LAVA | CONTENTS_SLIME))
+            return 1;
+    }
+    return 0;
+}
 
 /* fast RouteField.locate: exact IEEE-754 (pos - lo) / 32.0 truncated to int64 and clamped to [0, dims-1] */
 API void qsim_locate_f32(int n, const float *pos, const float *lo, const int *dims, const int *table, int *out) {
