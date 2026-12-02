@@ -6,9 +6,7 @@ on a real Quake Live server through a server plugin. All learning is from playin
 
 ## Play him online
 
-Quake Live servers:
-- `Duel BobbyBones the self taught Quake bot | US Chicago` (`45.76.17.177:27970`)
-- `Duel BobbyBones the self taught Quake bot | EU Amsterdam` (`78.141.211.228:27970`)
+Quake Live server: `Duel BobbyBones the self taught Quake bot | US Chicago` (`45.76.17.177:27970`)
 
 We keep a local leaderboard and game log (with detailed game stats) across the two servers, see it [here](https://dclark202.github.io/bobbybones-leaderboard/). For more discussion, please consider joining our [discord community](https://discord.gg/KpBp9CDUBj).
 
