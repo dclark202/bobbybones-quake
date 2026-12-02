@@ -33,6 +33,28 @@ CHECK_EVERY = int(os.environ.get("CHECK_EVERY") or 20)   # (v0.6.1: the ramp ste
 CHECK_GAMES = int(os.environ.get("CHECK_GAMES") or 16)   # games a map, seats swapped (owner, 2026-11-02: 20 from the run after b1.2d, with CHECK_EVERY 20)
 CHECK_BATCH = int(os.environ.get("CHECK_BATCH") or 5)    # (b1.2d) maps played at once in a check (two processes each): 4 on 8 efficiency cores
 MAPS = ["bloodrun", "aerowalk", "lostworld", "sinister", "furiousheights", "battleforged", "campgrounds", "hektik", "toxicity", "cure"]
+# (2.2d) checks at named updates, in a queue (none skipped; one check at a time, in order). Unset: the rule above, unchanged.
+#   CHECK_AT="10,30,50,60,70"  a check against CTRL_PREV at the first save at or past each of these updates (no "every fourth" against the reference)
+#   CHECK_REF_AT="60"          ... and at these, a second check against CTRL_REF, queued after the first
+#   CHECK_END="1"              when the trainer's log ends with its "exit" line: the end save (policy.pt after the trainer exited, copied to
+#                              keep/policy_end_check_<n>.pt) checked against CTRL_PREV, unless its update was checked already
+# (2.2e) CHECK_DELAYS="react,acquire": both seats' tracking and acquire delays in a check (ms; unset: 125, 225 as before: !aim default under aim3).
+#   CHECK_ALARMS="1": two alarms on every check's ten maps (pooled, maps alike), FLAG lines in watch.log and "alarms" in checks_<tag>.jsonl:
+#   his red armor share (duel_eval's red_share) 0.05 or more under the opponent's; his time holding an empty weapon (empty_in_hand) over 0.015
+CHECK_DELAYS = [str(int(float(x_))) for x_ in (os.environ.get("CHECK_DELAYS") or "125,225").split(",")]
+CHECK_ALARMS = os.environ.get("CHECK_ALARMS") == "1"
+# (2.3a) RACE_MEASURE="1": the races' ghost table and the fixed-legs readout (tools/run/race_ghosts.py): at the first save at or past every RACE_EVERY (10)
+#   updates, the save races every leg of the list alone (a side job of its own, hidden, at the lowest priority, the checks' cores; one at a time: a mark
+#   reached while one runs waits, and only the newest waiting save is measured), its times are added to RACE_TABLE (default <run>/race_ghosts.json: the
+#   simulators read it again when it changes) and the readout is written into watch.log and watch/race.jsonl.
+#   CHECK_RACE_BASE=<json {"lg": .., "rl": ..}>: the card's alarm on every check: his lightning gun or rocket hit rate (the ten maps pooled) 5 points or
+#   more under the start's (measured before the start), a FLAG line and "alarms" in checks_<tag>.jsonl.
+RACE_MEASURE = os.environ.get("RACE_MEASURE") == "1"
+RACE_EVERY = int(os.environ.get("RACE_EVERY") or 10)
+CHECK_RACE_BASE = os.environ.get("CHECK_RACE_BASE") or ""
+CHECK_AT = sorted(int(x_) for x_ in (os.environ.get("CHECK_AT") or "").split(",") if x_.strip())
+CHECK_REF_AT = sorted(int(x_) for x_ in (os.environ.get("CHECK_REF_AT") or "").split(",") if x_.strip())
+CHECK_END = os.environ.get("CHECK_END") == "1"
 WD = os.path.join(SR, RUN, "watch")
 os.makedirs(WD, exist_ok=True)
 LOCK = threading.Lock()
@@ -92,8 +114,8 @@ def games(pol, upd, ctrl, label, ps, table=False):
             cmd = [PY, "tools/duel_eval.py", "--run", RUN, "--policy", pol, "--opp", "policy:" + ctrl, "--opp-inputs",
                    os.path.join(P.CODE, "docs", "INPUTS.csv"), "--map", mp, "--games", str(CHECK_TABLE_GAMES if tag == "table" else CHECK_GAMES),
                    "--minutes", "10", "--procs", "2", "--swap",
-                   "--json", js, "--react-ms", "125", "--acquire-ms", "225", "--opp-react-ms", "125", "--opp-acquire-ms", "225",
-                   "--round", "600", "--opp-round", "600"]
+                   "--json", js, "--react-ms", CHECK_DELAYS[0], "--acquire-ms", CHECK_DELAYS[1], "--opp-react-ms", CHECK_DELAYS[0],
+                   "--opp-acquire-ms", CHECK_DELAYS[1], "--round", "600", "--opp-round", "600"]
             cmd += [x for s_ in sets for x in ("--set", s_)]
             cmd += hold_args(pol, ctrl, table)
             jobs.append((mp, js, subprocess.Popen(cmd, cwd=P.CODE, env=env, creationflags=0x4000 | 0x08000000, stdout=open(js + ".log", "w"),
@@ -103,7 +125,12 @@ def games(pol, upd, ctrl, label, ps, table=False):
             try:
                 v = json.load(open(js))["maps"][mp]
                 res[mp] = dict(share=v["frag_share"], won=v["won"], lost=v["lost"], hit=v["he"]["hit_rate"], spm=v["he"]["shots_per_min"],
+                               easy=v.get("easy"), stuck=v.get("stuck"),    # (2.3c: his easy items taken, his stuck seconds; none without EASY_LOG / STUCK_LOG)
                                owned=v["he"].get("weapons_owned"), hand=v["he"].get("in_hand_by_distance"))   # (1.7c) the rail owned, his hand by distance
+                if CHECK_ALARMS:                             # (2.2e) the two alarms' numbers: the red armor share, his and the opponent's; empty in hand
+                    res[mp].update(red=v["he"].get("red_share"), red_opp=v["opponent"].get("red_share"), empty=v["he"].get("empty_in_hand"))
+                if CHECK_RACE_BASE:                          # (2.3a) his shots and hits by weapon (the hit-rate alarm pools them)
+                    res[mp].update(shots_n={w_: x_ * 10.0 * CHECK_GAMES for w_, x_ in (v["he"].get("shots_per_min") or {}).items()})
             except Exception as e:                           # noqa: BLE001
                 res[mp] = dict(error=str(e))
     ok = [v for v in res.values() if "share" in v]
@@ -112,12 +139,51 @@ def games(pol, upd, ctrl, label, ps, table=False):
     say("check update", upd, "against", label, "(ten maps, PERCEPT_SPEED {}):".format(ps), "record {}-{}".format(W_, L_),
         "win rate {:.1%}".format(W_ / max(1, W_ + L_)), "frag share {:.1%}".format(mean),
         "|", {k: "{}-{} {:.0%}".format(v["won"], v["lost"], v["share"]) for k, v in res.items() if "share" in v})
+    ez_ = {k: v["easy"] for k, v in res.items() if v.get("easy")}
+    if ez_:                                                  # (2.3c, the card: the easy items taken and the stuck seconds beside the record)
+        st_ = {k: v["stuck"] for k, v in res.items() if v.get("stuck")}
+        say("check update", upd, "against", label, "easy items taken (detour 0.5 s, in view) {:.1%} (1 s: {:.1%}; weapons lacked {:.1%}; ammo {:.1%}), "
+            "passes a player-minute {:.2f} | stuck seconds a player-minute on the way {:.2f}, at the target {:.2f}, no way {:.2f} | by map {}".format(
+                sum(v["taken_05"] for v in ez_.values()) / len(ez_), sum(v["taken_10"] for v in ez_.values()) / len(ez_),
+                sum(v["weapons_lacked_05"] for v in ez_.values()) / len(ez_), sum(v["ammo_05"] for v in ez_.values()) / len(ez_),
+                sum(v["passes_05"] for v in ez_.values()) / len(ez_),
+                sum(v["on_the_way"] for v in st_.values()) / max(1, len(st_)), sum(v["at_target"] for v in st_.values()) / max(1, len(st_)),
+                sum(v["no_way"] for v in st_.values()) / max(1, len(st_)),
+                {k: "{:.0%}".format(v["taken_05"]) for k, v in ez_.items()}))
     ow_ = {k: v["owned"] for k, v in res.items() if v.get("owned")}
     if ow_:                                                  # (1.7c) the rail owned by map: the one number the play-time rules could not move
         say("check update", upd, "weapons owned (of his time alive), rail by map:", {k: "{:.0%}".format(v["rg"]) for k, v in ow_.items()},
             "| all maps rockets / rail / lightning {:.0%} / {:.0%} / {:.0%}".format(*[sum(v[w] for v in ow_.values()) / len(ow_) for w in ("rl", "rg", "lg")]))
+    alarms_ = []
+    if CHECK_ALARMS:                                         # (2.2e) the two alarms, the ten maps pooled (each map alike)
+        rd_ = [(v["red"], v["red_opp"]) for v in ok if v.get("red") is not None and v.get("red_opp") is not None]
+        em_ = [v["empty"] for v in ok if v.get("empty") is not None]
+        if rd_:
+            hr_, or_ = sum(x_ for x_, _ in rd_) / len(rd_), sum(y_ for _, y_ in rd_) / len(rd_)
+            if hr_ <= or_ - 0.05:
+                alarms_.append("his red armor share {:.1%} is 5 points or more under the opponent's {:.1%} ({} maps)".format(hr_, or_, len(rd_)))
+            say("check update", upd, "against", label, "red armor share (his / the opponent's) {:.1%} / {:.1%}".format(hr_, or_),
+                "| empty weapon in hand {:.2%}".format(sum(em_) / len(em_)) if em_ else "")
+        else:
+            alarms_.append("the red armor shares were not in the check's results (the alarm could not be read)")
+        if em_ and sum(em_) / len(em_) > 0.015:
+            alarms_.append("his time holding an empty weapon {:.2%} is over 1.5% ({} maps)".format(sum(em_) / len(em_), len(em_)))
+        if CHECK_RACE_BASE and tag == "prev":                # (2.3a) the card's alarm: his lightning gun or rocket hit rate 5 points under the start's
+            try:
+                b_ = json.load(open(CHECK_RACE_BASE, encoding="utf-8"))
+                for w_ in ("lg", "rl"):
+                    sh_ = [(v["hit"].get(w_), (v.get("shots_n") or {}).get(w_)) for v in ok if (v.get("hit") or {}).get(w_) is not None]
+                    n_ = sum((x_[1] or 0.0) for x_ in sh_)
+                    h_ = sum(x_[0] * (x_[1] or 0.0) for x_ in sh_) / n_ if n_ > 0 else None
+                    say("check update", upd, "against", label, "{} hit rate {} (the start's {})".format(w_, None if h_ is None else round(h_, 4), b_.get(w_)))
+                    if h_ is not None and b_.get(w_) is not None and h_ <= float(b_[w_]) - 0.05:
+                        alarms_.append("his {} hit rate {:.1%} is 5 points or more under the start's {:.1%}".format(w_, h_, float(b_[w_])))
+            except Exception as e_:                          # noqa: BLE001
+                alarms_.append("the hit-rate alarm could not be read: {}".format(repr(e_)[:200]))
+        for al_ in alarms_:
+            say("FLAG check update", upd, "against", label + ":", al_)
     with open(os.path.join(WD, "checks_{}.jsonl".format(tag)), "a") as f:
-        f.write(json.dumps(dict(update=upd, mean=mean, won=W_, lost=L_, percept_speed=ps, maps=res)) + "\n")
+        f.write(json.dumps(dict(update=upd, mean=mean, won=W_, lost=L_, percept_speed=ps, maps=res, **({"alarms": alarms_} if (CHECK_ALARMS or CHECK_RACE_BASE) else {}))) + "\n")
     if cyd_:                                                 # (1.7b) the learner's and the control's fights by the stack ratio, beside the pros'
         try:
             r_ = subprocess.run([PY, "tools/run/cypher_measure.py", "check", cyd_, "--update", str(upd), "--out_", os.path.join(WD, "cypher.jsonl")],
@@ -144,6 +210,34 @@ def rule():
         why.append("two checks in a row under 50%")
     if why:
         say("STOP RULE:", "; ".join(why), "(written down: the ramp steps back; the owner and Claude decide the rest)")
+
+
+def race_job(pol, upd):
+    """(2.3a, RACE_MEASURE) the save's races on the fixed legs: the ghost table's new save and the readout (tools/run/race_ghosts.py)"""
+    rd_ = os.path.join(WD, "race")
+    os.makedirs(rd_, exist_ok=True)
+    table_ = os.environ.get("RACE_TABLE") or os.path.join(OUT, "race_ghosts.json")
+    sets = P.settings(live_ps(), pol)
+    env = dict(os.environ, OPENBLAS_NUM_THREADS="1", CUDA_VISIBLE_DEVICES="-1")
+    t0_ = time.time()
+    try:
+        r_ = subprocess.run([PY, os.path.join(P.CODE, "tools", "run", "race_ghosts.py"), "measure", pol, "--tag", "u{}".format(upd), "--dir", rd_,
+                             "--races-dir", os.path.join(OUT, "races")]
+                            + [x for s_ in sets for x in ("--set", s_)], cwd=P.CODE, env=env, capture_output=True, text=True, creationflags=0x40 | 0x08000000)
+        lines_ = [x_ for x_ in (r_.stdout or "").splitlines() if x_.startswith("race readout")]
+        if r_.returncode != 0 or not lines_:
+            say("MAJOR PROBLEM: the races' measurement of update", upd, "failed:", (r_.stdout + r_.stderr)[-600:].replace("\n", " | "))
+            return
+        say(lines_[-1], "({:.0f} min)".format((time.time() - t0_) / 60.0))
+        m_ = subprocess.run([PY, os.path.join(P.CODE, "tools", "run", "race_ghosts.py"), "merge", "--table", table_, "--add",
+                             os.path.join(rd_, "race_u{}.json".format(upd)), "--name", "u{}".format(upd)], cwd=P.CODE, env=env, capture_output=True,
+                            text=True, creationflags=0x08000000)
+        say((m_.stdout or m_.stderr).strip()[-400:])
+        d_ = json.load(open(os.path.join(rd_, "race_u{}.json".format(upd)), encoding="utf-8"))
+        with open(os.path.join(WD, "race.jsonl"), "a") as f:
+            f.write(json.dumps(dict(update=upd, readout=d_.get("readout"), seconds=d_.get("seconds"))) + "\n")
+    except Exception as e_:                                  # noqa: BLE001
+        say("MAJOR PROBLEM: the races' measurement of update", upd, "failed:", repr(e_)[:300])
 
 
 def check_games(pol, upd, ctrl, label):
@@ -199,18 +293,90 @@ def main():
     last_chk, n_chk = -100, 0
     refused_at = None
     busy = lambda: any(t_.is_alive() for t_ in gth)          # noqa: E731
+    QUEUE, done_at, ended, RUNNING = [], set(), [False], [False]   # (2.2d, CHECK_AT) the checks waiting, in order; the updates checked
+    RQ, RDONE, RTH = [], set(), []                           # (2.3a, RACE_MEASURE) the newest save waiting for the races' measurement; the marks done; its thread
+    if RACE_MEASURE:
+        say("the races' measurement (ghost table and readout) at the first save at or past every", RACE_EVERY, "updates; one at a time, the newest waiting")
+
+        def r_worker():
+            while True:
+                if RQ:
+                    k_, n_ = RQ.pop()
+                    RQ.clear()
+                    race_job(k_, n_)
+                elif ended[0]:
+                    return
+                else:
+                    time.sleep(10)
+        rt_ = threading.Thread(target=r_worker)
+        rt_.start()
+        RTH.append(rt_)
+    if CHECK_AT:
+        busy = lambda: RUNNING[0]                            # noqa: E731  (the panel's "a check plays": the queue's check, not its thread)
+        say("checks at updates", CHECK_AT, "against", PREV_LABEL, "| also against", REF_LABEL, "at", CHECK_REF_AT,
+            "| the end save" if CHECK_END else "", "| in a queue, one at a time, none skipped")
+
+        def q_worker():
+            while True:
+                if QUEUE:
+                    k_, n_, c_, l_ = QUEUE.pop(0)
+                    RUNNING[0] = True
+                    try:
+                        check_games(k_, n_, c_, l_)
+                    except Exception as e_:                  # noqa: BLE001
+                        say("MAJOR PROBLEM: the check of update", n_, "against", l_, "failed:", repr(e_)[:300])
+                    RUNNING[0] = False
+                elif ended[0]:
+                    return
+                else:
+                    time.sleep(10)
+        qt_ = threading.Thread(target=q_worker)
+        qt_.start()
+        gth.append(qt_)
     while True:
         time.sleep(20)
         L = lines()
         if len(L) != n:
             n, last, stalled = len(L), time.time(), False
+        if CHECK_AT and CHECK_END and not ended[0]:          # (2.2d) the trainer's end: its last save checked
+            try:
+                tl_ = open(os.path.join(SR, RUN + ".log"), encoding="utf-8", errors="replace").read()[-400:].strip().splitlines()
+            except OSError:
+                tl_ = []
+            if tl_ and tl_[-1].startswith("exit "):
+                time.sleep(60)
+                n = len(lines())
+                if n not in done_at:
+                    k = os.path.join(keep, "policy_end_check_{}.pt".format(n))
+                    shutil.copy(pol, k)
+                    done_at.add(n)
+                    QUEUE.append((k, n, CTRL_PREV, PREV_LABEL))
+                    say("the trainer ended ({}) at update {}: the end save queued for a check against {} ({} checks waiting)".format(
+                        tl_[-1], n, PREV_LABEL, len(QUEUE)))
+                else:
+                    say("the trainer ended ({}) at update {}: that update was checked already".format(tl_[-1], n))
+                ended[0] = True
         if os.path.getmtime(pol) > mt + 60:
             time.sleep(20)
             mt = os.path.getmtime(pol)
             k = os.path.join(keep, "policy_{}.pt".format(n))
             shutil.copy(pol, k)
             say("update", n, collapse_line(L[-10:]))
-            want_games = n == 10 or (n > 10 and n - last_chk >= CHECK_EVERY)
+            if CHECK_AT:                                     # (2.2d) the named updates, queued
+                us_ = [u_ for u_ in CHECK_AT if n >= u_ and u_ not in done_at]   # (the marks this save reaches: checked once, by this save)
+                if us_ and n not in done_at:
+                    ref_ = any(u_ in CHECK_REF_AT for u_ in us_)
+                    QUEUE.append((k, n, CTRL_PREV, PREV_LABEL))
+                    if ref_:
+                        QUEUE.append((k, n, CTRL_REF, REF_LABEL))
+                    say("save", n, "(the marks {}) queued for a check against".format(us_), PREV_LABEL, ("and " + REF_LABEL) if ref_ else "",
+                        "({} checks waiting)".format(len(QUEUE)))
+                done_at.update(us_)
+                if us_:
+                    done_at.add(n)
+                want_games = False
+            else:
+                want_games = n == 10 or (n > 10 and n - last_chk >= CHECK_EVERY)
             if want_games and busy():
                 say("save", n, "games not started: a check still runs (the next save takes its turn)")
             elif want_games:
@@ -220,6 +386,13 @@ def main():
                 t = threading.Thread(target=check_games, args=(k, n, ctrl_, lab_))
                 t.start()
                 gth.append(t)
+            if RACE_MEASURE:                                 # (2.3a) the races' measurement at every RACE_EVERY's mark
+                mk_ = [u_ for u_ in range(RACE_EVERY, n + 1, RACE_EVERY) if u_ not in RDONE]
+                if mk_:
+                    RDONE.update(mk_)
+                    if RQ:
+                        say("save", n, "for the races' measurement: the waiting save", RQ[-1][1], "is passed over (the newest is measured)")
+                    RQ.append((k, n))
             if any(t_.is_alive() for t_ in pth):
                 say("save", n, "panel skipped: a panel still runs")
             else:
@@ -238,7 +411,10 @@ def main():
             stalled = True
         if time.time() - last > 45 * 60:
             break
-    for t in gth + pth:
+    ended[0] = True                                          # (2.2d, CHECK_AT) the queue's thread ends once the checks waiting are played
+    if CHECK_AT and QUEUE:
+        say("the watch's loop ends with {} checks waiting: they are played before it exits".format(len(QUEUE)))
+    for t in gth + pth + (RTH if RACE_MEASURE else []):
         t.join()
     say("watch done")
 

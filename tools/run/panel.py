@@ -78,6 +78,8 @@ def settings(ps, pol=None):
             S_["WEAPON_OWN"] = str(ev_["WEAPON_OWN"])
         if ev_.get("COMBAT") not in (None, "", "0", 0):      # (1.7) and the combat order (a network without it plays as before with it on)
             S_["COMBAT"] = "1"
+        if ev_.get("AHEAD_IN") not in (None, "", "0", 0, "0.0"):   # (2.2c) and the brain's places ahead as the hands' inputs: without it the check's
+            S_["AHEAD_IN"] = "1"                             # simulator gives him zeros there (a network without the inputs plays as before)
         if ev_.get("SPACE_IN") not in (None, "", "0", 0, "0.0"):   # (2.0b) and the map's table as inputs, at the gate the save trained at:
             S_["SPACE_IN"] = "1"                             # without it the check's simulator gives him zeros there (a network without
             if ev_.get("SPACE_GATE") not in (None, ""):      # the inputs takes the first columns and plays as before)
@@ -88,6 +90,16 @@ def settings(ps, pol=None):
             S_["DODGE_IN"] = "1"                             # zeros there (the other seat, reading its columns by name, is not touched),
             if ev_.get("DODGE_G") not in (None, ""):         # at the gate the save trained at (both seats see it: one simulator)
                 S_["DODGE_G"] = str(ev_["DODGE_G"])
+        if ev_.get("FIGHT") not in (None, "", "0", 0, "0.0"):     # (2.2b) and the fight options (the hands' inputs of them, the options his
+            S_["FIGHT"] = "1"                                # list may pick: a network without them plays as before with it on)
+            for k_ in ("OUT_LIVE", "FG_IN_G"):
+                if ev_.get(k_) not in (None, ""):
+                    S_[k_] = str(ev_[k_])
+        for k_ in ("NEAR23", "EASY_LOG", "STUCK_LOG", "PICK23", "WAY23"):   # (2.3c) his nearby rows (a network without them plays as before with it on),
+            if ev_.get(k_) not in (None, "", "0", 0, "0.0"):    # the counters of the checks' easy-item share and stuck seconds (logging only)
+                S_[k_] = "1"
+        if ev_.get("AUTO_HOP") not in (None, ""):            # (2.3c: AUTO_HOP=0 on both seats of the checks: the save's own setting, one simulator)
+            S_["AUTO_HOP"] = str(ev_["AUTO_HOP"])
     return ["{}={}".format(k, v) for k, v in S_.items() if k != "OVERTIME"] + ["OVERTIME=1"]
 
 
@@ -101,11 +113,12 @@ def jobs(pol, out, ps):
             js = os.path.join(d, "eval_{}.json".format(mp))
             if os.path.exists(js):
                 continue
+            dl_ = [str(int(float(x_))) for x_ in (os.environ.get("CHECK_DELAYS") or "125,225").split(",")]   # (2.2e: the run's delays; unset: 125, 225)
             cmd = [PY, os.path.join(HERE, "dump_eval.py"), "--run", RUN_, "--policy", pol, "--map", mp, "--games", "6",
                    "--minutes", "3", "--procs", "2", "--json", js, "--round", "600", "--seed", "300",
-                   "--react-ms", "125", "--acquire-ms", "225"]
+                   "--react-ms", dl_[0], "--acquire-ms", dl_[1]]
             cmd += (["--opp", "policy:" + pol, "--opp-inputs", os.path.join(CODE, "docs", "INPUTS.csv"), "--opp-round", "600",
-                     "--opp-react-ms", "125", "--opp-acquire-ms", "225"] if opp is None else ["--opp", opp])
+                     "--opp-react-ms", dl_[0], "--opp-acquire-ms", dl_[1]] if opp is None else ["--opp", opp])
             cmd += [x for s_ in settings(ps, pol) for x in ("--set", s_)]
             J.append((cmd, env, js))
     return J

@@ -66,6 +66,14 @@ h1 { font-size: 15px; margin: 0 0 2px; font-weight: 600; letter-spacing: .02em; 
     <div class="lbl"><span class="b" id="ctlb">Bobby n/a</span><span class="o" id="ctlo">you n/a</span></div>
     <div class="row"><span>next one · mega · red</span><span id="ctl4">-</span></div>
 
+    <div class="sec">2.3c: fights, items, his state</div>
+    <div class="row"><span>fight odds (not dying first) · win if decided</span><span id="c23fo">-</span></div>
+    <div class="row"><span>danger (fragged within 5 s)</span><span id="c23dg">-</span></div>
+    <div class="row"><span>item picker's top 3</span><span id="c23top">-</span></div>
+    <div class="row"><span>ammo</span><span id="c23am">-</span></div>
+    <div class="row"><span>values: combat · items · win</span><span id="c23v">-</span></div>
+    <div class="row"><span>stuck · last jump</span><span id="c23st">-</span></div>
+
     <div class="sec">Where he thinks you are</div>
     <div class="row"><span>error</span><span id="err">-</span></div>
     <div class="row"><span>his spread</span><span id="spr">-</span></div>
@@ -224,6 +232,14 @@ function panel() {
   winChart();
   $("ctl4").textContent = rec.ctl4 ? pct(rec.ctl4.one) + " · " + pct(rec.ctl4.mh) + " · " + pct(rec.ctl4.ra) +
     (rec.ctl_src ? "  (" + (rec.ctl_src === "both" ? "brain + hands" : "brain") + ")" : "") : "-";
+  const c = rec.c23 || null;                                   // (2.3c) the diagnostics: shown as they come, "-" where none
+  const pc = v => (v === null || v === undefined) ? "-" : pct(v);
+  $("c23fo").textContent = c ? pc(c.fight_odds) + " · " + pc(c.fight_win) : "-";
+  $("c23dg").textContent = c ? pc(c.danger) : "-";
+  $("c23top").textContent = c && c.top3 ? c.top3.map(x => x[0] + " " + pct(x[1])).join(" | ") : "-";
+  $("c23am").textContent = c && c.ammo ? Object.entries(c.ammo).map(([k, v]) => k + " " + v).join(" · ") : "-";
+  $("c23v").textContent = c && c.values ? [c.values.combat, c.values.items, c.values.win].map(v => v === null ? "-" : v.toFixed(3)).join(" · ") : "-";
+  $("c23st").textContent = c ? (c.stuck === null ? "-" : (c.stuck ? "STUCK" : "no")) + " · " + (c.jump ? c.jump[0] : "-") : "-";
   const b = rec.bel;
   if (b && b.ok) {
     $("err").textContent = Math.round(Math.hypot(b.p[0] - rec.en[0], b.p[1] - rec.en[1])) + " units across, " + Math.round(Math.abs(b.p[2] - rec.en[2])) + " up/down";

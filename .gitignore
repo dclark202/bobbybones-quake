@@ -21,3 +21,17 @@ videos/
 private/
 # the daily pull from the public server stays at this path (the scheduled task "BobbyBones session pull" runs it), untracked
 tools/pull_sessions.sh
+# local run logs, scratch artifacts, and pre-merge backup copies
+.claude/launch.json
+/UsersdaclaDocumentsghBobbyBones/
+sim/*.dll.old_*
+docs/runs/**/start*.log
+docs/runs/**/stop*.log
+docs/runs/**/auto_restart.log
+docs/runs/**/*.out
+docs/runs/**/*.err
+docs/runs/**/*.premerge-copy
+docs/runs/**/ident*.log
+docs/runs/**/race_test.log
+docs/runs/**/level.log
+docs/runs/**/level/

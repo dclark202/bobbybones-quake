@@ -31,6 +31,8 @@ import os
 
 import numpy as np
 
+from fastnp import stack as _stack  # (the frame budget, 2026-10-30)
+
 VERSION = 1
 UNSEEN_CAP = 60.0
 DT = 0.025
@@ -118,7 +120,7 @@ def zone_table():
 def pose_from_aux(aux, cols):
     """his own place and yaw (degrees) [n, 4] and the zones' map number [n] from info["aux"] rows (the trainer)"""
     C = {k: i for i, k in enumerate(cols)}
-    p = np.stack([aux[:, C["x"]], aux[:, C["y"]], aux[:, C["z"]], aux[:, C["yaw"]]], 1).astype(np.float32)
+    p = _stack([aux[:, C["x"]], aux[:, C["y"]], aux[:, C["z"]], aux[:, C["yaw"]]], 1).astype(np.float32)
     zm = aux[:, C["zone_map"]].round().astype(np.int64) if "zone_map" in C else np.full(len(aux), -1, np.int64)
     return p, zm
 
@@ -154,27 +156,28 @@ def _unturn(yaw_deg, x, y):
 class Token:
     """the token's state for n seats: the last tick's answer in map coordinates, its age, the time since the enemy was noticed"""
 
-    def __init__(self, n, L):
+    def __init__(self, n, L, _alloc=True):
         self.L, self.n = L, n
         self.f = list(L["feats"])
         self.ix = {k: i for i, k in enumerate(self.f)}
         self.K = int(L["every"])
         self.col = int(L["seen_col"])
-        self.valid = np.zeros(n, bool)
-        self.age = np.zeros(n, np.float32)
-        self.unseen = np.full(n, UNSEEN_CAP, np.float32)
-        self.P = np.zeros((n, 3), np.float64)          # the believed place (map)
-        self.ls = np.zeros((n, 2), np.float32)
-        self.V = np.zeros((n, 2), np.float64)          # the believed velocity (map; units a second)
-        self.lsv = np.zeros(n, np.float32)
-        self.band = np.zeros((n, 4), np.float32)
-        self.hand = np.zeros((n, 9), np.float32)
-        self.own = np.zeros((n, 6), np.float32)
-        self.zone = np.zeros((n, Z_MAX), np.float32)
-        self.zmap = np.full(n, -1, np.int64)
-        self.spd = np.zeros((n, 2), np.float32)
-        self.eta = np.zeros((n, 2), np.float64)        # the direction's natural parameters, turned to the map
         self.fut = None                                # (v0.4.3, BLIND_AHEAD) the readout ahead's places in 1, 2, 4 s (map) [n, 3, 3]
+        if _alloc:
+            self.valid = np.zeros(n, bool)
+            self.age = np.zeros(n, np.float32)
+            self.unseen = np.full(n, UNSEEN_CAP, np.float32)
+            self.P = np.zeros((n, 3), np.float64)          # the believed place (map)
+            self.ls = np.zeros((n, 2), np.float32)
+            self.V = np.zeros((n, 2), np.float64)          # the believed velocity (map; units a second)
+            self.lsv = np.zeros(n, np.float32)
+            self.band = np.zeros((n, 4), np.float32)
+            self.hand = np.zeros((n, 9), np.float32)
+            self.own = np.zeros((n, 6), np.float32)
+            self.zone = np.zeros((n, Z_MAX), np.float32)
+            self.zmap = np.full(n, -1, np.int64)
+            self.spd = np.zeros((n, 2), np.float32)
+            self.eta = np.zeros((n, 2), np.float64)        # the direction's natural parameters, turned to the map
 
     def state(self):
         return {k: getattr(self, k).copy() for k in ("valid", "age", "unseen", "P", "ls", "V", "lsv", "band", "hand", "own", "zone",
@@ -202,11 +205,11 @@ class Token:
             o = np.asarray(o_trk, np.float64)
             a0, a1 = TRK_SL["pos"]
             x_, y_ = _turn(y, o[:, a0] * 1000.0, o[:, a0 + 1] * 1000.0)
-            self.P[r] = np.stack([pz[:, 0] + x_, pz[:, 1] + y_, pz[:, 2] + o[:, a0 + 2] * 1000.0], 1)
+            self.P[r] = _stack([pz[:, 0] + x_, pz[:, 1] + y_, pz[:, 2] + o[:, a0 + 2] * 1000.0], 1)
             self.ls[r, 0] = _squash(o[:, TRK_SL["ls_xy"]], *TRK_LS["ls_xy"])
             self.ls[r, 1] = _squash(o[:, TRK_SL["ls_z"]], *TRK_LS["ls_z"])
             v0, _ = TRK_SL["vel"]
-            self.V[r] = np.stack(_turn(y, o[:, v0] * 1000.0, o[:, v0 + 1] * 1000.0), 1)
+            self.V[r] = _stack(_turn(y, o[:, v0] * 1000.0, o[:, v0 + 1] * 1000.0), 1)
             self.lsv[r] = _squash(o[:, TRK_SL["ls_v"]], *TRK_LS["ls_v"])
             b0, b1 = TRK_SL["band"]
             self.band[r] = _softmax(o[:, b0:b1])
@@ -226,7 +229,7 @@ class Token:
             self.spd[r, 0] = o[:, Z_SL["spd"]]
             self.spd[r, 1] = _squash(o[:, Z_SL["ls_s"]], *Z_LS)
             d0, _ = Z_SL["dir"]
-            self.eta[r] = np.stack(_turn(y, o[:, d0], o[:, d0 + 1]), 1)
+            self.eta[r] = _stack(_turn(y, o[:, d0], o[:, d0 + 1]), 1)
         self.zmap[r] = zm
         self.valid[r] = True
         self.age[r] = 0.0
@@ -241,7 +244,7 @@ class Token:
         pz = np.asarray(pose, np.float64)
         y = np.repeat(pz[:, 3:4], nh, 1)
         x_, y_ = _turn(y, f[..., 0] * 1000.0, f[..., 1] * 1000.0)
-        self.fut = np.stack([pz[:, None, 0] + x_, pz[:, None, 1] + y_, pz[:, None, 2] + f[..., 2] * 1000.0], -1).astype(np.float32)
+        self.fut = _stack([pz[:, None, 0] + x_, pz[:, None, 1] + y_, pz[:, None, 2] + f[..., 2] * 1000.0], -1).astype(np.float32)
 
     def answer_rows(self, a=0, b=None):
         """(v0.4.2a, BRAIN_READ) the answer of seats a..b for the simulator's readers (duel_env.brain_in): see answer_of"""
@@ -357,14 +360,15 @@ class NpBrain:
     (rounded to half precision where the trainer stores them so), a tick every K frames of its own clock"""
     FLOOR = -2.0
 
-    def __init__(self, B, n, half=True):
+    def __init__(self, B, n, half=True, _alloc=True):
         self.B, self.n, self.half = B, n, half
-        H = B["H"]
-        self.s = np.zeros((n, H), np.float32)
-        self.sum = np.zeros((n, H), np.float32)
-        self.mx = np.full((n, H), self.FLOOR, np.float32)
-        self.cnt = np.zeros(n, np.float32)
-        self.gv = np.zeros(n, np.int64)              # each seat's frames (its tick every K of them)
+        if _alloc:
+            H = B["H"]
+            self.s = np.zeros((n, H), np.float32)
+            self.sum = np.zeros((n, H), np.float32)
+            self.mx = np.full((n, H), self.FLOOR, np.float32)
+            self.cnt = np.zeros(n, np.float32)
+            self.gv = np.zeros(n, np.int64)              # each seat's frames (its tick every K of them)
 
     def frame(self, x):
         """-> [n] bool: the seats that ticked on this frame"""
@@ -420,17 +424,21 @@ def packed_width(H):
     return 3 * int(H) + 2 + TOKW
 
 
+_TOK_DTYPES = {"P": np.float64, "ls": np.float32, "V": np.float64, "band": np.float32,
+               "hand": np.float32, "own": np.float32, "zone": np.float32, "spd": np.float32, "eta": np.float64}
+
+
 def unpack(B, L, arr):
     """a packed state [n, packed_width] -> (NpBrain, Token) over those rows"""
     H = B["H"]
     n = len(arr)
-    br = NpBrain(B, n)
-    br.s = arr[:, :H].astype(np.float32).copy()
-    br.sum = arr[:, H:2 * H].astype(np.float32).copy()
+    br = NpBrain(B, n, _alloc=False)
+    br.s = arr[:, :H].astype(np.float32, copy=True)
+    br.sum = arr[:, H:2 * H].astype(np.float32, copy=True)
     br.mx = (arr[:, 2 * H:3 * H] + NpBrain.FLOOR).astype(np.float32)
-    br.cnt = arr[:, 3 * H].astype(np.float32).copy()
+    br.cnt = arr[:, 3 * H].astype(np.float32, copy=True)
     br.gv = arr[:, 3 * H + 1].astype(np.int64)
-    tk = Token(n, L)
+    tk = Token(n, L, _alloc=False)
     o = 3 * H + 2
     for k, w in TOK_F:
         v = arr[:, o:o + w]
@@ -441,32 +449,39 @@ def unpack(B, L, arr):
         elif k == "zmap1":
             tk.zmap = np.round(v[:, 0]).astype(np.int64) - 1
         elif k == "age":
-            tk.age = v[:, 0].astype(np.float32).copy()
+            tk.age = v[:, 0].astype(np.float32, copy=True)
         elif k == "lsv":
-            tk.lsv = v[:, 0].astype(np.float32).copy()
+            tk.lsv = v[:, 0].astype(np.float32, copy=True)
         else:
-            setattr(tk, k, v.astype(getattr(tk, k).dtype).copy())
+            setattr(tk, k, v.astype(_TOK_DTYPES[k], copy=True))
         o += w
     return br, tk
 
 
 def pack(br, tk):
     H = br.B["H"]
-    cols = [br.s, br.sum, br.mx - NpBrain.FLOOR, br.cnt[:, None], br.gv[:, None].astype(np.float32)]
+    n = len(br.s)
+    out = np.empty((n, 3 * H + 2 + TOKW), dtype=np.float64)
+    out[:, :H] = br.s
+    out[:, H:2 * H] = br.sum
+    out[:, 2 * H:3 * H] = br.mx - NpBrain.FLOOR
+    out[:, 3 * H] = br.cnt
+    out[:, 3 * H + 1] = br.gv.astype(np.float32)
+    o = 3 * H + 2
     for k, w in TOK_F:
         if k == "valid":
-            v = tk.valid[:, None]
+            out[:, o] = tk.valid
         elif k == "unseen_left":
-            v = (UNSEEN_CAP - tk.unseen)[:, None]
+            out[:, o] = UNSEEN_CAP - tk.unseen
         elif k == "zmap1":
-            v = (tk.zmap + 1)[:, None]
-        elif k in ("age", "lsv"):
-            v = getattr(tk, k)[:, None]
+            out[:, o] = tk.zmap + 1
+        elif k == "age":
+            out[:, o] = tk.age
+        elif k == "lsv":
+            out[:, o] = tk.lsv
         else:
-            v = getattr(tk, k)
-        cols.append(np.asarray(v, np.float64).reshape(len(v), w))
-    out = np.concatenate([np.asarray(c, np.float64) for c in cols], 1)
-    assert out.shape[1] == 3 * H + 2 + TOKW
+            out[:, o:o + w] = getattr(tk, k)
+        o += w
     return out
 
 

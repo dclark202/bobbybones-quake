@@ -115,7 +115,15 @@ class StatsListener():
             pass
         except Exception:
             minqlx.log_exception()
-            # Reconnect, just in case. GC will clean up for us.
+            # Reconnect cleanly without leaking the previous socket/context.
+            try:
+                if getattr(self, "socket", None) is not None:
+                    self.socket.setsockopt(zmq.LINGER, 0)
+                    self.socket.close()
+                if getattr(self, "context", None) is not None:
+                    self.context.term()
+            except Exception:
+                pass
             self.__init__()
 
         self.keep_receiving()

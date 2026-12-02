@@ -443,6 +443,8 @@ def late_init():
     # TODO: Make Plugin.database setting generic.
     if minqlx.get_cvar("qlx_database").lower() == "redis":
         minqlx.Plugin.database = minqlx.database.Redis
+    elif minqlx.get_cvar("qlx_database").lower() in ("none", "null", ""):
+        minqlx.Plugin.database = minqlx.database.NullDatabase
 
     # Get the plugins path and set minqlx.__plugins_version__.
     plugins_path = os.path.abspath(minqlx.get_cvar("qlx_pluginsPath"))

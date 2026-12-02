@@ -31,14 +31,14 @@ def rep(a, b, count=1):
 
 
 # ---- constants
-rep("OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG",
+rep("OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH",
     "N_FFA = 2 * 11 + 2                                     # two more enemies in view (11 each), enemies in view, players\n"
-    "OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_FFA + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG")
+    "OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_FFA + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH")
 rep("        return (np.arange(self.n) ^ 1)[:, None]", "        return self.others")
 rep("        return [i ^ 1]", "        return [int(x) for x in self.others[i]]")
 rep("        return j % 2", "        return j % self.G")
-rep("        return np.where(self.acquired, 1.0, 0.5 * np.clip(1.0 - self.seen_t / KNOW_FADE, 0.0, 1.0))",
-    "        return np.where(self.acq2, 1.0, 0.5 * np.clip(1.0 - self.seen2 / KNOW_FADE, 0.0, 1.0)).mean(1)")
+rep("        return np.where(self.acquired, 1.0, 0.5 * _clip(1.0 - self.seen_t / KNOW_FADE, 0.0, 1.0))",
+    "        return np.where(self.acq2, 1.0, 0.5 * _clip(1.0 - self.seen2 / KNOW_FADE, 0.0, 1.0)).mean(1)")
 
 # ---- constructor
 rep('''                 loadout="full", drill_weapons=(RL, RG, LG), teacher=None):''',
@@ -155,7 +155,7 @@ rep('''            E_ = L["env"]
         if first:
             p = cand[int(rng.integers(len(cand)))]
         else:
-            d = np.array([float(np.linalg.norm(q - opp)) for q in cand])
+            d = np.array([float(_norm(q - opp)) for q in cand])
             ok = np.nonzero(d > 500)[0]
             p = cand[int(rng.choice(ok))] if len(ok) else cand[int(d.argmax())]
         face = math.degrees(math.atan2(opp[1] - p[1], opp[0] - p[0])) if not first else float(rng.uniform(-180, 180))''',
@@ -164,10 +164,10 @@ rep('''            E_ = L["env"]
         if first:
             p = cand[int(rng.integers(len(cand)))]
         else:                                               # well away from everybody else
-            d = np.array([min(float(np.linalg.norm(q - o_)) for o_ in oth) for q in cand])
+            d = np.array([min(float(_norm(q - o_)) for o_ in oth) for q in cand])
             ok = np.nonzero(d > 500)[0]
             p = cand[int(rng.choice(ok))] if len(ok) else cand[int(d.argmax())]
-        opp = oth[int(np.linalg.norm(oth - p, axis=1).argmin())]
+        opp = oth[int(_norm(oth - p, axis=1).argmin())]
         face = math.degrees(math.atan2(opp[1] - p[1], opp[0] - p[0])) if not first else float(rng.uniform(-180, 180))''')
 rep('''        """a death on the lab map: back to the room's own spot, not to a map spawn point"""
         m = v // 2''', '''        """a death on the lab map: back to the room's own spot, not to a map spawn point"""
@@ -177,8 +177,8 @@ rep('''        """a death on the lab map: back to the room's own spot, not to a 
 rep('''        s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | ((k_ == COURSE) & ~self.gun[lis]))
-        d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
+        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
+        d = _norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         seen = self.acquired[lis] & ~alone
         ok = (seen | (d < self._evt_reach(lis))) & ~alone & (self.hp[lis] > 0)
@@ -186,8 +186,8 @@ rep('''        s = self.state
         lis = self.others[src].reshape(-1)                  # every other member of the shooter's group
         src = np.repeat(src, self.G - 1)
         k_ = np.repeat(self.kind, self.G)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | ((k_ == COURSE) & ~self.gun[lis]))
-        d = np.linalg.norm(s[src, :3] - s[lis, :3], axis=1)
+        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
+        d = _norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9) if HEAR_QL else d     # (HEAR_QL: heard where the game sends it)
         acq_p = self.acquired[lis] if self.G == 2 else self.acq2[lis, (self.slot[src] - self.slot[lis]) % self.G - 1]
         seen = acq_p & ~alone
@@ -210,18 +210,18 @@ rep('''        n = self.n
 rep('''        s = self.state
         lis = src ^ 1
         k_ = np.repeat(self.kind, 2)[src]
-        ok = (np.linalg.norm''', '''        s = self.state
+        ok = (_norm''', '''        s = self.state
         lis = self.others[src].reshape(-1)
         src = np.repeat(src, self.G - 1)
         if kind is not None and np.ndim(kind):
             kind = np.repeat(np.asarray(kind), self.G - 1)
         k_ = np.repeat(self.kind, self.G)[src]
-        ok = (np.linalg.norm''')
+        ok = (_norm''')
 
 # ---- observation
-rep('''        fdir = np.stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
+rep('''        fdir = _stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
         opp = np.arange(n) ^ 1
-        # Reaction time''', '''        fdir = np.stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
+        # Reaction time''', '''        fdir = _stack([np.cos(pit) * c, np.cos(pit) * si, -np.sin(pit)], 1)
         opp = self.foe
         # Reaction time''')
 rep('''        orp, orv, ora, orw = self.rp[opp], self.rv[opp], self.ra[opp], self.rw[opp]''',
@@ -240,7 +240,8 @@ rep('''                              self._fight(pos, eye, rot, visible), self._
                               self._emerge(eye, yaw, pit, visible), self._drift(ey, ep_, visible, pos, known, opp), self._sm(pos, rot),
                               self._ord(pos, eye, yaw, pit), self._yt(), self._sp(pos, c, si, known, visible, opp),
                               self._ins(pos, eye, yaw, pit, rot),
-                              self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None)], 1)
+                              self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None),
+                              self._fgo(pos, eye, yaw, pit), self._ahi(eye, yaw)], 1)
         return obs.astype(np.float32)''', '''                              self._fight(pos, eye, rot, visible), self._mem(opp), self._routes(pos, rot),
                               self._ffa(pos, eye, rot, yaw, pit), self._pad_ear(yaw),   # the group block keeps its place
                               self._more(pos, rot, c, si, visible, opp_vel, seen_t), self._dense(eye, yaw, pit),
@@ -252,7 +253,8 @@ rep('''                              self._fight(pos, eye, rot, visible), self._
                               self._emerge(eye, yaw, pit, visible), self._drift(ey, ep_, visible, pos, known, opp), self._sm(pos, rot),
                               self._ord(pos, eye, yaw, pit), self._yt(), self._sp(pos, c, si, known, visible, opp),
                               self._ins(pos, eye, yaw, pit, rot),
-                              self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None)], 1)
+                              self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None),
+                              self._fgo(pos, eye, yaw, pit), self._ahi(eye, yaw)], 1)
         return obs.astype(np.float32)
 
     def _ffa(self, pos, eye, rot, yaw, pit):
@@ -271,8 +273,8 @@ rep('''                              self._fight(pos, eye, rot, visible), self._
         rest = acq.copy()
         rest[ar, self.fidx] = False                          # the attended enemy has his own inputs
         to = p_old[self.others] + np.array([0, 0, 4.0], np.float32) - eye[:, None, :]
-        dist = np.linalg.norm(to, axis=2) + 1e-6
-        fdir = np.stack([np.cos(pit) * np.cos(yaw), np.cos(pit) * np.sin(yaw), -np.sin(pit)], 1)
+        dist = _norm(to, axis=2) + 1e-6
+        fdir = _stack([np.cos(pit) * np.cos(yaw), np.cos(pit) * np.sin(yaw), -np.sin(pit)], 1)
         off = np.where(rest, 1.0 - (to * fdir[:, None, :]).sum(2) / dist, 9.0)
         order = np.argsort(off, axis=1)
         for j in range(min(2, G - 2)):
@@ -284,7 +286,7 @@ rep('''                              self._fight(pos, eye, rot, visible), self._
             ap = -np.arctan2(t_[:, 2], np.hypot(t_[:, 0], t_[:, 1]) + 1e-6) - pit
             back = np.arctan2(pos[:, 1] - p_old[o, 1], pos[:, 0] - p_old[o, 0]) - np.radians(yaw_old[o])
             blk = np.concatenate([np.ones((n, 1), np.float32), rot(p_old[o] - pos) / 1000.0,
-                                  np.stack([np.sin(ay), np.cos(ay), np.sin(ap), np.cos(back)], 1),
+                                  _stack([np.sin(ay), np.cos(ay), np.sin(ap), np.cos(back)], 1),
                                   np.eye(NW, dtype=np.float32)[self.weapon[o]][:, [RL, RG, LG]]], 1)   # what he holds (v9)
             out[:, 11 * j:11 * j + 11] = blk * on[:, None]
         out[:, 16] = acq.sum(1) / 5.0
@@ -299,9 +301,9 @@ rep('''        ar = np.arange(n)
         t = np.repeat(self.round_t, self.G)
         best = self.frags_r[self.others].max(1)''')
 rep('''                          np.minimum(self.frags_r[opp] / 10.0, 2.0),
-                          np.clip((self.frags_r - self.frags_r[opp]) / 5.0, -2, 2)], 1)''',
+                          _clip((self.frags_r - self.frags_r[opp]) / 5.0, -2, 2)], 1)''',
     '''                          np.minimum(best / 10.0, 2.0),
-                          np.clip((self.frags_r - best) / 5.0, -2, 2)], 1)''')
+                          _clip((self.frags_r - best) / 5.0, -2, 2)], 1)''')
 rep('''                                np.minimum(self.dmg_life / 200.0, 2.0)[:, None]], 1)''',
     '''                                np.minimum((self.dmg_life if self.G == 2 else self.dmg_on[ar, self.slot[opp]])
                                            / 200.0, 2.0)[:, None]], 1)''')
@@ -331,7 +333,7 @@ rep('''                name = WEAPONS[wpn]
 ''')
 rep('''                    self.stats[name + "_shots_vis"] += hm * SG_PELLETS * int(self.visible[i])
                     to = tg_[v, :3] + np.array([0, 0, 4.0], np.float32) - eye[i]
-                    d = float(np.linalg.norm(to)) + 1e-6
+                    d = float(_norm(to)) + 1e-6
                     if self.w.trace(eye[i], tg_[v, :3] + np.array([0, 0, 4.0], np.float32), mask=self.sight)["fraction"] < 0.999:
                         continue
                     hd = math.hypot(to[0], to[1]) + 1e-6
@@ -347,7 +349,7 @@ rep('''                    self.stats[name + "_shots_vis"] += hm * SG_PELLETS * 
                     continue''', '''                    self.stats[name + "_shots_vis"] += hm * SG_PELLETS * int(self.visible[i])
                     for v in vs_:
                         to = tg_[v, :3] + np.array([0, 0, 4.0], np.float32) - eye[i]
-                        d = float(np.linalg.norm(to)) + 1e-6
+                        d = float(_norm(to)) + 1e-6
                         if self.w.trace(eye[i], tg_[v, :3] + np.array([0, 0, 4.0], np.float32), mask=self.sight)["fraction"] < 0.999:
                             continue
                         hd = math.hypot(to[0], to[1]) + 1e-6
@@ -367,7 +369,7 @@ rep('''                if bool(self._seg_box(eye[i:i + 1], end[None], tg_[v:v + 
                     self._hit(i, v, wpn, W_DMG[wpn], fdir[i], st)''', '''                got = [v for v in vs_ if bool(self._seg_box(eye[i:i + 1], end[None], tg_[v:v + 1, :3],
                                                             np.where(dk_[v:v + 1], TOP_DUCK, TOP))[0])]
                 if got:                                     # the nearest player on the line takes the shot
-                    v = min(got, key=lambda q: float(np.linalg.norm(tg_[q, :3] - eye[i])))
+                    v = min(got, key=lambda q: float(_norm(tg_[q, :3] - eye[i])))
                     self.stats[name + "_hits"] += hm
                     self._hit(i, v, wpn, W_DMG[wpn], fdir[i], st)''')
 rep('''            opp = owner ^ 1
@@ -387,7 +389,7 @@ rep('''        opp_all = ar ^ 1
         hurt = np.nonzero((dmg_taken > 0) & (self.hp > 0))[0]              # pain sounds: the opponent hears them within earshot
         if len(hurt):
             lis_ = hurt ^ 1
-            near_ = np.linalg.norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
+            near_ = _norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
             if HEAR_QL:                                      # (HEAR_QL) where the game sends it
                 near_ &= self._hear_ok(lis_, hurt)
             self.pain_t[lis_[near_]] = 0.0
@@ -399,7 +401,7 @@ rep('''        opp_all = ar ^ 1
         if len(hurt):
             lis_ = self.others[hurt].reshape(-1)
             hurt = np.repeat(hurt, self.G - 1)
-            near_ = np.linalg.norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
+            near_ = _norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
             if HEAR_QL:                                      # (HEAR_QL) where the game sends it
                 near_ &= self._hear_ok(lis_, hurt)
             self.pain_t[lis_[near_]] = 0.0
@@ -462,13 +464,13 @@ b = s.index("        self._teach_update()\n        info = dict(events=events)")
 s = s[:a] + '''        # senses: sight (line of sight + field of view) and hearing (rough position), for every other member
         eye = self._eye(s)
         yr, pr = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
+        fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
         pkind = np.repeat(self.kind, self.G)
         off = np.zeros((n, self.G - 1), np.float32)
         for k_ in range(self.G - 1):
             opp = self.others[:, k_]
             to = s[opp, :3] - eye
-            dist = np.linalg.norm(to, axis=1) + 1e-6
+            dist = _norm(to, axis=1) + 1e-6
             cosang = (to * fdir).sum(1) / dist
             off[:, k_] = 1.0 - cosang
             infov = cosang > self.fov()[2]
@@ -476,12 +478,12 @@ s = s[:a] + '''        # senses: sight (line of sight + field of view) and heari
             vis = np.zeros(n, bool)
             if len(cand):
                 vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
-            vis &= (pkind != MOVE) & (pkind != SOLO) & ((pkind != COURSE) | self.gun)   # movement / solo / course: no other player
+            vis &= (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & ((pkind != COURSE) | self.gun)   # movement / solo / race / course: no other player
             if RESPAWN_QL:                                   # (RESPAWN_QL) a body waiting to respawn is out of play: not seen
                 vis &= self.rsp_wait[opp] <= 0
-            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
             if HEAR_FIX:                                     # (HEAR_FIX) only a footstep or a jump of his on this frame tells
-                heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != COURSE)
+                heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
             if RESPAWN_QL:                                   # (RESPAWN_QL) ... nor heard
                 heard &= self.rsp_wait[opp] <= 0
             if HEAR_QL:                                      # (HEAR_QL) only what the game sends him
@@ -490,7 +492,7 @@ s = s[:a] + '''        # senses: sight (line of sight + field of view) and heari
                 heard &= dist < self._lgd_hear_reach(ar, opp)
             self.vis2[:, k_] = vis
             if SURPRISE_MS > 0:                              # off the crosshair and unexpected: noticed later
-                ecc_ = np.degrees(np.arccos(np.clip(cosang, -1.0, 1.0)))
+                ecc_ = np.degrees(np.arccos(_clip(cosang, -1.0, 1.0)))
                 self.acq_extra2[:, k_] = np.where(vis & (self.vis_run2[:, k_] == 0), surprise_frames(ecc_, self.seen2[:, k_]),
                                                   np.where(vis, self.acq_extra2[:, k_], 0))
             self.vis_run2[:, k_] = np.where(vis, self.vis_run2[:, k_] + 1, 0)
@@ -519,10 +521,10 @@ s = s[:a] + '''        # senses: sight (line of sight + field of view) and heari
         self.known = self.known2[ar, self.fidx]
         self.seen_t = self.seen2[ar, self.fidx]
         to = s[opp, :3] - eye
-        dist = np.linalg.norm(to, axis=1) + 1e-6
+        dist = _norm(to, axis=1) + 1e-6
         vh = np.nonzero(vis & (self.script == 0))[0]        # aim quality while the enemy is in view
         if len(vh):
-            cosang = np.clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
+            cosang = _clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
             self.stats["aim_err"] += float(np.degrees(np.arccos(cosang)).sum())
             self.stats["aim_frames"] += len(vh)
             self.stats["on_target"] += int(self._seg_box(eye[vh], eye[vh] + fdir[vh].astype(np.float32) * 4000.0,

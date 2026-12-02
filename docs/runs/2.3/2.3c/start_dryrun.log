@@ -1,0 +1,96 @@
+11-26 01:06:51 train.cmd, 720 minutes, 1000 updates: wrote train.cmd and aim2_env.cmd: --minutes 720 --max-updates 1000; win scales 1 1; NEAR23 PICK23 WAY23 SMALL_W=1 EASY_LOG STUCK_LOG; --near23 1 --near-rows 0 --value-parts 1 --intent-seek 0.5 --aux-heads place,near,fight; AUTO_HOP=0; RDRILL_P=0; aim4 as 2.2e; the judge's guard: the win-chance pay reads the judge with the items (%ROOT%\docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:06:51 no firing cost in the command: every one at zero
+11-26 01:06:51 2.3c s switches, AUTO_HOP 0, the drill off, the pays as the card: {'NEAR23': '1', 'PICK23': '1', 'WAY23': '1', 'SMALL_W': '1', 'EASY_LOG': '1', 'STUCK_LOG': '1', 'AUTO_HOP': '0', 'RDRILL': '1', 'RDRILL_P': '0', 'RAIL_PICK_PAY': '0', 'RAIL_FAR_PAY': '0.2', 'PAY_SPLIT': '1', 'JUMP_EVERY': '1'}
+11-26 01:06:51 judge's guard: the win-chance pay reads the judge with the items (docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:06:51 allowed set AUTO_HOP: run '0' | reference '1'
+11-26 01:06:51 allowed set EASY_LOG: run '1' | reference '<unset>'
+11-26 01:06:51 allowed set NEAR23: run '1' | reference '<unset>'
+11-26 01:06:51 allowed set PICK23: run '1' | reference '<unset>'
+11-26 01:06:51 allowed set RDRILL_P: run '0' | reference '0.10'
+11-26 01:06:51 allowed set SMALL_W: run '1' | reference '<unset>'
+11-26 01:06:51 allowed set STUCK_LOG: run '1' | reference '<unset>'
+11-26 01:06:51 allowed set WAY23: run '1' | reference '<unset>'
+11-26 01:06:51 allowed arg --aux-heads: run 'place,near,fight' | reference 'place,near'
+11-26 01:06:51 allowed arg --fgt-gate: run '0' | reference '-30'
+11-26 01:06:51 allowed arg --h2-choice-warm: run '0' | reference '10'
+11-26 01:06:51 allowed arg --h2-wadd: run '0' | reference '1'
+11-26 01:06:51 allowed arg --intent-seek: run '0.5' | reference '1.0'
+11-26 01:06:51 allowed arg --lev-from: run '0' | reference '10'
+11-26 01:06:51 allowed arg --minutes: run '720' | reference '568'
+11-26 01:06:51 allowed arg --near-rows: run '0' | reference '<unset>'
+11-26 01:06:51 allowed arg --near23: run '1' | reference '<unset>'
+11-26 01:06:51 allowed arg --run: run 'duel_gru_2_3c' | reference 'duel_gru_2_2e'
+11-26 01:06:51 allowed arg --value-parts: run '1' | reference '<unset>'
+11-26 01:06:51 settings check: PASS
+11-26 01:06:53 judge's guard: the win-chance pay reads the judge with the items (docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:06:53 allowed checkpoint AUTO_HOP: checkpoint '1' | command '0'
+11-26 01:06:53 settings check: PASS
+11-26 01:06:53 live.json: 2.3c's live names at the start: NEAR_ROWS 0, SMALL_W 1; every other value as 2.2e's last file (58 names; RDRILL_P 0, H2_WADD 0, FGT_GATE 0, LEV_G 1 as 2.2e ended)
+11-26 01:06:53 live.json: written: C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\scratch_23c_dryrun\live.json
+11-26 01:06:53 start values: DIFF NEAR_ROWS          NOT MAPPED                                                 command                               None | live 0.0
+11-26 01:06:53 start values: start values: 1 name(s) differ or are not mapped: FAIL
+11-26 01:06:53 THE COMMAND'S START VALUES ARE NOT THE LIVE FILE'S (start_values.py): not started
+11-26 01:07:23 train.cmd, 720 minutes, 1000 updates: wrote train.cmd and aim2_env.cmd: --minutes 720 --max-updates 1000; win scales 1 1; NEAR23 PICK23 WAY23 SMALL_W=1 EASY_LOG STUCK_LOG; --near23 1 --near-rows 0 --value-parts 1 --intent-seek 0.5 --aux-heads place,near,fight; AUTO_HOP=0; RDRILL_P=0; aim4 as 2.2e; the judge's guard: the win-chance pay reads the judge with the items (%ROOT%\docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:07:23 no firing cost in the command: every one at zero
+11-26 01:07:24 2.3c s switches, AUTO_HOP 0, the drill off, the pays as the card: {'NEAR23': '1', 'PICK23': '1', 'WAY23': '1', 'SMALL_W': '1', 'EASY_LOG': '1', 'STUCK_LOG': '1', 'AUTO_HOP': '0', 'RDRILL': '1', 'RDRILL_P': '0', 'RAIL_PICK_PAY': '0', 'RAIL_FAR_PAY': '0.2', 'PAY_SPLIT': '1', 'JUMP_EVERY': '1'}
+11-26 01:07:24 judge's guard: the win-chance pay reads the judge with the items (docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:07:24 allowed set AUTO_HOP: run '0' | reference '1'
+11-26 01:07:24 allowed set EASY_LOG: run '1' | reference '<unset>'
+11-26 01:07:24 allowed set NEAR23: run '1' | reference '<unset>'
+11-26 01:07:24 allowed set PICK23: run '1' | reference '<unset>'
+11-26 01:07:24 allowed set RDRILL_P: run '0' | reference '0.10'
+11-26 01:07:24 allowed set SMALL_W: run '1' | reference '<unset>'
+11-26 01:07:24 allowed set STUCK_LOG: run '1' | reference '<unset>'
+11-26 01:07:24 allowed set WAY23: run '1' | reference '<unset>'
+11-26 01:07:24 allowed arg --aux-heads: run 'place,near,fight' | reference 'place,near'
+11-26 01:07:24 allowed arg --fgt-gate: run '0' | reference '-30'
+11-26 01:07:24 allowed arg --h2-choice-warm: run '0' | reference '10'
+11-26 01:07:24 allowed arg --h2-wadd: run '0' | reference '1'
+11-26 01:07:24 allowed arg --intent-seek: run '0.5' | reference '1.0'
+11-26 01:07:24 allowed arg --lev-from: run '0' | reference '10'
+11-26 01:07:24 allowed arg --minutes: run '720' | reference '568'
+11-26 01:07:24 allowed arg --near-rows: run '0' | reference '<unset>'
+11-26 01:07:24 allowed arg --near23: run '1' | reference '<unset>'
+11-26 01:07:24 allowed arg --run: run 'duel_gru_2_3c' | reference 'duel_gru_2_2e'
+11-26 01:07:24 allowed arg --value-parts: run '1' | reference '<unset>'
+11-26 01:07:24 settings check: PASS
+11-26 01:07:25 judge's guard: the win-chance pay reads the judge with the items (docs\runs\2.2\2.2b\items_22b.json)
+11-26 01:07:25 allowed checkpoint AUTO_HOP: checkpoint '1' | command '0'
+11-26 01:07:25 settings check: PASS
+11-26 01:07:26 live.json: 2.3c's live names at the start: NEAR_ROWS 0, SMALL_W 1; every other value as 2.2e's last file (58 names; RDRILL_P 0, H2_WADD 0, FGT_GATE 0, LEV_G 1 as 2.2e ended)
+11-26 01:07:26 live.json: written: C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\scratch_23c_dryrun\live.json
+11-26 01:07:26 start values: start values: PASS: the command's start values are the live file's, name by name (58 names)
+11-26 01:07:27 live accept: the start's live.json and every file ramp_23c.py may write: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:28 live accept: LEV_G at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:28 live accept: LEV_G at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:29 live accept: CONTEST_W at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:30 live accept: CONTEST_W at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:30 live accept: CEDE_W at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:31 live accept: CEDE_W at 0.5: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:32 live accept: RAIL_PICK_PAY at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:32 live accept: RAIL_PICK_PAY at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:33 live accept: RAIL_LINE_PAY at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:33 live accept: RAIL_LINE_PAY at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:34 live accept: RAIL_FAR_PAY at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:35 live accept: RAIL_FAR_PAY at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:35 live accept: NEAR_PAY at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:36 live accept: NEAR_PAY at 10.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:37 live accept: RDRILL_P at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:37 live accept: RDRILL_P at 0.5: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:38 live accept: NEAR_ROWS at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:38 live accept: NEAR_ROWS at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:39 live accept: SMALL_W at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:40 live accept: SMALL_W at 5.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:40 live accept: AIM3_SIZE_A at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:41 live accept: AIM3_SIZE_A at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:42 live accept: AIM3_SIZE_B at 0.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:42 live accept: AIM3_SIZE_B at 1.0: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:43 live accept: AIM3_PURSUIT_TAU at 0.05: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:44 live accept: AIM3_PURSUIT_TAU at 0.5: exit 0; LIVE ACCEPT: PASS
+11-26 01:07:44 live accept: NEAR_ROWS at 1.5 (must be REFUSED): exit 1; LIVE ACCEPT: FAIL
+11-26 01:07:45 live accept: SMALL_W at 6 (must be REFUSED): exit 1; LIVE ACCEPT: FAIL
+11-26 01:07:45 live accept: ALL ACCEPTED (and the two over-range files refused)
+11-26 01:07:47 the start is 2.2e s end: 143 of 143 tensors equal
+11-26 01:07:47 from C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\duel_gru_2_2e\keep\policy_end_22e.pt with C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\duel_gru_2_2e\keep\opt_end_22e.pt; the league: 11 anchors (2.2e's and its end) and 2.2e's last 8 snapshots (); the controls C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\scratch_23c_dryrun\keep\control_22e.pt and C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\scratch_23c_dryrun\keep\control_21d.pt; the win scales 1 (items) and 1 (fight)
+11-26 01:07:47 the checks' play (both seats, aim4, AUTO_HOP=0, his nearby rows at the save's share, the easy items' and stuck counters on his seats): PANEL_SETS AIM_LEVEL=3,PERCEPT_SPEED=0,AIM2=1,AIM2_SPLIT=1,AIM2_FOCUS=1,AIM2_FLINCH=1,PERCEPT_SIGMA=0.64,PERCEPT_TAU=0.15,SURPRISE_MS=0,MOTOR_NOISE=0.080,MOTOR_BASE=0.038,AIM2_W=1,AIM2_SPLIT_W=1,AIM2_FOCUS_GAIN=0,AIM2_FOCUS_SIG=0.7,AIM2_C_SLIP=0.007,AIM2_S0=5,AIM2_CAP_SLIP=1.1,AIM2_C_ECC=0.01,AIM2_E0=0,AIM2_CAP_ECC=2.8,FLINCH_PER_DMG=0,FLINCH_MAX=0,FLINCH_TAU=0.3,VEL_DELAY_MS=175,VEL_WEBER=0.15,RANGE_WEBER=0.17,AIM3=1,AIM3_W=1,AIM3_SIZE_A=0,AIM3_SIZE_B=0.49,AIM3_PURSUIT_TAU=0.10,AIM3_PURSUIT_GAIN=1.0,AIM3_FIX_TAU=0.05,AIM3_LEAD=1,AIM3_RELOAD=0,KNOCK_QL=1,KNOCK_NOW=1,KEEP_ZONE=1,KEEP_SIG=1,FIGHT=1,OUT_LIVE=1.5,AHEAD_IN=1,AUTO_HOP=0,NEAR23=1,EASY_LOG=1,STUCK_LOG=1; CHECK_DELAYS 100,175
+11-26 01:07:47 DRY RUN: every check passed and every file is made in C:\Users\dacla\Documents\gh\BobbyBones\data\sim_runs\scratch_23c_dryrun; the backup, the trainer, the watcher, the ramp and the logger NOT started

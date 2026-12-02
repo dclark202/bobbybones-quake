@@ -1,0 +1,24 @@
+# near_trace.py on 2.2e's end with the scorer at zero (data/sim_runs/scratch_23c_diag_zero/end22e_zero_scorer.pt), Blood Run, 8 matches; 2026-11-26
+end22e_zero_scorer.pt on bloodrun at share 1: 4800 frames x 16 seats
+  bound   90.7% of alive frames | stuck 16.5% | way seconds fall 0.331 a second (best so far) | travel-time input 0 in  0.0% | mean |way inputs| [0.264, 0.255, 0.225, 0.998]
+  target   8.5% of alive frames | stuck  0.5% | way seconds fall 0.734 a second (best so far) | travel-time input 0 in  0.1% | mean |way inputs| [0.304, 0.291, 0.194, 0.887]
+  none     0.8% of alive frames | stuck  1.1% | way seconds fall 0.000 a second (best so far) | travel-time input 0 in 100.0% | mean |way inputs| [0.0, 0.0, 0.0, 0.0]
+  rows: readings on a row 8707, choices of a row (a new place) 435, trips taken 90, trips gone 23, trips changed 238, seat-frames bound 68576, seat-frames with a valid row 75309, valid rows summed 602472
+end22e_zero_scorer.pt on bloodrun at share 0: 4800 frames x 16 seats
+  bound    0.0% of alive frames | stuck  0.0% | way seconds fall 0.000 a second (best so far) | travel-time input 0 in  0.0% | mean |way inputs| [0.0, 0.0, 0.0, 0.0]
+  target  99.1% of alive frames | stuck  2.3% | way seconds fall 0.806 a second (best so far) | travel-time input 0 in  0.1% | mean |way inputs| [0.33, 0.309, 0.2, 0.794]
+  none     0.9% of alive frames | stuck  0.3% | way seconds fall 0.000 a second (best so far) | travel-time input 0 in 100.0% | mean |way inputs| [0.0, 0.0, 0.0, 0.0]
+  rows: readings on a row 0, choices of a row (a new place) 0, trips taken 0, trips gone 0, trips changed 0, seat-frames bound 0, seat-frames with a valid row 0, valid rows summed 0
+# second pass (the logit scale added): share 0, 1600 frames
+end22e_zero_scorer.pt on bloodrun at share 0: 1600 frames x 16 seats
+  target  97.7% of alive frames | stuck  0.8% | way seconds fall 0.850 a second (best so far)
+  his 17 target logits as played (pull, lever in them), every 40th frame: log-sum-exp median 3.98 (10% -1.67, 90% 8.47); the largest median 3.96; so 8 rows at 0 hold 13% of a fresh draw at the median
+# share 1, 2400 frames
+end22e_zero_scorer.pt on bloodrun at share 1: 2400 frames x 16 seats
+  bound   88.4% of alive frames | stuck 15.4% | way seconds fall 0.347 a second (best so far) | travel-time input 0 in  0.0% | mean |way inputs| [0.26, 0.249, 0.224, 0.998]
+  target  10.0% of alive frames | stuck  0.0% | way seconds fall 0.796 a second (best so far) | travel-time input 0 in  0.1% | mean |way inputs| [0.31, 0.277, 0.189, 0.907]
+  none     1.6% of alive frames | stuck  1.0% | way seconds fall 0.000 a second (best so far) | travel-time input 0 in 100.0% | mean |way inputs| [0.0, 0.0, 0.0, 0.0]
+  his 17 target logits as played (pull, lever in them), every 40th frame: log-sum-exp median 2.93 (10% -0.37, 90% 6.85); the largest median 2.82; so 8 rows at 0 hold 30% of a fresh draw at the median
+    bound to a row: 827 readings, log-sum-exp median 2.86 (10% -0.17, 90% 6.50)
+    not bound: 133 readings, log-sum-exp median 3.44 (10% -2.60, 90% 8.20)
+  rows: readings on a row 4251, choices of a row (a new place) 253, trips taken 41, trips gone 16, trips changed 133, seat-frames bound 33433, seat-frames with a valid row 37605, valid rows summed 300840

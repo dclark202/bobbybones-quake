@@ -30,7 +30,7 @@ import duel_env as D  # noqa: E402
 
 def data_root():
     for r in (os.environ.get("QLBOT_ROOT"), ROOT, os.path.join(ROOT, "..", "..", "..")):
-        if r and os.path.exists(os.path.join(r, "data", "maps", "testlab.bsp")):
+        if r and (os.path.exists(os.path.join(r, "data", "maps", "testlab.bsp")) or os.path.exists(os.path.join(r, "data", "maps", "bloodrun.bsp"))):   # (2.3b: the duel maps without the test map)
             return os.path.abspath(r)
     raise SystemExit("no data/maps/testlab.bsp")
 

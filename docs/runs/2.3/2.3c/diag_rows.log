@@ -1,0 +1,212 @@
+{
+ "variant": "smoked0",
+ "save": "C:\\Users\\dacla\\Documents\\gh\\BobbyBones\\data\\sim_runs\\scratch_23c_smoked\\policy.pt",
+ "minutes": 13.5,
+ "record": "19-21",
+ "mean": 0.50475,
+ "maps": {
+  "bloodrun": {
+   "won": 8,
+   "lost": 2,
+   "share": 0.646,
+   "stuck": {
+    "on_the_way": 1.82,
+    "at_target": 1.724,
+    "no_way": 0.005
+   },
+   "easy": 0.3363
+  },
+  "hektik": {
+   "won": 3,
+   "lost": 7,
+   "share": 0.501,
+   "stuck": {
+    "on_the_way": 0.517,
+    "at_target": 0.369,
+    "no_way": 0.0
+   },
+   "easy": 0.4628
+  },
+  "campgrounds": {
+   "won": 2,
+   "lost": 8,
+   "share": 0.382,
+   "stuck": {
+    "on_the_way": 1.661,
+    "at_target": 2.458,
+    "no_way": 0.0
+   },
+   "easy": 0.4521
+  },
+  "toxicity": {
+   "won": 6,
+   "lost": 4,
+   "share": 0.49,
+   "stuck": {
+    "on_the_way": 1.336,
+    "at_target": 1.526,
+    "no_way": 0.015
+   },
+   "easy": 0.352
+  }
+ }
+}
+{
+ "variant": "zero1",
+ "save": "C:\\Users\\dacla\\Documents\\gh\\BobbyBones\\data\\sim_runs\\scratch_23c_diag_zero\\end22e_zero_scorer.pt",
+ "minutes": 11.9,
+ "record": "0-40",
+ "mean": 0.01625,
+ "maps": {
+  "bloodrun": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.006,
+   "stuck": {
+    "on_the_way": 14.496,
+    "at_target": 0.26,
+    "no_way": 0.006
+   },
+   "easy": 0.6087
+  },
+  "hektik": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.033,
+   "stuck": {
+    "on_the_way": 8.08,
+    "at_target": 0.193,
+    "no_way": 0.0
+   },
+   "easy": 0.5707
+  },
+  "campgrounds": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.013,
+   "stuck": {
+    "on_the_way": 15.25,
+    "at_target": 0.278,
+    "no_way": 0.0
+   },
+   "easy": 0.5931
+  },
+  "toxicity": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.013,
+   "stuck": {
+    "on_the_way": 10.368,
+    "at_target": 0.484,
+    "no_way": 0.004
+   },
+   "easy": 0.6
+  }
+ }
+}
+{
+ "variant": "full1",
+ "save": "C:\\Users\\dacla\\Documents\\gh\\BobbyBones\\data\\sim_runs\\scratch_23c_diag_full\\policy_full2.pt",
+ "minutes": 11.5,
+ "record": "0-40",
+ "mean": 0.016,
+ "maps": {
+  "bloodrun": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.0,
+   "stuck": {
+    "on_the_way": 15.314,
+    "at_target": 0.235,
+    "no_way": 0.017
+   },
+   "easy": 0.6179
+  },
+  "hektik": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.026,
+   "stuck": {
+    "on_the_way": 6.223,
+    "at_target": 0.226,
+    "no_way": 0.0
+   },
+   "easy": 0.5719
+  },
+  "campgrounds": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.02,
+   "stuck": {
+    "on_the_way": 17.288,
+    "at_target": 0.574,
+    "no_way": 0.0
+   },
+   "easy": 0.5714
+  },
+  "toxicity": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.018,
+   "stuck": {
+    "on_the_way": 12.592,
+    "at_target": 0.588,
+    "no_way": 0.002
+   },
+   "easy": 0.5915
+  }
+ }
+}
+{
+ "variant": "ten1",
+ "save": "C:\\Users\\dacla\\Documents\\gh\\BobbyBones\\data\\sim_runs\\scratch_23c_diag_full\\policy_full10.pt",
+ "minutes": 10.8,
+ "record": "0-40",
+ "mean": 0.0265,
+ "maps": {
+  "bloodrun": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.034,
+   "stuck": {
+    "on_the_way": 18.141,
+    "at_target": 0.275,
+    "no_way": 0.011
+   },
+   "easy": 0.5852
+  },
+  "hektik": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.046,
+   "stuck": {
+    "on_the_way": 8.922,
+    "at_target": 0.109,
+    "no_way": 0.001
+   },
+   "easy": 0.55
+  },
+  "campgrounds": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.0,
+   "stuck": {
+    "on_the_way": 15.806,
+    "at_target": 0.261,
+    "no_way": 0.0
+   },
+   "easy": 0.6646
+  },
+  "toxicity": {
+   "won": 0,
+   "lost": 10,
+   "share": 0.026,
+   "stuck": {
+    "on_the_way": 11.558,
+    "at_target": 0.493,
+    "no_way": 0.007
+   },
+   "easy": 0.5804
+  }
+ }
+}

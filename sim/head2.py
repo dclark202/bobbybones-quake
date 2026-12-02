@@ -586,15 +586,16 @@ def make_module(L, seed=4044):
                 self.register_buffer("out_pick", torch.zeros(()))
             if L.get("trk22"):                               # (2.2a) the tracker, the desc outlooks, the second value (each its own random stream:
                 import tracker as tracker_                   # every older layer's draw as before; their last layers at zero) and which outlook's
-                import desc22 as desc22_                     # term plays (out_src: 0 the built one)
+                self.trk = tracker_.make_module(L["trk22"])  # term plays (out_src: 0 the built one). (2.2b: the tracker alone, its pass odds in
+            if L.get("trk22") and L.get("desc22"):           # it, where the desc outlooks and the second value were taken out: tools/fight22_init.py)
+                import desc22 as desc22_
                 import outlook as outlook_
-                self.trk = tracker_.make_module(L["trk22"])
                 self.dsc = desc22_.make_module(L["desc22"])
                 self.vw = outlook_.value_module(int(L["size"]), int(L["vw"]["hid"]))
                 self.register_buffer("out_src", torch.zeros(()))
 
         def _load_from_state_dict(self, state_dict, prefix, *args, **kw):
-            if L.get("trk22") and prefix + "out_src" not in state_dict:     # (2.2a) no dial in the file: the built outlook
+            if L.get("trk22") and L.get("desc22") and prefix + "out_src" not in state_dict:     # (2.2a) no dial in the file: the built outlook
                 state_dict[prefix + "out_src"] = torch.zeros(())
             if L.get("outlook"):                             # (2.1f) no dials in the file: strength 0, the first kind
                 for k_, v_ in (("out_g", torch.zeros(())), ("out_pick", torch.zeros(()))):
@@ -862,7 +863,7 @@ class State:
         return self.s.clone(), self.valid.clone()
 
 
-def seq(mod, L, U, dn, s0, v0, plan_grad=0.0):
+def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
     """the learning step over a rollout's whole sequences, the same numbers as the rollout's State frame by frame:
       U   [J, B, u]  the ticks' inputs as stored (J = T / every; tick j on frame j every + every - 1)
       dn  [T, B]     1 - done (a reset after that frame)
@@ -878,21 +879,39 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0):
     K = int(L["every"])
     assert T % K == 0, (T, K)
     J = T // K
-    s = s0
-    S_l = [s0]
-    for j in range(J):
-        f0 = j * K
-        keep = dn[max(f0 - 1, 0):f0 + K - 1].prod(0)       # no reset since the last tick (the rollout's start: s0 is after it)
-        s = mod.gru(pre(mod, U[j]), s * keep[:, None])
-        S_l.append(s)
-    St = torch.stack(S_l)                                    # [J + 1, B, size]: the state each segment's frames read
-    P, Bi = outs(mod, St)
-    al = []
-    for j in range(J):
-        f0 = j * K
-        g = torch.cat([(v0 if j == 0 else dn[f0 - 1])[None], dn[f0:f0 + K - 1]], 0)
-        al.append(torch.cumprod(g, 0))
-    alive = torch.cat(al, 0)                                 # [T, B]
+    if fast:
+        upre = pre(mod, U)                                       # [J, B, size] in one batched GEMM
+        G = torch.cat([torch.ones_like(v0)[None], dn[:-1]], 0).view(J, K, B)
+        keep = G.prod(1)                                         # [J, B]: no reset since the last tick
+        if gru_fn is not None:
+            done_j = torch.cat([1.0 - keep[1:], torch.zeros_like(keep[:1])], 0)
+            s_seq = gru_fn(mod.gru, upre, s0 * keep[0][:, None], done_j)
+            St = torch.cat([s0[None].to(s_seq.dtype), s_seq], 0)
+        else:
+            s = s0
+            S_l = [s0]
+            for j in range(J):
+                s = mod.gru(upre[j], s * keep[j][:, None])
+                S_l.append(s)
+            St = torch.stack(S_l)
+        P, Bi = outs(mod, St)
+        alive = torch.cat([v0[None], dn[:-1]], 0).view(J, K, B).cumprod(1).reshape(T, B)
+    else:
+        s = s0
+        S_l = [s0]
+        for j in range(J):
+            f0 = j * K
+            keep = dn[max(f0 - 1, 0):f0 + K - 1].prod(0)       # no reset since the last tick (the rollout's start: s0 is after it)
+            s = mod.gru(pre(mod, U[j]), s * keep[:, None])
+            S_l.append(s)
+        St = torch.stack(S_l)                                    # [J + 1, B, size]: the state each segment's frames read
+        P, Bi = outs(mod, St)
+        al = []
+        for j in range(J):
+            f0 = j * K
+            g = torch.cat([(v0 if j == 0 else dn[f0 - 1])[None], dn[f0:f0 + K - 1]], 0)
+            al.append(torch.cumprod(g, 0))
+        alive = torch.cat(al, 0)                                 # [T, B]
     idx = torch.arange(T, device=dn.device) // K
     am = alive[..., None]
     Pf = P[idx] * am
@@ -1032,8 +1051,36 @@ def keepq_logit(mod, x):
     return mod.keepq(x.float()).squeeze(-1)
 
 
-def gae(rew, val, done, gamma, lam):
+FAST_GAE = False
+_GAE_JIT = None
+
+
+def _get_gae_jit():
+    global _GAE_JIT
+    if _GAE_JIT is None:
+        import torch
+
+        @torch.jit.script
+        def _gae_scan(rew: torch.Tensor, val: torch.Tensor, done: torch.Tensor, gamma: float, lam: float):
+            T = rew.shape[0]
+            adv = torch.zeros_like(rew)
+            last = torch.zeros_like(rew[0])
+            gl = gamma * lam
+            for t in range(T - 1, -1, -1):
+                nt = 1.0 - done[t]
+                dl = rew[t] + gamma * val[t + 1] * nt - val[t]
+                last = dl + gl * nt * last
+                adv[t] = last
+            return adv, adv + val[:T]
+
+        _GAE_JIT = _gae_scan
+    return _GAE_JIT
+
+
+def gae(rew, val, done, gamma, lam, fast=False):
     """the head's advantages and returns: rew, done [T, B], val [T + 1, B]"""
+    if fast or FAST_GAE:
+        return _get_gae_jit()(rew, val, done, float(gamma), float(lam))
     import torch
     T = rew.shape[0]
     adv = torch.zeros_like(rew)

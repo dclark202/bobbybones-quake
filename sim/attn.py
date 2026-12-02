@@ -213,6 +213,25 @@ def make_module(lay, out_dim=256, seed=0):
                 self.register_buffer("idx_" + k_["name"], torch.tensor(k_["idx"], dtype=torch.long) % (lay["obs_dim"] + 1), persistent=False)   # -1 -> a column of zeros
                 with torch.no_grad():
                     e.weight.copy_(torch.randn(e.weight.shape, generator=g) / max(1.0, e.weight.shape[1]) ** 0.5)
+            self.fast_emb = False
+            by_w, orig_off, cur_off = {}, [], 0
+            for i_, k_ in enumerate(lay["kinds"]):
+                m_i, w_i = len(k_["idx"]), len(k_["idx"][0])
+                by_w.setdefault(w_i, []).append((i_, m_i, cur_off))
+                cur_off += m_i
+            self._fgrp = []
+            inv_perm = [0] * cur_off
+            g_pos = 0
+            for w_i, items_w in by_w.items():
+                bname = "_fidx_{}".format(w_i)
+                fidx = torch.cat([getattr(self, "idx_" + lay["kinds"][i_]["name"]) for i_, _, _ in items_w], 0)
+                self.register_buffer(bname, fidx, persistent=False)
+                self._fgrp.append((w_i, [(i_, m_i) for i_, m_i, _ in items_w], bname))
+                for _, m_i, o0 in items_w:
+                    for q_ in range(m_i):
+                        inv_perm[o0 + q_] = g_pos
+                        g_pos += 1
+            self.register_buffer("_fperm", torch.tensor(inv_perm, dtype=torch.long), persistent=False)
             self.mark = nn.Parameter(torch.randn(lay["tokens"], D, generator=g) * 0.1)
             self.b1, self.b2 = Block(), Block()
             for b in (self.b1, self.b2):
@@ -261,8 +280,17 @@ def make_module(lay, out_dim=256, seed=0):
             use_b = bt is not None and g_b > 0.0 and getattr(self, "btok_emb", None) is not None
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=AMP and x.is_cuda):
                 xp = torch.cat([x, x.new_zeros(x.shape[0], 1)], 1)
-                toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
-                t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                if self.fast_emb:
+                    grp_outs = []
+                    for _, spec, bname in self._fgrp:
+                        Xg = xp[:, getattr(self, bname)].transpose(0, 1)
+                        Wg = torch.stack([self.emb[i_].weight.t() for i_, m_i in spec for _ in range(m_i)], 0)
+                        grp_outs.append(torch.bmm(Xg, Wg).transpose(0, 1))
+                    t = torch.cat(grp_outs, 1).index_select(1, self._fperm)
+                    t = torch.cat([t, x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                else:
+                    toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
+                    t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
                 gate = self.gate
                 keep, read = self.kept()
                 if keep is not None:                             # (1.7, DROP_SHUT) a shut order token: not there at all
@@ -289,9 +317,32 @@ def params_np(sd, prefix="attn."):
     return {k[len(prefix):]: (v.cpu().numpy() if hasattr(v, "cpu") else np.asarray(v)) for k, v in sd.items() if k.startswith(prefix)}
 
 
+def _mean_last(x):
+    """x.mean(-1, keepdims=True) for a float32 or float64 array, the way numpy's _methods._mean makes it (add.reduce, then
+    true_divide by the count as an intp, in place, unsafe casting): the same numbers without its Python layers (the frame
+    budget, 2026-10-29)"""
+    r = np.add.reduce(x, -1, None, None, True)
+    return np.true_divide(r, np.intp(x.shape[-1]), out=r, casting="unsafe", subok=False)
+
+
 def _norm(x):
-    m = x.mean(-1, keepdims=True)
-    return (x - m) / np.sqrt(((x - m) ** 2).mean(-1, keepdims=True) + 1e-5)
+    if type(x) is not np.ndarray or x.dtype.kind != "f" or x.dtype.itemsize < 4:
+        m = x.mean(-1, keepdims=True)
+        return (x - m) / np.sqrt(((x - m) ** 2).mean(-1, keepdims=True) + 1e-5)
+    m = _mean_last(x)
+    return (x - m) / np.sqrt(_mean_last((x - m) ** 2) + 1e-5)
+
+
+_TOK = {}                                                    # (the frame budget) per layout: each token kind's columns and weight name
+
+
+def _tok_cols(lay):
+    c_ = _TOK.get(id(lay))
+    if c_ is None or c_[0] is not lay:
+        c_ = (lay, [(np.asarray(k["idx"], np.int64) % (lay["obs_dim"] + 1), "emb.{}.weight".format(i))
+                    for i, k in enumerate(lay["kinds"])])
+        _TOK[id(lay)] = c_
+    return c_[1]
 
 
 def _block(P, b, xq, xall, heads, gate=None, qadd=None):
@@ -319,10 +370,7 @@ def forward_np(lay, P, x, hm=None, bt=None, bg=0.0):
     the frame before (a layout with "mem"; read at half precision as the torch side does)"""
     x = np.asarray(x, np.float32)
     xp = np.concatenate([x, np.zeros((len(x), 1), np.float32)], 1)
-    toks = []
-    for i, k in enumerate(lay["kinds"]):
-        idx = np.asarray(k["idx"], np.int64) % (lay["obs_dim"] + 1)
-        toks.append(xp[:, idx] @ P["emb.{}.weight".format(i)].T)
+    toks = [xp[:, idx] @ P[w_].T for idx, w_ in _tok_cols(lay)]
     t = np.concatenate(toks + [np.zeros((len(x), 1, lay["D"]), np.float32)], 1) + P["mark"]
     gate = np.asarray(P["gate"], np.float32) if lay.get("gated") else None
     read = list(lay["read"])

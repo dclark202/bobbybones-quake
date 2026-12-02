@@ -28,6 +28,14 @@ unfaded), as test_suite's Policy. With its readers on (BRAIN_READ in training) t
 even with the token shut, and the simulator's readers (the legs' look point, the hunt's target) take the brain's answer for
 a life drawn on it: brain_life() at each life's start, brain_feed() after each step(). NET_RULE_FADE_G=<g> overrides the
 file's g when a plugin loads it.
+
+(2.2c) A network with the aggression lever (sim/fightnet.py VERSION_LEVER; the export's "fight22" and "fight22.<name>") reads it at each
+keep reading as test_suite.Policy does (NpFight.reading_lever: the brain's state, his inputs, his target scores before the pull, the head's
+state, his memory, his target and its seconds from kf), holds it, and adds LEV_G x the lever (half precision) to "the enemy" after the pull
+and the outlook's term, before the held draw. After step() the plugin gives the simulator fight_scores(P) (env.fg_score: the hands' inputs
+of the next frame, group "b22b fight"), as tools/duel_eval.py does; NET_LEV_G overrides the file's LEV_G. A list that reads the brain's places
+ahead (AHEAD_IN, group "b22c ahead") gets them made at the brain's ticks and sent with its answer (brain_answer's "fut", brain_feed).
+2.2b's four fight options (layout version 1) are not played: sim/export_duel.py refuses them.
 """
 import json
 import os
@@ -43,8 +51,8 @@ def sig(x):
 def load(path):
     """policy.npz -> (its arrays as a dict, the attention part or None). The attention part is (the token layout, its
     weights by the names sim/attn.py gives them); None for a network without one or with its door still shut."""
-    z = np.load(path)
-    P = {k: z[k] for k in z.files}
+    with np.load(path) as z:
+        P = {k: z[k] for k in z.files}
     A = None
     if "attn" in P:
         if "/sim" not in sys.path and os.path.isdir("/sim"):
@@ -73,6 +81,26 @@ def load(path):
         base = P["_slow"][3] if "_slow" in P else P["whh"].shape[1]
         P["_head"] = (lay, {k[len("head."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("head.")}, head_,
                       head_.np_state_width(lay), base)
+    P["_near"] = None                                        # (2.3c, sim/near23.py) the item picker's nearby rows: (layout, the scorer's weights, the share; each
+    if "near23" in P and "near.v.weight" in P:               # seat's rows' logits as played, their places, the held numbers by place, its stream)
+        if "/sim" not in sys.path and os.path.isdir("/sim"):
+            sys.path.insert(0, "/sim")
+        import near23 as near23_n
+        sh_n = float(np.asarray(P["near_rows"])) if "near_rows" in P else 0.0
+        if os.environ.get("NET_NEAR_ROWS", "") != "":
+            sh_n = float(os.environ["NET_NEAR_ROWS"])
+        P["_near"] = dict(L=json.loads(str(P["near23"])), W={k[len("near."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("near.")},
+                          share=sh_n, mod=near23_n, lg=None, cand=None, gn=None, rng=np.random.default_rng(2303))
+    P["_via"] = None                                         # (2.4b, sim/via24.py) learned intermediate via-point bend scorer
+    if "via24" in P and "via.v.weight" in P:
+        if "/sim" not in sys.path and os.path.isdir("/sim"):
+            sys.path.insert(0, "/sim")
+        import via24 as via24_n
+        vg_n = float(np.asarray(P["via_g"])) if "via_g" in P else 0.0
+        if os.environ.get("NET_VIA_G", "") != "":
+            vg_n = float(os.environ["NET_VIA_G"])
+        P["_via"] = dict(L=json.loads(str(P["via24"])), W={k[len("via."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("via.")},
+                         g=vg_n, mod=via24_n, gn=None, rng=np.random.default_rng(2402))
     P["_head2"] = None                                       # (v0.4.3) the strategy head: (layout, weights, head2, its state's width, where
     if "head2" in P:                                         # its state starts, played: its gate open and its links not at zero; the readouts)
         if "/sim" not in sys.path and os.path.isdir("/sim"):
@@ -154,6 +182,20 @@ def load(path):
                     and int(stL_["kx"]) == head2_.KEEP_F and int(stL_["ksig"]) == head2_.KSIG, "stay: its widths do not fit the network"
                 st_ = (stL_, stW_, stay_.np_value)
             P["_kq"] = dict(stay=st_, sv=None)
+    P["_fgt"] = None                                         # (2.2c, sim/fightnet.py VERSION_LEVER) the aggression lever: the export's "fight22"
+    if "fight22" in P and P.get("_head2") is not None:      # (its layout with the measured norm, its dials) and "fight22.<name>" (its layers);
+        if "/sim" not in sys.path and os.path.isdir("/sim"):     # read at each keep reading as test_suite.Policy reads it (NpFight.reading_lever),
+            sys.path.insert(0, "/sim")                       # held to the next, x LEV_G on "the enemy" after the pull and the outlook's term;
+        import fightnet as fightnet_                         # NET_LEV_G overrides the file's LEV_G. 2.2b's four options (layout version 1)
+        fj_ = json.loads(str(P["fight22"]))                  # are refused (sim/export_duel.py never writes them)
+        assert fightnet_.is_lever(fj_["layout"]), "the file's fight network is not the aggression lever (2.2b's four options are not played here)"
+        Wf_ = {k[len("fight22."):]: np.asarray(v, np.float32) for k, v in P.items() if k.startswith("fight22.")}
+        lg_ = float(os.environ["NET_LEV_G"]) if os.environ.get("NET_LEV_G", "") != "" else float((fj_.get("dials") or {}).get("LEV_G", 0.0))
+        P["_fgt"] = dict(F=fightnet_.NpFight(dict(layout=fj_["layout"], model=Wf_), P["_head2"][1], P["_head2"][0]), g=lg_, lev=None, last=None,
+                         mod=fightnet_)
+    P["_ahead_in"] = False                                   # (2.2c, AHEAD_IN) his list reads the brain's places ahead (group "b22c ahead"): they are
+    if "input_names" in P:                                   # made at the brain's ticks (test_suite.Policy.ahead_in) and sent with its answer
+        P["_ahead_in"] = any(g_ == "b22c ahead" for g_, _ in json.loads(str(P["input_names"])))
     P["_ins"] = None                                        # (2.1) the head's choice of an instruction: the scorer, the appraisals it reads,
     if "ins" in P and "appraise" in P and P.get("_head2") is not None and P["_head2"][0].get("ins"):    # the brain's readouts written into
         if "/sim" not in sys.path and os.path.isdir("/sim"):                                             # the rows (sim/head2.py np_ins_prep,
@@ -203,6 +245,27 @@ def load(path):
             m_ = dict(m_, g=float(os.environ["NET_STRAT_FADE_G"]))
         if m_.get("cols"):
             P["_rfade2"] = (np.asarray(m_["cols"], np.int64), float(m_.get("g", 0.0)))
+        c_ = rf_.get("clean") or {}                           # (2.4a) clean-slate input fade group
+        c_cols = np.asarray(P["rf_clean_cols"], np.int64) if "rf_clean_cols" in P else np.asarray(c_.get("cols") or (), np.int64)
+        c_g = float(np.asarray(P["rf_clean_g"])) if "rf_clean_g" in P else float(c_.get("g", 0.0))
+        if os.environ.get("NET_CLEAN_FADE_G", "") != "":
+            c_g = float(os.environ["NET_CLEAN_FADE_G"])
+        if len(c_cols):
+            P["_rfade3"] = (c_cols, c_g)
+    P["_w24"] = None                                         # (2.4a) 20 perceived weapon/emerge/pad features -> fast GRU
+    if "w24_w" in P:
+        w24_g = float(np.asarray(P["w24_g"])) if "w24_g" in P else float((json.loads(str(P["w24"])) if "w24" in P else {}).get("g", 0.0))
+        if os.environ.get("NET_W24_IN", "") != "":
+            w24_g = float(os.environ["NET_W24_IN"])
+        P["_w24"] = (np.asarray(P["w24_w"], np.float32), w24_g)
+    ly_g = float(np.asarray(P["legs_yaw_g"])) if "legs_yaw_g" in P else 1.0
+    if os.environ.get("NET_LEGS_YAW", "") != "":
+        ly_g = float(os.environ["NET_LEGS_YAW"])
+    P["_legs_yaw_g"] = ly_g
+    llf_g = float(np.asarray(P["legs_look_fade"])) if "legs_look_fade" in P else 0.0
+    if os.environ.get("NET_LEGS_LOOK_FADE", "") != "":
+        llf_g = float(os.environ["NET_LEGS_LOOK_FADE"])
+    P["_legs_look_fade"] = llf_g
     P["_src"] = np.asarray(P["input_src"], np.int64) if "input_src" in P else None    # (a cleaned list: its columns in the simulator's full list)
     P["_uni"] = None                                         # (--legs-feat, --legs-guide) (layout, door or None, guide weights or None):
     if "legs_unify" in P:                                    # None while both parts are at zero (they add nothing then)
@@ -354,6 +417,10 @@ def describe(P, A):
                                                                      "open" if np.abs(P["_head"][1]["plan_in.weight"]).sum() > 0 else "at zero")
     if P.get("_rfade") is not None:                          # (v0.4.2a)
         hd += ", rule fade of {} columns at g {:.4f} (readers {})".format(len(P["_rfade"][0]), P["_rfade"][1], "on the brain" if P["_rfade"][2] else "on the rule")
+    if P.get("_fgt") is not None:                            # (2.2c)
+        hd += ", the aggression lever (layout {}, {} inputs) at LEV_G {:.4f}".format(P["_fgt"]["F"].L["version"], P["_fgt"]["F"].L["width"], P["_fgt"]["g"])
+    if P.get("_ahead_in"):                                   # (2.2c)
+        hd += ", the brain's places ahead in his inputs"
     if P.get("_brain") is not None:                          # (v0.4.1)
         B_, bl_, _, _, g_ = P["_brain"]
         hd += ", brain of {} ticking every {} frames (readouts {}), its token of {} numbers at gate {:.4f}{}".format(
@@ -374,6 +441,12 @@ def legs_logits(P, xl, zo=None):
     if "legs_w0" not in P:
         return None
     x = np.asarray(xl, np.float32)
+    ly_ = float(P.get("_legs_yaw_g", 1.0))
+    llf_ = float(P.get("_legs_look_fade", 0.0))
+    look_s_ = (1.0 - llf_) * ly_
+    if look_s_ < 1.0 and x.shape[-1] >= 63:
+        x = x.copy()
+        x[..., 61:63] *= np.float32(look_s_)
     x = x[:, :P["legs_w0"].shape[1]]                         # (a branch without the three inputs of a look point: the old inputs come first)
     lg = (np.tanh(np.tanh(x @ P["legs_w0"].T + P["legs_b0"]) @ P["legs_w1"].T + P["legs_b1"]) @ P["legs_wp"].T + P["legs_bp"]).astype(np.float32)
     if P.get("_res") is not None and zo is not None:         # (--legs-residual) (1 - a(zo)) x the branch's + W zo, zo: his memory of the frame
@@ -534,22 +607,79 @@ def bind_weapon(env, act, rows=None):
     return b
 
 
+def lever_on(P):
+    """(2.2c) the file has the aggression lever (sim/fightnet.py VERSION_LEVER)"""
+    return P.get("_fgt") is not None
+
+
+def lev_g(P):
+    """(2.2c) the lever's share LEV_G in play (the file's dial; NET_LEV_G overrides it; set_lev_g)"""
+    return float(P["_fgt"]["g"]) if lever_on(P) else 0.0
+
+
+def set_lev_g(P, g):
+    """(2.2c, tests and checks) play the lever at this share (test_suite.Policy.set_fight(g=))"""
+    assert lever_on(P), "this file has no lever"
+    P["_fgt"]["g"] = float(g)
+
+
+def fight_scores(P):
+    """(2.2c) what the plugin gives the simulator after step() for the hands' inputs of the next frame (env.fg_score, these seats' rows; group
+    "b22b fight"'s last four columns): the lever's add on "the enemy" as played (g x lev, half precision) clipped to +-5 in the first column,
+    zeros in the other three (test_suite.Policy.fight_scores, tools/duel_eval.py's env.fg_score). None: no lever in the file, or no step yet"""
+    FG_ = P.get("_fgt")
+    if FG_ is None or FG_["lev"] is None:
+        return None
+    out = np.zeros((len(FG_["lev"]), 4), np.float32)
+    out[:, 0] = np.clip(FG_["mod"].lever_add(FG_["lev"], FG_["g"]), -5.0, 5.0)
+    return out
+
+
 def order_due(P):
     """(1.7) the coming frame is a keep reading for some seat: give step() ox= (the simulator's order_feat() after this frame, these rows)"""
     kr_ = P.get("_k_r")
     return order_on(P) and kr_ is not None and bool(np.asarray(kr_).any())
 
 
+def norm_cols(P, obs):
+    """(2.3c, the mind view's readouts) the simulator's whole input rows -> the network's own columns (a cleaned list: by name), normalised as
+    step() normalises them"""
+    obs = np.asarray(obs, np.float32)
+    mean = P["obs_mean"]
+    if P.get("_src") is not None and obs.shape[1] != len(mean):
+        obs = obs[:, P["_src"]]
+    if obs.shape[1] > len(mean):
+        obs = obs[:, :len(mean)]
+    return norm(P, obs)
+
+
 def norm(P, obs):
     """the network's raw inputs [B, its list] -> what its readers read: the trainer's norm() (sim/train_duel_rnn.py) and
     test_suite.Policy.norm, bit for bit (obs float32 as observe() gives them, the mean and variance as the checkpoint keeps them)"""
-    x = np.clip((obs - P["obs_mean"]) / np.sqrt(P["obs_var"] + 1e-8), -10, 10).astype(np.float16).astype(np.float32)   # (owner, 2026-11-15)
+    sd_ = P.get("_sd")                                       # (the frame budget, 2026-10-29: the scale made once per network,
+    if sd_ is None or sd_[0] is not P["obs_var"]:            # the same np.sqrt of the same numbers: bit for bit)
+        sd_ = P["_sd"] = (P["obs_var"], np.sqrt(P["obs_var"] + 1e-8))
+    x = np.clip((obs - P["obs_mean"]) / sd_[1], -10, 10).astype(np.float16).astype(np.float32)   # (owner, 2026-11-15)
     if "cell" in P:                                          # rounded to half precision at the source; the cell numbers stay as they
         x[:, -2:] = obs[:, -2:]                              # are (the trainer's HAS_CELLS)
     return x
 
 
-def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, mapname=None):
+def near_due(P):
+    """(2.3c) a keep reading on the coming frame with the nearby rows playing: give step() nr= with the rows (env.near_pack(refresh=True))"""
+    NR_ = P.get("_near")
+    kr_ = P.get("_k_r")
+    return NR_ is not None and NR_["share"] > 0 and kr_ is not None and bool(np.any(kr_))
+
+
+def via_due(P):
+    """(2.4b) a keep reading on the coming frame with via24 playing: give step() via=env.via_pack(refresh=True)"""
+    VIA_ = P.get("_via")
+    kr_ = P.get("_k_r")
+    return VIA_ is not None and VIA_["g"] > 0 and kr_ is not None and bool(np.any(kr_))
+
+
+def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None, ox=None, ix=None, mapname=None, nr=None, w24=None, via=None):
     """one frame for B players: obs [B, inputs] as the simulator's observe() gives them, h [B, memory]. Returns the
     choices [B, outputs] (sampled, as in training; one random number per player and output from rng, a numpy Generator)
     kf [B, KEEP_FEAT] (1.4c, 1.7a; keep_g(P) above 0): the simulator's keep_feat() rows after the frame before; the keep column
@@ -563,11 +693,18 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
     ox (1.7, order_due(P) after the frame before): (X, C) of the simulator's order_feat() for these rows; the seats with a keep reading
     make their order from it before this frame's outputs (test_suite.Policy's sums)."""
     dadd = gadd = None
+    ly_ = float(P.get("_legs_yaw_g", 1.0))
+    llf_ = float(P.get("_legs_look_fade", 0.0))
+    look_s_ = (1.0 - llf_) * ly_
     if P.get("_uni") is not None:                            # (--legs-feat, --legs-guide) the branch on this frame's inputs
         lay_u, D_u, G_u, LU_, T_u = P["_uni"]
         assert xl is not None, "this network's legs_door or guide is open: give step() the branch's inputs (xl=env.legs_prep())"
-        ok_ = LU_.np_way(xl)
-        h2_, lgl_ = LU_.np_branch(tuple(P[k_] for k_ in ("legs_w0", "legs_b0", "legs_w1", "legs_b1", "legs_wp", "legs_bp")), xl)
+        xl_b = xl
+        if look_s_ < 1.0 and np.asarray(xl).shape[-1] >= 63:
+            xl_b = np.array(xl, np.float32, copy=True)
+            xl_b[..., 61:63] *= np.float32(look_s_)
+        ok_ = LU_.np_way(xl_b)
+        h2_, lgl_ = LU_.np_branch(tuple(P[k_] for k_ in ("legs_w0", "legs_b0", "legs_w1", "legs_b1", "legs_wp", "legs_bp")), xl_b)
         dadd = LU_.np_door(D_u[0], D_u[1], h2_, ok_) if D_u is not None else None
         gadd = LU_.np_guide_add(lay_u, G_u, lgl_, ok_, int(np.sum(P["action_dims"]))) if G_u is not None else None
     hb = bst = bt = None
@@ -613,6 +750,11 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         y_ = np.array(x, copy=True)
         y_[:, rf2[0]] = y_[:, rf2[0]] * np.float32(1.0 - float(rf2[1]))
         x = y_
+    rf3 = P.get("_rfade3")
+    if rf3 is not None and rf3[1] > 0 and len(rf3[0]):       # (2.4a) the clean-slate group, out of the hands
+        y_ = np.array(x, copy=True)
+        y_[:, rf3[0]] = y_[:, rf3[0]] * np.float32(1.0 - float(rf3[1]))
+        x = y_
     xh = x                                                   # (the hands' attention reads these)
     ord_ = None
     kr0_ = P.get("_k_r")
@@ -649,6 +791,9 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
     if h2s is not None and P["_head2"][5]:                   # (v0.4.3) the strategy head's plan into his fast GRU, its bias on his intention
         g2_, b2 = P["_head2"][2].np_adds(P["_head2"][1], P["_head2"][0], h2s)
         xf = xf + g2_
+    w24p = P.get("_w24")
+    if w24 is not None and w24p is not None and w24p[1] > 0:   # (2.4a) weapon timing embedding into fast GRU
+        xf = xf + np.float32(w24p[1]) * (np.asarray(w24, np.float32) @ w24p[0].T)
     gi = xf @ P["wih"].T + P["bih"]
     gh = h @ P["whh"].T + P["bhh"]
     H = h.shape[1]
@@ -678,16 +823,38 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
             logits[:, int(o_[10]):int(o_[10]) + hm2a_.CMB_T] += np.float32(pa_) * ohs[:, o0_:o0_ + hm2a_.CMB_T]
             if len(o_) > 13:
                 logits[:, int(o_[12]):int(o_[12]) + hm2a_.CMB_W] += np.float32(pa_) * ohs[:, o0_ + hm2a_.CMB_T:]
-    if hh is not None:                                       # (v0.4) the head ticks after the fast memory's step (on its frames) and its
+    FG_ = P.get("_fgt")
+    if FG_ is not None:                                      # (2.2c) THE LEVER at a keep reading (test_suite.Policy's sums, the trainer's rollout): the
+        B_f = len(logits)                                    # brain's state of its tick, his inputs, his target scores before the pull, the head's
+        if FG_["lev"] is None or len(FG_["lev"]) != B_f:     # state his outputs read, his memory after this frame, his target and its seconds (the
+            FG_["lev"] = np.zeros(B_f, np.float32)           # keep rows after the frame before); held to the next reading (a clear keeps it)
+        krf_ = P.get("_k_r")
+        if krf_ is not None and len(krf_) == B_f and np.asarray(krf_).any() and h2s is not None:
+            assert kf is not None and bst is not None, "(2.2c) the lever reads at a keep reading: give step() kf=kf_rows(P, env)"
+            r_f = np.nonzero(np.asarray(krf_, bool))[0]
+            si_f = head_slices(P)[0]
+            kfa_ = np.asarray(kf, np.float32)
+            o_f = FG_["F"].reading_lever(np.asarray(bst[0].s, np.float32)[r_f], xa[r_f], logits[r_f, si_f], h2s[r_f, :int(P["_head2"][0]["size"])],
+                                         hfast[r_f, :H], kfa_[r_f, 2], kfa_[r_f, 0])
+            FG_["lev"] = FG_["lev"].copy()
+            FG_["lev"][r_f] = o_f["lev"]
+            FG_["last"] = (r_f, o_f)
+    if hh is not None:                                      # (v0.4) the head ticks after the fast memory's step (on its frames) and its
         _, t_add, w_add, hh = hm.np_tick(hW, hlay, x, hfast, hh, events)    # target and way are added to the hands' (held between ticks)
         si, sw = head_slices(P)
         logits[:, si] += t_add
         logits[:, sw] += w_add
         h = np.concatenate([h, hh], 1)
-    if gadd is not None:                                     # (--legs-guide) the branch's choice on his movement outputs
-        logits = logits + gadd
+    u_add = gadd.copy() if (gadd is not None and ly_ < 1.0) else gadd
     if P.get("_uni") is not None and P["_uni"][4] is not None:     # (--legs-gate) g(zo) x the legs' choice, the motor layer
-        logits = logits + LU_.np_gate_add(lay_u, *T_u, zo, h2_, lgl_, ok_, int(np.sum(P["action_dims"])))
+        tg_ = LU_.np_gate_add(lay_u, *T_u, zo, h2_, lgl_, ok_, int(np.sum(P["action_dims"])))
+        u_add = tg_ if u_add is None else (u_add + tg_)
+    if u_add is not None:
+        if ly_ < 1.0:
+            ad_ = [int(d) for d in P["action_dims"]]
+            o3_ = int(sum(ad_[:3]))
+            u_add[..., o3_:o3_ + ad_[3]] *= np.float32(ly_)
+        logits = logits + u_add
     P["_zo"] = zo                                            # (--legs-residual: legs_feed's rows read it)
     P["_keep"] = None
     kd_ = None                                               # (the keep choice's draw of this frame, where there is one: it gates a change of instruction)
@@ -712,7 +879,8 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         first_ = HD_ is None or len(HD_["g"]) != B_
         if first_:
             HD_ = P["_hd"] = dict(g=np.zeros((B_, si_.stop - si_.start), np.float32), on=np.zeros(B_, bool), t=0, rng=np.random.default_rng(2121))
-        fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (HD_["t"] % 40 == 0)) | first_
+        NR_ = P.get("_near") if nr is not None else None   # (2.3c) the nearby rows: a bound place is a target
+        fr_ = te_ | ((kf[:, 2].astype(np.int64) == 0) & (HD_["t"] % 40 == 0) & ((np.asarray(nr["bound"]) < 0) if NR_ is not None else True)) | first_
         if slow_on(P):                                                          # (2.1e) the slow half's ticks (clock, the roll moment, a
             kr_s = P.get("_k_r")                                                # change of mind), before the pull and the head's tick
             P["_shalf"]["st"].step(kf[:, 2], fr_, np.asarray(kr_s, bool) if (kr_s is not None and len(kr_s) == B_) else None, h2s,
@@ -735,6 +903,11 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
                 logits[:, si_] += P["_dsc"].term(B_)
             else:
                 logits[:, si_] += P["_head2"][2].np_out_vec(P["_out"]["W"], P["_head2"][0], h2s, P["_out"]["g"], P["_out"]["pick"])
+        if FG_ is not None and FG_["lev"] is not None and len(FG_["lev"]) == B_:     # (2.2c) THE LEVER on "the enemy", after the pull and the
+            logits = logits.copy()                                                  # outlook's term, before the draw (test_suite.Policy's sums)
+            logits[:, si_.start + FG_["mod"].EN_INTENT] += FG_["mod"].lever_add(FG_["lev"], FG_["g"])
+        if FG_ is not None:
+            P["_target_logits"] = np.asarray(logits[:, si_], np.float32).copy()    # (2.2c, readouts) his target logits as drawn (Policy.last_target_logits)
         li_ = logits[:, si_] - logits[:, si_].max(1, keepdims=True)
         lsm_ = li_ - np.log(np.exp(li_).sum(1, keepdims=True))
         HD_["t"] += 1
@@ -745,6 +918,53 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
             HD_["g"] = np.where(fr_[:, None], gn_, HD_["g"])
             HD_["on"] = np.where(fr_, cn_, HD_["on"])
         pk_ = (lsm_ + HD_["g"]).argmax(1)
+        P["_near_pick"] = None
+        if NR_ is not None:                                  # (2.3c) THE NEARBY ROWS, as test_suite.Policy and the trainer play them: their logits made at a
+            mn_ = NR_["mod"]                                 # seat's keep reading, held between; the held draw over the 17 and the rows, a row's number held by
+            nr_gdim = mn_.SLOTS if NR_["L"].get("slot_gumbel") else mn_.CMAX
+            if NR_["lg"] is None or len(NR_["lg"]) != B_:    # its place
+                NR_["lg"] = np.full((B_, mn_.SLOTS), -np.inf, np.float32)
+                NR_["cand"] = np.full((B_, mn_.SLOTS), -1, np.int64)
+                NR_["gn"] = NR_["rng"].gumbel(size=(B_, nr_gdim)).astype(np.float32)
+            kr_n = P.get("_k_r")
+            if "feat" in nr and kr_n is not None and len(kr_n) == B_ and np.asarray(kr_n).any():
+                r_n = np.nonzero(np.asarray(kr_n, bool))[0]
+                sc_n = mn_.np_scores(NR_["W"], np.asarray(h2s, np.float32)[r_n, :int(NR_["L"]["s"])], np.asarray(nr["feat"], np.float32)[r_n])
+                NR_["lg"][r_n] = mn_.np_row_logits(sc_n, np.asarray(nr["valid"], bool)[r_n], np.ones(len(r_n), bool), NR_["share"],
+                                                   base=float(NR_["L"].get("base", 0.0)))
+                NR_["cand"][r_n] = np.asarray(nr["cand"], np.int64)[r_n]
+            if fr_.any():
+                NR_["gn"] = np.where(fr_[:, None], NR_["rng"].gumbel(size=(B_, nr_gdim)).astype(np.float32), NR_["gn"])
+            l25_ = np.concatenate([li_, NR_["lg"]], 1)
+            lsm25_ = l25_ - np.log(np.exp(l25_).sum(1, keepdims=True))
+            rn_ = (np.where(NR_["cand"] >= 0, NR_["gn"], 0.0) if NR_["gn"].shape[1] == mn_.SLOTS
+                   else np.where(NR_["cand"] >= 0, np.take_along_axis(NR_["gn"], np.maximum(NR_["cand"], 0), 1), 0.0))
+            g25_ = np.concatenate([HD_["g"], rn_], 1)
+            pk_ = (lsm25_ + g25_).argmax(1)
+            P["_near_pick"] = np.where(HD_["on"] & (pk_ >= lsm_.shape[1]), pk_, -1)   # (a row: the intention's value 17 + the row, after the draw)
+            P["_near_lg"] = NR_["lg"].copy()                 # (the mind view: the rows' logits as played)
+            pk_ = np.where(pk_ >= lsm_.shape[1], 0, pk_)
+        P["_via_pick"] = P["_via_lg"] = None
+        VIA_ = P.get("_via")
+        if VIA_ is not None and VIA_["g"] > 0:
+            mv_ = VIA_["mod"]
+            if VIA_["gn"] is None or len(VIA_["gn"]) != B_:
+                VIA_["gn"] = VIA_["rng"].gumbel(size=(B_, mv_.CMAX + 1)).astype(np.float32)
+            if fr_.any():
+                VIA_["gn"] = np.where(fr_[:, None], VIA_["rng"].gumbel(size=(B_, mv_.CMAX + 1)).astype(np.float32), VIA_["gn"])
+            kr_v = P.get("_k_r")
+            if via is not None and "feat" in via and kr_v is not None and len(kr_v) == B_ and np.asarray(kr_v).any():
+                r_v = np.nonzero(np.asarray(kr_v, bool))[0]
+                ctx_v = np.concatenate([np.asarray(h2s, np.float32)[r_v, :int(P["_head2"][0]["size"])],
+                                        np.asarray(hfast, np.float32)[r_v, :H]], 1)
+                sc_v = mv_.np_scores(VIA_["W"], ctx_v, np.asarray(via["feat"], np.float32)[r_v])
+                lg_v = mv_.np_via_logits(sc_v, np.asarray(via["valid"], bool)[r_v], np.ones(len(r_v), bool),
+                                         VIA_["g"], base=float(VIA_["L"].get("base", -1.0)))
+                lsm_v = lg_v - lg_v.max(1, keepdims=True)
+                lsm_v = lsm_v - np.log(np.exp(lsm_v).sum(1, keepdims=True))
+                gn_v = mv_.np_held_noise(VIA_["gn"][r_v], np.asarray(via["cand"], np.int64)[r_v])
+                P["_via_pick"] = (r_v, (lsm_v + gn_v).argmax(1))
+                P["_via_lg"] = lg_v
         if HD_["on"].any():                                  # (whoever draws from these logits draws the held target: the others shut)
             logits = logits.copy()
             tl_ = logits[:, si_]
@@ -845,7 +1065,8 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         if tkd_.any():
             o1_, o2_ = br_.readouts(tkd_)
             tk_.answer(tkd_, o1_, o2_, np.asarray(pose, np.float32)[tkd_], np.asarray(zmap)[tkd_])
-            if P.get("_ord") is not None and P["_head2"][6] is not None:     # (1.7) the readout ahead's places, kept in map coordinates
+            if (P.get("_ord") is not None or P.get("_ahead_in")) and P.get("_head2") is not None and P["_head2"][6] is not None:   # (1.7; 2.2c
+                # AHEAD_IN: his list reads them) the readout ahead's places, kept in map coordinates
                 hm2f_, ah2f_ = P["_head2"][2], P["_head2"][6]                    # at the tick, for the simulator's order (test_suite's token_post)
                 if P.get("_fut") is None or len(P["_fut"]) != len(tkd_):
                     P["_fut"] = np.zeros((len(tkd_), 3, 3), np.float32)
@@ -883,6 +1104,8 @@ def step(P, A, obs, h, rng, events=None, xl=None, pose=None, zmap=None, kf=None,
         P["_wdial_add"] = _weapon_dial().push(obs_full, wd_)
         logits[:, int(o_[6]) + 1:int(o_[6]) + 4] += P["_wdial_add"]
     out = draw(P, logits, rng)
+    if P.get("_near_pick") is not None:                      # (2.3c) a nearby row drawn by the held draw: the intention's value 17 + the row
+        out[:, 10] = np.where(P["_near_pick"] >= 0, P["_near_pick"], out[:, 10])
     if P.get("_no_switch") is None:                          # (v0.3.5, NO_SWITCH) the switch retired: drawn as before, then off
         P["_no_switch"] = str(json.loads(str(P["env_vars"])).get("NO_SWITCH", "0")) not in ("0", "", "0.0") if "env_vars" in P else False
     if P["_no_switch"] and out.shape[1] > 11:
@@ -915,8 +1138,13 @@ def draw(P, logits, rng):
     """one sampled choice per output (one random number per player and output from rng, drawn in the outputs' order). (v0.4,
     --ordered-heads: "ordered" in the file) the ordered outputs are drawn after the one before them, its table's row of the
     choice drawn there added to their logits (order.t<output>)"""
-    dims = [int(d) for d in P["action_dims"]]
-    o = np.concatenate([[0], np.cumsum(dims)]).astype(int)
+    dr_ = P.get("_draw")                                     # (the frame budget, 2026-10-29: the tables made once per network)
+    if dr_ is None or dr_[0] is not P["action_dims"]:
+        dims_ = [int(d) for d in P["action_dims"]]
+        order_ = json.loads(str(P["ordered"])) if "ordered" in P else []
+        dr_ = P["_draw"] = (P["action_dims"], dims_, np.concatenate([[0], np.cumsum(dims_)]).astype(int), order_,
+                            {int(c_) for _, c_ in order_})
+    _, dims, o, order, later = dr_
     u = [rng.random((len(logits), 1)) for _ in dims]
     out = np.zeros((len(logits), len(dims)), np.int64)
 
@@ -925,8 +1153,6 @@ def draw(P, logits, rng):
         p /= p.sum(1, keepdims=True)
         out[:, j] = (p.cumsum(1) > u[j]).argmax(1)
 
-    order = json.loads(str(P["ordered"])) if "ordered" in P else []
-    later = {int(c_) for _, c_ in order}
     for j in range(len(dims)):
         if j not in later:
             one(j, logits[:, o[j]:o[j + 1]])

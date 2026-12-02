@@ -62,7 +62,13 @@ def grid_bloodrun():
     return out
 
 
+CASES_FILE = os.environ.get("PHYSLAB_CASES", "")   # (2.3b) cases from a file (in the container): {"cases": [{name, place, base, v, frames, keys, script}]}
+
+
 def grid():
+    if CASES_FILE:                                   # (2.3b, the physics check: docs/runs/2.3/2.3b/physics/) open-loop scripted cases on any map
+        with open(CASES_FILE) as f:
+            return [c for c in json.load(f)["cases"] if c.get("map", MAP) == MAP]
     if MAP == "bloodrun":
         return grid_bloodrun()
     out = []
@@ -204,6 +210,12 @@ class physlab(minqlx.Plugin):
         side = c["side"]
         sd = sd * side
         yaw = c["yaw"]
+        if "script" in case:                         # (2.3b) open loop: [from frame, forward, right, up, turn deg/s], the last segment begun
+            seg = [s_ for s_ in case["script"] if s_[0] <= f][-1]
+            fw, sd, up = int(seg[1]), int(seg[2]), int(seg[3])
+            yaw = c["yaw"] + float(seg[4]) * 0.025 if f > 0 else c["yaw"]
+            c["yaw"] = yaw
+            return fw, sd, up, yaw
         if "phi" in case and sp > 1.0:
             phi = opt_phi(sp) if case["phi"] == "opt" else float(case["phi"])
             # the wish direction phi to the strafe side of the velocity: view = velocity dir - side*phi - the keys' angle
@@ -315,7 +327,7 @@ class physlab(minqlx.Plugin):
         c["rows"].append([f, *[round(float(v), 4) for v in st.position], *[round(float(v), 4) for v in st.velocity],
                           round(float(va[1]), 4), int(uc[0])])
         if f >= case["frames"]:
-            rec = dict(map=MAP, rep=c["rep"], **{k: v for k, v in case.items()},
+            rec = dict(map=MAP, rep=c["rep"], **{k: v for k, v in case.items() if k != "map"},
                        cols="rows: hook x y z vx vy vz view_yaw cmd_time (the state at hook f is after the input of frame "
                             "f-1; row 0 is after the start velocity was set); ins: frame fwd right up yaw (the yaw asked)",
                        start=c["start"], start_vel=c["start_vel"], rest_vel=c["rest_vel"], yaw0=c["yaw0"],

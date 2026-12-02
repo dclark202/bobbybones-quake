@@ -1,0 +1,37 @@
+   wrote data/sim_runs/scratch_23c_ident\case0_a.npz: 800 frames, 16 seats, 1141 inputs; round ends 16; drills begun 0; races begun None
+   wrote data/sim_runs/scratch_23c_ident\case0_b.npz: 800 frames, 16 seats, 1141 inputs; round ends 16; drills begun 0; races begun None
+case 0: off: RACE_B unset (RACE unset), 2.2e's settings | bloodrun 800 frames x 16 seats
+   cmp: 800 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -1.465199 b -1.465199; round ends 16 16
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident\case1_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 20; drills begun 2; races begun None
+   wrote data/sim_runs/scratch_23c_ident\case1_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 20; drills begun 2; races begun None
+case 1: off: RACE_B unset (RACE unset), 2.2e's settings | campgrounds 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -3.246342 b -3.246342; round ends 20 20
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident\case2_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; drills begun 2; races begun None
+   wrote data/sim_runs/scratch_23c_ident\case2_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; drills begun 2; races begun 0
+case 2: on, share 0: RACE=1 RACE_B=1 RACE_A=1 RACE_P=0 AUTO_HOP=1 KEY_RATE=8 against the old tree with RACE unset | campgrounds 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -2.590916 b -2.590916; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident\case3_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 16; drills begun 0; races begun None
+   wrote data/sim_runs/scratch_23c_ident\case3_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 16; drills begun 0; races begun 0
+case 3: on, share 0: RACE=1 RACE_B=1 RACE_A=1 RACE_P=0 AUTO_HOP=1 KEY_RATE=8 against the old tree with RACE unset | aerowalk 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -5.582766 b -5.582766; round ends 16 16
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident\case4_a.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; drills begun 0; races begun 5
+   wrote data/sim_runs/scratch_23c_ident\case4_b.npz: 1200 frames, 16 seats, 1141 inputs; round ends 18; drills begun 0; races begun 5
+case 4: 2.3a's races RUNNING (RACE=1 RACE_P=0.3, RACE_B unset, 2.3a's course list) in both trees | hektik 1200 frames x 16 seats
+   cmp: 1200 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -26.252367 b -26.252367; round ends 18 18
+   IDENTICAL
+   wrote data/sim_runs/scratch_23c_ident\case5_a.npz: 1600 frames, 16 seats, 1141 inputs; round ends 20; drills begun 0; races begun 3
+   wrote data/sim_runs/scratch_23c_ident\case5_b.npz: 1600 frames, 16 seats, 1141 inputs; round ends 20; drills begun 0; races begun 3
+case 5: 2.3b's races RUNNING (RACE_B=1 RACE_P=0.3 KEY_RATE=12): the log off against on (this tree) | campgrounds 1600 frames x 16 seats
+   cmp: 1600 frames x 16 seats; 1141 inputs by name in both; only in b: 0 (largest |value| 0.0); only in a: 0
+   pay summed a -83.189713 b -83.189713; round ends 20 20
+   IDENTICAL
+ALL IDENTICAL

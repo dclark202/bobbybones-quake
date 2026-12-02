@@ -1,0 +1,20 @@
+aerowalk: no-way stuck seconds 393.2; top cells: 960 -704 192 (39.3 s, RA, speed 59); 448 448 320 (20.2 s, RA, speed 198); 448 320 320 (17.7 s, RA, speed 179); 576 -704 320 (15.9 s, RA, speed 41); 448 576 320 (14.7 s, RA, speed 124); -64 -576 320 (8.2 s, RA, speed 28)
+   stuck seconds (all kinds) by z: -64: 58, 64: 87, 192: 355, 320: 217, 448: 10
+battleforged: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: -448: 58, -320: 78, -192: 426, -64: 17, 64: 2
+bloodrun: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: 64: 214, 192: 9, 320: 18, 448: 135, 576: 760
+campgrounds: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: 64: 210, 192: 589, 320: 40, 448: 10, 576: 165, 704: 2
+cure: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: -192: 13, -64: 807, 64: 19, 192: 101, 320: 37, 448: 25
+furiousheights: no-way stuck seconds 4.3; top cells: -1344 192 64 (4.3 s, RA, speed 61)
+   stuck seconds (all kinds) by z: -64: 312, 64: 210, 192: 81, 320: 9, 448: 92, 576: 12
+hektik: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: -192: 138, -64: 78, 64: 35, 192: 12, 320: 220
+lostworld: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: -192: 0, -64: 21, 64: 416, 192: 105, 320: 166, 448: 85, 576: 0
+sinister: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: -64: 237, 64: 1008, 192: 16, 320: 126, 448: 144, 576: 85
+toxicity: no-way stuck seconds 0.0; top cells: 
+   stuck seconds (all kinds) by z: 960: 565, 1088: 119, 1216: 283, 1344: 2
