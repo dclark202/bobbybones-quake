@@ -62,4 +62,5 @@ it. Last updated: 2026-12-06, 14:20.
 | The research notes | `docs/research/`, carried over as written; their links to `PLAN.md`, `HISTORY.md` and run folders point into the first repository |
 | Runs' data | `data/` (not in git) |
 | Backups | `T:\BobbyBones_backup` (the first repository's; none yet for this one) |
-| Hosting | Local only. No GitHub repository and no push without the owner's word |
+| Hosting | Private GitHub repository `qlbot2` (first push 2026-12-06). No push without the owner's word |
+| Runs' docs and scripts | `docs/runs/<run>/` in this repository (owner 12-06), also while a run executes in the first repository's code |
