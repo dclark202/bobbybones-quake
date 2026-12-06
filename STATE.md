@@ -8,7 +8,7 @@ it. Last updated: 2026-12-05, 19:20.
 | | |
 |---|---|
 | **Running** | Nothing. 3.0b ended in the first repository (`duel_gru_3_0b`): 120 updates, 2026-12-05 18:48 to 12-06 07:59 (the trainer's own stop); kept `keep/policy_end_30b.pt`. Last full check update 100: 192-8 against 2.2e's end; the end check was stopped on the owner's word at 08:24 after 4 of 10 maps (78-2, not a check result). First repository: `docs/RUNS.md` #77, `docs/runs/3.0/3.0b/REPORT.md` |
-| **Next** | 3.1, the full-model meld, in this repository: a fresh network taught by 3.0b's end |
+| **Next** | 3.0c: the old stack from 2.2e's end again with an aim that feels human (aim_a, 2.4i's, unless the learning test reverses it; `docs/BRIEF_3.0c.md`, `docs/research/AIM.md`). Then 3.1, the full-model meld, taught by the teacher the owner accepts |
 | **Being built** | This repository. It holds its rules and notes only; no code yet. The order of work is in `docs/BRIEF_3.1.md` |
 | **Waiting on the owner** | The design pages (one per part), each before its code is written |
 | **Limits while 3.0b runs** | CPU work only, at most 4 cores outside the trainer's (the trainer holds mask `0xC03C3`, the run's helpers `0x3C3C`), below-normal priority. No graphics-card work until 3.0b has ended |
