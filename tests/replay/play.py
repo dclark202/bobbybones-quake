@@ -1,0 +1,340 @@
+"""The replay proof: this repository's game fed a reference recording's seeds and action stream, compared on every frame.
+
+    python -m tests.replay.play <recording.npz> [<recording.npz> ...] [--out <folder>] [--frames N]
+
+The game's data folder is `data/game/` at the repository's root or QLBOT2_DATA; the engine's library `data/game/qsim.dll` or
+QLBOT2_QSIM. Compared on every frame: the 907 inputs of every seat, the movement network's inputs, the pay, the done flags, and the
+hash of every attribute of the game object (a static attribute, such as the route fields, on the frames the reference hashed it: every
+100th and the last). An attribute the reference has and the game no longer has is listed, not failed (a cut removes state); one whose
+value differs is a difference. Exit 0 when every recording replays identical, 1 otherwise."""
+import argparse
+import json
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+from tests.replay.common import pin, state_digest, digest, SKIPPED  # noqa: E402
+
+GAME_ROOT = [ROOT]                   # the repository whose game/ and settings/ are replayed (--game-root)
+GAME = os.path.join(ROOT, "game")
+
+
+ENTRY = "duel_env_ffa30c"           # the game's module that builds a game (new_game), as 3.0c loads it
+
+
+def build(meta):
+    """the game set up as the reference recording's was: from the settings file (stage 2 on: the game's new_game), else as the
+    trainer's worker set up stage 1's copy"""
+    sys.path.insert(0, os.path.join(GAME_ROOT[0], "game"))
+    if not os.path.exists(os.path.join(GAME_ROOT[0], "settings", "game.toml")):
+        return build_stage1(meta)
+    import importlib
+    import paths as P
+    from tests.replay import common as C
+    ref = meta.get("ref_root") or os.path.dirname(os.path.dirname(os.path.dirname(meta["worker_args"]["bsp"])))
+    C.PATH_ROOTS[:] = [(P.REPO, ref)]
+    E = importlib.import_module(ENTRY)
+    wa = meta["worker_args"]
+    env = E.new_game(meta["map"], int(wa["matches"]), int(wa["seed"]))
+    return E, env, (lambda c: None)       # (the curriculum's values are the settings file's: the trainer's message changes nothing)
+
+
+def build_stage1(meta):
+    """stage 1 (the copy): the game still reads 3.0c's environment, and the trainer's worker sets its attributes"""
+    import paths as P
+    from tests.replay import common as C
+    ref = meta.get("ref_root") or os.path.dirname(os.path.dirname(os.path.dirname(meta["worker_args"]["bsp"])))
+    C.PATH_ROOTS[:] = [(P.REPO, ref)]
+    env = dict(meta["env"])
+    for k, v in list(env.items()):
+        if isinstance(v, str) and os.path.normcase(v).startswith(os.path.normcase(ref)):
+            env[k] = os.path.join(P.REPO, os.path.relpath(v, ref))
+    for k in ("QLBOT_ROOT",):
+        env.pop(k, None)
+    os.environ.update(env)
+    import importlib
+    E = importlib.import_module(meta["env_module"])
+    wa = meta["worker_args"]
+    mp = meta["map"]
+    nav = os.path.join(P.REPO, "data", "maps", "nav_{}_sim.json".format(mp))
+    teacher = os.path.join(P.REPO, os.path.relpath(wa["teacher"], ref)) if wa.get("teacher") else None
+    import numpy as np
+    env_ = E.DuelEnv(os.path.join(P.REPO, "data", "maps", mp + ".bsp"), n_matches=int(wa["matches"]), seed=int(wa["seed"]),
+                     nav=nav if os.path.exists(nav) else None, close_p=1.0, loadout=wa["loadout"], teacher=teacher)
+    # the trainer's worker (sim/train_duel_rnn.py, worker()), its writes in its order
+    env_.item_reward = float(wa["item_reward"])
+    env_.item_seek = float(os.environ.get("ITEM_SEEK", "0"))
+    env_.intent_seek, env_.item_loss = float(wa["intent_seek"]), float(wa["item_loss"])
+    env_.stack_p, env_.near_item_p = float(wa["stack_p"]), float(wa["near_item_p"])
+    env_.drill_p = float(wa["drill_p"])
+    rf = tuple(wa["react_frames"])
+    env_.react_frames, env_.acquire_frames = rf[0], rf[1]
+    env_.kind_p = tuple(wa["kind_p"])
+    if env_.lab is not None:
+        raise SystemExit("a test map: not 3.0c's")
+    env_.bot_p = float(wa["bot_p"])
+    if wa["loadout_p"]:
+        env_.loadout_p = tuple(wa["loadout_p"])
+    env_.lab_items_p = float(wa["lab_items_p"])
+    env_.lab_gun_p = float(wa["lab_gun_p"])
+    env_.dmg_taken_w = float(wa["dmg_taken_w"])
+    env_.no_walk = bool(wa["no_walk"])
+    env_.arena_len, env_.arena_full_p = float(wa["arena_len"]), float(wa["arena_full"])
+    W = E.WEAPONS
+    if os.environ.get("ARENA_SETS"):
+        env_.arena_sets = [tuple(W.index(x) for x in s_.split(",")) for s_ in os.environ["ARENA_SETS"].split(";")]
+    if os.environ.get("ARENA_ROOMS"):
+        env_.arena_rooms = tuple({"box": 1, "env": 2, "yard": 3}[x] for x in os.environ["ARENA_ROOMS"].split(","))
+    if os.environ.get("ARENA_STACK") == "0":
+        env_.arena_stack = False
+    env_.sg_spawn = os.environ.get("NO_SG_SPAWN") != "1"
+    env_.drill_weapons = tuple(W.index(w) for w in wa["drill_weapons"].split(","))
+    if hasattr(env_, "teach_runs"):
+        skip_ = (os.environ.get("TEACHER_SKIP") or "").split(",")
+        env_.teach_runs = "none" if mp in skip_ else ("jump" if mp + ":item" in skip_ else "all")
+    if hasattr(env_, "count_even"):
+        env_.count_even = True
+    G = int(wa["group"])
+    if hasattr(env_, "legs_keep_who"):
+        i_ = np.arange(env_.n)
+        env_.legs_keep_who = ~((i_ >= env_.n // 2) & (i_ % G % 2 == 1))
+    if hasattr(env_, "rc_mine"):
+        i_ = np.arange(env_.n)
+        env_.rc_mine = ~((i_ >= env_.n // 2) & (i_ % G % 2 == 1))
+    env_.round_t[:] = 1e9
+    env_._teach_update()
+
+    def curriculum(c):
+        env_.close_p, env_.round_len, env_.dmg_reward, env_.intent_seek = c
+
+    return E, env_, curriculum
+
+
+def replay(path, frames=None, quiet=False):
+    import numpy as np
+    z = np.load(path)
+    meta = json.loads(str(z["meta"]))
+    E, env, curriculum = build(meta)
+    T = int(frames or meta["frames"])
+    names = [str(x) for x in z["state_names"]]
+    ref_state = z["state"]
+    rep = dict(recording=os.path.basename(path), map=meta["map"], seats=int(meta["n"]), frames=T, diffs=[], first=None,
+               missing_attrs=[], new_attrs=[])
+    diffs = rep["diffs"]
+
+    def fail(t, what, detail):
+        if rep["first"] is None:
+            rep["first"] = dict(frame=t, what=what, detail=detail)
+        if len(diffs) < 200:
+            diffs.append(dict(frame=t, what=what, detail=detail))
+
+    o0 = env.observe()
+    lx0 = env.legs_prep() if getattr(E, "LEGS_IN", False) else None
+    _cmp_arr(fail, -1, "inputs", z["obs0"], o0)
+    if lx0 is not None:
+        _cmp_arr(fail, -1, "legs inputs", z["legs_x0"], lx0)
+    s0 = state_digest(env)
+    if os.path.exists(os.path.join(GAME_ROOT[0], "settings", "game.toml")):
+        for k_ in FIRST_MESSAGE:                              # (built from the settings, the game holds the curriculum's values from the
+            if k_ in names and k_ in s0:                      # start; the reference's frame -1 was hashed before the trainer's first
+                s0[k_] = z["state0"][names.index(k_)].decode()     # message: not compared on frame -1, compared from frame 0 on)
+    _cmp_state(fail, -1, names, z["state0"], s0, rep)
+    act, lgn = z["act"], z["lgn"]
+    ans_k = ("bel", "ok", "band", "ztop", "fut")
+    ans_v = {k: z[k] for k in ans_k}
+    fsn, fsn_on = z["fsn"], z["fsn_on"]
+    want = z["want"]
+    hev_call = z["hev_call"] if "hev_call" in z.files else None
+    hev_ref = z["hev"] if "hev" in z.files else None
+    obs_r, rew_r, done_r, lx_r = z["obs"], z["rew"], z["done"], z["legs_x"]
+    rollout = int(meta["rollout"])
+    gate = float(meta["brain_g"])
+    t0 = time.perf_counter()
+    tstep = 0.0
+    maxd = dict(inputs=0.0, pay=0.0, legs=0.0)
+    for t in range(T):
+        if t % rollout == 0:
+            curriculum((0.0, 120.0, float(meta["trainer_live"].get("DMG_REWARD", 0.005)), 1.0))
+            env.set_brain_g(np.full(env.n, gate, np.float32))
+        if hev_call is not None and hev_call[t]:              # (the network's head ticked: its events fetched before the step)
+            hv = digest(np.asarray(env.head_events(), np.float32))
+            if hv != hev_ref[t].decode():
+                fail(t, "head events", "differ")
+        if fsn_on[t]:
+            env.fg_score = np.asarray(fsn[t], np.float32)
+        env.brain_in({k: ans_v[k][t] for k in ans_k})
+        env.legs_lg = lgn[t]
+        ts = time.perf_counter()
+        obs, rew, done, info = env.step(act[t])
+        if want[t]:                                           # (the trainer's worker on a tick's frame, FG22: the fight options' numbers
+            env.fight_feat()                                  # for the coming readings, which the game keeps)
+        lx = env.legs_prep() if lx0 is not None else None
+        tstep += time.perf_counter() - ts
+        maxd["inputs"] = max(maxd["inputs"], _cmp_arr(fail, t, "inputs", obs_r[t], obs))
+        maxd["pay"] = max(maxd["pay"], _cmp_arr(fail, t, "pay", rew_r[t], rew))
+        _cmp_arr(fail, t, "done", done_r[t], done)
+        if lx is not None:
+            maxd["legs"] = max(maxd["legs"], _cmp_arr(fail, t, "legs inputs", lx_r[t], lx))
+        full = (ref_state[t] != SKIPPED.encode()).all() if len(ref_state) > t else True
+        st = state_digest(env, slow=set(n for n, v in zip(names, ref_state[t]) if v == SKIPPED.encode()), full=False) if not full else state_digest(env)
+        _cmp_state(fail, t, names, ref_state[t], st, rep)
+        if not quiet and (t + 1) % 1000 == 0:
+            print("  {} frame {}: {} differences so far ({:.0f} s)".format(meta["map"], t + 1, len(diffs), time.perf_counter() - t0), flush=True)
+    rep["seconds"] = time.perf_counter() - t0
+    rep["step_seconds"] = tstep
+    rep["seat_frames"] = T * int(meta["n"])
+    rep["largest"] = maxd
+    rep["identical"] = rep["first"] is None
+    return rep
+
+
+def _cmp_arr(fail, t, what, ref, new):
+    import numpy as np
+    ref = np.asarray(ref)
+    new = np.asarray(new)
+    if ref.shape != new.shape:
+        fail(t, what, "shape {} against the reference's {}".format(new.shape, ref.shape))
+        return float("inf")
+    if ref.dtype != new.dtype and not (ref.dtype.kind == new.dtype.kind == "b"):
+        fail(t, what, "dtype {} against the reference's {}".format(new.dtype, ref.dtype))
+    if ref.dtype.kind == "b":
+        bad = ref != new
+        if bad.any():
+            fail(t, what, "{} entries differ".format(int(bad.sum())))
+            return 1.0
+        return 0.0
+    a, b = ref.astype(np.float64), new.astype(np.float64)
+    same = (a == b) | (np.isnan(a) & np.isnan(b))
+    if not same.all():
+        d = np.where(same, 0.0, np.abs(a - b))
+        d = np.where(np.isnan(d), np.inf, d)
+        idx = np.unravel_index(int(np.argmax(d)), d.shape)
+        fail(t, what, "{} entries differ, largest {:.6g} at {}".format(int((~same).sum()), float(d.max()), tuple(int(i) for i in idx)))
+        return float(d.max())
+    return 0.0
+
+
+FIRST_MESSAGE = ("close_p", "round_len", "dmg_reward", "intent_seek")     # the trainer's curriculum message's attributes
+NOT_COMPARED = {
+    "_pvs_key": "a cache key that holds id() of the state array: it differs between any two processes, the reference against itself too",
+}
+
+
+def _cmp_state(fail, t, names, ref_row, st, rep):
+    bad = []
+    for k, h in zip(names, ref_row):
+        if k in NOT_COMPARED:
+            continue
+        h = h.decode() if isinstance(h, bytes) else str(h)
+        if h == SKIPPED:
+            continue
+        if k not in st:
+            if h != "<absent>" and k not in rep["missing_attrs"]:
+                rep["missing_attrs"].append(k)
+            continue
+        if st[k] == SKIPPED:
+            continue
+        if h == "<absent>":
+            continue
+        if st[k] != h:
+            bad.append(k)
+    for k in st:
+        if k not in names and k not in rep["new_attrs"]:
+            rep["new_attrs"].append(k)
+    if bad:
+        fail(t, "state", "{} attributes differ: {}".format(len(bad), ", ".join(bad[:20])))
+
+
+def run_each(a):
+    """every recording replayed by a child process of its own (at most a.jobs at once); their reports"""
+    import subprocess
+    import tempfile
+    from tests.replay.common import child_flags
+    todo = list(a.recordings)
+    run, reps = [], []
+    tmp = a.work or tempfile.mkdtemp(prefix="replay_")
+    os.makedirs(tmp, exist_ok=True)
+    k = 0
+    while todo or run:
+        while todo and len(run) < a.jobs:
+            p = todo.pop(0)
+            k += 1
+            rp = os.path.join(tmp, "r{}.json".format(k))
+            cmd = [sys.executable, "-m", "tests.replay.play", p, "--report", rp, "--show", "0", "--game-root", GAME_ROOT[0]]
+            if a.frames:
+                cmd += ["--frames", str(a.frames)]
+            if a.coverage:
+                cmd += ["--coverage", rp + ".cov.json"]
+            run.append((p, rp, subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=child_flags())))
+        time.sleep(1)
+        for r in list(run):
+            if r[2].poll() is not None:
+                run.remove(r)
+                err = r[2].stderr.read().decode(errors="replace")
+                if os.path.exists(r[1]):
+                    reps.extend(json.load(open(r[1])))
+                else:
+                    reps.append(dict(recording=os.path.basename(r[0]), map="?", frames=0, seats=0, seat_frames=0, identical=False,
+                                     first=dict(frame=-1, what="the replay failed", detail=err[-1500:]), diffs=[], largest=dict(inputs=0, pay=0, legs=0),
+                                     seconds=0, step_seconds=0, missing_attrs=[], new_attrs=[]))
+    if a.coverage:
+        merged = {}
+        for f in os.listdir(tmp):
+            if f.endswith(".cov.json"):
+                for k_, v_ in json.load(open(os.path.join(tmp, f))).items():
+                    merged.setdefault(k_, set()).update(v_)
+        json.dump({k_: sorted(v_) for k_, v_ in merged.items()}, open(a.coverage, "w"))
+    reps.sort(key=lambda r: r["recording"])
+    return reps
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("recordings", nargs="+")
+    ap.add_argument("--frames", type=int, default=None)
+    ap.add_argument("--report", default=None, help="write the reports here (json)")
+    ap.add_argument("--show", type=int, default=12, help="print this many of the first differences")
+    ap.add_argument("--jobs", type=int, default=4, help="recordings replayed at once, each in its own process (on cores 14 to 17)")
+    ap.add_argument("--coverage", default=None, help="write the game's executed lines here (json; one recording a process)")
+    ap.add_argument("--work", default=None, help="a folder for the child processes' reports (default: a new temporary folder)")
+    ap.add_argument("--game-root", default=ROOT, help="the repository whose game/ and settings/ are replayed (default: this one)")
+    a = ap.parse_args()
+    GAME_ROOT[0] = os.path.abspath(a.game_root)
+    pin()
+    reps = []
+    if len(a.recordings) > 1:                                # (each recording in a process of its own, as each reference was recorded)
+        reps = run_each(a)
+    else:
+        cov = None
+        if a.coverage:
+            import glob
+            from tests.replay.common import Coverage
+            cov = Coverage(glob.glob(os.path.join(GAME_ROOT[0], "game", "*.py")))
+            cov.start()
+        reps = [replay(a.recordings[0], a.frames)]
+        if cov:
+            cov.stop()
+            json.dump({os.path.relpath(f, ROOT).replace("\\", "/"): v for f, v in cov.result().items()}, open(a.coverage, "w"))
+    for r in reps:
+        print("{} ({}): {} frames x {} seats = {} seat-frames; {}; largest difference inputs {} pay {} legs inputs {}; {:.0f} s ({:.0f} s stepping)".format(
+            r["recording"], r["map"], r["frames"], r["seats"], r["seat_frames"],
+            "IDENTICAL" if r["identical"] else "DIFFERENT from frame {} ({}: {})".format(r["first"]["frame"], r["first"]["what"], r["first"]["detail"]),
+            r["largest"]["inputs"], r["largest"]["pay"], r["largest"]["legs"], r["seconds"], r["step_seconds"]), flush=True)
+        for d_ in r["diffs"][:a.show]:
+            print("    frame {frame}: {what}: {detail}".format(**d_))
+        if r["missing_attrs"]:
+            print("  attributes the game no longer has: {}".format(len(r["missing_attrs"])))
+        if r["new_attrs"]:
+            print("  attributes the reference does not have: {}".format(", ".join(r["new_attrs"][:30])))
+    if a.report:
+        json.dump(reps, open(a.report, "w"), indent=1)
+    ok = all(r["identical"] for r in reps)
+    print("REPLAY: " + ("IDENTICAL on every recording" if ok else "NOT IDENTICAL"))
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
