@@ -307,7 +307,8 @@ def main():
     names = sorted(set().union(*[set(s) for s in R["state"]], R["state0"]))
     st = np.array([[s.get(k, "<absent>") for k in names] for s in R["state"]], dtype="S24")
     mod_glob = {k: digest(v) for k, v in sorted(vars(B).items()) if isinstance(v, (np.ndarray, list, dict, set))}
-    meta = dict(ref_root=ref, policy=a.policy, net=a.net, map=a.map, seed=a.seed, frames=a.frames, matches=a.matches, n=int(env.n), rollout=a.rollout, every=a.every,
+    import scipy
+    meta = dict(versions={"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__}, ref_root=ref, policy=a.policy, net=a.net, map=a.map, seed=a.seed, frames=a.frames, matches=a.matches, n=int(env.n), rollout=a.rollout, every=a.every,
                 brain_g=a.brain_g, env_module=g("--env"), obs_dim=int(R["obs"][0].shape[1]), seconds=secs,
                 step_seconds=drive.step_time, digest_seconds=drive.digest_time, env=env_vars_sorted(env_snapshot(env_keys=None)),
                 sim_live=sim_live, trainer_live=tr_live, worker_args={k: (v if isinstance(v, (int, float, str, bool, tuple, type(None))) else repr(v))

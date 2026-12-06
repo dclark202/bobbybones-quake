@@ -6,7 +6,12 @@ The game's data folder is `data/game/` at the repository's root or QLBOT2_DATA; 
 QLBOT2_QSIM. Compared on every frame: the 907 inputs of every seat, the movement network's inputs, the pay, the done flags, and the
 hash of every attribute of the game object (a static attribute, such as the route fields, on the frames the reference hashed it: every
 100th and the last). An attribute the reference has and the game no longer has is listed, not failed (a cut removes state); one whose
-value differs is a difference. Exit 0 when every recording replays identical, 1 otherwise."""
+value differs is a difference. Exit 0 when every recording replays identical, 1 otherwise.
+
+The interpreter matters: the game's numbers depend on numpy's and scipy's versions (scipy's nearest-point tree answers the nav
+field's distances differently from one version to another). The reference was recorded with the interpreter 3.0c trains with
+(Anaconda: Python 3.12.7, numpy 2.0.2, scipy 1.13.1); a replay under other versions is refused (exit 2) unless --any-env is given,
+and then a difference says the versions differ, not the game."""
 import argparse
 import json
 import os
@@ -23,6 +28,27 @@ GAME = os.path.join(ROOT, "game")
 
 
 ENTRY = "duel_env_ffa30c"           # the game's module that builds a game (new_game), as 3.0c loads it
+# the versions the reference recordings of 2026-12-06 were made with (a recording made since says its own: meta["versions"])
+REFERENCE_VERSIONS = {"python": "3.12.7", "numpy": "2.0.2", "scipy": "1.13.1"}
+
+
+def versions():
+    import numpy
+    import scipy
+    return {"python": sys.version.split()[0], "numpy": numpy.__version__, "scipy": scipy.__version__}
+
+
+def env_check(paths):
+    """the interpreter's versions against each recording's (or the reference's): a list of the differences"""
+    import numpy as np
+    have, out = versions(), []
+    for p in paths:
+        meta = json.loads(str(np.load(p)["meta"]))
+        want = meta.get("versions") or REFERENCE_VERSIONS
+        bad = {k: (have.get(k), v) for k, v in want.items() if have.get(k) != v}
+        if bad:
+            out.append("{}: {}".format(os.path.basename(p), ", ".join("{} {} here, {} in the reference".format(k, a, b) for k, (a, b) in bad.items())))
+    return out
 
 
 def build(meta):
@@ -263,7 +289,8 @@ def run_each(a):
             p = todo.pop(0)
             k += 1
             rp = os.path.join(tmp, "r{}.json".format(k))
-            cmd = [sys.executable, "-m", "tests.replay.play", p, "--report", rp, "--show", "0", "--game-root", GAME_ROOT[0]]
+            cmd = [sys.executable, "-m", "tests.replay.play", p, "--report", rp, "--show", "0", "--game-root", GAME_ROOT[0]] + \
+                (["--any-env"] if a.any_env else [])
             if a.frames:
                 cmd += ["--frames", str(a.frames)]
             if a.coverage:
@@ -301,9 +328,17 @@ def main():
     ap.add_argument("--coverage", default=None, help="write the game's executed lines here (json; one recording a process)")
     ap.add_argument("--work", default=None, help="a folder for the child processes' reports (default: a new temporary folder)")
     ap.add_argument("--game-root", default=ROOT, help="the repository whose game/ and settings/ are replayed (default: this one)")
+    ap.add_argument("--any-env", action="store_true", help="replay under other numpy / scipy / Python versions than the reference's")
     a = ap.parse_args()
     GAME_ROOT[0] = os.path.abspath(a.game_root)
     pin()
+    bad = env_check(a.recordings)
+    if bad and not a.any_env:
+        print("REFUSED: this interpreter is not the reference's (the game's numbers depend on numpy's and scipy's versions; run it "
+              "with the interpreter 3.0c trains with, or give --any-env):\n  " + "\n  ".join(bad))
+        sys.exit(2)
+    if bad:
+        print("NOTE (--any-env): " + "; ".join(bad))
     reps = []
     if len(a.recordings) > 1:                                # (each recording in a process of its own, as each reference was recorded)
         reps = run_each(a)

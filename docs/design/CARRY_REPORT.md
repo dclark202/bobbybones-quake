@@ -14,6 +14,18 @@ The reference recordings and the game's data files are not in git (`data/carry/r
     set QLBOT2_QSIM=<a qsim.dll>                (the default: data\game\qsim.dll)
     python -m tests.replay <recording.npz> [...] [--jobs 4] [--coverage <out.json>]
 
+**`python` must be the interpreter 3.0c trains with** (the first repository's `train.cmd` runs `%USERPROFILE%\anaconda3\python.exe`:
+Python 3.12.7, numpy 2.0.2, scipy 1.13.1). Every proof here ran with it, from the worktree's root, with `QLBOT2_DATA`, `QLBOT2_QSIM`
+and `PYTHONDONTWRITEBYTECODE=1` set; each child process runs the same interpreter (`sys.executable`). The game's numbers depend on
+numpy's and scipy's versions: under the machine's other Python (3.13.7, numpy 2.2.6, scipy 1.16.1) the same command, commit and data
+replay NOT identical. Measured (Blood Run, network recording): the nav fields' nearest-point tree (`scipy.spatial.cKDTree`, used by
+`NavField.locate`) answers every one of 201,185 test points with another distance (largest 0.19 units: the old one gives distances at
+float32 precision, the new one at float64) and 3 of them with another nearest node; the fields' hashes differ from the build, the
+game's `_pm` from frame 245, and at frame 341 two of the movement network's inputs differ (seat 14, column 5, by 0.536). The 907
+inputs and the pay stay equal on those 3,000 frames. So the replay refuses (exit 2) when the interpreter's versions are not the
+reference's (`--any-env` overrides); a recording made from now on stores its own versions. numpy's and scipy's parts were not
+separated (no interpreter here has one without the other).
+
 Each recording is replayed in a process of its own and compared on every frame: the 907 inputs of every seat (3.0c's list 30c),
 the movement network's 66 inputs (`legs_prep()`), the pay, the done flags, the head's events where the network asked for them, and a
 hash of every attribute of the game object (its arrays, numbers, random generators' states, nested objects; a static attribute such
@@ -130,6 +142,10 @@ own `qsim.dll`, copied to `data/carry/`.
   one network recording with the rebuilt engine); group B on 14; the final game on all 20.
 
 ## 7. Old code that does not do what its name says
+
+- The game is not the same game under another numpy / scipy (section "How to run"): the nav fields' nearest-point answers change, and
+  with them the movement network's inputs. Training, the checks and the server must run the same versions, or the server's inputs
+  differ from training's (for stage 9).
 
 - `duel_env_ffa.py` (the "group" module) keeps state between two games built in one process: a second map built in the same process
   replays differently from the first (found in stage 1: Cure, built after four other maps in one process, differed from its first
