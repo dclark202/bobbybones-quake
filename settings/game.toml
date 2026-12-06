@@ -50,7 +50,6 @@ SPAWN_QL = true                          # (code's note) (16, 352, 24: 7.2% of t
 [senses]
 # What a player is told of the world: hearing, the enemy's events and their delays, his beliefs
 BRAIN_KNOWN = 20.0                       # (code's note) (no note in the code) [number]
-DENSE_VIEW = false                       # (code's note) (no note in the code) [on or off]
 EN_KNOWN = 20.0                          # (code's note) (no note in the code) [number]
 EN_STACK = true                          # (code's note) note_take(), note_death(), _v02_round() and the pain sound (pain_t, pain_b, in a group pain_src) as the plugins keep them for v0.2's inputs; note_deal ... [on or off]
 ES_MU_A = 88.0                           # (code's note) (no note in the code) [number]
@@ -582,13 +581,11 @@ WAY_UNTESTED = false                     # (code's note) (no note in the code) [
 [files]
 # Data files, as paths under the game's data folder (data/game/repo/)
 FAST_LEGS_OBS = false                    # (code's note) (no note in the code) [on or off]
-FAST_OBS = false                         # (code's note) (no note in the code) [on or off]
 GEN_BIAS = "sim/gen_bias.json"           # (code's note) (no note in the code) [text]
 OPEN_DIR = "sim/pro_spawn_openings"      # (code's note) (the pros' openings by spawn point, a folder of one file a map) [text]
 # (code's note) (no note in the code) [text]
 PEOPLE_MOMENTS_DIR = "data/people_moments"
 RDRILL_SPOTS = "sim/rdrill_spots.json"   # (code's note) (no note in the code) [text]
 RJ_FILE = "docs/pro_rocket_jumps.json"   # (code's note) (no note in the code) [text]
-ROUTE_CACHE = ""                         # (code's note) (no note in the code) [text]
 RUN_TARGETS = "sim/run_targets.json"     # (code's note) (no note in the code) [text]
 WIN_CHANCE = "sim/win_chance.json"       # (code's note) (no note in the code) [text]
