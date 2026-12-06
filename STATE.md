@@ -1,7 +1,7 @@
 # State
 
 **The one current place.** Updated in the same commit as anything that changes it. Other documents point here and never restate
-it. Last updated: 2026-12-06, 14:20.
+it. Last updated: 2026-12-06, evening.
 
 ## Now
 
@@ -9,7 +9,7 @@ it. Last updated: 2026-12-06, 14:20.
 |---|---|
 | **Running** | 3.0c, in the first repository (`duel_gru_3_0c`, its commit `47f2017`): started 2026-12-06 14:17:52, stops after the first save at or past 06:00 on 12-07. From 2.2e's end; card `docs/runs/3.0c/CARD.md`; `WORKLOG.csv` W-029. Before it: 3.0b ended 12-06 07:59 after 120 updates, kept `keep/policy_end_30b.pt` |
 | **Next** | 3.1, the meld, which changes the network. Before it: the meld's page rewritten for the head that weighs the rows; the server side of 3.0c for the play test (on the owner's word) |
-| **Being built** | The carry: the game brought here from the first repository at 3.0c, on branch `carry` (plan `docs/design/CARRY_PLAN.md`; `WORKLOG.csv` W-032). `main` holds rules, notes and 3.0c's run folder; no game code yet |
+| **Being built** | The carry: the game brought here from the first repository at 3.0c, on branch `carry` (plan `docs/design/CARRY_PLAN.md`). Stages 0 to 4 are built and replay identical on 20 recordings (`WORKLOG.csv` W-032; the branch's `docs/design/CARRY_REPORT.md`); not merged. Not as asked: `step` and the set-up are not split into phases, unused input groups are still computed, 104 switches keep both branches. The proof needs 3.0c's interpreter (Python 3.12.7, numpy 2.0.2, scipy 1.13.1): the game's numbers change under newer ones. Stages 5 to 7 next. `main` holds rules, notes and 3.0c's run folder; no game code yet |
 | **Waiting on the owner** | The meld's page and the game's page (`docs/design/MELD.md`, `GAME.md`), each proposed with its forks. Then the brain, head, hands and critic pages. No code for a part before its page is approved |
 | **Limits while 3.0c runs** | CPU work only, at most 4 cores outside the trainer's (the trainer holds mask `0xC03C3`, the run's helpers `0x3C3C`), below-normal priority. No graphics-card work until 3.0c has ended |
 
