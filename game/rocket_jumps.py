@@ -14,13 +14,15 @@ import json
 import math
 import os
 import paths as _paths  # (carry, stage 1) where the data files are
+import settings as _settings  # (carry, stage 2) the settings file
+S = _settings.game()
 
 import numpy as np
 
 import jump_links as JL
 
 HERE = _paths.SIM
-PATH = os.environ.get("RJ_FILE") or os.path.join(HERE, "..", "docs", "pro_rocket_jumps.json")
+PATH = _paths.repo(S.RJ_FILE)
 GRAV = 800.0
 
 

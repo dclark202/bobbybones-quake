@@ -17,6 +17,8 @@ import json
 import math
 import os
 import paths as _paths  # (carry, stage 1) where the data files are
+import settings as _settings  # (carry, stage 2) the settings file
+S = _settings.game()
 import sys
 import zlib
 
@@ -47,7 +49,7 @@ ACTION_DIMS = (3, 3, 2, len(TURN_BINS))
 GOAL_CLASSES = ("weapon_", "item_armor_body", "item_armor_combat", "item_armor_jacket", "item_health_mega",
                 "item_health_large", "item_quad")
 FALL_COST = 0.05                                            # v14: seconds a point of fall damage costs (a far fall, 10 points: half a second)
-LAVA_COST = float(os.environ.get("MOVE_LAVA_COST") or 1.0)  # v15: what a try that ends in lava or slime costs (an arrival pays 1)
+LAVA_COST = S.MOVE_LAVA_COST  # v15: what a try that ends in lava or slime costs (an arrival pays 1)
 HAZARD = 8 | 16                                             # lava, slime (the map's contents flags)
 TELE_FAR = 160.0                                            # v14: a teleporter link starts within this of its entrance
 N_WALL, N_FLOOR = 16, 8
@@ -56,7 +58,7 @@ N_WALL, N_FLOOR = 16, 8
 RING, MIDDLE, INDEX, THUMB = range(4)
 FINGER_HOLD = np.array([6, 6, 6, 4], np.int64)              # frames a finger waits after it has acted
 KEY_EVERY, KEY_BURST = 4, 10.0                              # the keys are read every 4 frames; a burst of ten key actions
-KEY_RATE = float(os.environ.get("KEY_RATE") or 8.0)         # ... refilled at this many a second (v14: 8)
+KEY_RATE = S.KEY_RATE         # ... refilled at this many a second (v14: 8)
 N_HAND = 5                                                  # inputs: the keys held (forward, strafe, jump), the hand's budget, frames to the next reading
 N_MOUSE = 3                                                 # inputs: the view's turning speed, the direction the hand turns, frames until it may change
 MOUSE_SMOOTH, MOUSE_SMOOTH_FINE, TURN_CAP = 0.75, 0.2, 30.0   # his mouse (duel_env): inertia a frame, for commands up to a degree, the fastest flick
@@ -84,7 +86,7 @@ MOUSE_REV = 8                                               # frames after a cha
 # running best, 0.5 s a frame at most) and what was charged is returned as he comes back, never more: leaving and
 # coming back cannot earn. It ends STAND_T seconds after he was first within the distance.
 N_C2 = 3
-LOOK_IN, LOOK_OUT, LOOK_OFF = 30.0, max(31.0, float(os.environ.get("MOVE_LOOK_OUT") or 45.0)), 120.0
+LOOK_IN, LOOK_OUT, LOOK_OFF = 30.0, max(31.0, S.MOVE_LOOK_OUT), 120.0
 LOOK_NEAR, LOOK_FAR, LOOK_T, LOOK_NONE = 200.0, 1500.0, (2.0, 5.0), 0.2
 STAND_R, STAND_Z, STAND_SPEED = 96.0, 64.0, 100.0           # (duel_env's HOLD_R and HOLD_Z of stage B part 2)
 STAND_PAY, STAND_T, ARRIVE_MORE = 0.0125, (3.0, 6.0), 12
@@ -273,12 +275,12 @@ class MoveEnv:
             self.w.set_params2(QL_WADE, QL_STEP)
             self.w.add_solids()
         # Quake Live's physics of B-252 / B-258, from the environment as in duel_env.py (all off: Quake 3's, as before)
-        ql_float, ql_fwd, ql_land = (float(os.environ.get(k_) or 0.0) > 0 for k_ in ("QL_FLOAT", "QL_FWD", "QL_LAND"))
+        ql_float, ql_fwd, ql_land = S.QL_FLOAT, S.QL_FWD, S.QL_LAND
         if ql_float or hasattr(self.w.lib, "qsim_snap"):
             self.w.set_snap(not ql_float)
         if ql_fwd or ql_land or hasattr(self.w.lib, "qsim_params3"):
             self.w.set_params3(ql_fwd, ql_land)
-        ql_jump = float(os.environ.get("QL_JUMP") or 0.0) > 0
+        ql_jump = S.QL_JUMP
         if ql_jump or hasattr(self.w.lib, "qsim_params4"):
             self.w.set_params4(ql_jump)
         self.substeps = tuple(substeps)
@@ -493,7 +495,7 @@ class MoveEnv:
             if st_ is not None and len(st_) == len(pos):
                 co[:, 2] = st_
             parts.append(co)
-        if os.environ.get("FAST_LEGS_OBS") == "1":
+        if S.FAST_LEGS_OBS:
             tot = sum(p.shape[1] for p in parts)
             buf = getattr(self, "_obs_buf", None)
             if buf is None or buf.shape != (len(pos), tot):
