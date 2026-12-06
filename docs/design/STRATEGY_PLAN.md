@@ -6,6 +6,29 @@ Sources, all in the first repository (`C:\Users\dacla\Documents\gh\BobbyBones`):
 its status block; `docs/PLAN.md`, "Generation 3: the order, and what 3.2a has to carry"; the other agent's plan it summarises
 (`docs/runs/2.6/BRIEF.md`, `docs/design/NO_SPAGHETTI_ROADMAP.md`); `docs/HISTORY.md`, entries of 2026-12-05; `docs/research/`.
 
+## Decided 2026-12-06: the head weighs the rows; no target is drawn (`WORKLOG.csv` W-022). Where the text below differs, this wins.
+
+The owner: "Let's try it. This decides the strategy plan, and if it backfires we'll go back to what we had before."
+
+- **No target is drawn.** The head (the slow memory, 5 times a second) reads the rows (each item, the enemy) and gives each a
+  share of its attention, by weight, with no dice. The hands receive the rows' facts mixed by those shares, beside the head's
+  learnt signal.
+- **Each row carries its own route:** the seconds to it and the next step toward it. The hands no longer get one route to one
+  drawn target.
+- **The only dice are in the hands**, on what the game itself takes as input (the keys, the aim), at the rate each is really
+  decided.
+- **Why:** every earlier way of holding a drawn target failed or flickered (the 8-second lock; 1.7a's keep choice, trips 25 to
+  81 a player-minute; 1.9a's fresh draw, 4.8 changes a second; 2.1b's stay value, never above chance; the kept random numbers,
+  3.0b's 90 trips a player-minute with 91% abandoned). The assumption they shared is removed: that strategy is a label drawn by
+  dice which then has to be held. AlphaStar, OpenAI Five and DeepMind's Quake III agent draw no such label; their dice are on
+  game commands only.
+- **He is read by** the attention shares (the network's own numbers).
+- **In the meld** the teacher's target odds pull the head's attention shares, fading to zero (proposed; for the meld's page).
+- **What would show it wrong:** the shares stay flat (no row clearly ahead), or he picks up fewer big items a minute than 3.0b.
+  Then back to a drawn target, on his word.
+- **Below, "a pick from a list" and "two picks (a what and a where)" now read as weights over the rows.** How the what and the
+  where are weighed after the meld is proposed, not decided.
+
 ## What strategy has to become (the owner's words)
 
 - The teacher's strategy is not the aim: "the existing strategy network sucks"; "you keep reverting to just preserving the
@@ -38,14 +61,15 @@ meld. What it has for that from its first update:
 | For | What the student has | Status |
 |---|---|---|
 | One decider | One head (1024, 5 times a second) in place of the summed parts; head and hands trained together by pay | Decided |
-| Goals he could not choose before | The goal is a pick from a **list of candidates held as data**: every item place the map has, the map's zones (16 to 24), and **the enemy's believed position with a real route to it**. A new kind of goal is a new row, not a new output | Decided |
-| Chasing, holding, delaying | They are goals in that list, and the head reads every item timer, the clock and score, and its own last goal and how old it is | Decided |
+| The hands keep a win-chance pay | Shots that land no damage but change the fight (zoning, denial) still need aim and pay off only through the win; the hands are never cut off from the win pay (the owner, 11-12: "I do not think that the hands need to have win chance pay entirely removed from them") | Decided; may be revisited by him |
+| Goals he could not choose before | The goal is a pick from a **list of candidates held as data**. In 3.1 the rows are every item the map has and **the enemy's believed position with a real route to it**. A new kind of goal is a new row, not a new output | Decided; the rows of 3.1 on 12-05 evening (`WORKLOG.csv` W-015) |
+| Chasing, holding, delaying | Chasing is in 3.1 (the enemy row). Holding, cutting off and denying come after the meld as **two picks: a what (an item, or the enemy) and a where (a zone, or straight to it)**; a place is never chosen alone (the owner: "'go to this place' is not a good option for the strategy network to output"). The zones then become rows the head reads, with facts measured from the map and the moment and no worth written by hand. 3.1's hands already take the goal as a what plus a route to a destination, and a test in 3.1's build shows a new row kind, a new input and a second pick can be added with his play unchanged. The head reads every item timer, the clock and score, and its own last goal and its age from 3.1 on | Decided 12-05 evening |
 | No pros' choices in his goals | The eight holding places and every input made from the pros' choices are dropped | Decided |
 | How to play the goal | A learnt signal from the head to the hands beside the goal | Decided in outline; its form is a fork for the head's design page |
 | Judging his choices fairly | A critic that sees the whole truth, in training only. The research's largest single effect (AlphaStar: 82% of games won with it, 22% without) | Decided |
 | Knowing what is hidden | The brain (512), trained only on truth: where the enemy is and is going, his stack and weapons, the item timers | Decided |
 | Looking back over the game | Brain and head read rows; the game keeps a list of the events he perceived this game (pickups heard or seen, sightings, frags, with their times) | Decided |
-| Opponents with styles, later | A style input on the head and the critic, zero for now | Decided |
+| Opponents with styles, later | No style input is built (the owner, 12-05: "this can go"): an input fixed at zero is a part switched off, and one can be added later at zero weight without a meld | Decided |
 | New knowledge, later | New inputs enter at zero weight; new predictions are new brain outputs | Decided |
 
 The teacher teaches only the part it knows: the student is matched to it only among the goals the teacher could choose. Every
@@ -58,11 +82,11 @@ that punish their absence. These are the first work after the meld.
 
 | # | What | Why | Status |
 |---|---|---|---|
-| 1 | **Pay for holding a place and for denying an item** | Nothing pays for either today, so the goals the meld opens have no reason to be chosen. Every pay change states the equilibrium it leads to in self-play | Open: the form is the owner's |
+| 1 | **Pay for holding a place and for denying an item** | Nothing pays for either today, so the goals the meld opens have no reason to be chosen. Every pay change states the equilibrium it leads to in self-play | Decided 12-05: the item pay is the change in the stack difference (the enemy's pickups are charged to him at the rate his own pay); nothing pays for standing at a place. It lands in the run after 3.1, in the same change as the judge's exit (the judge already charges him for the enemy's stack, so 3.1 keeps 3.0b's pay) |
 | 2 | **Opponents that differ**: a wider league of each generation's best, and opponents trained to beat him | The research ranks this first for strategy (AlphaStar's league took its robustness measure from 6% to 62%); a small league of past selves is the setup that collapsed to one strategy elsewhere | Open |
 | 3 | **League opponents play with their own settings** | "They suck" on the learner's settings; each saved network carries its own | Decided (in this repository's rules) |
 | 4 | **The brain models this opponent** within a game and remembers past ones | The owner: "something the brain should be doing", after the meld. The event list and the rows are there for it | Decided as later work (`BACKLOG.md` B-1) |
-| 5 | **The win-chance judge**: kept, refitted, or retired for win and loss alone with the critic's win part | The other agent's plan retires it; the first repository's rule required it | Open |
+| 5 | **The win-chance judge**: kept, refitted, or retired for win and loss alone with the critic's win part | The other agent's plan retires it; the first repository's rule required it | Decided 12-05: retired (the owner: "let's do what we can to not ever see him again"). In 3.1 it stays as a temporary crutch and pays as in 3.0b ("he needs to go away after 3.1"); the critic's win part trains beside it on real results and pays nothing. In the run after, the judge is deleted and the win pay is the game's result, carried back by the critic's win part |
 
 ## The other agent's template, item by item
 

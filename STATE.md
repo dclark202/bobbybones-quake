@@ -1,17 +1,17 @@
 # State
 
 **The one current place.** Updated in the same commit as anything that changes it. Other documents point here and never restate
-it. Last updated: 2026-12-05, 19:20.
+it. Last updated: 2026-12-06, 14:20.
 
 ## Now
 
 | | |
 |---|---|
-| **Running** | Nothing. 3.0b ended in the first repository (`duel_gru_3_0b`): 120 updates, 2026-12-05 18:48 to 12-06 07:59 (the trainer's own stop); kept `keep/policy_end_30b.pt`. Last full check update 100: 192-8 against 2.2e's end; the end check was stopped on the owner's word at 08:24 after 4 of 10 maps (78-2, not a check result). First repository: `docs/RUNS.md` #77, `docs/runs/3.0/3.0b/REPORT.md` |
-| **Next** | 3.0c: the old stack from 2.2e's end again with an aim that feels human (aim_a, 2.4i's, unless the learning test reverses it; `docs/BRIEF_3.0c.md`, `docs/research/AIM.md`). Then 3.1, the full-model meld, taught by the teacher the owner accepts |
-| **Being built** | This repository. It holds its rules and notes only; no code yet. The order of work is in `docs/BRIEF_3.1.md` |
-| **Waiting on the owner** | The design pages (one per part), each before its code is written |
-| **Limits while 3.0b runs** | CPU work only, at most 4 cores outside the trainer's (the trainer holds mask `0xC03C3`, the run's helpers `0x3C3C`), below-normal priority. No graphics-card work until 3.0b has ended |
+| **Running** | 3.0c, in the first repository (`duel_gru_3_0c`, its commit `47f2017`): started 2026-12-06 14:17:52, stops after the first save at or past 06:00 on 12-07. From 2.2e's end; card `docs/runs/3.0c/CARD.md`; `WORKLOG.csv` W-029. Before it: 3.0b ended 12-06 07:59 after 120 updates, kept `keep/policy_end_30b.pt` |
+| **Next** | 3.1, the meld, which changes the network. Before it: the meld's page rewritten for the head that weighs the rows; the server side of 3.0c for the play test (on the owner's word) |
+| **Being built** | This repository. It holds its rules and notes only; no code yet. The order of work is in `docs/BRIEF_3.1.md`. The teacher as it plays has been read (`WORKLOG.csv` W-016) |
+| **Waiting on the owner** | The meld's page and the game's page (`docs/design/MELD.md`, `GAME.md`), each proposed with its forks. Then the brain, head, hands and critic pages. No code for a part before its page is approved |
+| **Limits while 3.0c runs** | CPU work only, at most 4 cores outside the trainer's (the trainer holds mask `0xC03C3`, the run's helpers `0x3C3C`), below-normal priority. No graphics-card work until 3.0c has ended |
 
 ## The best network
 
@@ -37,7 +37,7 @@ it. Last updated: 2026-12-05, 19:20.
 | Part | The teacher (3.0b's stack) | Decided for the meld |
 |---|---|---|
 | Brain | 256, trained on truth | 512, trained on truth, reads rows |
-| Head | Item picker 256 + fight lever + plan pull, summed | One network, 1024, 5 times a second: picks a goal from a list, sends a learnt signal |
+| Head | Item picker 256 + fight lever + plan pull, summed | One network, 1024, 5 times a second: picks a goal from a list (in 3.1: the map's items and the enemy), sends a learnt signal |
 | Hands | 512 + a bolted movement network | 512, 40 times a second, no movement network |
 | Critic | Value outputs on the hands and the item picker, reading only what he senses | Its own network, sees the truth, training only |
 
@@ -46,7 +46,10 @@ it. Last updated: 2026-12-05, 19:20.
 | | |
 |---|---|
 | **Deviations open** | 0 (see `DEVIATIONS.md`). The first repository's twenty are listed in its `docs/design/PROPOSAL_2026-12-05.md`, Part 4 |
-| **Decisions open** | The pay for holding a place and denying an item; who he trains against; what becomes of the win-chance judge; raising the turn cap to 1,800 (after 3.0b's jitter and aim error are seen) |
+| **Decided 12-06** | The head weighs the rows and no target is drawn (`docs/design/STRATEGY_PLAN.md`, top; `WORKLOG.csv` W-022); "if it backfires we'll go back to what we had before" |
+| **Decided 12-06** | `aim_1.0`: 2.4i's hand as it ended with 100 / 175 ms eyes (`WORKLOG.csv` W-027; `docs/runs/3.0c/CARD.md`). No network has trained under it in this line yet: 3.0c is its first run. 3.0c changes the game in the old network; 3.1 changes the network |
+| **Built 12-06** | 3.0c, in the first repository's code (`WORKLOG.csv` W-028; first repository `docs/runs/3.0/3.0c/BUILD.md`). The server side for the play test is not built |
+| **Decisions open** | Whether 3.0b's end is the teacher (the owner plays it and decides); the length of 3.1 and of its fade (discussed when the code is built); who he trains against after the meld; raising the turn cap to 1,800 (after 3.0b's jitter and aim error are seen). Decided on 12-05 evening (`docs/BRIEF_3.1.md`, "Decided in the review"): 3.1 keeps 3.0b's pay, judge included; the judge is deleted in the run after |
 | **Known faults left in the teacher's stack** | "The enemy" goal leads to the nearest item or holding place; 54 inputs with unmeasured averages; league opponents on the learner's settings; the pros' holding places |
 
 ## Where things are

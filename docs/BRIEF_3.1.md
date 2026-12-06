@@ -57,12 +57,41 @@ pay alone. The student is matched to the teacher only among the choices the teac
 | Part | Size, rate | Job |
 |---|---|---|
 | Brain | 512 | Knows the game state. Trained only on the simulator's truth; reads rows (the event list) |
-| Head | 1024, 5 times a second | Decides the goal and how to play it: picks from a list of candidates (item places, zones, the enemy's believed position with a real route to it) and sends the hands a learnt signal |
+| Head | 1024, 5 times a second | Decides the goal and how to play it: picks from a list of candidates held as data (in 3.1: each item the map has, and the enemy's believed position with a real route to it) and sends the hands a learnt signal |
 | Hands | 512, 40 times a second | Move, aim and shoot. No separate movement network |
 | Critic | its own network, training only | Estimates what is coming from the whole truth (the enemy's real place, stack and weapons, the item timers). It changes no pay; he plays on his own senses |
 
-Also built in from the start: the event list, the style input, and a goal list held as data, so that a new kind of goal is a new
-row and not a new output. Later, not now: the brain modelling this opponent (`BACKLOG.md` B-1).
+Also built in from the start: the event list, and a goal list held as data, so that a new kind of goal is a new row and not a new
+output. No style input (the owner, 12-05: "this can go"). Later, not now: the brain modelling this opponent (`BACKLOG.md` B-1).
+
+**Decided in the review of this brief (the owner, 12-05 evening; `WORKLOG.csv` W-015). Where the text above differs, this wins.**
+
+- **What 3.1 is.** "3.1 is the meld, the rest comes later. The point of 3.1 is to do the meld AND to make sure the new network CAN
+  learn the things that we want to do." It changes the network, not the game: he plays the teacher's game for the teacher's pay.
+  It is also a simplification: the start is the 3.0 model, without the earlier months' dead ends.
+- **The pay in 3.1 is 3.0b's, unchanged, the win-chance judge included.** The critic's win part trains on real results from the
+  first update and pays nothing. In the run after 3.1, in one change: the judge is deleted ("he dies after this"), the win pay
+  becomes the game's result carried by the critic's win part, and the item pay becomes the change in the stack difference (the
+  enemy's pickups charged to him at the rate his own pay). Nothing ever pays for standing at a place.
+- **Who he plays in 3.1:** himself, his own earlier saves of this run, and the frozen teacher. No older networks.
+- **The goals in 3.1** are each item the map has and the enemy. No holding places and no bare places: "'go to this place' is not
+  a good option for the strategy network to output". After the meld a goal becomes two picks, a what (an item, or the enemy) and a
+  where (a zone, or straight to it); a place is never chosen alone. The zones then also become rows the head reads, holding facts
+  measured from the map and the moment, never a worth written by hand.
+- **What 3.1 must get right because it cannot be added later:** the memory sizes; picking by pointing at rows of data; the hands
+  taking the goal as what it is plus a route to a destination (in 3.1 the destination is the what itself); the brain and the
+  critic as their own networks; layer normalisation. A test in the build proves the rest is addable: a dummy row kind, a dummy
+  input and a second pick are added and his play is identical.
+- **The teacher is split in two.** Its head teaches the pick: its choice of "the enemy" maps to the student's enemy row, its
+  choices of a holding place are discarded and its other choices rescaled. Its hands are given the student's goal and teach how
+  to carry it out. The teacher's value is taught too, fading.
+- **Judging:** one record against the teacher, in the one game, each seat under its own settings and hand.
+- **In place of the "off = identical" test:** the carried game replays the first repository's game exactly with the teacher
+  playing, and the teacher gives the same choices here as there on the same frames.
+- **Left for later, on the owner's word:** the length of the fade is discussed when the code is built. He plays 3.0b himself and
+  decides whether its end is the teacher. The 2.5 meld "was horribly done" and is no evidence about melding.
+- **The first repository is reference only.** "Design according to what is laid out in THIS repo"; anything there from before
+  2.1d cannot be fully trusted. What does not make sense is brought to him.
 
 **The game he plays** is 3.0b's, with the old stack's known faults put right here: "the enemy" as a goal leads to the enemy's
 believed position; the pros' holding places and every input made from the pros' choices are dropped; each saved network carries
@@ -72,12 +101,9 @@ simulator and the server. The hand, the keys and the maps are in `STATE.md`.
 
 ## Open, the owner's to decide (bring him a recommendation; do not choose)
 
-- The pay for holding a place and for denying an item.
-- Who he trains against (the league's variety; exploiters).
-- What becomes of the win-chance judge.
+- Who he trains against after the meld (the league's variety; exploiters). The pay and the judge were decided on 12-05 (above).
 - Any detail of the shape that the proposal leaves unsaid and that is a real fork: for example what the head's signal to the
-  hands is, what the candidate list holds on each map, what the critic reads, how the teacher's 17 targets map onto the
-  candidate list. An unspecified detail that is not a fork is decided from the design's intent and written in `WORKLOG.csv`.
+  hands is, what a row of the candidate list holds, what the critic reads, which of the teacher's inputs the student keeps. An unspecified detail that is not a fork is decided from the design's intent and written in `WORKLOG.csv`.
 
 ## The order of work
 

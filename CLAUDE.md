@@ -21,16 +21,19 @@ The first repository is kept as context only; this one knows the current design 
 ## Quality
 
 1. **The right design, never the cheaper, shorter or already-built one.** "It is built", "it is tested" and "it takes less time"
-   are costs to state, never reasons. "Kind of works" is worth less than nothing.
+   are costs to state, never reasons. "Kind of works" is worth less than nothing. A recommendation is given in two parts, in this
+   order: first which design is right if everything had to be built from nothing; then what it costs to build here. The second
+   never changes the first. "It does not fit what exists", "it needs X built" and "the run was named Y" are costs. The plan bends
+   to the design.
 2. **Nothing is built that does less than what was asked without the owner being told at the time.** Where a build cannot do what
    a thing's name and his description say, that is a line in `DEVIATIONS.md` and a question to him, in the form "this is not what
    you asked: it does X instead, because Y". It is never a note in the code.
 3. **A part is described to him only from its code path, read for that purpose.** Not from comments, docs, memory or a worker's
-   summary. Claims come with the numbers they rest on.
+   summary. Claims come with the numbers they rest on. A claim about why he plays a certain way shows the network's own numbers that decide it (logits, gate weights, shares of frames); games won are the judge.
 4. **A student is built for what he must become, not as a copy of its teacher.** What is known to be wanted later must be addable
    without another meld.
 5. **When an approach has failed more than once, the structure changes, not the variant.** The assumption every failed attempt
-   shared is named and removed. A design question is answered with an idea, not with "run a test first".
+   shared is named and removed. A design question is answered with an idea, not with "run a test first". Changes he proposes as a unit open together, big enough to change behaviour; they are never staggered one at a time.
 
 ## One truth
 
@@ -49,9 +52,9 @@ The first repository is kept as context only; this one knows the current design 
     exists only in training.
 12. **Fair.** Human physics, human senses, a hand with human limits measured from people. He never misses on purpose.
 13. **People's recordings are for measuring human limits only.** Never a target, pay, lesson or pass mark, and never where he
-    stands or what he chooses.
+    stands or what he chooses. A round may start from a recorded moment of a game.
 14. **Nothing is dealt to him and nothing holds him to an action.** A behaviour is brought out only by making it pay and giving
-    him the inputs for it. His own network chooses.
+    him the inputs for it. His own network chooses. An aim drill against a scripted target trains the hand, not a choice in a game, and is allowed.
 15. **A part may be added beside the network to learn its job; when its goal is reached it is melded back** as a fresh network
     taught by the stack, playing its own games, the pull to match fading to zero on the clock. No choice is left for good as a sum
     of parts trained apart.
@@ -61,7 +64,7 @@ The first repository is kept as context only; this one knows the current design 
 
 ## Runs
 
-17. **Do only what the owner asks.** A question is not a go. He starts and stops runs. Anything that executes (a run, a side job,
+17. **Do only what the owner asks.** A question is not a go. "Build it" means everything to ready-to-start in one go; a finding along the way is one line, not a stop. He starts and stops runs. Anything that executes (a run, a side job,
     a measurement, a research read) gets a `WORKLOG.csv` row when it starts and its result when it ends.
 18. **Never stop a run** unless he says so. Stages open on the clock and never hold or step back on their own. A check under 40%
     is flagged at once.
@@ -71,18 +74,19 @@ The first repository is kept as context only; this one knows the current design 
     size. Behaviour is judged by the run, not by a trial.
 21. **Checks:** 200 games every 20 updates against the control. A run that changes the game is also compared in the start's own
     game and with each seat under its own hand.
-22. **When a run ends** its helpers are stopped and its docs written, unasked. `STATE.md` and its `WORKLOG.csv` row are updated in the same commit.
+22. **When a run ends** its helpers are stopped and its docs written, unasked. `STATE.md` and its `WORKLOG.csv` row are updated in the same commit. Asked how a run went or what next: first read its checks, every earlier attempt at the same aim in `WORKLOG.csv`, the research and the code; then give the verdict, where it stopped improving, the assumption the failures share, and concrete changes.
 23. **The running run has priority.** No side job without his word.
 
 ## Working
 
 24. **A Fable session designs, criticises and decides with the owner; Opus workers build, test and measure from a full brief.**
-    Run monitoring is a separate session. The Fable session answers for the numbers it passes on.
-25. **In a design chat: be critical, recommend, and do not edit until he says it is decided.**
-26. **Plain words.** No coined name without saying what the thing does. Numbers as records and plain quantities. No odds.
+    Run monitoring is a separate session: the design session starts a run, says the time, writes the row and stops, without waiting for the first update. The Fable session answers for the numbers it passes on.
+25. **In a design chat: be critical, recommend, and do not edit until he says it is decided.** A brief or recommendation from
+    another session is a claim to test, not a standing choice.
+26. **Plain words.** No coined name without saying what the thing does. Numbers as records and plain quantities. No odds. No guesses at build times; a problem report gives the cause, the fix and the proof, not what it does to the schedule.
 27. **He never has to say a thing twice.** A correction goes into `WORKLOG.csv` (his words) and memory in the same turn; a lasting one becomes a rule here or a principle in `docs/design/`.
 28. **Never delete anything outside git's tracked files** without his word for that exact delete and a backup first.
-29. **No personal data in the repository.**
+29. **No personal data in the repository.** The public servers' setup stays out of the repository; a deploy or a weights release happens only on his word.
 30. **Git:** explicit `git add <files>`; never rebase; commits end with the Co-Authored-By line; push at most once or twice a day.
 31. **Nothing unattended opens a window.**
 32. **Every edit to this file is approved by the owner first, in its exact wording.**
