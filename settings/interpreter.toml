@@ -1,0 +1,8 @@
+# The interpreter the game is built under (the owner, 2026-12-06: "yes", pin it). The game's numbers depend on numpy's and scipy's
+# versions (scipy's nearest-point tree answers the nav fields' distances differently from one version to another: under Python 3.13.7,
+# numpy 2.2.6, scipy 1.16.1 the movement network's inputs differ by up to 0.536 within 341 frames of Blood Run). These are the versions
+# 3.0c trains with (the first repository's train.cmd runs Anaconda's python.exe) and that the reference recordings were made with.
+# settings/__init__.py refuses to load the settings, and so to build a game, under any other.
+python = "3.12.7"
+numpy = "2.0.2"
+scipy = "1.13.1"

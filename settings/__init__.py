@@ -91,8 +91,35 @@ def _flatten(doc, path):
     return values, parts
 
 
+INTERPRETER = os.path.join(HERE, "interpreter.toml")
+
+
+def interpreter_versions():
+    """{python, numpy, scipy}: this process's versions"""
+    import sys
+    import numpy
+    import scipy
+    return {"python": sys.version.split()[0], "numpy": numpy.__version__, "scipy": scipy.__version__}
+
+
+def interpreter_differences():
+    """the pinned versions (settings/interpreter.toml) this process does not have: ["numpy 2.2.6 here, 2.0.2 pinned", ...]"""
+    with open(INTERPRETER, "rb") as fh:
+        want = tomllib.load(fh)
+    have = interpreter_versions()
+    return ["{} {} here, {} pinned".format(k, have.get(k), v) for k, v in want.items() if have.get(k) != v]
+
+
+def check_interpreter():
+    """refuse to go on under another Python, numpy or scipy than the pinned ones"""
+    bad = interpreter_differences()
+    if bad:
+        raise RuntimeError("settings: the game is pinned to the interpreter in {} and this one differs: {}".format(INTERPRETER, "; ".join(bad)))
+
+
 def read(path=DEFAULT, player=None):
-    """the file's values, checked against the names the game reads"""
+    """the file's values, checked against the names the game reads (and the interpreter against the pinned one)"""
+    check_interpreter()
     with open(path, "rb") as fh:
         doc = tomllib.load(fh)
     if player is not None:
