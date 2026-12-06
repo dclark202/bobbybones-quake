@@ -70,7 +70,7 @@ import jump_links as JL  # noqa: E402
 import rocket_jumps as RJM  # noqa: E402
 
 DT = 0.025
-MOUSE_DENSE = S.MOUSE_DENSE
+MOUSE_DENSE = True
 _T23 = [0.03, 0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30, 60]
 _T61 = [0.03, 0.1, 0.17, 0.25, 0.35, 0.5, 0.65, 0.82, 1.0, 1.2, 1.45, 1.7, 2.0, 2.35, 2.75, 3.2, 3.6, 4.0, 4.6, 5.3, 6.0, 7.0, 8.0, 9.5, 11.2, 13.0, 15.0, 21.0, 30.0, 60.0]
 _T = _T61
@@ -136,11 +136,6 @@ def fin_rate_parse(s):
     return t
 
 
-def fin_rate_str(t):
-    """a table [NW, 3] as FIN_RATE's string"""
-    t = np.asarray(t, np.float64)
-    assert t.shape == (NW, 3)
-    return ";".join(",".join("{:.2f}".format(float(x_)) for x_ in r_) for r_ in t)
 
 
 FIN_RATE = fin_rate_parse(S.FIN_RATE)
@@ -202,7 +197,7 @@ MAP_IDS = ("bloodrun", "aerowalk", "lostworld")       # third slot was campgroun
 HEAR_EVT = 1200.0                                      # item pickups, weapon fire, jumps, teleports are heard this far
                                                        # (not measured against the game)
 VIEW_H_DUCK, TOP, TOP_DUCK = 12.0, 32.0, 16.0          # eye height and box top when crouched (Quake 3 values)
-WALK_SILENT = S.WALK_SILENT
+WALK_SILENT = True
 WALK = 58                       # key strength when walking (WALK_SILENT=1: 146.1 < 150 u/s HF_STEP_SPEED)
 # Finger limits (2026-10-05): the left hand as on a keyboard. Five fingers, each with its own keys:
 #   ring = strafe left, middle = forward AND back (one finger: no direct reversal, it passes through "no key"),
@@ -211,8 +206,6 @@ WALK = 58                       # key strength when walking (WALK_SILENT=1: 146.
 # KEY_RATE key actions a second (a press and a release are one action each; a weapon switch is one action).
 # The numbers come from how fast a hand taps, not from the demos: keys inferred from demos flicker too much.
 RING, MIDDLE, INDEX, THUMB, LITTLE = range(5)
-FAST_HANDS = S.FAST_HANDS
-THUMB_50MS = S.THUMB_50MS
 KEY_EVERY = max(1, int(S.KEY_EVERY))
 FINGER_HOLD = np.array([4, 4, 4, 4, 4], np.int64)     # frames: FAST_HANDS=1 aligns all 5 fingers to 100 ms (THUMB_50MS=1: 50 ms thumb)
 KEY_RATE = S.KEY_RATE
@@ -338,28 +331,8 @@ FOCUS_SECS, FOCUS_REFILL, FOCUS_GAIN, FOCUS_LOSS = 2.0, 0.25, 2, 1
 #   AIM2_FLINCH=1   a hit grows the flinch's sustained error only (FLINCH_TAU), no instantaneous kick to the error itself.
 #   AIM2_SMOOTH_K   (live, 1 by default = as before) the view inertia MOUSE_SMOOTH / _FINE times this factor (0: none; the
 #                   hand's bandwidth HAND_BAND then is the only filter between his command and his view).
-AIM2 = S.AIM2
-AIM2_SPLIT = S.AIM2_SPLIT
-AIM2_FOCUS = S.AIM2_FOCUS
-AIM2_FLINCH = S.AIM2_FLINCH
-# ---- AIM3 (2.0c, owner 2026-11-10: "the flicking feels weak"; docs/design/AIM3.md). Off by default: the simulator before, bit
-# for bit. With AIM2. AIM2 measures the slip and the eccentricity against his CROSSHAIR: a view that follows the target sees
-# it sharp, a still crosshair with an enemy crossing it (a held angle) or a target far off it (a flick's start) sees it worst
-# (the slip's and the eccentricity's caps: about 3 degrees on a body 1 degree wide). A person's EYES follow the target while
-# the hand holds still. AIM3=1 measures both against the eye:
-#   the slip: the eye pursues the target's bearing (as the world turns it, whatever his own view does: his own turn is known
-#             to him) with a lag of AIM3_PURSUIT_TAU seconds and a gain of AIM3_PURSUIT_GAIN, from rest when he is newly
-#             acquired; slip = |the bearing's rate - gain x the eye's rate|. A steady crosser is sharp after the lag; a
-#             change of direction (a dodge) blurs him for about the lag, whether the hand tracks or holds.
-#   the eccentricity: the eye goes to the target once he is acquired: the term x exp(-seconds acquired / AIM3_FIX_TAU).
-# The coefficients, thresholds and caps stay AIM2's (AIM2_C_SLIP, ...). AIM3_W (live, 0..1, 1 by default) blends: AIM2's two
-# terms x (1 - W) + these x W. All four are live and one a seat in a check (SEAT_AIM). Nothing here looks at the weapon in hand.
-#   the base error by how big he looks: PERCEPT_SIGMA x (AIM3_SIZE_A + AIM3_SIZE_B x his half width in degrees from here, at
-#             most AIM3_SIZE_MAX degrees). A = 1, B = 0 (the defaults): the fixed angle as before. Measured on the pros
-#             (tools/run/pro_knobs.py, 2026-11-10): their aim error is about one half body width at every distance (in
-#             degrees it falls from 3.1 at 200 units to 1.0 at 1,150), his under the fixed angle stops falling at 1.4 degrees
-#             from 400 units on. A 0.39, B 0.355: PERCEPT_SIGMA is then the error at 500 units (a half width of 1.72 degrees).
-AIM3 = AIM2 and S.AIM3
+AIM2 = True
+AIM2_FLINCH = True
 
 
 def _aim2_values():
@@ -394,10 +367,6 @@ def _aim2_values():
 
 
 globals().update(_aim2_values())
-AIM2_LIVE = ("AIM2_W", "AIM2_C_SLIP", "AIM2_S0", "AIM2_CAP_SLIP", "AIM2_C_ECC", "AIM2_E0", "AIM2_CAP_ECC", "AIM2_SPLIT_W",
-             "AIM2_FOCUS_GAIN", "AIM2_FOCUS_SIG", "AIM2_SMOOTH_K", "FLINCH_PER_DMG", "FLINCH_MAX", "FLINCH_TAU",
-             "AIM3_W", "AIM3_PURSUIT_TAU", "AIM3_PURSUIT_GAIN", "AIM3_FIX_TAU", "AIM3_SIZE_A", "AIM3_SIZE_B", "AIM3_LEAD", "AIM3_RELOAD",
-             "AIM5_LEAD")
 
 
 HAND7_MAX = 16             # (HAND7_AVG) the longest average the hand can take, frames (its history is kept this long)
@@ -428,8 +397,6 @@ def _aim6_values():
     return v
 
 
-AIM6_LIVE = ("HAND6", "HAND6_FC", "VEL_WEBER", "VEL_MIN", "RANGE_WEBER", "PAD_DEG",     # (3.0a, aim6; see HAND6)
-             "HAND7_AVG", "HAND6_STAGES")                                         # (aim7, 12-05; see HAND7_AVG)
 # AIM3_RELOAD (2026-11-11, docs/design/AIM3.md section 5; with AIM3; live; 1 = as before to the bit): a factor on the slow weapons' random extra
 # wait after every shot (RELOAD_JITTER: mean about 43 ms, never none). Measured on the pros (tools/run/pro_refire.py, 400 demos): with the
 # trigger held their next rocket leaves on the reload's own frame in 48% of pairs (grenades 77%, shotgun 39%, rail 25%), the median wait 25 ms:
@@ -482,8 +449,7 @@ INTENTS = ("none", "MH", "RA", "RL", "RG", "LG", "YA", "YA2", "EN",   # (v13: th
 # (an item's place or, with TARGETS, a holding place) nearest in seconds to that believed place, not to the place
 # itself: _trip_goal.)
 EN_INTENT = 8
-FIGHT_TARGET = S.FIGHT_TARGET
-EN_KNOWN = S.EN_KNOWN
+FIGHT_TARGET = False
 N_EN = 1                                                   # one more input (the last): his intention is the enemy
 # TARGETS (stage B part 2, docs/design/V02_STAGE_B.md; owner, 2026-10-11: "Yes"): a target that is never "nothing". Measured
 # that day: with no item due his intention is "nothing", his legs have nowhere to go, and he stands on his own feet at
@@ -512,7 +478,7 @@ N_EN = 1                                                   # one more input (the
 # trainer also takes the places out of its sum, as the enemy.
 # A game server's plugin, which does not call step(): note_holds() every frame (the place reached).
 HOLD_INTENT, HOLD_SLOTS = 9, 8                             # the first place among the intentions; how many
-TARGETS = S.TARGETS
+TARGETS = True
 TARGETS_FREE = int(S.TARGETS_FREE)
 #   WEAPON_FREE=1  (v0.5.0, a PLAY_VAR; owner 2026-10-26: "Make the loophole fix") a weapon he holds is no target. Weapons come
 #                  back every 5 s and a chosen weapon, once taken, stayed his "done" target with his way and legs still pointing
@@ -523,13 +489,13 @@ TARGETS_FREE = int(S.TARGETS_FREE)
 #                  ammunition (ITEM_DEFS: rockets 10, rail 10, lightning 100) is read as "nothing" (the hands his own, no way to a
 #                  spawn), as the enemy is without HUNT. Going for a weapon he lacks, or to refill one that is low, stays.
 #                  Off: as before, bit for bit.
-WEAPON_FREE = S.WEAPON_FREE
+WEAPON_FREE = True
 #   WEAPON_OWN=1   (1.4b, a PLAY_VAR; owner 2026-11-03: "He should be able to decide 'oh I need rocket ammo the most right now' and go
 #                  get the ammo") with WEAPON_FREE: (2) is off, a weapon he holds may be chosen whatever its ammunition; (1) stays (taking
 #                  the weapon he chose ends the choice). A held weapon's pickup pays nothing (BIG_PICK_SEQ: once a life, never one he held).
 #                  env.wown_seat [players] (a check of two networks): each seat's own (1: may choose it); None: the one setting.
 #                  Counted: stats["weapon_own"] (his readings; those of a held weapon turned into "nothing").
-WEAPON_OWN = S.WEAPON_OWN
+WEAPON_OWN = True
 # v0.5.0's other loophole fixes (owner, 2026-10-26, the audit of v0.4.4's simulator; RESULTS 2026-10-26), each off by default:
 #   SPEED_LOS=1        the speed pay (SPEED_PAY) only while the enemy is out of his LINE OF SIGHT: before, out of his view cone
 #                      was enough, so facing away from the enemy kept it coming (a pay for not looking)
@@ -542,8 +508,7 @@ WEAPON_OWN = S.WEAPON_OWN
 #   SMALL_ZERO=1       the knowledge pay (KNOW_PAY) and the big weapons' pay by order (BIG_PICK_SEQ) zero-sum: what one
 #                      player gets the other loses (both paid each other's pay before: a pay for peace)
 SPEED_LOS = S.SPEED_LOS
-GONE_BELIEF = S.GONE_BELIEF
-TELEFRAG = S.TELEFRAG
+GONE_BELIEF = True
 JRUN_SPEED_BACK = S.JRUN_SPEED_BACK
 SMALL_ZERO = S.SMALL_ZERO
 HOLD_R, HOLD_Z = 96.0, 64.0
@@ -588,28 +553,13 @@ assert INTENTS[HOLD_INTENT] == "H1" and len(INTENTS) == HOLD_INTENT + HOLD_SLOTS
 # differs from the shortest from here (more than a quarter of its seconds farther than 128 units from the shortest way).
 #   A game server's plugin: intend(choice, who, way) with the network's thirteenth output; nothing else (step() is not
 # needed for the inputs: _intent() and _b3() read the sets directly).
-WAYS = S.WAYS
-WAY_UNTESTED = S.WAY_UNTESTED
-WAY_MEASURE = WAYS or S.WAY_MEASURE
+WAYS = False
 WAY_HEAD, N_WAYS = 12, 3
 N_B3, B3_LONGER = N_WAYS + 2 * (N_WAYS - 1), 5.0
 WT_EVERY, WT_MAX, WT_MIN_S, WT_MAX_S = 4, 202, 1.0, 20.0   # a trip's path: a point every WT_EVERY frames, at most WT_MAX; the trips that count
 INTENT_EVERY = 40
 INTENT_SWITCH = S.INTENT_SWITCH     # (1.4b, owner 2026-11-03: the switch cost "can just go") a change of target's cost; unset: 0.02
 BLIND_FIRE_W = S.BLIND_FIRE_W        # (1.4c, owner 2026-11-04: "make sure its out in 1.4c") a factor on BLIND_FIRE_COST; unset: 1
-# (1.4c, owner 2026-11-04; 1.7a, owner 2026-11-04 night: "it should read at the heads rate 5 times/s") the keep choice. A
-# policy seat may send one more column beside its actions (env.step): -1, the lock rule; otherwise d + 2 c + 4 r with d its
-# draw (1 re-decide, 0 keep), c the hand-over's coin (drawn with the share g of its file, sim/head2.py) and r this frame is a
-# keep reading (the frame after the head's tick: five a second). At each of a seat's lock-rule readings (once a second,
-# staggered, as before) its coin gives the next second to the keep choice (c 1) or to the lock rule (c 0, as before). In a
-# second of the keep choice the lock rule's reading is not made; at each keep reading his draw decides whether a reading not
-# forced counts: keep, the target stays whatever was drawn; re-decide, the draw counts (it may be the same). Forced, there as
-# in the lock rule's: the target ended ("nothing", taken, gone, a reading at once after a spawn or a weapon taken). An
-# arrival (the enemy hunted in view, the holding place stood at: intent_arr) is not an end for the keep choice: it is kept or
-# left by its draw (the lock rule still re-reads it at once, as before). At share 0 (c always 0) every reading is the lock
-# rule's to the bit. Without the column (every older caller, the plugins): the lock rule. env.keep_live: the readings the
-# seat's choice decided; env.keep_feat(): what the choice reads for the next frame (KEEP_FEAT columns).
-KEEP_FEAT = 7                                                      # (1.7a) age, contact, target, arrived, since arrival, since a sound, since a hit unseen
 # (1.7, owner 2026-11-04 night and 11-05: "chase an enemy, decide to cut the enemy off X seconds into the future, decide to hold
 # an angle for a rail shot, decide to spam a corridor or chokepoint ... and that decision happens every 0.2s"; "break off needs to be
 # part of it too"; "it's all 1.7"; docs/runs/1.7/README.md, BUILD.md) COMBAT=1 (a PLAY_VAR): the strategy head's combat order. At
@@ -627,7 +577,7 @@ KEEP_FEAT = 7                                                      # (1.7a) age,
 # its item; any order without its point (given up). The drawn target is not applied under an order (cmb_over: the trainer does not
 # learn it there); the order is learnt where it was asked (cmb_live). stats["cmb"]: readings asked; by kind chosen, frames, arrivals, damage dealt.
 # With no order asked nothing changes (COMBAT on or off: the simulator to the bit).
-COMBAT = S.COMBAT
+COMBAT = False
 CMB_KINDS = ("target", "cut", "spam", "out")
 CMB_SLOT = 8                                                       # candidates of spam and of break off
 CMB_SLOTS = (0, 3, CMB_SLOT, CMB_SLOT)                             # each kind's candidates (cut off: the three horizons)
@@ -664,9 +614,8 @@ OUT_LIVE = S.OUT_LIVE
 # The trainer asks in the keep column (env.step's last; with the held draw's d + 2c + 4r): + FG_ASK + FG_KIND x kind + FG_CAND x candidate.
 # fight_feat() (at a tick's frame) gives the candidates' numbers (order_feat's columns) and validity, and keeps the places for the readings.
 # Without the asked bit nothing changes; with FIGHT off nothing of it runs (the simulator to the bit, fixed-seed replays: docs/runs/2.2/2.2b).
-FIGHT = S.FIGHT
+FIGHT = True
 FG_ASK, FG_KIND, FG_CAND = 2048, 4096, 65536
-FG_KINDS = ("him", "cut", "angle", "away")
 FG_CHOKE = 8
 FG_NC = 8 + FG_CHOKE                                       # (cut off's candidates: the holding places, then the chokepoints)
 FG_ANG_LO, FG_ANG_HI = 150.0, 1500.0
@@ -760,7 +709,7 @@ assert not (CONTEST_LOG or FREE_SEE) or CONTEST, "CONTEST_LOG and FREE_SEE count
 # by their encoder): where the brain expects the enemy in 1, 2 and 4 s (its readout ahead, sim/ahead.py "fut", kept in map coordinates at
 # the brain's tick and sent with its answer: brain_in's "fut"), each from his eye now: forward, left, up (thousands of units, in his facing's
 # yaw) and its distance (thousands); and that there is such an answer. From his own networks only. Zeros with it off or without an answer.
-AHEAD_IN = S.AHEAD_IN
+AHEAD_IN = True
 # (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the
 # hands' and every learner's) is the judge WITH the items (wh_raw), not the item-blind judge (wb_raw). Off: as before, to the bit
 JUDGE_PAY = S.JUDGE_PAY
@@ -794,7 +743,6 @@ STACK_BARE_MAX = S.STACK_BARE_MAX   # (v0.3.1's pay, the owner 2026-10-15: 1 = a
 # ITEM_FLAT = "MH:0.12,RA:0.12,YA:0.06": a flat pay a pickup of these items (whatever it adds), the same taken from the
 #           enemy (zero-sum); every other item pays nothing under it (run with --item-reward 0 for the points' pay)
 BIG_PICK = S.BIG_PICK
-SELF_DEBT = S.SELF_DEBT
 BIG_ONCE = S.BIG_ONCE
 # BIG_PICK_SEQ = "0.10,0.06,0.05" (v0.3.8, the owner 2026-10-19; live): in place of BIG_PICK and BIG_ONCE, the big three paid
 #           a life by the order he gets them: the first of the rocket launcher, lightning gun and railgun the first number,
@@ -804,7 +752,6 @@ BIG_ONCE = S.BIG_ONCE
 #           (Corrected 2026-12-05: with SMALL_ZERO=1 (v0.5.0 on, 3.0a included) the enemy IS charged the same amount: the pay
 #           is zero-sum, see SMALL_ZERO and the pickup code. "Nothing taken from the enemy" holds only with SMALL_ZERO off.)
 BIG_PICK_SEQ = tuple(float(x_) for x_ in (S.BIG_PICK_SEQ).split(",") if x_.strip())
-STACK_DIFF = S.STACK_DIFF
 ITEM_FLAT = {k_: float(v_) for k_, v_ in (x_.split(":") for x_ in (S.ITEM_FLAT).split(",") if ":" in x_)}
 # The walking teacher inside normal games (the fallback of 2026-10-07, off by default): while he holds none of the big
 # weapons or is under STACK_LOW_AT, and no enemy is in view, the keys that walk to what the item rule names (intent_rule)
@@ -853,11 +800,6 @@ def style_mix(text):
 STYLE_CUM = style_mix(S.STYLE_MIX)
 
 
-def style_draw(u, cum=None):
-    """(STYLE_MIX) the style of a life from one number u in [0, 1): rockets under the first running sum, rail under the
-    second, lightning under the third, general above. (The simulator then makes a rail life general on a map without a
-    railgun; a plugin that calls this does the same.)"""
-    return (int(np.searchsorted(STYLE_CUM if cum is None else cum, u, side="right")) + 1) % len(STYLES)
 
 
 # Seeds from the pro demos (owner, 2026-10-08; docs/PLAN.md "seeding his behavior from the pro demos"), off by default:
@@ -924,8 +866,8 @@ SPAWN_TEACH = S.SPAWN_TEACH
 #   qhand_on   [row, band, weapon] his hand on the frames the lesson would label (all conditions but the switches)
 #   qhand_pro  [row, band, weapon] ... and the sum of the pros' shares for what he owned there: beside qhand_on, how far
 #              his hand is from the lesson's
-HAND_TEACH = S.HAND_TEACH
-HAND_TEACH_GENERAL = S.HAND_TEACH_GENERAL
+HAND_TEACH = False
+HAND_TEACH_GENERAL = False
 HAND_TEACH_REDRAW = S.HAND_TEACH_REDRAW
 HAND_LAM = min(1.0, KEY_EVERY * DT / HAND_TEACH_REDRAW)     # a reading's chance of a fresh draw
 HAND_OUT_F, HAND_BAND_F = 40, (200, 600)               # frames: 1 s out of view; the bands' edges, 5 s and 15 s
@@ -935,26 +877,11 @@ HAND_HOLD_R, HAND_HOLD_F, HAND_TRAVEL = 150.0, 80, 200.0   # a hold: within this
 #                   the nearest (half of their first weapons are rockets); armed, the nearest of yellow armor, red armor
 #                   and mega that is there and that he can still use; else the nearest big weapon he lacks.
 PRO_ITEMS = S.PRO_ITEMS
-#   PRO_ROUTES=1    the way to a goal is the pros' where they went (sim/pro_routes/<map>.npz of tools/pro_routes.py: the
-#                   step they took next from each place on their trips to it), the shortest way elsewhere: for the
-#                   walking teacher and for the "next step" he is shown of his chosen way.
-PRO_ROUTES = S.PRO_ROUTES
 # ITEM_BELIEF=1 (audit of 2026-10-08): what he is told about the item he has chosen ("is up", "comes back in") and what the
 # item rule goes by is what he can know, not the true state: for every thing he can go for, the seconds since he knows it
 # was taken (he took it, or it was taken within earshot, HEAR_EVT; or he saw its place empty, then counted as taken
 # half its time ago); seeing it there clears that. Not known = thought to be there. The owner plays without item timers.
-ITEM_BELIEF = S.ITEM_BELIEF
-# SHOT_COST (owner, 2026-10-08: "ammo is a scarce resource ... It's a learned behavior to be 'spam happy' or need to
-# conserve ammo"): every shot he fires with a gun that uses ammo has a price: this share of what its hit would earn
-# (SHOT_COST x the damage reward x the shot's full damage), times how scarce that ammo is for him at that moment:
-#   the map    the seconds of fire the map feeds that gun per minute (one pickup of the gun, or the spawn's bullets, and
-#              every box of its ammo once per its time): SHOT_REF_FIRE seconds = x1, half of that = x2 (held to 0.5 .. 2)
-#   the place  the seconds of the way from where he stands to the nearest place that gun's ammo lies (the gun or a box):
-#              SHOT_NEAR_S = x1 (0.5 .. 1.5)
-#   his belt   a whole pickup's worth or more left = x0.5, half of one = x1, the last shots = x1.5
-# and the three together held to 0.25 .. 3. With 0.10 and a factor of 1 a shot pays from one hit in ten on. In real games
-# he fired 53% of the time an enemy was in view (people 24%) and 0.2 s after one appeared (0.5 s). 0 = off.
-SHOT_COST = S.SHOT_COST
+ITEM_BELIEF = True
 # RG_FAR_PRICE (v0.3.8, the owner 2026-10-19: "0.010"; live; with SHOT_COST): a railgun shot fired while the nearest living
 #              enemy is more than RG_FAR_DIST units away (3D, origin to origin, as RAIL_FAR_PAY measures it) costs this
 #              fixed price in place of SHOT_COST's (no scarcity factor, no SHOT_W, no damage reward in it: today's base is
@@ -962,19 +889,6 @@ SHOT_COST = S.SHOT_COST
 #              0 = off. Counters: stats["rg_far"] (far rail shots, their price, what SHOT_COST would have priced them).
 RG_FAR_PRICE = S.RG_FAR_PRICE
 RG_FAR_DIST = S.RG_FAR_DIST
-# The switches that change what a trained network is given or how its outputs are carried out. The trainer writes the
-# ones that were set into the checkpoint, sim/export_duel.py into policy.npz, and the plugins set them before they load
-# this module (until 2026-10-08 none reached a server: INTENT_HOLD was 8 in training and 3 there).
-PLAY_VARS = ("INTENT_HOLD", "ITEM_BELIEF", "AIM_LEVEL", "AIM_PRESET", "FIRE_HOLD", "SURPRISE_MS", "AMMO_PACKS",
-             "PERCEPT_SIGMA", "PERCEPT_TAU", "PERCEPT_SPEED", "KEY_RATE", "GROUND_SENSE", "SHOT_MASK", "LAVA", "WALK_FIX",
-             "ITEM_DROP", "SOLIDS", "PRO_WAYS", "NEAREST", "PROJ_SEE", "JUMP_OPEN", "LEGS_LOOK", "LEGS_STAND", "LEGS", "LEGS_EVERY", "LEGS_OFF", "AUTO_SWITCH", "FIGHT_TARGET", "EN_KNOWN", "TARGETS", "TARGETS_FREE", "WAYS", "WAY_CAP", "WAY_ALPHA", "WAY_UNTESTED",
-             "STYLE_MIX", "EN_STACK", "ES_MU_H", "ES_MU_A", "ES_SD_H", "ES_SD_A", "ES_TAU", "HUNT", "CONTACT_FREE", "CONTACT_S",
-             "KEEP_ZONE", "KEEP_SIG")                       # (2.1: the keep choice by zone, the target's change signals)
-# ARMOR_COST (a proposal of 2026-10-08 after the owner's "go pick up the red armor"; 1.0 = off): what damage soaked by his
-# armor costs him, as a share of what health lost costs. Damage taken was charged in full whether armor took it or not,
-# so armor earned nothing in a fight but a later death. At a third, a hit on a player with armor costs him about half.
-# What the attacker is paid does not change.
-ARMOR_COST = S.ARMOR_COST
 # CONTEST_P (owner, 2026-10-08: "yes", after "go pick up the red armor"): this share of the normal rounds on a real map
 # starts as a race for a big item. The mega, the red armor or a yellow armor is not there and comes back in 4 to 8
 # seconds (CONTEST_T), every player knows it, and everybody starts at a spawn point about that far from it by the
@@ -990,34 +904,12 @@ CONTEST_P = S.CONTEST_P
 # teacher that showed him the ways also taught him to keep his feet on the floor (he jumps in 1 to 2% of frames; the
 # pros are in the air for most of their moving time).
 PRO_JUMP = S.PRO_JUMP
-# GROUND_SENSE=1 (owner, 2026-10-08, after his two games against v12: "good players know how to move around the map
-# without looking"): the floor round his feet (the eight readings 96 units away) and the lava and deadly drops there (96
-# and 224 units away) are known to him in every direction, not only inside his field of view. In those games 6 of his 53
-# deaths on arena1 were falls, all six while he moved in a direction outside his view (he looked at the enemy and stepped
-# sideways); he moves that way 56 to 58% of the time. Walls, the far view, items and enemies stay view-only.
-GROUND_SENSE = S.GROUND_SENSE
-# KNOW_PAY (owner, 2026-10-08: "He needs to be rewarded for knowing the enemy position"): frags a minute, at full knowledge,
-# for knowing where his enemy is: in full while he has him in view, half on hearing him or right after losing him, gone
-# KNOW_FADE seconds after that (in a group: the mean over his enemies). It gives looking around a use: in his games the
-# owner turned his view twice as much as Bobby when nobody was about (median 58 against 25 to 30 degrees a second).
-KNOW_PAY = S.KNOW_PAY
-KNOW_FADE = 3.0
 # PACE_PAY (owner, 2026-10-08: "basically no strafe jumping. This needs to be a priority now"): per second, for every
 # 320 units a second he moves above running speed (held to one), while he is on the way to the item he chose, gains
 # new ground on it at 60% of running pace or more, and no enemy was seen or heard for 1.5 s. It counts as pay of the
 # trip: a trip given up gives it back. Item runs have their own pay for the pace (RUN_SCALE). The owner moved at 348 to
 # 355 and above 400 for 27% of his moving time, Bobby at 313 to 322 and 3 to 5%.
 PACE_PAY = S.PACE_PAY
-# DROPS=1 (owner, 2026-10-08: "Does he know about DROPPED weapons? ... a very common and convenient way to get a weapon
-# on spawn, especially in 3+ player matches"; "a pretty big oversight"): a player killed by another leaves the weapon he
-# held on the floor, as the game does. Measured in a real game (plugins/droplab.py, docs/dropped_weapons.json): only on a
-# kill by another player (not by his own hand or the map); only the weapon in his hand, never the machine gun or the
-# gauntlet, and only with ammo left; it is thrown about DROP_THROW units the way he faced and lies DROP_LIFE seconds;
-# whoever touches it has the weapon with one pickup's ammo, whatever the dead player had, added to his own up to the cap.
-# He is shown the nearest one in his view (the N_DROP inputs: where, that it is there, rockets / lightning / rail, the
-# time it has left); taking a weapon he did not have pays like any other new weapon. The walking teacher goes for one
-# he can use that lies in plain sight within DROP_TEACH units.
-DROPS = S.DROPS
 DROP_LIFE, DROP_MAX, DROP_THROW, DROP_TEACH = 30.0, 6, 140.0, 500.0
 DROP_AMMO = np.array([10, 10, 100, 100, 10, 10, 50, 50, 0], np.float32)       # one pickup's worth per weapon (as LOADOUTS)
 N_DROP = 8
@@ -1054,52 +946,13 @@ N_PROJ_MORE, PROJ_FAR = 4, 1500.0
 # walking map of, the try of a jump its pupil fails at before its landing) the switch does nothing and he moves himself.
 # Two inputs, the last of N_V15: the switch as it stands, and that his legs carried him on the last frame.
 # The trainer counts the taken outputs on the frames he moved himself only, and the switch on the frames it was read.
-LEGS = S.LEGS
+LEGS = True
 LEGS_EVERY = int(S.LEGS_EVERY)
 LEGS_OFF = int(S.LEGS_OFF)    # readings of "my own movement" in a row that end a stretch on his legs (2026-10-11: with
-#                 one, 62 to 73% of his stretches ended on a single "no" with no enemy in view and most lasted under a second)
-# Stage C, part 1 (docs/design/V02_STAGE_C.md): his own movement taught by his legs, then the switch weaned. What his legs
-# do in the stretches he chooses them is what he should be able to do himself: the same hands, the same moment.
-#   LEGS_LABEL=1  step() gives info["legs_lab"], int8 [players, 4]: on the frames his legs carried him (legs_on) the
-#                 movement network's four choices that were put in place of his own (forward and back, sideways, jump and
-#                 crouch, the view's turn: his outputs 0 to 3, in his own numbering), -1 elsewhere. The trainer's
-#                 --legs-teach lesson is made of it. Changes nothing he does and draws no random number.
-#   LEGS_KEEP=<share>  (1 = as today; a training switch, not one of PLAY_VARS: a check or a server never sets it) when
-#                 a stretch on his legs begins (his switch turns on) a draw: with the chance 1 - share the stretch is
-#                 withheld. Until his switch is off again his own outputs move him and legs_on stays False (the input
-#                 "his legs carried him" says so, the trainer counts his own movement outputs); the label is worked out
-#                 all the same (the movement network is asked on the same frames and draws the same random numbers) and
-#                 info["legs_held"] (bool [players]) marks the frames a withheld stretch has a label on. The draws come
-#                 from a random stream of their own (rng_keep): the simulator's is not shifted by them. Stretches are
-#                 withheld from the seats of legs_keep_who (all; the trainer takes the league's seats out: an older self
-#                 keeps his legs). Below 1 it gives the labels whether LEGS_LABEL is set or not.
-# Counted apart for the stretches his legs carried him and the withheld ones (stats["legs_keep"], seats of legs_keep_who):
-# stretches begun, frames with a label, of them at LEGS_FAST units a second or more, his speed on them, and the speed
-# gained over the first two seconds (LEGS_GAIN_FRAMES) of a run of such frames (frames with a label without a break, in
-# one stay on the map), for the runs that last that long.
-LEGS_LABEL = S.LEGS_LABEL
 LEGS_KEEP = min(1.0, max(0.0, S.LEGS_KEEP))
-LEGS_LAB = LEGS and (LEGS_LABEL or LEGS_KEEP < 1.0)       # the labels are worked out and given
+LEGS_LAB = True and (False or LEGS_KEEP < 1.0)       # the labels are worked out and given
 LEGS_FAST, LEGS_GAIN_FRAMES = 400.0, 80
 N_LEGS = 2
-# Stage C part 2 (docs/design/V02_STAGE_C.md): his legs take a look direction, and can stand at a place. Measured
-# 2026-10-11: his legs hold his view's turn (strafe jumping is made with it), so three of four stretches on his legs end
-# at a glimpse of the enemy; and they cannot stop: sent to a holding place they arrive at 370 units a second, let go
-# of him at 96 units and he goes over the ledge. Both switches need a movement network trained for it
-# (sim/train_move.py --look, --arrive: three more inputs, movement_env.N_C2; its policy.npz says so with `c2`); with any
-# other network they do nothing.
-#   LEGS_LOOK=1   while his legs carry him and he believes the enemy somewhere, that place is his legs' look point: they
-#                 keep his view within about 30 degrees of it while they run. The place is the one of his own inputs
-#                 "the enemy as he believes him" (N_V02: his last known place and a second of his last known movement,
-#                 as old as his reaction time; seen or heard in the last V02_KNOWN seconds, or it is none), kept at
-#                 every observe(): his legs know nothing he does not. With no belief they run as before.
-#   LEGS_STAND=1  his target is one of the map's holding places (stage B part 2; without that part in this file the
-#                 switch has nothing to do): his legs are told to stand at it, and they do not let go of him inside its
-#                 HOLD_R units; they stop him there and hold him (his switch still takes him off them when he chooses).
-# Counted (stats["legs_c2"]): frames his legs were asked with a look point; of them his view within 30 degrees of it
-# as they were asked; frames they were told to stand at the goal.
-LEGS_LOOK = S.LEGS_LOOK
-LEGS_STAND = S.LEGS_STAND
 INTENT_HEAD, LEGS_HEAD, LEGS_TAKES = 10, 11, (0, 1, 2, 3, 7, 8)
 # B-253 stage (a) (the owner, 2026-10-15: "the separate movement network should really be part of the main fast network"):
 # his legs' network as a branch of his own network. LEGS_IN=1 (with LEGS; a PLAY_VAR): legs_prep(), called by whoever
@@ -1112,14 +965,9 @@ INTENT_HEAD, LEGS_HEAD, LEGS_TAKES = 10, 11, (0, 1, 2, 3, 7, 8)
 # logits (a caller that does not know the branch) it works them out itself as before. LEGS_IN_CHECK=1 works them out
 # all the same and keeps the largest difference (legs_in_err: the largest logit difference, the rows compared, the
 # rows whose sampled choice would differ). With LEGS_IN off nothing here runs and nothing changes.
-LEGS_IN = LEGS and S.LEGS_IN
-LEGS_IN_CHECK = LEGS_IN and S.LEGS_IN_CHECK
-PLAY_VARS = PLAY_VARS + ("LEGS_IN",)
-PLAY_VARS = PLAY_VARS + ("COMBAT",)                                 # (1.7) the combat order: a network trained with it plays with it
-PLAY_VARS = PLAY_VARS + ("FIGHT", "FG_IN_G", "OUT_LIVE")           # (2.2b) the fight options and the hands' inputs of them
-PLAY_VARS = PLAY_VARS + ("AHEAD_IN",)                               # (2.2c) the hands' inputs of the brain's places ahead
-assert not (COMBAT and FIGHT), "COMBAT (1.7's order) and FIGHT (2.2b's options) share the order's points: one or the other"
-CMB_PTS = COMBAT or FIGHT                                           # (the order's points drive his way and look)
+LEGS_IN = True and True
+assert not (False and True), "COMBAT (1.7's order) and FIGHT (2.2b's options) share the order's points: one or the other"
+CMB_PTS = False or True                                           # (the order's points drive his way and look)
 # v0.3.2 (the owner's play test of 2026-10-16: on his legs, 54% of his time, he has "blinders": they own his view's turn and
 # know nothing of the enemy). LEGS_TURN_ADD=1 (with LEGS; a PLAY_VAR): one more output, the last (TA_HEAD: his own turn
 # correction, the TA_BINS degrees a frame, the first of them 0), drawn every frame. On the frames his legs carry him his
@@ -1130,10 +978,9 @@ CMB_PTS = COMBAT or FIGHT                                           # (the order
 # converted start has the output shut (its weights 0, the bias of "0" TA_SHUT above the others: another bin is drawn
 # with the chance e^-20) and the trainer's --turn-add-open opens it on a clock (as --gate-open). With it off ACTION_DIMS
 # and everything else are as before.
-LEGS_TURN_ADD = LEGS and S.LEGS_TURN_ADD
+LEGS_TURN_ADD = True and False
 TA_BINS = np.array([0.0, -0.5, 0.5, -1.0, 1.0, -2.0, 2.0, -4.0, 4.0, -8.0, 8.0, -15.0, 15.0], np.float32)   # degrees a frame (0 first)
 TA_SHUT = 20.0 + float(np.log(len(TA_BINS) - 1))            # the shut start's bias of "0" over the others (weights 0): P(not 0) ~ e^-20
-PLAY_VARS = PLAY_VARS + ("LEGS_TURN_ADD",)
 # v0.3.3, one movement network step 2 (the same way as LEGS_TURN_ADD): LEGS_KEYS_ADD=1 (with LEGS; a PLAY_VAR) gives five
 # more outputs at the end (KA_HEAD to KA_HEAD + 4, two choices each: 0 "my legs'", 1 "mine"), one for each of the legs'
 # other outputs (KA_COLS: forward/back, sideways, jump/crouch, walk, zoom), drawn every frame. On the frames his legs carry
@@ -1142,10 +989,9 @@ PLAY_VARS = PLAY_VARS + ("LEGS_TURN_ADD",)
 # the five do nothing. A network without them is given them shut (weights 0, the bias of 0 KA_SHUT over 1: "mine" with
 # the chance e^-30, which a float32 draw never gives) and the trainer's --keys-add-open opens them on a clock. With it off
 # ACTION_DIMS and everything else are as before.
-LEGS_KEYS_ADD = LEGS and S.LEGS_KEYS_ADD
+LEGS_KEYS_ADD = True and False
 KA_COLS = (0, 1, 2, 7, 8)                                   # forward/back, sideways, jump/crouch, walk, zoom
 KA_SHUT = 30.0
-PLAY_VARS = PLAY_VARS + ("LEGS_KEYS_ADD",)
 
 
 def turn_sum(turn, add):
@@ -1162,11 +1008,10 @@ N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_LEGS + N_EN
 # game's own order that has ammunition (the client's cg_switchOnEmpty, in the game's weapon numbers from the top:
 # heavy machine gun, plasma, rail, lightning, rockets, grenades, shotgun, machine gun, gauntlet), after the empty click's
 # half second (Quake 3's source: pm->ps->weaponTime += 500; not measured in Quake Live yet) and the weapon change itself.
-AUTO_SWITCH = S.AUTO_SWITCH
+AUTO_SWITCH = True
 AUTO_ORDER = np.array([HMG, PG, RG, LG, RL, GL, SG, MG, G], np.int64)
 NOAMMO_WAIT = 0.5
 GL_KNOWN = 3.0
-PROJ_SEE = S.PROJ_SEE
 LEAD_SPEED = np.zeros(NW, np.float32)
 LEAD_SPEED[RL], LEAD_SPEED[PG] = P_SPEED[RL], P_SPEED[PG]
 # TEACH_KEYS_ONLY=1 (owner, 2026-10-08: "KEYS TOWARD THE GOAL given the current view he has, meaning he can look freely
@@ -1180,7 +1025,7 @@ TEACH_KEYS_ONLY = S.TEACH_KEYS_ONLY
 #                 and lets shots through (owner: "the wall between grenades and mega health; there's bars in it ... and
 #                 you can shoot through it"): 1 to 5% of a map's lines of sight and fire were closed. What he feels of the
 #                 walls, floors and ceilings for moving keeps the player's mask.
-SHOT_MASK = S.SHOT_MASK
+SHOT_MASK = True
 SOLID_ONLY = 1                                             # CONTENTS_SOLID
 #   LAVA=1        lava and slime hurt, as in the game: 30 (slime 10) times how deep he stands in it (1 = the feet, 2 = to
 #                 the waist, 3 = over the eyes), at once and again every LAVA_TICK seconds. Measured in the game on
@@ -1188,33 +1033,19 @@ SOLID_ONLY = 1                                             # CONTENTS_SOLID
 #                 the waist, in 0.83 s. Until now only a lab map's rooms.json named places that hurt: on the game's maps
 #                 lava was water (on Lost World 59 points of the walking map, 4.6%, stand in it; Battleforged 30). With
 #                 the switch the hazard inputs name lava under the spots round him, and no way leads through lava.
-LAVA = S.LAVA
-#   WALK_FIX=1    two repairs to the walker, which is both the scripted item runner (the Nightmare stand-in) and the walking
-#                 teacher's labels. (a) An entrance (a teleporter, a pad's plate) was "a step up" when its middle lay more
-#                 than 18 units above him: he jumped, and in the air his target switched to where it takes him (the rule
-#                 for a pad's flight), so he hopped on the spot. Now the entrance stays the target until he is thrown, and
-#                 is no reason to jump. (b) "The next point is reached" was judged on the plan alone: at a drop whose landing
-#                 lies under the edge he took it for reached and headed for the point after it, never stepping off. Now his
-#                 height has to be near it too. Measured with both seats the stand-in (2026-10-09): stuck 47% -> 7% of the
-#                 time on Sinister, 46% -> 15% on Lost World, 22% -> 5% on Furious Heights, 13% -> 3% on Battleforged.
-#                 (c) The item rule names nothing the walking map has no way to (Aerowalk's red armor: half his time).
-#                 (d) Points of the walking map that no spawn point reaches (on top of the clip above a map: Aerowalk 28%
-#                 of its points, Battleforged 24%, Sinister 16%) take no part: no way leads through them and "the nearest
-#                 point" is never one of them. (e) With SOLIDS, a teleporter link whose straight line to the entrance is
-#                 shut (from behind the teleporter's solid face) is left out.
-WALK_FIX = S.WALK_FIX
+LAVA = True
 TELE_FAR = 160.0                                       # (WALK_FIX) a teleporter link starts within this of its entrance
 #   QL_MOVE=1     two numbers of Quake Live's movement that the simulator had from Quake 3: with the feet in water he
 #                 moves at 0.933 of running speed (measured 298.7 units a second on Furious Heights and Hektik; the
 #                 simulator 267), and a step may be 22 units high (the game's pmove_StepHeight; Quake 3's 18).
-QL_MOVE = S.QL_MOVE
+QL_MOVE = True
 #   QL_FLOAT=1    velocity is not cut to whole units after every move (Quake 3's SnapVector, kept in the library from Quake 3):
 #                 Quake Live keeps it as it is (plugins/rjlab.py, 2026-10-15: speeds of 549.88, -202.08 and 69.8 u/s after
 #                 moves, a fall's speed down by exactly 20 a frame). Cut, the simulator's gravity loses about one unit a
 #                 frame (19 for the game's 20): every jump and fall in the air about 5% higher and longer than the game's
 #                 (a plain jump 49.8 units high against 47.3; a rocket jump at his feet 198 against 189). Needs the
 #                 library of 2026-10-15 (qsim_snap). Off: the simulator is v0.3's.
-QL_FLOAT = S.QL_FLOAT
+QL_FLOAT = True
 #   QL_FWD=1      Quake Live's push with the forward (or back) key alone (B-258; plugins/physlab.py, 2026-10-16): where
 #                 Quake 3's move gives nothing (he moves at the wish speed or faster along it) the game pushes him along
 #                 the wish direction by 0.2059 x (640 - his speed) a second, to 640 and never as a brake (at 320: 1.65
@@ -1230,37 +1061,12 @@ QL_FLOAT = S.QL_FLOAT
 #                 100 ms; a move in the air that ends on a floor with the jump held is a jump at once (a stair, a ledge:
 #                 holding jump up stairs and onto ledges is the game's double jump); rising, he steps onto a ledge up to a
 #                 step high (Quake 3 does not), losing 3% of his speed. Library of 2026-10-16 (qsim_params4).
-QL_FWD = S.QL_FWD
-QL_LAND = S.QL_LAND
-QL_JUMP = S.QL_JUMP
-PLAY_VARS = PLAY_VARS + ("QL_FLOAT", "QL_FWD", "QL_LAND", "QL_JUMP")   # (kept in a checkpoint: the physics it was trained in)
-#   ITEM_DROP=1   an item lies where the game lets it fall at a map's start (a 30-unit box dropped to the floor), not at the
-#                 map file's point: on Sinister those float a median 43 units above the resting place, on Hektik eight
-#                 items 30 to 40 (the game's own item list, plugins/maplab.py). The plugins match the game's items to his
-#                 within 40 units: on Sinister most were not matched.
-ITEM_DROP = S.ITEM_DROP
+QL_FWD = False
+QL_LAND = True
+QL_JUMP = True
 #   SOLIDS=1      the map's solid pieces that are brush models of their own (func_static, a teleporter's face) are part of
 #                 the collision, as in the game: Battleforged has a platform 24 units high beside its mega.
-SOLIDS = S.SOLIDS
-#   PRO_WAYS=1    where the walking map has no way to a big item, the pros' way (sim/pro_routes/<map>.npz: their time and
-#                 their next step from every place they passed on their trips to it), and from everywhere else the walk to
-#                 the best such place. Aerowalk's red armor lies across a gap of 288 units, 56 up: the walking map (walks,
-#                 plain jumps, drops, pads, teleporters) has no way to it from 98% of the map, so his way there, its
-#                 seconds and its pay did not exist. The walker does not take such a step: the walking teacher gives no
-#                 keys for it, and a scripted player goes by the walking map alone.
-PRO_WAYS = S.PRO_WAYS
-#   NEAREST=1     every rocket launcher, railgun and lightning gun of a map is a goal of its own under its kind's name, and
-#                 "the rocket launcher" of a way, an intention or a trip is the one the shortest way leads to from where he
-#                 stands. Until now only the first of a kind in the map file was a goal: the second launcher of Aerowalk,
-#                 Sinister, Furious Heights, Battleforged and Hektik was never one.
-NEAREST = S.NEAREST
-#   RULE_WALK=1   the item rule (the intention head's teacher) and the draw of an item run's target count only the ways a
-#                 walker can take, for him as for a scripted player: an item that only a pros' step leads to (PRO_WAYS:
-#                 Aerowalk's red armor, a jump no walker makes; a walker gets there from 1% of the map's points) is not
-#                 named and not drawn. With PRO_WAYS alone the rule named it a quarter of the time, he went and did not
-#                 arrive, and lost Aerowalk to v13 12% to 88% within 17 minutes of every start of v14 (RESULTS
-#                 2026-10-10 09:30). His inputs still show the pros' way: he may choose it himself. Off by default.
-RULE_WALK = S.RULE_WALK
+SOLIDS = True
 #   RULE_CONTEST=<seconds>   (2026-10-12; the owner: "we should be pushing him hard to prioritize knowing where the enemy is and
 #                 how that should inform what he does next") the item rule, his intention's teacher through a whole run, names the
 #                 nearest item he can use and never looks at the enemy: a template by construction. With the switch the rule's
@@ -1280,13 +1086,6 @@ RULE_CONTEST = S.RULE_CONTEST
 #                 taught. 0: off. A training switch: not a PLAY_VAR. Counted: stats["rule_hunt"] (frames silenced, frames the
 #                 rule named an item for one of his seats).
 RULE_HUNT = S.RULE_HUNT
-#   RULE_BLIND=<seconds>   (2026-10-13; the owner: "he does not change aggression/decisions based on the enemy location or
-#                 knowledge") the rule's lesson is SILENT (a negative label) on the frames he has a belief of the enemy's place
-#                 fresher than this many seconds (his own inputs' belief, the frame before: never the truth): with nobody known
-#                 about the rule speaks as before (the prior: go and get items), with a fresh belief what he goes for is his own
-#                 to find, by what it pays him. The openings' label (OPENINGS) is untouched. 0: off. A training switch: not a
-#                 PLAY_VAR. Counted: stats["rule_blind"] (frames silenced, frames the rule named an item for one of his seats).
-RULE_BLIND = S.RULE_BLIND
 # b1.3a (owner, 2026-11-01: "look around, notice the enemy, do chip damage, and decide if he wants to fight instead"), off by default:
 #   CONTACT_FREE=<chance>  (a PLAY_VAR and live) a contact is a stretch with the enemy seen or heard within CONTACT_S seconds (seen_t: his own
 #                 senses). When one begins it is free with this chance: a reading at once, the target lock (INTENT_HOLD) does not hold
@@ -1309,8 +1108,8 @@ CONTACT_S = S.CONTACT_S
 #                was chosen (units / 1000, at most 2; 2 when a belief came or went); a pain sound of the enemy within the head's tick
 #                (0 or 1); how far his believed stack of the enemy fell since the target was chosen (/ 100, 0 .. 2). The belief's
 #                numbers are made at the head's tick (every HEAD_EVERY frames, held between; reads only, no draw).
-KEEP_ZONE = S.KEEP_ZONE
-KEEP_SIG = S.KEEP_SIG
+KEEP_ZONE = False
+KEEP_SIG = False
 KSIG = 5
 DMG_ENEMY_ONLY = S.DMG_ENEMY_ONLY
 # b1.3a (owner, 2026-11-01: "We need to price ALL the health/armor on the map"; "remove fire toggle, jerk, weapon switch"), off by default:
@@ -1372,21 +1171,14 @@ SM_PASS = S.SM_PASS
 #                 stuck at the target (under 0.5 s: waiting, holding), the speed summed (seconds x units/s), the way left summed, then
 #                 seconds by intention]); teleports (a frame's move over 250 units while alive, a teleporter's entrance within 200 units
 #                 of where he was): stats["st_tele"] by teleporter (env.tele_in's order), the last column: none near.
-EASY_LOG = S.EASY_LOG
-STUCK_LOG = S.STUCK_LOG
+EASY_LOG = False
+STUCK_LOG = False
 EZ_KINDS = ("bubbles", "25 health", "50 health", "shards", "green armor", "RL lacked", "RG lacked", "LG lacked", "SG lacked", "GL lacked",
             "PG lacked", "HMG lacked", "ammo box", "weapon held (ammo)")
-EZ_W = (RL, RG, LG, SG, GL, PG, HMG)                         # (the weapons' kinds 5 .. 11, in this order)
 EZ_VARS = ((0.5, True), (1.0, True), (0.5, False), (1.0, False))     # (the detour at most; in his view (True) or known there (False))
-EZ_COLS = ("passes", "taken", "points offered", "pay offered", "points taken", "pay taken")
 EZ_CLOSE, EZ_UNSEEN, EZ_EVERY, EZ_LO, EZ_HI, EZ_WPN, EZ_AMMO_PT = 1.5, 2.0, 4, 0.004, 0.002, 25.0, 10.0
-ST_COLS = ("seat-frames in games", "alive", "stuck on the way (frames)", "stuck at the target (frames)", "spells begun",
-           "the 4 s before each spell (frames)", "stuck with the enemy in view (frames)", "stuck with no way to the target (frames)",
-           "teleports", "alive with no target (frames)")
 ST_NEW, ST_UNSEEN, ST_AFTER, ST_CELL, ST_AT = 0.25, 2.0, 4.0, 128.0, 0.5
-ST_JUMP = ("take-offs", "landings", "gained speed", "gained height", "gained either")     # (2.3c, STUCK_LOG) a take-off's gain at its landing:
 ST_JUMP_Z, ST_JUMP_V = 16.0, 10.0
-ST_TELE = 8                                                  # (STUCK_LOG) teleporters counted by entrance (env.tele_in's first 8; the last column: none near)                            # landed 16 units higher or more; his speed over the ground 10 u/s more or more
 # 2.3c (docs/runs/2.3/2.3c/CARD.md, the owner's go of 2026-11-25), each off by default (off: the simulator as before, to the bit):
 #   NEAR23=1      THE ITEM PICKER'S EIGHT NEARBY-PICKUP ROWS (change 1). The candidates are EASY_LOG's (the small health and armor places as
 #                 SM_ITEMS groups them, every weapon of the map, every ammo box), each with its belief (sm_bel, bel_t, or the same rule kept
@@ -1413,19 +1205,12 @@ ST_TELE = 8                                                  # (STUCK_LOG) telep
 #                 a nearby row's own nr_pay), in place of item_reward x INTENT_VALUE; the enemy and the holding places stay unpaid. With
 #                 the trainer's --intent-seek (2.3c: 0.5) as before: new ground of the trip's way, running best, given up = taken back.
 #   SMALL_W       (live, 1) the scale of every PICK23 pay and the nearby rows' worth (not the mega, red or yellow armor's).
-NEAR23 = S.NEAR23
-VIA24 = S.VIA24
-VIA_WAY_FIX = S.VIA_WAY_FIX
-NEAR_FIX24 = S.NEAR_FIX24
+NEAR23 = False
+VIA24 = False
 NOWAY_MAX = S.NOWAY_MAX
-WKEY_FREE = S.WKEY_FREE
 N_W24 = 20
-W24_FEAT = S.W24_FEAT
-PICK23 = S.PICK23
-PICK24 = S.PICK24
-EZ_WPN_MINOR = 10.0
-WAY23 = S.WAY23
-SMALL_W = S.SMALL_W
+W24_FEAT = False
+PICK23 = False
 NR_SLOTS, NR_LOOK = 8, 4                                   # (the rows; the look at the candidates every NR_LOOK frames: 0.1 s)
 NR_COLS = tuple("kind " + k_ for k_ in EZ_KINDS) + ("place: forward", "place: left", "place: up", "way seconds", "detour", "there",
                                                     "points it gives", "pay by the table", "in view", "valid")
@@ -1435,9 +1220,7 @@ NR_STATS = ("readings on a row", "choices of a row (a new place)", "trips taken"
 VIA_SLOTS, VIA_F = 4, 24                                   # (2.4b, VIA24) up to 4 corridor candidates; 13 kind + 11 features
 VIA_HI_MAX, VIA_DET_MAX, VIA_BOUND_HI, VIA_TIMEOUT = 1.5, 0.75, 2.2, 1.5
 VIA_13_MAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, 11, 12], np.int64)   # map EZ_KINDS (14) -> 13-way one-hot
-VIA_STATS = ("readings", "bends", "taken", "gone_or_timeout", "aborted", "seat_frames_bound", "seat_frames_game", "valid_slots_sum")
-assert not NEAR23 or len(EZ_KINDS) == 14, "NEAR23: the rows' kind columns are EASY_LOG's"
-PLAY_VARS = PLAY_VARS + ("NEAR23", "NEAR_FIX24", "VIA24", "VIA_WAY_FIX", "PICK24", "NOWAY_MAX", "WKEY_FREE", "W24_FEAT", "EASY_LOG", "STUCK_LOG")       # (2.3c/2.4a/2.4b/2.4d/2.4e: the rows, via24, pick24, fixes, weapon key, counters)
+assert not False or len(EZ_KINDS) == 14, "NEAR23: the rows' kind columns are EASY_LOG's"
 # v15 (2026-10-10), both off by default:
 #   JUMPS=1       the pros' jumps that a walker cannot make (tools/pro_gaps.py -> sim/pro_gaps/<map>.json) are links of a
 #                 second set of ways (route_j), which are his in a jump run: a share of the playing time (JUMP_RUN_P, beside
@@ -1615,7 +1398,6 @@ RJ_TRY = S.RJ_TRY
 RJ_OPEN = S.RJ_OPEN
 RJ_OPEN_COST = S.RJ_OPEN_COST
 RJ_OPEN_HP = S.RJ_OPEN_HP
-RJ_CLEARED = S.RJ_CLEARED   # only the rocket jumps a scripted player clears (sim/rj_clear.json)
 RJ_BACK = tuple(float(x_) for x_ in S.RJ_BACK)   # units of way before the take-off a try begins (from, to)
 RJ_EDGE, RJ_LAND = 120.0, 110.0                       # (the take-off's reach about it, the landing's: as the jump runs')
 #   RJ_ONLY       "aerowalk:1" (the owner, 2026-10-23: rocket jump practice for Aerowalk's red armor only): per map the rocket
@@ -1643,12 +1425,6 @@ RJ_LOOK_CLEAR = S.RJ_LOOK_CLEAR
 RJ_TEACH = S.RJ_TEACH
 RJ_TEACH_R = S.RJ_TEACH_R
 RJ_TEACH_PITCH = S.RJ_TEACH_PITCH
-#   RJ_LOOK_FREE=1 (off by default; 2026-10-23, found building RJ_TEACH): in a rocket jump run his view does not ease back
-#                 toward level (the pull of 0.95 a frame with nobody in view, self.level): a try begun at 70 degrees down is at
-#                 54 when he lands from the placing with still hands, and his view at the take-off was 10 to 15 degrees down on
-#                 average in the tests, so RJ_TEACH's condition (60 or more) was met on no frame. Off: the pull, as before.
-#                 RJ_TEACH_PITCH, RJ_TEACH_R and RJ_LOOK_FREE are live (the trainer's live_settings.env, "frame")
-RJ_LOOK_FREE = S.RJ_LOOK_FREE
 #   LEVEL_PULL=x  (B-275, v0.4.3; a PLAY_VAR and a live name) the view's pull toward level: with no enemy in view his pitch is
 #                 times x every frame (env.level reads it; 1.0 = no pull). Unset: 0.95, the pull of 2026-10-03 exactly. The
 #                 phase-out 0.95 -> 0.98 -> 0.99 -> 0.995 -> 1.0 by the run's live.json; the checkpoint's env_vars carry it
@@ -1656,8 +1432,6 @@ RJ_LOOK_FREE = S.RJ_LOOK_FREE
 LEVEL_PULL = S.LEVEL_PULL
 if not 0.0 <= LEVEL_PULL <= 1.0:
     raise ValueError("LEVEL_PULL must be within 0 .. 1")
-PLAY_VARS = PLAY_VARS + ("LEVEL_PULL",)
-PLAY_VARS = PLAY_VARS + ("WEAPON_FREE", "WEAPON_OWN", "GONE_BELIEF", "TELEFRAG", "PERCEPT_SPEED_MAX", "PERCEPT_SPEED_MAX_RG", "PERCEPT_SPEED_MAX_LG")                   # (v0.5.0: a weapon he holds is no target; see WEAPON_FREE)
 #   RJ_COPY=1     (the owner, 2026-10-23, "option 1": "one route that works that he has to use when he wants to get there") the
 #                 whole route as a lesson: step() gives info["rj_copy"], per player and output (int8, -1 = no label) the scripted
 #                 runner's choice for his NEXT frame in a rocket jump run (RJ_RUN_P), from the try's start to its landing: his
@@ -1679,18 +1453,7 @@ PLAY_VARS = PLAY_VARS + ("WEAPON_FREE", "WEAPON_OWN", "GONE_BELIEF", "TELEFRAG",
 #                 ended, arrived, died, health and armor lost in them, tries that lost RJ_COPY_BIG or more]. The trainer's
 #                 --rj-copy (live RJ_COPY_W). Meant with RJ_LOOK_FREE=1 (the pupil test, 2026-10-23: 80% of tries over with it,
 #                 50% with the ease toward level). Off: no label, nothing else changes
-RJ_COPY = S.RJ_COPY
-RJ_COPY_PITCH = S.RJ_COPY_PITCH
-RJ_COPY_R = S.RJ_COPY_R
-RJ_COPY_V = S.RJ_COPY_V
-RJ_COPY_YAW = S.RJ_COPY_YAW
-RJ_COPY_PTOL = S.RJ_COPY_PTOL
-RJ_COPY_LATE = S.RJ_COPY_LATE
-RJ_COPY_FAR = S.RJ_COPY_FAR
-RJ_COPY_BIG = S.RJ_COPY_BIG
-RJ_COPY_DEAD = S.RJ_COPY_DEAD
-RJ_COPY_H = S.RJ_COPY_H
-RJ_COPY_VW = S.RJ_COPY_VW
+RJ_COPY = False
 RJC_HEADS = 9                                          # (RJ_COPY) the outputs labelled: keys 0-2, turn 3, pitch 4, fire 5, weapon 6, walk 7, zoom 8
 #   ROUTE_COPY=aerowalk_ra[:circle|:hop2] (the owner, 2026-10-23 evening: "one route that works", in the jump runs, no rocket
 #                 jump) the whole route to Aerowalk's red armor over the pros' gap jump (sim/pro_gaps/aerowalk.json id 1) as a
@@ -1723,41 +1486,13 @@ RJC_HEADS = 9                                          # (RJ_COPY) the outputs l
 #                 The trainer's --rj-copy (live RJ_COPY_W). Off: nothing changes
 ROUTE_COPY = S.ROUTE_COPY
 ROUTE_COPY_P = S.ROUTE_COPY_P
-ROUTE_COPY_TOL = S.ROUTE_COPY_TOL
-ROUTE_COPY_FAR = S.ROUTE_COPY_FAR
-ROUTE_COPY_LEAD = S.ROUTE_COPY_LEAD
-ROUTE_COPY_HYST = S.ROUTE_COPY_HYST
-ROUTE_COPY_GAIN = S.ROUTE_COPY_GAIN
-ROUTE_COPY_HOPX = S.ROUTE_COPY_HOPX    # (hop2: the hop's flight aims this far past the take-off)
-ROUTE_COPY_MARGIN = S.ROUTE_COPY_MARGIN   # (degrees past the strafe angle that gains most: his
-#                                                        hand is a few degrees off, and short of that angle nothing is gained)
-ROUTE_COPY_STAGE = S.ROUTE_COPY_STAGE
-ROUTE_COPY_SYAW = S.ROUTE_COPY_SYAW
 RC_WISH, RC_DTS = 320.0, 0.008                         # (the strafe angle: Quake's wish speed, the move's step)
 
 
-def rc_steer(vel, tgt, side, ground, extra):
-    """(ROUTE_COPY) view yaws [k] for forward + the side key (side +1 = right, -1 = left): the wish direction at the angle
-    to the velocity that gains most, turned toward the side; extra degrees beyond it turn the velocity faster"""
-    v = np.hypot(vel[:, 0], vel[:, 1])
-    h = np.where(v > 30, np.degrees(np.arctan2(vel[:, 1], vel[:, 0])), tgt)
-    acc = np.where(ground, 10.0, 1.0) * RC_WISH * RC_DTS
-    th = np.where(v > RC_WISH - acc, np.degrees(np.arccos(_clip((RC_WISH - acc) / np.maximum(v, 1e-3), -1.0, 1.0))), 0.0)
-    th = np.minimum(88.0, th + extra)
-    return h - side * th + side * 45.0
 RJ_ONLY_MAP = {}
 for part_ in RJ_ONLY.split(";"):
     if ":" in part_:
         RJ_ONLY_MAP[part_.split(":")[0].strip()] = {int(x_) for x_ in part_.split(":")[1].split(",") if x_.strip()}
-PLAY_VARS = PLAY_VARS + ("RL_QL", "RJ_OPEN", "RJ_OPEN_COST", "RJ_OPEN_HP", "RJ_CLEARED")
-#   TEACH_BEST=1  the movement teacher's labels are its likeliest choice per output, not a sample of its choices (B-201: a
-#                 pupil of sampled labels learned its spread with it; tools/label_check.py --best says what they are worth)
-TEACH_BEST = S.TEACH_BEST
-#   GL_QL=1       grenades and splash as measured in the game on 2026-10-10 (plugins/weaponlab.py set 4, data/weaponlab5): a
-#                 bounce keeps the rest of its frame (the grenade came to rest 10 to 40% short of the game's), and splash
-#                 reaches a player when the line from the blast to his middle or to one of four points 15 units beside it
-#                 is clear (the game's CanDamage), not only the line to his middle
-GL_QL = S.GL_QL
 #   RL_QL=1       rockets as measured in the game on 2026-10-15 (plugins/rjlab.py: 600 scripted rocket jumps on the test map
 #                 and Blood Run; B-252): a rocket leaves on the frame of the command (not one frame after it), from the
 #                 muzzle at the first of the frame's three moves (eye RL_EYE above his origin, 14 units ahead, cut to
@@ -1772,28 +1507,8 @@ GL_QL = S.GL_QL
 #                 (data/weaponlab2, 2026-10-07): within 2 to 6 points; weaponlab aimed from the placed height, 2 units
 #                 above the resting eye, so its 'splash acts 20 units closer' (SPLASH_NEAR) was its own aim.
 #                 Off: the simulator is v0.3's.
-RL_QL = S.RL_QL
+RL_QL = True
 RL_EYE, RL_AHEAD, RL_BOX, RL_KNOCK_BASE, RL_KNOCK_SELF, RL_KNOCK_OTHER = 26.5, 41.0, 0.5, 100.0, 1.1, 0.9
-#   MISSILE_POINT=1  (B-267's finding, 2026-10-19) rockets, grenades and plasma fly as a point, as in Quake 3 (fire_rocket,
-#                 fire_grenade and fire_plasma leave the missile's mins and maxs at zero; G_RunMissile traces a point).
-#                 Until now each frame's step was qsim_rays_md's trace of a 2 x 2 x 2 box (the wall sensors' box): a rocket
-#                 met a step's nosing a unit early and blew up about a unit further from the face. With the switch the
-#                 projectiles' frame is Quake 3's (_fly_point): a point trace a frame; a grenade follows its parabola
-#                 exactly (TR_GRAVITY: the frame's move is v t - 400 t^2, not the Euler step that falls 0.25 units a frame
-#                 more); an impact (a wall, a player) blows up at the trace's end cut to whole units toward the missile's
-#                 trBase (SnapVectorTowards: the muzzle, or a grenade's last bounce); a grenade's fuse blast at its place
-#                 cut to whole units (SnapVector), after that frame's bounce; a bounce reflects the velocity of "the moment
-#                 of the hit" (as Quake Live takes it, measured: see _fly_point), keeps GL_BOUNCE of it, puts the grenade
-#                 one unit off the surface and loses the rest of the frame (trTime = level.time; GL_QL's "rest of the
-#                 frame" is not used); when the surface faces up (normal z > 0.2) and less than 40 u/s is left it lies
-#                 still (TR_STATIONARY) one unit off the surface, cut to whole units (as weaponlab5's grenade at rest).
-#                 Checked on weaponlab5 (data/weaponlab5, 2026-10-10): 37 bounces of 37 within 0.2 units and 1 u/s of
-#                 the game's (switch off: none within 0.2, 3 within 1 u/s). Not modelled: a missile that meets a sky
-#                 surface (SURF_NOIMPACT) vanishes in the game; here it still blows up there (the library gives no
-#                 surface flags). RL_QL's first stretch (a point trace already) is as it was. On a server the game does
-#                 its own physics: the plugins need nothing. Off: the simulator is today's.
-MISSILE_POINT = S.MISSILE_POINT
-PLAY_VARS = PLAY_VARS + ("MISSILE_POINT",)
 # (MISSILE_POINT with RL_QL) RL_QL's fitted numbers for a point: a box's trace met the floor about a unit sooner and blew
 # up about a unit further from it, so the fit of 2026-10-15 is taken again on the same rjlab records (tools/rj_compare.py,
 # the test map's 486 jumps and Blood Run's 90; branch v037-missile, 2026-10-19): the first stretch one unit longer (42;
@@ -1826,37 +1541,9 @@ SHOT_W = np.ones(NW, np.float32)
 for part_ in (S.SHOT_W).split(","):
     if ":" in part_:
         SHOT_W[WEAPONS.index(part_.split(":")[0].strip())] = float(part_.split(":")[1])
-TEACH_FREE = S.TEACH_FREE
 SPEED_PAY = S.SPEED_PAY
 SPEED_PAY_RUN = S.SPEED_PAY_RUN       # ... its number in item runs (the same unless given)
 SPEED_LO, SPEED_HI = 320.0, 480.0
-#   HOP_PAY       a tiny pay for speed gained from hop to hop (owner, 2026-10-11: "pay him a tiny amount for it. but the key
-#                 is getting him to use them and maintain speed"). At a take-off (the frame he leaves the ground by a jump:
-#                 the jump key down, rising at a jump's speed, from the floor or having touched it inside the frame) in a
-#                 game, an item run or a jump run, with no enemy in view: HOP_PAY for each unit of speed over the ground
-#                 above the best take-off speed of this chain of hops so far, counting only speed between SPEED_LO and
-#                 SPEED_HI. A chain is a run of hops with at most HOP_GROUND seconds on the ground between a landing and the
-#                 next take-off; it ends, and its best is forgotten, when he stays on the ground longer, when an enemy comes
-#                 into view, or when his speed falls under HOP_SLOW (a new life begins standing still, so a death ends it
-#                 too). So a whole chain from 320 to 480 pays 160 x HOP_PAY (0.16 at 0.001) and never more, and speed lost
-#                 and regained inside a chain pays nothing: the pay is on the chain's running best. Two things keep it
-#                 from paying for what is not a gain from hop to hop: (1) a chain's first take-off sets its best and is
-#                 not paid (there is no best "so far"; counted from 320 instead, 63% of what the movement network's pupil
-#                 was paid on Blood Run came at first take-offs, for speed built running, 371 on average, and a chain
-#                 broken on purpose paid again at once: also after an enemy had shown for a moment); (2) speed he is
-#                 given in one frame of a chain, more than HOP_GIVEN units of it (a teleporter's exit, a jump pad, a
-#                 blast, a slope), raises the best unpaid: his from there on, but not gained by hopping. Policy players
-#                 only, on his own keys and on his legs alike. Not part of r_long, and nothing of it is in `dealt`.
-#                 Counters: hop_pay (the sum), hop_n (take-offs that paid), hop_takeoffs (his take-offs with nobody in
-#                 view, paid or not), hop_chains (chains begun: first take-offs). 0 = off.
-HOP_PAY = S.HOP_PAY
-#   HOP_QUIET=1   (v0.3.4, a pay change the owner approved on 2026-10-17) HOP_PAY pays nothing on the frames where, by his own
-#                 senses, the enemy is near: he heard him in the last HOP_QUIET_HEARD seconds (the hearing clock of the belief
-#                 inputs, v02_ht), or believes him within HOP_QUIET_NEAR units (v02_bel), or his intention is one of the map's
-#                 holding places. Equilibrium in self-play: both sides are paid less for noisy speed near each other, so
-#                 the approaches near the enemy get quieter while speed away from him is paid as before (goals 1 and 3:
-#                 speed and movement where it is free, positioning near the enemy). Counter: hop_quiet (take-offs it silenced).
-HOP_QUIET = S.HOP_QUIET
 # AWARE_LOG=1   (2026-10-18, the owner: "anything to help us confirm that he's doing the things we want him to") measuring
 #               only: counters of the awareness check (tools/awareness.py) in training, the counted seats in games (not runs):
 #               moving (250 u/s and over) with the enemy alive and not in view, his yaw within 30 degrees of the believed
@@ -1864,14 +1551,10 @@ HOP_QUIET = S.HOP_QUIET
 #               already faced) the time until he faces it (0.1 s bins to 2 s, then never); his speed and take-offs in view,
 #               unseen with the enemy near (heard within 2 s or believed within 700 units), unseen and far. Nothing is paid.
 AWARE_LOG = S.AWARE_LOG
-HOP_QUIET_HEARD = S.HOP_QUIET_HEARD   # (2026-10-18: settings; the owner's run sets 1 s and 300 units)
-HOP_QUIET_NEAR = S.HOP_QUIET_NEAR
-PLAY_VARS = PLAY_VARS + ("HOP_QUIET", "HOP_QUIET_HEARD", "HOP_QUIET_NEAR")
 # v0.3.4 D: WALK_NO_JUMP=1 (a PLAY_VAR; the owner's hard rule of 2026-10-17: in the game a held walk key does not stop a
 # jump, so walking means jump off): wherever his walk key is on as his hands and legs leave it, before the finger limits,
 # his jump (the vertical key's 1) is let go. Counter: walk_jump (frames of policy seats with both asked, before the rule).
-WALK_NO_JUMP = S.WALK_NO_JUMP
-PLAY_VARS = PLAY_VARS + ("WALK_NO_JUMP",)
+WALK_NO_JUMP = True
 # v0.3.4 C: SOLO_SELF=1 (a training switch, not a PLAY_VAR: the trainer's --solo-self-drive sets it) in item runs and jump
 # runs (run_k >= 0: no enemy) his legs do not carry him: he drives himself. The legs are still worked out as before (the
 # simulator's random numbers are the same), only their choices are not taken there; the switch input reads "off" there.
@@ -1881,7 +1564,6 @@ SOLO_SELF = S.SOLO_SELF
 # his own network always drives. The legs' network is still worked out by whoever feeds it (legs_prep) for the parts that
 # read it (legs_door, the gate and its motor layer), never to move him.
 NO_SWITCH = S.NO_SWITCH
-PLAY_VARS = PLAY_VARS + ("NO_SWITCH",)
 
 
 def walk_no_jump(a):
@@ -1937,7 +1619,6 @@ HOP_GROUND, HOP_SLOW, HOP_GIVEN, HOP_VZ = 0.4, 250.0, 40.0, 400.0     # (a jump 
 #                 costs nothing (the owner, 2026-10-19: few jumps in fights, his own choice there). 0: off. Counted:
 #                 stats["jump_cost"] (JC_COLS, the counted seats).
 JUMP_COST = S.JUMP_COST
-JC_COLS = ("player-frames where it applies (alive, no enemy in view)", "take-offs costed", "cost summed")
 # v0.3.7 (the owner's go of 2026-10-19), three switches, all off (or as today) by default:
 #   JUMP_EVERY=<share> (a PLAY_VAR, live; 1 = always) the jump key read from his output on every frame (on that share of the
 #                 frames between his hand's readings, drawn per seat and frame from a random stream of its own): his left hand
@@ -1978,16 +1659,9 @@ JC_COLS = ("player-frames where it applies (alive, no enemy in view)", "take-off
 #                 histogram of the chains' lengths as they end, 1 to HC_BINS and over), the network's seats alive.
 JE_ON = True     # (the machinery: the trainer's JumpCat, the codes sent with key_dec; JUMP_EVERY is always given now)
 JUMP_EVERY = min(1.0, max(0.0, S.JUMP_EVERY))    # (the share; read at every frame: live)
-AUTO_HOP = S.AUTO_HOP
-PLAY_VARS = PLAY_VARS + ("JUMP_EVERY", "AUTO_HOP")
+AUTO_HOP = False
 JE_COLS = ("frames_between", "presses_between", "presses_grid", "releases_between", "releases_grid")
-HOP_CHAIN = S.HOP_CHAIN
-HOP_CHAIN_MS = S.HOP_CHAIN_MS
-HOP_CHAIN_TOL = S.HOP_CHAIN_TOL
-HOP_CHAIN_STEP = S.HOP_CHAIN_STEP
-HOP_CHAIN_CAP = S.HOP_CHAIN_CAP
 HC_COLS = ("takeoffs", "starts", "gained", "kept", "lost", "paid", "pay", "kept_unpaid", "takeoffs_view", "ended_view", "frames_view", "frames")
-HC_BINS = 16
 #   GAME_P, LATE_P, WIN_PAY   stage B part 4 (docs/design/V02_STAGE_B.md; the owner, 2026-10-11: whole games "Yes", a frag
 #                 paid by what it moves his chance of winning "yes", late-game rounds from drawn states "yes, up to 25%").
 #                 Training switches, all off by default. Duels on a real map only: a group of more than two, the test
@@ -2027,7 +1701,7 @@ HC_BINS = 16
 #                 Counters: stats["games"] (GAMES_COLS); info["win_pay"] is the frame's pay by the game, per player.
 GAME_P = S.GAME_P
 LATE_P = S.LATE_P
-WIN_PAY = S.WIN_PAY
+WIN_PAY = False
 GAME_ON = GAME_P > 0 or LATE_P > 0
 assert GAME_P >= 0 and LATE_P >= 0 and GAME_P + LATE_P <= 1.0 + 1e-9, "GAME_P and LATE_P are shares of the games' time"
 GAME_LEN, LATE_AT = 600.0, 420.0
@@ -2152,13 +1826,11 @@ WS_COLS = ("his shadow WIN_PAY in games, summed", "its size", "his flat frag pay
 #   WIN_ADD=A     (b1.0, owner 2026-10-31: win chance "purely additive (or subtractive)" on the table; live, 0 by default, and at 0 with
 #                 WIN_W and FADE_V at 0 the simulator is what it was, to the bit) A x the win part added to the blend's pay, nothing else
 #                 moved: paid  (1 - v) x other + (1 - w) x combat + (w x G + A) x win.  It can be negative and is zero-sum, as the win part.
-WIN_LIVE = ("WIN_ADD", "WIN_W", "WIN_GAIN", "FADE_V", "WIN_LONG", "WIN_STACK", "WIN_TAU", "WIN_PA", "WIN_PS", "WIN_PRL", "WIN_PLG", "WIN_PRG",
-            "WIN_SHAPE_K", "WIN_SHAPE_TAU", "WIN_SHAPE_G")
 
 
 def _win_live():
     """(v0.5.1) WIN_W, WIN_GAIN, FADE_V, WIN_LONG and the stack term's names from the settings; ValueError on a value out of range"""
-    v = dict(WIN_ADD=S.WIN_ADD, WIN_W=S.WIN_W, WIN_GAIN=S.WIN_GAIN, FADE_V=S.FADE_V, WIN_LONG=S.WIN_LONG, WIN_STACK=S.WIN_STACK,
+    v = dict(WIN_ADD=S.WIN_ADD, WIN_W=S.WIN_W, WIN_GAIN=S.WIN_GAIN, FADE_V=S.FADE_V, WIN_LONG=False, WIN_STACK=False,
              WIN_TAU=S.WIN_TAU, WIN_PA=S.WIN_PA, WIN_PS=S.WIN_PS, WIN_PRL=S.WIN_PRL, WIN_PLG=S.WIN_PLG, WIN_PRG=S.WIN_PRG,
              WIN_SHAPE_K=S.WIN_SHAPE_K, WIN_SHAPE_TAU=S.WIN_SHAPE_TAU, WIN_SHAPE_G=S.WIN_SHAPE_G)
     for k_ in v:
@@ -2184,8 +1856,6 @@ globals().update(_win_live())
 WB_COLS = ("his frames in games", "the win part at G = 1 (WIN_SCALE x the change in his chance), summed", "its size",
            "the combat pay (frags, deaths, damage) before the blend, summed", "its size", "the other pay before the blend: size",
            "the pay after the blend: size", "frames with the blend on")
-WSH_COLS = ("his frames in games with the shaping on", "the shaping paid (k x (g PSI - PSI before)), summed", "its size",
-            "the corrections at a round cut before the game's end, summed", "his rounds cut so")
 #   WIN_JUDGE=<file.npz> (v0.6.1, owner 2026-10-28: "Build judge. Freeze now, train later"; unset = off, the simulator as before
 #                 to the bit) the win part's chance (the blend's, WIN_W) is the judge's (sim/win_judge.py, fitted by
 #                 tools/run/fit_b.py on his own self-play games, frozen): his lead, the time left (the period's in overtime), each
@@ -2218,7 +1888,7 @@ WIN_END = S.WIN_END
 #                 on; nothing is reset between periods (no done: the memory goes on). Saved moments are taken before the
 #                 limit only (a mid-game moment is at most at MID_HI; a respawn in overtime is not saved as a spawn moment).
 #                 Counters: stats["overtime"] (OT_COLS). A training switch: not a PLAY_VAR.
-OVERTIME = S.OVERTIME
+OVERTIME = True
 OT_LEN = 120.0
 OT_FRAMES = int(round(OT_LEN / DT))
 OT_CAP = S.OVERTIME_CAP
@@ -2299,7 +1969,6 @@ OPEN_COLS = ("his lives begun in games", "of them at a spawn point with the pros
 MID_START_P = S.MID_START_P
 SPAWN_START_P = S.SPAWN_START_P
 SPAWN_START_LEN = S.SPAWN_START_LEN
-SPAWN_START_BEL = S.SPAWN_START_BEL
 #   RAIL_START_P=<share>   (v0.3.6, the owner's go of 2026-10-19: "let's plan to add some rail practice tonight") rail range
 #                 starts: a share of the games' time, beside MID_START_P and counted like it (a round's kind is drawn by
 #                 share / length), in rounds that begin as a mid-game start does (a saved mid moment: score, clock, stacks,
@@ -2326,13 +1995,6 @@ RAIL_START_YAW = S.RAIL_START_YAW
 RAIL_START_AMMO = S.RAIL_START_AMMO
 RAIL_EARLY = 10.0                                          # (the counters: a start's first seconds)
 RAIL_TRIES = 16                                            # pairs tried at a start before the last one drawn stands
-RAIL_START_COLS = ("rail starts begun", "asked for with no mid moment saved: a whole game or another kind instead", "rail starts ended",
-                   "frames of matches in rail starts", "of them in a start's first RAIL_EARLY seconds",
-                   "rail shots in rail starts (counted seats): near", "mid", "far", "hits: near", "mid", "far",
-                   "frags by the rail: near", "mid", "far", "counted seats begun", "of them with a rail shot in the first RAIL_EARLY s",
-                   "seconds to that first shot, summed", "placements that took another pair (a line or the room not clear)",
-                   "the start distance, summed", "rail starts ended in the second half of the matches (the first seat is his)",
-                   "of those: he won", "level", "he lost")
 #   RDRILL=1, RDRILL_P=<share>   (2.2e, the owner's rail drill of 2026-11-19; docs/runs/2.2/2.2e/CARD.md "The rail drill": "him in a long
 #                 room, spawned at different distances to the enemy 500--1500 units. Enemy moves fastly and randomly with jumps. He has only
 #                 the rail no mg or gauntlet can move but has no other incentive in this space other than to just shoot at the enemy. he gets
@@ -2368,7 +2030,6 @@ RAIL_START_COLS = ("rail starts begun", "asked for with no mid moment saved: a w
 #                 The trainer is told a seat's frame is a drill by info's "rdr" (per seat); off (RDRILL unset): nothing of it runs.
 RDRILL = S.RDRILL
 RDRILL_P = S.RDRILL_P
-RDRILL_ALL = S.RDRILL_ALL   # (a TEST only, never in a run: every round a drill, from a process's first frame)
 RDR = 6                                                   # (RDRILL) the round kind (after NORMAL .. COURSE)
 RDR_LEN, RDR_PLACE, RDR_PLACES = 30.0, 10.0, 3
 RDR_LO, RDR_HI, RDR_YAW, RDR_JUMP = 500.0, 1500.0, 45.0, 0.2
@@ -2421,29 +2082,16 @@ assert not RDRILL or (0.0 <= RDRILL_P < 1.0 and PAY_SPLIT and GAME_ON), "RDRILL:
 #                 every run into env.rc_log). Counters: stats["race"] (RC_COLS), stats["rc_kind"], stats["rc_pt"] (his racing
 #                 frames: each term's sum and size), stats["rj_game"], stats["self_game"]. The trainer is told a racing seat by
 #                 info's "rdr" (3). Off (RACE unset): nothing of it runs, not one draw.
-RACE = S.RACE
+RACE = False
 RACE_P = S.RACE_P
 RACE_OWN = S.RACE_OWN
-RACE_ALL = S.RACE_ALL     # (a TEST only)
-RACE_FIX = S.RACE_FIX     # (a MEASUREMENT only: tools/run/race_ghosts.py)
 RACE_REPS = int(S.RACE_REPS)
 RCE = 7                                                   # (RACE) the round kind (after RDR)
 RACE_LEN, RACE_PAY, RACE_GAMMA = 60.0, 1.0, S.RACE_GAMMA
-RACE_LIM = (2.0, 6.0, 25.0)                               # the time limit: x the walker's time, at least, at most (seconds)
 RACE_HP, RACE_AR, RACE_ARMED = (50.0, 200.0), (0.0, 150.0), 0.5
 RACE_AMMO = {"rl": 10.0, "pg": 50.0}
 RACE_PITCH, RACE_SPEED, RACE_REACH = 89.0, 320.0, 36.0
-RACE_OWN_R = 400.0
 RACE_LEGS = _paths.repo(S.RACE_LEGS)
-RACE_GHOSTS = S.RACE_GHOSTS
-RC_COLS = ("stretches begun", "stretches ended", "legs begun", "legs finished", "legs won", "legs lost by time", "legs lost by death",
-           "legs finished slower than the ghost", "legs cut by the stretch's end", "his racing frames", "race pay", "progress pay",
-           "self damage", "rockets fired", "plasma fired", "rocket self damage", "plasma self damage", "items touched (not taken)",
-           "finish time summed", "the walker's time of finished legs summed", "the ghost's time summed (legs begun)", "ghost table reads",
-           "high legs finished", "of them by rocket", "of them by plasma", "of them by neither", "health and armor spent on finished legs",
-           "courses lost in lava", "the reference's version summed over its reads", "courses begun on his own reference", "K summed at course starts",
-           "the clock pay summed", "the charge at a death, lava or the limit summed", "the reference time summed (courses begun)",
-           "the race pay's absolute summed by seat-frame (progress + clock + charge)")
 RC_KIND = ("item", "floor", "high", "long", "named")       # (2.3b: kind 2 is a ROCKET course with RACE_B, 3 a long open course, 4 a named jump)
 RCK_COLS = ("begun", "finished", "won", "finished by rocket or plasma", "finish time summed", "the walker's time of finished summed",
             "health and armor spent on finished summed", "lost by death or lava", "lost by time", "rockets fired", "top speed summed (finished)")
@@ -2456,11 +2104,10 @@ RCK_COLS = ("begun", "finished", "won", "finished by rocket or plasma", "finish 
 #                 walking map's points it passed (a count table a map and item, per update). Appended to <dir>/train_<map>_<pid>.jsonl every 60 s
 #                 (or 500 rows) by the simulator's own process (a worker: the rollout never waits on the trainer for it). The ghost measurement
 #                 (RACE_FIX) keeps every leg's path and his place every 5th frame in env.rc_log (tools/run/race_hook.py, race_ghosts.py).
-RACE_LOG = S.RACE_LOG
+RACE_LOG = False
 RACE_LOG_DIR = S.RACE_LOG_DIR
 RACE_LOG_SAMPLE = int(S.RACE_LOG_SAMPLE)
-RCL_ITEMS = ("MH", "RA", "YA", "YA2", "RL", "RG", "LG")
-assert not RACE or (RDRILL and PAY_SPLIT and GAME_ON and 0.0 <= RACE_P < 1.0), "RACE: needs RDRILL=1 (the trainer's channel), PAY_SPLIT=1, whole games; RACE_P under 1"
+assert not False or (RDRILL and PAY_SPLIT and GAME_ON and 0.0 <= RACE_P < 1.0), "RACE: needs RDRILL=1 (the trainer's channel), PAY_SPLIT=1, whole games; RACE_P under 1"
 #   RACE_B=1, RACE_A=<A>, RACE_REF=<file>   (2.3b, docs/runs/2.3/2.3b/CARD.md: "speed, the standard jumps and rocket jumps, by racing against the
 #                 clock"; with RACE=1) THE RACES OF 2.3b. A COURSE (2.3a's leg; the list sim/race_legs.json of tools/run/race_legs.py, its kinds:
 #                 0 an item, 1 a floor spot, 2 a ROCKET course (a spot at least 64 units above the start within 400 units across, or a place the
@@ -2481,12 +2128,12 @@ assert not RACE or (RDRILL and PAY_SPLIT and GAME_ON and 0.0 <= RACE_P < 1.0), "
 #                 A K (limit - t), charged at once ("race"), so finishing at any time beats any death or time-out. A course cut by the stretch's
 #                 end: its last frame's two parts, nothing more. "dmg_taken" (his own damage at the game's price, not scaled by A) as 2.3a; every
 #                 other term 0. The trainer is told a racing seat by info's "rdr": 3, on a rocket course 4. Off (RACE_B unset): 2.3a's races.
-RACE_B = S.RACE_B
+RACE_B = False
 RACE_A = S.RACE_A
 RACE_REF = S.RACE_REF
 RACE_B_SPEED, RACE_B_HP, RACE_B_AR, RACE_B_RL = 600.0, (100.0, 200.0), (0.0, 150.0), 10.0
 RCB_ROCKET, RCB_LONG, RCB_NAMED = 2, 3, 4
-assert not RACE_B or (RACE and RACE_A > 0.0), "RACE_B: needs RACE=1 and RACE_A above 0"
+assert not False or (False and RACE_A > 0.0), "RACE_B: needs RACE=1 and RACE_A above 0"
 #   PRO_START_P=<share>   (v0.3.7, the owner's go of 2026-10-19: "this is what I thought they were. Can we do that instead?")
 #                 pro starts: rounds that begin at a moment of a pros' duel on this map (sim/pro_moments/<map>.npz of
 #                 tools/pro_moments.py: every few seconds of the demos' live games, both players in play, the items' states
@@ -2637,14 +2284,6 @@ HIGH_Z = S.HIGH_Z
 RAIL_FAR_PAY = S.RAIL_FAR_PAY
 RAIL_FAR_LO = S.RAIL_FAR_LO
 RAIL_FAR_HI = S.RAIL_FAR_HI
-#   RAIL_STREAK_PAY (the owner, 2026-10-21: "a slight reward for stringing together consecutive hits on the rail") a rail hit that
-#                 follows a rail hit (his last rail shot hit too; a miss or his death ends the string) pays the shooter
-#                 RAIL_STREAK_PAY x (hits in the string - 1), at most RAIL_STREAK_CAP times, and takes the same from the one hit
-#                 (zero-sum, as RAIL_FAR_PAY; booked with it in the rail counters' pay got). Equilibrium in self-play: each side
-#                 is paid for its strings what it pays for the other's: a careful rail (a shot he will land) is worth more than
-#                 a hopeful one, and being railed twice costs more, so getting out of a railer's line after the first hit
-#                 matters (goals 2 and 4: weapon use, counterplay). 0: off. A training switch (pay only).
-RAIL_STREAK_PAY = S.RAIL_STREAK_PAY
 RAIL_STREAK_CAP = int(S.RAIL_STREAK_CAP)
 #   PREAIM_PAY=<k> (v0.3.9, the owner, 2026-10-21, after his Blood Run duel against v0.3.8: pre-aiming, "looking where the enemy will
 #                 come from when it matters") a fresh sighting between the two players of a duel: the frame the line between them
@@ -2705,8 +2344,6 @@ assert not MIX_FIRST or STAGGER_START, "MIX_FIRST needs STAGGER_START (a first w
 #                 2 s (_watch_ring) are kept only while it (or WATCH_PAY) is on and only read the state: no random draw.
 LG_QUIET_COST = S.LG_QUIET_COST
 LGQ_UNSEEN, LGQ_FULL, LGQ_HEARD = 3.0, 10.0, 2.0          # (LG_QUIET_COST) out of view from 3 s, full at 10 s; a sound within 2 s holds it
-LGQ_COLS = ("player-frames where it applies (alive, games, counted seats)", "quiet frames (r > 0)", "quiet frames with the LG in hand",
-            "cost summed (counted seats)")
 #   WATCH_PAY=<k> (v0.3.10, live; the owner, 2026-10-22: "back pay for 'having been looking in the right direction prior to enemy
 #                 seen'. This is the first step into resurrecting the 'pay for knowing where the enemy is'") at each fresh
 #                 sighting (exactly PREAIM_PAY's event: the line between the two opens after PREAIM_SHUT s or more shut, both
@@ -2725,8 +2362,6 @@ LGQ_COLS = ("player-frames where it applies (alive, games, counted seats)", "qui
 #                 the counted seats.
 WATCH_PAY = S.WATCH_PAY
 WATCH_WIN, WATCH_DEG, WATCH_RING = 60, 45.0, 80           # frames looked back (1.5 s), the angle where w reaches 0, the ring kept (2 s)
-WATCH_X_COLS = ("sightings (counted seats)", "pay to every seat, summed (zero-sum: 0)", "pay to the counted seats",
-                "pay, absolute, summed over every seat")
 #   LG_DEAF=1     (v0.3.10, a PLAY_VAR: the checkpoints, checks and plugins carry it; the owner's choice of 2026-10-22, from the game's
 #                 sound files: scratchpad lghum/REPORT.md) his own lightning gun muffles his hearing. While the weapon in his hand
 #                 is the LG (alive) and he is not firing it: an enemy footstep (a footstep alone, not a jump, a landing or a
@@ -2738,16 +2373,14 @@ WATCH_X_COLS = ("sightings (counted seats)", "pay to every seat, summed (zero-su
 #                 (pickups, jumps, landings, shots, pain: hear(), _hear, note_shots, the pain sound, note_pickup, note_take, the
 #                 item belief) within LGD_FIRE_EVT (1,000) at most. Item returns, a death's obituary and his own sounds are as
 #                 before. The footstep rules need HEAR_FIX (on since v0.3.8). Off: the simulator as it was.
-LG_DEAF = S.LG_DEAF
+LG_DEAF = True
 LGD_STEP = S.LGD_STEP
 LGD_FIRE_STEP = S.LGD_FIRE_STEP
 LGD_FIRE_EVT = S.LGD_FIRE_EVT
 LGD_DIR = S.LGD_DIR
 LGD_LOUD = S.LGD_LOUD
-PLAY_VARS = PLAY_VARS + ("LG_DEAF", "LGD_STEP", "LGD_FIRE_STEP", "LGD_FIRE_EVT", "LGD_DIR", "LGD_LOUD")
 RAIL_COLS = ("frames", "shots_near", "shots_mid", "shots_far", "hits_near", "hits_mid", "hits_far",
              "hand_near", "hand_mid", "hand_far", "hand_view_near", "hand_view_mid", "hand_view_far", "pay_got", "pay_lost")
-PLAY_VARS = PLAY_VARS + ("RAIL_FAR_PAY", "RAIL_FAR_LO", "RAIL_FAR_HI")
 # ZOOM_PERCEPT (v0.3.8, the zoom check of 2026-10-19; a PLAY_VAR, 0 = off): zoomed as a person is. His hand noise already
 #              shrinks with the zoom (MOTOR_NOISE on the zoomed movement, MOTOR_BASE and TURN_CAP times ZOOM); two things
 #              did not: (1) the sight error PERCEPT_SIGMA (degrees) is ZOOM as large while zoomed (the target is drawn
@@ -2756,17 +2389,11 @@ PLAY_VARS = PLAY_VARS + ("RAIL_FAR_PAY", "RAIL_FAR_LO", "RAIL_FAR_HI")
 #              movements up to 1 degree unzoomed (in view degrees: up to ZOOM degrees while zoomed), not view movements
 #              up to 1 degree. The game: the owner's cg_zoomfov 42 against cg_fov 103 (0.41) with cg_zoomScaling 1 (the
 #              mouse turns the view by the same ratio) is ZOOM = 0.4.
-ZOOM_PERCEPT = S.ZOOM_PERCEPT
+ZOOM_PERCEPT = True
 TRAIL_RELOAD = S.TRAIL_RELOAD
 RAIM_BELIEF = S.RAIM_BELIEF
 SIGHT24_G = S.SIGHT24_G
 LEGS_RLD_G = S.LEGS_RLD_G
-PLAY_VARS = PLAY_VARS + ("ZOOM_PERCEPT", "MOUSE_DENSE", "KEY_EVERY", "KEY_BURST",
-                         "TRAIL_RELOAD", "RAIM_BELIEF", "SIGHT24_G", "LEGS_RLD_G")
-#   TRICKS=1      the scripted opponents of docs/SCOPE_v15.md (the personas holder, lobber, watcher) get what they need:
-#                 ways to places that are not items (the spawn points, posts to watch an item from). Off: none of it is
-#                 built, and those personas play as the plain item runner.
-TRICKS = S.TRICKS
 HOLD_HUNT, HOLD_HUNT_P = 10.0, 0.6                         # the holder after a frag: seconds he looks for him, and how often
 WATCH_SECS = 25.0                                         # the watcher keeps a post this long
 LOB_PG_NEAR, LOB_PG_FAR = 150.0, 1000.0                    # ... and in a fight it holds the plasma gun at these distances
@@ -2778,10 +2405,6 @@ for part_ in (S.TRICK_P).split(","):
         TRICK_P[("holder", "lobber", "watcher").index(part_.split(":")[0].strip())] = float(part_.split(":")[1])
 P_NOISE[HOLDER:WATCHER + 1] = S.TRICK_NOISE                # their aim: degrees of noise a frame
 HOLD_STACK = S.HOLD_STACK   # the share of his rounds the holder starts ahead (100 armor, the big weapons)
-#   RUN_TEACHER=1 item runs: the strafe-jumping movement network (the trainer's --teacher) shows keys, jump and view toward
-#                 his target, in place of the walking teacher's keys (those stay where the network has no way).
-#   STACK_KEYS=0  no key labels in normal games (v13: the walking teacher's keys for a bare or low player with nobody about).
-RUN_TEACHER = S.RUN_TEACHER
 STACK_KEYS = S.STACK_KEYS
 #   BLIND_RULE=1  shots with no enemy seen or heard for a second (owner, 2026-10-09). Until v13 every frame of fire then cost
 #                 BLIND_FIRE_COST, whatever the weapon: a rocket held down blind cost 19 points of damage, and he fired
@@ -2806,18 +2429,13 @@ LAVA_DMG, SLIME_DMG, LAVA_TICK = 30.0, 10.0, 0.5
 C_LAVA, C_SLIME, C_WATER = 8, 16, 32                       # brush contents
 PRO_JUMP_AT = S.PRO_JUMP_AT
 CONTEST_T = (4.0, 8.0)
-SHOT_REF_FIRE = 16.0
-SHOT_NEAR_S = 3.0
 SHOT_DMG = W_DMG * np.where(np.arange(NW) == SG, SG_PELLETS, 1).astype(np.float32)     # a whole shot's damage
 SHOT_UNIT = np.array([10, 10, 100, 100, 10, 10, 50, 50, 1], np.float32)                # one pickup's worth (the spawn's bullets)
 BELIEF_SEE = 1500.0                                    # an item's place is seen up to this far (as the item inputs)
 PRO_RL_EDGE = 1.5
-STYLE_DMG = S.STYLE_DMG
-STYLE_BAND = S.STYLE_BAND
 STACK_TEACH_QUIET = 1.5
 INTENT_HOLD = S.INTENT_HOLD     # (v11: longer, with a release when the item is gone, see intend)
 INTENT_VALUE = (0.0, 1.0, 1.0, 0.25, 0.25, 0.25, 0.5, 0.5, 0.0) + (0.0,) * 8     # (the enemy, a holding place: no pay for the way)
-CLAW_ON_DEATH = False                                  # the trip's pay was also taken back when he died on the way: with half the
                                                        # trips ending in death the long ones (mega, red) lost money and he chose the
                                                        # launcher 92% of the time (v9 night, 2026-10-07). Now only a trip given up is clawed back (owner)
 ACTION_DIMS = (3, 3, 3, len(TURN), len(PITCH), 2, 1 + NW, 2, 2, 2, len(INTENTS), 2, N_WAYS)  # ..., walk, zoom, lift the mouse, intention, his legs (LEGS), his way (WAYS)
@@ -2867,7 +2485,6 @@ N_ROUTE = len(ROUTE_ITEMS)                               # v8: seconds only; the
 # a quiet moment (action "lift"). Set from the owner's sessions: longest one-way turn 219 degrees (99 in 100 under
 # 170), pauses inside long turns 125 ms. Inputs: where the hand is on the pad (-1 to 1), mouse in the air: 2
 PAD_DEG, PAD_LIFT = S.PAD_DEG, 5
-PLAY_VARS = PLAY_VARS + ("WALK_SILENT", "FAST_HANDS", "PAD_DEG")
 N_PAD = 2
 # Hearing (2026-10-06): in the game a sound tells where it comes from, whether it is above or below, and whether
 # its maker is coming or going. For the nearest enemy heard (running steps, jumps and landings, shots, within
@@ -2900,18 +2517,9 @@ N_EAR = 7 + 2
 #                    player back 2.1 s after his death at the earliest and forces it at 4.5 s; Bobby taps fire and is
 #                    back in 2.1 to 2.4 s (median 2.125). Pay unchanged: the death costs what it did, the wait pays nothing.
 #                    Counters: rsp_waits (deaths that waited), rsp_wait_frames (player-frames out of play).
-HEAR_QL = S.HEAR_QL
-HEAR_QL_RANGE = S.HEAR_QL_RANGE
-#   SPAWN_QL=1       (a PLAY_VAR) the spawn points are the game's: info_player_start counts as one (Quake 3's g_client.c spawns
-#                    it as an info_player_deathmatch; the simulator left it out). Of the twelve maps only Furious Heights
-#                    (16, 352, 24: 7.2% of the pros' 2,047 respawns there) and Dismemberment (666, 1036, -8: 23.8% of 1,188)
-#                    have one. The rule (_spawn: random among the far half of the points from the enemy) is unchanged:
-#                    of the rules tried on 14,937 respawns of the pros (spectators' demos, the enemy's place known) it fits
-#                    best (86.9% inside the half; Quake 3's far half from the death place 70.2%; uniform 50%).
-SPAWN_QL = S.SPAWN_QL
+HEAR_QL = True
 RESPAWN_QL = S.RESPAWN_QL
 RESPAWN_QL_FRAMES = int(round((2.1) / DT))
-PLAY_VARS = PLAY_VARS + ("HEAR_QL", "HEAR_QL_RANGE", "RESPAWN_QL", "SPAWN_QL")
 # More of what a player sees and remembers (2026-10-06, after an audit of the inputs):
 #   hazards: 8 directions round him at 96 and at 224 units, is the floor there lava (hurts) 16, a deadly drop 16.
 #     Only inside his field of view, like the floor readings. Before, a deadly drop read like any ledge.
@@ -3009,7 +2617,7 @@ N_B2 = HOLD_SLOTS * B2_F
 # for v0.2's inputs; note_dealt() for every hit he lands on a living enemy; _es_set() for a seat a newcomer takes; on a frame
 # on which observe() is not called, _es_update() (the plugins' v02_tick). The filter advances a frame at every observe():
 # call observe() once a frame (as for v0.2's clocks).
-EN_STACK = S.EN_STACK
+EN_STACK = True
 N_ES = 6
 ES_MU_H = S.ES_MU_H
 ES_MU_A = S.ES_MU_A
@@ -3018,18 +2626,7 @@ ES_SD_A = S.ES_SD_A
 ES_TAU = S.ES_TAU
 ES_WEAK = 80.0
 ES_BAND_VAR = 25.0 ** 2 / 12.0                             # the spread of a health known to lie in a band of 25
-# v0.3.1, B-256 (the owner, 2026-10-15: "build ALL of these things"), HUNT: the enemy as a target of his intention, the
-# choice "EN" (EN_INTENT) of FIGHT_TARGET with the place he believes the enemy at as v0.2's inputs have it (v02_bel: seen
-# or heard in the last V02_KNOWN seconds of this round, and not known dead since; with his reaction time and his error of
-# sight), not only where he last saw him. His way and his legs are given the route goal that lies nearest (in seconds of
-# way FROM the believed place) to it, an item's or (TARGETS) a holding place's, as an item's place is given today; the
-# inputs "his way" show the way there and the input "his intention is the enemy" is on. Reached when the enemy is in
-# view (he may choose anew at once), given up when nothing is believed of him any more. Nothing is paid for the way:
-# it pays by what the fight brings. With the switch off (and FIGHT_TARGET off) the choice counts as "nothing". A network
-# of v0.3's shape has the row shut (its bias -20): tools/hunt_init.py makes it a copy of "nothing" that is never chosen,
-# and opens it out of "nothing" (--from-nothing). A game server's plugin: intent_release() calls note_hunt().
-HUNT = S.HUNT
-EN_ON = FIGHT_TARGET or HUNT
+EN_ON = False or True
 # v0.4, the head (docs/v0.4/BUILD_v0.4.md section 3), HEAD_EVENTS=1 (a PLAY_VAR, off by default): what happened to him since
 # the head last asked, as he could know it (never more than his inputs could tell him). head_events() gives [players, 32]
 # float32 (HEAD_EVENT_COLS) and starts the count again; the trainer asks on the head's ticks. Fed by hooks that a game
@@ -3054,7 +2651,7 @@ EN_ON = FIGHT_TARGET or HUNT
 #   win_band    on the frame that ends such a game (done): the band of his final score margin (his frags less the best of
 #               the others', a mid-game start's saved score included, overtime played out): 0 for -5 or less, 1 for -4 to -1,
 #               2 level, 3 for 1 to 4, 4 for 5 or more (WIN_BAND_EDGES); -1 on every other frame
-HEAD_EVENTS = S.HEAD_EVENTS
+HEAD_EVENTS = False
 HEAD_EVENT_COLS = ("dmg_dealt", "dmg_taken", "frag", "died", "en_seen", "en_heard",
                    "took_mh", "took_ra", "took_ya", "took_rl", "took_rg", "took_lg", "took_small",
                    "en_took_mh", "en_took_ra", "en_took_ya", "en_took_rl", "en_took_rg", "en_took_lg", "en_took_small",
@@ -3081,70 +2678,14 @@ HEAD_FALL_DROP = 64.0
 HEAD_HEARD_CAP = 8.0                                       # en_heard: at most this many a tick (a tick is 8 frames)
 WIN_BAND_EDGES = (-4.5, -0.5, 0.5, 4.5)                    # margin -> band: np.digitize(margin, WIN_BAND_EDGES)
 WIN_KINDS = (1, 3)                                         # self.game: a whole game, a mid-game start
-PLAY_VARS = PLAY_VARS + ("HEAD_EVENTS",)
-# v0.3.6 (docs/v0.4/ROCKETS_v0.3.6.md items 1 to 4; the owner, 2026-10-17: rockets are aimed at things, the floor under the
-# enemy, a wall, around a door, and splash is what to expect). Two switches, both PLAY_VARS and off by default; with them
-# off their inputs are zeros and nothing else changes (nothing they work out is kept or read by anything else, and they draw
-# no random numbers). Both come after N_ES at the end of the inputs; each has a token of its own in the attention part
-# (sim/attn.py's LATE kinds "rocket" and "prefire"; tools/v036_init.py gives an older network them with their gate shut).
-# A game server's plugin needs nothing more: they are made in observe() from what it keeps for the older inputs (the
-# state, his weapon and hands, the enemy's known place, v0.2's belief, the walking map and its ways: tools/prep_ways.py).
-# RL_AIM=1, the last N_RAIM inputs but N_PREF: with the rocket launcher in his hand (and alive)
-#   the backstop (5): that it is on; where a rocket fired now along his view would explode (a trace from his eyes with the
-#     shots' mask, RAIM_FAR at most): its distance / 2000 (capped at 2: nothing within RAIM_FAR), its height against his
-#     eyes / 300 (-1 to 1); with the enemy in view (as the lead inputs: noticed, his reaction time late), that distance less
-#     the enemy's / 500 (-1 to 1: below 0 it bursts before him) and the splash he would take there: 1 - the distance from
-#     the burst to him / the rocket's splash radius (0 to 1; 0 = out of it).
-#   the floor aim point (9), with the enemy in view: the floor under where he will be when a rocket fired now reaches that
-#     floor (the lead inputs' flight time, worked out to the floor point; the enemy's own fall in the air as there; the floor
-#     traced straight down from above that place, 1024 units, the shots' mask): that it is on; yaw from his crosshair to it
-#     coarse (/ 30) and fine (/ 2); pitch coarse (/ 15) and fine (/ 2); a floor found; the enemy's feet above that floor then
-#     / 200 (0 to 2: knocked or jumping high); the flight time / 1.5 (0 to 2); a clear line from his eyes to that point.
-#   the nearest wall by that place (6), with the enemy in view: RAIM_WALL_N level traces from the predicted place (at the
-#     height of his middle, RAIM_WALL units at most): that one hit; its way from that place in his own frame (sin, cos);
-#     its distance / RAIM_WALL; yaw (/ 30) and pitch (/ 15) from his crosshair to the point it hit.
-RL_AIM = S.RL_AIM
 N_RAIM = 20
 RAIM_FAR, RAIM_WALL, RAIM_WALL_N = 4096.0, 192.0, 8
-# PREFIRE=1, the last N_PREF inputs: the pros' blind-shot places of ONE weapon (the owner, 2026-10-18: rockets, grenades and
-# plasma are aimed differently; sim/pro_places/<map>_rl.json, _gl.json, _pg.json of tools/pro_places.py --weapon; the mixed
-# <map>.json that BLIND_PLACES and v0.2's place inputs read is not used here) that lie on the enemy's believed way to him:
-# with v0.2's belief of the enemy (v02_bel: seen or heard in the last V02_KNOWN seconds, not known dead since), the enemy NOT
-# in view, he alive. The list: the weapon in his hand when it is the rocket launcher, the grenade launcher or the plasma gun
-# with ammunition and the map has a list for it; with any other weapon in his hand (or the one in hand without a list) the
-# first of rockets, grenades, plasma that he has with ammunition and the map has a list for (PF_KINDS): a pre-fire is chosen
-# before the switch to the weapon that makes it, and the rockets are the pre-fire weapon first; none: zeros. Three numbers of
-# each slot say which list it is. The places are ranked by how far off the way they lie: the seconds of way from the believed
-# place to the place and from it to him, less the way from the believed place to him (the walking map's table of ways,
-# N_V02's), nearest the way first (ties: the nearer to the enemy); places within PF_SELF units of him are left out (his own
-# splash). For each of the PF_SLOTS nearest (PF_F numbers; zeros in a slot with none): yaw from his crosshair to it / 30 and
-# pitch / 15 (-1 to 1; the point the pros' shots land, PF_LIFT above it); its distance from his eyes / 2000 (to 1.5); when
-# the enemy could be there: the seconds of way from the believed place to it less the time since that belief / 5 (-1 to 1:
-# below 0 he could have passed it); the list's weapon's flight there / 1.5 (0 to 2: a rocket at 1000 units a second, a plasma
-# cell at 2000, a grenade along its low arc; 0 where no grenade reaches); a clear line from his eyes (traced every frame);
-# how far off the way / 5 seconds (0 to 1); that weapon's pros' share of their blind shots there / 15; the grenade list
-# only: the pitch from his crosshair to the low arc that lands a grenade there / 15 (-1 to 1; 0 where none reaches, as the
-# grenade arc inputs: lofted 0.2); that the slot holds a place; the list: rockets, grenades, plasma (one of three). A token a
-# slot ("prefire").
-PREFIRE = S.PREFIRE
 PF_SLOTS, PF_F = 3, 13
 PF_KINDS = ("rl", "gl", "pg")                              # the lists, and the order of the fallback
 N_PREF = PF_SLOTS * PF_F
 PF_SELF, PF_LIFT, PF_TOL = 160.0, 2.0, 24.0
-# EMERGE_IN=1 (v0.3.6, the owner, 2026-10-18), the last N_EMG inputs: where the enemy he believes in would come into his view.
-# The walking map's way (walk, jump and teleporter links) from the believed place (v02_bel) to him, greedy by the table of
-# ways (N_V02's), then walked back from him to the last point of it that his eyes see (a clear line, the shots' mask): the
-# emergence point (the measuring version: AWARE_LOG's aw_emg). Worked out every EMG_EVERY frames a player (staggered) and
-# held between; its direction from his eyes is read every frame. Live only while the belief is fresh (EMG_FRESH seconds at
-# most) and the enemy is not in view; zeros otherwise. The inputs: live; sin and cos of the yaw from his facing to the point;
-# that yaw / 30 (-1 to 1); the pitch from his view / 15 (-1 to 1); the distance from his eyes / 1500 (to 2); the point is the
-# believed place itself (the whole way in sight); a way exists (0: none within the table's 16 s: the point inputs zeros).
-# A token of its own ("emerge", sim/attn.py's LATE): a part of no older token, so that an older network's tokens keep their
-# rows (tools/v036_init.py gives it with its gate shut). A game server's plugin needs nothing more (observe() keeps it).
-EMERGE_IN = S.EMERGE_IN
 N_EMG = 8
 EMG_EVERY, EMG_FRESH, EMG_STEPS = 4, 5.0, 96
-PLAY_VARS = PLAY_VARS + ("RL_AIM", "PREFIRE", "EMERGE_IN")
 # DRIFT_IN=1 (v0.3.8, the owner, 2026-10-20: "promising"; a PLAY_VAR, off by default), the last N_DRIFT inputs: how fast the
 # enemy slides across his screen. The crosshair-to-enemy angles he already reads (opp_feat's coarse and fine yaw and pitch)
 # are where the enemy is against the crosshair; a person also sees directly how fast that gap changes. The rate is the
@@ -3166,12 +2707,8 @@ PLAY_VARS = PLAY_VARS + ("RL_AIM", "PREFIRE", "EMERGE_IN")
 # same smoothed. A token of its own ("drift", sim/attn.py's LATE2, after every older kind: older networks keep their rows;
 # tools/v038_init.py gives it with its gate shut). A plugin needs nothing more than observe() once a frame (it keeps the
 # state; the plugins clear it where they clear opp_hist and on frames without observe()).
-DRIFT_IN = S.DRIFT_IN
+DRIFT_IN = False
 N_DRIFT = 4
-# SM_ITEMS=1 (b1.2c, owner 2026-11-01: "He needs to know where they are ... and what they are"; "he does not need to be forced to time shards and 25hp bubbles"; "But he DOES need to pick them up"; a PLAY_VAR, off by default: zeros), the last N_ITEMS inputs:
-# the SM_SLOTS small health and armor places nearest him by his way, nearest first, SM_F numbers a slot, one attention token a slot. A place is an item (25, 50, green), or a group of bubbles or of shards (the same kind within SM_GROUP units of another: they lie in twos and threes). There; what it is (5);
-# where it is from him, turned to his facing (3: units / 1000; a group: its member nearest the group's middle); the seconds of his way (/ 10, 3 with no way); the next step of that way, turned to his facing (2: a unit vector); something there, by what he knows (seen, heard taken, or taken by him; ITEM_BELIEF's rule, its look at the places every 0.4 s); the points it would give him now (/ 50). No clocks.
-SM_ITEMS = S.SM_ITEMS
 SM_SLOTS, SM_F, SM_GROUP = 8, 14, 200.0                    # (with groups the ten maps hold 7 to 12 places)
 N_ITEMS = SM_SLOTS * SM_F
 # (1.7, COMBAT; docs/runs/1.7/BUILD.md part 6: "the point to watch or shoot as a few inputs of the hands (its direction from his view,
@@ -3204,7 +2741,6 @@ N_YT = 4
 #   to it (an item's way; a holding place: its own place)
 N_SP = 8
 N_SPT = 3 * len(INTENTS)
-SPACE_IN = S.SPACE_IN
 SPACE_GATE = S.SPACE_GATE
 assert 0.0 <= SPACE_GATE <= 1.0, "SPACE_GATE must be within 0 .. 1"
 SP_DMG, SP_GAIN, SP_HOPS = 40.0, 20.0, 6
@@ -3228,7 +2764,6 @@ DRIFT_TAU = S.DRIFT_TAU
 DRIFT_SMOOTH = S.DRIFT_SMOOTH
 DRIFT_JUMP = 64.0
 DRIFT_SCALE = (180.0, 90.0)
-PLAY_VARS = PLAY_VARS + ("DRIFT_IN", "DRIFT_DELAY", "DRIFT_SIGMA", "DRIFT_WEBER", "DRIFT_MIN", "DRIFT_TAU", "DRIFT_SMOOTH")
 # FIRE_QL=1 (v0.3.8, off by default; a PLAY_VAR: the plugins follow it; meant with RL_QL and MISSILE_POINT): every
 # weapon fires on the frame of the command, as Quake Live does for a driven bot, not one frame later (fire_q; the rocket
 # already does under RL_QL). How the game makes the shot (minqlx/botctl.c: the frame's command is moved as three, the
@@ -3254,28 +2789,10 @@ PLAY_VARS = PLAY_VARS + ("DRIFT_IN", "DRIFT_DELAY", "DRIFT_SIGMA", "DRIFT_WEBER"
 #     (weaponlab3, 2026-10-03: 100, 60 and 25 damage at 100, 300 and 600 units on every repeat; the rounded share of the
 #     simulator's spread gives exactly 100, 60, 25).
 # The plugins send every press at once (duelbot.drive: no press_q hold; the rocket's only with RL_QL).
-FIRE_QL = S.FIRE_QL
-# (KNOCK_QL, 2026-11-13; docs/research/MECHANICS.md section 7.1; weaponlab set 6, data/weaponlab6) the small kicks as Quake Live gives
-# them: the lightning, the machine guns and each shotgun pellet push by int(damage x g_knockback_<weapon>) points (LG 1.75, MG 1,
-# HMG 1, SG 1 a pellet; 5 u/s a point), and get NO no-friction time: on the ground friction eats 15 u/s a frame from the hit frame
-# on (measured: a tick 34.9, 19.9, 4.9). Q3 floors that time at 50 ms; the game behaves as if a time under 50 ms (2 x the points)
-# is not set at all (inferred: the rail's 136 ms and the rocket's 180 ms keep their speed, as measured). Measured in the air: 47.5 / 23.8 / 38.0 / 357 u/s horizontal (a lightning tick, a bullet, a heavy bullet, a full
-# shotgun shot, aimed 18-44 degrees up); the old W_KNOCK factors (1.167, 0.4, 0.625, 0.85) were fitted to the speed left after the
-# hit frame's ground friction and gave 33 / 9.5 / 24 / 303 in the air. Off = the simulator before, to the bit.
-KNOCK_QL = S.KNOCK_QL
+FIRE_QL = True
 KNOCK_QL_F = {2: 1.75, 3: 1.0, 7: 1.0, 4: 1.0}           # LG, MG, HMG, SG (the weapon indices: RL, RG, LG, MG, SG, GL, PG, HMG, G)
-# (KNOCK_NOW, 2026-11-13; weaponlab set 7, data/weaponlab7) an instant hit (rail, lightning, machine guns, shotgun, gauntlet) moves
-# its target in the hit frame, as the game does: the shooter's shot comes in his own frame before the target's move, so the target's
-# whole frame is moved with the kick (measured: in the hit frame the target goes velocity x 25 ms, its new velocity, for the lightning,
-# the machine gun and the rail). A rocket does not (its explosion comes after the players' moves: measured, no move in its hit frame),
-# so projectiles stay as they are. The simulator moves everyone first and shoots after; under KNOCK_NOW a player hit this frame is
-# put back to the frame's start, given the frame's kicks and moved again with the same commands (the same as the first move when
-# nothing else changed him this frame, checked each time; if something did, the kick goes on the frame's end as before). Off = the
-# simulator before, to the bit.
-KNOCK_NOW = S.KNOCK_NOW
 HS_W = np.array([k_ != "proj" for k_ in W_KIND], bool)    # (FIRE_QL) the instant weapons
 FIRE_MZ, FIRE_FLY = 5.0, 0.050                            # (FIRE_QL) the plasma's and the grenade's muzzle and first flight
-PLAY_VARS = PLAY_VARS + ("FIRE_QL",)
 # The senses as a person has them (v0.3.8; the input audit of 2026-10-20: scratch patches measured on v0.3.7's network, then
 # made switches here). All PLAY_VARS, all off by default; off, the simulator is what it was (fixed runs, bit for bit).
 #   HEAR_FIX=1       (with HEAR_QL for the walls) hearing by the game's events. Footsteps are events: one every HF_STEP_DT
@@ -3289,7 +2806,7 @@ PLAY_VARS = PLAY_VARS + ("FIRE_QL",)
 #                    error (HF_LOUD), once a sound; the closing-speed column 0 (a sound does not tell it); a weapon's hum
 #                    (heard every frame) has a direction error that drifts (HF_HUM_TAU seconds, 1) instead of a fresh one a
 #                    frame. The plugins make the same events (_hf_steps) and place the enemy by the same rule (_hf_place).
-HEAR_FIX = S.HEAR_FIX
+HEAR_FIX = True
 HF_STEP_DT = S.HF_STEP_DT
 HF_STEP_SPEED = S.HF_STEP_SPEED
 HF_DIR = S.HF_DIR
@@ -3297,7 +2814,6 @@ HF_LOUD = S.HF_LOUD
 HF_HUM_TAU = S.HF_HUM_TAU
 HF_UP = S.HF_UP                       # (units: the height error of a sound)
 HF_STEP_FRAMES = max(1, int(round(HF_STEP_DT / DT)))
-PLAY_VARS = PLAY_VARS + ("HEAR_FIX", "HF_STEP_DT", "HF_STEP_SPEED", "HF_DIR", "HF_LOUD", "HF_HUM_TAU", "HF_UP")
 #   VEL_FIX=1        the enemy's velocity as a person reads it, wherever his inputs use it (the velocity inputs, his speed when
 #                    last seen, the believed place v02_bel that is made of it, the lead of a rocket or a plasma ball, the
 #                    rocket's floor aim point): VEL_DELAY_MS old (200: the same as before, now a setting), times a scale error
@@ -3308,25 +2824,22 @@ PLAY_VARS = PLAY_VARS + ("HEAR_FIX", "HF_STEP_DT", "HF_STEP_SPEED", "HF_DIR", "H
 #                    0.5; at most half the distance); every input built on that place takes it (his place, his apparent
 #                    size, the lead's flight time, the grenade arc, the rocket aim, the believed place).
 #                    Both are kept in observe(): the plugins have them as they are.
-VEL_FIX = S.VEL_FIX
+VEL_FIX = True
 VEL_DELAY_MS = S.VEL_DELAY_MS
 VEL_WEBER = S.VEL_WEBER
 VEL_TAU = S.VEL_TAU
 VEL_MIN = S.VEL_MIN
-RANGE_FIX = S.RANGE_FIX
 RANGE_WEBER = S.RANGE_WEBER
 RANGE_TAU = S.RANGE_TAU
-PLAY_VARS = PLAY_VARS + ("VEL_FIX", "VEL_DELAY_MS", "VEL_WEBER", "VEL_TAU", "VEL_MIN", "RANGE_FIX", "RANGE_WEBER", "RANGE_TAU")
 #   PROJ_FIX=1       (with PROJ_SEE) an enemy projectile as a person sees it: noticed only after PROJ_NOTICE_MS (100) in his
 #                    sight on end (the view cone, a clear line); what he reads of it (place, speed, and the closest pass and
 #                    its time worked out from them) is PROJ_READ_MS (100) old; a grenade's fuse only if he has seen it on
 #                    every frame since it left (else the fuse input reads 0, as at its end). A projectile is followed by its
 #                    slot (a new one when the slot's age goes back); the plugins keep a projectile in one slot while it
 #                    flies (sync_world), as the simulator does.
-PROJ_FIX = S.PROJ_FIX
+PROJ_FIX = True
 PROJ_NOTICE_MS = S.PROJ_NOTICE_MS
 PROJ_READ_MS = S.PROJ_READ_MS
-PLAY_VARS = PLAY_VARS + ("PROJ_FIX", "PROJ_NOTICE_MS", "PROJ_READ_MS")
 #   SENSE_MINOR=1    the small ones, together: (a) the enemy's facing, crouch, being in the air and weapon in hand are read
 #                    as he was one reaction time ago (the same old sighting as his place: opp_hist's pick; sm_hist keeps
 #                    them), his facing with an error that drifts (SM_FACE_DEG, 15 degrees; SM_FACE_TAU, 0.5 s): the enemy
@@ -3338,11 +2851,10 @@ PLAY_VARS = PLAY_VARS + ("PROJ_FIX", "PROJ_NOTICE_MS", "PROJ_READ_MS")
 #                    it_t (the mega and the red armor) and ITEM_BELIEF's bel_t. All kept by the simulator's own calls,
 #                    which the plugins make too (observe, note_pickup, note_shots); the duel plugin shows a dropped
 #                    weapon's time to both (in a duel the killer and the dead know of every death that drops one).
-SENSE_MINOR = S.SENSE_MINOR
+SENSE_MINOR = True
 SM_FACE_DEG = S.SM_FACE_DEG
 SM_FACE_TAU = S.SM_FACE_TAU
 SM_ITEM_SD = S.SM_ITEM_SD
-PLAY_VARS = PLAY_VARS + ("SENSE_MINOR", "SM_FACE_DEG", "SM_FACE_TAU", "SM_ITEM_SD")
 #   HAND_BAND=1      a hand's bandwidth (the owner, 2026-10-20: "some kind of low pass filter on his LG aim"; every weapon,
 #                    the hand is the same): the view's velocity follows the hand's (mv, after its smoothing and the flick
 #                    cap) through a low-pass whose cutoff rises with the view's own speed, per axis: HB_FC Hz (4.0) plus
@@ -3353,12 +2865,10 @@ PLAY_VARS = PLAY_VARS + ("SENSE_MINOR", "SM_FACE_DEG", "SM_FACE_TAU", "SM_ITEM_S
 #                    (0.8 deg/frame) at 50% / 90% in 50 / 100 ms (25 / 50 today), a flick (20 deg/frame) 66% -> 60% of its
 #                    turn in 8 frames. The hand noise then rides on the filtered velocity. hb keeps the view's velocity; it
 #                    is reset with mv. Scripted players are not filtered. The plugins call the same _hand_band.
-HAND_BAND = S.HAND_BAND
+HAND_BAND = True
 HB_FC = S.HB_FC
 HB_BETA = S.HB_BETA
 HB_CODIR = S.HB_CODIR
-PLAY_VARS = PLAY_VARS + ("HAND_BAND", "HB_FC", "HB_BETA", "HB_CODIR")
-PLAY_VARS = PLAY_VARS + ("AIM2", "AIM2_SPLIT", "AIM2_FOCUS", "AIM2_FLINCH", "AIM3") + AIM2_LIVE + ("MOTOR_NOISE", "MOTOR_BASE")   # (AIM2)
 # ---- 3.0a (docs/runs/3.0/3.0a/CARD.md, owner 2026-12-04). Every switch off by default: the simulator before, bit for bit.
 #   HAND6=g        (live, 0..1, 0 by default; with HAND6_ON) aim6's hand: one smooth second-order low-pass on the turn command
 #                  (yaw and pitch), two equal first-order stages, each k = 1 - exp(-2 pi HAND6_FC DT), HAND6_FC (live, 8 Hz).
@@ -3380,50 +2890,19 @@ PLAY_VARS = PLAY_VARS + ("AIM2", "AIM2_SPLIT", "AIM2_FOCUS", "AIM2_FLINCH", "AIM
 #   LEGS_KEY_FIX=1 (a PLAY_VAR) the movement network's key-budget input is read on its own training scale: the budget's share of
 #                  the bucket (key_tok / KEY_BURST) times the movement network's bucket (movement_env.KEY_BURST), so it lies in
 #                  0..1 there whatever KEY_BURST is.
-HAND6_ON = S.HAND6_ON
-EVT_DELAY = S.EVT_DELAY
-ZOOM_OFF = S.ZOOM_OFF
-TRAIL_EAR_FIX = S.TRAIL_EAR_FIX
-LEGS_KEY_FIX = S.LEGS_KEY_FIX
+HAND6_ON = False
+ZOOM_OFF = True
 
 
 globals().update(_aim6_values())
-PLAY_VARS = PLAY_VARS + ("HAND6_ON", "HAND6", "HAND6_FC", "EVT_DELAY", "ZOOM_OFF", "TRAIL_EAR_FIX", "LEGS_KEY_FIX")
-# ---- aim7 (docs/design/PROPOSAL_2026-12-05.md Part 1; owner 2026-12-05). Off by default: aim6 bit for bit.
-#   HAND7_AVG=N    (live, a whole number 0..HAND7_MAX = 16 frames, 0 by default; per seat with SEAT_AIM; read by aim6's hand,
-#                  so only with HAND6_ON) the hand acts on the average of his turn command over the last N frames (this frame's
-#                  included), yaw and pitch, the command as _hand6 receives it (after the zoom's scale, the yaw cut at the flick
-#                  cap TURN_CAP x zs); then aim6's stages, unchanged. 0 or 1 = off (aim6 exactly). The last HAND7_MAX commands
-#                  are kept in h7 (n, HAND7_MAX, 2) for the players the hand moves, every frame whatever N is (so N can change
-#                  live), and cleared with h6 (a spawn, a reset: the average starts from rest, as the stages do). aim7 = 4 (100 ms).
-#   HAND6_STAGES=S (live, a whole number 1..HAND6_STAGES_MAX = 6, 2 by default; per seat with SEAT_AIM) the number of equal
-#                  first-order stages of aim6's hand, each k = 1 - exp(-2 pi HAND6_FC DT); the view follows the last. 2 = aim6.
-#                  h6 grows to the most stages asked (a new stage starts at the last one's value); every stage kept is advanced.
-#   The server plugin (plugins/duelbot.py drive()) calls the same _hand6, and clears h7 with h6 on his respawn.
-PLAY_VARS = PLAY_VARS + ("HAND7_AVG", "HAND6_STAGES")
-# DUEL_QL=1 (v0.3.8, off by default; a PLAY_VAR): the duel factory's numbers where they differ from free-for-all's, in
-#                    which every lab measurement before 2026-10-19 was made (the game's settings dump on the servers, which
-#                    run the duel factory: docs/v0.3.7/REPORT_PLAYTEST_2026-10-19.md section 1). (a) With QL_JUMP, no jump
-#                    within DQ_JUMP_MS (50) of the last (pmove_JumpTimeDeltaMin: free-for-all 100). (b) With QL_MOVE,
-#                    wading at DQ_WADE (0.75: free-for-all's 0.8 is qsim.QL_WADE). (c) An item (and a dropped weapon) is
-#                    taken with his origin at most DQ_PICK_Z (51) above or below its resting origin (free-for-all's
-#                    g_itemHeight 35, duel's 15): 4,656 duel pickups of 2026-10-19/20 (play tests and the public server)
-#                    reach 48.5 / 50.4 / 55 (99% / 99.9% / the highest, one) above it, the 7,767 free-for-all pickups of
-#                    2026-10-12 63.7 / 64.7 / 66.6; the simulator's 56 lies between. Horizontally both modes are the same
-#                    (dx, dy 99% 39): dxy < 36 stays. The game's crouch step jump (free-for-all on, duel off) is not in the
-#                    simulator (its jumps never look at the crouch): duel-like already. The plugins and the servers need
-#                    nothing: the server's game is the truth.
-DUEL_QL = S.DUEL_QL
 DQ_JUMP_MS = S.DQ_JUMP_MS
 DQ_WADE = S.DQ_WADE
 DQ_PICK_Z = S.DQ_PICK_Z
 PICK_Z = DQ_PICK_Z                    # an item's reach in height (|dz| under it)
-PLAY_VARS = PLAY_VARS + ("DUEL_QL", "DQ_JUMP_MS", "DQ_WADE", "DQ_PICK_Z")
 # CROUCH_FIX=1 (2.4i, off by default; a PLAY_VAR): exact Quake Live crouch rules: (a) <56 u ceiling blocks stand-up
 # (self.duck stays True when PM_CheckDuck allsolid keeps PMF_DUCKED), (b) 2x crouched fall-damage delta (bg_pmove.c:1118),
 # (c) crouched shotgun target bounds (z-4, vertical half-height 20 u instead of 28 u).
-CROUCH_FIX = S.CROUCH_FIX
-PLAY_VARS = PLAY_VARS + ("CROUCH_FIX",)
+CROUCH_FIX = True
 # v0.4.2a (docs/v0.4.0/RUN_v0.4.2a.md; the trainer's --rule-fade): what the simulator itself did with the old hand-built belief
 # of the unseen enemy (v02_bel, v02_bel_ok, the stack filter es_h + es_a) moves to the brain's answer on the fade's gate g.
 #   BRAIN_READ=1   (a PLAY_VAR) at each life's start (_fresh) a draw with chance g, his seat's (set_brain_g; the trainer sends his
@@ -3443,7 +2922,7 @@ PLAY_VARS = PLAY_VARS + ("CROUCH_FIX",)
 #   BLIND_BRAIN=1  (a training switch: a pay; the owner's word 2026-10-23) BLIND_RULE's pre-fire exemption (a hitscan shot
 #                  within PREFIRE_R of where the enemy must be, in the first PREFIRE_T seconds unseen) and the blind rockets'
 #                  "near where he thinks the enemy is" / "on a way from there" read the brain's place for a life on the brain
-BRAIN_READ = S.BRAIN_READ
+BRAIN_READ = True
 BLIND_BRAIN = S.BLIND_BRAIN
 #   BLIND_AHEAD=1  (v0.4.3, a training switch beside BLIND_BRAIN; the owner, 2026-10-23: "no cost to spam/prefire where he expects
 #                  the enemy is/will be", "it probably should be 'will be'") for a life on the brain, the waiver also where the
@@ -3452,7 +2931,7 @@ BLIND_BRAIN = S.BLIND_BRAIN
 #                  the crosshair's line (a billed hitscan shot, seen_t up to BLIND_AHEAD_T seconds, 6) or within BLIND_NEAR of a
 #                  blind rocket's landing (blind_rl_how's sixth column, "ahead"). A cost waived, never a pay; no answer ahead
 #                  (none sent, a reset, the brain's answer not believed: brain_ok): nothing waived. Off: as before, bit for bit.
-BLIND_AHEAD = S.BLIND_AHEAD
+BLIND_AHEAD = False
 BLIND_AHEAD_T = S.BLIND_AHEAD_T
 #   BLIND_AHEAD_P=p  (v0.4.3; a LIVE_VARS name: live.json opens it slowly) with BLIND_AHEAD=1, the chance that a life (drawn at its
 #                  start with BRAIN_READ's draw, brain_draw) has the waiver on "will be": a life on the brain AND drawn with chance
@@ -3465,22 +2944,8 @@ if not 0.0 <= BLIND_AHEAD_P <= 1.0:
 BRAIN_KNOWN = S.BRAIN_KNOWN
 BRAIN_BAND_MID = np.array([37.5, 100.0, 162.5, 250.0], np.float32)    # the stack bands' middles (under 75, 75-124, 125-200, over 200)
 BRAIN_READERS = ("legs_look", "hunt", "contest", "rule_hunt", "open", "blind")
-# BEL24_BRAIN=1 (3.0b, owner 12-05, docs/runs/3.0/3.0b/CARD.md change 4; a PLAY_VAR, off by default = the simulator as before, bit
-#                for bit): the cover inputs of 2.4h (_b24h columns 46-49: the line from his eye, and from three short steps, to the
-#                enemy's eye; SIGHT24_G) and the rocket splash inputs on the unseen enemy (_raim's belief part, RAIM_BELIEF: the rocket
-#                aim's columns 4-13 out of view and the corner / lip columns 50-53) take the believed place and that he believes one
-#                from _bel_src as the other readers do ("cover24", "splash24", added to BRAIN_READERS): for a life on the brain
-#                (BRAIN_READ) the brain's answer (believed while it is there and he saw or heard the enemy within BRAIN_KNOWN),
-#                else the rule's (v02_bel) as before. The inputs' own age limits are unchanged and read the same raw clock as before
-#                (v02_bt_now, the seconds since he last saw or heard him): under 5 s for cover, under 2.5 s for the splash (and the
-#                splash's fade over that clock). A life on the brain with no answer believes nothing: the inputs read 0 there.
-#                The server plugin feeds the same brain_bel / brain_ok (plugins/netpass.py brain_feed) to the same readers.
-BEL24_BRAIN = S.BEL24_BRAIN
 BRAIN_READERS = BRAIN_READERS + ("cover24", "splash24")
-PLAY_VARS = PLAY_VARS + ("BEL24_BRAIN",)
 BRAIN_ERR_BINS = ("0-2s", "2-5s", "5-10s", "10s+")
-PLAY_VARS = PLAY_VARS + ("BRAIN_READ", "BRAIN_KNOWN", "SM_ITEMS")
-PLAY_VARS = PLAY_VARS + ("SPACE_IN", "SPACE_GATE")                   # (2.0b)
 # (2.1, docs/runs/2.1/INSTRUCTION.md; owner, 2026-11-10: "It decides between a suite of questions, recurrently, with instructions that
 # feed to hand for execution") INSTR=1 (a PLAY_VAR): the instruction the strategy head sends the hands, given every head tick through
 # instr_in() (the trainer, a drill, a check's hook, a game server's plugin): a verb (INS_VERBS), a place (a target of INTENTS and / or
@@ -3498,13 +2963,13 @@ PLAY_VARS = PLAY_VARS + ("SPACE_IN", "SPACE_GATE")                   # (2.0b)
 #   it); the time the enemy is expected there is known; that time / 4, at most 2; the flight time less it / 2 within -1 .. 1: 0 = it
 #   lands as he arrives).
 # Off, or a seat under none: the columns are zeros and nothing else is changed (no draw is made, nothing kept that anything reads).
-INSTR = S.INSTR
+INSTR = False
 # DESC_OX=1 (2.2a, docs/runs/2.2/DESIGN.md; the outlook that scores a description of a play): the order's map numbers (sim/order_maps/<map>.npz)
 # are loaded without COMBAT or INSTR, so order_feat() gives the 17 targets' numbers (the way's seconds from him and from where he believes the
 # enemy, the place's height, range and direction, its sight of the enemy's coming places, the item's state as he knows it) and the situation
 # (contact, his health and armor, the weapon in his hand) for the trainer's description of each target. A read only: nothing of the game reads
 # them without COMBAT or INSTR (off and on: the simulator to the bit; proven by a fixed-seed replay, docs/runs/2.2/2.2a)
-DESC_OX = S.DESC_OX
+DESC_OX = False
 # INS_BIND=1 (2.1a; the owner, 2026-11-12: "I think that makes sense"; a PLAY_VAR): THE WEAPON ASKED FOR IS BINDING. While a seat is
 # under an instruction that names a weapon he owns with ammunition (the gauntlet: owned), his weapon key's action is that weapon's
 # (ins_bind_act(): 0 keep where it is in his hand, 1 + the weapon else), set after his own draw and before the finger limits, so
@@ -3513,20 +2978,9 @@ DESC_OX = S.DESC_OX
 # action set this frame (-1: his own stood), for the trainer's mask (the weapon key gets no policy gradient and no entropy bonus on
 # those frames: 1.7c's path, b_wd); stats["ins_bind"]: [his hand's readings alive, of them bound, of them the binding was not his
 # own pick, weapon changes]. Off, or INSTR off: nothing of it runs (bit-identical).
-INS_BIND = S.INS_BIND
+INS_BIND = False
 
 
-def ins_bind_act(ins_v, ins_w, has, ammo, weapon, alive):
-    """(INS_BIND) THE ONE DEFINITION of the binding, for the simulator's step, the checks' player (through step) and the server's
-    pass (plugins/netpass.py bind_weapon): ins_v [n] the verb (0: none), ins_w [n] the weapon asked for (-1: none), has [n, NW],
-    ammo [n, NW], weapon [n] the one in his hand, alive [n] -> [n] int64 the weapon key's action the instruction sets (0: keep, the
-    asked weapon is in his hand; 1 + the weapon), -1 where his own choice stands"""
-    w = np.asarray(ins_w, np.int64)
-    wc = np.clip(w, 0, NW - 1)
-    ar = np.arange(len(w))
-    ok = ((np.asarray(ins_v) > 0) & (w >= 0) & np.asarray(has).astype(bool)[ar, wc]
-          & ((np.asarray(ammo)[ar, wc] > 0) | (wc == G)) & np.asarray(alive).astype(bool))
-    return np.where(ok, np.where(np.asarray(weapon, np.int64) == wc, 0, 1 + wc), -1).astype(np.int64)
 # (2.1, second pass; owner, 2026-11-11) the verb "check": go where he can see the place the brain expects the enemy at, to find out
 # (doing: on his way; done: his eye has a clear line to that place, or the enemy is noticed in view; it never fails by itself).
 # And a sixth field, quiet (0 or 1): asked to be quiet (the last input of N_INS, "quiet asked"); nothing forces the walk key and
@@ -3537,7 +2991,6 @@ INS_ON_WAY, INS_DOING, INS_DONE, INS_FAILED = range(4)
 INS_GO_R, INS_CONTEST_R, INS_HOLD_R, INS_HOLD_OFF, INS_CUT_R = 36.0, 96.0, 48.0, 128.0, 96.0    # units: reached, on the ground, in place, pushed off
 INS_SPAM_R, INS_SPAM_RANGE = 200.0, 1500.0                 # (the order's of 1.7: at the place to fire from, or the point in sight within reach)
 INS_CUT_LATE, INS_OUT_T, INS_OUT_D = 2.0, 1.0, 400.0       # seconds past the forecast; seconds out of sight and units away for "broken off"
-INS_MOVED = 64.0                                           # a fixed place or point given this far from the last one is another instruction
 # (2.1, third pass; the owner, 2026-11-11) THE FINISH TIME, from FIN_RATE (see there) and his BELIEF of the enemy's stack, never the
 # truth (_fin_belief: a life on the brain with an answer: the brain's stack band odds times BRAIN_BAND_MID, the spread of those odds;
 # any other seat: the stack belief EN_STACK keeps from what he dealt, heard and saw, and its spread; neither: no belief):
@@ -3552,16 +3005,6 @@ INS_MOVED = 64.0                                           # a fixed place or po
 FIN_T, FIN_FIRE_T, FIN_MID = 5.0, 10.0, 600.0
 N_FIN = 7
 FIN_F = 3
-# THE WAKE (the same pass: "oh the enemy is weak (i heard them scream e.g.) let me switch to lg and finish them off"): a pain sound of
-# the enemy heard, or his believed stack fallen by INS_WAKE_DROP (25: one band of the pain sound's four) or more since the last wake
-# or since the instruction was given, is a wake: for the HEAD_EVERY frames after it instr_state()'s seventh number is 1 (so exactly
-# one reading of the head sees it), and the readers end the keep there as for "done" and "failed" (the head draws anew; it may draw
-# the same again). Its eighth number: how far the believed stack has fallen since the instruction was given (/ 100, at most 2).
-INS_WAKE_DROP = S.INS_WAKE_DROP
-INS_SIG = 8
-INS_SIG_WAKE = 6
-INS_WAKE_GAP = 20                                          # frames (0.5 s: the game plays a player's pain sound at most twice a second)
-HEAD_EVERY = 8                                             # frames between the head's ticks (0.2 s)
 # THE PATTERN'S MOMENTS (the frozen moments that teach it, sim/branch.py; instr_pattern()): 1 = within INS_PAT_SECS of a chunk hit of
 # his on the living enemy (INS_CHUNK points or more in one frame: a rocket, a rail, a grenade, a close shotgun) or of a pain sound
 # heard, the enemy alive and within INS_PAT_NEAR units by his belief (or in view); 2 = a fight's start with both stacks high: the
@@ -3569,8 +3012,6 @@ HEAD_EVERY = 8                                             # frames between the 
 # the enemy both INS_PAT_HIGH or more. From his senses and his belief only. (A chunk hit is booked by note_dealt: EN_STACK.)
 INS_CHUNK, INS_PAT_SECS, INS_PAT_NEAR, INS_PAT_UNSEEN, INS_PAT_HIGH = 40.0, 1.0, 1500.0, 2.0, 150.0
 N_INS = len(INS_VERBS) + 3 + 1 + 5 + 5 + NW + 1 + 7 + 1 + N_FIN
-PLAY_VARS = PLAY_VARS + ("INSTR", "FIN_RATE", "INS_WAKE_DROP", "INS_BIND", "INS_WAY", "INS_NO_NONE")
-PLAY_VARS = PLAY_VARS + ("DESC_OX",)                       # (2.2a: a network whose desc term plays reads order_feat(): its checks and servers load the map's numbers)
 # (2.1) THE CANDIDATES: what the head may choose among at a tick, INS_C rows a seat in a fixed order (a row means the same thing at
 # every tick: the head's last choice is "row c", and a held instruction stays in its row): go to each item (INS_GO_TG), contest the
 # mega, the red and the yellows (INS_CONTEST_TG), hold each of the map's holding places watching its best opening, spam the
@@ -3593,35 +3034,14 @@ INS_ROW0 = {k_: sum(m_ for _, m_ in INS_BLOCKS[:j_]) for j_, (k_, _) in enumerat
 INS_C = sum(m_ for _, m_ in INS_BLOCKS)
 INS_ROW_VERB = np.concatenate([np.full(m_, INS_VERBS.index(INS_BLOCK_VERB.get(k_, k_)) if INS_BLOCK_VERB.get(k_, k_) in INS_VERBS else 0, np.int64)
                                for k_, m_ in INS_BLOCKS])
-SPAWN_K = 3
-INS_SPAWN_SECS = S.INS_SPAWN_SECS
-INS_QUIET_VERBS = (INS_GO, INS_HOLD, INS_CUT, INS_CHECK)   # the verbs a drill may ask quiet with
 INS_NONE_ROW = INS_ROW0["none"]
-INS_GO_TG = (1, 2, 3, 4, 5, 6, 7)                          # INTENTS: MH, RA, RL, RG, LG, YA, YA2
-INS_CONTEST_TG = (1, 2, 6, 7)                              # MH, RA, YA, YA2
-INS_SPAM_W = (RL, GL, PG)
-# INS_WAY=1 (2.1a; the owner, 2026-11-12: spam is denial; "he needs to learn (by being punished by spam) to not go through say a TP at
-# certain points where he expects the enemy is watching it"; "Just make sure he has the right inputs to properly value these things";
-# a PLAY_VAR: it changes what the head reads): THE RECEIVER'S SIDE, three more numbers at the END of every row with a place, from
-# his belief only (the brain's place for the enemy now and its places 1, 2, 4 s ahead: _cmb_ahead, the belief without the forecast):
-#   way_seen    his way to the row's place passes one of the map's spam points (a doorway, a corridor, a teleporter's end:
-#               om["spam_pos"]) that one of those believed places has a line to within INS_SPAM_RANGE. "Passes": the walking time
-#               to the point plus the point's to the place is within INS_WAY_TOL seconds of the walking time to the place
-#   way_seen_t  his seconds of walking to the first such point (/ 10, at most 2; 2: none)
-#   way_tele    that point is a teleporter's end
-# Table lookups only (the map's all-pairs walking times and sight lines): no path is traced. Off: the rows are as before (INS_F
-# unchanged, nothing computed). What the rows had already: seen_me (the place sees where he stands), sees_1/2/4 (the place sees
-# where the enemy is expected), tele (a spam ROW's own point is a teleporter's end), known (the brain's chance the enemy knows
-# where he is).
-INS_WAY = S.INS_WAY
 # INS_NO_NONE=1 (2.1a; the owner, 2026-11-12: "The head DOES NOT WORK if it's allowed to pick 'none' as an option and return the
 # decision to the hands"; a PLAY_VAR): the row "none" is never offered: its `valid` is 0 in the candidates (_instr_feat), which is
 # the ONE mask every reader takes (the row log-probabilities of the trainer, the checks' player and the server pass; the branches'
 # candidates; the lesson's softmax over the offered rows). The row keeps its place (no resize). A seat with no valid real row at a
 # tick is offered nothing and keeps the order he is on; env.ins_norow counts them: [living network seat-readings, of them with no
 # valid real row, of those on a map without its tables]. The weapon's "none" is not touched. Off: as before, to the bit.
-INS_NO_NONE = S.INS_NO_NONE
-INS_WAY_TOL = 0.5                                          # seconds (decided at the build: a point within half a second of his shortest way)
+INS_NO_NONE = False
 INS_WAY_FEAT = ()
 INS_FEAT = tuple("v_" + v_ for v_ in INS_VERBS) + (
     "valid",                                               # the row can be chosen now
@@ -3643,7 +3063,6 @@ INS_FIN0 = INS_FEAT.index("fin_" + WEAPONS[0])             # a row's finish numb
 assert INS_C == 41 and INS_F == 37 + FIN_F * NW + len(INS_WAY_FEAT) and INS_NONE_ROW == 30 and INS_FIN0 == 37
 DRILL_INS_QUIET = S.DRILL_INS_QUIET   # (live) the chance a drill of a verb of INS_QUIET_VERBS asks quiet
 assert 0.0 <= DRILL_INS_QUIET <= 1.0, "DRILL_INS_QUIET within 0 .. 1"
-INS_DRILL_WAIT = 20.0                                      # seconds a seat drawn for a drill waits for a verb it can be given; then no drill
 DRILL_INS_P = S.DRILL_INS_P   # (live: live_values' rules; the drills, see _ins_drill_step)
 # DRILL_INS_RATE (2.1a, live; found by the two-update trial of 2026-11-12: a drill only after a game's start is 0.15% of a seat's time,
 # far too little for the hands to learn to follow): the chance A SECOND that a network seat alive in a game, in no drill and not
@@ -3678,13 +3097,12 @@ assert 0.0 <= DRILL_INS_P <= 1.0 and 1.0 <= INS_DRILL_SECS <= 60.0 and all(k_ in
 # The step books, a frame: which seats fired the lightning or the rail (dg_fire, dg_fire_lg) and the lightning ticks that hit each seat
 # (dg_lghit). The plugins call observe() only: a server playing such a network must set those three (not built: no server before it).
 N_DG = 7
-DODGE_IN = S.DODGE_IN
+DODGE_IN = True
 DG_BACK, DG_TAU_S, DG_TAU_L, DG_TAU_LG = 0.25, 0.5, 2.0, 1.0
 DG_COLS = ("dg_aim_lr", "dg_aim_ud", "dg_cross", "dg_cross_d", "dg_hurt_s", "dg_hurt_l", "dg_lg_hit")
 assert len(DG_COLS) == N_DG
 DODGE_G = S.DODGE_G
 assert 0.0 <= DODGE_G <= 1.0, "DODGE_G must be within 0 .. 1"
-PLAY_VARS = PLAY_VARS + ("DODGE_IN", "DODGE_G")
 # (2.2b, docs/runs/2.2/2.2b/CARD.md change 4: "the hands are told where he is headed and how eager the fight network is") the last N_FG
 # inputs (group "b22b fight", the hands' only; one attention token): the fight option he is on (at him, cut off, an angle, back off: one-hot;
 # none: an item, nothing, "the enemy" or a holding place of the item picker); its place to go (cmb_rt; at him: where he believes the enemy)
@@ -3697,15 +3115,13 @@ N_AH = 13                                                 # (2.2c, AHEAD_IN: see
 N_24H = 54                                                # (2.4h) 30 sight rays + 16 body-wall rays + 4 step_to_cover + 4 unseen rocket splash
 N_25M = 28                                                # (2.5a) kinesthetic, strafe-cone, route lookahead & ledge-sight columns
 N_25B = 16                                                # (2.5b) CGaz crosshair offsets, 250u path tangent, speed, pmf_jump_held, 8 radial hazards
-MOVE25 = S.MOVE25
+MOVE25 = False
 MOVE25_G = S.MOVE25_G
 NOWAY_FIX = S.NOWAY_FIX
 assert 0.0 <= MOVE25_G <= 1.0 and 0.0 <= NOWAY_FIX <= 1.0, "MOVE25_G and NOWAY_FIX must be within 0 .. 1"
-PLAY_VARS = PLAY_VARS + ("THUMB_50MS", "MOVE25_G", "NOWAY_FIX")
-MOVE25B = S.MOVE25B
+MOVE25B = False
 MOVE25B_G = S.MOVE25B_G
 assert 0.0 <= MOVE25B_G <= 1.0, "MOVE25B_G must be within 0 .. 1"
-PLAY_VARS = PLAY_VARS + ("MOVE25B", "MOVE25B_G")
 # FINGER_IN=1 (3.0c, owner 12-06: "for each finger: whether its key is down, and the time until it is free, as inputs"; a PLAY_VAR; off:
 #                the columns are zeros, everything else as before to the bit): the last N_30C inputs, group "b30c fingers" (the hands'
 #                only, read beside "own hands" in the attention token "self"). What the "own hands" group did not give him of his own
@@ -3721,23 +3137,14 @@ PLAY_VARS = PLAY_VARS + ("MOVE25B", "MOVE25B_G")
 #   8    the fire button held, 0 or 1
 # (The weapon keys have no "down": a weapon key is one press that changes the weapon, not a key held.)
 N_30C = 9
-FINGER_IN = S.FINGER_IN
-PLAY_VARS = PLAY_VARS + ("FINGER_IN",)
-# OWN_PROJ_VIEW=1 (3.0c, owner: a repair; a PLAY_VAR; off: as before to the bit): his own two nearest rockets, grenades and plasma balls
-#                ("own projectile 1 / 2", _more) are given only while he sees them, by the test his enemy's projectiles have (PROJ_SEE:
-#                inside his view cone, within PROJ_FAR, the line from his eyes clear), nearest first among those he sees. No notice or
-#                read delay (PROJ_FIX's are for the enemy's): he fired them. Off: every one of his in flight, through walls and behind him.
-OWN_PROJ_VIEW = S.OWN_PROJ_VIEW
-PLAY_VARS = PLAY_VARS + ("OWN_PROJ_VIEW",)
 # DODGE_SEEN=1 (3.0c, owner: a repair; a PLAY_VAR; off: as before to the bit): the dodge inputs' first two columns (where the enemy's aim
 #                passes him) read the enemy as he sees him: the enemy's place as his other inputs read it (the sighting his place inputs are
 #                read from, with the range error: `known`, the world picture), his facing as his facing input reads it (SENSE_MINOR: the
 #                sighting's yaw with its drifting error, one error for both inputs), the pitch the sighting's with the dodge's own drifting
 #                error; with the enemy's beam in view the line exactly, as before. Off: the enemy's true place at the sighting and his yaw
 #                with an error of the dodge's own. Needs SENSE_MINOR.
-DODGE_SEEN = S.DODGE_SEEN
-assert not DODGE_SEEN or SENSE_MINOR, "DODGE_SEEN needs SENSE_MINOR (his facing input's sighting and error)"
-PLAY_VARS = PLAY_VARS + ("DODGE_SEEN",)
+DODGE_SEEN = True
+assert not True or True, "DODGE_SEEN needs SENSE_MINOR (his facing input's sighting and error)"
 N_FFA = 2 * 11 + 2                                     # two more enemies in view (11 each), enemies in view, players
 OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_FFA + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH + N_24H + N_25M + N_25B + N_30C
 CELL_COLS = None                                          # no learned cell table in the network any more
@@ -3871,37 +3278,8 @@ FIGHT_D = int(round(FIGHT_H / DT))
 FIGHT_PF = int(round(FIGHT_PRE / DT))
 if FIGHT_TRUTH:
     AUX_COLS = AUX_COLS + ("fo_win", "fo_lose", "fo_age", "fo_ok")
-# (2.0b; docs/runs/2.0/2.0b/CARD.md part 1, sim/space.py, sim/spaceread.py) SPACE_TRUTH=1 (a training switch, off by default; off:
-# info["aux"] as above and nothing else changes) adds the truth of the brain's readout "space": the table read at the true places and
-# the weapons in the two hands, this frame (no hindsight, so no delay). Labels only, never inputs, never read by the simulator itself:
-#   sp_ok     1: a round in which he can meet the enemy, both alive, and the map has a table (else the columns below are 0)
-#   sp_thr    the threat on him: the damage a second the enemy puts on where he stands
-#   sp_put    the damage a second he puts on where the enemy stands;   sp_edge = sp_put - sp_thr
-#   sp_agg    the map's cover: his share of the zones less the enemy's, by their size (-1 .. 1)
-#   sp_z0 ..  the cover of each zone (-1 .. 1; SP_Z of them: zonemap.MAX_Z; a zone the map has not: 0)
-SPACE_TRUTH = S.SPACE_TRUTH
-SP_Z = 24
-# (2.1, docs/runs/2.1/SIM_PARTS.md) KNOWN_TRUTH=1 (a training switch, off by default; off: info["aux"] as above and nothing else
-# changes) adds the truth of the brain's question "does the enemy know where I am", this frame (no hindsight). Labels only, never
-# inputs, never paid, never read by the simulator itself:
-#   en_knows  1: the enemy has him noticed in view, or the enemy's own picture of him is no older than KNOWN_T seconds (his last
-#             sighting or sound of him) and lies within KNOWN_R units of where he truly is: the enemy's last known place of him, or
-#             the place the enemy's readers believe him at (the rule's belief or, for a life on the brain, the brain's)
-#   en_heard  1: the enemy heard him (a footstep or a jump placed by its sound, not seen) within the last second
-# SPAWN_TRUTH=1 (the same kind of switch; it needs RESPAWN_QL, the wait before a respawn) adds the truth of "where does he respawn":
-#   en_spawn  on the frame the enemy is back at a spawn point after a death: that point's number in env.spawns; else -1
-#   en_dead_t the seconds since the enemy last died (0 on the frame after; capped at 99; 99 before any death)
-KNOWN_TRUTH = S.KNOWN_TRUTH
 KNOWN_R, KNOWN_T = 300.0, 3.0
-SPAWN_TRUTH = S.SPAWN_TRUTH
 SPAWN_MAX = 32                                             # a padding size for the brain's answer over a map's spawn points (the twelve maps have 6 to 14)
-# HEAD_PAY_TRUTH=1 (2.1; the owner, 2026-11-11: "the strategy head should be paid for improving the things that lead it to think it has
-# a higher win chance ... it should absolutely not be paid for doing damage. The hands get paid for doing that"; the same kind of
-# switch: a label, never an input, never paid, nothing of the game changes) adds what the HEAD's side learns from:
-#   win_raw   this frame's change in his chance of winning the game as the win judge reads it (wb_raw: the win part at a gain of 1,
-#             kept up whatever WIN_W, WIN_ADD and FADE_V are; a game's end in it; 0 outside whole games and late rounds, and without
-#             a judge or a win-chance table). No entry of the pay table is in it: frags, stacks and weapons reach it through the judge.
-HEAD_PAY_TRUTH = S.HEAD_PAY_TRUTH
 # JUDGE_ITEMS=<file.json> (1.9a; the owner, 2026-11-12: "Judge with items. As long as the head understands the value of items, we're good";
 # "the judge just pays the head") the HEAD's win_raw reads the judge with the next mega's and red armor's race in it (sim/win_judge.py
 # chance_items: the stack each would bring, by the judge's own value of a stack, weighted by the chance each player gets there first and
@@ -3909,11 +3287,6 @@ HEAD_PAY_TRUTH = S.HEAD_PAY_TRUTH
 # judge as before. Unset: win_raw is wb_raw, as before. A label, never an input; nothing of the game changes.
 JUDGE_ITEMS = _paths.repo(S.JUDGE_ITEMS) if S.JUDGE_ITEMS else ""      # (a path under the data folder; empty: none)
 assert not JUDGE_PAY or (JUDGE_ITEMS and WIN_JUDGE), "JUDGE_PAY: the paid win part from the judge with the items needs WIN_JUDGE and JUDGE_ITEMS"
-# FOLLOW_PAY (1.9a; live; 0 = off) the hands' pay a second while the instruction he is under is being carried out (its state "doing":
-# docs/runs/2.1/INSTRUCTION.md's table: at the hold's place with its weapon, on the contested item's ground, at the spam's place with its
-# weapon and the point in reach, the enemy in view under push, at the cut-off's place, on his way to check). Temporary: it teaches the hands
-# what an instruction asks; faded out at the run's end. Paid by the simulator into his own pay, so the head's stream (win_raw) never sees it.
-FOLLOW_PAY = S.FOLLOW_PAY
 AUX_ITEM_CAP = 40.0
 AUX_BANDS = (75.0, 125.0, 200.0)
 # classname -> (kind, value, respawn seconds, cap or amount, slot label)
@@ -3933,11 +3306,6 @@ ITEM_DEFS = {
 }
 WEAPON_PICK_AMMO = {d[1]: float(d[3]) for d in ITEM_DEFS.values() if d[0] == "wp"}     # (WEAPON_FREE) one pickup's ammunition
 PACK_AMMO = np.array([5, 5, 50, 50, 5, 5, 50, 50, 0], np.float32)
-# AMMO_PACKS=0: no universal ammo packs. The maps carry them next to the normal ammo boxes (7 on Blood Run, 6 on Aerowalk,
-# 4 on Lost World), but a duel server does not spawn them: plugins/itemlab.py listed every item of the real game on three
-# maps (2026-10-04) and there was none. With them the simulator feeds every gun two to three times the real game's ammo.
-# Default: as it was (every run up to v12 and the learning-rate test of 2026-10-08 had them).
-AMMO_PACKS = S.AMMO_PACKS
 del ITEM_DEFS["ammo_pack"]
 
 
@@ -4193,44 +3561,6 @@ class RouteField:
         X.pro_step = np.zeros((G, n), bool)
         return X
 
-    def add_ways(self, gi, tm, nx):
-        """the pros' way to goal gi where the walking map has none (PRO_WAYS). tm, nx: their seconds to it and their next
-        point from each point (1e9 / -1 where they never passed). A point counts only if following their steps from it
-        ends on a point that has a way; from the other points without a way, the walk to the best of those. Returns how
-        many points got a way."""
-        import heapq
-        tm, nx = np.asarray(tm, np.float32), np.asarray(nx, np.int64)
-        no = (self.T[gi] >= 1e8) & ~self.dead
-        dist = {}
-        for q in np.nonzero(no & (tm < 1e8) & (nx >= 0))[0]:
-            u, hops = int(q), 0
-            while hops < 400 and no[u] and tm[u] < 1e8 and nx[u] >= 0 and not self.dead[u]:
-                u, hops = int(nx[u]), hops + 1
-            if not no[u] and not self.dead[u]:               # their steps end on a point with a way of its own
-                dist[int(q)] = float(tm[q])
-        if not dist:
-            return 0
-        pred = {}
-        pq = [(d, q) for q, d in dist.items()]
-        heapq.heapify(pq)
-        while pq:
-            d, u = heapq.heappop(pq)
-            if d > dist.get(u, 1e18):
-                continue
-            for v, c in self.radj[u]:
-                if no[v] and d + c < dist.get(v, 1e18):
-                    dist[v] = d + c
-                    pred[v] = u
-                    heapq.heappush(pq, (d + c, v))
-        for v, d in dist.items():
-            self.T[gi, v] = d
-            if v in pred:
-                self.next[gi, v] = pred[v]
-            else:
-                self.next[gi, v] = int(nx[v])
-                self.pro_step[gi, v] = True
-                self.move[gi, v] = True
-        return len(dist)
 
     def _grid(self, nav_path, dims, w):
         """nearest node for every grid cell. Cached beside the walking map, or in $ROUTE_CACHE (the game server's map
@@ -4326,23 +3656,6 @@ class RouteField:
             self._from[a] = t
         return t
 
-    def nearest(self, points):
-        """seconds from every graph point to the nearest of these places (1e9 where there is no way)"""
-        import heapq
-        out = np.full(len(self.nodes), 1e9, np.float32)
-        pq = []
-        for b in sorted({int(b) for b in self.locate(np.asarray(points, np.float32).reshape(-1, 3))}):
-            out[b] = 0.0
-            pq.append((0.0, b))
-        while pq:
-            d, u = heapq.heappop(pq)
-            if d > out[u]:
-                continue
-            for v, c in self.radj[u]:
-                if d + c < out[v]:
-                    out[v] = d + c
-                    heapq.heappush(pq, (d + c, v))
-        return out
 
     def ways(self, far=15.9):
         """the seconds of way between any two points of the walking map (N_V02: the way to where he believes the enemy
@@ -4429,17 +3742,17 @@ class DuelEnv:
         self.ffa_hist = []
         self.w = World(bsp, n=self.n)
         self.new_lib = bool(getattr(self.w, "new", False))  # the simulator library of 2026-10-09 (masks, many contents, ...)
-        assert self.new_lib or not SHOT_MASK, "SHOT_MASK needs the simulator library of 2026-10-09"
+        assert self.new_lib or not True, "SHOT_MASK needs the simulator library of 2026-10-09"
         self.sight = SOLID_ONLY      # the mask of shots, missiles, splash and sight (None: the player's)
-        assert self.new_lib or not LAVA, "LAVA needs the simulator library of 2026-10-09"
-        assert self.new_lib or not (QL_MOVE or SOLIDS), "QL_MOVE and SOLIDS need the simulator library of 2026-10-09"
+        assert self.new_lib or not True, "LAVA needs the simulator library of 2026-10-09"
+        assert self.new_lib or not (True or True), "QL_MOVE and SOLIDS need the simulator library of 2026-10-09"
         if self.new_lib:                                     # (the library keeps these between worlds of one process: set both ways)
             from qsim import QL_STEP, QL_WADE
             self.w.set_params2(DQ_WADE, QL_STEP)
             self.w.add_solids()
-        self.w.set_snap(not QL_FLOAT)
-        self.w.set_params3(QL_FWD, QL_LAND)
-        self.w.set_params4(QL_JUMP, min_ms=DQ_JUMP_MS)
+        self.w.set_snap(not True)
+        self.w.set_params3(False, True)
+        self.w.set_params4(True, min_ms=DQ_JUMP_MS)
         from qsim import QL_PARAMS
         self.w.set_params(**dict(QL_PARAMS, auto_hop=0))
         self.lava_t = np.zeros(self.n, np.float32)          # seconds until lava or slime hurts him again (LAVA)
@@ -4927,7 +4240,7 @@ class DuelEnv:
         self.nr_tg = []                                     # (2.4a/2.4b, NEAR_FIX24/VIA24) the nearby candidates' places as goals of his legs' network
         self.bsp_path = bsp                                 # (1.9a: item_race finds the map's walking table by it)
         self.om = None                                      # (1.7, COMBAT) the map's numbers for the order (tools/order_maps.py)
-        if (COMBAT or INSTR or DESC_OX or FIGHT) and self.route is not None:     # (2.1, INSTR: the seconds of walking to the instruction's place; 2.2a: DESC_OX; 2.2b: FIGHT)
+        if (False or False or False or True) and self.route is not None:     # (2.1, INSTR: the seconds of walking to the instruction's place; 2.2a: DESC_OX; 2.2b: FIGHT)
             of_ = os.path.join(_paths.SIM, "order_maps", os.path.splitext(os.path.basename(bsp))[0].lower() + ".npz")
             if os.path.exists(of_):
                 z_ = np.load(of_)
@@ -5005,7 +4318,7 @@ class DuelEnv:
             if ":" in part_:
                 open_[part_.split(":")[0].strip()] = {int(x_) for x_ in part_.split(":")[1].split(",") if x_.strip()}
         open_ = self.jump_open = open_.get(os.path.splitext(os.path.basename(bsp))[0], set())
-        if (JUMPS or open_ or MOVE25) and self.route is not None:
+        if (JUMPS or open_ or False) and self.route is not None:
             self.jumps = JL.load(os.path.splitext(os.path.basename(bsp))[0], also=open_)
             if self.jumps:
                 R_ = self.route
@@ -5280,7 +4593,7 @@ class DuelEnv:
             if goals:
                 from movement_env import NavField
                 self.field = NavField(nav, goals, world=self.w)
-            if LEGS and not teacher:                         # (his legs' network where no teacher is passed: checks, servers)
+            if True and not teacher:                         # (his legs' network where no teacher is passed: checks, servers)
                 teacher = _paths.repo(S.LEGS_NET)
             if goals and teacher and os.path.exists(teacher):
                 import movement_env as M
@@ -5446,7 +4759,7 @@ class DuelEnv:
             hnd_m = hnd_t["maps"].get(os.path.splitext(os.path.basename(bsp))[0].lower()) or hnd_t["maps"]["all"]
             self.hand_tab = np.zeros((2, 4, NW), np.float32)
             self.hand_tab[:, :, [WEAPONS.index(w_) for w_ in hnd_t["weapons"]]] = np.array(hnd_m["share"], np.float32)
-        assert not HAND_TEACH or self.hand_tab is not None, "HAND_TEACH=1 needs sim/pro_hand.json (tools/pro_hand.py)"
+        assert not False or self.hand_tab is not None, "HAND_TEACH=1 needs sim/pro_hand.json (tools/pro_hand.py)"
         self.hand_fr = np.zeros(n, np.int64)                # frames since an enemy was last in his view (in a new round: since it began)
         self.hand_ever = np.zeros(n, bool)                  # an enemy has been in his view in this round
         self.hand_p0 = np.zeros((n, 3), np.float32)         # where his standing stretch began, and its frames (a hold from HAND_HOLD_F on)
@@ -5633,7 +4946,7 @@ class DuelEnv:
         self.seen2[i], self.vis_run2[i], self.acq2[i] = 9.0, 0, False
         self.ra[i] = False
         self.fire_q[i] = False
-        if WKEY_FREE and getattr(self, "wkey_hold", None) is not None and i < len(self.wkey_hold):
+        if True and getattr(self, "wkey_hold", None) is not None and i < len(self.wkey_hold):
             self.wkey_hold[i] = 4
 
     def _new_goal(self, i):
@@ -5780,168 +5093,8 @@ class DuelEnv:
                 moved = True
         return moved
 
-    def _lab_round(self, m):
-        """start a lab room for match m: an aim room (odd player = target) or a movement course for both players"""
-        a_, b_ = self.G * m, self.G * m + 1
-        P = list(range(self.G * m, self.G * m + self.G))
-        for q in P:
-            self._course_close(q, False)
-        f, L, rng = self.lab_force, self.lab, self.rng
-        pa = self.lab_p[0] / self.lab_aim_len
-        pc = self.lab_p[1] / self.course_len
-        pr = (self.lab_p[2] / self.arena_len) if len(self.lab_p) > 2 else 0.0
-        u = rng.random() * (pa + pc + pr)
-        kd = f["kind"] if f else (NORMAL if u < pr else AIM if (u < pr + pa or not self.courses) else COURSE)
-        if self.G > 2 or "aim" not in L:                    # more than two players, or a map with only an arena: arena rounds
-            kd = NORMAL
-        self.kind[m], self.mode[m] = kd, -1
-        self.arena[m] = 0
-        self.script[a_] = self.script[b_] = 0
-        self.goal[a_] = self.goal[b_] = -1
-        self.course[a_] = self.course[b_] = -1
-        self.items_room[a_] = self.items_room[b_] = False
-        self.gun[a_] = self.gun[b_] = False
-        self.lab_len[m] = self.lab_aim_len if kd == AIM else self.arena_len if kd == NORMAL else self.course_len
-        self.load_sets[a_] = self.load_sets[b_] = None
-        self.frags_r[a_] = self.frags_r[b_] = 0
-        self.snd_t[a_] = self.snd_t[b_] = 99.0
-        for q in P[2:]:
-            self.script[q], self.goal[q], self.course[q], self.items_room[q], self.gun[q] = 0, -1, -1, False, False
-            self.load_sets[q], self.frags_r[q], self.snd_t[q] = None, 0, 99.0
-        if kd == NORMAL:                                    # arena: the players fight each other
-            self.arena[m] = int(f["arena"]) if (f and "arena" in f) else int(rng.choice(self.arena_rooms))
-            if "env" not in L:
-                self.arena[m] = 3                           # a map with only the yard
-            self.item_up[m, :], self.item_t[m, :] = True, 0.0
-            pool = [g for g in LOAD_GUNS if g in self.map_weapons]
-            guns = tuple(int(x) for x in rng.choice(pool, 2, replace=False))           # two random weapons, the same for both
-            if f and "weapon" in f:
-                guns = (int(f["weapon"]),)
-            if rng.random() < self.arena_full_p and not (f and "weapon" in f):
-                guns = None                                 # the full weapon set
-            for q in P:
-                self.load_sets[q] = guns
-            if self.arena_sets and not (f and "weapon" in f):   # fixed sets, drawn separately for each player
-                for q in P:
-                    self.load_sets[q] = tuple(self.arena_sets[int(rng.integers(len(self.arena_sets)))])
-            if self.arena[m] == 3 and self.route is not None and not f and rng.random() < self.runner_p:
-                self.script[b_] = 3                          # the yard: the item runner in a share of the rounds
-                self.sc_persona[b_] = 0
-                if TRICKS and TRICK_P.sum() > 0 and rng.random() < TRICK_P.sum():   # ... or one of the three in his place
-                    self.sc_persona[b_] = (HOLDER, LOBBER, WATCHER)[int(rng.choice(3, p=TRICK_P / TRICK_P.sum()))]
-                    self.hold_ahead[b_] = self.sc_persona[b_] == HOLDER and rng.random() < HOLD_STACK
-            stack = (25.0, 50.0, 75.0, 100.0, 125.0, 150.0, 175.0, 200.0)
-            self.arena_hp[m], self.arena_ar[m] = float(rng.choice(stack)), float(rng.choice(stack))
-            self.state = self.w.state()
-            self._arena_spawn(a_, first=True)
-            for q in P[1:]:
-                self.state = self.w.state()
-                self._arena_spawn(q)
-        elif kd == AIM:
-            self.mode[m] = int(f["weapon"]) if f else int(rng.choice(self.aim_weapons))
-            self.script[b_] = 1
-            self.lab_jump[m] = bool(f["jump"]) if f else rng.random() < 0.5
-            where = f["where"] if f else ("env" if rng.random() < 0.33 else "aim")
-            if where == "aim":
-                A = L["aim"]
-                lg = self.mode[m] == LG and "zone_lg" in A      # keep the target inside lightning gun range
-                home = np.array(A["target_lg"] if lg else A["target"], np.float32)
-                subj, face = np.array(A["subject"], np.float32), float(A["yaw"])
-                self.lab_zone[m] = A["zone_lg"] if lg else A["zone"]
-            else:
-                E_ = L["env"]
-                spots = [np.array([q[0], q[1], q[2] if len(q) > 2 else E_["z"]], np.float32) for q in E_["spots"]]
-                i = int(rng.integers(len(spots)))
-                d = [float(_norm(q - spots[i])) for q in spots]
-                cand = [k for k, v in enumerate(d) if 400 <= v <= 1300] or [int(np.argmax(d))]
-                j = int(rng.choice(cand))
-                home, subj = spots[i], spots[j]
-                face = math.degrees(math.atan2(home[1] - subj[1], home[0] - subj[0]))
-                b = E_["bounds"]
-                self.lab_zone[m] = [b[0] + 48, b[1] + 48, b[2] - 48, b[3] - 48]
-            self.lab_home[m], self.lab_subj[m] = home, [subj[0], subj[1], subj[2], face]
-            ty = float(rng.uniform(-180, 180))
-            self.w.reset(b_, (home[0], home[1], home[2] + 2.0), (0, 0, 0), ty)
-            self._fresh(b_, ty)
-            self.w.reset(a_, (subj[0], subj[1], subj[2] + 2.0), (0, 0, 0), face)
-            self._fresh(a_, face)
-            # like a person after the countdown, the subject starts the room already looking at the target
-            self.vis_run[a_], self.acquired[a_], self.seen_t[a_] = self.acquire_frames, True, 0.0
-            self.known[a_] = home
-            self.vis_run2[a_, 0], self.acq2[a_, 0], self.seen2[a_, 0], self.known2[a_, 0] = self.acquire_frames, True, 0.0, home
-        elif "items" in L and ((f and f.get("items")) or (not f and rng.random() < self.lab_items_p)):
-            # the items room: the first player alone with a mega health and a red armor on their timers (both up at
-            # the start); the second player runs a course meanwhile
-            I = L["items"]
-            self.lab_len[m] = self.items_len
-            self.item_up[m, :], self.item_t[m, :] = True, 0.0
-            b = I["bounds"]                                 # start in the middle of one of the four corridors
-            mids = ((b[0] + b[2]) / 2, b[1] + 256), ((b[0] + b[2]) / 2, b[3] - 256), (b[0] + 256, (b[1] + b[3]) / 2), (b[2] - 256, (b[1] + b[3]) / 2)
-            sx, sy_ = mids[int(rng.integers(4))]
-            iyaw = float(rng.uniform(-180, 180))
-            self.w.reset(a_, (sx, sy_, I["start"][2] + 2.0), (0, 0, 0), iyaw)
-            self._fresh(a_, iyaw)
-            self.hp[a_], self.armor[a_] = 100.0, 0.0
-            self.items_room[a_] = True
-            self._course_start(b_, int(rng.choice(self.lab_course_ids)))
-        elif (f and f.get("gun")) or (not f and rng.random() < self.lab_gun_p):
-            ids = [k for k, C in enumerate(self.courses) if C["key"] in self.gun_courses]
-            self.gun_w[m] = int(f["weapon"]) if (f and "weapon" in f) else int(rng.choice(self.aim_weapons))
-            self.gun[a_] = True
-            self.script[b_] = 1
-            self._course_start(a_, int(f["course"]) if (f and "course" in f) else int(rng.choice(ids)))
-        else:
-            for q in (a_, b_):
-                self._course_start(q, int(f["course"]) if f else int(rng.choice(self.lab_course_ids)))
 
-    def _arena_spawn(self, i, first=False):
-        """put player i somewhere in his arena, facing the opponent and (unless first) well away from him"""
-        m, L, rng = i // self.G, self.lab, self.rng
-        oth = self.state[self.others[i], :3]
-        if self.arena[m] == 1:                              # the aim box: anywhere on its floor
-            A = L["aim"]
-            z = float(A["subject"][2])
-            cand = [np.array([rng.uniform(96, 1440), rng.uniform(96, 928), z], np.float32) for _ in range(12)]
-        else:
-            E_ = L["yard"] if self.arena[m] == 3 else L["env"]
-            cand = [np.array([q[0], q[1], q[2] if len(q) > 2 else E_["z"]], np.float32) for q in E_["spots"]]
-        if first:
-            p = cand[int(rng.integers(len(cand)))]
-        else:                                               # well away from everybody else
-            d = np.array([min(float(_norm(q - o_)) for o_ in oth) for q in cand])
-            ok = np.nonzero(d > 500)[0]
-            p = cand[int(rng.choice(ok))] if len(ok) else cand[int(d.argmax())]
-        opp = oth[int(_norm(oth - p, axis=1).argmin())]
-        face = math.degrees(math.atan2(opp[1] - p[1], opp[0] - p[0])) if not first else float(rng.uniform(-180, 180))
-        self.w.reset(i, (p[0], p[1], p[2] + 2.0), (0, 0, 0), face)
-        self._fresh(i, face)
-        if self.arena_stack:                                # this round's health and armor
-            self.hp[i], self.armor[i] = self.arena_hp[m], self.arena_ar[m]
 
-    def _lab_respawn(self, v):
-        """a death on the lab map: back to the room's own spot, not to a map spawn point"""
-        m = v // self.G
-        if self.run_k[v] >= 0:                               # an item run: a spawn point of the map, as in a game
-            self._spawn(v, avoid=None)
-            return
-        if self.arena[m]:
-            self._arena_spawn(v)
-        elif self.course[v] >= 0:
-            self._course_back(v)
-        elif self.items_room[v]:
-            I = self.lab["items"]
-            self.w.reset(v, (I["start"][0], I["start"][1], I["start"][2] + 2.0), (0, 0, 0), float(I["yaw"]))
-            self._fresh(v, float(I["yaw"]))
-            self.hp[v], self.armor[v] = 100.0, 0.0
-        elif self.script[v] == 1:
-            h = self.lab_home[m]
-            ty = float(self.rng.uniform(-180, 180))
-            self.w.reset(v, (h[0], h[1], h[2] + 2.0), (0, 0, 0), ty)
-            self._fresh(v, ty)
-        else:
-            q = self.lab_subj[m]
-            self.w.reset(v, (q[0], q[1], q[2] + 2.0), (0, 0, 0), float(q[3]))
-            self._fresh(v, float(q[3]))
 
     def _run_teach(self):
         """item runs: the keys the scripted runner would press from where he stands, toward the target he was given
@@ -5990,9 +5143,9 @@ class DuelEnv:
         tp = np.where((near & (nx >= 0) & (nx2 < 0))[:, None], R.goals[g], tp)
         tp = self._enter(R, g, node, nx, near, tp, s[ri, 6] > 0.5, pos, s[ri, 5],
                          (self.wet[ri] >= 2))
-        is_via = WALK_FIX & ~np.isnan(R.via[g, node][:, 0])
+        is_via = True & ~np.isnan(R.via[g, node][:, 0])
         to_drop = np.zeros(len(ri), bool)
-        if DROPS and STACK_TEACH:
+        if True and STACK_TEACH:
             tp, to_drop = self._teach_drop(ri, pos, tp.copy())
             to_drop[:n_run] = False                          # (in an item run he is alone: nothing is dropped)
             self.stats["drop_teach_frames"] += int(to_drop.sum())
@@ -6234,7 +5387,7 @@ class DuelEnv:
         seats the reader reads (for the counters only). (1.7, COMBAT) The hunt's way and the legs' look of a seat under an
         order read the order's points (_cmb_points; new arrays, the readers' own untouched)"""
         bel, ok = self._bel_base(key, rows)
-        if CMB_PTS and key in ("hunt", "legs_look") and bel is not None and ok is not None and len(bel) == self.n:
+        if True and key in ("hunt", "legs_look") and bel is not None and ok is not None and len(bel) == self.n:
             on_ = self.cmb_k[:self.n] > 0
             if key == "legs_look":
                 on_ = on_ & self.cmb_lok[:self.n]
@@ -6247,7 +5400,7 @@ class DuelEnv:
     def _bel_base(self, key, rows=None):
         """_bel_src without the combat order's points"""
         bel, ok = getattr(self, "v02_bel", None), getattr(self, "v02_bel_ok", None)
-        if not BRAIN_READ or bel is None or ok is None or len(bel) != self.n:
+        if not True or bel is None or ok is None or len(bel) != self.n:
             return bel, ok
         self._brain_init()
         self._brain_count(key, np.arange(self.n) if rows is None else rows)
@@ -6272,7 +5425,7 @@ class DuelEnv:
 
     def _blind_src(self, rows):
         """(BLIND_BRAIN) for the seats rows: (on the brain [m], the brain's place [m, 3], an answer there [m]); None: all on the rule"""
-        if not (BRAIN_READ and BLIND_BRAIN):
+        if not (True and BLIND_BRAIN):
             return None
         self._brain_init()
         r = np.asarray(rows, np.int64)
@@ -6282,16 +5435,6 @@ class DuelEnv:
             return None
         return on, self.brain_bel[r], self.brain_ok[r]
 
-    def _blind_fut(self, rows):
-        """(BLIND_AHEAD) for the seats rows: (on the brain with an answer ahead [m], the brain's places ahead [m, 3, 3]); None:
-        none (switch off, no answer ahead ever sent, no seat on the brain with one). Not counted again (_blind_src counts)"""
-        return None
-        self._brain_init()
-        r = np.asarray(rows, np.int64)
-        on = self.brain_life[r] & self.brain_ok[r] & self.ahead_life[r]     # (BLIND_AHEAD_P: the life drawn for it)
-        if not on.any():
-            return None
-        return on, self.brain_fut[r]
 
     def _brain_err_count(self):
         """(BRAIN_READ) every eighth frame: the place error of the rule's belief and of the brain's answer, his seats in a
@@ -6327,7 +5470,7 @@ class DuelEnv:
         (kept by _v02 at the last observe()). LEGS_STAND: his target is one of the map's holding places."""
         m = len(ri)
         pt, on, st = np.zeros((m, 3), np.float32), np.zeros(m, bool), np.zeros(m, bool)
-        if legs and LEGS_LOOK and getattr(self, "v02_bel", None) is not None:
+        if legs and True and getattr(self, "v02_bel", None) is not None:
             bel_, bok_ = self._bel_src("legs_look", ri)      # (BRAIN_READ: the brain's place for a life on it)
             on = np.asarray(bok_, bool)[ri]
             pt = np.where(on[:, None], bel_[ri], 0.0).astype(np.float32)
@@ -6377,7 +5520,7 @@ class DuelEnv:
         lg_in = getattr(self, "legs_lg", None) if md_ == "use" else None
         if c2_:                                              # look and that he is to stand at the goal; any other is asked as before
             T.look_pt, T.look_on, T.stand = self._legs_c2(ri, k, into is not None)
-        if lg_in is not None and not LEGS_IN_CHECK:          # (LEGS_IN) the branch of his own network has worked them out
+        if lg_in is not None and not False:          # (LEGS_IN) the branch of his own network has worked them out
             if c2_:
                 T.look_on = T.stand = None
             lg = np.asarray(lg_in, np.float32)[ri]
@@ -6789,78 +5932,10 @@ class DuelEnv:
         self.hb = np.where(np.asarray(who, bool)[:, None], new, self.hb).astype(np.float32)
         return self.hb
 
-    def _hand6(self, who, cmd, v_old, zs):
-        """(HAND6) players who: aim6's hand, two equal first-order stages (k = 1 - exp(-2 pi HAND6_FC DT)) on the turn
-        command cmd (degrees a frame, yaw and pitch, after the zoom's scale), the yaw's input cut at the flick cap TURN_CAP x zs.
-        Both stages kept in h6 (n, 2 stages, 2 axes). -> the view's velocity (all players): (1 - g) x v_old (the old chain's
-        output) + g x the second stage, g = HAND6 (a seat's own with SEAT_AIM), for who; v_old for the rest. Kept in v6.
-        step() and the plugins' drive() call it after the old chain, before the hand noise.
-        (aim7) HAND7_AVG = N >= 2: the stages' input is the average of the last N such commands (kept in h7, _hand7);
-        HAND6_STAGES = S: S equal stages (2 = aim6), the view following the last (_h6_last)."""
-        n_ = len(cmd)
-        if getattr(self, "h6", None) is None or self.h6.shape[0] != n_:
-            self.h6 = np.zeros((n_, 2, 2), np.float32)
-        S_ = self._h6_stages()
-        smax_ = max(2, int(np.max(S_)))
-        if self.h6.shape[1] < smax_:                         # (HAND6_STAGES raised: the new stages start at the last one's value)
-            self.h6 = np.concatenate([self.h6, np.repeat(self.h6[:, -1:], smax_ - self.h6.shape[1], 1)], 1).astype(np.float32)
-        k_ = np.float32(1.0 - math.exp(-2.0 * math.pi * float(HAND6_FC) * DT))
-        u_ = np.asarray(cmd, np.float32).copy()
-        zs_ = np.broadcast_to(np.asarray(zs, np.float32), (n_,))
-        u_[:, 0] = np.clip(u_[:, 0], -TURN_CAP * zs_, TURN_CAP * zs_)
-        w_ = np.asarray(who, bool)
-        u_ = self._hand7(w_, u_)                             # (HAND7_AVG) the average of his last N commands; N < 2: u_ itself
-        prev_ = u_
-        for j_ in range(self.h6.shape[1]):                  # (each stage from the one before; S = 2: aim6's two lines exactly)
-            s_ = (self.h6[:, j_] + k_ * (prev_ - self.h6[:, j_])).astype(np.float32)
-            self.h6[w_, j_] = s_[w_]
-            prev_ = s_
-        g_ = np.asarray(self._sa("HAND6"), np.float64)
-        g_ = g_[:, None] if g_.ndim else g_
-        v_old = np.asarray(v_old)
-        out = np.where(w_[:, None], v_old + g_ * (self._h6_last() - v_old), v_old).astype(v_old.dtype)     # (g = 0: v_old to the bit)
-        self.v6 = out.copy()
-        return out
 
-    def _h6_stages(self):
-        """(HAND6_STAGES) the stage count: one whole number, or one a player (SEAT_AIM)"""
-        S_ = np.asarray(self._sa("HAND6_STAGES"), np.float64)
-        return np.clip(np.rint(S_), 1, HAND6_STAGES_MAX).astype(np.int64) if S_.ndim else int(min(max(round(float(S_)), 1), HAND6_STAGES_MAX))
 
-    def _h6_last(self):
-        """(HAND6) the output of aim6's hand: its last stage (HAND6_STAGES; each player's own with SEAT_AIM)"""
-        S_ = self._h6_stages()
-        if np.ndim(S_):
-            return self.h6[np.arange(self.h6.shape[0]), np.minimum(S_[:self.h6.shape[0]], self.h6.shape[1]) - 1]
-        return self.h6[:, min(S_, self.h6.shape[1]) - 1]
 
-    def _hand7(self, who, u):
-        """(HAND7_AVG) players who: the command u (n, 2) put first in their history h7 (the last HAND7_MAX commands, newest
-        first); -> u with, for each of them whose N = HAND7_AVG (a seat's own with SEAT_AIM) is 2 or more, the mean of the
-        last N commands in its place. N 0 or 1: u to the bit"""
-        n_ = len(u)
-        if getattr(self, "h7", None) is None or self.h7.shape[0] != n_:
-            self.h7 = np.zeros((n_, HAND7_MAX, 2), np.float32)
-        w_ = np.asarray(who, bool)
-        if w_.any():
-            hist_ = self.h7[w_]
-            self.h7[w_] = np.concatenate([np.asarray(u, np.float32)[w_][:, None], hist_[:, :-1]], 1)
-        N_ = np.rint(np.broadcast_to(np.asarray(self._sa("HAND7_AVG"), np.float64), (n_,))).astype(np.int64)
-        N_ = np.clip(N_, 0, HAND7_MAX)
-        on_ = w_ & (N_ >= 2)
-        if not on_.any():
-            return u
-        m_ = (np.arange(HAND7_MAX)[None, :] < N_[:, None]).astype(np.float64)
-        avg_ = (self.h7.astype(np.float64) * m_[:, :, None]).sum(1) / np.maximum(N_, 1)[:, None]
-        return np.where(on_[:, None], avg_.astype(np.float32), u).astype(np.float32)
 
-    def _mv_in(self, rows=None):
-        """(HAND6) the view's velocity as his inputs read it (mv: the inertia's; HAND6: the blend's g of aim6's hand)"""
-        return self.mv if rows is None else self.mv[rows]
-        g_ = np.asarray(self._sa("HAND6"), np.float64)
-        g_ = g_[:, None] if g_.ndim else g_
-        out = np.where((self.script == 0)[:, None], self.mv + g_ * (self._h6_last() - self.mv), self.mv).astype(self.mv.dtype)
-        return out if rows is None else out[rows]
 
     def _evd(self, key, x):
         """(EVT_DELAY) x (one row a player) as it was his reaction delay ago (the pick observe() set: _evd_pick into a
@@ -7002,7 +6077,7 @@ class DuelEnv:
         eye's cluster sees one of theirs in the map's PVS (sim/pvs.py). Arrays of one shape (pos: one point or one a lis);
         True everywhere with HEAR_QL off"""
         lis = np.asarray(lis)
-        if not HEAR_QL or self.pvs is None or lis.size == 0:
+        if not True or self.pvs is None or lis.size == 0:
             return np.ones(lis.shape, bool)
         key_ = (id(self.state), self.state[:, :3].tobytes(), self.duck.tobytes())     # (the places too: a plugin writes the state in place)
         if getattr(self, "_pvs_key", None) != key_:           # every player's eye cluster and box clusters, once a frame
@@ -7019,7 +6094,7 @@ class DuelEnv:
 
     def _hear1(self, j, i):
         """(HEAR_QL) one listener j, one player i: see _hear_ok"""
-        return (not HEAR_QL) or bool(self._hear_ok(np.array([int(j)]), np.array([int(i)]))[0])
+        return (not True) or bool(self._hear_ok(np.array([int(j)]), np.array([int(i)]))[0])
 
     def _wait_on(self, v):
         """(RESPAWN_QL) player v has just died: in a fight round (not an item run, a jump run, a drill, the lab) he is out
@@ -7263,9 +6338,6 @@ class DuelEnv:
                 on[a_] = True
         return tp, on
 
-    def _knowledge(self):
-        """how well each player knows where his enemy is, 0 to 1 (see KNOW_PAY)"""
-        return np.where(self.acq2, 1.0, 0.5 * _clip(1.0 - self.seen2 / KNOW_FADE, 0.0, 1.0)).mean(1)
 
     def _note_close(self, vh, s, to, dist):
         """players vh have their enemy in view: their own speed toward him (plus = closing in), booked by health plus armor"""
@@ -7409,84 +6481,7 @@ class DuelEnv:
         np.add.at(P_[2], w_, (err[c2_] <= 15.0).astype(np.float64))
         np.add.at(P_[3], w_, q[c2_])
 
-    def _watch(self, s, reward, f_, a_, b_, cnt, op):
-        """(WATCH_PAY, LG_QUIET_COST; from _preaim) the matches f_ with a fresh sighting this frame: each seat's look-back
-        score (see WATCH_PAY) and the zero-sum pay with WATCH_PAY on; the weapon changes of the last 2 s (lg_late); then
-        this frame into the ring (state read only, no random draw)"""
-        n, L = self.n, WATCH_RING
-        if self.wr_ is None:                                 # (made when first on: a frame not yet kept counts as not alive)
-            self.wr_ = dict(h=0, yaw=np.zeros((L, n), np.float32), pit=np.zeros((L, n), np.float32),
-                            eye=np.zeros((L, n, 3), np.float32), alive=np.zeros((L, n), bool), hid=np.zeros((L, n), bool),
-                            w=np.full((L, n), -1, np.int64))
-        R_ = self.wr_
-        alive = (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0)
-        if len(f_):
-            ii_ = np.concatenate([a_[f_], b_[f_]])
-            jj_ = np.concatenate([b_[f_], a_[f_]])
-            k_ = np.arange(1, L + 1)                         # frames ago
-            ix_ = (R_["h"] - k_) % L
-            after_ = (k_[:, None] * DT) <= (self.pa_since[ii_][None, :] + 1e-6)     # after his last placement
-            c2_ = cnt[ii_]
-            if "watch" not in self.stats:
-                self.stats["watch"], self.stats["watch_x"] = np.zeros((2, NW)), np.zeros(len(WATCH_X_COLS))
-            # the look-back: the last WATCH_WIN frames
-            kw_ = ix_[:WATCH_WIN]
-            el_ = R_["alive"][kw_][:, ii_] & R_["hid"][kw_][:, ii_] & after_[:WATCH_WIN]
-            yr_, pr_ = np.radians(R_["yaw"][kw_][:, ii_]), np.radians(R_["pit"][kw_][:, ii_])
-            fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 2)
-            to_ = (s[jj_, :3] + np.array([0, 0, 8.0], np.float32))[None, :, :] - R_["eye"][kw_][:, ii_]
-            cos_ = (to_ * fd_).sum(2) / (_norm(to_, axis=2) * _norm(fd_, axis=2) + 1e-9)
-            ang_ = np.degrees(np.arccos(_clip(cos_, -1.0, 1.0)))
-            w_ = _clip(1.0 - ang_ / WATCH_DEG, 0.0, 1.0)
-            wt_ = (0.5 + 0.5 * (WATCH_WIN - k_[:WATCH_WIN]) / max(1, WATCH_WIN - 1))[:, None] * el_
-            sc_ = np.where(wt_.sum(0) > 0, (wt_ * w_).sum(0) / np.maximum(wt_.sum(0), 1e-9), 0.0)
-            X_ = self.stats["watch_x"]
-            X_[0] += float(c2_.sum())
-            W_ = self.stats["watch"]
-            wh_ = self.weapon[ii_][c2_]
-            np.add.at(W_[0], wh_, 1.0)
-            np.add.at(W_[1], wh_, sc_[c2_])
-            # the late switches: weapon changes in the last 2 s (the ring and this frame), his own frames alive after his placement
-            if "lg_late" not in self.stats:
-                self.stats["lg_late"], self.stats["lg_late_n"] = np.zeros((NW, NW)), np.zeros(1)
-            wseq_ = np.concatenate([self.weapon[ii_][None, :], R_["w"][ix_][:, ii_]], 0)       # now, 1 ago, ... L ago
-            aseq_ = np.concatenate([alive[ii_][None, :], R_["alive"][ix_][:, ii_] & after_], 0)
-            ch_ = (wseq_[:-1] != wseq_[1:]) & aseq_[:-1] & aseq_[1:] & (wseq_[1:] >= 0) & c2_[None, :]
-            t_, p_ = np.nonzero(ch_)
-            np.add.at(self.stats["lg_late"], (wseq_[t_ + 1, p_], wseq_[t_, p_]), 1.0)
-            self.stats["lg_late_n"][0] += float(c2_.sum())
-        hid_ = np.repeat(~op, 2)[:n]                         # the line between the two shut (as _preaim's op; duels)
-        h_ = R_["h"]
-        R_["yaw"][h_], R_["pit"][h_], R_["eye"][h_] = self.yaw[:n], self.pitch[:n], self._eye(s)[:n]
-        R_["alive"][h_], R_["hid"][h_], R_["w"][h_] = alive, hid_, self.weapon[:n]
-        R_["h"] = (h_ + 1) % L
 
-    def _lg_quiet(self, reward):
-        """(LG_QUIET_COST) the cost a frame of the lightning gun in hand while, by his own senses, the enemy is away (see
-        LG_QUIET_COST); the counters for the counted seats. State read only, no random draw"""
-        n = self.n
-        if self.lgq_t is None or len(self.lgq_t) != n:
-            self.lgq_t = np.zeros(n, np.float32)             # (begun when first on: he has just seen him, nothing is costed for 3 s)
-        acq_ = np.asarray(self.acquired, bool)[:n]
-        self.lgq_t = np.where(acq_, 0.0, self.lgq_t + DT).astype(np.float32)
-        heard_t = np.minimum(np.minimum(self.ear_t[:n], self.snd_t[:n].min(1)), self.pain_t[:n])
-        if self.lab is not None or self.fixed_kind is not None:
-            return
-        g_ = self._others_arr().shape[1] + 1
-        pk_ = np.repeat(self.kind, g_)[:n]
-        pm_ = np.repeat(self.mode, g_)[:n]
-        game = (pk_ == NORMAL) & (pm_ < 0) & (self.run_k[:n] < 0) & ~self.jrun[:n] & ~self.rjrun[:n]
-        ok_ = game & (self.script[:n] == 0) & (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0)
-        r_ = _clip((self.lgq_t - LGQ_UNSEEN) / (LGQ_FULL - LGQ_UNSEEN), 0.0, 1.0) * (heard_t >= LGQ_HEARD) * ok_
-        lg_ = self.weapon[:n] == LG
-        cost_ = LG_QUIET_COST * r_ * lg_ * DT
-        reward[:n] -= cost_.astype(reward.dtype)
-        if "lg_quiet" not in self.stats:
-            self.stats["lg_quiet"], self.stats["lg_quiet_w"] = np.zeros(len(LGQ_COLS)), np.zeros(NW)
-        c_ = ok_ & self._counted(np.arange(n))
-        q_ = c_ & (r_ > 0)
-        self.stats["lg_quiet"] += (float(c_.sum()), float(q_.sum()), float((q_ & lg_).sum()), float(cost_[c_].sum()))
-        np.add.at(self.stats["lg_quiet_w"], self.weapon[:n][q_], 1.0)
 
     def _mates(self, i):
         """the other players of player i's group"""
@@ -7526,41 +6521,7 @@ class DuelEnv:
             gi[w_] = np.where(np.asarray(bok_, bool)[p_] & (t_.min(0) < 1e8), t_.argmin(0), -1)
         return gi
 
-    def set_ways(self, legs="file", untested=None):
-        """WAYS: the second and third sets of ways (sim/ways.py), made or made anew. legs: what was measured of this map's
-        ways on his legs ("file": sim/pro_ways_legs/<map>.json; a dict or None: tools/ways_check.py's own passes);
-        untested: ways never measured are taken too (default: WAY_UNTESTED)."""
-        import ways as WY_
-        X_ = self.route_o if self.route_o is not None else self.route      # (JUMP_OPEN: his ways in games are those with the open jumps)
-        G_ = WY_.Graph(X_.nodes, X_.radj)
-        self.way_legs = WY_.load_legs(self.way_map) if isinstance(legs, str) else legs
-        self.way_plan, self.way_report = WY_.plan(WY_.load(self.way_map), G_, X_.locate, X_.T, X_.walk, X_.goals, len(self.route_goal),
-                                                  legs=self.way_legs, untested=WAY_UNTESTED if untested is None else bool(untested))
-        WY_.route_alts(X_, self.way_plan, G_)
-        self.way_field, self.t_ways = X_, {}
-        return G_
 
-    def _on_way(self, g, node, t, nx=None, via=None, w=None):
-        """WAYS: for the players whose way (w; his own now if not given) is the second or third set, the seconds to go to
-        goal g from point `node` by that set in place of the shortest's t, and its next point and the plate or entrance
-        of its step in place of nx and via where those are given. Arrays over all players."""
-        X = self.way_field
-        if X is None:
-            return t, nx, via
-        w = np.where(self.run_k >= 0, 0, self.way) if w is None else w        # (in an item run or a jump run: the shortest)
-        sel = np.nonzero(np.asarray(w) > 0)[0]
-        if not len(sel):
-            return t, nx, via
-        k_, g_, n_ = np.asarray(w)[sel] - 1, np.asarray(g)[sel], np.asarray(node)[sel]
-        t = np.array(t, copy=True)
-        t[sel] = X.wT[k_, g_, n_]
-        if nx is not None:
-            nx = np.array(nx, copy=True)
-            nx[sel] = X.wnext[k_, g_, n_]
-        if via is not None:
-            via = np.array(via, copy=True)
-            via[sel] = X.wvia[k_, g_, n_]
-        return t, nx, via
 
     def _alt(self):
         """the players whose ways are not the walking map's, with their ways: those of a jump run (every jump in use), and
@@ -7657,960 +6618,35 @@ class DuelEnv:
             ok &= np.asarray(who_[:n], bool)
         return ok
 
-    def _ez_init(self):
-        """(EASY_LOG, STUCK_LOG) the counters' books for this simulator's seats; with EASY_LOG the candidates (small places, weapons, ammo
-        boxes), where each one's belief is read, and the walking map's seconds from every point to each place (its own table: the route's
-        goals are not touched)"""
-        import heapq
-        n, R_ = self.n, self.route
-        self.ez_n = n
-        self.ez_unseen = np.full(n, 99.0, np.float64)
-        self.ez_tick = 0
-        return
-        self.stats.setdefault("ez_pass", np.zeros((len(EZ_VARS), len(EZ_KINDS), 2, len(EZ_COLS) + 1)))   # (the last column: opened while truly gone)
-        self.stats.setdefault("ez_pick", np.zeros((len(EZ_KINDS), 3)))
-        self.stats.setdefault("ez_big", np.zeros((3, 3)))
-        self.stats.setdefault("ez_dmg", np.zeros(6))      # dealt to the enemy, taken from the enemy, taken otherwise, seat-frames in games, alive, -
-        sm_of = {int(k_): j_ for j_, k_ in enumerate(self.sm_ids)}
-        rt_of = {}
-        for g_, k_ in enumerate(self.route_item):
-            rt_of.setdefault(int(k_), g_)
-        cands = []                                           # (kind >= 0 a small place, -1 a weapon, -2 an ammo box; members; weapon)
-        for g_ in self.sm_places:
-            mem_ = [int(self.sm_ids[k_]) for k_ in g_]
-            cands.append((SM_KINDS[tuple(self.item_def[mem_[0]][:2])], mem_, -1))
-        for k_, d_ in enumerate(self.item_def):
-            if d_[0] == "wp" and int(d_[1]) in EZ_W:
-                cands.append((-1, [k_], int(d_[1])))
-            elif d_[0] == "am":
-                cands.append((-2, [k_], int(d_[1])))
-        self.ez_c = cands
-        C = len(cands)
-        items_ = sorted({k_ for _, m_, _ in cands for k_ in m_})
-        self.ez_items = np.array(items_, np.int64)
-        col_ = {k_: j_ for j_, k_ in enumerate(items_)}
-        self.ez_mb = np.zeros((len(items_), C), np.int64)   # member item x place
-        for c_, (_, m_, _) in enumerate(cands):
-            for k_ in m_:
-                self.ez_mb[col_[k_], c_] = 1
-        self.ez_cand_of = {k_: c_ for c_, (_, m_, _) in enumerate(cands) for k_ in m_}
-        self.ez_resp = np.array([float(self.item_def[k_][2]) for k_ in items_], np.float64)
-        sm_ok = SM_ITEMS
-        self.ez_src = np.array([0 if (k_ in sm_of and sm_ok) else 1 if (k_ in rt_of and ITEM_BELIEF) else 2 for k_ in items_], np.int64)
-        own_ = [j_ for j_, k_ in enumerate(items_) if self.ez_src[j_] == 2]
-        self.ez_sidx = np.array([sm_of[k_] if self.ez_src[j_] == 0 else rt_of[k_] if self.ez_src[j_] == 1 else own_.index(j_)
-                                 for j_, k_ in enumerate(items_)], np.int64)
-        self.ez_owncol = np.array(own_, np.int64)
-        self.ez_bel = np.full((n, len(own_)), 99.0, np.float64)
-        self.ez_prev = None
-        pts_ = []
-        for _, m_, _ in cands:                               # a place's point: its member nearest its middle (as _sm)
-            q_ = self.item_pos[m_]
-            pts_.append(q_[np.linalg.norm(q_ - q_.mean(0), axis=1).argmin()])
-        pts_ = np.array(pts_, np.float32).reshape(-1, 3)
-        V = len(EZ_VARS)
-        self.ez_open = np.zeros((V, n, C), bool)
-        self.ez_ok = np.zeros((V, n, C), np.int64)
-        self.ez_ob = np.zeros((V, n, C), np.int64)
-        self.ez_op = np.zeros((V, n, C), np.float64)
-        self.ez_opay = np.zeros((V, n, C), np.float64)
-        self.ez_took = np.zeros((n, C), bool)
-        box_ = np.ones(NW, np.float64)
-        for d_ in ITEM_DEFS.values():
-            if d_[0] == "am":
-                box_[int(d_[1])] = float(d_[3])
-        self.ez_box = box_
-        if R_ is None or not C:
-            self.ez_T = None
-            return
-        self.ez_node = np.asarray(R_.locate(pts_), np.int64)
-        self.ez_off = (np.linalg.norm(R_.nodes[self.ez_node] - pts_, axis=1) / 320.0).astype(np.float64)
-        self.ez_T = np.full((C, len(R_.nodes)), 1e9, np.float32)
-        for c_, b_ in enumerate(self.ez_node):               # (the route's own search: radj, the seconds from every point to the place)
-            dist, pq = {int(b_): 0.0}, [(0.0, int(b_))]
-            while pq:
-                d, u = heapq.heappop(pq)
-                if d > dist.get(u, 1e18):
-                    continue
-                for v, c in R_.radj[u]:
-                    if d + c < dist.get(v, 1e18):
-                        dist[v] = d + c
-                        heapq.heappush(pq, (d + c, v))
-            for v, d in dist.items():
-                self.ez_T[c_, v] = d
 
-    # ---- (2.3c) NEAR23: the item picker's nearby-pickup rows; PICK23 / WAY23's worth (see their switches)
-    def _nr_fields(self):
-        """(NEAR23) the route fields a game's trip way is read from (_alt's outside jump and rocket-jump runs: the walking map's, JUMP_OPEN's,
-        RJ_OPEN's); a run's own fields get no rows (a seat in a run has no nearby row: its rows' seconds are 1e9)"""
-        out = [self.route]
-        for f_ in (self.route_o, self.rj_open_field):
-            if f_ is not None and all(f_ is not x_ for x_ in out):
-                out.append(f_)
-        return out
 
-    def _nr_init(self):
-        """(NEAR23) the candidates (EASY_LOG's: small places, weapons, ammo boxes), each one's belief source, their places as route goals in
-        every route field (the first row of each field's block kept by the field's id), the rows' books"""
-        n = self.n
-        self.nr_n = n
-        sm_of = {int(k_): j_ for j_, k_ in enumerate(self.sm_ids)}
-        rt_of = {}
-        for g_, k_ in enumerate(self.route_item):
-            rt_of.setdefault(int(k_), g_)
-        cands = []
-        for g_ in self.sm_places:
-            mem_ = [int(self.sm_ids[k_]) for k_ in g_]
-            cands.append((SM_KINDS[tuple(self.item_def[mem_[0]][:2])], mem_, -1))
-        for k_, d_ in enumerate(self.item_def):
-            if d_[0] == "wp" and int(d_[1]) in EZ_W:
-                cands.append((-1, [k_], int(d_[1])))
-            elif d_[0] == "am":
-                cands.append((-2, [k_], int(d_[1])))
-        self.nr_c = cands
-        C = len(cands)
-        items_ = sorted({k_ for _, m_, _ in cands for k_ in m_})
-        self.nr_items = np.array(items_, np.int64)
-        col_ = {k_: j_ for j_, k_ in enumerate(items_)}
-        self.nr_mb = np.zeros((len(items_), C), np.int64)
-        for c_, (_, m_, _) in enumerate(cands):
-            for k_ in m_:
-                self.nr_mb[col_[k_], c_] = 1
-        self.nr_cand_of = {k_: c_ for c_, (_, m_, _) in enumerate(cands) for k_ in m_}
-        self.nr_resp = np.array([float(self.item_def[k_][2]) for k_ in items_], np.float64)
-        self.nr_src = np.array([0 if (k_ in sm_of and SM_ITEMS) else 1 if (k_ in rt_of and ITEM_BELIEF) else 2 for k_ in items_], np.int64)
-        own_ = [j_ for j_, k_ in enumerate(items_) if self.nr_src[j_] == 2]
-        self.nr_sidx = np.array([sm_of[k_] if self.nr_src[j_] == 0 else rt_of[k_] if self.nr_src[j_] == 1 else own_.index(j_)
-                                 for j_, k_ in enumerate(items_)], np.int64)
-        self.nr_owncol = np.array(own_, np.int64)
-        self.nr_bel = np.full((n, len(own_)), 99.0, np.float64)
-        self.nr_prev = None
-        pts_ = []
-        for _, m_, _ in cands:                               # (a place's point: its member nearest its middle, as _sm)
-            q_ = self.item_pos[m_]
-            pts_.append(q_[np.linalg.norm(q_ - q_.mean(0), axis=1).argmin()])
-        self.nr_pts = np.array(pts_, np.float32).reshape(-1, 3)
-        box_ = np.ones(NW, np.float64)
-        for d_ in ITEM_DEFS.values():
-            if d_[0] == "am":
-                box_[int(d_[1])] = float(d_[3])
-        self.nr_box = box_
-        self.nr_g0 = {}
-        if self.route is not None and C:
-            for f_ in self._nr_fields():
-                self.nr_g0[id(f_)] = f_.add_goals(self.nr_pts)
-            self.nr_node = np.asarray(self.route.locate(self.nr_pts), np.int64)
-            self.nr_off = (np.linalg.norm(self.route.nodes[self.nr_node] - self.nr_pts, axis=1) / 320.0).astype(np.float64)
-        self.near_c = np.full(n, -1, np.int64)
-        self.nr_slot_c = np.full((n, NR_SLOTS), -1, np.int64)
-        self.nr_feat = np.zeros((n, NR_SLOTS, NR_F), np.float32)
-        self.nr_valid = np.zeros((n, NR_SLOTS), bool)
-        self.nr_ok = np.zeros(n, bool)                       # (the bound place still there by his knowledge and of use to him)
-        self.nr_tick = 0
-        self.nr_cpay = np.zeros((n, max(C, 1)), np.float64)  # (each candidate's pay by the table for each seat, as of the last look)
-        self.nr_cpts = np.zeros((n, max(C, 1)), np.float64)
-        self.nr_cbel = np.zeros((n, max(C, 1)), np.int64)
-        self.nr_cok = np.zeros((n, max(C, 1)), bool)
-        self.nr_seen = np.zeros((n, max(C, 1)), bool)
-        self.nr_ckind = np.full((n, max(C, 1)), -1, np.int64)
-        self.stats.setdefault("nr", np.zeros(len(NR_STATS)))
-        self.stats.setdefault("nr_kind", np.zeros((len(EZ_KINDS), 3)))   # by the row's kind: chosen, taken, gone
-        self.via_c = np.full(n, -1, np.int64)
-        self.via_t = np.zeros(n, np.float32)
-        self.via_slot_c = np.full((n, VIA_SLOTS), -1, np.int64)
-        self.via_feat = np.zeros((n, VIA_SLOTS, VIA_F), np.float32)
-        self.via_valid = np.zeros((n, VIA_SLOTS), bool)
 
-    def _nr_look(self, s):
-        """(NEAR23) every NR_LOOK frames: each member in each seat's view (the item belief's look), the belief kept here (the items no
-        other belief keeps), each candidate's 'there by his knowledge', what it would give him and pay by the table"""
-        n = self.n
-        gsz = self._others_arr().shape[1] + 1
-        grp = np.arange(n) // gsz
-        items = self.nr_items
-        I = len(items)
-        C = len(self.nr_c)
-        alive = np.asarray(self.hp[:n] > 0, bool)
-        up_t = self.item_up[grp][:, items]
-        eye = self._eye(np.asarray(s[:n], np.float32)).astype(np.float64)
-        yr_, pr_ = np.radians(np.asarray(self.yaw[:n], np.float64)), np.radians(np.asarray(self.pitch[:n], np.float64))
-        fdir = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
-        tov = np.asarray(self.item_pos[items], np.float64)[None, :, :] - eye[:, None, :]
-        dd = np.linalg.norm(tov, axis=2) + 1e-6
-        u = tov / dd[:, :, None]
-        cone = np.asarray(self.fov()[2], np.float64)[:n]
-        cand = ((u * fdir[:, None, :]).sum(2) > cone[:, None]) & (dd < BELIEF_SEE) & alive[:, None]
-        seen = np.zeros((n, I), bool)
-        ii, kk = np.nonzero(cand)
-        if len(ii):
-            fr = self.w.rays_each(eye[ii].astype(np.float32), u[ii, kk][:, None, :].astype(np.float32), BELIEF_SEE, mask=self.sight)[:, 0]
-            ok_ = fr * BELIEF_SEE >= dd[ii, kk] - 24
-            seen[ii[ok_], kk[ok_]] = True
-        oc_ = self.nr_owncol
-        if len(oc_):
-            self.nr_bel = np.minimum(self.nr_bel + NR_LOOK * DT, 99.0)
-            upo_ = self.item_up[:, items[oc_]]
-            if self.nr_prev is not None and self.nr_prev.shape == upo_.shape:
-                for m_, o_ in zip(*np.nonzero(self.nr_prev & ~upo_)):
-                    q_ = np.arange(m_ * gsz, min((m_ + 1) * gsz, n))
-                    ip_ = self.item_pos[items[oc_[o_]]]
-                    near_ = np.linalg.norm(np.asarray(s[q_, :3], np.float64) - ip_, axis=1) < self._evt_reach(q_)
-                    near_ &= self._hear_ok(q_, pos=ip_)
-                    self.nr_bel[q_[near_], o_] = 0.0
-            self.nr_prev = upo_.copy()
-            rs_ = self.nr_resp[oc_][None, :]
-            self.nr_bel = np.where(seen[:, oc_], np.where(up_t[:, oc_], 99.0, np.where(self.nr_bel >= rs_, rs_ / 2.0, self.nr_bel)), self.nr_bel)
-        bel = np.zeros((n, I), bool)
-        for code_ in (0, 1, 2):
-            j_ = np.nonzero(self.nr_src == code_)[0]
-            if not len(j_):
-                continue
-            B_ = self.sm_bel if code_ == 0 else self.bel_t if code_ == 1 else self.nr_bel
-            if B_ is None or len(B_) < n:
-                bel[:, j_] = up_t[:, j_]
-            else:
-                bel[:, j_] = np.asarray(B_[:n][:, self.nr_sidx[j_]], np.float64) >= self.nr_resp[j_][None, :]
-        nb = bel.astype(np.int64) @ self.nr_mb
-        self.nr_cbel = nb
-        self.nr_seen = (seen.astype(np.int64) @ self.nr_mb) > 0
-        pts, pay, kd = self._nr_value(nb)
-        self.nr_cpts, self.nr_cpay = pts, pay
-        self.nr_ckind = kd
-        self.nr_cok = (nb > 0) & (kd >= 0)
 
-    def _nr_value(self, nb):
-        """(NEAR23, WAY23) each candidate for each seat [n, C]: the points it would give him now (health or armor by the members believed
-        there; a weapon lacked EZ_WPN; ammo EZ_AMMO_PT a box's worth of the rounds above his best this life), its pay by the table (x
-        SMALL_W), its kind (EZ_KINDS; -1: nothing for him)"""
-        n = self.n
-        C = len(self.nr_c)
-        hp_, ar_ = np.asarray(self.hp[:n], np.float64), np.asarray(self.armor[:n], np.float64)
-        has_, am_ = np.asarray(self.has[:n], bool), np.asarray(self.ammo[:n], np.float64)
-        best_ = self._am_best()
-        kd = np.full((n, C), -1, np.int64)
-        pts = np.zeros((n, C), np.float64)
-        pay = np.zeros((n, C), np.float64)
-        lo_r, hi_r = (ITEM_PT_LO, ITEM_PT_HI) if ITEM_PT_LO > 0 else (EZ_LO, EZ_HI)
-        for c_, (k_, m_, w_) in enumerate(self.nr_c):
-            if k_ >= 0:
-                knd_, val_, _, cap_, _ = self.item_def[m_[0]]
-                hv_ = hp_ if knd_ == "hp" else ar_
-                g_ = np.maximum(0.0, np.minimum(float(cap_), hv_ + float(val_) * nb[:, c_]) - hv_)
-                lo_ = np.minimum(np.maximum(0.0, 100.0 - hv_), g_)
-                kd[:, c_] = np.where(g_ > 0, k_, -1)
-                pts[:, c_] = g_
-                pay[:, c_] = SMALL_W * (lo_r * lo_ + hi_r * (g_ - lo_))
-            else:
-                amt_ = float(self.item_def[m_[0]][3])
-                new_ = np.minimum(float(AMMO_MAX[w_]), am_[:, w_] + amt_)
-                ga_ = np.maximum(0.0, new_ - np.maximum(best_[:, w_], am_[:, w_]))
-                held_ = has_[:, w_] & (am_[:, w_] < float(AMMO_MAX[w_]))
-                apt_ = EZ_AMMO_PT * ga_ / self.nr_box[w_]
-                if k_ == -1:
-                    lack_ = ~has_[:, w_]
-                    kd[:, c_] = np.where(lack_, 5 + EZ_W.index(w_), np.where(held_, 13, -1))
-                    pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
-                    pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
-                else:
-                    kd[:, c_] = np.where(held_, 12, -1)
-                    pts[:, c_] = np.where(held_, apt_, 0.0)
-                    pay[:, c_] = SMALL_W * lo_r * pts[:, c_]
-        return pts, pay, kd
 
-    def _am_best(self):
-        """(PICK23, NEAR23) [n, NW] the most of each weapon's ammo he has held this life (kept every frame by _am_frame)"""
-        b_ = getattr(self, "am_best", None)
-        if b_ is None or len(b_) != self.n:
-            self.am_best = np.asarray(self.ammo[:self.n], np.float64).copy()
-            self.am_lt = np.asarray(self.life_t[:self.n], np.float64).copy()
-        return self.am_best
 
-    def _am_frame(self):
-        """(PICK23, NEAR23) the running best of each weapon's ammo this life: reset at a new life (his own clock went back), then the most
-        held since"""
-        n = self.n
-        b_ = self._am_best()
-        lt_ = np.asarray(self.life_t[:n], np.float64)
-        am_ = np.asarray(self.ammo[:n], np.float64)
-        new_ = lt_ < self.am_lt
-        self.am_best = np.where(new_[:, None], am_, np.maximum(b_, am_))
-        self.am_lt = lt_.copy()
 
-    def _nr_frame(self, s, node, valid, gi, phi, tb, alt):
-        """(NEAR23) after the step: the look (every NR_LOOK frames), the bound place's state (taken: the pickup's; gone by his knowledge or of
-        no use: the way block's); this frame's numbers kept for the rows (near_pack(refresh=True) makes them when a player reads them)"""
-        n = self.n
-        if getattr(self, "nr_n", -1) != n:
-            self._nr_init()
-        C = len(self.nr_c)
-        if not C or self.route is None:
-            return
-        self.nr_tick += 1
-        if self.nr_tick % NR_LOOK == 1 or NR_LOOK <= 1:
-            self._nr_look(s)
-        else:                                                # (between looks: what each place gives by his stack now, the belief held)
-            pts, pay, kd = self._nr_value(self.nr_cbel)
-            self.nr_cpts, self.nr_cpay, self.nr_ckind = pts, pay, kd
-            self.nr_cok = (self.nr_cbel > 0) & (kd >= 0)
-        b_ = self.near_c >= 0
-        self.nr_ok = b_ & self.nr_cok[np.arange(n), np.maximum(self.near_c, 0)] if b_.any() else np.zeros(n, bool)
-        self.nr_last = (np.asarray(s[:n, :3], np.float64).copy(), np.asarray(node[:n], np.int64).copy(), np.asarray(valid, bool)[:n].copy(),
-                        np.asarray(gi, np.int64)[:n].copy(), np.asarray(tb, np.float64)[:n].copy(), [(np.asarray(m_, bool).copy(), X_) for m_, X_ in alt],
-                        np.asarray(phi, np.float64)[:n].copy())
 
-    def _via_frame(self, s, node, valid, gi, phi, tb, alt):
-        """(2.4b, VIA24) update bound via-point timer, clear on death/macro change/empty/timeout/too-far, update stats."""
-        n = self.n
-        self.via_t = np.where(self.via_c >= 0, self.via_t + DT, 0.0).astype(np.float32)
-        clr0_ = (self.via_c >= 0) & ((np.asarray(self.hp[:n]) <= 0) | (np.asarray(self.intent[:n]) <= 0) | (np.asarray(self.intent[:n]) == EN_INTENT))
-        if clr0_.any():
-            self.via_c = np.where(clr0_, -1, self.via_c)
-            self.via_t = np.where(clr0_, 0.0, self.via_t)
-        bnd_ = np.nonzero(self.via_c >= 0)[0]
-        if len(bnd_):
-            nd_ = np.asarray(node[:n], np.int64)
-            off_ = np.linalg.norm(self.route.nodes[nd_] - np.asarray(s[:n, :3], np.float64), axis=1) / 320.0
-            fld_ = [(np.ones(n, bool), self.route)] + [(np.asarray(m_, bool)[:n], X_) for m_, X_ in alt]
-            hi_b = np.full(len(bnd_), 1e9, np.float64)
-            for m_, X_ in fld_:
-                g0_ = self.nr_g0.get(id(X_))
-                if g0_ is None:
-                    continue
-                hit_ = m_[bnd_]
-                if hit_.any():
-                    bi_ = bnd_[hit_]
-                    hi_b[hit_] = np.asarray(X_.T[g0_ + self.via_c[bi_], nd_[bi_]], np.float64) + off_[bi_]
-            cs_ = self._ez_game()
-            for idx_b, i in enumerate(bnd_):
-                c = int(self.via_c[i])
-                if (not self.nr_cok[i, c]) or (self.via_t[i] >= VIA_TIMEOUT) or (hi_b[idx_b] > VIA_BOUND_HI):
-                    if bool(cs_[i]):
-                        self.stats["via"][3] += 1.0
-                        kk_ = int(self.nr_ckind[i, c])
-                        if kk_ >= 0:
-                            self.stats["via_kind"][kk_, 2] += 1.0
-                    self.via_c[i] = -1
-                    self.via_t[i] = 0.0
-        gm_ = self._ez_game() & np.asarray(self.hp[:n] > 0, bool)
-        V_ = self.stats["via"]
-        V_[5] += float((gm_ & (self.via_c >= 0)).sum())
-        V_[6] += float(gm_.sum())
 
-    def _nr_rows(self):
-        """(NEAR23) each seat's rows from the last frame's numbers (nr_last): the NR_SLOTS nearest by the way's seconds of the places there by
-        his knowledge and of use to him now, their numbers (NR_COLS); held until the next refresh (a choice binds by them)"""
-        n = self.n
-        C = len(self.nr_c)
-        if getattr(self, "nr_last", None) is None or not C:
-            return
-        pos, nd_, valid, gi, tb, alt = self.nr_last[:6]
-        ar = np.arange(n)
-        alive = np.asarray(self.hp[:n] > 0, bool)
-        off_ = np.linalg.norm(self.route.nodes[nd_] - pos, axis=1) / 320.0
-        # the seconds of way from each seat to each place, and the detour, by the field his way is read from
-        hi_ = np.full((n, C), 1e9, np.float64)
-        it_ = np.full((n, C), 1e9, np.float64)
-        fld_ = [(np.ones(n, bool), self.route)]
-        for m_, X_ in alt:
-            fld_.append((np.asarray(m_, bool)[:n], X_))
-        for m_, X_ in fld_:
-            g0_ = self.nr_g0.get(id(X_))
-            if g0_ is None or not m_.any():
-                continue
-            w_ = np.nonzero(m_)[0]
-            hi_[w_] = np.asarray(X_.T[g0_:g0_ + C][:, nd_[w_]], np.float64).T + off_[w_, None]
-            it_[w_] = np.asarray(X_.T[np.maximum(gi[w_], 0)[:, None], self.nr_node[None, :]], np.float64) + self.nr_off[None, :]
-        tg_ = valid & (tb < 1e8) & ((np.asarray(self.intent[:n]) > 0) | (self.near_c >= 0))
-        det_ = np.where(tg_[:, None], hi_ + it_ - (tb + off_)[:, None], hi_)
-        # the rows: the NR_SLOTS nearest by the way's seconds of those there by his knowledge and of use to him now
-        ok_ = self.nr_cok & (hi_ < 1e8) & alive[:, None]
-        key_ = np.where(ok_, hi_, np.inf)
-        order_ = np.argsort(key_, axis=1, kind="stable")[:, :NR_SLOTS]
-        val_ = np.take_along_axis(ok_, order_, 1)
-        if order_.shape[1] < NR_SLOTS:
-            pad_ = NR_SLOTS - order_.shape[1]
-            order_ = np.concatenate([order_, np.zeros((n, pad_), np.int64)], 1)
-            val_ = np.concatenate([val_, np.zeros((n, pad_), bool)], 1)
-        self.nr_slot_c = np.where(val_, order_, -1)
-        self.nr_valid = val_
-        F = np.zeros((n, NR_SLOTS, NR_F), np.float32)
-        yw_ = np.radians(np.asarray(self.yaw[:n], np.float64))
-        c_, s_ = np.cos(yw_), np.sin(yw_)
-        nk_ = len(EZ_KINDS)
-        for k_ in range(NR_SLOTS):
-            cc_ = order_[:, k_]
-            v_ = val_[:, k_]
-            kd_ = self.nr_ckind[ar, cc_]
-            F[ar[v_], k_, np.maximum(kd_[v_], 0)] = 1.0
-            d_ = self.nr_pts[cc_].astype(np.float64) - pos
-            F[:, k_, nk_] = np.clip((c_ * d_[:, 0] + s_ * d_[:, 1]) / 1000.0, -3, 3)
-            F[:, k_, nk_ + 1] = np.clip((-s_ * d_[:, 0] + c_ * d_[:, 1]) / 1000.0, -3, 3)
-            F[:, k_, nk_ + 2] = np.clip(d_[:, 2] / 1000.0, -3, 3)
-            F[:, k_, nk_ + 3] = np.minimum(hi_[ar, cc_] / 10.0, 3.0)
-            F[:, k_, nk_ + 4] = np.clip(det_[ar, cc_] / 2.0, -3.0, 3.0)
-            F[:, k_, nk_ + 5] = (self.nr_cbel[ar, cc_] > 0)
-            F[:, k_, nk_ + 6] = np.minimum(self.nr_cpts[ar, cc_] / 50.0, 2.0)
-            F[:, k_, nk_ + 7] = np.minimum(self.nr_cpay[ar, cc_] * 10.0, 2.0)
-            F[:, k_, nk_ + 8] = self.nr_seen[ar, cc_]
-            F[:, k_, nk_ + 9] = 1.0
-            F[:, k_, :] *= v_[:, None]
-        self.nr_feat = F
 
-    def near_pack(self, refresh=True):
-        """(NEAR23) the rows of every seat for the coming reading, as the trainer and the players read them (refresh: made now from this
-        frame's numbers and held, a choice binds by them, until the next refresh; the readers refresh at each keep reading, the frame
-        before it): feat [n, NR_SLOTS, NR_F] half precision, the candidate of each row [n, NR_SLOTS] (-1: no row), valid [n, NR_SLOTS],
-        the bound candidate [n] (-1: none) and its row (-1: not among the rows)"""
-        n = self.n
-        if refresh and getattr(self, "nr_n", -1) == n:
-            self._nr_rows()
-        if getattr(self, "nr_n", -1) != n:
-            z_ = np.zeros((n, NR_SLOTS), bool)
-            return dict(feat=np.zeros((n, NR_SLOTS, NR_F), np.float16), cand=np.full((n, NR_SLOTS), -1, np.int16), valid=z_,
-                        bound=np.full(n, -1, np.int16), brow=np.full(n, -1, np.int8))
-        b_ = self.near_c
-        hit_ = (self.nr_slot_c == b_[:, None]) & (b_[:, None] >= 0)
-        brow_ = np.where(hit_.any(1), hit_.argmax(1), -1)
-        return dict(feat=self.nr_feat.astype(np.float16), cand=self.nr_slot_c.astype(np.int16), valid=self.nr_valid.copy(),
-                    bound=b_.astype(np.int16), brow=brow_.astype(np.int8))
 
-    def _nr_choose(self, choice, n):
-        """(NEAR23) the intention column's values len(INTENTS) .. + NR_SLOTS - 1: a row of the rows as they stood after the frame before.
-        -> (the choice with those as 0, the candidate each seat chose (-1: none), a row was chosen)"""
-        choice = np.asarray(choice, np.int64)
-        k_ = choice - len(INTENTS)
-        isn_ = (k_ >= 0) & (k_ < NR_SLOTS)
-        if getattr(self, "nr_n", -1) != n:
-            return np.where(choice >= len(INTENTS), 0, choice), np.full(n, -1, np.int64), np.zeros(n, bool)
-        ar = np.arange(n)
-        cn_ = np.where(isn_, self.nr_slot_c[ar, np.clip(k_, 0, NR_SLOTS - 1)], -1)
-        isn_ = isn_ & (cn_ >= 0)
-        return np.where(choice >= len(INTENTS), 0, choice), np.where(isn_, cn_, -1), isn_
 
-    def _via_rows(self):
-        """(2.4b, VIA24) select up to VIA_SLOTS=4 local corridor candidates and build [n, 4, 24] features."""
-        n = self.n
-        C = len(self.nr_c)
-        if getattr(self, "nr_last", None) is None or not C:
-            return
-        pos, nd_, valid, gi, tb, alt, macro_phi = self.nr_last
-        ar = np.arange(n)
-        alive = np.asarray(self.hp[:n] > 0, bool)
-        off_ = np.linalg.norm(self.route.nodes[nd_] - pos, axis=1) / 320.0
-        hi_ = np.full((n, C), 1e9, np.float64)
-        it_ = np.full((n, C), 1e9, np.float64)
-        fld_ = [(np.ones(n, bool), self.route)]
-        for m_, X_ in alt:
-            fld_.append((np.asarray(m_, bool)[:n], X_))
-        for m_, X_ in fld_:
-            g0_ = self.nr_g0.get(id(X_))
-            if g0_ is None or not m_.any():
-                continue
-            w_ = np.nonzero(m_)[0]
-            hi_[w_] = np.asarray(X_.T[g0_:g0_ + C][:, nd_[w_]], np.float64).T + off_[w_, None]
-            it_[w_] = np.asarray(X_.T[np.maximum(gi[w_], 0)[:, None], self.nr_node[None, :]], np.float64) + self.nr_off[None, :]
-        active_ = alive & (np.asarray(self.intent[:n]) > 0) & (np.asarray(self.intent[:n]) != EN_INTENT) & valid & (tb < 1e8) & (self.run_k[:n] < 0)
-        det_ = np.where(active_[:, None], hi_ + it_ - (tb + off_)[:, None], hi_)
-        elig = active_[:, None] & self.nr_cok & (hi_ <= VIA_HI_MAX) & (det_ <= VIA_DET_MAX) & (self.nr_seen > 0)
-        has_b = active_ & (self.via_c >= 0)
-        if has_b.any():
-            bi_ = np.nonzero(has_b)[0]
-            bc_ = self.via_c[bi_]
-            keep_b = self.nr_cok[bi_, bc_] & (hi_[bi_, bc_] <= VIA_BOUND_HI)
-            elig[bi_[keep_b], bc_[keep_b]] = True
-        key_ = np.where(elig, hi_, np.inf)
-        if has_b.any():
-            bi_ = np.nonzero(has_b)[0]
-            bc_ = self.via_c[bi_]
-            keep_b = elig[bi_, bc_]
-            key_[bi_[keep_b], bc_[keep_b]] = -1.0
-        order_ = np.argsort(key_, axis=1, kind="stable")[:, :VIA_SLOTS]
-        val_ = np.take_along_axis(elig, order_, 1)
-        if order_.shape[1] < VIA_SLOTS:
-            pad_ = VIA_SLOTS - order_.shape[1]
-            order_ = np.concatenate([order_, np.zeros((n, pad_), np.int64)], 1)
-            val_ = np.concatenate([val_, np.zeros((n, pad_), bool)], 1)
-        self.via_slot_c = np.where(val_, order_, -1)
-        self.via_valid = val_
-        F = np.zeros((n, VIA_SLOTS, VIA_F), np.float32)
-        yw_ = np.radians(np.asarray(self.yaw[:n], np.float64))
-        c_, s_ = np.cos(yw_), np.sin(yw_)
-        vis_f = np.asarray(self.visible[:n], np.float32)
-        mphi_f = np.clip(np.where(active_, macro_phi, 0.0) / 10.0, 0.0, 2.0).astype(np.float32)
-        for k_ in range(VIA_SLOTS):
-            cc_ = order_[:, k_]
-            v_ = val_[:, k_]
-            kd_ = self.nr_ckind[ar, cc_]
-            k13_ = np.where(kd_ >= 0, VIA_13_MAP[np.clip(kd_, 0, len(VIA_13_MAP) - 1)], -1)
-            mk13_ = v_ & (k13_ >= 0)
-            if mk13_.any():
-                F[ar[mk13_], k_, k13_[mk13_]] = 1.0
-            d_ = self.nr_pts[cc_].astype(np.float64) - pos
-            F[:, k_, 13] = np.clip((c_ * d_[:, 0] + s_ * d_[:, 1]) / 500.0, -2.0, 2.0)
-            F[:, k_, 14] = np.clip((-s_ * d_[:, 0] + c_ * d_[:, 1]) / 500.0, -2.0, 2.0)
-            F[:, k_, 15] = np.clip(d_[:, 2] / 500.0, -2.0, 2.0)
-            F[:, k_, 16] = np.clip(hi_[ar, cc_] / 1.5, 0.0, 2.0)
-            F[:, k_, 17] = np.clip(det_[ar, cc_] / 0.75, -2.0, 2.0)
-            F[:, k_, 18] = np.clip(self.nr_cpts[ar, cc_] / 50.0, 0.0, 2.0)
-            F[:, k_, 19] = np.clip(self.nr_cpay[ar, cc_] * 10.0, 0.0, 2.0)
-            F[:, k_, 20] = (self.via_c == cc_).astype(np.float32)
-            F[:, k_, 21] = vis_f
-            F[:, k_, 22] = mphi_f
-            F[:, k_, 23] = 1.0
-            F[:, k_, :] *= v_[:, None]
-        self.via_feat = F
 
-    def via_pack(self, refresh=True):
-        """(2.4b, VIA24) return via-point candidate pack for keep readings."""
-        n = self.n
-        if refresh and getattr(self, "nr_n", -1) == n:
-            self._via_rows()
-        if getattr(self, "nr_n", -1) != n:
-            z_ = np.zeros((n, VIA_SLOTS), bool)
-            return dict(feat=np.zeros((n, VIA_SLOTS, VIA_F), np.float16), cand=np.full((n, VIA_SLOTS), -1, np.int16),
-                        valid=z_, bound=np.full(n, -1, np.int16))
-        return dict(feat=self.via_feat.astype(np.float16), cand=self.via_slot_c.astype(np.int16),
-                    valid=self.via_valid.copy(), bound=self.via_c.astype(np.int16))
 
-    def via_in(self, vchoice, mask=None):
-        """(2.4b, VIA24) apply via-point choices (0=straight/abort, 1..4=slot 0..3) on masked seats."""
-        return
-        n = self.n
-        vc = np.asarray(vchoice, np.int64)[:n]
-        mk = np.ones(n, bool) if mask is None else np.asarray(mask, bool)[:n]
-        if not mk.any():
-            return
-        cs_ = self._ez_game()
-        st = self.stats["via"]
-        for i in np.nonzero(mk)[0]:
-            if self.hp[i] <= 0 or self.intent[i] <= 0 or self.intent[i] == EN_INTENT:
-                self.via_c[i] = -1
-                self.via_t[i] = 0.0
-                continue
-            if bool(cs_[i]) and bool(self.via_valid[i].any()):
-                st[0] += 1.0
-                st[7] += float(self.via_valid[i].sum())
-            c_ = int(vc[i])
-            if c_ == 0:
-                if self.via_c[i] >= 0:
-                    if bool(cs_[i]):
-                        st[4] += 1.0
-                    self.via_c[i] = -1
-                    self.via_t[i] = 0.0
-            elif 1 <= c_ <= VIA_SLOTS:
-                nc = int(self.via_slot_c[i, c_ - 1])
-                if nc >= 0 and nc != self.via_c[i]:
-                    if bool(cs_[i]):
-                        st[1] += 1.0
-                        kk_ = int(self.nr_ckind[i, nc])
-                        if kk_ >= 0:
-                            self.stats["via_kind"][kk_, 0] += 1.0
-                    self.via_c[i] = nc
-                    self.via_t[i] = 0.0
 
-    def w24_feat(self):
-        """(2.4a, W24_FEAT) 20 perceived weapon/range, doorway-emergence, and MH/RA pad sightline features [n, 20] float16:
-        0..3: remaining cooldown / 1.5 s, remaining switch raise / SWITCH, perceived enemy dist / 1000, signed 768u LG margin / 256;
-        4..11: perceived doorway-emergence sightline (_bel_src('emerge'), active when alive & ~visible & bel_ok & bt <= 8.0);
-        12..19: MH (12..15) and RA (16..19) pad sightlines [sin(rad(ey)), cos(rad(ey)), clip(ep/30, -1, 1), los] when alive & present."""
-        n = self.n
-        out = np.zeros((n, N_W24), np.float32)
-        return out.astype(np.float16)
-        alive_b = np.asarray(self.hp[:n] > 0, bool)
-        alive = alive_b.astype(np.float32)
-        c_ = np.asarray(self.cool[:n], np.float32)
-        fc_ = np.asarray(self.fire_cd[:n], np.float32)
-        out[:, 0] = np.clip(c_ / 1.5, 0.0, 2.0) * alive
-        out[:, 1] = np.clip(np.maximum(0.0, c_ - fc_) / SWITCH, 0.0, 2.0) * alive
-        vis = np.asarray(self.visible[:n], bool)
-        acq = np.asarray(self.acquired[:n], bool) & vis & alive_b
-        if acq.any():
-            d_ = np.linalg.norm(np.asarray(self.known[:n], np.float32) - np.asarray(self.state[:n, :3], np.float32), axis=1)
-            out[:, 2] = np.where(acq, np.clip(d_ / 1000.0, 0.0, 2.5), 0.0)
-            out[:, 3] = np.where(acq, np.clip((768.0 - d_) / 256.0, -2.0, 2.0), 0.0)
-        eye = self._eye(self.state[:n])
-        yr = np.radians(np.asarray(self.yaw[:n], np.float32))
-        pr = np.radians(np.asarray(self.pitch[:n], np.float32))
-        R, W = self.route, getattr(self, "v02_ways", None)
-        bel, bel_ok = self._bel_src("emerge", np.arange(n))
-        if R is not None and W is not None and bel is not None and bel_ok is not None and len(bel) >= n:
-            if getattr(self, "w24_emg_pt", None) is None or len(self.w24_emg_pt) != n:
-                self.w24_emg_pt = np.zeros((n, 3), np.float32)
-                self.w24_emg_ok = np.zeros((n, 3), bool)
-                self.w24_emg_tick = 0
-            if getattr(self, "emg_links", None) is None:
-                self.emg_links = self._emg_fwd()
-            self.w24_emg_tick += 1
-            bt = np.asarray(getattr(self, "v02_bt_now", np.full(n, 99.0, np.float32)), np.float32)[:n]
-            live = alive_b & ~vis & np.asarray(bel_ok, bool)[:n] & (bt <= 8.0)
-            self.w24_emg_ok[~live] = False
-            due = np.nonzero(live & (((self.w24_emg_tick + np.arange(n)) % EMG_EVERY == 0) | ~self.w24_emg_ok[:, 0]))[0]
-            if len(due):
-                pt_, j0_, way = self._emerge_path(due, np.asarray(bel, np.float32)[due], eye[due].astype(np.float32))
-                self.w24_emg_pt[due] = pt_
-                self.w24_emg_ok[due, 0] = True
-                self.w24_emg_ok[due, 1] = j0_
-                self.w24_emg_ok[due, 2] = way
-            on = live & self.w24_emg_ok[:, 0]
-            pw = on & self.w24_emg_ok[:, 2]
-            if on.any():
-                ey_e, ep_e = self._aim_at(eye, self.w24_emg_pt, yr, pr)
-                de = np.linalg.norm(self.w24_emg_pt - eye, axis=1)
-                out[:, 4] = on.astype(np.float32)
-                out[:, 5] = np.sin(np.radians(ey_e)) * pw
-                out[:, 6] = np.cos(np.radians(ey_e)) * pw
-                out[:, 7] = np.clip(ey_e / 30.0, -1.0, 1.0) * pw
-                out[:, 8] = np.clip(ep_e / 15.0, -1.0, 1.0) * pw
-                out[:, 9] = np.minimum(de / 1500.0, 2.0) * pw
-                out[:, 10] = (on & self.w24_emg_ok[:, 1]).astype(np.float32)
-                out[:, 11] = pw.astype(np.float32)
-        al_i = np.nonzero(alive_b)[0]
-        if len(al_i) and getattr(self, "slot_items", None) is not None:
-            pos_al = np.asarray(self.state[al_i, :3], np.float32)
-            for j_ in (0, 1):
-                ids_ = self.slot_items[j_] if j_ < len(self.slot_items) else ()
-                if not len(ids_):
-                    continue
-                ip_j = self.item_pos[ids_].astype(np.float32) + np.array([0.0, 0.0, 16.0], np.float32)
-                pad_pt = np.repeat(ip_j, len(al_i), axis=0) if len(ids_) == 1 else ip_j[np.linalg.norm(ip_j[None, :, :] - pos_al[:, None, :], axis=2).argmin(1)]
-                ey_p, ep_p = self._aim_at(eye[al_i], pad_pt, yr[al_i], pr[al_i])
-                los_p = self._los(eye[al_i].astype(np.float32), pad_pt)
-                c0 = 12 + 4 * j_
-                out[al_i, c0] = np.sin(np.radians(ey_p))
-                out[al_i, c0 + 1] = np.cos(np.radians(ey_p))
-                out[al_i, c0 + 2] = np.clip(ep_p / 30.0, -1.0, 1.0)
-                out[al_i, c0 + 3] = los_p.astype(np.float32)
-        return out.astype(np.float16)
 
-    def _pick23(self, i, it, gain, new_wp):
-        """(PICK23) the pay of seat i's pickup of item it (after it: gain the health or armor it added, new_wp a weapon he lacked) by the
-        2.3c table, x SMALL_W -> (pay, its pay term). Counted: stats["pick23"] [small, weapon, ammo] x [pickups, points, pay]"""
-        kind, val, resp, cap, lab = self.item_def[it]
-        st_ = self.stats.setdefault("pick23", np.zeros((3, 3)))
-        if not bool(self._ez_game()[i]):                     # (the counter: his counted seats in games only; the pay is every seat's)
-            st_ = np.zeros((3, 3))
-        best_ = self._am_best()
-        if (kind, val) in SM_KINDS:
-            old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
-            lo_ = min(max(0.0, 100.0 - old_), float(gain))
-            hi_ = float(gain) - lo_
-            p_ = SMALL_W * (ITEM_PT_LO * lo_ + ITEM_PT_HI * hi_)
-            st_[0] += (1.0, float(gain), p_)
-            return p_, "pick_small"
-        if kind == "wp" and new_wp:
-            best_[i, int(val)] = max(float(best_[i, int(val)]), float(self.ammo[i, int(val)]))
-            wp_pts_ = EZ_WPN
-            p_ = SMALL_W * ITEM_PT_LO * wp_pts_
-            st_[1] += (1.0, wp_pts_, p_)
-            return p_, "pick_weapon"
-        if kind in ("wp", "am"):
-            w_ = int(val)
-            if not self.has[i, w_]:                          # (ammo for a weapon he does not hold: nothing; his best as it is)
-                best_[i, w_] = max(float(best_[i, w_]), float(self.ammo[i, w_]))
-                return 0.0, "pick_ammo"
-            ga_ = max(0.0, float(self.ammo[i, w_]) - float(best_[i, w_]))
-            best_[i, w_] = max(float(best_[i, w_]), float(self.ammo[i, w_]))
-            box_ = float([d_[3] for d_ in ITEM_DEFS.values() if d_[0] == "am" and int(d_[1]) == w_][0]) if any(
-                d_[0] == "am" and int(d_[1]) == w_ for d_ in ITEM_DEFS.values()) else 1.0
-            pt_ = EZ_AMMO_PT * ga_ / box_
-            p_ = SMALL_W * ITEM_PT_LO * pt_
-            st_[2] += (1.0, pt_, p_)
-            return p_, "pick_ammo"
-        return 0.0, "pick_small"
 
-    def _way_worth(self, who, intent, near_c):
-        """(WAY23) a trip's worth at its choice, by the table: the mega (health), red and yellow armor (armor) by the points they would give at
-        ITEM_PT_LO / _HI; a big weapon he lacks EZ_WPN x ITEM_PT_LO x SMALL_W, one he holds by its ammo's points; a nearby row its own
-        pay; the enemy, a holding place, nothing: 0"""
-        n = self.n
-        out = np.zeros(n, np.float64)
-        lo_r, hi_r = (ITEM_PT_LO, ITEM_PT_HI) if ITEM_PT_LO > 0 else (EZ_LO, EZ_HI)
-        hp_, ar_ = np.asarray(self.hp[:n], np.float64), np.asarray(self.armor[:n], np.float64)
-        has_, am_ = np.asarray(self.has[:n], bool), np.asarray(self.ammo[:n], np.float64)
-        best_ = am_
-        for lab_, kind_, val_, cap_ in (("MH", "hp", 100.0, 200.0), ("RA", "ar", 100.0, 200.0), ("YA", "ar", 50.0, 200.0), ("YA2", "ar", 50.0, 200.0)):
-            if lab_ not in INTENTS:
-                continue
-            m_ = who & (intent == INTENTS.index(lab_))
-            hv_ = hp_ if kind_ == "hp" else ar_
-            g_ = np.maximum(0.0, np.minimum(cap_, hv_ + val_) - hv_)
-            lo_ = np.minimum(np.maximum(0.0, 100.0 - hv_), g_)
-            out = np.where(m_, lo_r * lo_ + hi_r * (g_ - lo_), out)
-        for lab_, w_ in (("RL", RL), ("RG", RG), ("LG", LG)):
-            m_ = who & (intent == INTENTS.index(lab_))
-            ga_ = np.maximum(0.0, np.minimum(float(AMMO_MAX[w_]), am_[:, w_] + WEAPON_PICK_AMMO[w_]) - np.maximum(best_[:, w_], am_[:, w_]))
-            bx_ = float([d_[3] for d_ in ITEM_DEFS.values() if d_[0] == "am" and int(d_[1]) == w_][0]) if any(
-                d_[0] == "am" and int(d_[1]) == w_ for d_ in ITEM_DEFS.values()) else 1.0
-            v_ = np.where(~has_[:, w_], EZ_WPN, EZ_AMMO_PT * ga_ / bx_)
-            out = np.where(m_, SMALL_W * lo_r * v_, out)
-        return out
 
-    def _ez_frame(self, s, node, valid, gi, phi, tb):
-        """(EASY_LOG, STUCK_LOG) a frame's counting, from the chosen way's numbers of this frame (node: where each seat stands on the
-        walking map; gi, valid: his target's route row; phi: the seconds of his way to it, the way pay's; tb: the route table's)"""
-        n = self.n
-        if getattr(self, "ez_n", -1) != n:
-            self._ez_init()
-        gm = self._ez_game()
-        alive = np.asarray(self.hp[:n] > 0, bool)
-        alive &= np.asarray(self.rsp_wait[:n]) <= 0
-        vis = np.asarray(self.visible, bool)[:n]
-        self.ez_unseen = np.where(vis, 0.0, np.minimum(self.ez_unseen + DT, 99.0))
-        valid = np.asarray(valid, bool)[:n]
-        gi = np.asarray(gi, np.int64)[:n]
-        phi = np.asarray(phi, np.float64)[:n]
 
-    def _ez_look(self, s, node, valid, gi, tb, gm, alive):
-        """(EASY_LOG) the look at the candidates every EZ_EVERY frames: the belief of the lesser weapons and ammo boxes, then the passes"""
-        n = self.n
-        R_ = self.route
-        C = len(self.ez_c)
-        gsz = self._others_arr().shape[1] + 1
-        grp = np.arange(n) // gsz
-        tk = EZ_EVERY * DT
-        items = self.ez_items
-        I = len(items)
-        on = gm & alive
-        up_t = self.item_up[grp][:, items]                   # [n, I] the truth
-        # 1. the look: each member in each seat's view (his sight cone, within BELIEF_SEE, the line to it clear), as the item belief's
-        pos = np.asarray(s[:n, :3], np.float64)
-        eye = self._eye(np.asarray(s[:n], np.float32)).astype(np.float64)
-        yr_, pr_ = np.radians(np.asarray(self.yaw[:n], np.float64)), np.radians(np.asarray(self.pitch[:n], np.float64))
-        fdir = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
-        tov = np.asarray(self.item_pos[items], np.float64)[None, :, :] - eye[:, None, :]
-        dd = np.linalg.norm(tov, axis=2) + 1e-6
-        u = tov / dd[:, :, None]
-        cone = np.asarray(self.fov()[2], np.float64)[:n]
-        cand = ((u * fdir[:, None, :]).sum(2) > cone[:, None]) & (dd < BELIEF_SEE) & on[:, None]
-        seen = np.zeros((n, I), bool)
-        ii, kk = np.nonzero(cand)
-        if len(ii):
-            fr = self.w.rays_each(eye[ii].astype(np.float32), u[ii, kk][:, None, :].astype(np.float32), BELIEF_SEE, mask=self.sight)[:, 0]
-            ok_ = fr * BELIEF_SEE >= dd[ii, kk] - 24
-            seen[ii[ok_], kk[ok_]] = True
-        # 2. the belief kept here (the items no other belief keeps): heard taken in earshot 0; seen there 99, seen gone resp / 2; + time
-        oc_ = self.ez_owncol
-        if len(oc_):
-            self.ez_bel = np.minimum(self.ez_bel + tk, 99.0)
-            upo_ = self.item_up[:, items[oc_]]
-            if self.ez_prev is not None and self.ez_prev.shape == upo_.shape:
-                for m_, o_ in zip(*np.nonzero(self.ez_prev & ~upo_)):
-                    q_ = np.arange(m_ * gsz, min((m_ + 1) * gsz, n))
-                    ip_ = self.item_pos[items[oc_[o_]]]
-                    near_ = np.linalg.norm(np.asarray(s[q_, :3], np.float64) - ip_, axis=1) < self._evt_reach(q_)
-                    near_ &= self._hear_ok(q_, pos=ip_)
-                    self.ez_bel[q_[near_], o_] = 0.0
-            self.ez_prev = upo_.copy()
-            rs_ = self.ez_resp[oc_][None, :]
-            self.ez_bel = np.where(seen[:, oc_], np.where(up_t[:, oc_], 99.0, np.where(self.ez_bel >= rs_, rs_ / 2.0, self.ez_bel)), self.ez_bel)
-        # 3. each member there by his knowledge
-        bel = np.zeros((n, I), bool)
-        src, sidx, rsp = self.ez_src, self.ez_sidx, self.ez_resp
-        for code_ in (0, 1, 2):
-            j_ = np.nonzero(src == code_)[0]
-            if not len(j_):
-                continue
-            B_ = self.sm_bel if code_ == 0 else self.bel_t if code_ == 1 else self.ez_bel
-            if B_ is None or len(B_) < n:
-                bel[:, j_] = up_t[:, j_]
-            else:
-                bel[:, j_] = np.asarray(B_[:n][:, sidx[j_]], np.float64) >= rsp[j_][None, :]
-        Mb = self.ez_mb
-        nb = bel.astype(np.int64) @ Mb                       # [n, C] members believed there
-        there = nb > 0
-        seen_c = (seen.astype(np.int64) @ Mb) > 0
-        gone = (up_t.astype(np.int64) @ Mb) == 0             # (the truth: no member up)
-        # 4. what each place would give him now: the kind, the points, their pay at the 2.3c table, the band
-        hp_, ar_ = np.asarray(self.hp[:n], np.float64), np.asarray(self.armor[:n], np.float64)
-        has_, am_ = np.asarray(self.has[:n], bool), np.asarray(self.ammo[:n], np.float64)
-        kd = np.full((n, C), -1, np.int64)
-        pts = np.zeros((n, C), np.float64)
-        pay = np.zeros((n, C), np.float64)
-        band = np.zeros((n, C), np.int64)
-        for c_, (k_, m_, w_) in enumerate(self.ez_c):
-            if k_ >= 0:
-                knd_, val_, _, cap_, _ = self.item_def[m_[0]]
-                hv_ = hp_ if knd_ == "hp" else ar_
-                g_ = np.maximum(0.0, np.minimum(float(cap_), hv_ + float(val_) * nb[:, c_]) - hv_)
-                lo_ = np.minimum(np.maximum(0.0, 100.0 - hv_), g_)
-                kd[:, c_] = np.where(g_ > 0, k_, -1)
-                pts[:, c_] = g_
-                pay[:, c_] = EZ_LO * lo_ + EZ_HI * (g_ - lo_)
-                band[:, c_] = (hv_ >= 100.0).astype(np.int64)
-            else:
-                amt_ = float(self.item_def[m_[0]][3])
-                ga_ = np.minimum(np.maximum(0.0, float(AMMO_MAX[w_]) - am_[:, w_]), amt_)
-                held_ = has_[:, w_] & (ga_ > 0)
-                apt_ = EZ_AMMO_PT * ga_ / self.ez_box[w_]
-                if k_ == -1:
-                    lack_ = ~has_[:, w_]
-                    kd[:, c_] = np.where(lack_, 5 + EZ_W.index(w_), np.where(held_, 13, -1))
-                    pts[:, c_] = np.where(lack_, EZ_WPN, np.where(held_, apt_, 0.0))
-                else:
-                    kd[:, c_] = np.where(held_, 12, -1)
-                    pts[:, c_] = np.where(held_, apt_, 0.0)
-                pay[:, c_] = EZ_LO * pts[:, c_]
-        # 5. the detour: way(him -> place) + way(place -> target) - way(him -> target); no target or no way to it: way(him -> place)
-        off_ = np.linalg.norm(R_.nodes[node[:n]] - pos, axis=1) / 320.0
-        hi_ = np.asarray(self.ez_T[:, node[:n]], np.float64).T + off_[:, None]
-        tg_ = valid & (tb < 1e8) & (np.asarray(self.intent[:n]) > 0)
-        it_ = np.asarray(R_.T[np.maximum(gi, 0)[:, None], self.ez_node[None, :]], np.float64) + self.ez_off[None, :]
-        det = np.where(tg_[:, None], hi_ + it_ - (tb + off_)[:, None], hi_)
-        # 6. the passes, by variant
-        P = self.stats["ez_pass"]
-        took = self.ez_took
-        unseen_ = (self.ez_unseen >= EZ_UNSEEN)[:, None]
-        for v_, (dmax_, view_) in enumerate(EZ_VARS):
-            op_ = self.ez_open[v_]
-            hit_ = op_ & took
-            if hit_.any():
-                a_, b_ = np.nonzero(hit_)
-                K_, B_ = self.ez_ok[v_][a_, b_], self.ez_ob[v_][a_, b_]
-                np.add.at(P[v_], (K_, B_, 1), 1.0)
-                np.add.at(P[v_], (K_, B_, 4), self.ez_op[v_][a_, b_])
-                np.add.at(P[v_], (K_, B_, 5), self.ez_opay[v_][a_, b_])
-            op_ = op_ & ~hit_ & ~gone & (det <= EZ_CLOSE) & on[:, None]
-            cond_ = on[:, None] & unseen_ & there & (kd >= 0) & (det <= dmax_) & ~took & ~op_
-            if view_:
-                cond_ &= seen_c
-            if cond_.any():
-                a_, b_ = np.nonzero(cond_)
-                K_, B_ = kd[a_, b_], band[a_, b_]
-                self.ez_ok[v_][a_, b_], self.ez_ob[v_][a_, b_] = K_, B_
-                self.ez_op[v_][a_, b_], self.ez_opay[v_][a_, b_] = pts[a_, b_], pay[a_, b_]
-                np.add.at(P[v_], (K_, B_, 0), 1.0)
-                np.add.at(P[v_], (K_, B_, 2), pts[a_, b_])
-                np.add.at(P[v_], (K_, B_, 3), pay[a_, b_])
-                np.add.at(P[v_], (K_, B_, 6), gone[a_, b_].astype(np.float64))
-            self.ez_open[v_] = op_ | cond_
-        self.ez_took[:] = False
 
-    def _ez_pick(self, i, it, gain, new_wp):
-        """(EASY_LOG) seat i took item it (after the pickup: gain, the health or armor it added; new_wp, a weapon he lacked)"""
-        if getattr(self, "ez_n", -1) != self.n or not self._ez_game()[i]:
-            return
-        kind, val, resp, cap, lab = self.item_def[it]
-        if lab in ("MH", "RA", "YA"):
-            old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
-            lo_ = min(max(0.0, 100.0 - old_), float(gain))
-            self.stats["ez_big"][("MH", "RA", "YA").index(lab)] += (1.0, lo_, float(gain) - lo_)
-        c_ = self.ez_cand_of.get(int(it))
-        if c_ is None:
-            return
-        self.ez_took[i, c_] = True
-        k_, m_, w_ = self.ez_c[c_]
-        if k_ >= 0:
-            old_ = float(self.hp[i] if kind == "hp" else self.armor[i]) - float(gain)
-            lo_ = min(max(0.0, 100.0 - old_), float(gain))
-            self.stats["ez_pick"][k_] += (1.0, float(gain), EZ_LO * lo_ + EZ_HI * (float(gain) - lo_))
-        elif k_ == -1 and new_wp:
-            self.stats["ez_pick"][5 + EZ_W.index(w_)] += (1.0, EZ_WPN, EZ_WPN * EZ_LO)
-        else:                                                # (ammo: a full box's worth, nominal; the amount before it is not kept)
-            p_ = EZ_AMMO_PT * float(cap) / self.ez_box[w_]
-            self.stats["ez_pick"][13 if k_ == -1 else 12] += (1.0, p_, p_ * EZ_LO)
 
-    def _ez_dmg(self, st, taken):
-        """(EASY_LOG) a frame's damage on game seats: dealt to an enemy, taken from an enemy, taken otherwise (own splash, falls, hazards)"""
-        if getattr(self, "ez_n", -1) != self.n:
-            return
-        n = self.n
-        gm = self._ez_game()
-        de_ = np.zeros(n, np.float64)
-        for (i_, v_), d_ in st["by"].items():
-            if int(i_) != int(v_) and int(i_) < n:
-                de_[int(i_)] += float(d_)
-        te_ = np.asarray(st["dmg_enemy"], np.float64)[:n]
-        to_ = np.asarray(taken, np.float64)[:n]
-        D = self.stats["ez_dmg"]
-        D[0] += float(de_[gm].sum())
-        D[1] += float(te_[gm].sum())
-        D[2] += float(np.maximum(0.0, to_ - te_)[gm].sum())
 
-    def _st_frame(self, s, node, valid, gi, phi, gm, alive, vis):
-        """(STUCK_LOG) the trips, new ground, the stuck spells and where they are; teleports"""
-        n = self.n
-        S = self.stats["st_stuck"]
-        on = gm & alive
-        S[0] += float(gm.sum())
-        S[1] += float(on.sum())
-        S[9] += float((on & ~valid).sum())
-        tg_ = np.where(valid, gi, -1)
-        it_ = np.asarray(self.intent[:n], np.int64)
-        lt_ = np.asarray(self.life_t[:n], np.float64)
-        pos = np.asarray(s[:n, :3], np.float64)
-        mv_ = on & self.st_on & (lt_ >= self.st_lt) & (np.linalg.norm(pos - self.st_pos, axis=1) > 250.0)
-        for i_ in np.nonzero(mv_)[0]:                        # teleports: by the entrance nearest where he was
-            S[8] += 1
-            k_ = ST_TELE
-            if len(self.tele_in):
-                d_ = np.linalg.norm(self.tele_in - self.st_pos[i_], axis=1)
-                if d_.min() < 200.0 and int(d_.argmin()) < ST_TELE:
-                    k_ = int(d_.argmin())
-            self.stats["st_tele"][k_] += 1
-        way_ = valid & (phi < 1e8)
-        new_trip = (it_ != self.st_int) | (tg_ != self.st_g) | ~on | (lt_ < self.st_lt) | ~valid
-        newg = ~new_trip & way_ & (phi <= self.st_best - ST_NEW)
-        reset_ = new_trip | newg
-        self.st_best = np.where(reset_, np.where(way_, phi, 1e9), self.st_best)
-        self.st_since = np.where(reset_, 0.0, self.st_since + DT)
-        self.st_in &= ~reset_
-        begin = ~self.st_in & on & valid & (self.st_since >= ST_AFTER) & (self.ez_unseen >= ST_UNSEEN)
-        S[4] += float(begin.sum())
-        S[5] += float(begin.sum()) * ST_AFTER / DT
-        self.st_in |= begin
-        st_ = self.st_in & on
-        at_ = st_ & way_ & (phi < ST_AT)
-        rt_ = st_ & way_ & (phi >= ST_AT)
-        S[2] += float(rt_.sum())
-        S[3] += float(at_.sum())
-        S[6] += float((st_ & vis).sum())
-        S[7] += float((st_ & ~way_).sum())
-        if st_.any():
-            sp_ = np.hypot(np.asarray(s[:n, 3], np.float64), np.asarray(s[:n, 4], np.float64))
-            for i_ in np.nonzero(st_)[0]:
-                c_ = tuple(int(x_) for x_ in np.floor(pos[i_] / ST_CELL))
-                r_ = self.st_cells.get(c_)
-                if r_ is None:
-                    r_ = self.st_cells[c_] = np.zeros(4 + len(INTENTS))
-                r_[0] += DT * float(rt_[i_])
-                r_[1] += DT * float(at_[i_])
-                r_[2] += DT * float(sp_[i_])
-                r_[3] += DT * float(phi[i_] if way_[i_] else 0.0)
-                if 0 <= it_[i_] < len(INTENTS):
-                    r_[4 + it_[i_]] += DT
-        gr_ = np.asarray(s[:n, 6], np.float64) > 0.5             # (2.3c) take-offs: from the floor into the air, alive in a game; at the landing
-        hs_ = np.hypot(np.asarray(s[:n, 3], np.float64), np.asarray(s[:n, 4], np.float64))     # (or the next life) what it gained
-        to_ = on & self.st_on & ~gr_ & ~self.st_air & (lt_ >= self.st_lt)
-        J_ = self.stats["st_jump"]
-        if to_.any():
-            J_[0] += float(to_.sum())
-            self.st_to[to_, 0], self.st_to[to_, 1] = pos[to_, 2], hs_[to_]
-        ld_ = self.st_air & gr_ & on & (lt_ >= self.st_lt)
-        if ld_.any():
-            up_ = pos[ld_, 2] > self.st_to[ld_, 0] + ST_JUMP_Z
-            fa_ = hs_[ld_] > self.st_to[ld_, 1] + ST_JUMP_V
-            J_[1] += float(ld_.sum())
-            J_[2] += float(fa_.sum())
-            J_[3] += float(up_.sum())
-            J_[4] += float((fa_ | up_).sum())
-        self.st_air = np.where(to_, True, np.where(gr_ | ~on, False, self.st_air))
-        self.st_last_jump = (to_.copy(), ld_.copy())             # (the frame's take-offs and landings: the mind view's jump marks)
-        if getattr(self, "st_lj", None) is None or len(self.st_lj) != n:
-            self.st_lj, self.st_lj_f, self.st_fr = np.zeros(n, np.int64), np.full(n, -1, np.int64), 0
-        self.st_fr += 1
-        if ld_.any():                                        # (the last landing's gain a seat: 0 none, 1 speed, 2 height, 3 both; its frame)
-            w_ = np.nonzero(ld_)[0]
-            self.st_lj[w_] = (hs_[w_] > self.st_to[w_, 1] + ST_JUMP_V).astype(np.int64) + 2 * (pos[w_, 2] > self.st_to[w_, 0] + ST_JUMP_Z).astype(np.int64)
-            self.st_lj_f[w_] = self.st_fr
-        self.st_int, self.st_g, self.st_lt, self.st_on = it_.copy(), tg_.copy(), lt_.copy(), on.copy()
-        self.st_pos = pos.copy()
 
     def _sm(self, pos, rot):
         """the inputs of N_ITEMS (see SM_ITEMS); zeros with it off"""
         n = self.n
         out = np.zeros((n, N_ITEMS), np.float32)
         ids, P = self.sm_ids, self.sm_places
-        if not SM_ITEMS or not ids or self.sm_bel is None or len(self.sm_bel) != n:
+        if not True or not ids or self.sm_bel is None or len(self.sm_bel) != n:
             return out
         R = self.route
         ar = np.arange(n)
@@ -8720,27 +6756,6 @@ class DuelEnv:
             bt = self.bel_t[sees, g]
             self.bel_t[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
 
-    def _shot_supply(self):
-        """SHOT_COST: how well this map feeds each gun, and where its ammo lies (see SHOT_COST)"""
-        units = np.zeros(NW, np.float32)                     # what the map gives per minute
-        units[MG] = LOADOUTS["mg"][1][MG]                    # the spawn's bullets
-        src = [[] for _ in range(NW)]
-        for k, d in enumerate(self.item_def):
-            if d[0] == "wp":
-                units[d[1]] += d[3]
-                src[d[1]].append(k)
-            elif d[0] == "am":
-                units[d[1]] += d[3] * 60.0 / d[2]
-                src[d[1]].append(k)
-            elif d[0] == "pack":
-                units += PACK_AMMO * 60.0 / d[2]
-                for w_ in range(NW - 1):
-                    src[w_].append(k)
-        self.shot_fire = units * W_REFIRE                    # seconds of fire per minute
-        self.shot_scarce = _clip(SHOT_REF_FIRE / np.maximum(self.shot_fire, 1e-6), 0.5, 2.0).astype(np.float32)
-        if self.route is not None:
-            far = np.full(len(self.route.nodes), 1e9, np.float32)
-            self.shot_way = _stack([self.route.nearest(self.item_pos[s_]) if s_ else far for s_ in src])
 
     def note_pickup(self, i, k):
         """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot"""
@@ -8749,7 +6764,7 @@ class DuelEnv:
         for j in self._mates(i):
             if _norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i):     # (HEAR_QL: where the game sends it)
                 self.it_t[j, k] = 0.0
-                if SENSE_MINOR and not self._sees(j, i):
+                if True and not self._sees(j, i):
                     self.it_t[j, k] = float(self.rng.normal(0, SM_ITEM_SD))   # (SENSE_MINOR) heard, not seen: a little off
                 self.e_got[j, self._slot(i), k] = 1.0
 
@@ -9010,7 +7025,7 @@ class DuelEnv:
         bok = np.zeros(n, bool) if bok is None else np.asarray(bok, bool)[:n]
         fut = getattr(self, "brain_fut", None)
         fok = np.zeros(n, bool)
-        if fut is not None and len(fut) == n and BRAIN_READ and getattr(self, "brain_life", None) is not None:
+        if fut is not None and len(fut) == n and True and getattr(self, "brain_life", None) is not None:
             fok = np.asarray(self.brain_life, bool)[:n] & np.asarray(self.brain_ok, bool)[:n]
         else:
             fut = np.zeros((n, 3, 3), np.float32)
@@ -9234,20 +7249,6 @@ class DuelEnv:
         Xs[:], _, _ = self._fg_rows(Ps, sn, vs.astype(np.float32), pos, eye, nh, nb, bok, npd, pok)
         return F
 
-    def order_feat(self):
-        """(1.7, COMBAT) every seat's candidates and their numbers, for the head at the keep reading (the frame after its tick) ->
-        x [n, CMB_ROWS, CMB_F] (rows: the 17 targets, the new kinds' CMB_NEW, the CMB_W ways to his target; columns CMB_FEAT, the
-        brain's odds left at 0 for the trainer), ctx [n, len(CMB_CTX)] (the situation, for the kind), pts [n, CMB_ROWS, 3] (the
-        candidates' places, for the brain's lesson). The new kinds' candidates are kept for the next reading (cmb_c*)."""
-        br_ = self.stats.get("brain_read")                   # (its readings of the belief count no reader: the counters as without it)
-        br_ = None if br_ is None else np.copy(br_)
-        try:
-            return self._order_feat()
-        finally:
-            if br_ is not None:
-                self.stats["brain_read"] = br_
-            else:
-                self.stats.pop("brain_read", None)
 
     def _order_feat(self):
         n = self.n
@@ -9458,7 +7459,7 @@ class DuelEnv:
         C[:, 1] = np.minimum(st_ / 10.0, 2.0)
         C[:, 2] = self.hp[:n] / 100.0
         C[:, 3] = self.armor[:n] / 100.0
-        if EN_STACK and getattr(self, "es_h", None) is not None:
+        if True and getattr(self, "es_h", None) is not None:
             C[:, 4] = self.es_h[:n, 0] / 100.0
             C[:, 5] = self.es_a[:n, 0] / 100.0
         C[:, 6], C[:, 7] = fok, bok
@@ -9479,45 +7480,7 @@ class DuelEnv:
                         snd_, self.khit_t[:n]], 1).astype(np.float32)
         return kf_
 
-    def _ks_belief(self):
-        """(2.1, KEEP_SIG) his belief of the enemy's place [n, 3], whether he has one [n], his believed stack of the enemy [n] and
-        whether he has one [n]: reads only (the readers' counters put back), no draw"""
-        bel, bok = self._ins_bel()
-        st, _, sk, _ = self._fin_belief()
-        return bel, bok, np.asarray(st, np.float32), np.asarray(sk, bool)
 
-    def keep_sig(self):
-        """(2.1, KEEP_SIG) [n, KSIG] the change signals of his target (see KEEP_SIG): the item there or back in time, an item, the
-        belief's shift since the choice, the enemy's pain sound within the head's tick, the believed stack's fall since the choice.
-        All but the pain sound are made every HEAD_EVERY frames and held between (the head reads them at its tick)."""
-        n = self.n
-        if len(self.ks_out) != n:
-            self.ks_out = np.zeros((n, KSIG), np.float32)
-        self.ks_tick += 1
-        if self.ks_tick % HEAD_EVERY == 1 or HEAD_EVERY <= 1:
-            out = np.zeros((n, KSIG), np.float32)
-            tg = self.intent[:n]
-            it = (tg >= 1) & (tg < EN_INTENT)
-            out[:, 1] = it
-            R = self.route
-            if it.any() and R is not None and self.route_item:
-                ar = np.arange(n)
-                nh = R.locate(self.state[:n, :3].astype(np.float32))
-                gi = self._trip_goal(np.where(it, tg, 0), nh, who=ar)
-                grp = ar // (self._others_arr().shape[1] + 1)
-                okg = it & (gi >= 0) & (gi < len(R.T)) & (gi < len(self.route_item))
-                for gg_ in np.unique(gi[okg]):
-                    w_ = okg & (gi == gg_)
-                    up_, back_ = (np.asarray(x_)[:n] for x_ in self._goal_state(int(gg_), grp))
-                    out[w_, 0] = (up_[w_].astype(bool) | (back_[w_] <= R.T[int(gg_), nh[w_]])).astype(np.float32)
-            bel, bok, st, sk = self._ks_belief()
-            b0k = self.ks_b0k[:n]
-            out[:, 2] = np.where(bok & b0k, np.minimum(np.linalg.norm(bel - self.ks_b0[:n], axis=1) / 1000.0, 2.0), np.where(bok != b0k, 2.0, 0.0))
-            out[:, 4] = np.where(sk & self.ks_s0k[:n], np.clip((self.ks_s0[:n] - st) / 100.0, 0.0, 2.0), 0.0)
-            self.ks_out = out
-        out = self.ks_out.copy()
-        out[:, 3] = np.asarray(self.pain_t, np.float32)[:n] < HEAD_EVERY * DT
-        return out * (self.hp[:n] > 0)[:, None]
 
     def intend(self, choice, who, way=None):
         """the intention head: read once a second per player (staggered), at once after a spawn; held in between.
@@ -9533,7 +7496,7 @@ class DuelEnv:
             has_ = k_ >= 0
             kd_, kc_, kr_ = has_ & ((k_ & 1) > 0), has_ & ((k_ & 2) > 0), has_ & ((k_ & 4) > 0)
             self.kown = np.where(lock_, kc_, self.kown[:n]) & has_     # (the coin at his lock reading: the next second)
-            cq_ = has_ & ((k_ & 256) > 0) & COMBAT                     # (1.7, COMBAT) the order asked, its kind and candidate
+            cq_ = has_ & ((k_ & 256) > 0) & False                     # (1.7, COMBAT) the order asked, its kind and candidate
             co_ = np.where(cq_, (k_ >> 3) & 3, 0)
             cc_ = np.where(cq_, (k_ >> 5) & 7, 0)
             ci_ = np.array(CMB_C0)[co_] + np.minimum(cc_, np.maximum(np.array(CMB_SLOTS)[co_] - 1, 0))
@@ -9550,7 +7513,7 @@ class DuelEnv:
             self.kown = np.zeros(n, bool)
             self.kqown = np.zeros(n, bool)
             cq_, co_, cc_, ci_ = np.zeros(n, bool), np.zeros(n, np.int64), np.zeros(n, np.int64), np.zeros(n, np.int64)
-        if not FIGHT or kin_ is None or len(kin_) < n:
+        if not True or kin_ is None or len(kin_) < n:
             fq_, fk_, fc_ = np.zeros(n, bool), np.zeros(n, np.int64), np.zeros(n, np.int64)
         self.intent_arr = self.intent_arr[:n] & ~self.intent_new[:n] & ~self.intent_gone[:n] & (self.intent[:n] > 0)   # (a reading at once ends an arrival)
         zone_ = None
@@ -9569,7 +7532,7 @@ class DuelEnv:
             live = live | (who & new_ & self.ct_free & ~own_)   # (1.7a: in the keep choice's seconds its own readings)
         choice = np.asarray(choice, np.int64)
         choice = np.where(choice >= HOLD_INTENT + self.hold_n, 0, choice)     # (a holding place: only with TARGETS, and one the map has)
-        own_ = np.full(n, WEAPON_OWN) if self.wown_seat is None else (self.wown_seat[:n] > 0)    # (WEAPON_OWN) seats that may choose it
+        own_ = np.full(n, True) if self.wown_seat is None else (self.wown_seat[:n] > 0)    # (WEAPON_OWN) seats that may choose it
         wo_ = np.zeros(2)                                # (stats["weapon_own"]) his readings, those of a held weapon turned into "nothing"
         for w_, lab_ in ((RL, "RL"), (RG, "RG"), (LG, "LG")):
             full_ = self.has[:n, w_] & (self.ammo[:n, w_] >= WEAPON_PICK_AMMO[w_]) & ~own_
@@ -9750,33 +7713,6 @@ class DuelEnv:
         if self._hd_live():                                  # (HEAD_EVENTS) he heard an enemy's event sound
             np.add.at(self.hd_ev[:, HEAD_COL["en_heard"]], lis, 1.0)
 
-    def _item_block(self, ids, rank, pos, eye, fdir, up, rot):
-        """inputs for the rank-th nearest item of a group: where it is, and whether it is up (only while seen)"""
-        n = self.n
-        out = np.zeros((n, 6), np.float32)
-        if len(ids) <= rank:
-            return out
-        ar = np.arange(n)
-        ip = self.item_pos[ids]
-        d = _norm(ip[None, :, :] - pos[:, None, :], axis=2)
-        near = d.argmin(1) if rank == 0 else np.argsort(d, axis=1)[:, rank]
-        it = np.array(ids)[near]
-        p = self.item_pos[it]
-        tov = p - eye
-        dd = _norm(tov, axis=1) + 1e-6
-        u = (tov / dd[:, None]).astype(np.float32)
-        infov = ((u * fdir).sum(1) > self.fov()[2][:len(u)]) & (dd < 1500)
-        sees = np.zeros(n, bool)
-        ci = np.nonzero(infov)[0]                             # only trace toward items in view and in range
-        if len(ci):
-            fr = self.w.rays_each(eye[ci], u[ci][:, None, :], 1500.0, mask=self.sight)[:, 0]
-            sees[ci] = fr * 1500.0 >= dd[ci] - 24
-        isup = up[ar, it]
-        out[:, 0:3] = rot(p - pos) / 1000.0
-        out[:, 3] = 1.0
-        out[:, 4] = sees & isup
-        out[:, 5] = sees & ~isup
-        return out
 
     def _item_blocks(self, slots, pos, eye, fdir, up, rot):
         """(the frame budget, 2026-10-29) _item_block for many (ids, rank) at once, side by side: the same numbers, with one
@@ -9941,7 +7877,7 @@ class DuelEnv:
             sig_ = (psg_ * np.where(np.asarray(self.zoom, bool)[:n], ZOOM, 1.0) + self.flinch)[:, None]
             a2w_ = self._sa("AIM2_W")
             zf_ = np.where(np.asarray(self.zoom, bool)[:n], ZOOM, 1.0)
-            b_ = psg_ * (np.where(self.focus[:n] > 0, self._sa("AIM2_FOCUS_SIG"), 1.0) if (AIM2_FOCUS and self.focus_on) else 1.0)
+            b_ = psg_ * (np.where(self.focus[:n] > 0, self._sa("AIM2_FOCUS_SIG"), 1.0) if (True and self.focus_on) else 1.0)
             a2_ = (self._aim2_err(n, pick if self.focus_on else None, rf_) * a2w_)
             zall_ = (1.0 - a2w_ * (1.0 - zf_))     # (W = 0: the flinch unscaled as before)
             sig_ = (b_ * zf_ + (self.flinch + a2_) * zall_)[:, None]
@@ -9968,7 +7904,7 @@ class DuelEnv:
             sw_ = self._sa("AIM2_SPLIT_W")
             known_w = (known + ((1.0 - sw_) if not np.ndim(sw_) else (1.0 - sw_)[:, None]) * dk_).astype(np.float32)
             known = known + dk_
-        if AIM2_SPLIT and known_w is None:
+        if True and known_w is None:
             known_w = known.copy()
         self._rf_known0 = known.copy()                   # (the place before it: DRIFT_IN's jump test, see _drift)
         known = self._range_percept(known, eye, visible)
@@ -10152,39 +8088,8 @@ class DuelEnv:
         out[:, 8] = np.asarray(self.fire_last[:n], bool)
         return out
 
-    def _course_ahead_3d(self, ci_, C, pos, dist_):
-        """3D point `dist_` units ahead along testlab course `C` (floor-traced z when clear of pits)."""
-        pr = np.minimum(self.prog[ci_] + dist_, C["cum"][-1])
-        ax = np.interp(pr, C["cum"], C["path"][:, 0]).astype(np.float32)
-        ay = np.interp(pr, C["cum"], C["path"][:, 1]).astype(np.float32)
-        top = pos[ci_, 2].astype(np.float32) + np.float32(256.0)
-        st_ = _stack([ax, ay, top], 1).astype(np.float32)
-        fr = self.w.rays(st_, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0)[:, 0]
-        ez = top - fr * np.float32(1024.0) + np.float32(24.0)
-        ok_z = (fr < 0.999) & (ez > np.float32(C["fall_z"] + 32.0))
-        az = np.where(ok_z, ez, pos[ci_, 2].astype(np.float32))
-        return _stack([ax, ay, az], 1)
 
-    def _m25b_vtube(self, s_arr, seats, ux, uy):
-        """(2.5b) smooth corridor-tube speed potential 0.50 * (min(spd * max(0, cos_a)^2, 800) / 320)."""
-        vx, vy = s_arr[seats, 3], s_arr[seats, 4]
-        spd = np.hypot(vx, vy)
-        cos_a = np.maximum(0.0, (vx * ux + vy * uy) / np.maximum(spd, 1e-6))
-        v_tube = np.minimum(spd * (cos_a ** 2), 800.0)
-        return 0.50 * (v_tube / 320.0)
 
-    def _course_phi(self, ci_, C, s_arr, prog_cont):
-        """(2.5b) smooth course potential Phi(x, v) = -(length - prog_cont)/320 + 0.50*(v_tube/320)."""
-        pr = np.minimum(prog_cont + 250.0, C["cum"][-1])
-        ax = np.interp(pr, C["cum"], C["path"][:, 0])
-        ay = np.interp(pr, C["cum"], C["path"][:, 1])
-        dx, dy = ax - s_arr[ci_, 0], ay - s_arr[ci_, 1]
-        nm = np.hypot(dx, dy)
-        yr_ = np.radians(s_arr[ci_, 7])
-        ux = np.where(nm >= 1e-4, dx / np.maximum(nm, 1e-6), np.cos(yr_))
-        uy = np.where(nm >= 1e-4, dy / np.maximum(nm, 1e-6), np.sin(yr_))
-        t_s = np.maximum(0.0, C["length"] - prog_cont) / 320.0
-        return (-t_s + self._m25b_vtube(s_arr, ci_, ux, uy)).astype(np.float32)
 
     @staticmethod
     def _chain_3wps(F_, g, nd, g_after=None, nd_after=None):
@@ -10248,7 +8153,7 @@ class DuelEnv:
                     covered |= mb
             if (~covered).any():
                 flds.append((~covered, R))
-            has_via = VIA24 and getattr(self, "nr_n", -1) == n and bool(self.nr_tg)
+            has_via = False and getattr(self, "nr_n", -1) == n and bool(self.nr_tg)
             for mb, F_ in flds:
                 idx = np.nonzero(mb)[0]
                 g = np.maximum(gi[idx], 0)
@@ -10466,7 +8371,7 @@ class DuelEnv:
         n = self.n
         out = np.zeros((n, N_AH), np.float32)
         fut = getattr(self, "brain_fut", None)
-        if not AHEAD_IN or fut is None or len(fut) < n:
+        if not True or fut is None or len(fut) < n:
             return out
         ok = np.asarray(getattr(self, "brain_ok", np.zeros(n, bool)), bool)[:n].astype(np.float32)
         r_ = np.radians(np.asarray(yaw, np.float64)[:n])
@@ -10687,42 +8592,13 @@ class DuelEnv:
         out *= (ok.astype(np.float32) * np.float32(SPACE_GATE))[:, None]
         return out
 
-    def _space_true(self):
-        """(2.0b) the table at the true places and the weapons in the two hands: ok, the threat on him, what he puts on the enemy,
-        the zones' cover [n, SP_Z], its aggregate, the two points. None: no table. Reads only"""
-        S = self.space
-        if S is None:
-            return None
-        n = self.n
-        oth = self._others_arr()
-        foe = getattr(self, "foe", None)
-        if foe is None:
-            foe = oth[:, 0]
-        grp = np.arange(n) // (oth.shape[1] + 1)
-        kd = self.kind[grp]
-        about = (kd != MOVE) & (kd != SOLO) & (kd != RCE) & ((kd != COURSE) | self.gun)
-        ok = about & (self.hp[:n] > 0) & (self.hp[foe] > 0)
-        s = self.state
-        me, en = S.at(s[:n, :3]), S.at(s[foe, :3])
-        wm, we = self.weapon[:n], self.weapon[foe]
-        thr, put = S.threat(en, me, we), S.threat(me, en, wm)
-        cov, agg = S.zone_cover(me, en, wm, we)
-        return dict(ok=ok, thr=thr, put=put, cov=cov, agg=agg, me=me, en=en, foe=foe, grp=grp)
 
-    def _space_pay(self, reward):
-        """(EDGE_PAY, COVER_PAY) the pay by the place: see there. Zero-sum between a duel's two players (a group: each against the
-        enemy he attends to, not zero-sum)"""
-        T = self._space_true()
-        if T is None:
-            return
-        n = self.n
-        ok = T["ok"]
 
     def _yt(self):
         """(1.7b) the inputs of N_YT (see there): the yellow armors' timers from the item belief. Reads only; keeps nothing."""
         n = self.n
         out = np.zeros((n, N_YT), np.float32)
-        if not ITEM_BELIEF or not self.route_item:
+        if not True or not self.route_item:
             return out
         for j_, lab_ in enumerate(("YA", "YA2")):
             if lab_ not in self.route_goal:
@@ -10736,148 +8612,8 @@ class DuelEnv:
             out[:, 2 * j_ + 1] = np.minimum(np.maximum(bt_, 0.0) / 25.0, 2.0) * kn_
         return out
 
-    def instr_in(self, verb, target, place, point, weapon, when, who=None, quiet=None):
-        """(2.1, INSTR) the instruction of every seat in `who` (default: all), as the head gave it at its tick: verb [n] (INS_VERBS;
-        0: none), target [n] (a target of INTENTS: an item, a holding place, the enemy; -1: none), place [n, 3] and point [n, 3]
-        (map coordinates; a row of nan: none), weapon [n] (-1: none), when [n] (seconds until the enemy is expected at the point;
-        under 0: not known). A place with no target goes to his way as the enemy's believed place does (the target becomes the
-        enemy). Another verb, target or weapon, or a fixed place or point moved by more than INS_MOVED, is another instruction (its
-        clock and state begin again); the places and points that follow the belief (push, cut off, break off; contest's point) may
-        move with it. Nothing about the enemy may come from the truth: the giver's own belief."""
-        return
-        n = self.n
-        who = np.ones(n, bool) if who is None else np.asarray(who, bool)[:n]
-        v = np.clip(np.asarray(verb, np.int64)[:n], 0, len(INS_VERBS) - 1)
-        p, o = np.asarray(place, np.float32)[:n], np.asarray(point, np.float32)[:n]
-        pok, ook = np.isfinite(p).all(1) & (v > 0), np.isfinite(o).all(1) & (v > 0)
-        p, o = np.where(pok[:, None], p, 0.0).astype(np.float32), np.where(ook[:, None], o, 0.0).astype(np.float32)
-        tg = np.where(v > 0, np.asarray(target, np.int64)[:n], -1)
-        tg = np.where((tg < 0) & pok, EN_INTENT, tg)         # a point of the map: his way leads to it as to the enemy's believed place
-        w = np.where(v > 0, np.asarray(weapon, np.int64)[:n], -1)
-        wh = np.where(v > 0, np.asarray(when, np.float32)[:n], -1.0).astype(np.float32)
-        q_ = np.zeros(n, np.int64) if quiet is None else (np.asarray(quiet, np.int64)[:n] > 0).astype(np.int64)
-        self.ins_q = np.where(who, np.where(v > 0, q_, 0), self.ins_q[:n])     # (quiet asked or not: the same instruction either way)
-        fixed_p = np.isin(v, (INS_GO, INS_CONTEST, INS_HOLD, INS_SPAM))
-        fixed_o = v == INS_SPAM                              # (a hold's opening may change with the belief: the same hold)
-        new = who & ((v != self.ins_v[:n]) | (tg != self.ins_tg[:n]) | (w != self.ins_w[:n]) | (pok != self.ins_pok[:n]) | (ook != self.ins_ook[:n])
-                     | (fixed_p & pok & (np.linalg.norm(p - self.ins_p[:n], axis=1) > INS_MOVED))
-                     | (fixed_o & ook & (np.linalg.norm(o - self.ins_o[:n], axis=1) > INS_MOVED)))
-        self.ins_v = np.where(who, v, self.ins_v[:n])
-        self.ins_tg = np.where(who, tg, self.ins_tg[:n])
-        self.ins_p = np.where(who[:, None], p, self.ins_p[:n]).astype(np.float32)
-        self.ins_pok = np.where(who, pok, self.ins_pok[:n])
-        self.ins_o = np.where(who[:, None], o, self.ins_o[:n]).astype(np.float32)
-        self.ins_ook = np.where(who, ook, self.ins_ook[:n])
-        self.ins_w = np.where(who, w, self.ins_w[:n])
-        self.ins_when = np.where(who, wh, self.ins_when[:n]).astype(np.float32)
-        self.ins_when0 = np.where(new, wh, self.ins_when0[:n]).astype(np.float32)
-        self.ins_t = np.where(new, 0.0, self.ins_t[:n]).astype(np.float32)
-        self.ins_st = np.where(new, INS_ON_WAY, self.ins_st[:n])
-        self.ins_in = self.ins_in[:n] & ~new
-        self.ins_cur = np.where(who, -1, self.ins_cur[:n])   # (instr_pick() sets the row after this)
-        if new.any():
-            bel_, bok_ = self._ins_bel()
-            self.ins_b0 = np.where(new[:, None], bel_, self.ins_b0[:n]).astype(np.float32)
-            self.ins_b0k = np.where(new, bok_, self.ins_b0k[:n])
-            st_, _, sk_, _ = self._fin_belief()              # (third pass, the wake) his belief of the enemy's stack as it is given
-            self.ins_s00 = np.where(new, st_, self.ins_s00[:n]).astype(np.float32)
-            self.ins_s0 = np.where(new, st_, self.ins_s0[:n]).astype(np.float32)
-            self.ins_sok = np.where(new, sk_, self.ins_sok[:n])
 
-    def _ins_step(self):
-        """(2.1, INSTR) every frame, after his target is read: the clocks and the state of the instruction each seat is under
-        (docs/runs/2.1/INSTRUCTION.md's table), from what he sees and knows only (his sight of the enemy, his own place and weapon,
-        his target's own "taken" and the item belief's books). A done or failed instruction stays as it is until another is
-        given; his death ends it. Pays nothing, draws nothing."""
-        n = self.n
-        v = self.ins_v[:n]
-        dead = (v > 0) & ~(self.hp[:n] > 0)
-        if dead.any():
-            self.ins_v = np.where(dead, 0, v)
-            self.ins_tg = np.where(dead, -1, self.ins_tg[:n])
-            self.ins_cur = np.where(dead, -1, self.ins_cur[:n])
-            self.ins_q = np.where(dead, 0, self.ins_q[:n])
-            self.ins_spk = np.where(dead, -1, self.ins_spk[:n])
-            v = self.ins_v
-        on = v > 0
-        if not on.any():
-            return
-        ar = np.arange(n)
-        self.ins_t = np.where(on, self.ins_t[:n] + DT, self.ins_t[:n]).astype(np.float32)
-        self.ins_when = np.where(on & (self.ins_when[:n] >= 0), np.maximum(self.ins_when[:n] - DT, 0.0), self.ins_when[:n]).astype(np.float32)
-        pos = self.state[:n, :3]
-        d = np.where(self.ins_pok[:n], np.linalg.norm(pos - self.ins_p[:n], axis=1), 1e9)
-        vis = np.asarray(self.visible, bool)[:n]
-        w = self.ins_w[:n]
-        wc = np.clip(w, 0, NW - 1)
-        inhand = (w < 0) | (self.weapon[:n] == w)
-        tg = self.ins_tg[:n]
-        mine = (tg >= 0) & (self.intent[:n] == tg)
-        took = mine & self.intent_done[:n] & (tg >= 1) & (tg < EN_INTENT)          # he took the item it is about
-        lost = np.zeros(n, bool)                                                   # ... or knows it taken since it was given, not by him
-        if ITEM_BELIEF and self.route_item:
-            gi = np.asarray(self.intent_gi)[np.clip(tg, 0, len(self.intent_gi) - 1)]
-            ok = on & (tg >= 1) & (tg < EN_INTENT) & (gi >= 0) & (gi < self.bel_t.shape[1])
-            lost = ok & (self.bel_t[ar, np.clip(gi, 0, self.bel_t.shape[1] - 1)] < self.ins_t) & ~took
-        doing, done, failed = np.zeros(n, bool), np.zeros(n, bool), np.zeros(n, bool)
-        m = on & (v == INS_GO)
-        done |= m & (took | (d < INS_GO_R))
-        failed |= m & lost
-        m = on & (v == INS_CONTEST)
-        doing |= m & (d < INS_CONTEST_R)
-        done |= m & took
-        failed |= m & lost
-        m = on & (v == INS_HOLD)
-        doing |= m & (d < INS_HOLD_R) & inhand
-        failed |= m & self.ins_in[:n] & (d > INS_HOLD_OFF)
-        m = on & (v == INS_SPAM)
-        at = m & (d < INS_SPAM_R)
-        far = np.nonzero(m & ~at & self.ins_ook[:n])[0]
-        if len(far):                                         # (not at the place to fire from: the point in sight within reach will do)
-            eye_ = self._eye(self.state[far])
-            near_ = np.linalg.norm(self.ins_o[far] - eye_, axis=1) < INS_SPAM_RANGE
-            if near_.any():
-                at[far[near_][self._los(eye_[near_], self.ins_o[far][near_])]] = True
-        doing |= at & inhand
-        failed |= m & (w >= 0) & ~(self.has[ar, wc] & (self.ammo[ar, wc] > 0))
-        m = on & (v == INS_PUSH)
-        doing |= m & vis
-        done |= m & ~(self.hp[self._others_arr()[:n, 0]] > 0)
-        m = on & (v == INS_CUT)
-        doing |= m & (d < INS_CUT_R)
-        done |= m & self.ins_in[:n] & vis
-        failed |= m & (self.ins_when0[:n] >= 0) & (self.ins_t > self.ins_when0[:n] + INS_CUT_LATE) & ~vis & ~done
-        m = on & (v == INS_OUT)
-        away = np.ones(n, bool)
-        if m.any():
-            bel, bok = self._ins_bel()
-            away = ~bok | (np.linalg.norm(pos - bel, axis=1) > INS_OUT_D)
-        done |= m & ~vis & (self.seen_t[:n] >= INS_OUT_T) & away
-        m = on & (v == INS_CHECK)                            # (second pass) check: on his way until he has looked
-        doing |= m
-        ck = np.nonzero(m & self.ins_ook[:n] & ~vis)[0]
-        if len(ck):
-            done[ck] = self._los(self._eye(self.state[ck]), self.ins_o[ck])
-        done |= m & vis
-        self.ins_in = self.ins_in[:n] | (on & doing)
-        st = self.ins_st[:n]
-        ended = on & ((st == INS_DONE) | (st == INS_FAILED))  # (kept: an end is not taken back)
-        new = np.where(done, INS_DONE, np.where(failed, INS_FAILED, np.where(doing, INS_DOING, INS_ON_WAY)))
-        self.ins_st = np.where(on & ~ended, new, st)
 
-    def _ins_clock(self):
-        """(2.1; INSTR, KNOWN_TRUTH, SPAWN_TRUTH) every frame, before the instruction's state: the clocks the spawn rows and the
-        labels read: seconds since his enemy died (he knows a death: the game tells every player; RESPAWN_QL's wait is the mark),
-        seconds since he heard the enemy (the last frame's senses: placed by a sound, not seen), seconds since he made a
-        footstep or a jump. Reads the game; keeps only these."""
-        n = self.n
-        foe = self._others_arr()[:n, 0]
-        dw = (self.rsp_wait[foe] > 0)
-        self.ins_dead_t = np.where(dw & ~self.ins_dw[:n], 0.0, np.minimum(self.ins_dead_t[:n] + DT, 99.0)).astype(np.float32)
-        self.ins_dw = dw
-        hn = (self.seen_t[:n] <= 0.0) & ~np.asarray(getattr(self, "acquired", np.zeros(self.n, bool)), bool)[:n]
-        self.ins_heard_t = np.where(hn, 0.0, np.minimum(self.ins_heard_t[:n] + DT, 99.0)).astype(np.float32)
-        self.ins_noise = np.where(np.asarray(self.hf_ev, bool)[:n], 0.0, np.minimum(self.ins_noise[:n] + DT, 99.0)).astype(np.float32)
 
     def _fin_belief(self):
         """(2.1, the finish time) his BELIEF of the enemy's stack, never the truth -> (stack [n], its spread [n], he has one [n],
@@ -10890,13 +8626,13 @@ class DuelEnv:
         foe = self._others_arr()[:n, 0]
         st, sd, ok = np.zeros(n, np.float32), np.zeros(n, np.float32), np.zeros(n, bool)
         eh = getattr(self, "es_h", None)
-        if EN_STACK and eh is not None and len(eh) == n:
+        if True and eh is not None and len(eh) == n:
             so = self._slot(foe)
             st = (self.es_h[ar, so] + self.es_a[ar, so]).astype(np.float32)
             sd = np.sqrt(np.maximum(self.es_vh[ar, so] + self.es_va[ar, so], 0.0)).astype(np.float32)
             ok = np.ones(n, bool)
         bl = getattr(self, "brain_life", None)
-        if BRAIN_READ and bl is not None and len(bl) == n and np.asarray(bl, bool).any():
+        if True and bl is not None and len(bl) == n and np.asarray(bl, bool).any():
             on = np.asarray(bl, bool)
             b = np.asarray(self.brain_band, np.float64)[:n]
             tot = b.sum(1)
@@ -10933,26 +8669,6 @@ class DuelEnv:
         af = alive[:, None]
         return (fin * af).astype(np.float32), (fhi * af).astype(np.float32), (fire * af).astype(np.float32), ok & alive
 
-    def instr_pattern(self):
-        """(2.1, INSTR; see INS_CHUNK) the moments of the owner's pattern, for the frozen moments that teach the weapon -> [n] int8:
-        1 = just after a chunk hit of his or a pain sound heard, the enemy alive and near; 2 = a fight's start with both stacks
-        high; 0 = neither. From his senses and his belief only. A read."""
-        n = self.n
-        out = np.zeros(n, np.int8)
-        return out
-        foe = self._others_arr()[:n, 0]
-        alive = (self.hp[:n] > 0) & (self.hp[foe] > 0)
-        st, _, ok, _ = self._fin_belief()
-        vis = np.asarray(self.visible, bool)[:n]
-        bel, bok = self._ins_bel()
-        pos = self.state[:n, :3].astype(np.float32)
-        near = vis | (bok & (np.linalg.norm(pos - bel, axis=1) < INS_PAT_NEAR))
-        hit = np.minimum(self.ins_chunk_t[:n], np.asarray(self.pain_t, np.float32)[:n]) < INS_PAT_SECS
-        out[alive & near & hit] = 1
-        mine = np.asarray(self.hp[:n], np.float32) + np.asarray(self.armor[:n], np.float32)
-        start = alive & vis & (self.ins_vis_t[:n] < INS_PAT_SECS) & (self.ins_gap[:n] >= INS_PAT_UNSEEN) & (mine >= INS_PAT_HIGH) & ok & (st >= INS_PAT_HIGH)
-        out[start & (out == 0)] = 2
-        return out
 
     def _ins_bel(self):
         """(2.1) where he believes the enemy [n, 3] and that he believes a place [n], read for the instruction (the readers'
@@ -10971,191 +8687,12 @@ class DuelEnv:
             return np.zeros((n, 3), np.float32), np.zeros(n, bool)
         return np.asarray(bel, np.float32)[:n], np.asarray(bok, bool)[:n]
 
-    def instr_feat(self):
-        """(2.1, INSTR) every seat's candidate instructions of this tick and their numbers, for the head and the appraisals ->
-        X [n, INS_C, INS_F] float32 (columns INS_FEAT; an invalid row: its verb alone), ok [n, INS_C] (the row can be chosen),
-        wok [n, NW] (a weapon he owns with ammunition: the head's second choice). The rows are kept (ins_c*) for instr_pick().
-        A read: nothing of the game changes, the readers' counters are put back, no draw is made."""
-        br_ = self.stats.get("brain_read")
-        br_ = None if br_ is None else np.copy(br_)
-        try:
-            return self._instr_feat()
-        finally:
-            if br_ is not None:
-                self.stats["brain_read"] = br_
-            else:
-                self.stats.pop("brain_read", None)
 
-    def _instr_feat(self):
-        n = self.n
-        C = INS_C
-        X = np.zeros((n, C, INS_F), np.float32)
-        ok = np.zeros((n, C), bool)
-        tg = np.full((n, C), -1, np.int64)
-        P, pk = np.zeros((n, C, 3), np.float32), np.zeros((n, C), bool)
-        O, og = np.zeros((n, C, 3), np.float32), np.zeros((n, C), bool)
-        wh = np.full((n, C), -1.0, np.float32)
-        csp = np.full((n, C), -1, np.int64)
-        ar = np.arange(n)
-        alive = self.hp[:n] > 0
-        wok = self.has[:n].astype(bool) & ((self.ammo[:n] > 0) | (np.arange(NW)[None, :] == G)) & alive[:, None]
-        F = {f_: j_ for j_, f_ in enumerate(INS_FEAT)}
-        X[:, np.arange(C), INS_ROW_VERB] = 1.0
-        X[:, INS_ROW0["spare"], 0] = 0.0
-        R, om = self.route, self.om
-        cur = np.where(self.ins_v[:n] > 0, self.ins_cur[:n], -1)
-        ok &= alive[:, None]
-        ok[:, INS_ROW0["spare"]] = False
-        X[..., len(INS_VERBS):] *= ok[..., None]                             # an invalid row: its verb alone
-        X[..., F["valid"]] = ok
-        w_ = np.nonzero(cur >= 0)[0]
-        X[w_, cur[w_], F["on_now"]] = 1.0
-        X[:, INS_NONE_ROW, F["on_now"]] = (cur < 0) & ok[:, INS_NONE_ROW]
-        self.ins_cok, self.ins_ctg, self.ins_cp, self.ins_cpk = ok.copy(), tg, P, pk & ok
-        self.ins_co, self.ins_cog, self.ins_cwh = O, og & ok, wh
-        self.ins_cspawn = np.where(ok, csp, -1)
-        return X, ok, wok
 
-    def instr_pick(self, c, w, who=None, q=None):
-        """(2.1, INSTR) the head's choice at its tick: for every seat in `who` (default: all) the candidates' row c [n] (of the
-        last instr_feat(); -1, the row "none" or a row that is not valid: no instruction) and the weapon w [n] (-1, or one he
-        does not own with ammunition: none asked for). A seat that is forced (force_instr [n, 2] at 0 or more) takes the forced
-        row and weapon whatever is passed, in `who` or not. Given through instr_in(); ins_cur keeps the row."""
-        return
-        n = self.n
-        ar = np.arange(n)
-        who = np.ones(n, bool) if who is None else np.asarray(who, bool)[:n].copy()
-        c = np.asarray(c, np.int64)[:n].copy()
-        w = np.asarray(w, np.int64)[:n].copy()
-        fi = np.asarray(self.force_instr)[:n]
-        f = fi[:, 0] >= 0
-        c, w, who = np.where(f, fi[:, 0], c), np.where(f, fi[:, 1], w), who | f
-        q = np.zeros(n, np.int64) if q is None else np.asarray(q, np.int64)[:n].copy()      # (second pass) quiet asked; force_quiet
-        fq = np.asarray(self.force_quiet)[:n]                                              # [n] at 0 or 1 holds a seat to it
-        q = np.where(fq >= 0, fq, q)
-        cc = np.clip(c, 0, INS_C - 1)
-        good = (c >= 0) & (c < INS_C) & self.ins_cok[ar, cc] & (INS_ROW_VERB[cc] > 0)
-        verb = np.where(good, INS_ROW_VERB[cc], 0)
-        wc = np.clip(w, 0, NW - 1)
-        w = np.where((w >= 0) & (w < NW) & self.has[ar, wc].astype(bool) & ((self.ammo[ar, wc] > 0) | (wc == G)), w, -1)
-        place = np.where((good & self.ins_cpk[ar, cc])[:, None], self.ins_cp[ar, cc], np.nan).astype(np.float32)
-        pt = np.where((good & self.ins_cog[ar, cc])[:, None], self.ins_co[ar, cc], np.nan).astype(np.float32)
-        self.instr_in(verb, np.where(good, self.ins_ctg[ar, cc], -1), place, pt, w, np.where(good, self.ins_cwh[ar, cc], -1.0), who, quiet=q)
-        self.ins_cur = np.where(who, np.where(good, c, -1), self.ins_cur[:n])
-        self.ins_spk = np.where(who, np.where(good, self.ins_cspawn[ar, cc], -1), self.ins_spk[:n])
 
-    def instr_state(self):
-        """(2.1, INSTR) the change signals of the instruction each seat is under, for the head and the keep choice -> [n, INS_SIG]:
-        doing, done, failed (0 or 1); how long he has been on it (seconds / 10, at most 2); how far his belief of the enemy's
-        place has moved since it was given (units / 1000, at most 2; 2 when a belief came or went); an item's instruction: the
-        item is there, or back within his way to it, by what he knows (0 or 1); (third pass) THE WAKE (INS_SIG_WAKE: a pain sound
-        heard or his believed stack of the enemy fallen by INS_WAKE_DROP, within the last HEAD_EVERY frames: 0 or 1); how far that
-        believed stack has fallen since the instruction was given (/ 100, 0 .. 2). Zeros under none. A read."""
-        n = self.n
-        out = np.zeros((n, INS_SIG), np.float32)
-        return out
-        on = self.ins_v[:n] > 0
-        if not on.any():
-            return out
-        st = self.ins_st[:n]
-        out[:, 0], out[:, 1], out[:, 2] = st == INS_DOING, st == INS_DONE, st == INS_FAILED
-        out[:, 3] = np.minimum(self.ins_t[:n] / 10.0, 2.0)
-        bel, bok = self._ins_bel()
-        b0k = self.ins_b0k[:n]
-        out[:, 4] = np.where(bok & b0k, np.minimum(np.linalg.norm(bel - self.ins_b0[:n], axis=1) / 1000.0, 2.0), np.where(bok != b0k, 2.0, 0.0))
-        tg = self.ins_tg[:n]
-        R = self.route
-        it = on & (tg >= 1) & (tg < EN_INTENT)
-        if it.any() and R is not None and self.route_item:
-            ar = np.arange(n)
-            nh = R.locate(self.state[:n, :3].astype(np.float32))
-            gi = self._trip_goal(np.where(it, tg, 0), nh, who=ar)
-            grp = ar // (self._others_arr().shape[1] + 1)
-            okg = it & (gi >= 0) & (gi < len(R.T)) & (gi < len(self.route_item))
-            for gg_ in np.unique(gi[okg]):
-                w_ = okg & (gi == gg_)
-                up_, back_ = (np.asarray(x_)[:n] for x_ in self._goal_state(int(gg_), grp))
-                out[w_, 5] = (up_[w_].astype(bool) | (back_[w_] <= R.T[int(gg_), nh[w_]])).astype(np.float32)
-        out[:, INS_SIG_WAKE] = self.ins_wake_f[:n] < HEAD_EVERY
-        st_, _, sk_, _ = self._fin_belief()
-        out[:, INS_SIG_WAKE + 1] = np.where(sk_ & self.ins_sok[:n], np.clip((self.ins_s00[:n] - st_) / 100.0, 0.0, 2.0), 0.0)
-        return out * on[:, None]
 
-    def instr_bind(self):
-        """(INS_BIND) [n] the weapon key's action each seat's instruction sets now (ins_bind_act(): the one definition), -1 where
-        his own choice stands; all -1 with the switch or INSTR off"""
-        n = self.n
-        return np.full(n, -1, np.int64)
-        return ins_bind_act(self.ins_v[:n], self.ins_w[:n], self.has[:n], self.ammo[:n], self.weapon[:n], self.hp[:n] > 0)
 
-    def _ins_drill_end(self, seats):
-        """(DRILL_INS_P) these seats' drills and waits are over: the force lifted, the script's instruction taken away"""
-        seats = np.asarray(seats, np.int64)
-        if not len(seats):
-            return
-        n = self.n
-        was = np.zeros(n, bool)
-        was[seats] = self.ins_drill[seats]
-        self.force_instr[seats] = -1
-        self.force_quiet[seats] = -1
-        self.ins_drill[seats], self.ins_drill_arm[seats] = False, False
-        self.ins_drill_t[seats], self.ins_drill_w[seats] = 0.0, 0.0
-        if was.any():
-            none = np.full((n, 3), np.nan, np.float32)
-            self.instr_in(np.zeros(n, np.int64), np.full(n, -1, np.int64), none, none, np.full(n, -1, np.int64), np.full(n, -1.0, np.float32), was)
 
-    def _ins_drill_step(self):
-        """(2.1, DRILL_INS_P) the drills: a game's start is followed, with that chance, by a drill for one network seat of the
-        match: at the first head tick (every 8 frames) at which a verb can be given (it waits INS_DRILL_WAIT seconds at most)
-        the script draws a verb (DRILL_INS_VERBS' shares over the verbs with a valid row), a row of it and a weapon he owns
-        with ammunition (a spam: rockets, grenades or plasma), and the seat is held to it (force_instr) for INS_DRILL_SECS
-        seconds or until he dies; then he is under none. The row is given again at every head tick (a place that follows the
-        belief moves with it). Paid by the game's pay alone. Its own random stream; ins_drill [n] says who is in one."""
-        n = self.n
-        gs = self._others_arr().shape[1] + 1
-        rt = np.asarray(self.round_t, np.float32)
-        if not self.ins_rt_ok or len(self.ins_rt) != len(rt):
-            self.ins_rt, self.ins_rt_ok = rt.copy(), True
-        start = rt < self.ins_rt - 1.0
-        self.ins_rt = rt.copy()
-        for m in np.nonzero(start)[0]:
-            seats = np.arange(int(m) * gs, (int(m) + 1) * gs)
-            self._ins_drill_end(seats)
-        act, arm = self.ins_drill[:n], self.ins_drill_arm[:n]
-        if not (act.any() or arm.any()):
-            return
-        alive = self.hp[:n] > 0
-        self.ins_drill_t = np.where(act, self.ins_drill_t[:n] - DT, self.ins_drill_t[:n]).astype(np.float32)
-        self._ins_drill_end(np.nonzero(act & ((self.ins_drill_t <= 0) | ~alive))[0])
-        self.ins_drill_w = np.where(arm, self.ins_drill_w[:n] - DT, self.ins_drill_w[:n]).astype(np.float32)
-        self.ins_drill_arm = self.ins_drill_arm[:n] & (self.ins_drill_w > 0)
-        self.ins_dtick += 1
-        if self.ins_dtick % 8 or not (self.ins_drill.any() or self.ins_drill_arm.any()):
-            return
-        X, ok, wok = self.instr_feat()
-        for s_ in np.nonzero(self.ins_drill_arm & alive)[0]:
-            rows = np.nonzero(ok[s_] & (INS_ROW_VERB > 0))[0]
-            if not wok[s_, list(INS_SPAM_W)].any():
-                rows = rows[INS_ROW_VERB[rows] != INS_SPAM]
-            if not len(rows):
-                continue
-            vs = np.unique(INS_ROW_VERB[rows])
-            p_ = np.array([float(DRILL_INS_VERBS.get(INS_VERBS[int(v_)], 1.0 if not DRILL_INS_VERBS else 0.0)) for v_ in vs])
-            if p_.sum() <= 0:
-                continue
-            v_ = int(self.ins_rng.choice(vs, p=p_ / p_.sum()))
-            c_ = int(self.ins_rng.choice(rows[INS_ROW_VERB[rows] == v_]))
-            wc = np.nonzero(wok[s_])[0]
-            if v_ == INS_SPAM:
-                wc = wc[np.isin(wc, INS_SPAM_W)]
-            w_ = int(self.ins_rng.choice(wc)) if len(wc) else -1
-            self.force_instr[s_] = (c_, w_)
-            self.force_quiet[s_] = int(v_ in INS_QUIET_VERBS and self.ins_rng.random() < DRILL_INS_QUIET)
-            self.ins_drill[s_], self.ins_drill_arm[s_] = True, False
-            self.ins_drill_t[s_], self.ins_drill_w[s_] = INS_DRILL_SECS, 0.0
-        d = self.ins_drill[:n].copy()
-        if d.any():
-            self.instr_pick(np.full(n, -1, np.int64), np.full(n, -1, np.int64), who=d)
 
     def _obs_dead(self, from_end, width):
         """(FAST_OBS) True if all `width` columns ending `from_end - width` from OBS_DIM are absent from _obs_keep_mask."""
@@ -11473,7 +9010,7 @@ class DuelEnv:
         g_ = self._sa
         err = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
                + np.minimum(g_("AIM2_C_ECC") * np.maximum(0.0, ecc - g_("AIM2_E0")), g_("AIM2_CAP_ECC")))
-        if AIM3 and np.shape(H[-1])[-1] >= 7:                # (AIM3) the same two terms against the eye, blended by AIM3_W (_stack(H).shape[2])
+        if True and np.shape(H[-1])[-1] >= 7:                # (AIM3) the same two terms against the eye, blended by AIM3_W (_stack(H).shape[2])
             slip3 = np.where((i1 >= 0) & (h1[:, 4] > 0), h1[:, 5], 0.0)
             ecc3 = ecc * h1[:, 6]
             err3 = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip3 - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
@@ -11716,7 +9253,7 @@ class DuelEnv:
         """(EN_STACK) player i hit player v (another of his group, alive after the hit) for dmg points (health and armor
         together, before the armor's share): his belief of v's stack loses it at the next frame of the belief. step()
         does it for the hits of each frame; a game server's plugin calls it with the game's count of what he dealt."""
-        if EN_STACK and dmg > 0:
+        if True and dmg > 0:
             self.es_dmg[i, self._slot(v)] += float(dmg)
 
     def _es_take(self, j, k, kind, val, cap):
@@ -11830,7 +9367,7 @@ class DuelEnv:
         out[ii, 1] = np.minimum(bd / 2000.0, 2.0)
         out[ii, 2] = _clip((bp[:, 2] - e_[:, 2]) / 300.0, -1.0, 1.0)
         out[ii, 3] = _clip((bd - _norm(kn - e_, axis=1)) / 500.0, -1.0, 1.0) * vis
-        kn_a = kn if (known_a is None or not AIM2_SPLIT) else known_a[ii].astype(np.float32)   # (AIM2_SPLIT) the aim's place
+        kn_a = kn if (known_a is None or not True) else known_a[ii].astype(np.float32)   # (AIM2_SPLIT) the aim's place
         out[ii, 4] = _clip(1.0 - _norm(bp - kn_a, axis=1) / P_RADIUS[RL], 0.0, 1.0) * vis * (fr < 1.0)
         bsrc_, bok_ = self._bel_src("splash24", ii[~vis])
         bel_ok = np.asarray(bok_ if bok_ is not None else np.zeros(n, bool), bool)
@@ -11968,7 +9505,7 @@ class DuelEnv:
         Reads the belief _v02 made this frame (v02_bel, v02_bel_ok, v02_bt_now); keeps only the map's lists (pf_lists)."""
         n = self.n
         out = np.zeros((n, N_PREF), np.float32)
-        if not PREFIRE or self._obs_dead(N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH + N_24H + N_25M + N_25B + N_30C, N_PREF):
+        if not True or self._obs_dead(N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH + N_24H + N_25M + N_25B + N_30C, N_PREF):
             return out
         R, W = self.route, self.v02_ways
         if R is None or W is None:
@@ -12174,7 +9711,7 @@ class DuelEnv:
                     if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                         self.hd_ev[j, HEAD_COL["en_took_" + c_]] += 1.0
         lab = self.item_def[it][4]
-        if EN_STACK and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
+        if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack
             a2_ = getattr(self, "acq2", None)
             for j in self._mates(i):
@@ -12191,43 +9728,10 @@ class DuelEnv:
             if sees or (_norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                 self.v02_pk[j, self._slot(i), k] += 1.0
 
-    # ---------------------------------------------------------------- the head's events and the win label (HEAD_EVENTS)
-    def _head_init(self):
-        """(HEAD_EVENTS) the books: per player the events since the head last asked (hd_ev, the frames counted in it), the
-        rows to start again at the next step (a round ended), what the frame before showed (on the ground, where, where he
-        left the ground, the weapon in hand); the win label's game numbers (now; of the frame being played) and band"""
-        n = self.n
-        s = self.state
-        self.hd_ev = np.zeros((n, N_HEAD_EVENTS), np.float32)
-        self.hd_frames = np.zeros(n, np.float32)
-        self.hd_clear = np.zeros(n, bool)
-        self.hd_gr = s[:, 6] > 0.5
-        self.hd_pos = s[:, :3].astype(np.float32).copy()
-        self.hd_z0 = s[:, 2].astype(np.float32).copy()
-        self.hd_w = np.array(self.weapon, copy=True)
-        self.hd_gid = np.full(n, -1, np.int64)
-        self.hd_gid_ran = np.full(n, -1, np.int64)
-        self.hd_band = np.full(n, -1, np.int64)
-        self.hd_next = 0
 
     def _hd_live(self):
-        return HEAD_EVENTS and getattr(self, "hd_ev", None) is not None
+        return False and getattr(self, "hd_ev", None) is not None
 
-    def _hd_begin(self):
-        """(HEAD_EVENTS) a step's start: the players whose round ended in the step before start their count again (from
-        the state they begin in), and the game of the frame about to be played is noted (win_game)"""
-        c = self.hd_clear
-        if c.any():
-            s = self.state
-            self.hd_ev[c] = 0.0
-            self.hd_frames[c] = 0.0
-            self.hd_gr[c] = s[c, 6] > 0.5
-            self.hd_pos[c] = s[c, :3]
-            self.hd_z0[c] = s[c, 2]
-            self.hd_w[c] = self.weapon[c]
-            c[:] = False
-        self.hd_gid_ran = self.hd_gid.copy()
-        self.hd_band[:] = -1
 
     def _hd_game(self, q, kd):
         """(HEAD_EVENTS) the seats q begin a round of game kind kd (self.game): a new game number for a whole game or a
@@ -12252,23 +9756,7 @@ class DuelEnv:
             d = f[j_] - np.delete(f, j_).max()
             self.hd_band[int(i)] = int(np.digitize(d, WIN_BAND_EDGES))
 
-    def _hd_end(self, done):
-        """(HEAD_EVENTS) a step's end: the rounds that ended start their count at the next step; a seat in no whole game
-        or mid-game start now has no game number"""
-        if not self._hd_live():
-            return
-        done = np.asarray(done, bool)
-        self.hd_clear |= done
-        g_ = self._others_arr().shape[1] + 1
-        off = ~np.isin(np.repeat(self.game, g_), WIN_KINDS)
-        self.hd_gid[done & off] = -1
 
-    def note_event(self, i, name, value=1.0):
-        """(HEAD_EVENTS) add value to the column name (HEAD_EVENT_COLS) of the head's events of player i (a number or an
-        array of them): for anything a game server's plugin knows that no other hook brings"""
-        if not self._hd_live():
-            return
-        np.add.at(self.hd_ev[:, HEAD_COL[name]], np.asarray(i, np.int64), np.asarray(value, np.float32))
 
     def note_combat(self, dealt, taken, frag, died):
         """(HEAD_EVENTS) a frame's fighting, a value a player: the damage he dealt to other players and the damage he took
@@ -12552,19 +10040,6 @@ class DuelEnv:
                 out[:, 2 * N_WAYS - 1 + k] = X.wdiff[k, g, node] * ok
         return out
 
-    def _way_trip(self, i, b):
-        """WAY_MEASURE: player i took the route goal b. With the one he took before it in this life that is a trip between
-        two places: its path, 16 points along it, is kept (way_trips) for the measure of how predictable his ways are.
-        His seats only (count_even), in games, not a scripted player."""
-        a, k = int(self.wt_from[i]), int(self.wt_n[i])
-        p = self.state[i, :3]
-        if a >= 0 and a != b and k >= 1 and WT_MIN_S <= float(self.wt_t[i]) <= WT_MAX_S and self.script[i] == 0 and self.run_k[i] < 0 \
-                and bool(self._counted(i)):
-            import ways as WY_
-            self.way_trips.append([a, int(b)] + [int(round(float(x_))) for x_ in WY_.resample(np.concatenate([self.wt_pts[i, :k], p[None]])).ravel()])
-            self.stats["way_trips_n"] += 1
-        self.wt_from[i], self.wt_n[i], self.wt_t[i] = b, 1, 0.0
-        self.wt_pts[i, 0] = p
 
     def _v14(self, vel, yaw, pit, eye, known, opp_vel, visible, opp):
         """the inputs of N_V14: his own movement read out for strafe jumping (4), and where a rocket or a plasma ball fired
@@ -12716,14 +10191,14 @@ class DuelEnv:
         """player i's weapon wpn hits player v for dmg, pushing along kdir"""
         if RESPAWN_QL and self.rsp_wait[v] > 0:             # (RESPAWN_QL) a body waiting to respawn: the shot stops on it, nothing more
             return
-        if KNOCK_QL and wpn in KNOCK_QL_F:                  # (KNOCK_QL) per bullet, tick or pellet, as the game: int points, no floor
+        if True and wpn in KNOCK_QL_F:                  # (KNOCK_QL) per bullet, tick or pellet, as the game: int points, no floor
             kb1 = min(200, int(float(W_DMG[wpn]) * KNOCK_QL_F[wpn]))
             n_ = max(1, int(round(float(dmg) / float(W_DMG[wpn]))))
             kick_ = (1, np.asarray(kdir, np.float32) * (5.0 * kb1 * n_), 2 * kb1 if 2 * kb1 >= 50 else 0)
         else:
             kf = W_KNOCK[wpn]
             kick_ = (0, np.asarray(kdir, np.float32) * (1000.0 * kf * dmg / 200.0), int(min(200, dmg)))
-        if KNOCK_NOW and getattr(self, "kn_hit", None) is not None and bool(np.any(kick_[1] != 0)):
+        if True and getattr(self, "kn_hit", None) is not None and bool(np.any(kick_[1] != 0)):
             if int(v) not in self.kn_hit:                   # (KNOCK_NOW) his frame's end before the first kick: kept, and its numbers
                 self.w.keep_one(int(v))
                 self.kn_hit[int(v)] = (self.w.state()[int(v)].copy(), [])
@@ -12736,7 +10211,7 @@ class DuelEnv:
         self.stats["dmg_h"] += float(dmg) * (self.script[i] == 0)
         self.stats["dmg_from_script"] += float(dmg) * (self.script[v] == 0 and self.script[i] != 0)
         st["attacker"][v] = i
-        if DODGE_IN and wpn == LG and int(i) != int(v):     # (DODGE_IN) a lightning tick on him
+        if True and wpn == LG and int(i) != int(v):     # (DODGE_IN) a lightning tick on him
             st.setdefault("dg_lg", []).append(int(v))
         if wpn == RG and int(i) != int(v):                  # (RAIL_FAR_PAY) the rail hits of this frame: (shooter, victim)
             st.setdefault("rail", []).append((int(i), int(v)))
@@ -13417,7 +10892,7 @@ class DuelEnv:
     def _explode(self, i, wpn, ep, direct_on, hit_dir, s, st, back=None):
         """projectile of player i (weapon wpn) explodes at ep; direct_on = player hit directly or None;
         back = the way it flew (RL_QL: the blast point is cut to whole units toward where it came from)"""
-        if RL_QL and wpn == RL:
+        if True and wpn == RL:
             return self._explode_ql(i, ep, direct_on, hit_dir, s, st, back)
         base = W_DMG[wpn]
         victims = []                                      # (player, health damage, knockback points, direction, direct)
@@ -13440,7 +10915,7 @@ class DuelEnv:
             d = float(_norm(e2 - near))
             R = P_RADIUS[wpn]
             if d < R and (self.w.trace(ep, c, mask=self.sight)["fraction"] >= 0.999
-                          or (GL_QL and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
+                          or (True and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
                                             for ox_, oy_ in ((15.0, 15.0), (15.0, -15.0), (-15.0, 15.0), (-15.0, -15.0))))):
                 f_ = 1.0 - d / R
                 kdir = c - e2
@@ -13505,7 +10980,7 @@ class DuelEnv:
             near = _clip(ep, c + MINS - box_, hi_)
             d = float(_norm(ep - near))
             if d < R and (self.w.trace(ep, c, mask=self.sight)["fraction"] >= 0.999
-                          or (GL_QL and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
+                          or (True and any(self.w.trace(ep, c + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
                                             for ox_, oy_ in ((15.0, 15.0), (15.0, -15.0), (-15.0, 15.0), (-15.0, -15.0))))):
                 f_ = 1.0 - d / R
                 kdir = (c - ep).astype(np.float32)
@@ -13846,9 +11321,9 @@ class DuelEnv:
         if GAME_ON:
             self.stats["games"] = np.zeros(len(GAMES_COLS))
         self.g_ot = np.zeros(self.M, np.int64)     # (OVERTIME) overtime periods begun in match m's game
-        if GAME_ON and OVERTIME:
+        if GAME_ON and True:
             self.stats["overtime"] = np.zeros(len(OT_COLS))
-        if GAME_ON and (WIN_PAY or WIN_SHADOW):
+        if GAME_ON and (False or WIN_SHADOW):
             f_ = _paths.repo(S.WIN_CHANCE)
             with open(f_, encoding="utf-8") as fh_:
                 wc_ = json.load(fh_)
@@ -13992,13 +11467,6 @@ class DuelEnv:
         z_ = WIN_PA * f_ + WIN_PRL * hv_(RL) + WIN_PLG * hv_(LG) + WIN_PRG * hv_(RG)
         return 1.0 / (1.0 + np.exp(-z_))
 
-    def _wsh_psi(self, m, left):
-        """(WIN_SHAPE_K) the shaping's potential for the first seat of matches m with `left` seconds to play:
-        (p_next - 0.5) x (1 - exp(-left / WIN_SHAPE_TAU)); the second seat's is minus it"""
-        m = np.atleast_1d(np.asarray(m, np.int64))
-        g_ = self._others_arr().shape[1] + 1
-        left = np.broadcast_to(np.asarray(left, np.float64), m.shape)
-        return (self._wb_pnext(m * g_, m * g_ + 1) - 0.5) * (1.0 - np.exp(-np.maximum(left, 0.0) / WIN_SHAPE_TAU))
 
     def _wsh_start(self, m, left):
         """(WIN_SHAPE_K) a game begins in match m with `left` seconds to play: its PSI there (with the start's stacks), or
@@ -14021,19 +11489,6 @@ class DuelEnv:
                     S_ += (0.0, x_, abs(x_), x_, 1.0)
         self.wsh_now[m] = np.nan
 
-    def _wsh_pay(self, reward, info):
-        """(WIN_SHAPE_K) this frame's shaping into the pay (after the blend: neither FADE_V nor WIN_W touch it), its counters"""
-        gm = self.wb_gm
-        y_ = np.where(gm, self.wsh_pay, 0.0)
-        reward += y_.astype(reward.dtype)
-        info["win_shape"] = y_.astype(np.float32)
-        if PAY_SPLIT:
-            self.pt[gm, PT_IX["win_part"]] += y_[gm]
-        S_ = self.stats.get("win_shape")
-        if S_ is None:
-            S_ = self.stats["win_shape"] = np.zeros(len(WSH_COLS))
-        c_ = gm & self._counted(np.arange(self.n)) & (self.script[:self.n] == 0)
-        S_ += (float(c_.sum()), float(y_[c_].sum()), float(np.abs(y_[c_]).sum()), 0.0, 0.0)
 
     def _wb_blend(self, reward, info):
         """(WIN_W / FADE_V) the frame's pay in the games cut into combat, win and other and paid by the blend (see WIN_W)"""
@@ -14050,7 +11505,7 @@ class DuelEnv:
             paid_ = (w_ * g_ + float(WIN_ADD)) * (self.wh_raw if (JUDGE_PAY and self.ji_P is not None) else self.wb_raw)   # (2.2b, JUDGE_PAY: the judge with the items)
             new = np.where(gm, (1.0 - v_) * oth + (1.0 - w_) * self.wb_cb + paid_, r64)
             reward[gm] = new[gm]
-            if v_ > 0 or WIN_LONG:                           # (WIN_LONG) the win part into r_long too
+            if v_ > 0 or False:                           # (WIN_LONG) the win part into r_long too
                 rl_ = np.asarray(self.r_long[gm], np.float64) * (1.0 - v_) + (0.0)
                 self.r_long[gm] = rl_.astype(self.r_long.dtype)
             info["win_blend"] = _stack([self.wb_raw, self.wb_cb, np.where(gm, paid_, 0.0)], 1).astype(np.float32)
@@ -14120,7 +11575,7 @@ class DuelEnv:
             self.load_sets[int(i)] = ()                     # the game's spawn: machine gun and gauntlet
         self._spawn(int(q[0]), avoid=None)
         self._spawn(int(q[1]), avoid=self.w.state()[int(q[0]), :3])
-        if (WIN_STACK or self.wb_judge is not None) and self.wb_tab is not None:    # (WIN_STACK, WIN_JUDGE) the blend's chance at the start with the spawned stacks
+        if (False or self.wb_judge is not None) and self.wb_tab is not None:    # (WIN_STACK, WIN_JUDGE) the blend's chance at the start with the spawned stacks
             self.wb_p[m] = float(self._wb_chance(m, GAME_LEN)[0])
         self.item_up[m], self.item_t[m] = True, 0.0
         self.contest_t[m] = -1.0
@@ -14548,18 +12003,6 @@ class DuelEnv:
         self.pro_mo = None                                   # (PRO_START_P) the map's pro moments (None: no pro starts here)
         self.ppl_mo = None                                   # (PEOPLE_START_SHARE) the map's moments of people's duels (None: none)
 
-    def _rail_start_init(self, bsp):
-        """(RAIL_START_P) the map's pairs of places (sim/rail_pairs/<map>.json; none on a map without a railgun), the books"""
-        self.stats["rail_start"] = np.zeros(len(RAIL_START_COLS))
-        self.rail_t0 = np.zeros(self.M, np.int64)            # the game's frame the start began at
-        self.rail_shot = np.zeros(self.n, bool)              # a counted seat has fired the rail since the start
-        f_ = os.path.join(_paths.SIM, "rail_pairs", os.path.splitext(os.path.basename(bsp))[0].lower() + ".json")
-        if RG not in self.map_weapons or not os.path.exists(f_):
-            return
-        with open(f_, encoding="utf-8") as fh_:
-            pr_ = json.load(fh_)
-        if pr_.get("pairs"):
-            self.rail_pairs = np.array([p_[:10] for p_ in pr_["pairs"]], np.float32)
 
     def _pro_start_init(self, bsp):
         """(PRO_START_P) the map's moments of the pros' duels (sim/pro_moments/<map>.npz; none: no pro starts here) and of
@@ -15077,7 +12520,7 @@ class DuelEnv:
             m = self._match_of(v)
             if self.game[m] not in (1, 3) or self.rail_m[m] or (PRO_START_P > 0 and self.pro_mm[m]):   # (not from a rail or pro start)
                 continue
-            if OVERTIME and self.g_tick[m] >= GAME_FRAMES:  # (OVERTIME) moments are taken before the limit only
+            if True and self.g_tick[m] >= GAME_FRAMES:  # (OVERTIME) moments are taken before the limit only
                 continue
             MS[9] += 1
             if bok is None or not bool(bok[v]):
@@ -15419,185 +12862,10 @@ class DuelEnv:
         self.script[self._seats(m)] = 0
         self.stats["rdrill"][1] += 1
 
-    # ---------------------------------------------------------------- the races (RACE, 2.3a)
-    def _rc_rows(self, bsp):
-        """(RACE) this map's legs (sim/race_legs.json {"maps": {map: {"legs": [...], "readout": [...]}}}, a leg {"s": start, "d":
-        destination, "kind": 0 item / 1 floor / 2 high, "item": the item's label or ""}): an item leg's row is its item's own route
-        row; the spot legs get rows of their own (RouteField.add_goals, right after the holding places' rows: their goals of his
-        legs' network follow the holding places' in the same order). Per leg: the walker's table row (the walking map's alone), his
-        time from the start, the straight line, the time limit"""
-        mp_ = os.path.splitext(os.path.basename(bsp))[0].lower()
-        self.rc_legs, self.rc_ro, self.rc_Tw, self.rc_g0 = [], [], {}, -1
-        R = self.route
-        if R is None:
-            return
-        with open(RACE_LEGS, encoding="utf-8") as fh_:
-            d_ = json.load(fh_).get("maps", {}).get(mp_, {})
-        ip_ = np.asarray(self.item_pos, np.float64)
-        spots_ = []
-        for src_, dst_ in ((d_.get("legs") or [], self.rc_legs), (d_.get("readout") or [], self.rc_ro)):
-            for L_ in src_:
-                g_ = dict(s=np.asarray(L_["s"], np.float32), d=np.asarray(L_["d"], np.float32), kind=int(L_["kind"]), item=str(L_.get("item") or ""),
-                          name=str(L_.get("name") or ""), w=float(L_.get("w", 1.0)))
-                if g_["item"]:                               # (an item leg: the route row whose item lies at the destination; 2.3a: kind 0 alone)
-                    rows_ = [r_ for r_, k_ in enumerate(self.route_item) if np.linalg.norm(ip_[k_] - g_["d"]) < 1.0
-                             and self.route_goal[r_] == g_["item"]]      # (2.3b: by its label too: Furious Heights has two route rows at one place)
-                    assert rows_ and self.route_goal[rows_[0]] == g_["item"], "RACE: {} leg to {} at {}: no such item row".format(mp_, g_["item"], g_["d"])
-                    g_["row"] = int(rows_[0])
-                else:
-                    g_["row"] = -1 - len(spots_)
-                    spots_.append(g_["d"])
-                dst_.append(g_)
-        g0_ = R.add_goals(np.array(spots_, np.float32).reshape(-1, 3)) if spots_ else len(R.goals)
-        assert g0_ == len(self.route_item) + self.hold_n, "RACE: the spot legs' rows must follow the holding places' ({} != {})".format(g0_, len(self.route_item) + self.hold_n)
-        self.rc_g0 = g0_
-        self.rc_tg = [[float(x_) for x_ in p_] for p_ in spots_]
-        for g_ in self.rc_legs + self.rc_ro:
-            if g_["row"] < 0:
-                g_["row"] = g0_ + (-1 - g_["row"])
-                self.rc_Tw[g_["row"]] = R.T[g_["row"]].copy()          # (made from the walking map alone: add_goals)
-            elif g_["row"] not in self.rc_Tw:
-                self.rc_Tw[g_["row"]] = np.asarray(R.T_walk[g_["row"]], np.float32).copy()   # (the walker's table, the pros' ways not in it)
-            nd_ = int(R.locate(g_["s"][None])[0])
-            w_ = float(self.rc_Tw[g_["row"]][nd_])
-            g_["W"] = w_ + float(np.linalg.norm(R.nodes[nd_] - g_["s"])) / 320.0 if w_ < 1e8 else None
-            g_["euc"] = float(np.linalg.norm(g_["d"] - g_["s"])) / 320.0
-            base_ = g_["W"] if g_["W"] is not None else g_["euc"]
-            g_["lim"] = float(min(RACE_LIM[2], max(RACE_LIM[1], RACE_LIM[0] * base_)))
-            g_["Wb"] = float(base_)                                # (RACE_B) the course's walking time: the walker's, else the straight line / 320
-        w_ = np.array([g_["w"] for g_ in self.rc_legs], np.float64)
-        self.rc_pw = w_ / w_.sum() if len(w_) else w_              # (RACE_B) the draw's chances by the courses' weights
 
-    def _rc_init(self, seed):
-        """(RACE) the races' state a match and a seat, their own random stream (the simulator's other draws untouched), the books, the
-        ghost table"""
-        M, n = self.M, self.n
-        if not hasattr(self, "rc_legs"):
-            self.rc_legs, self.rc_ro, self.rc_Tw, self.rc_g0 = [], [], {}, -1
-        self.rce_rng = np.random.default_rng(int(seed) * 7919 + 4421)
-        self.rc_m = np.zeros(M, bool)                        # match m is in a race stretch
-        self.rc_m0 = np.zeros(M, bool)                       # ... on the frame a step plays (set at the step's start)
-        self.rc_first = np.ones(M, bool)                     # ... its first round since the simulator was made is still to be drawn
-        self.rc_cut = np.zeros(M, bool)                      # ... its stretch ended in this step (paid by _rc_end; set at the step's start)
-        self.rc_on = np.zeros(n, bool)                       # seat i races on the coming frame (what the trainer is told)
-        self.rc_leg = np.full(n, -1, np.int64)               # ... its leg (-1: none), the rep (RACE_FIX)
-        self.rc_rep = np.zeros(n, np.int64)
-        self.rc_t = np.zeros(n, np.float64)                  # ... seconds into the leg, the limit, the ghost's time
-        self.rc_lim = np.zeros(n, np.float64)
-        self.rc_ghost = np.zeros(n, np.float64)
-        self.rc_phi = np.zeros(n, np.float64)                # ... the potential as last paid, its scale, T at the leg's start
-        self.rc_k = np.zeros(n, np.float64)
-        self.rc_t0 = np.zeros(n, np.float64)
-        self.rc_row = np.full(n, -1, np.int64)               # ... the destination's route row, the intention it is shown as
-        self.rc_int = np.zeros(n, np.int64)
-        self.rc_new = np.zeros(n, bool)                      # ... a leg began since his intention was last read
-        self.rc_st0 = np.zeros(n, np.float64)                # ... health and armor at the leg's start
-        self.rc_sw = np.zeros((n, 2), np.float64)            # ... his own splash this leg: rockets, plasma
-        self.rc_fired = np.zeros((n, 2), np.float64)         # ... rockets, plasma fired this leg
-        self.rc_dmg = np.zeros(n, np.float64)                # ... self damage this leg
-        self.rc_spl = np.zeros(n, np.float64)                # his own splash this frame (any round): the games' counters
-        self.rc_rlspl = np.zeros(n, np.float64)              # ... of rockets
-        self.rc_log = []                                     # (RACE_FIX) every run, finished or not
-        self._rcl_last = {}
-        self.rc_fixq = 0
-        self.rc_gh, self.rc_gh_t, self.rc_gh_m, self.rc_own = None, -1e9, None, {}
-        self.stats["race"] = np.zeros(len(RC_COLS))
-        self.stats["rc_kind"] = np.zeros((len(RC_KIND), len(RCK_COLS)))  # by the leg's kind (RCK_COLS): begun, finished, won, finished by rocket or plasma, ...
-        self.rc_Th = np.zeros(n, np.float64)                 # (RACE_B) the remaining time held (his take-off value while in the air)
-        self.rc_K = np.ones(n, np.float64)                   # ... the course's K = W / R
-        self.rc_rk = np.zeros(n, bool)                       # ... a rocket course (the trainer's code 4)
-        self.rc_mine = np.ones(n, bool)                      # (the log) his own seat (the trainer sets the league's seats False)
-        self.rc_ref, self.rc_ref_v, self.rc_ref_t, self.rc_ref_m = None, -1, -1e9, None   # (RACE_B) the reference times by course, the file's version
-        self.stats["rc_pt"] = np.zeros((2, len(PAY_TERMS)))
-        self.stats["rj_game"] = np.zeros(3)                  # his seats in games: rocket jumps (own rocket splash, then 250 u/s up or more), their self damage, seat-frames
-        self.stats["self_game"] = np.zeros(6)                # ... fall damage, hazard damage, own splash, seat-frames, trip frames over 400, take-offs
-        self._rc_ghost_read(force=True)
-        self._rc_ref_read(force=True)
 
-    def _rc_ref_read(self, force=False):
-        """(RACE_B) the reference times (RACE_REF, sim/race_ref.py: {"version": the trainer's update, "maps": {map: {course: R}}}, only
-        courses with 8 finished runs or more in it), read again when the file's version changes (looked at every 2 s of the process's
-        clock). The reads and the versions read are counted (stats["race"] 21, 28)"""
-        return
-        import time as time_
-        now_ = time_.time()
-        if not force and now_ - self.rc_ref_t < 2.0:
-            return
-        self.rc_ref_t = now_
-        try:
-            mt_ = os.path.getmtime(RACE_REF)
-            if mt_ == self.rc_ref_m:
-                return
-            with open(RACE_REF, encoding="utf-8") as fh_:
-                d_ = json.load(fh_)
-        except (OSError, ValueError):
-            return
-        v_ = int(d_.get("version", -1))
-        self.rc_ref_m = mt_
-        if v_ == self.rc_ref_v:
-            return
-        mp_ = os.path.splitext(os.path.basename(self.bsp_path))[0].lower()
-        g_ = (d_.get("maps") or {}).get(mp_) or {}
-        r_ = np.full(len(self.rc_legs), np.nan, np.float64)
-        for k_, x_ in g_.items():
-            if 0 <= int(k_) < len(r_) and x_ is not None and float(x_) > 0:
-                r_[int(k_)] = float(x_)
-        self.rc_ref, self.rc_ref_v = r_, v_
-        self.stats["race"][21] += 1
-        self.stats["race"][28] += float(v_)
 
-    def _rc_ghost_read(self, force=False):
-        """(RACE) the ghost table (RACE_GHOSTS), read again when the file changed (looked at every 20 s of the process's clock); and
-        change 8's factors from its latest save"""
-        return
-        import time as time_
-        now_ = time_.time()
-        if not force and now_ - self.rc_gh_t < 20.0:
-            return
-        self.rc_gh_t = now_
-        try:
-            mt_ = os.path.getmtime(RACE_GHOSTS)
-            if mt_ == self.rc_gh_m:
-                return
-            with open(RACE_GHOSTS, encoding="utf-8") as fh_:
-                d_ = json.load(fh_)
-        except (OSError, ValueError):
-            return
-        mp_ = os.path.splitext(os.path.basename(self.bsp_path))[0].lower()
-        g_ = (d_.get("maps") or {}).get(mp_)
-        if not g_ or not g_.get("times") or len(g_["times"][0]) != len(self.rc_legs):
-            return
-        self.rc_gh_m = mt_
-        self.rc_gh = [[[(float(x_) if x_ is not None else None) for x_ in leg_] for leg_ in sv_] for sv_ in g_["times"]]
-        self.stats["race"][21] += 1
-        own_ = {}                                            # (change 8) per item row: the item legs' starts and his saving factor
-        last_ = self.rc_gh[-1]
-        for l_, L_ in enumerate(self.rc_legs):
-            if L_["kind"] != 0 or L_["W"] is None:
-                continue
-            t_ = [x_ if x_ is not None else np.inf for x_ in last_[l_]] if last_[l_] else []
-            md_ = float(np.median(t_)) if t_ else np.inf
-            f_ = min(1.0, md_ / max(L_["W"], 1e-3)) if np.isfinite(md_) else 1.0
-            own_.setdefault(L_["row"], ([], []))
-            own_[L_["row"]][0].append(L_["s"])
-            own_[L_["row"]][1].append(f_)
-        self.rc_own = {r_: (np.asarray(s_, np.float32), np.asarray(f_, np.float64)) for r_, (s_, f_) in own_.items()}
 
-    def rc_own_factor(self, rows, pos):
-        """(RACE, change 8) the factor on the travel time to the items of route rows `rows` [k] from places pos [k, 3]: 1 - RACE_OWN +
-        RACE_OWN x f, f his saving on the item leg to that row whose start is nearest, within RACE_OWN_R units (else 1)"""
-        out = np.ones(len(pos), np.float64)
-        return out
-        rows = np.asarray(rows)
-        for r_, (S_, F_) in self.rc_own.items():
-            w_ = np.nonzero(rows == r_)[0]
-            if not len(w_):
-                continue
-            d_ = np.linalg.norm(np.asarray(pos, np.float32)[w_, None, :] - S_[None, :, :], axis=2)
-            j_ = d_.argmin(1)
-            f_ = np.where(d_[np.arange(len(w_)), j_] <= RACE_OWN_R, F_[j_], 1.0)
-            out[w_] = 1.0 - RACE_OWN + RACE_OWN * f_
-        return out
 
     def _rc_ghost(self, l, rng):
         """(RACE) leg l's ghost: a save drawn evenly among those with a time on it, then one of its runs (a run that did not finish:
@@ -15611,18 +12879,6 @@ class DuelEnv:
                 return float(x_) if x_ is not None else np.inf
         return float(L_["W"]) if L_["W"] is not None else np.inf
 
-    def _rc_draw(self, m):
-        """(RACE) is match m's new round a race stretch? By its share of the playing time against the other rounds' mean length (as
-        the drill's draw); a match's first round: a stretch with the chance RACE_P itself, begun at a drawn point. Its own stream;
-        none drawn at RACE_P 0 or on a map without legs. -> 0 no, 1 a stretch from its start, 2 begun at a drawn point"""
-        first_ = bool(self.rc_first[m])
-        self.rc_first[m] = False
-        return 0
-        if first_:
-            return 2 if self.rce_rng.random() < RACE_P else 0
-        lo_ = self._rdr_other_len()
-        p_ = RACE_P * lo_ / (RACE_P * lo_ + (1.0 - RACE_P) * RACE_LEN)
-        return 1 if self.rce_rng.random() < p_ else 0
 
     def _rc_start(self, m, stagger=False):
         """(RACE) match m begins a race stretch: kind RCE, not a game; every seat on a leg of its own"""
@@ -15644,16 +12900,6 @@ class DuelEnv:
         for i in q:
             self._rc_leg(int(i))
 
-    def _rc_next(self):
-        """(RACE_FIX) the next run of the measurement: (leg, rep); None when every run is given. The legs of the list, then the
-        readout legs (their index after the list's), RACE_REPS times over"""
-        L_, R_ = len(self.rc_legs), len(self.rc_ro)
-        k_ = self.rc_fixq
-        if k_ >= (L_ + R_) * RACE_REPS:
-            return None
-        self.rc_fixq += 1
-        rep_, l_ = divmod(k_, L_ + R_)
-        return l_, rep_
 
     def _rc_leg(self, i):
         """(RACE) seat i begins its next leg (RACE_FIX: the measurement's next run, or none left: he stands, out of the races)"""
@@ -15714,75 +12960,6 @@ class DuelEnv:
         R[20] += min(self.rc_ghost[i], L_["lim"])
         self.stats["rc_kind"][L_["kind"], 0] += 1
 
-    def _rcb_leg(self, i, l, rep, rng):
-        """(RACE_B) seat i begins course l: 2.3b's start (speed 0 .. 600), loadout (a rocket course: the rocket launcher in hand, 10
-        rockets, health 100 .. 200, armor 0 .. 150; else the machine gun, health 100, armor 0), its K from the reference, T = W"""
-        L_ = (self.rc_legs + self.rc_ro)[l]
-        sp_, an_ = float(rng.uniform(0.0, RACE_B_SPEED)), float(rng.uniform(-math.pi, math.pi))
-        yw_, pt_ = float(rng.uniform(-180.0, 180.0)), float(rng.uniform(0.0, RACE_PITCH))
-        rk_ = L_["kind"] == RCB_ROCKET
-        p_ = L_["s"]
-        self.w.reset(i, (float(p_[0]), float(p_[1]), float(p_[2]) + 9.0), (sp_ * math.cos(an_), sp_ * math.sin(an_), 0.0), yw_)
-        self._fresh(i, yw_)
-        self.pitch[i] = pt_
-        if rk_:
-            self.hp[i], self.armor[i] = float(rng.uniform(*RACE_B_HP)), float(rng.uniform(*RACE_B_AR))
-        else:
-            self.hp[i], self.armor[i] = 100.0, 0.0
-        self.cool[i], self.fire_cd[i] = 0.0, 0.0
-        self.fire_q[i] = False
-        self.zoom[i], self.duck[i] = False, False
-        self.ra[i] = False
-        self.vis_run[i], self.acquired[i], self.visible[i] = 0, False, False
-        self.rsp_wait[i] = 0
-        self.has[i] = False
-        self.ammo[i] = 0.0
-        self.has[i, MG] = self.has[i, G] = True
-        self.ammo[i, MG] = LOADOUTS["all"][1][MG]
-        if rk_:
-            self.has[i, RL] = True
-            self.ammo[i, RL] = RACE_B_RL
-        self.weapon[i] = RL if rk_ else MG
-        for h_ in self.opp_hist:                             # (what was on its way to his eyes was of the places before)
-            h_[1][i] = False
-        for q_ in getattr(self, "v02_q", ()):
-            q_[0][i] = False
-            q_[1][i] = False
-        self.rc_leg[i], self.rc_rep[i] = l, rep
-        self.rc_row[i] = L_["row"]
-        self.rc_int[i] = INTENTS.index(L_["item"]) if L_["item"] else HOLD_INTENT
-        self.intent[i], self.intent_t[i] = self.rc_int[i], 0.0
-        self.intent_done[i] = False
-        self.intent_new[i] = True
-        self.rc_new[i] = True
-        self.way[i] = 0
-        self.state = self.w.state()
-        self._replaced = True
-        W_ = float(L_["Wb"])
-        R_ = W_
-        own_ = False
-        if self.rc_ref is not None and l < len(self.rc_ref) and np.isfinite(self.rc_ref[l]):
-            R_, own_ = float(self.rc_ref[l]), True
-        self.rc_K[i] = W_ / max(R_, 1e-3)
-        self.rc_rk[i] = bool(rk_)
-        self.rc_t0[i] = W_
-        self.rc_phi[i] = W_                                  # (T before the first frame: W)
-        self.rc_Th[i] = W_
-        self.rc_k[i] = 0.0
-        self.rc_t[i] = 0.0
-        self.rc_lim[i] = L_["lim"]
-        self.rc_ghost[i] = R_                                # ("won": finished under his reference)
-        self.rc_st0[i] = float(self.hp[i] + self.armor[i])
-        self.rc_sw[i] = 0.0
-        self.rc_fired[i] = 0.0
-        self.rc_dmg[i] = 0.0
-        R = self.stats["race"]
-        R[2] += 1
-        R[20] += min(R_, L_["lim"])
-        R[29] += float(own_)
-        R[30] += self.rc_K[i]
-        R[33] += R_
-        self.stats["rc_kind"][L_["kind"], 0] += 1
 
     def _rc_T(self, ii):
         """(RACE) the remaining time [len(ii)] of seats ii to their leg's destination: the walker's table at the walking map's point of
@@ -15813,210 +12990,13 @@ class DuelEnv:
             out[k_] = t_ + float(off_[k_]) if t_ < 1e8 else 2.0 * L_["W"] + 5.0
         return out
 
-    def _rc_step(self, st, died, fall, reward, do_fire, do_w):
-        """(RACE) a frame's end in the races, before the senses: each racing seat's progress pay; a leg reached, lost or out of time:
-        the race pay, the counters, the next leg; the seats flagged for the trainer"""
-        n = self.n
-        self.rc_on = np.zeros(n, bool)
-        R = self.stats["race"]
-        m0 = np.nonzero(self.rc_m0 & self.rc_m & ~self.rc_cut)[0]    # (this frame's races, not cut by a round's end in this step: _rc_end paid those)
-        if len(m0):
-            q_ = np.concatenate([self._seats(int(m)) for m in m0])
-            q_ = q_[(self.rc_leg[q_] >= 0) & (self.script[q_] == 0)]
-            if len(q_):
-                s = self.w.state()
-                self.rc_t[q_] += DT
-                R[9] += float(len(q_))
-                df_, dw_ = np.asarray(do_fire, bool)[q_], np.asarray(do_w)[q_]     # (the shots that left on this frame: rockets, plasma)
-                for j_, w_ in ((0, RL), (1, PG)):
-                    sh_ = df_ & (dw_ == w_)
-                    self.rc_fired[q_[sh_], j_] += 1.0
-                    R[13 + j_] += float(sh_.sum())
-                tk_ = np.asarray(st["dmg_taken"], np.float64)[q_] + (0.0 if fall is None else np.asarray(fall, np.float64)[q_])
-                self.rc_dmg[q_] += tk_
-                R[12] += float(tk_.sum())
-                allL_ = self.rc_legs + self.rc_ro
-                D_ = np.stack([allL_[int(l_)]["d"] for l_ in self.rc_leg[q_]]).astype(np.float64)
-                dxy_ = np.hypot(s[q_, 0] - D_[:, 0], s[q_, 1] - D_[:, 1])
-                dz_ = np.abs(s[q_, 2] - D_[:, 2])
-                alive_ = (self.hp[q_] > 0) & ~np.asarray(died, bool)[q_] & (self.rsp_wait[q_] <= 0)
-                got_ = alive_ & (dxy_ < RACE_REACH) & (dz_ < PICK_Z)
-                dead_ = ~alive_
-                late_ = ~got_ & ~dead_ & (self.rc_t[q_] >= self.rc_lim[q_] - 0.5 * DT)
-                T_ = np.where(got_, 0.0, self._rc_T(q_))
-                lava_ = np.zeros(len(q_), bool)
-                phi_ = self.rc_k[q_] * (self.rc_t0[q_] - T_)
-                F_ = RACE_GAMMA * phi_ - self.rc_phi[q_]
-                self.rc_phi[q_] = phi_
-                reward[q_] += F_.astype(reward.dtype)
-                self._pt("progress", q_, F_)
-                R[11] += float(F_.sum())
-                for k_ in np.nonzero(got_ | dead_ | late_ | lava_)[0]:
-                    i = int(q_[k_])
-                    l_ = int(self.rc_leg[i])
-                    L_ = allL_[l_]
-                    won_ = bool(got_[k_]) and self.rc_t[i] < self.rc_ghost[i]
-                    pay_ = RACE_PAY if won_ else -RACE_PAY
-                    if l_ < len(self.rc_legs):           # (a readout leg pays nothing: measurement only)
-                        reward[i] += np.float32(pay_)
-                        self._pt("race", i, pay_)
-                        R[10] += pay_
-                    kd_ = L_["kind"]
-                    sp_ = float(max(0.0, self.rc_st0[i] - float(self.hp[i] + self.armor[i])))
-                    by_ = 1 if self.rc_sw[i, 0] > 0 else 2 if self.rc_sw[i, 1] > 0 else 0
-                    K_ = self.stats["rc_kind"][kd_]
-                    K_[9] += self.rc_fired[i, 0]
-                    if got_[k_]:
-                        R[3] += 1
-                        R[18] += self.rc_t[i]
-                        R[19] += L_["W"] if L_["W"] is not None else (L_["lim"])
-                        R[26] += sp_
-                        K_[1] += 1
-                        K_[4] += self.rc_t[i]
-                        K_[5] += L_["Wb"]
-                        K_[6] += sp_
-                        if by_:
-                            K_[3] += 1
-                        if kd_ == 2:
-                            R[22] += 1
-                            R[23 + (0 if by_ == 1 else 1 if by_ == 2 else 2)] += 1
-                        if won_:
-                            R[4] += 1
-                            K_[2] += 1
-                        else:
-                            R[7] += 1
-                    elif dead_[k_] or lava_[k_]:
-                        R[6] += 1
-                        R[27] += float(lava_[k_])
-                        K_[7] += 1
-                    else:
-                        R[5] += 1
-                        K_[8] += 1
-                    R[15] += self.rc_sw[i, 0]
-                    R[16] += self.rc_sw[i, 1]
-                    self._rc_leg(i)
-                    self._rc_ghost_read()
-                    self._rc_ref_read()
-        ms = np.nonzero(self.rc_m)[0]                        # (the races going on after this step: the next frame's)
-        if len(ms):
-            q2_ = np.concatenate([self._seats(int(m)) for m in ms])
-            self.rc_on[q2_] = (self.rc_leg[q2_] >= 0) & (self.script[q2_] == 0)
 
-    def _rcl_frame(self, q_, s, nd_):
-        """(RACE_LOG, RACE_FIX) a racing frame of seats q_: the walking map's point under him (entered: with the leg's frame), take-offs, speed,
-        his place every 5th frame (RACE_FIX). Reads only"""
-        fr_ = np.rint(self.rc_t[q_] / DT).astype(np.int64)
-        gr_ = s[q_, 6] > 0.5
-        sp_ = np.hypot(s[q_, 3], s[q_, 4])
-        self.rcl_to[q_] += (self.rcl_gr[q_] & ~gr_ & (s[q_, 5] > 100.0)).astype(np.int64)
-        self.rcl_gr[q_] = gr_
-        self.rcl_vmax[q_] = np.maximum(self.rcl_vmax[q_], sp_)
-        self.rcl_vsum[q_] += sp_
-        for k_, i in enumerate(q_):
-            p_ = self.rcl_path[i]
-            if not p_ or p_[-1][0] != int(nd_[k_]):
-                p_.append((int(nd_[k_]), int(fr_[k_])))
 
-    def _rcl_update(self):
-        """(RACE_LOG) the trainer's update now (<dir>/update.json, written at each rollout's start); None: not known"""
-        try:
-            with open(os.path.join(RACE_LOG_DIR, "update.json"), encoding="utf-8") as fh_:
-                return int(json.load(fh_)["update"])
-        except (OSError, ValueError, KeyError, TypeError):
-            return None
 
-    def _rcl_end(self, i, l_, L_, how, spent):
-        """(RACE_LOG, RACE_FIX) leg l_ of seat i ended: its row (and its path for one leg in RACE_LOG_SAMPLE; every leg in the measurement)"""
-        n_fr = max(1, int(round(self.rc_t[i] / DT)))
-        row = dict(leg=int(l_), how=how, t=round(float(self.rc_t[i]), 3), spent=round(float(spent), 1), rockets=int(self.rc_fired[i, 0]),
-                   plasma=int(self.rc_fired[i, 1]), takeoffs=int(self.rcl_to[i]), vmax=round(float(self.rcl_vmax[i]), 1),
-                   vmean=round(float(self.rcl_vsum[i] / n_fr), 1), kind=int(L_["kind"]), W=L_["W"], lim=L_["lim"])
-        self.rcl_legs += 1
-        keep_ = RACE_FIX or (self.rcl_legs % max(1, RACE_LOG_SAMPLE) == 0)
-        if keep_:
-            row["path"] = [list(x_) for x_ in self.rcl_path[i]]
-        self._rcl_last = {k_: v_ for k_, v_ in row.items() if k_ in ("takeoffs", "vmax", "vmean", "path", "pos5")}
 
-    def _rcl_trips(self, node):
-        """(RACE_LOG) his trips in games to a big item: the walking map's points they pass (counted when a seat enters one). Reads only"""
-        n = self.n
-        g_ = self._others_arr().shape[1] + 1
-        k_ = self.kind[np.arange(n) // g_]
-        gm_ = (self.game[np.arange(n) // g_] > 0) if GAME_ON else np.ones(n, bool)
-        on_ = ((self.script[:n] == 0) & (k_ == NORMAL) & gm_ & (self.hp[:n] > 0) & (self.intent[:n] >= 1) & (self.intent[:n] < EN_INTENT)
-               & self._counted(np.arange(n)) & (True))
-        new_ = on_ & (np.asarray(node)[:n] != self.rcl_tn)
-        for i in np.nonzero(new_)[0]:
-            lab_ = INTENTS[int(self.intent[i])]
-            if lab_ in RCL_ITEMS:
-                t_ = self.rcl_trip.get(lab_)
-                if t_ is None:
-                    t_ = self.rcl_trip[lab_] = np.zeros(len(self.route.nodes), np.int64)
-                t_[int(node[i])] += 1
-        self.rcl_tn = np.where(on_, np.asarray(node)[:n], -1)
 
-    def _rcl_flush(self, force=False):
-        """(RACE_LOG) the rows and the games' trip table appended to <dir>/train_<map>_<pid>.jsonl, every 60 s or 500 rows"""
-        import time as time_
-        return
-        self.rcl_t = time_.time()
-        mp_ = os.path.splitext(os.path.basename(self.bsp_path))[0].lower()
-        up_ = self._rcl_update()
-        try:
-            os.makedirs(RACE_LOG_DIR, exist_ok=True)
-            with open(os.path.join(RACE_LOG_DIR, "train_{}_{}.jsonl".format(mp_, os.getpid())), "a", encoding="utf-8") as fh_:
-                for r_ in self.rcl_buf:
-                    fh_.write(json.dumps(dict(r_, map=mp_, update=up_), separators=(",", ":")) + "\n")
-                for lab_, t_ in self.rcl_trip.items():
-                    nz_ = np.nonzero(t_)[0]
-                    if len(nz_):
-                        fh_.write(json.dumps(dict(trips=lab_, map=mp_, update=up_, nodes=nz_.tolist(), counts=t_[nz_].tolist()), separators=(",", ":")) + "\n")
-        except OSError:
-            return
-        self.rcl_buf = []
-        self.rcl_trip = {}
 
-    def _rc_pay(self, reward):
-        """(RACE) his racing frames: the pay is ONLY the race pay, the progress pay and his own damage at the game's price (the terms
-        race, progress, dmg_taken, as booked), every other term exactly 0; r_long, the win pay and the shadow 0. Before _pt_end"""
-        q_ = np.nonzero(np.repeat(self.rc_m0, self.n // self.M)[:self.n])[0]    # (the matches racing on this frame)
-        if not len(q_):
-            return
-        keep_ = np.zeros(len(PAY_TERMS), bool)
-        keep_[[PT_IX["race"], PT_IX["progress"], PT_IX["dmg_taken"]]] = True
-        self.pt[np.ix_(q_, ~keep_)] = 0.0
-        reward[q_] = self.pt[q_][:, keep_].sum(1).astype(reward.dtype)
-        self.r_long[q_] = 0.0
-        if getattr(self, "win_pay", None) is not None and len(self.win_pay) >= self.n:
-            self.win_pay[q_] = 0.0
-        if WIN_SHADOW and getattr(self, "win_shadow", None) is not None:
-            self.win_shadow[q_] = 0.0
-            self.ws_flat[q_] = 0.0
-        c_ = q_[self.script[q_] == 0]
-        P_ = self.stats["rc_pt"]
-        P_[0] += self.pt[c_].sum(0)
-        P_[1] += np.abs(self.pt[c_]).sum(0)
 
-    def _rc_end(self, m, reward):
-        """(RACE) match m's stretch is over (its round's end, before the next round is set up): each seat's last progress pay where it
-        stands (the potential's sum telescopes to the end), its leg cut (no race pay), the match free for the next draw"""
-        q = self._seats(m)
-        q_ = q[(self.rc_leg[q] >= 0) & (self.script[q] == 0)]
-        R = self.stats["race"]
-        if len(q_) and self.rc_m0[m]:
-            T_ = self._rc_T(q_)
-            phi_ = self.rc_k[q_] * (self.rc_t0[q_] - T_)
-            F_ = RACE_GAMMA * phi_ - self.rc_phi[q_]
-            reward[q_] += F_.astype(reward.dtype)
-            self._pt("progress", q_, F_)
-            R[11] += float(F_.sum())
-        R[8] += float(len(q_))
-        R[1] += 1
-        self.rc_cut[m] = True
-        self.rc_m[m] = False
-        self.rc_leg[q] = -1
-        self.rc_row[q] = -1
-        self.rc_on[q] = False
 
     def _moment_keep(self, kd, mo):
         bank, cap = self.mom_bank[kd], (SPAWN_BANK, MID_BANK)[kd]
@@ -16121,28 +13101,6 @@ class DuelEnv:
             self._run_pick(int(i))
         return q
 
-    def _m25_phi(self, seats, s_arr, goal_idx, field=None):
-        """(2.5a/2.5b) phase-space potential Phi(x, v) = -t_s + v_pot."""
-        R_all = self.route_all if field is None else field
-        if R_all is None or len(seats) == 0:
-            return np.zeros(len(seats), np.float32)
-        p = s_arr[seats, :3]
-        g = np.maximum(np.asarray(goal_idx, np.int64), 0)
-        node = R_all.locate(p)
-        t_raw = R_all.T[g, node]
-        nx = R_all.next[g, node]
-        has_nx = nx >= 0
-        wp = np.where(has_nx[:, None], R_all.nodes[np.maximum(nx, 0)], R_all.goals[g])
-        d_wp = wp[:, :2] - p[:, :2]
-        dist_wp = np.hypot(d_wp[:, 0], d_wp[:, 1])
-        u_hat = d_wp / (dist_wp[:, None] + 1e-6)
-        t_s = np.where(t_raw < 1e8,
-                       np.where(has_nx, np.minimum(R_all.T[g, np.maximum(nx, 0)] + dist_wp / 320.0, 60.0),
-                                np.minimum(dist_wp / 320.0, 60.0)),
-                       60.0)
-        v_par = s_arr[seats, 3] * u_hat[:, 0] + s_arr[seats, 4] * u_hat[:, 1]
-        v_pot = 0.35 * _clip((v_par - 320.0) / 320.0, 0.0, 1.0)
-        return (-t_s + v_pot).astype(np.float32)
 
     def _jump_place(self, i):
         """a jump run: player i begins a try a second or two of way before the take-off of one of the pros' jumps (every
@@ -16503,120 +13461,8 @@ class DuelEnv:
                 r_long[i] += RJ_ARRIVE
             self._rj_place(i)
 
-    def _rjc_close(self, i, how):
-        """(RJ_COPY) player i's try ends: how = 0 not over, 1 arrived, 2 died; counted for his counted seats (stats["rj_copy"])"""
-        if not self.rjc_live[i]:
-            return
-        self.rjc_live[i] = False
-        if "rj_copy" not in self.stats:
-            self.stats["rj_copy"] = np.zeros(6)
-        lost_ = float(self.rjc_hp0[i]) - (0.0 if how == 2 else float(max(self.hp[i], 0.0) + self.armor[i]))
-        self.stats["rj_copy"] += np.array([0.0, 1.0, float(how == 1), float(how == 2), max(lost_, 0.0),
-                                           float(lost_ >= RJ_COPY_BIG)], np.float64)
 
-    def _rjc_pick(self, vel, hb, err, cands, lev, cap, pit, rate=None):
-        """(RJ_COPY) per player the command (an index into cands) that brings the view's error err (degrees) nearest zero
-        RJ_COPY_H frames ahead with it held, through his mouse as step() moves it: the smoothing (MOUSE_SMOOTH, the fine
-        one for small commands), the flick cap (cap; None: none), HAND_BAND's low-pass, and for the pitch (pit: his pitch,
-        lev: the ease toward level a frame) the ease; the error counted is where the view would come to rest: the error then
-        less RJ_COPY_VW frames of its velocity then (the smoothing's tail), of the pitch's beyond what holds it against the ease;
-        rate (degrees a frame, ROUTE_COPY's turning maneuver): the target moves at it, and the view should too"""
-        r_ = 0.0 if rate is None else np.asarray(rate, np.float32)[:, None]
-        c_ = cands[None, :].astype(np.float32)
-        m_ = np.repeat(vel[:, None], len(cands), 1).astype(np.float32)
-        h_ = np.repeat(hb[:, None], len(cands), 1).astype(np.float32)
-        e_ = np.repeat(err[:, None], len(cands), 1).astype(np.float32)
-        sm_ = np.where(np.abs(c_) <= 1.0, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH).astype(np.float32)
-        p_ = None if pit is None else np.repeat(pit[:, None], len(cands), 1).astype(np.float32)
-        v_ = m_
-        for _ in range(max(1, RJ_COPY_H)):
-            m_ = sm_ * m_ + (1.0 - sm_) * c_
-            if cap is not None:
-                m_ = _clip(m_, -cap, cap)
-            k_ = (1.0 - np.exp(-2.0 * np.pi * (HB_FC + HB_BETA * np.abs(h_)) * DT)).astype(np.float32)
-            h_ = h_ + k_ * (m_ - h_)
-            v_ = h_
-            if p_ is None:
-                e_ = e_ - v_ + r_
-            else:                                           # (the pitch: the ease toward level, then the movement)
-                p1_ = _clip(p_ * lev[:, None] + v_, -89.0, 89.0)
-                e_ = e_ - (p1_ - p_)
-                p_ = p1_
-        hold_ = 0.0 if p_ is None else p_ * (1.0 - lev[:, None])      # (the pitch: the movement that holds it where it is)
-        return np.argmin(np.abs(e_ - RJ_COPY_VW * (v_ - hold_ - r_)), 1)
 
-    def rj_copy_label(self):
-        """(RJ_COPY) per player and output the scripted runner's choice for his next frame (see RJ_COPY; -1: no label), from
-        the state as the frame ends; reads only, changes nothing (no random draw)"""
-        n = self.n
-        lab = np.full((n, RJC_HEADS), -1, np.int8)
-        self.rjc_lab = lab
-        if not (self.rj_live and self.rjrun.any()):
-            self.rjc_up[:] = 99
-            return lab
-        s = self.state
-        ar = np.arange(n)
-        kk_ = np.minimum(self.rjrun_k, len(self.rj_a) - 1)
-        A_, B_ = self.rj_a[kk_], self.rj_b[kk_]
-        p_, v_ = s[:, :3], s[:, 3:6]
-        floor_ = s[:, 6] > 0.5
-        dxy_ = np.hypot(p_[:, 0] - A_[:, 0], p_[:, 1] - A_[:, 1])
-        own_ = self.rjrun & (self.script == 0) & (self.hp > 0)
-        # frames since he left the floor on the runner's "jump and fire" (the label of the last frame): 0 on the frame he is
-        # first in the air after it, counted on in the air; 99 on the floor, or in the air without it (a step down, a fall)
-        up_ = np.where(floor_, 99, np.where(self.rjc_up < 99, self.rjc_up + 1, np.where(self.rjc_go, 0, 99)))
-        self.rjc_up = np.where(own_, up_, 99).astype(np.int64)
-        flight_ = own_ & ~floor_ & (self.rjc_up < 99)       # in the air from the take-off
-        band_ = np.abs(p_[:, 2] - A_[:, 2]) < 64.0           # (the take-off is on a stair: 40 units of fall within 48 of it)
-        ground_ = floor_ & band_ & (dxy_ <= RJ_COPY_FAR)     # on his way to the take-off: on the floor about it,
-        near_air_ = ~floor_ & ~flight_ & band_ & (dxy_ <= RJ_COPY_FAR)   # or in the air there (a step down)
-        on_ = own_ & (flight_ | ground_ | near_air_) & ~(flight_ & (p_[:, 2] < A_[:, 2] - 64.0))
-        self.rjc_go = np.zeros(n, bool)
-        if not on_.any():
-            return lab
-        yaw0_ = np.degrees(np.arctan2(B_[:, 1] - A_[:, 1], B_[:, 0] - A_[:, 0]))
-        eyaw_ = ((yaw0_ - self.yaw + 180.0) % 360.0) - 180.0
-        epit_ = RJ_COPY_PITCH - self.pitch
-        lev_ = np.where(self.seen_t > 0.5, self.level, 1.0).astype(np.float32)
-        hb_ = self.hb
-        ti_ = self._rjc_pick(self.mv[:, 0], hb_[:, 0], eyaw_, TURN, lev_, TURN_CAP if self.human_aim else None, None)
-        pi_ = self._rjc_pick(self.mv[:, 1], hb_[:, 1], epit_, PITCH, lev_, None, self.pitch.astype(np.float32))
-        # the keys on the floor: toward the take-off, aiming where his speed would stop him (Quake's friction: 6 a second, a
-        # stop speed of 100), in the view's frame (forward along the view's yaw, right 90 degrees to its right)
-        sp_ = np.hypot(v_[:, 0], v_[:, 1])
-        dst_ = np.maximum(sp_ - 100.0, 0.0) / 6.0 + np.minimum(sp_, 100.0) ** 2 / 1200.0
-        u_ = v_[:, :2] / np.maximum(sp_, 1e-3)[:, None]
-        stop_ = p_[:, :2] + u_ * dst_[:, None]
-        e_ = A_[:, :2] - stop_
-        yr_ = np.radians(self.yaw)
-        fe_ = e_[:, 0] * np.cos(yr_) + e_[:, 1] * np.sin(yr_)
-        se_ = e_[:, 0] * np.sin(yr_) - e_[:, 1] * np.cos(yr_)
-        fk_ = np.where(fe_ > RJ_COPY_DEAD, 2, np.where(fe_ < -RJ_COPY_DEAD, 0, 1))
-        sk_ = np.where(se_ > RJ_COPY_DEAD, 2, np.where(se_ < -RJ_COPY_DEAD, 0, 1))
-        ready_ = (self.weapon == RL) & (self.ammo[ar, RL] >= 1) & self.has[ar, RL] & (self.cool <= DT + 1e-4)
-        go_ = (on_ & ground_ & (dxy_ < RJ_COPY_R) & (sp_ < RJ_COPY_V) & (np.abs(eyaw_) < RJ_COPY_YAW)
-               & (np.abs(epit_) < RJ_COPY_PTOL) & ready_)
-        self.rjc_go = go_.copy()
-        # (within RJ_COPY_R he stops: no key until he is slow enough; further out the keys toward the take-off)
-        inr_ = dxy_ < RJ_COPY_R * 0.75
-        fk_ = np.where(inr_ & (np.hypot(e_[:, 0], e_[:, 1]) < RJ_COPY_R * 0.75), 1, fk_)
-        sk_ = np.where(inr_ & (np.hypot(e_[:, 0], e_[:, 1]) < RJ_COPY_R * 0.75), 1, sk_)
-        shot_ = self.ammo[ar, RL] < self.rjc_ammo0 - 0.5     # the try's rocket is out
-        late_ = flight_ & (self.rjc_up <= RJ_COPY_LATE) & ~shot_ & ready_
-        fwd_ = np.where(flight_, 2, np.where(go_, 2, fk_))
-        side_ = np.where(flight_ | go_, 1, sk_)
-        vert_ = np.where(go_ & ground_, 1, 0)
-        fire_ = (go_ | late_).astype(np.int64)
-        wpn_ = np.where(self.weapon == RL, 0, RL + 1)
-        walk_ = (~flight_ & ~go_).astype(np.int64)           # (on his way to the take-off he walks: slow enough to stop on it)
-        cols_ = (fwd_, side_, vert_, ti_, pi_, fire_, wpn_, walk_, np.zeros(n, np.int64))
-        for j_, c_ in enumerate(cols_):
-            lab[:, j_] = np.where(on_, c_, -1)
-        self.rjc_lab = lab
-        if "rj_copy" not in self.stats:
-            self.stats["rj_copy"] = np.zeros(6)
-        self.stats["rj_copy"][0] += float((on_ & self._counted(ar)).sum())
-        return lab
 
     def _rc_close(self, i):
         """(ROUTE_COPY) player i's try ends (a new one begins): counted for his counted seats"""
@@ -16627,146 +13473,6 @@ class DuelEnv:
             self.stats["route_copy"][int(self.rc_r[i]), 1:5] += (1.0, float(self.jrun_over[i]), float(self.rc_arr[i]), float(fell_))
         self.rc_live[i], self.rc_arr[i] = False, False
 
-    def route_copy_label(self):
-        """(ROUTE_COPY) per player and output the scripted runner's choice for his next frame (see ROUTE_COPY; -1: none),
-        from the state as the frame ends; changes only the runner's own bookkeeping (no random draw)"""
-        n = self.n
-        lab = np.full((n, RJC_HEADS), -1, np.int8)
-        C = self.rc
-        who = np.nonzero(self.jrun & (self.rc_r >= 0) & (self.jrun_k == C["k"]) & (self.script == 0) & (self.hp > 0))[0]
-        if not len(who):
-            return lab
-        s = self.state
-        A, B, RA = C["A"], C["B"], C["RA"]
-        p, v = s[who, :3], s[who, 3:6]
-        gr = s[who, 6] > 0.5
-        sp = np.hypot(v[:, 0], v[:, 1])
-        dA = np.hypot(p[:, 0] - A[0], p[:, 1] - A[1])
-        ph = self.rc_ph[who].copy()
-        # the phase from his state: in the air after the runner's jump, the hop's (hop2, not yet hopped) or the gap's flight
-        rts = C["routes"]
-        hops = np.array([rts[int(r_)]["hops"] for r_ in self.rc_r[who]])
-        up_ = ~gr & self.rc_jmp[who] & (v[:, 2] > 100.0)
-        ph = np.where(up_ & (ph <= 1) & (hops == 2), 2, ph)
-        ph = np.where(up_ & (ph <= 1) & (hops == 1), 3, ph)
-        bounce_ = (self.rc_vz[who] < 0.0) & (v[:, 2] > 100.0)               # (down and up again inside one frame: AUTO_HOP)
-        down_ = self.rc_down[who] | ((ph == 2) & gr)
-        ph = np.where((ph == 2) & ((down_ & ~gr & (v[:, 2] > 100.0)) | bounce_), 3, ph)   # (up again from the hop's landing: the gap jump)
-        over_ = gr & (_norm(p - B, axis=1) < 110.0) & (p[:, 2] > B[2] - 40.0)
-        ph = np.where((ph == 3) & over_, 4, ph)
-        ph = np.where(self.jrun_over[who] | self.jrun_past[who], np.maximum(ph, 4), ph)
-        basin_ = np.array([np.hypot(*(rts[int(r_)]["start"][:2] - p[j_, :2])) < 250.0 for j_, r_ in enumerate(self.rc_r[who])])             & (np.abs(p[:, 2] - A[2]) < 40.0)                # (near the staging spot, on its level; elsewhere: along his try's way)
-        off_ = (dA > ROUTE_COPY_FAR) | ((ph == 3) & gr & ~over_)
-        off_ |= (ph == 4) & (p[:, 2] < B[2] - 40.0)
-        fwd = np.ones(len(who), np.int64)
-        side = np.ones(len(who), np.int64)
-        jmp = np.zeros(len(who), np.int64)
-        walk = np.zeros(len(who), np.int64)
-        tyaw = self.yaw[who].astype(np.float64).copy()
-        trate = np.zeros(len(who), np.float32)               # (the maneuver's turn rate, degrees a frame)
-        idx = self.rc_i[who].copy()
-        for j, i in enumerate(who):
-            R = rts[int(self.rc_r[i])]
-            if ph[j] <= 1 and not basin_[j]:                 # (far from the staging spot: along the way of his try, as fast as he
-                ph[j] = 0                                    # runs, the view toward the way two spots ahead)
-                X_ = self.jfields[int(self.jrun_f[i])] if int(self.jrun_f[i]) < len(self.jfields) else self.route
-                g_ = int(self.rc_g[i])
-                nd_ = int(X_.locate(p[j:j + 1])[0])
-                n1_ = int(X_.next[g_, nd_]) if g_ < X_.next.shape[0] else -1
-                n2_ = int(X_.next[g_, n1_]) if n1_ >= 0 else -1
-                q_ = X_.nodes[n2_ if n2_ >= 0 else (n1_ if n1_ >= 0 else nd_)]
-                ji_ = getattr(X_, "ji", None)
-                near_jump_ = ji_ is not None and g_ < ji_.shape[0] and int(ji_[g_, nd_]) == C["k"] and float(X_.jd[g_, nd_]) < 400.0
-                jl_ = getattr(X_, "jlink", None)
-                if jl_ is not None and g_ < jl_.shape[0] and (int(jl_[g_, nd_]) >= 0 or (n1_ >= 0 and int(jl_[g_, n1_]) >= 0)):
-                    near_jump_ = True                        # (the way's next step is a jump: not off the edge, to the staging spot)
-                if n1_ < 0 or near_jump_ or np.hypot(*(q_[:2] - p[j, :2])) < 8.0:
-                    q_ = R["start"]
-                tyaw[j] = math.degrees(math.atan2(q_[1] - p[j, 1], q_[0] - p[j, 0]))
-                fwd[j] = 2
-            elif ph[j] <= 1 and gr[j]:
-                d_ = _norm(R["p"][:, :2] - p[j, :2], axis=1) + 0.1 * _norm(R["v"][:, :2] - v[j, :2], axis=1)
-                if ph[j] == 1:                               # the maneuver: the nearest of the next few reference frames
-                    lo_ = int(idx[j])
-                    hi_ = min(len(d_), lo_ + 8)
-                    w_ = d_[lo_:hi_]
-                    t_ = lo_ + int(np.nonzero(w_ <= w_.min() + 1.0)[0].max())    # (of equals the furthest on)
-                    if d_[t_] > ROUTE_COPY_TOL:
-                        ph[j] = 0                            # off it: back to the staging spot
-                    else:
-                        idx[j] = t_
-                if ph[j] == 0:
-                    e_ = R["start"][:2] - p[j, :2]
-                    ey_ = ((R["syaw"] - float(self.yaw[i]) + 180.0) % 360.0) - 180.0
-                    if np.hypot(*e_) < ROUTE_COPY_STAGE and sp[j] < 30.0 and abs(ey_) < ROUTE_COPY_SYAW:
-                        ph[j], idx[j] = 1, 0                 # at the staging spot, slow and facing: the maneuver begins
-                    else:
-                        u_ = v[j, :2] / max(sp[j], 1e-3)
-                        st_ = np.maximum(sp[j] - 100.0, 0.0) / 6.0 + min(sp[j], 100.0) ** 2 / 1200.0
-                        e_ = R["start"][:2] - (p[j, :2] + u_ * st_)
-                        yr_ = math.radians(float(self.yaw[i]))
-                        fe_ = e_[0] * math.cos(yr_) + e_[1] * math.sin(yr_)
-                        se_ = e_[0] * math.sin(yr_) - e_[1] * math.cos(yr_)
-                        near_ = np.hypot(*e_) < ROUTE_COPY_STAGE * 0.75
-                        fwd[j] = 1 if near_ else (2 if fe_ > RJ_COPY_DEAD else (0 if fe_ < -RJ_COPY_DEAD else 1))
-                        side[j] = 1 if near_ else (2 if se_ > RJ_COPY_DEAD else (0 if se_ < -RJ_COPY_DEAD else 1))
-                        walk[j] = 1 if np.hypot(*(R["start"][:2] - p[j, :2])) < 160.0 else 0
-                        tyaw[j] = R["syaw"]
-                if ph[j] == 1:
-                    t_ = int(idx[j])
-                    fwd[j], side[j] = int(R["k"][t_, 0]), int(R["k"][t_, 1])
-                    last_ = len(R["p"]) - 1
-                    past_ = float(np.dot(p[j, :2] - R["p"][last_, :2], C["U"])) > -4.0
-                    jmp[j] = 1 if (t_ >= last_ or past_ or R["k"][t_, 2] == 1) else 0
-                    ty_ = float(R["yaw"][min(last_, t_ + ROUTE_COPY_LEAD)])
-                    trate[j] = float(R["yaw"][min(last_, t_ + 1)] - R["yaw"][t_]) if t_ < last_ else 0.0
-                    if sp[j] > 100.0 and np.hypot(*R["v"][t_, :2]) > 100.0:     # (turned as his velocity is turned from the reference's)
-                        dh_ = math.degrees(math.atan2(v[j, 1], v[j, 0]) - math.atan2(R["v"][t_, 1], R["v"][t_, 0]))
-                        ty_ += ((dh_ + 180.0) % 360.0) - 180.0
-                    tyaw[j] = ty_
-            elif ph[j] in (2, 3) or (ph[j] <= 1 and not gr[j]):
-                if ph[j] <= 1:                               # (in the air on his way to the staging spot or in the maneuver: as it was)
-                    fwd[j], side[j] = 1, 1
-                    tyaw[j] = R["syaw"] if ph[j] == 0 else float(R["yaw"][min(len(R["p"]) - 1, int(idx[j]) + ROUTE_COPY_LEAD)])
-                    if ph[j] == 1:
-                        fwd[j], side[j] = int(R["k"][int(idx[j]), 0]), int(R["k"][int(idx[j]), 1])
-                else:
-                    tg_ = C["hop_tgt"] if ph[j] == 2 else B[:2]
-                    tgt_ = math.degrees(math.atan2(tg_[1] - p[j, 1], tg_[0] - p[j, 0]))
-                    hv_ = math.degrees(math.atan2(v[j, 1], v[j, 0])) if sp[j] > 30 else tgt_
-                    err_ = ((tgt_ - hv_ + 180.0) % 360.0) - 180.0
-                    sd_ = int(self.rc_side[i])
-                    if abs(err_) > ROUTE_COPY_HYST:
-                        sd_ = 1 if err_ < 0 else -1
-                    self.rc_side[i] = sd_
-                    tyaw[j] = float(rc_steer(v[j:j + 1], np.array([tgt_]), sd_, np.array([False]), ROUTE_COPY_MARGIN + ROUTE_COPY_GAIN * abs(err_))[0])
-                    fwd[j], side[j] = 2, 1 + sd_
-                    if ph[j] == 2:                           # (the jump held as he comes down: the gap jump on the landing)
-                        jmp[j] = 1 if (v[j, 2] < 0.0 or gr[j]) else 0
-                if ph[j] == 2 and gr[j]:
-                    jmp[j] = 1
-            else:                                            # (4) over the gap: onto the armor
-                tyaw[j] = math.degrees(math.atan2(RA[1] - p[j, 1], RA[0] - p[j, 0]))
-                fwd[j] = 2
-        self.rc_ph[who], self.rc_i[who] = ph, idx
-        self.rc_vz[who] = v[:, 2]
-        self.rc_down[who] = down_ & (ph == 2)
-        self.rc_jmp[who] = (jmp == 1) & ~off_
-        ey = (((tyaw - self.yaw[who]) + 180.0) % 360.0) - 180.0
-        lev_ = np.where(self.seen_t[who] > 0.5, self.level, 1.0).astype(np.float32)
-        hb_ = self.hb
-        ti = self._rjc_pick(self.mv[who, 0], hb_[who, 0], ey.astype(np.float32), TURN, lev_, TURN_CAP if self.human_aim else None, None, rate=trate)
-        pi = self._rjc_pick(self.mv[who, 1], hb_[who, 1], (0.0 - self.pitch[who]).astype(np.float32), PITCH, lev_, None,
-                            self.pitch[who].astype(np.float32))
-        wpn = np.zeros(len(who), np.int64)
-        cols = (fwd, side, jmp, ti, pi, np.zeros(len(who), np.int64), wpn, walk, np.zeros(len(who), np.int64))
-        for c_, x_ in enumerate(cols):
-            lab[who, c_] = np.where(off_, -1, x_)
-        cnt_ = ~off_ & self._counted(who)
-        if "route_copy" not in self.stats:
-            self.stats["route_copy"] = np.zeros((len(rts), 5))
-        np.add.at(self.stats["route_copy"][:, 0], self.rc_r[who][cnt_], 1.0)
-        return lab
 
     def rj_teach_label(self):
         """(RJ_TEACH) per player 1 where the label says "jump and fire now" for the next frame (see RJ_TEACH), from the
@@ -16866,7 +13572,7 @@ class DuelEnv:
         gi = T.argmin(1)
         go = (k > 0) & (T[np.arange(len(ri)), gi] < 1e8)
         xg = np.full(len(ri), -1, np.int64)
-        if TRICKS and self.route_x is not None:
+        if True and self.route_x is not None:
             xg = self._trick_goals(ri, rl, engaged[rl], k)
         self._walk_keys(R, ri[xg == -1], rl[xg == -1], gi[xg == -1], go[xg == -1], out, engaged)
         if (xg >= 0).any():
@@ -16893,7 +13599,7 @@ class DuelEnv:
         tp = np.where((near & (nx >= 0) & (nx2 < 0))[:, None], R.goals[gi], tp)
         tp = self._enter(R, gi, node, nx, near, tp, s[ri, 6] > 0.5, pos, s[ri, 5],
                          (self.wet[ri] >= 2))
-        is_via = WALK_FIX & ~np.isnan(R.via[gi, node][:, 0])
+        is_via = True & ~np.isnan(R.via[gi, node][:, 0])
         d = tp - pos
         hd = np.hypot(d[:, 0], d[:, 1])
         rel_deg = (np.degrees(np.arctan2(d[:, 1], d[:, 0])) - self.yaw[ri] + 180.0) % 360.0 - 180.0
@@ -17054,33 +13760,7 @@ class DuelEnv:
         out[far] = -1                                        # no way there from where he is: the item rule
         return out
 
-    # ---------------------------------------------------------------- step
-    def _hop_quiet(self, s):
-        """(HOP_QUIET) bool [players]: by his own senses the enemy is near (heard in the last HOP_QUIET_HEARD seconds, believed
-        within HOP_QUIET_NEAR units) or his intention is one of the map's holding places"""
-        q_ = (self.v02_ht < HOP_QUIET_HEARD).any(1) if getattr(self, "v02_ht", None) is not None else np.zeros(self.n, bool)
-        if getattr(self, "v02_bel", None) is not None:
-            q_ = q_ | (np.asarray(self.v02_bel_ok, bool) & (_norm(self.v02_bel - s[:, :3], axis=1) < HOP_QUIET_NEAR))
-        if self.hold_n:
-            q_ = q_ | ((self.intent >= HOLD_INTENT) & (self.intent < HOLD_INTENT + HOLD_SLOTS))
-        return q_
 
-    def _rg_far(self, s, sc_, w_, cost_):
-        """(RG_FAR_PRICE) the shot prices cost_ of the shooters sc_ (weapons w_) with the railgun's far shots at the fixed
-        price: the nearest living enemy past RG_FAR_DIST (3D, origin to origin)"""
-        st = self.stats.get("rg_far")
-        if st is None:                                       # (also when turned on by live.json in a running simulator)
-            st = self.stats["rg_far"] = np.zeros(4)
-        oth_ = self._others_arr()[sc_]
-        d_ = _norm(s[oth_, :3] - s[sc_, None, :3], axis=2)
-        d_ = np.where(self.hp[oth_] > 0, d_, np.inf).min(1)
-        far_ = (w_ == RG) & np.isfinite(d_) & (d_ > RG_FAR_DIST)
-        st[0] += int(((w_ == RG) & np.isfinite(d_)).sum())  # rail shots with an enemy alive, far ones, their price, the
-        st[1] += int(far_.sum())                             # price SHOT_COST would have asked for them
-        st[3] += float(cost_[far_].sum())
-        cost_ = np.where(far_, np.float32(RG_FAR_PRICE), cost_).astype(cost_.dtype)
-        st[2] += float(cost_[far_].sum())
-        return cost_
 
     def _big_seq(self, i, b_, had):
         """(BIG_PICK_SEQ) player i picks up the big weapon b_ (0 rocket launcher, 1 lightning gun, 2 railgun; had: he held
@@ -17099,50 +13779,6 @@ class DuelEnv:
         st[3 + k_] += p_
         return p_
 
-    def _hop_chain(self, s, prev, jump, human, pkind, in_run):
-        """(HOP_CHAIN) this frame's chains of hops: the state after the frame s, before it prev, the jump key as moved (jump:
-        upmove), the network's seats (human), the round kinds and runs. Returns the pay [players] float32 (see HOP_CHAIN)."""
-        n = self.n
-        st = self.stats.get("hop_chain")
-        if st is None:                                       # (turned on by live.json in a running simulator)
-            st = self.stats["hop_chain"] = np.zeros(len(HC_COLS) + HC_BINS)
-        C = {k_: i_ for i_, k_ in enumerate(HC_COLS)}
-        H0 = len(HC_COLS)
-        hv = np.hypot(s[:, 3], s[:, 4]).astype(np.float32)
-        up = human & (self.hp > 0)
-        L = self.hc_len
-        giv = (hv > self.hc_sp + HOP_GIVEN) & (L > 0)        # speed given in one frame: not a hop's
-        self.hc_sp = hv
-        gr = s[:, 6] > 0.5
-        self.hc_gnd = np.where(gr, self.hc_gnd + 1, 0)
-        long_ = gr & (self.hc_gnd * DT * 1000.0 > HOP_CHAIN_MS + 0.5)    # on the ground too long since the landing
-        inv_ = np.asarray(self.visible, bool)[:n] | np.asarray(getattr(self, "acquired", np.zeros(n, bool)), bool)[:n]   # the enemy in his view
-        end_ = (L > 0) & (giv | long_ | ~up | inv_)
-        st[C["ended_view"]] += float(((L > 0) & inv_ & ~giv & ~long_ & up).sum())
-        np.add.at(st, H0 + np.minimum(L[end_], HC_BINS) - 1, 1.0)
-        L = np.where(end_, 0, L)
-        best = np.where(end_, 0.0, self.hc_best).astype(np.float32)
-        off_all = ((jump > 0) & ~gr & (s[:, 5] > 100.0) & (s[:, 5] < HOP_VZ) & ((prev[:, 6] > 0.5) | (prev[:, 5] <= 0.0)) & up)   # a take-off
-        off = off_all & ~inv_                                # (in view: nothing begins, nothing is kept)
-        ch_ = off & (L > 0)                                  # ... in a chain: its landing was at most HOP_CHAIN_MS before
-        gain = ch_ & (hv > best)
-        kept = ch_ & ~gain & (hv >= best - HOP_CHAIN_TOL)
-        lost = ch_ & ~gain & ~kept
-        np.add.at(st, H0 + np.minimum(L[lost], HC_BINS) - 1, 1.0)
-        start = off & ~gain & ~kept                          # a chain begins (or begins again after a loss): unpaid
-        L = np.where(gain | kept, L + 1, np.where(start, 1, L))
-        self.hc_best = np.where(gain | start, hv, best).astype(np.float32)
-        self.hc_len = L
-        ok = ((pkind == NORMAL) & ~in_run & ~inv_) | (in_run & ~self.jrun & ~self.rjrun & ~inv_)    # games with nobody in view, item runs
-        ok = ok & ~self._hop_quiet(s)
-        mult = np.minimum(HOP_CHAIN_CAP, 1.0 + HOP_CHAIN_STEP * (L - 2))
-        sp_ = _clip((hv - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
-        pd_ = (gain | kept) & ok & (sp_ > 0)
-        pay = np.where(pd_, HOP_CHAIN * mult * sp_, 0.0).astype(np.float32)
-        st[[C["takeoffs"], C["starts"], C["gained"], C["kept"], C["lost"], C["paid"], C["pay"], C["kept_unpaid"]]] += (
-            off.sum(), start.sum(), gain.sum(), kept.sum(), lost.sum(), pd_.sum(), float(pay.sum()), ((gain | kept) & ~pd_).sum())
-        st[[C["takeoffs_view"], C["frames_view"], C["frames"]]] += ((off_all & inv_).sum(), (up & inv_).sum(), up.sum())
-        return pay
 
     def limit_keys(self, a, who=None):
         """finger limits (see FINGER_HOLD): turns the requested keys and weapon choice into what one hand can do.
@@ -17150,14 +13786,14 @@ class DuelEnv:
         if who is None:
             who = self.script == 0
         self.key_tick += 1                                  # the left hand decides every KEY_EVERY frames (staggered by player): ten times a second at the default 4; every frame (40 a second) with KEY_EVERY=1 (3.0a)
-        if ZOOM_OFF and a.shape[1] > 8:                      # (ZOOM_OFF) his zoom choice is always "off"
+        if True and a.shape[1] > 8:                      # (ZOOM_OFF) his zoom choice is always "off"
             a[:, 8] = np.where(who, 0, a[:, 8])
         dec = ((self.key_tick + np.arange(len(a))) % KEY_EVERY == 0) | ~who
         self.key_dec = dec.copy()                           # (the trainer credits the keys and the weapon key on these frames only)
         cols = [0, 1, 2, 6]
         self.stats["key_asked"] += int(((a[:, :3] != self.key_last) & who[:, None] & dec[:, None]).sum())
         self.key_req = np.where(dec[:, None], a[:, cols], self.key_req)
-        if JE_ON and getattr(self, "je_rng", None) is not None:      # (JUMP_EVERY) the jump read between the hand's readings: down where he
+        if True and getattr(self, "je_rng", None) is not None:      # (JUMP_EVERY) the jump read between the hand's readings: down where he
             btw_ = who & ~dec & (self.je_rng.random(len(a)) < JUMP_EVERY)   # asks for it now, his hand's crouch (its last reading) kept
             self.key_jump = btw_.copy()                      # where he does not
             v_ = np.where(btw_, np.where(a[:, 2] == 1, 1, np.where(self.key_req[:, 2] == 2, 2, 0)), self.key_req[:, 2])
@@ -17168,7 +13804,7 @@ class DuelEnv:
             a[:, cols] = np.where(who[:, None], self.key_req, a[:, cols])
         self.key_tok = np.minimum(KEY_BURST, self.key_tok + KEY_RATE * DT).astype(np.float32)
         self.key_hold += 1
-        if WKEY_FREE and (getattr(self, "wkey_hold", None) is None or len(self.wkey_hold) != len(a)):
+        if True and (getattr(self, "wkey_hold", None) is None or len(self.wkey_hold) != len(a)):
             self.wkey_hold = np.full(len(a), 4, np.int64)
         ks_ = None
         if KEY_SETS and getattr(self, "_ks_drawn", None) is not None and len(self._ks_drawn) == len(a):   # (KEY_SETS) the fingers' state
@@ -17203,7 +13839,7 @@ class DuelEnv:
         # thumb: jump key down or up
         j_now, j_want = last[:, 2] == 1, a[:, 2] == 1
         j_new = np.where(act(THUMB, j_now != j_want), j_want, j_now)
-        if book and JE_ON and "jump_every" in self.stats:   # (JUMP_EVERY) the thumb's presses and releases, between the hand's readings and on them
+        if book and True and "jump_every" in self.stats:   # (JUMP_EVERY) the thumb's presses and releases, between the hand's readings and on them
             btw_ = who & ~dec & self.key_jump
             self.stats["jump_every"] += np.array([btw_.sum(), (btw_ & j_new & ~j_now).sum(), (who & dec & j_new & ~j_now).sum(),
                                                   (btw_ & ~j_new & j_now).sum(), (who & dec & ~j_new & j_now).sum()], np.float64)
@@ -17271,7 +13907,7 @@ class DuelEnv:
             A[t_, :, j_] = v_
         A = A.reshape(len(tags) * n, -1)
         walk_no_jump(A)
-        if ZOOM_OFF and A.shape[1] > 8:
+        if True and A.shape[1] > 8:
             A[:, 8] = 0
         whoT = np.tile(np.asarray(who, bool), len(tags))
         st.tile(len(tags))
@@ -17380,7 +14016,7 @@ class DuelEnv:
             out[:, C["bel_age"]] = np.asarray(bt_, np.float32) if bt_ is not None and len(bt_) == n else -1.0
         else:
             out[:, C["bel_age"]] = -1.0
-        if EN_STACK and getattr(self, "es_h", None) is not None:
+        if True and getattr(self, "es_h", None) is not None:
             k_ = self._slot(foe)
             out[:, C["es_stack"]] = self.es_h[ar, k_] + self.es_a[ar, k_]
         else:
@@ -17644,7 +14280,7 @@ class DuelEnv:
         sc = np.nonzero(self.script > 0)[0]
         if len(sc):
             a[sc] = self._script_actions(sc)
-        if LEGS and a.shape[1] > LEGS_HEAD:
+        if True and a.shape[1] > LEGS_HEAD:
             self._legs_step(a)
         if a.shape[1] > 7:                                   # (walk and jump both asked by a policy seat: counted; WALK_NO_JUMP lets the jump go)
             wj_ = (a[:, 7] == 1) & (a[:, 2] == 1) & (self.script == 0)
@@ -17664,7 +14300,7 @@ class DuelEnv:
             rc_ = self._rule_contested(self.intent_teach) & human
             self.stats["rule_contest"] += (float(rc_.sum()), float(((self.intent_teach > 0) & human).sum()))
             self.intent_teach = np.where(rc_, -1, self.intent_teach)
-        if RULE_HUNT > 0 and EN_STACK and len(self.hp) == 2 * len(self.kind):   # ... and where hunting is reasonable (RULE_HUNT; duels)
+        if RULE_HUNT > 0 and True and len(self.hp) == 2 * len(self.kind):   # ... and where hunting is reasonable (RULE_HUNT; duels)
             en_ = self._others_arr()[:, 0]
             bel_ = self.es_h[ar, self._slot(en_)] + self.es_a[ar, self._slot(en_)]
             bel_ = self._stack_src(bel_, np.nonzero(human & (self.intent_teach > 0))[0])
@@ -17762,7 +14398,7 @@ class DuelEnv:
             ang_ = _stack([self.pitch + (p1 - self.pitch) * f, y0 + turn * f], 1).astype(np.float32)
             self.kn_subs.append((ang_, ms))
             self.w.step(moves, ang_, ms)
-            if FIRE_QL and hs_s1 is None:
+            if True and hs_s1 is None:
                 hs_s1, hs_yaw1 = self.w.state(), y0 + turn * f
         self.pitch = p1
         self.state = s = self.w.state()
@@ -18000,7 +14636,7 @@ class DuelEnv:
             yr, pr = np.radians(self.yaw), np.radians(self.pitch)
             fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
             eye = self._eye(s)
-            if FIRE_QL and hs_now.any():                     # (FIRE_QL) the eye and the yaw of the frame's first substep, the final pitch
+            if True and hs_now.any():                     # (FIRE_QL) the eye and the yaw of the frame's first substep, the final pitch
                 yr = np.where(hs_now, np.radians(hs_yaw1), yr)
                 fdir[hs_now] = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)[hs_now]
                 eye[hs_now] = self._eye(hs_s1)[hs_now]
@@ -18017,9 +14653,9 @@ class DuelEnv:
                         self.rp[i, k] = eye[i] + fdir[i] * 14.0
                         self.rv[i, k] = fdir[i] * P_SPEED[wpn]
                         self.rbase[i, k], self.rrest[i, k] = self.rp[i, k], False      # (MISSILE_POINT) its trBase
-                        if FIRE_QL and wpn == RL:           # (FIRE_QL) the velocity cut to whole units (SnapVector on trDelta)
+                        if True and wpn == RL:           # (FIRE_QL) the velocity cut to whole units (SnapVector on trDelta)
                             self.rv[i, k] = np.trunc(self.rv[i, k])
-                        if RL_QL and wpn == RL:             # (RL_QL) the muzzle at the first of the frame's three moves
+                        if True and wpn == RL:             # (RL_QL) the muzzle at the first of the frame's three moves
                             ahead_, eye_ = (RL_AHEAD_PT, RL_EYE_PT)
                             o_ = prev[i, :3] + (s[i, :3] - prev[i, :3]) / 3.0
                             mz_ = np.trunc(o_ + np.array([0.0, 0.0, eye_ - (VIEW_H - VIEW_H_DUCK) * float(self.duck[i])],
@@ -18038,7 +14674,7 @@ class DuelEnv:
                                     self.seat_wc[i, WEAPONS.index(name), 0] += 1
                                 self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
                                 dv_ = min(got_, key=lambda q_: float(_norm(s[q_, :3] - mz_))) if got_ else None
-                                if MISSILE_POINT and got_:      # (MISSILE_POINT) the trace's end at the body it met
+                                if True and got_:      # (MISSILE_POINT) the trace's end at the body it met
                                     near_ = self._box_entry(mz_, near_.astype(np.float32), s[dv_, :3],
                                                             TOP_DUCK if self.duck[dv_] else TOP)
                                 self._explode(i, wpn, near_.astype(np.float32), dv_,
@@ -18058,7 +14694,7 @@ class DuelEnv:
                             d_ = fdir[i].copy()
                             d_[2] += 0.2
                             self.rv[i, k] = d_ / _norm(d_) * P_SPEED[wpn]
-                        if FIRE_QL and wpn != RL:           # (FIRE_QL) plasma and grenades as the game launches them
+                        if True and wpn != RL:           # (FIRE_QL) plasma and grenades as the game launches them
                             self._fire_launch(i, k, wpn, eye[i], fdir[i], s, st)
                             self.stats[name + "_shots"] += hm
                             if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
@@ -18078,7 +14714,7 @@ class DuelEnv:
                         self.seat_wc[i, WEAPONS.index(name), 0] += SG_PELLETS
                     self.stats[name + "_shots_vis"] += hm * SG_PELLETS * int(self.visible[i])
                     for v in vs_:
-                        cz_, hz_ = (-4.0, 20.0) if (CROUCH_FIX and self.duck[v]) else (4.0, 28.0)
+                        cz_, hz_ = (-4.0, 20.0) if (True and self.duck[v]) else (4.0, 28.0)
                         tpos_ = tg_[v, :3] + np.array([0, 0, cz_], np.float32)
                         to = tpos_ - eye[i]
                         d = float(_norm(to)) + 1e-6
@@ -18122,7 +14758,7 @@ class DuelEnv:
                         self.seat_wc[i, WEAPONS.index(name), 1] += 1
                     self._hit(i, v, wpn, W_DMG[wpn], fdir[i], st)
 
-        if KNOCK_NOW and self.kn_hit:                        # (KNOCK_NOW) the hit players moved again with their kicks, before the projectiles
+        if True and self.kn_hit:                        # (KNOCK_NOW) the hit players moved again with their kicks, before the projectiles
             self._knock_now()
             self.state = s = self.w.state()
         else:  # (KNOCK_NOW: always)
@@ -18131,7 +14767,7 @@ class DuelEnv:
         fresh = self.rnew.copy()
         self.rnew[:] = False
         alive = np.nonzero(self.ra & ~fresh)
-        if MISSILE_POINT and len(alive[0]):
+        if True and len(alive[0]):
             self._fly_point(alive, s, st)                    # (MISSILE_POINT) as Quake 3's G_RunMissile
         elif len(alive[0]):
             owner, slot = alive
@@ -18335,7 +14971,7 @@ class DuelEnv:
                         self.aux_take.append((int(i), self.big_ids.index(int(it))))
                         if i < len(self.race_n):             # (1.9a) the item race's count (a record of the truth: nothing reads it in play)
                             self.race_n[int(i), self.big_ids.index(int(it))] += 1
-                own_ = (bool(self.jrun[i]) and it == self.jrun_it[i]) or (MOVE25 and self.run_k[i] >= 0)    # (a jump run or MOVE25 course: target stays up)
+                own_ = (bool(self.jrun[i]) and it == self.jrun_it[i]) or (False and self.run_k[i] >= 0)    # (a jump run or MOVE25 course: target stays up)
                 if took and lab in ("MH", "RA") and not own_:
                     k_ = 0 if lab == "MH" else 1
                     self.note_pickup(int(i), k_)
@@ -18358,7 +14994,7 @@ class DuelEnv:
                     if (kind, val) in PICK_BY:
                         self.stats["pick_by"][PICK_BY[(kind, val)]] += 1
                         self.stats["pick_by"][8 + PICK_BY[(kind, val)]] += float(pts_)
-                    if BIG_PICK_SEQ and kind == "wp" and (not PICK23 or PICK24) and not own_:        # (v0.3.8 / 2.4d PICK24) the big three a life by order
+                    if BIG_PICK_SEQ and kind == "wp" and (not False or False) and not own_:        # (v0.3.8 / 2.4d PICK24) the big three a life by order
                         b_ = (RL, LG, RG).index(int(val)) if int(val) in (RL, LG, RG) else -1
                         pay_ = self._big_seq(i, b_, had_wp) if b_ >= 0 else 0.0
                         if SMALL_ZERO and pay_:              # (SMALL_ZERO) the other loses as much
@@ -18367,7 +15003,7 @@ class DuelEnv:
                                 r_long[o_] -= pay_
                                 if PAY_SPLIT:
                                     self._pt("big_order", o_, -pay_)
-                    elif BIG_PICK > 0 and kind == "wp" and (not PICK23 or PICK24) and not own_:      # (v0.3.1) the big three once a life, nothing else
+                    elif BIG_PICK > 0 and kind == "wp" and (not False or False) and not own_:      # (v0.3.1) the big three once a life, nothing else
                         b_ = (RL, LG, RG).index(int(val)) if int(val) in (RL, LG, RG) else -1
                         pay_ = BIG_PICK if b_ >= 0 and not self.big_got[i, b_] else 0.0
                         if b_ >= 0:
@@ -18416,7 +15052,7 @@ class DuelEnv:
                         want_ = self.route_goal[self.route_item.index(it)]    # YA or YA2
                     if want_ in INTENTS and self.intent[i] == INTENTS.index(want_) and not self.intent_done[i]:
                         self.intent_done[i] = True                       # the trip he chose is complete
-                        if WEAPON_FREE and kind == "wp":
+                        if True and kind == "wp":
                             self.intent_new[i] = True                    # (WEAPON_FREE) a weapon taken ends the choice: read anew at once
                         self.stats["intent_trips"][1] += 1
                         self.stats["intent_reach"] += float(self.intent_t[i])
@@ -18578,7 +15214,7 @@ class DuelEnv:
                 if SPEED_PAY or SPEED_PAY_RUN:               # per stretch of new ground, by the speed he covers it at (see SPEED_PAY)
                     new_ = np.minimum(np.where(pay, gain, 0.0), 3.0 * DT)      # (a teleporter's leap counts as three frames' running)
                     sp_f = (320.0 / SPEED_HI) * new_ * _clip((sp_h - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
-                    run_ok = in_run & (self.script == 0) & (self.hp > 0) & ~self.rjrun & ~MOVE25     # (RJ_RUN_P: nor for speed)
+                    run_ok = in_run & (self.script == 0) & (self.hp > 0) & ~self.rjrun & ~False     # (RJ_RUN_P: nor for speed)
                     pace_now = pace_now + SPEED_PAY * sp_f * trip
                     reward += SPEED_PAY_RUN * sp_f * run_ok
                     self._spr_now = (SPEED_PAY_RUN * sp_f * run_ok).astype(np.float32)   # (JRUN_SPEED_BACK) given back with a failed try
@@ -18899,7 +15535,7 @@ class DuelEnv:
             elif kd == NORMAL and self.route is not None and self.rng.random() < self.runner_p:
                 self.script[b_] = 3                          # the item runner, with the all-round fighter's aim
                 self.sc_persona[b_] = 0
-                if TRICKS and TRICK_P.sum() > 0 and self.rng.random() < TRICK_P.sum():   # ... or one of the three in his place
+                if True and TRICK_P.sum() > 0 and self.rng.random() < TRICK_P.sum():   # ... or one of the three in his place
                     self.sc_persona[b_] = (HOLDER, LOBBER, WATCHER)[int(self.rng.choice(3, p=TRICK_P / TRICK_P.sum()))]   # (until 2026-10-10
                     self.hold_ahead[b_] = self.sc_persona[b_] == HOLDER and self.rng.random() < HOLD_STACK              # only in the yard's rounds)
             elif kd == NORMAL and self.G == 2 and self.rng.random() < self.bot_p:
@@ -18994,7 +15630,7 @@ class DuelEnv:
             acq = vis & (self.vis_run2[:, k_] >= self._acq_need() + self.acq_extra2[:, k_])
             self.acq2[:, k_] = acq
             self.known2[acq, k_] = s[opp[acq], :3]
-            if heard.any() and HEAR_FIX:                     # (HEAR_FIX) placed by the sound: its direction and loudness
+            if heard.any() and True:                     # (HEAR_FIX) placed by the sound: its direction and loudness
                 self.known2[heard, k_] = self._hf_place(np.nonzero(heard)[0], opp[heard], muff=self._lgd_muff(ar[heard], opp[heard]))
             elif heard.any():
                 self.known2[heard, k_] = s[opp[heard], :3] + self.rng.normal(0, 80, (int(heard.sum()), 3)).astype(np.float32) * \
