@@ -54,76 +54,76 @@ TRAIL_RELOAD = 1.0                       # (code's note) (no note in the code) [
 
 [player.eyes]
 # His eyes (a part of the per-player block a save carries): delays and the error in where he sees the enemy
-ACQUIRE_MS = 175.0                       # (code's note) (no note in the code) [ms]
-AIM2_CAP_ECC = 0.0                       # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (2.8 -> 0): held here at its end
-AIM2_CAP_SLIP = 0.0                      # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (1.1 -> 0): held here at its end
-AIM2_C_ECC = 0.0                         # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.01 -> 0): held here at its end
-AIM2_C_SLIP = 0.0                        # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.007 -> 0): held here at its end
-AIM2_E0 = 0.0                            # (code's note) (no note in the code) [number]
-AIM2_FOCUS_GAIN = 0.0                    # (code's note) (no note in the code) [number]
-AIM2_FOCUS_SIG = 1.0                     # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.7 -> 1): held here at its end
-AIM2_S0 = 5.0                            # (code's note) (no note in the code) [number]
-AIM2_SMOOTH_K = 1.0                      # (code's note) (no note in the code) [number]
-AIM2_SPLIT_W = 1.0                       # (code's note) (no note in the code) [weight]
-AIM2_W = 1.0                             # (code's note) (no note in the code) [weight]
-AIM3_FIX_TAU = 0.05                      # (code's note) (no note in the code) [s]; from 3.0c's live file at its end (live_checks.json)
-AIM3_LEAD = 1.0                          # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
-AIM3_PURSUIT_GAIN = 1.0                  # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
-AIM3_PURSUIT_TAU = 0.1                   # (code's note) (no note in the code) [s]; from 3.0c's live file at its end (live_checks.json)
-AIM3_RELOAD = 0.0                        # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
-AIM3_SIZE_A = 0.0                        # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
-AIM3_SIZE_B = 0.390625                   # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.49 -> 0.390625): held here at its end
-AIM3_W = 1.0                             # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
-AIM5_LEAD = 0.0                          # (code's note) (no note in the code) [number]
-DRIFT_DELAY = 50.0                       # (code's note) (no note in the code) [number]
-DRIFT_MIN = 2.0                          # (code's note) (no note in the code) [number]
-DRIFT_SIGMA = 0.0                        # (code's note) (no note in the code) [number]
-DRIFT_SMOOTH = 0.1                       # (code's note) (no note in the code) [number]
-DRIFT_TAU = 0.15                         # (code's note) (no note in the code) [s]
-DRIFT_WEBER = 0.1                        # (code's note) (no note in the code) [number]
-FLINCH_MAX = 0.25                        # (code's note) (0.12, 3.0, 0.3 until v12) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 0.25): held here at its end
-FLINCH_PER_DMG = 0.008                   # (code's note) (0.12, 3.0, 0.3 until v12) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 0.008): held here at its end
-FLINCH_TAU = 0.25                        # (code's note) (0.12, 3.0, 0.3 until v12) [s]; ramped by 3.0c over updates 0 to 25 (0.3 -> 0.25): held here at its end
-PERCEPT_SIGMA = 0.64                     # (code's note) (no note in the code) [number]
-PERCEPT_SPEED = 0.0                      # (code's note) off for half a second, not for a frame) that grows with how fast the target crosses his view. So for v11 (set by the launch file): a larger error that ... [number]
-PERCEPT_SPEED_MAX = 1.5                  # (code's note) person's aim worse in play than in the room is not reaction: it is a slow, wandering offset (he 'thinks' the enemy is a little off for half a second,  ... [number]
-PERCEPT_SPEED_MAX_LG = 0.0               # (code's note) (no note in the code) [number]
-PERCEPT_SPEED_MAX_RG = 0.001             # (code's note) (aim2 branch: !aim default's 0.001 when unset) [number]
-PERCEPT_TAU = 0.15                       # (code's note) (no note in the code) [s]
-PROJ_NOTICE_MS = 100.0                   # (code's note) (no note in the code) [ms]
-PROJ_READ_MS = 100.0                     # (code's note) (no note in the code) [ms]
-RANGE_TAU = 0.5                          # (code's note) (no note in the code) [s]
-RANGE_WEBER = 0.0                        # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.17 -> 0): held here at its end
-REACT_MS = 100.0                         # (code's note) (no note in the code) [ms]
-SURPRISE_MS = 0.0                        # (code's note) (no note in the code) [ms]
-VEL_DELAY_MS = 100.0                     # (code's note) (no note in the code) [ms]
-VEL_MIN = 0.0                            # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (30 -> 0): held here at its end
-VEL_TAU = 0.3                            # (code's note) (no note in the code) [s]
-VEL_WEBER = 0.0                          # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0.15 -> 0): held here at its end
+ACQUIRE_MS = 175.0                       # notice delay: an enemy who has just come into view is not reacted to before this [ms]
+AIM2_CAP_ECC = 0.0                       # the cap of the off-centre term [degrees]; ramped by 3.0c over updates 0 to 25 (2.8 -> 0): held here at its end
+AIM2_CAP_SLIP = 0.0                      # the cap of the slip term [degrees]; ramped by 3.0c over updates 0 to 25 (1.1 -> 0): held here at its end
+AIM2_C_ECC = 0.0                         # sight error per degree the enemy is off his view's centre, above AIM2_E0 [degrees per degree]; ramped by 3.0c over updates 0 to 25 (0.01 -> 0): held here at its end
+AIM2_C_SLIP = 0.0                        # sight error per degree a second of retinal slip above AIM2_S0 [degrees per degree/s]; ramped by 3.0c over updates 0 to 25 (0.007 -> 0): held here at its end
+AIM2_E0 = 0.0                            # off-centre angle below which it adds no error [degrees]
+AIM2_FOCUS_GAIN = 0.0                    # frames his focus takes off the read delay (0: none) [frames]
+AIM2_FOCUS_SIG = 1.0                     # the base sight error's factor while his focus lasts [factor]; ramped by 3.0c over updates 0 to 25 (0.7 -> 1): held here at its end
+AIM2_S0 = 5.0                            # retinal slip below which it adds no error [degrees/s]
+AIM2_SMOOTH_K = 1.0                      # factor on the view's inertia (MOUSE_SMOOTH, MOUSE_SMOOTH_FINE); 1: as measured [factor]
+AIM2_SPLIT_W = 1.0                       # share of the sight error kept out of his world picture (map memory, belief, lead geometry) [share, 0 to 1]
+AIM2_W = 1.0                             # blend of the slip and off-centre terms against the old speed term (1: the new terms only) [share, 0 to 1]
+AIM3_FIX_TAU = 0.05                      # how fast the off-centre term fades once he has noticed the enemy [s]; from 3.0c's live file at its end (live_checks.json)
+AIM3_LEAD = 1.0                          # the projectile lead (3.0c's build record: kept, 1) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM3_PURSUIT_GAIN = 1.0                  # the eye's gain following the enemy's bearing [factor]; from 3.0c's live file at its end (live_checks.json)
+AIM3_PURSUIT_TAU = 0.1                   # the eye's lag following the enemy's bearing [s]; from 3.0c's live file at its end (live_checks.json)
+AIM3_RELOAD = 0.0                        # extra jitter after a slow weapon's reload (0: none) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM3_SIZE_A = 0.0                        # the sight error's fixed part (times PERCEPT_SIGMA) [factor]; from 3.0c's live file at its end (live_checks.json)
+AIM3_SIZE_B = 0.390625                   # the sight error per degree of the enemy's apparent half width (times PERCEPT_SIGMA: 0.64 x 0.390625 = 0.25 half widths) [per degree]; ramped by 3.0c over updates 0 to 25 (0.49 -> 0.390625): held here at its end
+AIM3_W = 1.0                             # blend of the eye-pursuit slip and fixation terms against AIM2's (1: AIM3's only) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM5_LEAD = 0.0                          # the hitscan lead (3.0c's build record: none, 0) [share, 0 to 1]
+DRIFT_DELAY = 50.0                       # the drift percept's delay (its inputs, DRIFT_IN, are off in 3.0c; the number is still read) [ms]
+DRIFT_MIN = 2.0                          # the drift's floor [degrees/s]
+DRIFT_SIGMA = 0.0                        # the drift's fixed error [degrees/s]
+DRIFT_SMOOTH = 0.1                       # the drift's smoothing [s]
+DRIFT_TAU = 0.15                         # how slowly the drift's error drifts [s]
+DRIFT_WEBER = 0.1                        # the drift's error, a share of the drift [share]
+FLINCH_MAX = 0.25                        # the flinch's cap [degrees]; ramped by 3.0c over updates 0 to 25 (0 -> 0.25): held here at its end
+FLINCH_PER_DMG = 0.008                   # a hit throws his read of the enemy off by this per point of damage [degrees per point]; ramped by 3.0c over updates 0 to 25 (0 -> 0.008): held here at its end
+FLINCH_TAU = 0.25                        # how fast the flinch fades [s]; ramped by 3.0c over updates 0 to 25 (0.3 -> 0.25): held here at its end
+PERCEPT_SIGMA = 0.64                     # the sight error's scale: the error in where he sees the enemy, times the size term below [degrees]
+PERCEPT_SPEED = 0.0                      # more sight error per degree a second the enemy crosses his view (the old speed term; 0: none) [degrees per degree/s]
+PERCEPT_SPEED_MAX = 1.5                  # the cap of that speed term [degrees]
+PERCEPT_SPEED_MAX_LG = 0.0               # the cap with the lightning gun in hand (0: the cap above) [degrees]
+PERCEPT_SPEED_MAX_RG = 0.001             # the cap with the railgun in hand (0: the cap above) [degrees]
+PERCEPT_TAU = 0.15                       # how slowly the sight error drifts [s]
+PROJ_NOTICE_MS = 100.0                   # a projectile is noticed this long after it comes into view [ms]
+PROJ_READ_MS = 100.0                     # how old his read of a projectile's place and speed is [ms]
+RANGE_TAU = 0.5                          # how slowly the distance error drifts [s]
+RANGE_WEBER = 0.0                        # error in his read of the enemy's distance, a share of the distance (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.17 -> 0): held here at its end
+REACT_MS = 100.0                         # reaction delay: what he reads of an enemy already in view is this old [ms]
+SURPRISE_MS = 0.0                        # extra notice delay for an enemy who turns up far off the crosshair, unexpected (0: none) [ms]
+VEL_DELAY_MS = 100.0                     # how old his read of the enemy's speed is [ms]
+VEL_MIN = 0.0                            # the speed error's floor [game units/s]; ramped by 3.0c over updates 0 to 25 (30 -> 0): held here at its end
+VEL_TAU = 0.3                            # how slowly the speed error drifts [s]
+VEL_WEBER = 0.0                          # error in his read of the enemy's speed, a share of the speed (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.15 -> 0): held here at its end
 
 [player.hand]
 # His hand on the mouse (per player): inertia, its bandwidth, noise, the pad, the view's turn steps
-HAND6 = 0.0                              # (code's note) (no note in the code) [number]
-HAND6_FC = 8.0                           # (code's note) (no note in the code) [number]
-HAND6_STAGES = 2.0                       # (code's note) (no note in the code) [number]
-HAND7_AVG = 0.0                          # (code's note) (no note in the code) [number]
-HB_BETA = 0.5                            # (code's note) (no note in the code) [number]
-HB_CODIR = 1.0                           # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
-HB_FC = 4.0                              # (code's note) (no note in the code) [number]
-LEVEL_PULL = 1.0                         # (code's note) times x every frame (env.level reads it; 1.0 = no pull). Unset: 0.95, the pull of 2026-10-03 exactly. The phase-out 0.95 -> 0.98 -> 0.99 -> 0.995 -> 1 ... [number]; from 3.0c's live file at its end (live_checks.json)
-MOTOR_BASE = 0.015                       # (code's note) (0.10, 0.05 at level 3) hand noise: this share of the view movement, plus a little, per frame (0.14 until 2026-10-06 evening, owner: tune up) [number]
-MOTOR_NOISE = 0.05                       # (code's note) (0.10, 0.05 at level 3) hand noise: this share of the view movement, plus a little, per frame (0.14 until 2026-10-06 evening, owner: tune up) [number]
-PAD_DEG = 600.0                          # (code's note) (no note in the code) [degrees]; ramped by 3.0c over updates 0 to 25 (240 -> 600): held here at its end
+HAND6 = 0.0                              # aim6's blend (aim6 is off in 3.0c: read only to be range-checked) [share, 0 to 1]
+HAND6_FC = 8.0                           # aim6's corner frequency (off in 3.0c: range-checked only) [Hz]
+HAND6_STAGES = 2.0                       # aim6's stages (off in 3.0c: range-checked only) [count]
+HAND7_AVG = 0.0                          # aim7's command average (off in 3.0c: range-checked only) [frames]
+HB_BETA = 0.5                            # ... widened by this per degree a frame of the command [Hz per degree/frame]
+HB_CODIR = 1.0                           # ... widened only while view and command turn the same way (1) or always (0) [share, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+HB_FC = 4.0                              # the hand's bandwidth stage: its corner frequency [Hz]
+LEVEL_PULL = 1.0                         # his pitch is times this every frame with no enemy in view (1: no pull toward level) [factor a frame]; from 3.0c's live file at its end (live_checks.json)
+MOTOR_BASE = 0.015                       # hand noise: plus this a frame [degrees]
+MOTOR_NOISE = 0.05                       # hand noise: this share of the view's movement a frame [share]
+PAD_DEG = 600.0                          # the mouse pad's width: the turn before he lifts the mouse [degrees]; ramped by 3.0c over updates 0 to 25 (240 -> 600): held here at its end
 
 [player.keys]
 # His left hand on the keys (per player): how often they are read, each finger's hold, the hand's budget
-FIRE_HOLD = 4                            # (code's note) fire 175 ms: 2.9 clicks a second (owner, 2026-10-08: 'up the clicks to 3'; 8 frames in v11), zoom 150 ms [number]
-JUMP_EVERY = 1.0                         # (code's note) (the share; read at every frame: live) [number]
-KEY_BURST = 64.0                         # (code's note) (owner, 2026-10-08: 5 a second from v13 on; he asked for 6.8 and [number]
-KEY_EVERY = 1.0                          # (code's note) (owner, 2026-10-08: 5 a second from v13 on; he asked for 6.8 and [number]
-KEY_RATE = 64.0                          # (code's note) (no note in the code) [number]
-KEY_SETS = true                          # (code's note) reversal) from the state they acted from; the weapon key by the key pressed (drawing the weapon in hand presses none, as drawing 'none' does). A finge ... [on or off]
-NO_WALK = false                          # (code's note) (no note in the code) [on or off]
+FIRE_HOLD = 4                            # the fire finger's hold after it acts [frames of 25 ms]
+JUMP_EVERY = 1.0                         # share of frames the jump key alone is read between the hand's readings (1: every frame) [share, 0 to 1]
+KEY_BURST = 64.0                         # the left hand's budget: key actions in a quick burst [key actions]
+KEY_EVERY = 1.0                          # the left hand (keys, weapon choice) is read every this many frames [frames]
+KEY_RATE = 64.0                          # ... and its budget refills at this many key actions a second [key actions/s]
+KEY_SETS = true                          # work out, for each key output, the values that would have played as his draw did (the trainer scores a locked finger's frame as no choice; nothing plays by it) [on or off]
+NO_WALK = false                          # the walk key does nothing [on or off]
 
 [inputs]
 # Groups of inputs and the target machinery they read
