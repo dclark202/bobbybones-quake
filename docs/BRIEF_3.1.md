@@ -1,0 +1,97 @@
+# The brief: build the meld (3.1) in this repository
+
+Written 2026-12-05 by the planning session of the first repository, on the owner's word. For a session started in this folder
+(`C:\Users\dacla\Documents\gh\qlbot2`), so that this repository's `CLAUDE.md` is its rules.
+
+---
+
+You are picking up a decided piece of work: build, in this repository, the code for run 3.1, the full-model meld. Nothing below is
+open for redesign unless you find it wrong, in which case you say so to the owner with your reasons before building anything else.
+You design, criticise, decide with the owner and brief; Opus 5.5 workers (`opus-worker`) write code, run tests and measure, each
+from a full brief. You answer for every number you pass on.
+
+**How the owner wants to be worked with.** He was badly served in the first repository by cheap and quiet shortcuts. The right
+design and never the cheaper, shorter or already-built one. Nothing built that does less than what was asked without telling him
+at the time. A part is described to him only from its code path, read for that purpose. Concise answers, the result first, plain
+words, no odds. Do what he asks and no more; a question is not a go.
+
+## Read first, in this order
+
+1. `CLAUDE.md`, `STATE.md`, `WORKLOG.csv`, `BACKLOG.md` here, and the memory index.
+2. In the first repository (`C:\Users\dacla\Documents\gh\BobbyBones`, read only): `docs/design/PROPOSAL_2026-12-05.md`. The
+   status block at its top holds the owner's decisions and wins over the text below it. Part 2 is this repository, Part 3 the
+   student's architecture with the two literature reads, Part 4 the audit (twenty places where the old build did less than its
+   name said).
+3. There too: `docs/HISTORY.md`, the entries dated 2026-12-05; `docs/design/PRINCIPLES.md` (10 and 11); `docs/runs/3.0/3.0b/CARD.md`
+   and `BUILD.md` (the teacher's run); `docs/guides/ARCHITECTURE.md` and `docs/guides/GOTCHAS.md` for the old code.
+4. `docs/research/README.md` here, for the game.
+
+## Where things stand
+
+- **This repository exists and holds its rules and notes only.** No code yet. Local only: no GitHub repository and no push
+  without the owner's word.
+- **3.0b is training in the first repository** (`duel_gru_3_0b`, started 2026-12-05 18:48; it stops at 120 updates or 14 hours,
+  about 08:48 on 12-06). A separate session monitors it. **You never touch it**: no stop, no restart, no change to its files, its
+  live file, or the first repository's `sim/`, `tools/` or `plugins/` while it runs. Its end (`keep/policy_end_30b.pt`) is the
+  meld's teacher.
+- **What you may use while it runs** is in `STATE.md`: CPU only, at most 4 cores outside the trainer's, below-normal priority, no
+  graphics card. If a job needs more, ask the owner first, naming its cores and its length.
+
+## What was decided (the owner, 12-05)
+
+**The meld.** A fresh network is taught by the whole of 3.0b's stack; it is not the old weights carried on. The student plays its
+own games. The frozen teacher runs beside it on the student's frames, with its own memory, and the student is pulled towards the
+teacher's final choices (the divergence from the teacher's choice to the student's, on every output) while the normal pays run
+from the first update. The pull fades to zero on the clock (about update 100); the teacher's value is taught too; the point where
+the pull reaches zero is watched as a stage of its own. Layer normalisation in the student; no matching of hidden features. The
+meld is judged only by games against its teacher.
+
+**The student is forward-looking, not a copy.** The owner's words: "the existing network sucks"; the student is built for what
+strategy must become (chasing the enemy, holding a place, delaying and denying items), and whatever is known to be wanted later
+must be addable without another meld. The teacher teaches the part it knows; the rest is open from the first update, taught by
+pay alone. The student is matched to the teacher only among the choices the teacher can make.
+
+**The shape.**
+
+| Part | Size, rate | Job |
+|---|---|---|
+| Brain | 512 | Knows the game state. Trained only on the simulator's truth; reads rows (the event list) |
+| Head | 1024, 5 times a second | Decides the goal and how to play it: picks from a list of candidates (item places, zones, the enemy's believed position with a real route to it) and sends the hands a learnt signal |
+| Hands | 512, 40 times a second | Move, aim and shoot. No separate movement network |
+| Critic | its own network, training only | Estimates what is coming from the whole truth (the enemy's real place, stack and weapons, the item timers). It changes no pay; he plays on his own senses |
+
+Also built in from the start: the event list, the style input, and a goal list held as data, so that a new kind of goal is a new
+row and not a new output. Later, not now: the brain modelling this opponent (`BACKLOG.md` B-1).
+
+**The game he plays** is 3.0b's, with the old stack's known faults put right here: "the enemy" as a goal leads to the enemy's
+believed position; the pros' holding places and every input made from the pros' choices are dropped; each saved network carries
+its own per-player settings and plays with them in every seat, the league included; every input has a measured average and spread;
+one settings file is the game for training, the checks and the server; nothing switched off is kept; one code path for the
+simulator and the server. The hand, the keys and the maps are in `STATE.md`.
+
+## Open, the owner's to decide (bring him a recommendation; do not choose)
+
+- The pay for holding a place and for denying an item.
+- Who he trains against (the league's variety; exploiters).
+- What becomes of the win-chance judge.
+- Any detail of the shape that the proposal leaves unsaid and that is a real fork: for example what the head's signal to the
+  hands is, what the candidate list holds on each map, what the critic reads, how the teacher's 17 targets map onto the
+  candidate list. An unspecified detail that is not a fork is decided from the design's intent and written in `WORKLOG.csv`.
+
+## The order of work
+
+1. **The design pages** (`docs/design/`: the game, brain, head, hands, critic, the meld, and the principles that have worked),
+   each written from the decisions above and from the old code as read, each ending with its forks. **The owner approves a part's
+   page before code is written for that part.** In this step you are in a design chat: be critical, recommend, and do not build.
+2. **Carry the game over by cuts that are each proven.** Start from the first repository's final simulator as 3.0b plays it and
+   take out what this repository does not keep, one cut at a time. Each cut is shown by a fixed-seed replay to leave the game
+   identical, or its difference is named and is the intended one. Every name gets a test for what it does (rule 8). A network
+   that plays goes through one entry that maps its inputs by name, never a call of its own (the fault of 12-05, `WORKLOG.csv` W-010).
+3. **The network, the trainer, the play side** (checks and server on the same code path), `SPEC.md` written by a tool from the
+   code and the settings file, then the three tests before a start. The graphics card is free once 3.0b has ended.
+4. **3.1's card** for the owner's go: the changes, each hand-set or assumed part and what would show it wrong, the weaknesses
+   unasked, the research check, the stages, the length (ask him).
+
+Every step that executes gets its `WORKLOG.csv` row when it starts and its result when it ends; `STATE.md` changes in the same
+commit as what changes it. Size tests to minutes and brief only the tests a decision rests on. There is no deadline: the owner
+would rather this take months and be right.
