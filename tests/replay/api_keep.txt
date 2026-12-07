@@ -1,6 +1,7 @@
 # The names the first repository's callers of the game use on it (its trainer and worker, the checks' player, the teacher's
 # helpers, the server plugins), read at 47f2017; less the ones only off features call (instructions, via points, nearby rows,
-# weapon timing, the combat order, aim6, test-room courses). tests/replay/dead.py keeps these (stage 3 of the carry).
+# weapon timing, the combat order, aim6, test-room courses; part 1b: the test map, the rail drill, the races, the round starts
+# whose share is 0, the head's events, the legs' turn correction). tests/replay/dead.py keeps these (stage 3 of the carry).
 ACQUIRE_FRAMES
 ACTION_DIMS
 AHEAD_IN
@@ -37,7 +38,6 @@ COMBAT
 CONTACT_FREE
 CONTACT_S
 CONTROL_D
-COURSE
 CROUCH_FIX
 DESC_OX
 DODGE_G
@@ -57,7 +57,6 @@ FG_CAND
 FG_KIND
 FIGHT
 FIGHT_D
-FIGHT_START_P
 FIGHT_TARGET
 FIRE_QL
 FOCUS_SECS
@@ -67,7 +66,6 @@ GAME_FRAMES
 GAME_LEN
 GAME_ON
 GAME_P
-GEN_START_SHARE
 GL
 GONE_BELIEF
 HAND6_ON
@@ -76,7 +74,6 @@ HAND_TEACH
 HAND_TEACH_GENERAL
 HAND_TEACH_REDRAW
 HC_COLS
-HEAD_EVENTS
 HEAR
 HEAR_EVT
 HEAR_FIX
@@ -121,7 +118,6 @@ KEY_BURST
 KEY_EVERY
 KEY_SETS
 KEY_SET_OUTS
-LATE_P
 LEGS
 LEGS_HEAD
 LEGS_IN
@@ -141,10 +137,8 @@ M
 MAX_CELLS
 MG
 MG_TICK
-MID_START_P
 MOMENTS
 MOMENT_P
-MOMENT_WEIGHTED
 MOTOR_BASE
 MOTOR_NOISE
 MOUSE_DENSE
@@ -188,7 +182,6 @@ OUT_LIVE
 OVERTIME
 PAY_SPLIT
 PAY_TERMS
-PEOPLE_START_SHARE
 PERCEPT_SIGMA
 PERSONAS
 PG
@@ -199,25 +192,9 @@ PREAIM_PAY
 PROJ_FIX
 PRO_START_LEN
 PRO_START_P
-RACE
-RACE_A
-RACE_B
-RACE_LOG
-RACE_LOG_DIR
-RACE_OWN
-RACE_P
-RACE_REF
 RAIL_FAR_HI
 RAIL_FAR_LO
 RAIL_FAR_PAY
-RAIL_START_LEN
-RAIL_START_P
-RCK_COLS
-RC_KIND
-RDRILL
-RDRILL_P
-RDR_BANDS
-RDR_SB
 REACT_FRAMES
 REFIRE
 RELOAD_JITTER
@@ -234,7 +211,6 @@ RJ_ONLY_MAP
 RJ_TEACH
 RL
 RL_QL
-ROUTE_COPY
 RUN_TARGET_W
 SEAT_AIM
 SEAT_DELAYS
@@ -250,8 +226,6 @@ STYLE_W
 SURPRISE_MS
 SWITCH
 TARGETS
-TA_HEAD
-TA_SHUT
 TRACK_UNSEEN_CAP
 TURN
 TURN_23
@@ -337,11 +311,6 @@ aim_weapons
 am_best
 ammo
 append
-arena_full_p
-arena_len
-arena_rooms
-arena_sets
-arena_stack
 armor
 aux
 bel_t
@@ -364,13 +333,9 @@ close_p
 cmb_live
 cmb_over
 col
-collect_fight_p
 contact_seat
 cool
 count_even
-course
-course_len
-courses
 detach
 dg_fire
 dg_fire_lg
@@ -379,7 +344,6 @@ dmg_life
 dmg_on
 dmg_reward
 dmg_taken_w
-drift_clear
 drill_p
 drill_weapons
 drop_kn
@@ -403,7 +367,6 @@ field
 fight_feat
 fire_cd
 fire_last
-fixed_kind
 flinch
 flinch_on
 focus
@@ -493,13 +456,6 @@ kind
 kind_p
 known
 known2
-lab
-lab_aim_len
-lab_course_ids
-lab_force
-lab_gun_p
-lab_items_p
-lab_p
 legs_keep_who
 legs_lg
 legs_live
@@ -523,10 +479,8 @@ nI
 near_c
 near_item_p
 no_walk
-note_combat
 note_dealt
 note_death
-note_frame
 note_hit
 note_holds
 note_hunt
@@ -560,11 +514,6 @@ pop
 proj_clear
 ra
 rage
-rc_mine
-rc_on
-rc_rk
-rdr_m
-rdr_on
 react_frames
 react_seat
 reshape
@@ -621,7 +570,6 @@ teacher_w
 to
 trail_t
 turn_dir
-turn_sum
 update
 v02_bt
 v02_cell

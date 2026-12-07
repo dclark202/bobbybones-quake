@@ -38,57 +38,7 @@ ES_SD_A = S.ES_SD_A
 ES_TAU = S.ES_TAU
 ES_BAND_VAR = 25.0 ** 2 / 12.0                             # the spread of a health known to lie in a band of 25
 EN_ON = False or True
-# v0.4, the head (docs/v0.4/BUILD_v0.4.md section 3), HEAD_EVENTS=1 (a PLAY_VAR, off by default): what happened to him since
-# the head last asked, as he could know it (never more than his inputs could tell him). head_events() gives [players, 32]
-# float32 (HEAD_EVENT_COLS) and starts the count again; the trainer asks on the head's ticks. Fed by hooks that a game
-# server's plugin calls too (it never calls step()):
-#   note_combat(dealt, taken, frag, died)   dmg_dealt, dmg_taken (points; kept / 100), frag, died: step() from its books
-#                                           of the frame (info["aux"]'s columns of the same names), once a frame
-#   note_frame()                            en_seen (frames with an enemy noticed, as a share of the frames counted here),
-#                                           en_pain (and en_heard: the pain sound is an event sound), weapon_change,
-#                                           takeoff, fall_land: once a frame, after the senses, the pain sound and the
-#                                           weapon in hand are set for the frame
-#   _hear()                                 en_heard: the enemy's event sounds he hears (a shot, a pickup of a big item or
-#                                           a weapon, a jump, a teleport); never the steady hum or running steps (hear())
-#   note_take(i, it)                        took_*: his own pickup; en_took_*: another's pickup he saw (noticed in view) or
-#                                           heard (HEAR_EVT), not in movement rounds and solo rooms
-#   note_respawn(k, who)                    resp_*: an item's return heard (HEAR_EVT)
-#   note_event(i, name, value)              anything else, by column name (adds)
-# A round's end (done) starts a player's count again at the next step (the frame that ended it is still in the count, for
-# a tick on that frame). Off: nothing of this is computed or kept, the simulator is today's.
-# With it on, also the win label in info["aux"] (labels only, never inputs; AUX_COLS' last two):
-#   win_game    the number of the whole game (GAME_P) or mid-game start (MID_START_P) the frame just played belongs to (a
-#               running number of this simulator, from 0); -1: none (a normal round, an item run, a late round, a spawn start)
-#   win_band    on the frame that ends such a game (done): the band of his final score margin (his frags less the best of
-#               the others', a mid-game start's saved score included, overtime played out): 0 for -5 or less, 1 for -4 to -1,
-#               2 level, 3 for 1 to 4, 4 for 5 or more (WIN_BAND_EDGES); -1 on every other frame
-HEAD_EVENTS = False
-HEAD_EVENT_COLS = ("dmg_dealt", "dmg_taken", "frag", "died", "en_seen", "en_heard",
-                   "took_mh", "took_ra", "took_ya", "took_rl", "took_rg", "took_lg", "took_small",
-                   "en_took_mh", "en_took_ra", "en_took_ya", "en_took_rl", "en_took_rg", "en_took_lg", "en_took_small",
-                   "resp_mh", "resp_ra", "resp_ya", "resp_wp", "en_pain", "weapon_change", "takeoff", "fall_land",
-                   "took_pg", "took_gl", "en_took_pg", "en_took_gl")
-#   dmg_dealt, dmg_taken  points (health and armor together) / 100: dealt to other players; taken from anything (enemies,
-#                         his own splash, lava, falls)
-#   frag, died            frags he made of another player; his deaths of anything (counts)
-#   en_seen               the share of the frames with an enemy noticed in view (his reaction time and acquire delay, as
-#                         the inputs); en_heard: the enemy's event sounds he heard (see _hear() above, and his pain
-#                         sounds), a count capped at HEAD_HEARD_CAP a tick
-#   took_*                his pickups by class: mega, red armor, yellow armor, rocket launcher, railgun, lightning gun,
-#                         plasma gun (took_pg), grenade launcher (took_gl), small = everything else (health, shards, green
-#                         armor, ammunition, the shotgun, the heavy machine gun)
-#   en_took_*             the same classes, for the pickups of others he saw or heard
-#   resp_*                the returns he heard: mega, red armor, yellow armor, any weapon
-#   en_pain               the enemy's pain sounds he heard; weapon_change: the weapon in his hand changed (not at a spawn)
-#   takeoff               he left the ground going up (over 100 u/s: a jump, a jump pad); fall_land: he landed
-#                         HEAD_FALL_DROP units or more below where he left the ground
-N_HEAD_EVENTS = 32
-assert len(HEAD_EVENT_COLS) == N_HEAD_EVENTS
-HEAD_COL = {k_: i_ for i_, k_ in enumerate(HEAD_EVENT_COLS)}
-HEAD_FALL_DROP = 64.0
-HEAD_HEARD_CAP = 8.0                                       # en_heard: at most this many a tick (a tick is 8 frames)
-WIN_BAND_EDGES = (-4.5, -0.5, 0.5, 4.5)                    # margin -> band: np.digitize(margin, WIN_BAND_EDGES)
-WIN_KINDS = (1, 3)                                         # self.game: a whole game, a mid-game start
+N_HEAD_EVENTS = 32                                         # (the head's events, HEAD_EVENTS: never counted; head_events() gives zeros)
 N_RAIM = 20
 RAIM_FAR, RAIM_WALL, RAIM_WALL_N = 4096.0, 192.0, 8
 PF_SLOTS, PF_F = 3, 13

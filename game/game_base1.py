@@ -151,11 +151,6 @@ MOVE_SCALE, MOVE_ARRIVE = 0.2, 0.3                     # movement rounds: reward
 # that is lying there, drawn at random, the next one when he has it), he is paid for every second of the way gained,
 # loses the same for every second that passes, and gets a bonus on taking it. The game's spawn, real pickups.
 RUN_LEN, RUN_SCALE, RUN_ARRIVE = 60.0, 0.2, 0.5
-# Collect, then fight (the second half of the owner's solo-run idea: "actually see the benefit of picking them up"): a
-# share of the item runs (COLLECT_FIGHT_P) turns into a fight after RUN_COLLECT seconds. Half of the seats, drawn at
-# random, are put back to a plain spawn; the others keep what they gathered. So he meets, from both sides, a fight
-# that was decided by what was collected before it.
-RUN_COLLECT = 20.0
 # The weapon rule (owner, 2026-10-07: "rockets are probably the most used weapon in the game, he needs to be coaxed
 # into using them"; he picked the launcher up nine times in three games against Nightmare and never fired it): what a
 # plain player would hold at this distance from an enemy seen in the last 1.5 s, among the weapons he has with ammo:
@@ -215,7 +210,6 @@ ZOOM = 0.4
 FOV_H, FOV_V = math.radians(50.0), math.radians(37.5)
 UNSEEN = -1.0
 VEL_REACT_FRAMES = 8                                   # the enemy's velocity is known 200 ms late
-ITEMS_ROOM_REWARD = 0.5                                # per pickup in the lab map's items room
 FALL_MED, FALL_FAR = 40.0, 60.0                        # Quake 3 fall damage: 5 above "medium", 10 above "far"
 # scripted fighter styles, good and bad. Columns: turn gain, aim noise (deg), backs off below this distance,
 # advances above this distance, fixed weapon (-1 = rockets close / lightning mid / rail far, -2 = random)
