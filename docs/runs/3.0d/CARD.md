@@ -37,16 +37,20 @@ instead of stepping; the four "what each key would do" inputs are cut; B's build
 | A2 | The movement network bolted to the hands adds into his memory and onto his key and turn scores on every frame with a way, in sight of the enemy too | Its three adds are multiplied by a factor that is 0 on every frame he sees the enemy and climbs in a straight line back to 1 over the 2 seconds after he loses sight (`CONTACT_S`). On the schedule the factor is blended in from update 0 (no effect) to update 25 (full). Out of contact it walks his way as before, the way to the enemy included | In a fight a route-walker pushes his legs and his mouse toward a place. After A1 it carries him to the fight and lets go |
 | A3 | Eight of his 17 targets are the pros' holding places (12.4% of his time) | They leave the list: their scores are taken out before the draw, so his odds over the other targets keep their ratios | Rule 13; the meld has no such rows, so the teacher's time on them cannot be taught |
 
-### B. Body, aim and fire are one choice (owner's decision W-048, W-049; the form is proposed; `DETAILS.md` 2)
+### B. The movement-and-aim part, added beside the hands (decided, owner 12-07, W-058; `DETAILS.md` 2)
+
+3.0c's hands are one network whose one output layer gives every score (keys, turn, pitch, fire); there is no aim network to
+replace, and his aim lives in that layer. So the part **adds** to those scores. It is bolted on, always present, has a cost on
+the size of what it adds, and goes away at the meld, where the new hands are built with aim reading the body from the start.
 
 | # | Today | 3.0d |
 |---|---|---|
-| B1 | Forward/back, strafe and jump/crouch are three separate rolls | **Body:** one output over their 27 combinations. It starts with exactly the odds the three give today |
-| B2 | Turn and pitch are rolled without knowing this frame's keys | **Aim:** the hands' layer that makes the turn's 61 and the pitch's 35 scores also reads the body that will play (after the fingers' 100 ms holds, by the game's own rule). New weights start at zero |
-| B3 | Fire is rolled without knowing this frame's keys or aim | **Fire:** its score also reads the body and the turn and pitch steps just drawn. New weights at zero |
+| B1 | Forward/back, strafe and jump/crouch are three separate rolls from the hands' scores (plus the movement network's add) | The same three rolls. The part adds to their scores, read from the hands' memory |
+| B2 | Turn and pitch are rolled without knowing this frame's keys | The part adds to the turn's 61 and the pitch's 35 scores, reading the hands' memory **and the keys that will play** this frame (after the fingers' 100 ms holds, by the game's own rule) |
+| B3 | Fire is rolled without knowing this frame's keys or aim | The part adds to the fire score, reading the keys that will play and the turn and pitch steps just drawn |
 
-These are the hands' own output weights, learnt at the hands' own rate, with no cost on their size. Update 0 plays exactly as
-3.0c's end.
+Its last layers start at zero, so update 0 plays exactly as 3.0c's end. The cost on its adds' size starts at the weight the item
+picker's add carries (0.01). No single 27-way body output in 3.0d: that is for the new network.
 
 ### C. What he is told (proposed; `DETAILS.md` 3)
 
@@ -122,7 +126,8 @@ game, and each seat under its own hand.
 | The view's change of speed, typical and large; share of view speed the enemy's motion explains | 3.0c 1.23 / 4.27; 0.36. 2.4i 0.61 / 2.2; 0.55. People 0.4-0.5 / 1.4-1.9 |
 | The spread of his turn odds; weight on both sides; most likely step the fastest; the spread on the 4 frames before a rocket | 3.0c 4.65 degrees a frame; 3.0b 39%; 3.0c 29%; new |
 | Does he steer against his own lean: how his odds' average next frame goes with this frame's lean | New. Clearly negative (under -0.15): he is cancelling the dice, not narrowing |
-| The size of the new weights (B2, B3, C); how far the body's odds are from the product of three keys | Zero at update 0 |
+| The size of what the part adds to the keys, the aim and fire; the size of the new inputs' weights | Zero at update 0 |
+| The movement network's add in contact, beside the part's | Read only; nothing switches it |
 | Mega and red armor shares, speed, key changes refused, empty weapon in hand | 3.0c 52% / 39%, 309, 36%, 1.35% |
 
 **Shown wrong, reported at once, at update 40:**
@@ -160,7 +165,10 @@ game, and each seat under its own hand.
 - **The judge still pays for stack at pickup** through 3.1.
 - **Two collectors do not punish each other in self-play.** 3.0d gives him the means to hunt; whether hunting wins depends on
   opponents that make collecting lose, and those come after the meld.
-- **The joint choice is one frame deep.** A strafe he will start next frame is not known to this frame's aim.
+- **The part reads one frame deep.** A strafe he will start next frame is not known to this frame's aim.
+- **The movement network still adds in a fight.** With "the enemy" now leading to the enemy, its add pulls toward walking at
+  him when he is the target. It only adds to scores; the hands and the part can outweigh it. Its size in contact is read.
+- **A cost on size slows a part that starts at zero**, and the aim's answer to a strafe is not small (0.9 to 1.5 degrees a frame).
 - **Narrow odds may not end the shake.** Over half of it may be full-speed steps flipped left and right to drive the hand's
   inertia faster (most likely step the fastest on 29% of frames). The dice do nothing against that. The hand is decided
   (`aim_1.0`) and is not reopened here; the readouts say if it has to be.
@@ -225,6 +233,9 @@ game, and each seat under its own hand.
    everywhere). A hard override of his movement is forbidden; what touches his movement from beside the network is an additive
    score, always present, with a cost on its size, bolted on, and gone at the meld. The readout of the movement network's add
    in contact stays, as a readout only.
-7. **The movement-and-aim part:** its form (card B) is being decided with the owner; until then B is not final.
+7. **The movement-and-aim part is the bolted-on, additive one** (owner 12-07, W-058: "Ok that seems right to me"): section B as
+   written above. Three separate key rolls stay; the part adds to the keys', the aim's and fire's scores with a cost on its
+   size; the aim's add reads the keys that will play. Shown wrong at update 40 by its adds still near zero (the cost too heavy)
+   or larger than the movement network's alarm size of 40 (too light).
 
 Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.

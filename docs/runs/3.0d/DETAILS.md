@@ -46,31 +46,30 @@ teaches him to narrow them; under a lean they cost him, and narrow odds are smoo
 (0.52) is under half of what is measured on him (1.23): the rest is his odds themselves swinging and their weight on the fastest
 steps, which the bell-shaped model does not have.
 
-## 2. Body, then aim, then fire (card B)
+## 2. The movement-and-aim part (card B; decided W-058)
 
-The order inside a frame:
+A part beside the hands, bolted on, always present, gone at the meld. It never replaces a choice: it adds to the hands' scores
+and the draw is his. The order inside a frame:
 
-1. The hands read their inputs and memory, as today.
-2. **Body.** One draw over the 27 combinations of forward/back (3) x strafe (3) x jump/crouch (3). Its scores are the sum of the
-   three keys' scores as today (so the odds are exactly today's product) plus a new 27-wide output of the hands' output layer that
-   starts at zero. The movement network's adds, out of contact, go onto the three keys' scores as today. Walk stays its own key.
-3. **The body that will play** is worked out by the game's own finger rule: a finger inside its 100 ms hold plays the key it
-   holds; a free finger plays the key just drawn. `limit_keys` is split into a part that only answers this and the part that
-   changes the game's state.
-4. **Aim.** The turn's 61 and the pitch's 35 scores are the hands' as today plus new weights that read the body that will play
-   (11 numbers: forward/none/back, left/none/right, none/jump/crouch, walk or not) together with the hands' memory. New weights
-   start at zero. Then turn and pitch are drawn through the dice of section 1.
-5. **Fire.** The fire score is the hands' as today plus new weights that read the body that will play and the turn and pitch
-   steps just drawn (as their degrees a frame, and the hands' memory). New weights at zero.
+1. The hands read their inputs and memory and give their scores, as today; the movement network adds its own as today.
+2. **Keys.** The part adds to the scores of forward/back (3), strafe (3) and jump/crouch (3), read from the hands' memory (512).
+   The three keys and walk are drawn as today, each on its own.
+3. **The keys that will play** are worked out by the game's own finger rule: a finger inside its 100 ms hold plays the key it
+   holds; a free finger plays the key just drawn (crouch and walk share the little finger, so walk is drawn before this).
+   `limit_keys` is split into a part that only answers this and the part that changes the game's state.
+4. **Aim.** The part adds to the turn's 61 and the pitch's 35 scores, reading the hands' memory and the keys that will play
+   (11 numbers: forward/none/back, left/none/right, none/jump/crouch, walk or not). Turn and pitch are drawn through the dice
+   of section 1.
+5. **Fire.** The part adds to the fire score, reading the hands' memory, the keys that will play and the turn and pitch steps
+   just drawn (each as degrees / 10 and as a squashed value).
 6. Weapon key, lift and the target: as today.
 
-For the learner: the stored choices are as today plus the body that played; the odds of body, aim and fire are recomputed in the
-same order from what was stored. A locked finger still records no choice (3.0c's key sets): over the body's 27 odds, the set of
-combinations that would have played the same. No cost on the size of the new weights; they are trained with the hands' own step.
+Form: three small heads on the part, each one hidden layer (64 for the keys and the aim, 32 for fire); the last layer of each
+starts at zero, the layer before it starts as any layer does. Cost: the squared size of what each head adds, at weight 0.01
+(the item picker's add's weight; set by hand).
 
-Form of the new weights (for the build; proposed): one hidden layer of 128 between (the hands' memory, 512, and the 11 or 13 new
-numbers) and the added scores, its last layer at zero. The alternative, new columns on the existing output layer, cannot make the
-right answer depend on the distance to the enemy and the key together.
+For the learner: the stored choices are as today plus the keys that played; the scores of keys, aim and fire are recomputed in
+the same order from what was stored. A locked finger still records no choice, per key, as in 3.0c. `KEY_EVERY` is 1, asserted.
 
 ## 3. The inputs (card C)
 
@@ -152,15 +151,8 @@ In 3.0d the dial goes from 0 at update 0 to 1 at update 10 and stays: the item p
 The pay's settings do not change. `BIG_PICK_SEQ` stays: `game/game_step.py` 245 pays it for a big weapon (`kind == "wp"`), the
 first, second and third of a life.
 
-## 7. Build notes for B from the review (to be checked at the build)
+## 7. For the meld's page (not 3.0d)
 
-- Walk is drawn with the body before "the body that will play" is worked out: crouch and walk share the little finger
-  (`game/game_keys.py`), so one can block the other.
-- A locked finger's "set of choices that would have played the same" becomes a set over the 27 combinations (27 bits); nothing
-  that stores it may cut it short. No width bonus on the body (3.0c has none on forward and strafe).
-- The new layers: 64 wide for the aim, 32 to 64 for fire (not 128); only the last layer starts at zero, the one before it starts
-  as any layer does, or nothing would ever learn.
-- Fire reads the drawn steps as degrees / 10 and as a squashed value, so a half-degree tick and a 15-degree flick are both readable.
-- `KEY_EVERY` is 1 (the keys are read every frame), so the jump read between readings never happens; asserted.
-- `MELD.md` 3.3 follows when this is decided: the student has the same body, aim, fire order, and the teacher's aim and fire odds
-  are read with the student's played body.
+The single body output over every key combination, and aim and fire built into the hands' own outputs, are the new network's
+(`docs/design/FIGHT_PLAN.md` section 5). `MELD.md` 3.3 follows from this card: the teacher's aim and fire scores exist only given
+the keys that play, so they are read with the student's played keys.

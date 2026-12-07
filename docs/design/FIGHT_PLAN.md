@@ -52,10 +52,12 @@ because the teacher's is wrong there. A teacher that fights is worth more than a
 
 ## 3. The rules proposed for every design from here
 
-- **R1. Only his own network moves him, always** (owner 12-07, W-055: "ABSOLUTELY NOTHING should take over movement, period").
-  Nothing beside it adds to his keys, mouse or fire, in a fight or out of one. Ways reach him as inputs only.
+- **R1. Nothing overrides his movement** (owner 12-07, W-056, W-057). No part replaces his choice or switches on a state of
+  the game. A part beside the network may only add to his scores, always present, with a cost on its size, and it goes at
+  the meld.
 - **R2. The enemy is a real destination and a real object of his inputs,** always. No place stands in for him.
-- **R3. Body, aim and fire are one choice,** made by the network's own outputs.
+- **R3. Body, aim and fire are decided together:** the aim reads the keys he is pressing, fire reads both. In the old network
+  by a part added beside the hands; in the new network by the hands' own outputs.
 - **R4. Items are worth what they do for fights and wins.** After the meld nothing pays for a pickup as such.
 
 ## 4. Now: 3.0d, in the existing network
@@ -66,16 +68,12 @@ Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
 same and takes it from here. The fight options' points and the pros' spots no longer stand in for his place.
 
-**WITHDRAWN (owner 12-07, W-057): the movement network stays exactly as in 3.0c, adding on every frame with a way; nothing switches or fades it. See `docs/runs/3.0d/CARD.md`, decision 6.** **N2. The movement network adds nothing, anywhere** (R1; decided W-055). Its three adds go from full at update 0 to nothing at
-update 25 on every frame, and the part is then gone. He walks by his own keys from his ways' inputs.
+**WITHDRAWN (owner 12-07, W-057): the movement network stays exactly as in 3.0c, adding on every frame with a way; nothing switches or fades it. See `docs/runs/3.0d/CARD.md`, decision 6.** **N2. The movement network stays exactly as in 3.0c** (decided, W-057): it adds where he has a way, always; nothing switches
+or fades it.
 
-**N3. Body, then aim, then fire: one choice in the hands' own output layer.** Not a part beside it and no cost on its size.
-- **Body:** one output over the 27 combinations of forward/back, left/right and jump/crouch (walk stays its own key). It starts
-  with exactly the odds the three separate keys give today.
-- **Aim:** the layer that makes the turn's 61 and the pitch's 35 scores also reads the body that will play (after the fingers'
-  holds, by the game's own rule). The new weights start at zero.
-- **Fire:** the fire score also reads the body and the turn and pitch steps just drawn. New weights at zero.
-- Update 0 plays exactly as 3.0c's end. After that these are the hands' own weights, learnt at the hands' own rate.
+**N3. The movement-and-aim part, added beside the hands** (decided, W-058; `docs/runs/3.0d/CARD.md` B): it adds to his key
+scores, to his turn and pitch scores reading the keys that will play, and to his fire score reading the keys and the steps
+drawn; always present, a cost on its size, zero at update 0, gone at the meld.
 
 **N4. Inputs that tie body to aim** (7, all at zero weight at the start; definitions and scales in `docs/runs/3.0d/DETAILS.md` 3):
 the enemy's slide across his view, left-right and up-down, each split into the enemy's part and his own part (4); his sideways
