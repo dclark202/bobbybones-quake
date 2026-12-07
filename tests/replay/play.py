@@ -25,7 +25,7 @@ GAME_ROOT = [ROOT]                   # the repository whose game/ and settings/ 
 GAME = os.path.join(ROOT, "game")
 
 
-ENTRY = "duel_env_ffa30c"           # the game's module that builds a game (new_game), as 3.0c loads it
+ENTRY = "duel_env_ffa"              # the game's module that builds a game (new_game)
 def env_check(paths):
     """the interpreter against the pin (settings/interpreter.toml, the settings loader's own check) and against each recording's
     versions where it stores them: a list of the differences"""
@@ -54,6 +54,8 @@ def build(meta):
     ref = meta.get("ref_root") or os.path.dirname(os.path.dirname(os.path.dirname(meta["worker_args"]["bsp"])))
     C.PATH_ROOTS[:] = [(P.REPO, ref)]
     E = importlib.import_module(ENTRY)
+    if not hasattr(E, "new_game"):                          # (a tree from before part B: its wrapper module built the game)
+        E = importlib.import_module("duel_env_ffa30c")
     wa = meta["worker_args"]
     env = E.new_game(meta["map"], int(wa["matches"]), int(wa["seed"]))
     return E, env, (lambda c: None)       # (the curriculum's values are the settings file's: the trainer's message changes nothing)
@@ -130,6 +132,9 @@ def build_stage1(meta):
     return E, env_, curriculum
 
 
+MOMENTS = [None]                    # --moments: the saved moments are compared by name (a dump a full frame), not by one hash
+
+
 def replay(path, frames=None, quiet=False):
     import numpy as np
     z = np.load(path)
@@ -197,6 +202,11 @@ def replay(path, frames=None, quiet=False):
             maxd["legs"] = max(maxd["legs"], _cmp_arr(fail, t, "legs inputs", lx_r[t], lx))
         full = (ref_state[t] != SKIPPED.encode()).all() if len(ref_state) > t else True
         st = state_digest(env, slow=set(n for n, v in zip(names, ref_state[t]) if v == SKIPPED.encode()), full=False) if not full else state_digest(env)
+        if MOMENTS[0] is not None:
+            st.pop("mom_bank", None)
+            if full and hasattr(env, "mom_bank"):
+                from tests.replay.common import moments_digest
+                MOMENTS[1][t] = moments_digest(env.mom_bank, getattr(E, "INPUT_SRC", None))
         _cmp_state(fail, t, names, ref_state[t], st, rep)
         if not quiet and (t + 1) % 1000 == 0:
             print("  {} frame {}: {} differences so far ({:.0f} s)".format(meta["map"], t + 1, len(diffs), time.perf_counter() - t0), flush=True)
@@ -205,6 +215,8 @@ def replay(path, frames=None, quiet=False):
     rep["seat_frames"] = T * int(meta["n"])
     rep["largest"] = maxd
     rep["identical"] = rep["first"] is None
+    if MOMENTS[0] is not None:
+        json.dump(MOMENTS[1], open(MOMENTS[0], "w"))
     return rep
 
 
@@ -243,7 +255,7 @@ NOT_COMPARED = {
 def _cmp_state(fail, t, names, ref_row, st, rep):
     bad = []
     for k, h in zip(names, ref_row):
-        if k in NOT_COMPARED:
+        if k in NOT_COMPARED or (MOMENTS[0] is not None and k == "mom_bank"):
             continue
         h = h.decode() if isinstance(h, bytes) else str(h)
         if h == SKIPPED:
@@ -286,6 +298,8 @@ def run_each(a):
                 cmd += ["--frames", str(a.frames)]
             if a.coverage:
                 cmd += ["--coverage", rp + ".cov.json"]
+            if a.moments:
+                cmd += ["--moments", os.path.join(a.moments, os.path.basename(p) + ".moments.json")]
             run.append((p, rp, subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=child_flags())))
         time.sleep(1)
         for r in list(run):
@@ -319,6 +333,7 @@ def main():
     ap.add_argument("--coverage", default=None, help="write the game's executed lines here (json; one recording a process)")
     ap.add_argument("--work", default=None, help="a folder for the child processes' reports (default: a new temporary folder)")
     ap.add_argument("--game-root", default=ROOT, help="the repository whose game/ and settings/ are replayed (default: this one)")
+    ap.add_argument("--moments", default=None, help="compare the saved moments by name: write their digests here (json; one recording)")
     a = ap.parse_args()
     GAME_ROOT[0] = os.path.abspath(a.game_root)
     pin()
@@ -337,6 +352,8 @@ def main():
             from tests.replay.common import Coverage
             cov = Coverage(glob.glob(os.path.join(GAME_ROOT[0], "game", "*.py")))
             cov.start()
+        if a.moments:
+            MOMENTS[:] = [a.moments, {}]
         reps = [replay(a.recordings[0], a.frames)]
         if cov:
             cov.stop()
@@ -349,7 +366,7 @@ def main():
         for d_ in r["diffs"][:a.show]:
             print("    frame {frame}: {what}: {detail}".format(**d_))
         if r["missing_attrs"]:
-            print("  attributes the game no longer has: {}".format(len(r["missing_attrs"])))
+            print("  attributes the game no longer has: {}: {}".format(len(r["missing_attrs"]), ", ".join(sorted(r["missing_attrs"]))))
         if r["new_attrs"]:
             print("  attributes the reference does not have: {}".format(", ".join(r["new_attrs"][:30])))
     if a.report:

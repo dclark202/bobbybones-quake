@@ -93,7 +93,6 @@ WIN_KINDS = (1, 3)                                         # self.game: a whole 
 N_RAIM = 20
 RAIM_FAR, RAIM_WALL, RAIM_WALL_N = 4096.0, 192.0, 8
 PF_SLOTS, PF_F = 3, 13
-PF_KINDS = ("rl", "gl", "pg")                              # the lists, and the order of the fallback
 N_PREF = PF_SLOTS * PF_F
 PF_SELF, PF_LIFT, PF_TOL = 160.0, 2.0, 24.0
 N_EMG = 8
@@ -168,14 +167,6 @@ COVER_PAY = S.COVER_PAY
 assert 0.0 <= EDGE_PAY <= 0.01 and 0.0 <= COVER_PAY <= 0.1, "EDGE_PAY within 0 .. 0.01, COVER_PAY within 0 .. 0.1"
 SP_ITEM_SOON, SP_ITEM_AWAY = 10.0, 0.3
 SM_KINDS = {("hp", 5): 0, ("hp", 25): 1, ("hp", 50): 2, ("ar", 5): 3, ("ar", 25): 4}
-DRIFT_DELAY = S.DRIFT_DELAY
-DRIFT_SIGMA = S.DRIFT_SIGMA
-DRIFT_WEBER = S.DRIFT_WEBER
-DRIFT_MIN = S.DRIFT_MIN
-DRIFT_TAU = S.DRIFT_TAU
-DRIFT_SMOOTH = S.DRIFT_SMOOTH
-DRIFT_JUMP = 64.0
-DRIFT_SCALE = (180.0, 90.0)
 # FIRE_QL=1 (v0.3.8, off by default; a PLAY_VAR: the plugins follow it; meant with RL_QL and MISSILE_POINT): every
 # weapon fires on the frame of the command, as Quake Live does for a driven bot, not one frame later (fire_q; the rocket
 # already does under RL_QL). How the game makes the shot (minqlx/botctl.c: the frame's command is moved as three, the
@@ -302,7 +293,6 @@ HB_CODIR = S.HB_CODIR
 #   LEGS_KEY_FIX=1 (a PLAY_VAR) the movement network's key-budget input is read on its own training scale: the budget's share of
 #                  the bucket (key_tok / KEY_BURST) times the movement network's bucket (movement_env.KEY_BURST), so it lies in
 #                  0..1 there whatever KEY_BURST is.
-HAND6_ON = False
 ZOOM_OFF = True
 
 

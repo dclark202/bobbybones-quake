@@ -60,60 +60,6 @@ class GameHandPart:
         z = np.where(self.zoom, ZOOM, 1.0)
         return FOV_H * z, FOV_V * z, np.cos(np.radians(55.0) * z)
 
-    def _drift(self, ey, ep, visible, pos, known, opp):
-        """the inputs of N_DRIFT (see DRIFT_IN): the perceived crosshair-to-enemy angle's rate, raw and smoothed. Keeps the
-        last frame's perceived angles and the noises' states (drift_*), and the rates on their way (drift_q, DRIFT_DELAY)"""
-        n = self.n
-        out = np.zeros((n, N_DRIFT), np.float32)
-        return out
-        if getattr(self, "drift_ang", None) is None or len(self.drift_ang) != n:
-            self.drift_ang, self.drift_s = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
-            self.drift_ok, self.drift_sok = np.zeros(n, bool), np.zeros(n, bool)
-            self.drift_pos, self.drift_kn = np.zeros((n, 3), np.float32), np.zeros((n, 3), np.float32)
-            self.drift_pk, self.drift_foe = np.zeros(n, np.int64), np.full(n, -1, np.int64)
-            self.drift_wn, self.drift_an = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
-            self.drift_q = []
-        ang = _stack([ey, ep], 1).astype(np.float32)
-        pk = getattr(self, "_drift_pick", None)
-        pk = np.zeros(n, np.int64) if pk is None else np.asarray(pk, np.int64).reshape(n)
-        self._drift_pick = None
-        k0_ = getattr(self, "_rf_known0", None)
-        if k0_ is not None and len(k0_) == n:                # (RANGE_FIX with DRIFT_IN, the v0.3.8 merge) the jump test on the place
-            known = k0_                                      # before the distance error: that error slides the place along the line
-        self._rf_known0 = None                               # from his eyes by tens of units a frame at long range (the angle stays
-        foe = np.asarray(opp, np.int64).reshape(n)           # as it is) and read as a new sighting (DRIFT_JUMP), the rate zeroed
-        now = np.asarray(visible, bool)[:n] & (self.hp[:n] > 0)
-        ok = (now & self.drift_ok & (pk == self.drift_pk) & (foe == self.drift_foe)
-              & (_norm(pos - self.drift_pos, axis=1) < DRIFT_JUMP) & (_norm(known - self.drift_kn, axis=1) < DRIFT_JUMP))
-        d_ = ang - self.drift_ang
-        d_[:, 0] = (d_[:, 0] + 180.0) % 360.0 - 180.0
-        rate = d_ / DT                                       # degrees a second, as the perceived picture moved
-        rho = math.exp(-DT / max(DRIFT_TAU, 1e-3))
-        z_ = self.rng.normal(0, 1, (n, 4)).astype(np.float32)
-        self.drift_wn = (rho * self.drift_wn + math.sqrt(1 - rho * rho) * DRIFT_WEBER * z_[:, :2]).astype(np.float32)
-        self.drift_an = (rho * self.drift_an + math.sqrt(1 - rho * rho) * DRIFT_SIGMA * z_[:, 2:]).astype(np.float32)
-        rate = rate * (1.0 + self.drift_wn) + self.drift_an
-        rate = np.where(ok[:, None], rate, 0.0).astype(np.float32)
-        a_ = math.exp(-DT / max(DRIFT_SMOOTH, 1e-3))
-        self.drift_s = np.where(ok[:, None], np.where(self.drift_sok[:, None], a_ * self.drift_s + (1 - a_) * rate, rate), 0.0).astype(np.float32)
-        self.drift_sok = ok.copy()
-        self.drift_ang, self.drift_ok, self.drift_pk, self.drift_foe = ang, now, pk, foe
-        self.drift_pos, self.drift_kn = pos.astype(np.float32).copy(), known.astype(np.float32).copy()
-        sm = self.drift_s
-        rate = np.where(np.abs(rate) < DRIFT_MIN, 0.0, rate)
-        sm = np.where(np.abs(sm) < DRIFT_MIN, 0.0, sm)
-        sc = np.array(DRIFT_SCALE, np.float32)
-        cur = np.concatenate([_clip(rate / sc, -1, 1), _clip(sm / sc, -1, 1)], 1).astype(np.float32)
-        dq = int(round(DRIFT_DELAY / 1000.0 / DT))
-        if dq <= 0:
-            return cur
-        self.drift_q.append((cur, ok.copy()))                # read DRIFT_DELAY later; zeros if the sighting broke in between
-        while len(self.drift_q) > dq + 1:
-            self.drift_q.pop(0)
-        if len(self.drift_q) <= dq:
-            return out
-        held = _stack([q_[1] for q_ in self.drift_q]).all(0)
-        return np.where(held[:, None], self.drift_q[0][0], 0.0).astype(np.float32)
 
     def _vel_percept(self, v):
         """(VEL_FIX) the enemy's velocity as he reads it: times a drifting scale error (VEL_WEBER, VEL_TAU), a speed below

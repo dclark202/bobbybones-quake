@@ -95,20 +95,8 @@ W_RANGE = np.array([0, 8192, 768, 8192, 8192, 0, 0, 8192, 52], np.float32)
 P_SPEED = {RL: 1000.0, GL: 700.0, PG: 2000.0}
 P_SPLASH = {RL: 84.0, GL: 100.0, PG: 15.0}
 P_RADIUS = {RL: 120.0, GL: 150.0, PG: 20.0}
-P_GRAV = {RL: 0.0, GL: 800.0, PG: 0.0}
 P_FUSE = {RL: 0.0, GL: 2.5, PG: 0.0}
 GL_BOUNCE = 0.65
-# (2.1, third pass; the owner, 2026-11-11: the lightning gun "is for cleanup": break the enemy's stack down with the chunk weapons, then
-# finish him with what does it surely; "we need to have a way to estimate whether the lg ammo owned is (on average) enough to cover
-# the expected remaining stack"; "not if every shot hit ... It needs to be based around the hit rate he believes he will get, or perhaps
-# simpler just an average dps of each weapon") THE FINISH TIME's table: FIN_RATE [weapon, distance band] = HIS OWN damage a second of
-# trigger held (misses and splash in it), by the distance to the enemy (under 400, 400 to 768, over 768 units). Measured from his own
-# recorded games by tools/run/fin_rate.py and given as the environment's FIN_RATE (27 numbers: the weapons in WEAPONS' order joined by
-# ";", a weapon's three bands by ","); a play variable (the checkpoint's and the export's env_vars carry it: play, checks and a server
-# read the same table) and a live one (re-measured as his aim changes). A fact about his own hands: nothing of the pros' (CLAUDE.md
-# rule 12). FIN_RATE_DEFAULT IS A PLACEHOLDER, by design and not measured (a guessed hit share of each weapon's full rate): it is
-# there so the code runs before the first measurement on 1.8's end; a run's command carries the measured table.
-FIN_BANDS = (400.0, 768.0)
 FIN_RATE_DEFAULT = np.array([[45.0, 30.0, 15.0],      # rl    PLACEHOLDER
                              [25.0, 22.0, 20.0],      # rg    PLACEHOLDER
                              [48.0, 38.0, 0.0],       # lg    PLACEHOLDER (its reach is 768 units)
@@ -369,24 +357,13 @@ def _aim2_values():
 globals().update(_aim2_values())
 
 
-HAND7_MAX = 16             # (HAND7_AVG) the longest average the hand can take, frames (its history is kept this long)
-HAND6_STAGES_MAX = 6       # (HAND6_STAGES) the most stages aim6's hand can have
 
 
 def _aim6_values():
     """(3.0a) the live numbers of aim6: HAND6, HAND6_FC, and VEL_WEBER, VEL_MIN, RANGE_WEBER, PAD_DEG made live (their import defaults;
     PAD_DEG: the mouse pad's width, read where it is used: the pad's edge and his pad input)"""
-    v = dict(HAND6=S.HAND6, HAND6_FC=S.HAND6_FC, VEL_WEBER=S.VEL_WEBER, VEL_MIN=S.VEL_MIN,
-             RANGE_WEBER=S.RANGE_WEBER, PAD_DEG=S.PAD_DEG,
-             HAND7_AVG=S.HAND7_AVG, HAND6_STAGES=S.HAND6_STAGES)
-    if not 0.0 <= v["HAND6"] <= 1.0:
-        raise ValueError("HAND6 must be within 0 .. 1")
-    if not 0.5 <= v["HAND6_FC"] <= 40.0:
-        raise ValueError("HAND6_FC must be within 0.5 .. 40 (Hz)")
-    if not (0.0 <= v["HAND7_AVG"] <= HAND7_MAX and float(v["HAND7_AVG"]).is_integer()):
-        raise ValueError("HAND7_AVG must be a whole number of frames within 0 .. {}".format(HAND7_MAX))
-    if not (1.0 <= v["HAND6_STAGES"] <= HAND6_STAGES_MAX and float(v["HAND6_STAGES"]).is_integer()):
-        raise ValueError("HAND6_STAGES must be a whole number within 1 .. {}".format(HAND6_STAGES_MAX))
+    v = dict(VEL_WEBER=S.VEL_WEBER, VEL_MIN=S.VEL_MIN,
+             RANGE_WEBER=S.RANGE_WEBER, PAD_DEG=S.PAD_DEG)
     for k_ in ("VEL_WEBER", "RANGE_WEBER"):
         if not 0.0 <= v[k_] <= 1.0:
             raise ValueError(k_ + " must be within 0 .. 1")

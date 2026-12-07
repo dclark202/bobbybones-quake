@@ -76,7 +76,7 @@ def defs(tree):
     return out
 
 
-def find_dead(path, keep):
+def find_dead(path, keep, force=()):
     src = open(path, encoding="utf-8").read()
     tree = ast.parse(src)
     lines = src.split("\n")
@@ -84,6 +84,9 @@ def find_dead(path, keep):
     code = code_only(src).split("\n")
     dead = []
     for name, node, cls in defs(tree):
+        if name in force:                                   # (named by the caller, after reading: no code reads it, only a note or a tool)
+            dead.append((name, node, cls))
+            continue
         if name in keep:
             continue
         rx = re.compile(r"\b" + re.escape(name) + r"\b")
@@ -119,12 +122,13 @@ def main():
     ap.add_argument("path")
     ap.add_argument("--keep", default="")
     ap.add_argument("--remove", action="store_true")
+    ap.add_argument("--force", default="", help="definitions to take out whatever mentions them (each checked by reading first)")
     ap.add_argument("--log", default=None)
     a = ap.parse_args()
     keep = set(x for x in a.keep.split(",") if x)
     log = []
     while True:
-        dead, lines = find_dead(a.path, keep)
+        dead, lines = find_dead(a.path, keep, set(x for x in a.force.split(",") if x))
         if not dead:
             break
         if not a.remove:

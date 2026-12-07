@@ -183,3 +183,27 @@ All under the main checkout's `data/` (git-ignored), nothing else:
 - `data/carry/stage1_tree/` (the stage-1 commit, unpacked, for the engine check), `data/carry/unneeded/` (`ways.py`, `space.py`:
   copied at first, never imported under 3.0c, moved out).
 - `data/game/repo/` (192 data files the game opens, listed with their hashes in `game/DATA_FILES.tsv`).
+
+## After stage 4: parts A and B (the owner's word, 2026-12-06)
+
+### A. The interpreter is pinned (`d52423d`)
+`settings/interpreter.toml` names Python 3.12.7, numpy 2.0.2, scipy 1.13.1 (3.0c's Anaconda). The settings loader refuses to load, and
+so to build a game, under any other, naming each difference; `tests/replay` makes the same check before it starts (exit 2) and has
+no override. Shown refusing under Python 3.13.7 / numpy 2.2.6 / scipy 1.16.1. Proof: 6 recordings (3 random, 3 network, 288,000
+seat-frames) identical.
+
+### B. The inputs nothing uses, cut (the commit after part A)
+The game builds list 30c's 907 inputs, in the list's order, and nothing else; the wrapper is gone (cut list, "Part B"). 28
+definitions (791 lines) that fed only the cut columns, 8 attributes of the game's state, aim6 and aim7's remnants (4 settings, 2 state
+arrays) are out. Settings 354 -> 344. game/*.py 17,848 -> 16,992 lines.
+
+Proof: all 20 recordings (960,000 seat-frames): the 907 inputs, the pay, the done flags and the movement network's inputs identical on
+every frame (largest difference 0.0); every attribute of the game's state that both games hold identical, the attributes that are gone
+listed by name (10: `_in_step`, `_rf_known0`, `emg_links`, `emg_ok`, `emg_pt`, `emg_tick`, `ffa_hist`, `pf_lists`, `h6`, `h7`, each
+justified in the cut list); the saved moments compared by name against the game before B (part A's commit, replayed alongside):
+1,085,350 entries compared, none differs; the arrays only the game before held: `_rf_known0`, `emg_ok`, `emg_pt`, `h6`, `h7`. Speed on one core: Blood Run, network recording, 1,500 frames, 16 seats, two runs each: before 59.6 and 65.2 frames a second, after 66.1 and 64.9 (no loss).
+
+### Corrections to two commit messages (history is not rewritten)
+- Stage 2's (`d3304f0`) says "533 names and 33 more": the file held 532 values in all, 33 of them the trainer's.
+- Stage 4's (`597242a`) says the per-player block gets "plain descriptions": 64 were written by hand; the drift values' (since cut)
+  and two lead values' wording was not checked against the code.

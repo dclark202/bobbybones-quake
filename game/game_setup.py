@@ -37,7 +37,6 @@ class GameSetupPart:
         self.dmg_on = np.zeros((self.n, G), np.float32)  # damage dealt to each member during his current life
         self.shot_src = np.full(self.n, -1, np.int64)   # whose shot / pain sound a player last noted
         self.pain_src = np.full(self.n, -1, np.int64)
-        self.ffa_hist = []
         self.w = World(bsp, n=self.n)
         self.new_lib = bool(getattr(self.w, "new", False))  # the simulator library of 2026-10-09 (masks, many contents, ...)
         assert self.new_lib or not True, "SHOT_MASK needs the simulator library of 2026-10-09"
@@ -930,8 +929,6 @@ class GameSetupPart:
         self.pitch = np.zeros(n, np.float32)
         self.mv = np.zeros((n, 2), np.float32)          # mouse velocity (yaw, pitch) in degrees per frame
         self.hb = np.zeros((n, 2), np.float32)          # (HAND_BAND) the view's velocity after the hand's bandwidth
-        self.h6 = np.zeros((n, 2, 2), np.float32)       # (HAND6) aim6's hand: its two stages (yaw, pitch)
-        self.h7 = np.zeros((n, HAND7_MAX, 2), np.float32)   # (HAND7_AVG) the hand's last commands, newest first
         self.evd_hist = {}                              # (EVT_DELAY) the delay lines of the enemy's events, by block
         self.seat_wc = None                             # (tools/duel_eval.py's readouts) [seat, weapon, shots / hits]: None in training
         self.seat_keys = None                           # (3.0b, tools/duel_eval.py's readouts) [seat, made / refused] key actions: None in training
@@ -1140,8 +1137,6 @@ class GameSetupPart:
         self.rsp_wait[i] = 0                                 # (RESPAWN_QL) a new life is in play
         self.mv[i] = 0.0
         self.hb[i] = 0.0
-        self.h6[i] = 0.0
-        self.h7[i] = 0.0
         self.cmd[i] = 0.0
         self.turn_dir[i], self.rev_wait[i] = 0.0, 0.0
         self.hp[i], self.armor[i], self.cool[i] = SPAWN_HP, 0.0, 0.0

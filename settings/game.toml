@@ -75,12 +75,6 @@ AIM3_SIZE_A = 0.0                        # the sight error's fixed part (times P
 AIM3_SIZE_B = 0.390625                   # the sight error per degree of the enemy's apparent half width (times PERCEPT_SIGMA: 0.64 x 0.390625 = 0.25 half widths) [per degree]; ramped by 3.0c over updates 0 to 25 (0.49 -> 0.390625): held here at its end
 AIM3_W = 1.0                             # blend of the eye-pursuit slip and fixation terms against AIM2's (1: AIM3's only) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
 AIM5_LEAD = 0.0                          # the hitscan lead (3.0c's build record: none, 0) [share, 0 to 1]
-DRIFT_DELAY = 50.0                       # the drift percept's delay (its inputs, DRIFT_IN, are off in 3.0c; the number is still read) [ms]
-DRIFT_MIN = 2.0                          # the drift's floor [degrees/s]
-DRIFT_SIGMA = 0.0                        # the drift's fixed error [degrees/s]
-DRIFT_SMOOTH = 0.1                       # the drift's smoothing [s]
-DRIFT_TAU = 0.15                         # how slowly the drift's error drifts [s]
-DRIFT_WEBER = 0.1                        # the drift's error, a share of the drift [share]
 FLINCH_MAX = 0.25                        # the flinch's cap [degrees]; ramped by 3.0c over updates 0 to 25 (0 -> 0.25): held here at its end
 FLINCH_PER_DMG = 0.008                   # a hit throws his read of the enemy off by this per point of damage [degrees per point]; ramped by 3.0c over updates 0 to 25 (0 -> 0.008): held here at its end
 FLINCH_TAU = 0.25                        # how fast the flinch fades [s]; ramped by 3.0c over updates 0 to 25 (0.3 -> 0.25): held here at its end
@@ -103,10 +97,6 @@ VEL_WEBER = 0.0                          # error in his read of the enemy's spee
 
 [player.hand]
 # His hand on the mouse (per player): inertia, its bandwidth, noise, the pad, the view's turn steps
-HAND6 = 0.0                              # aim6's blend (aim6 is off in 3.0c: read only to be range-checked) [share, 0 to 1]
-HAND6_FC = 8.0                           # aim6's corner frequency (off in 3.0c: range-checked only) [Hz]
-HAND6_STAGES = 2.0                       # aim6's stages (off in 3.0c: range-checked only) [count]
-HAND7_AVG = 0.0                          # aim7's command average (off in 3.0c: range-checked only) [frames]
 HB_BETA = 0.5                            # ... widened by this per degree a frame of the command [Hz per degree/frame]
 HB_CODIR = 1.0                           # ... widened only while view and command turn the same way (1) or always (0) [share, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 HB_FC = 4.0                              # the hand's bandwidth stage: its corner frequency [Hz]

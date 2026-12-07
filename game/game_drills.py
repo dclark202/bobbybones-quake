@@ -41,8 +41,6 @@ class GameDrillsPart:
         self.w.reset(i, (C["cps"][k, 0], C["cps"][k, 1], C["cps"][k, 2] + 2.0), (0, 0, 0), float(C["cyaw"][k]))
         self.yaw[i], self.pitch[i], self.mv[i] = float(C["cyaw"][k]), 0.0, 0.0
         self.hb[i] = 0.0
-        self.h6[i] = 0.0
-        self.h7[i] = 0.0
         self.jump_held[i] = False
         self.walk_last[i] = False
         self._air_land_f[i] = -1
@@ -282,8 +280,6 @@ class GameDrillsPart:
             self.yaw[i], self.pitch[i] = face, 0.0
             self.mv[i], self.cmd[i] = 0.0, 0.0
             self.hb[i] = 0.0
-            self.h6[i] = 0.0
-            self.h7[i] = 0.0
             self.jump_held[i] = False
             self.walk_last[i] = False
             self._air_land_f[i] = -1
@@ -486,8 +482,6 @@ class GameDrillsPart:
         yw = np.degrees(np.arctan2(Q[:, 1] - P[:, 1], Q[:, 0] - P[:, 0]))
         self.yaw[g_] = yw                                    # (facing him: the turn key at nothing, the view's inertia cleared)
         self.mv[g_] = 0.0
-        self.h6[g_] = 0.0
-        self.h7[g_] = 0.0
         yr = np.radians(yw)
         fwdv = np.stack([np.cos(yr), np.sin(yr)], 1)
         left = np.stack([-np.sin(yr), np.cos(yr)], 1)

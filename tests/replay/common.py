@@ -128,6 +128,27 @@ def state_digest(env, slow=None, full=True):
     return out
 
 
+def moments_digest(bank, obs_cols=None):
+    """the saved moments (the game's mom_bank: two banks of moments) hashed by name: {"b<bank>.<k>.<field>.<name>": hash}. A moment's
+    inputs (obs) are taken at obs_cols first when given (a game that saved all its columns: list 30c's are compared)"""
+    import numpy as np
+    out = {}
+    for bi, b in enumerate(bank):
+        for k, mo in enumerate(b):
+            for f, v in mo.items():
+                if f == "obs":
+                    v = np.asarray(v)
+                    if obs_cols is not None and v.shape[1] != len(obs_cols):
+                        v = v[:, obs_cols]
+                    out["b{}.{}.obs".format(bi, k)] = digest(v)
+                elif isinstance(v, dict):
+                    for nm, x in v.items():
+                        out["b{}.{}.{}.{}".format(bi, k, f, nm)] = digest(x)
+                else:
+                    out["b{}.{}.{}".format(bi, k, f)] = digest(v)
+    return out
+
+
 class Coverage:
     """the lines of chosen source files executed at least once (sys.monitoring: each line reported once, then switched off)"""
     TOOL = 4

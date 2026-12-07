@@ -1,5 +1,6 @@
 """(carry stage 4) the inputs: observe() and the groups it is built from: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+import input_layout as _LAYOUT  # noqa: E402  (the inputs list 30c reads, in its order)
 
 
 class GameInputsPart:
@@ -65,14 +66,6 @@ class GameInputsPart:
             own[:, 9 * j + 6], own[:, 9 * j + 7], own[:, 9 * j + 8] = ok & (kind == RL), ok & (kind == GL), ok & (kind == PG)
         return np.concatenate([haz, lv, pd, own], 1).astype(np.float32)
 
-    def _dense(self, eye, yaw, pit):
-        """the inputs of N_DENSE (nothing when the experiment is off)"""
-        return np.zeros((self.n, 0), np.float32)
-        zf = np.where(self.zoom, ZOOM, 1.0)[:, None]
-        gy = (yaw[:, None, None] + DENSE_YAW[None, None, :] * zf[:, :, None]).repeat(len(DENSE_PITCH), 1).reshape(self.n, -1)
-        gp = (pit[:, None, None] + DENSE_PITCH[None, :, None] * zf[:, :, None]).repeat(len(DENSE_YAW), 2).reshape(self.n, -1)
-        vd = _stack([np.cos(gp) * np.cos(gy), np.cos(gp) * np.sin(gy), -np.sin(gp)], 2).astype(np.float32)
-        return self.w.rays_each(eye, vd, 2000.0).astype(np.float32)
 
     def _pad_ear(self, yaw):
         """the inputs of N_PAD and N_EAR"""
@@ -289,7 +282,6 @@ class GameInputsPart:
             known = known + dk_
         if True and known_w is None:
             known_w = known.copy()
-        self._rf_known0 = known.copy()                   # (the place before it: DRIFT_IN's jump test, see _drift)
         known = self._range_percept(known, eye, visible)
         known_w = (known_w + (known_w - eye) * self._rf_g[:, None]).astype(np.float32)
         known_a = known                                      # the aim's place (the sight error on it)
@@ -367,96 +359,37 @@ class GameInputsPart:
         items = self._item_blocks([(ids, 0) for ids in self.slot_items], pos, eye, fdir, up, rot)
         own = _stack([self.hp / 200.0, self.armor / 200.0, np.minimum(self.cool, 1.5) / 1.5, self.pitch / 90.0,
                         (self.hp <= 0).astype(np.float32)], 1)
-        # movement-round goal: where it is and the next waypoint on the way (zeros in every other round)
-        goal = np.zeros((n, N_GOAL), np.float32)
-        gi = np.nonzero(self.goal >= 0)[0]
-        if len(gi) and self.field is not None:
-            f = self.field
-            g = self.goal[gi]
-            node, _ = f.locate(pos[gi])
-            nx = f.next[g, node]
-            wp = np.where((nx >= 0)[:, None], f.nodes[np.maximum(nx, 0)], f.goals[g])
-            cg, sg = c[gi], si[gi]
+        # (carry, part B) the blocks list 30c reads, in their order (game/input_layout.py); the ones it reads nothing of (the
+        # movement goal, more enemies, the dense view, pre-fire places, emergence, drift, the order, space and targets, the instruction,
+        # the 2.5 movement groups) are not computed
+        parts = [("motion", rot(vel) / 400.0), ("ground", ground[:, None]), ("own", own), ("mv", (self.mv) / 30.0), ("walls", walls),
+                 ("floors", floors), ("opp_feat", opp_feat), ("rk", rk), ("weapon_in_hand", _EYE_NW[self.weapon][:, OBS_W]),
+                 ("has", self.has[:, OBS_W].astype(np.float32)), ("ammo", (self.ammo / AMMO_MAX)[:, OBS_W]), ("items", items)]
+        parts.append(("extra", self._extra(pos, vel, eye, fdir, up, rot, c, si, yaw, pit, visible)))
+        parts.append(("fight", self._fight(pos, eye, rot, visible)))
+        parts.append(("mem", self._mem(opp)))
+        parts.append(("routes", self._routes(pos, rot)))
+        parts.append(("pad_ear", self._pad_ear(yaw)))
+        parts.append(("more", self._more(pos, rot, c, si, visible, opp_vel, seen_t)))
+        parts.append(("v9", self._v9(pos, rot)))
+        parts.append(("intent", self._intent(pos, rot, known, seen_t)))
+        parts.append(("drops", self._drops(pos, eye, rot, fdir)))
+        parts.append(("v14", self._v14(vel, yaw, pit, eye, known, opp_vel, visible, opp)))
+        parts.append(("v15", self._v15(pos, yaw, pit, eye, known, seen_t, visible)))
+        parts.append(("v02", self._v02(pos, eye, rot, c, si, known, opp)))
+        parts.append(("b2", self._b2(pos, c, si)))
+        parts.append(("b3", self._b3(pos)))
+        parts.append(("es", self._es(opp)))
+        parts.append(("raim", self._raim(eye, yaw, pit, fdir, known, opp_vel, visible, opp, known_a)))
+        parts.append(("sm", self._sm(pos, rot)))
+        parts.append(("yt", self._yt()))
+        parts.append(("dodge", self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None)))
+        parts.append(("fgo", self._fgo(pos, eye, yaw, pit)))
+        parts.append(("ahi", self._ahi(eye, yaw)))
+        parts.append(("b24h", self._b24h(pos, eye, yaw, pit, c, si, known, visible)))
+        parts.append(("b30c", self._b30c()))
+        return _LAYOUT.assemble(parts).astype(np.float32)
 
-            def rotg(v):
-                return _stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1], v[:, 2]], 1)
-            goal[gi, 0] = 1.0
-            goal[gi, 1:4] = rotg(f.goals[g] - pos[gi]) / 2000.0
-            goal[gi, 4:7] = _clip(rotg(wp - pos[gi]) / 500.0, -1, 1)
-        for cc in (np.unique(self.course[self.course >= 0]) if (self.course >= 0).any() else ()):
-            C = self.courses[int(cc)]
-            ci_ = np.nonzero(self.course == cc)[0]
-            cg, sg = c[ci_], si[ci_]
-
-            def ahead(dist_):
-                pr = np.minimum(self.prog[ci_] + dist_, C["cum"][-1])
-                return _stack([np.interp(pr, C["cum"], C["path"][:, 0]), np.interp(pr, C["cum"], C["path"][:, 1])], 1)
-
-            def rotc(v):
-                return _stack([cg * v[:, 0] + sg * v[:, 1], -sg * v[:, 0] + cg * v[:, 1]], 1)
-            goal[ci_, 0] = 1.0
-            if self.fov_sight:                               # the track has to be seen; only its far end is known
-                goal[ci_, 1:3] = _clip(rotc(C["path"][-1][None] - pos[ci_, :2]) / 2000.0, -3, 3)
-            else:
-                goal[ci_, 1:3] = rotc(ahead(600.0) - pos[ci_, :2]) / 2000.0
-                goal[ci_, 4:6] = _clip(rotc(ahead(200.0) - pos[ci_, :2]) / 500.0, -1, 1)
-        obs = np.concatenate([rot(vel) / 400.0, ground[:, None], own, (self.mv) / 30.0, walls, floors, opp_feat, rk,
-                              _EYE_NW[self.weapon][:, OBS_W], self.has[:, OBS_W].astype(np.float32),
-                              (self.ammo / AMMO_MAX)[:, OBS_W], items, goal, self._extra(pos, vel, eye, fdir, up, rot, c, si,
-                                                                                         yaw, pit, visible),
-                              self._fight(pos, eye, rot, visible), self._mem(opp), self._routes(pos, rot),
-                              self._ffa(pos, eye, rot, yaw, pit), self._pad_ear(yaw),   # the group block keeps its place
-                              self._more(pos, rot, c, si, visible, opp_vel, seen_t), self._dense(eye, yaw, pit),
-                              self._v9(pos, rot), self._intent(pos, rot, known, seen_t), self._drops(pos, eye, rot, fdir),
-                              self._v14(vel, yaw, pit, eye, known, opp_vel, visible, opp),
-                              self._v15(pos, yaw, pit, eye, known, seen_t, visible),
-                              self._v02(pos, eye, rot, c, si, known, opp), self._b2(pos, c, si), self._b3(pos), self._es(opp),
-                              self._raim(eye, yaw, pit, fdir, known, opp_vel, visible, opp, known_a), self._pref(pos, eye, yaw, pit, visible),
-                              self._emerge(eye, yaw, pit, visible), self._drift(ey, ep_, visible, pos, known, opp), self._sm(pos, rot),
-                              self._ord(pos, eye, yaw, pit), self._yt(), self._sp(pos, c, si, known, visible, opp),
-                              self._ins(pos, eye, yaw, pit, rot),
-                              self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None),
-                              self._fgo(pos, eye, yaw, pit), self._ahi(eye, yaw),
-                              self._b24h(pos, eye, yaw, pit, c, si, known, visible),
-                              self._b25m(pos, s, yaw, c, si),
-                              self._b25b(pos, s, yaw, c, si), self._b30c()], 1)
-        return obs.astype(np.float32)
-
-    def _ffa(self, pos, eye, rot, yaw, pit):
-        """more than two players (see N_FFA): up to two more enemies in view besides the one attended to, nearest
-        the crosshair first: there, where (3), direction (yaw sin, cos; pitch sin), whether he faces this player.
-        Then: enemies in view / 5, players beyond two / 4. Positions are as old as the reaction time."""
-        n, G = self.n, self.G
-        out = np.zeros((n, N_FFA), np.float32)
-        if G == 2:
-            return out
-        self.ffa_hist.append((self.state[:, :3].copy(), self.acq2.copy(), self.yaw.copy()))
-        while len(self.ffa_hist) > self.react_frames + 1:
-            self.ffa_hist.pop(0)
-        p_old, acq, yaw_old = self.ffa_hist[0]
-        ar = np.arange(n)
-        rest = acq.copy()
-        rest[ar, self.fidx] = False                          # the attended enemy has his own inputs
-        to = p_old[self.others] + np.array([0, 0, 4.0], np.float32) - eye[:, None, :]
-        dist = _norm(to, axis=2) + 1e-6
-        fdir = _stack([np.cos(pit) * np.cos(yaw), np.cos(pit) * np.sin(yaw), -np.sin(pit)], 1)
-        off = np.where(rest, 1.0 - (to * fdir[:, None, :]).sum(2) / dist, 9.0)
-        order = np.argsort(off, axis=1)
-        for j in range(min(2, G - 2)):
-            k = order[:, j]
-            on = rest[ar, k]
-            t_ = to[ar, k]
-            o = self.others[ar, k]
-            ay = np.arctan2(t_[:, 1], t_[:, 0]) - yaw
-            ap = -np.arctan2(t_[:, 2], np.hypot(t_[:, 0], t_[:, 1]) + 1e-6) - pit
-            back = np.arctan2(pos[:, 1] - p_old[o, 1], pos[:, 0] - p_old[o, 0]) - np.radians(yaw_old[o])
-            blk = np.concatenate([np.ones((n, 1), np.float32), rot(p_old[o] - pos) / 1000.0,
-                                  _stack([np.sin(ay), np.cos(ay), np.sin(ap), np.cos(back)], 1),
-                                  np.eye(NW, dtype=np.float32)[self.weapon[o]][:, [RL, RG, LG]]], 1)   # what he holds (v9)
-            out[:, 11 * j:11 * j + 11] = blk * on[:, None]
-        out[:, 16] = acq.sum(1) / 5.0
-        out[:, 17] = (G - 2) / 4.0
-        return out
 
     def _b30c(self):
         """(3.0c, FINGER_IN) the inputs of N_30C (see there); zeros with the switch off. Reads only."""
@@ -471,239 +404,9 @@ class GameInputsPart:
         out[:, 8] = np.asarray(self.fire_last[:n], bool)
         return out
 
-    @staticmethod
-    def _chain_3wps(F_, g, nd, g_after=None, nd_after=None):
-        """3-step nav-graph lookahead with teleporter/pad via-portal handling and optional via->macro chaining."""
-        M_ = len(g)
-        g_cur = g.copy()
-        c_cur = nd.copy()
-        done_goal = c_cur < 0
-        has_after = g_after is not None and nd_after is not None
-        on_first = np.full(M_, has_after, dtype=bool)
-        wps, portals = [], []
-        for _ in range(3):
-            cs = np.maximum(c_cur, 0)
-            nx = np.where(done_goal, -1, F_.next[g_cur, cs])
-            via = F_.via[g_cur, cs]
-            use_via = (~done_goal) & (nx >= 0) & (~np.isnan(via[:, 0]))
-            wp = np.where((nx >= 0)[:, None], F_.nodes[np.maximum(nx, 0)], F_.goals[g_cur])
-            wp = np.where(use_via[:, None], via, wp)
-            wps.append(wp)
-            portals.append(use_via)
-            hit_first_end = on_first & (nx < 0)
-            if has_after and hit_first_end.any():
-                g_cur = np.where(hit_first_end, g_after, g_cur)
-                c_cur = np.where(hit_first_end, nd_after, nx)
-                on_first = on_first & (~hit_first_end)
-                done_goal = c_cur < 0
-            else:
-                c_cur = nx
-                done_goal = done_goal | (nx < 0)
-        return wps[0], wps[1], wps[2], portals[0], portals[1]
 
-    def _tangent_250(self, pos, c, si):
-        """(2.5b) unit 2D world-frame corridor tangent ~250 u ahead along the active path."""
-        n = self.n
-        ux, uy = c[:n].copy(), si[:n].copy()
-        if self.courses and (self.course[:n] >= 0).any():
-            for cc in np.unique(self.course[:n][self.course[:n] >= 0]):
-                C = self.courses[int(cc)]
-                ci_ = np.nonzero(self.course[:n] == cc)[0]
-                pr = np.minimum(self.prog[ci_] + 250.0, C["cum"][-1])
-                ax = np.interp(pr, C["cum"], C["path"][:, 0])
-                ay = np.interp(pr, C["cum"], C["path"][:, 1])
-                dx, dy = ax - pos[ci_, 0], ay - pos[ci_, 1]
-                nm = np.hypot(dx, dy)
-                ux[ci_] = np.where(nm >= 1e-4, dx / np.maximum(nm, 1e-6), c[ci_])
-                uy[ci_] = np.where(nm >= 1e-4, dy / np.maximum(nm, 1e-6), si[ci_])
-        R = self.route
-        if R is not None:
-            node = R.locate(pos)
-            k = self.intent[:n]
-            gi = self._trip_goal(k, node)
-            alt = self._alt()
-            for m_, X_ in alt:
-                gi[m_] = self._trip_goal(k[m_], node[m_], X_, who=np.nonzero(m_)[0])
-            covered = (self.course[:n] >= 0) if self.courses else np.zeros(n, bool)
-            flds = []
-            for m_, X_ in alt:
-                mb = m_ & ~covered
-                if mb.any():
-                    flds.append((mb, X_))
-                    covered |= mb
-            if (~covered).any():
-                flds.append((~covered, R))
-            has_via = False and getattr(self, "nr_n", -1) == n and bool(self.nr_tg)
-            for mb, F_ in flds:
-                idx = np.nonzero(mb)[0]
-                g = np.maximum(gi[idx], 0)
-                nd = node[idx]
-                ok = (gi[idx] >= 0) & (F_.T[g, nd] < 1e8)
-                wp1, wp2, wp3, p1, p2 = self._chain_3wps(F_, g, nd)
-                d1 = np.hypot(wp1[:, 0] - pos[idx, 0], wp1[:, 1] - pos[idx, 1])
-                d2 = np.hypot(wp2[:, 0] - pos[idx, 0], wp2[:, 1] - pos[idx, 1])
-                tgt = np.where((p1 | (d1 >= 200.0))[:, None], wp1[:, :2],
-                               np.where((p2 | (d2 >= 160.0))[:, None], wp2[:, :2], wp3[:, :2]))
-                if has_via:
-                    g0_f = self.nr_g0.get(id(F_))
-                    vb = (k[idx] > 0) & (k[idx] != EN_INTENT) & (self.via_c[idx] >= 0) & (self.run_k[idx] < 0)
-                    if g0_f is not None and vb.any():
-                        vc = self.via_c[idx[vb]]
-                        gvx = g0_f + vc
-                        ok_v = F_.T[gvx, nd[vb]] < 1e8
-                        nd_v = self.nr_node[vc]
-                        v1, v2, v3, vp1, vp2 = self._chain_3wps(F_, gvx, nd[vb], g[vb], nd_v)
-                        dv1 = np.hypot(v1[:, 0] - pos[idx[vb], 0], v1[:, 1] - pos[idx[vb], 1])
-                        dv2 = np.hypot(v2[:, 0] - pos[idx[vb], 0], v2[:, 1] - pos[idx[vb], 1])
-                        tgt_v = np.where((vp1 | (dv1 >= 200.0))[:, None], v1[:, :2],
-                                         np.where((vp2 | (dv2 >= 160.0))[:, None], v2[:, :2], v3[:, :2]))
-                        tgt[vb] = np.where(ok_v[:, None], tgt_v, tgt[vb])
-                        ok[vb] = ok[vb] | ok_v
-                dx = tgt[:, 0] - pos[idx, 0]
-                dy = tgt[:, 1] - pos[idx, 1]
-                nm = np.hypot(dx, dy)
-                good = ok & (nm >= 1e-4)
-                ux[idx] = np.where(good, dx / np.maximum(nm, 1e-6), c[idx])
-                uy[idx] = np.where(good, dy / np.maximum(nm, 1e-6), si[idx])
-        return ux, uy
 
-    def _b25b(self, pos, s, yaw, c, si):
-        """(2.5b) 16 clean-sheet proprioceptive CGaz, 250u tangent, speed, pmf_jump_held & radial hazard cols."""
-        n = self.n
-        out = np.zeros((n, N_25B), np.float32)
-        return out
-        vx, vy = s[:n, 3], s[:n, 4]
-        spd = np.hypot(vx, vy)
-        psi_v = np.where(spd >= 20.0, np.arctan2(vy, vx), yaw[:n])
-        psi = yaw[:n]
-        air = s[:n, 6] < 0.5
-        jump_held_now = self.key_last[:n, 2] > 0.5
-        v_w = np.where(air & jump_held_now, 261.28, 320.0)
-        theta_opt = np.where(spd > v_w - 2.56, np.arccos(_clip((v_w - 2.56) / np.maximum(spd, 1e-6), -1.0, 1.0)), 0.0)
-        psi_wa = psi_v + theta_opt - np.pi / 4.0
-        d_wa = np.arctan2(np.sin(psi_wa - psi), np.cos(psi_wa - psi))
-        psi_wd = psi_v - theta_opt + np.pi / 4.0
-        d_wd = np.arctan2(np.sin(psi_wd - psi), np.cos(psi_wd - psi))
-        out[:, 0] = np.sin(d_wa).astype(np.float32)
-        out[:, 1] = np.cos(d_wa).astype(np.float32)
-        out[:, 2] = np.sin(d_wd).astype(np.float32)
-        out[:, 3] = np.cos(d_wd).astype(np.float32)
-        ux, uy = self._tangent_250(pos, c, si)
-        out[:, 4] = (c[:n] * ux + si[:n] * uy).astype(np.float32)
-        out[:, 5] = (-si[:n] * ux + c[:n] * uy).astype(np.float32)
-        out[:, 6] = _clip((spd - 320.0) / 320.0, -1.0, 2.0).astype(np.float32)
-        out[:, 7] = self.jump_held[:n].astype(np.float32)
-        _, _, _, floors96, starts96 = self._obs_rays
-        ez96 = starts96[:n, :, 2] - floors96[:n] * 256.0
-        pts96 = np.stack([starts96[:n, :, 0], starts96[:n, :, 1], ez96 + 4.0], 2).reshape(-1, 3).astype(np.float32)
-        cc96 = self.w.contents_n(pts96).reshape(n, N_FLOOR)
-        haz96 = (floors96[:n] >= 0.99) | ((cc96 & (C_LAVA | C_SLIME)) != 0)
-        if self.courses and (self.course[:n] >= 0).any():
-            for cc in np.unique(self.course[:n][self.course[:n] >= 0]):
-                ci_ = np.nonzero(self.course[:n] == cc)[0]
-                haz96[ci_] |= (ez96[ci_] <= self.courses[int(cc)]["fall_z"] + 32.0)
-        if len(self.hurt_zones):
-            sx96, sy96 = starts96[:n, :, 0], starts96[:n, :, 1]
-            for hz in self.hurt_zones:
-                inxy = (sx96 >= hz[0]) & (sx96 <= hz[3]) & (sy96 >= hz[1]) & (sy96 <= hz[4])
-                kill = hz[6] >= 1000
-                hit = inxy & ((ez96 <= hz[5]) if kill else ((ez96 >= hz[2] - 8) & (ez96 <= hz[5] + 8)))
-                haz96 |= hit
-        out[:, 8:16] = haz96.astype(np.float32)
-        out *= np.float32(MOVE25B_G)
-        return out
 
-    def _b25m(self, pos, s, yaw, c, si):
-        """(2.5a) 28 kinesthetic, strafe-cone, route lookahead & ledge-sight columns (zeros when MOVE25_G == 0)."""
-        n = self.n
-        out = np.zeros((n, N_25M), np.float32)
-        return out
-        pos32 = np.asarray(pos, np.float32)
-        c32 = np.asarray(c, np.float32)
-        si32 = np.asarray(si, np.float32)
-        out[:, 0] = _clip(self.hb[:n, 0] / 30.0, -2.0, 2.0)
-        out[:, 1] = _clip(self.hb[:n, 1] / 30.0, -2.0, 2.0)
-        out[:, 2] = (~self.jump_held[:n] | (self.key_hold[:n, THUMB] >= FINGER_HOLD[THUMB])).astype(np.float32)
-        out[:, 3] = _clip((FINGER_HOLD[THUMB] - self.key_hold[:n, THUMB]) / 4.0, 0.0, 1.0)
-        out[:, 4] = _clip(np.maximum(FINGER_HOLD[RING] - self.key_hold[:n, RING],
-                                     FINGER_HOLD[INDEX] - self.key_hold[:n, INDEX]) / 4.0, 0.0, 1.0)
-        out[:, 5] = self.walk_last[:n].astype(np.float32)
-        air = s[:n, 6] < 0.5
-        if air.any():
-            fr_d = self.w.rays(pos32[air], np.array([[0.0, 0.0, -1.0]], np.float32), 512.0)[:, 0]
-            h_ = np.maximum(0.0, fr_d * 512.0 - 24.0)
-            vz = s[air, 5]
-            t_land = (vz + np.sqrt(np.maximum(0.0, vz * vz + 1600.0 * h_))) / 800.0
-            out[air, 6] = _clip(t_land / 0.5, 0.0, 1.0)
-        v_xy = np.hypot(s[:n, 3], s[:n, 4])
-        vw_ = np.where(air & (self.key_last[:n, 2] > 0.5), 261.28, 320.0)
-        cos_opt = np.where(v_xy > 50.0, np.minimum(1.0, vw_ / np.maximum(v_xy, vw_)), 1.0)
-        out[:, 7] = cos_opt.astype(np.float32)
-        fast = v_xy > 50.0
-        if fast.any():
-            vel_yaw = np.arctan2(s[fast, 4], s[fast, 3])
-            off_opt = np.radians(45.0) - np.arccos(_clip(cos_opt[fast], 0.0, 1.0))
-            d1 = (yaw[fast] - (vel_yaw + off_opt) + np.pi) % (2.0 * np.pi) - np.pi
-            d2 = (yaw[fast] - (vel_yaw - off_opt) + np.pi) % (2.0 * np.pi) - np.pi
-            d_near = np.where(np.abs(d1) <= np.abs(d2), d1, d2)
-            out[fast, 8] = _clip(np.degrees(d_near) / 45.0, -1.0, 1.0).astype(np.float32)
-        R = self.route
-        if R is not None:
-            node = R.locate(pos)
-            k = self.intent[:n]
-            gi = self._trip_goal(k, node)
-            alt = self._alt()
-            for m_, X_ in alt:
-                gi[m_] = self._trip_goal(k[m_], node[m_], X_, who=np.nonzero(m_)[0])
-            covered = np.zeros(n, bool)
-            flds = []
-            for m_, X_ in alt:
-                mb = m_ & ~covered
-                if mb.any():
-                    flds.append((mb, X_))
-                    covered |= mb
-            if (~covered).any():
-                flds.append((~covered, R))
-            for mb, F_ in flds:
-                idx = np.nonzero(mb)[0]
-                g = np.maximum(gi[idx], 0)
-                nd = node[idx]
-                t = F_.T[g, nd]
-                ok = (gi[idx] >= 0) & (t < 1e8)
-                n1 = F_.next[g, nd]
-                wp1 = np.where((n1 >= 0)[:, None], F_.nodes[np.maximum(n1, 0)], F_.goals[g])
-                n2 = np.where(n1 >= 0, F_.next[g, np.maximum(n1, 0)], -1)
-                wp2 = np.where((n2 >= 0)[:, None], F_.nodes[np.maximum(n2, 0)], F_.goals[g])
-                n3 = np.where(n2 >= 0, F_.next[g, np.maximum(n2, 0)], -1)
-                wp3 = np.where((n3 >= 0)[:, None], F_.nodes[np.maximum(n3, 0)], F_.goals[g])
-                ci, si_ = c[idx], si[idx]
-                for col0, wp_k in ((9, wp1), (12, wp2), (15, wp3)):
-                    dv = wp_k - pos[idx]
-                    rv = _stack([ci * dv[:, 0] + si_ * dv[:, 1], -si_ * dv[:, 0] + ci * dv[:, 1], dv[:, 2]], 1)
-                    out[idx, col0:col0 + 3] = _clip(rv / 300.0, -1.5, 1.5) * ok[:, None]
-                if hasattr(F_, "jd"):
-                    out[idx, 18] = ((F_.jd[g, nd] < 256.0) & ok).astype(np.float32)
-                out[idx, 19] = ((~np.isnan(F_.via[g, nd, 0])) & ok).astype(np.float32)
-                out[idx, 20] = ((wp1[:, 2] < pos[idx, 2] - 48.0) & ok).astype(np.float32)
-                out[idx, 21] = ok.astype(np.float32)
-        fwd_xy = _stack([c32, si32, np.zeros(n, np.float32)], 1).astype(np.float32)
-        dn_dir = np.array([[0.0, 0.0, -1.0]], np.float32)
-        for col_i, d_ in ((22, 16.0), (23, 40.0)):
-            fr_fwd = self.w.rays_each(pos32, fwd_xy[:, None, :], np.float32(d_))[:, 0]
-            d_eff = np.float32(d_) * fr_fwd * np.float32(0.95)
-            p_dn = _stack([pos32[:, 0] + c32 * d_eff, pos32[:, 1] + si32 * d_eff, pos32[:, 2]], 1).astype(np.float32)
-            fr_dn = self.w.rays(p_dn, dn_dir, 256.0)[:, 0]
-            out[:, col_i] = _clip((fr_dn * 256.0 - 24.0) / 232.0, 0.0, 1.0)
-        p_shin = _stack([pos32[:, 0], pos32[:, 1], pos32[:, 2] - np.float32(18.0)], 1).astype(np.float32)
-        p_waist = _stack([pos32[:, 0], pos32[:, 1], pos32[:, 2] + np.float32(8.0)], 1).astype(np.float32)
-        fr_shin = self.w.rays_each(p_shin, fwd_xy[:, None, :], 64.0)[:, 0]
-        fr_waist = self.w.rays_each(p_waist, fwd_xy[:, None, :], 64.0)[:, 0]
-        out[:, 24] = _clip(fr_waist - fr_shin, -1.0, 1.0)
-        p_ceil = _stack([pos32[:, 0] + c32 * np.float32(32.0), pos32[:, 1] + si32 * np.float32(32.0),
-                         pos32[:, 2] + np.float32(24.0)], 1).astype(np.float32)
-        out[:, 25] = (1.0 - self.w.rays(p_ceil, np.array([[0.0, 0.0, 1.0]], np.float32), 40.0)[:, 0]).astype(np.float32)
-        out *= np.float32(MOVE25_G)
-        return out
 
     def _b24h(self, pos, eye, yaw, pit, c, si, known, visible):
         """(2.4h) 54 columns: 30 foveal+mid-field 3D sight rays (0..29), 16 360-deg close-range <=256 u wall rays (30..45),
@@ -807,88 +510,7 @@ class GameInputsPart:
             out[:, 16:20] = np.clip(sc_, -5.0, 5.0)
         return out * np.float32(FG_IN_G)
 
-    # ------------------------------------------------------------------------------------------- 2.0b: the table of the map
-    def _sp_bel(self):
-        """(SPACE_IN) the believed place of the unseen enemy and that he believes one, as _bel_base reads them (the rule's, or the
-        brain's for a life on it), without the readers' counters"""
-        bel, ok = getattr(self, "v02_bel", None), getattr(self, "v02_bel_ok", None)
-        if bel is None or ok is None or len(bel) != self.n:
-            return None, None
-        self._brain_init()
-        on = self.brain_life
-        if on.any():
-            bt = getattr(self, "v02_bt_now", None)
-            win = (np.asarray(bt, np.float32) < BRAIN_KNOWN) if (BRAIN_KNOWN > 0 and bt is not None and len(bt) == self.n) \
-                else np.ones(self.n, bool)
-            return (np.where(on[:, None], self.brain_bel, np.asarray(bel, np.float32)).astype(np.float32),
-                    np.where(on, self.brain_ok & win, np.asarray(ok, bool)))
-        return np.asarray(bel, np.float32), np.asarray(ok, bool)
 
-    def _sp(self, pos, c, si, known, visible, opp):
-        """(2.0b) the inputs of N_SP + N_SPT (see SPACE_IN). Keeps sp_w (the weapon last seen in the enemy's hand) and nothing else"""
-        n = self.n
-        out = np.zeros((n, N_SP + N_SPT), np.float32)
-        S = self.space
-        return out
-        opp = np.asarray(opp, np.int64)
-        vis = np.asarray(visible, bool)[:n]
-        if self.sp_w is None or len(self.sp_w) != n:
-            self.sp_w = np.full(n, MG, np.int64)
-        self.sp_w = np.where(self._evd("sp_dead", self.hp[opp] <= 0), MG,
-                             np.where(vis, self._sm_e["weapon"], self.sp_w)).astype(np.int64)
-        bel, bok = self._sp_bel()
-        if bel is None:
-            bel, bok = np.asarray(known, np.float32)[:n], np.zeros(n, bool)
-        place = np.where(vis[:, None], np.asarray(known, np.float32)[:n], bel)
-        ok = (vis | bok) & (self.hp[:n] > 0)
-        if not ok.any() or SPACE_GATE <= 0:
-            return out
-        me, en = S.at(pos), S.at(place)
-        wm, we = self.weapon[:n], self.sp_w
-        thr, put = S.threat(en, me, we), S.threat(me, en, wm)
-        d, gain = S.safer(me, en, we)
-        _, agg = S.zone_cover(me, en, wm, we)
-        blk = np.zeros((n, N_SP), np.float32)
-        blk[:, 0] = 1.0
-        blk[:, 1] = np.minimum(thr / SP_DMG, 1.5)
-        blk[:, 2] = np.minimum(put / SP_DMG, 1.5)
-        blk[:, 3] = np.clip((put - thr) / SP_DMG, -1.5, 1.5)
-        g_ = np.minimum(gain / SP_GAIN, 1.0)
-        blk[:, 4] = (c * d[:, 0] + si * d[:, 1]) * g_
-        blk[:, 5] = (-si * d[:, 0] + c * d[:, 1]) * g_
-        blk[:, 6] = g_
-        blk[:, 7] = agg
-        tg = np.zeros((n, len(INTENTS), 3), np.float32)
-        R = self.route
-        same_ = R is not None and len(R.nodes) == S.n
-        for k_ in range(1, len(INTENTS)):
-            if k_ == EN_INTENT:
-                continue
-            g = self.intent_gi[k_] if k_ < len(self.intent_gi) else -1
-            if g is not None and g >= 0 and g < len(self.route_item):
-                tp = self.item_pos[self.route_item[g]]
-            elif k_ >= HOLD_INTENT and (k_ - HOLD_INTENT) < len(self.hold_pos):
-                tp, g = self.hold_pos[k_ - HOLD_INTENT], -1
-            else:
-                continue
-            tn = np.full(n, int(S.at(tp[None])[0]), np.int64)
-            t_at = S.threat(en, tn, we)
-            tg[:, k_, 0] = np.minimum(t_at / SP_DMG, 1.5)
-            tg[:, k_, 1] = np.clip((S.threat(tn, en, wm) - t_at) / SP_DMG, -1.5, 1.5)
-            way = t_at * 0.0
-            if g >= 0 and same_ and g < len(R.next):         # (the way's next points: the walking map's own, the table's numbers)
-                cur = np.asarray(R.locate(pos), np.int64)
-                for _ in range(SP_HOPS):
-                    nx = R.next[g, cur]
-                    cur = np.where(nx >= 0, nx, cur)
-                    way = np.maximum(way, S.threat(en, cur, we))
-            else:
-                way = t_at
-            tg[:, k_, 2] = np.minimum(way / SP_DMG, 1.5)
-        out[:, :N_SP] = blk
-        out[:, N_SP:] = tg.reshape(n, -1)
-        out *= (ok.astype(np.float32) * np.float32(SPACE_GATE))[:, None]
-        return out
 
     def _yt(self):
         """(1.7b) the inputs of N_YT (see there): the yellow armors' timers from the item belief. Reads only; keeps nothing."""
@@ -908,76 +530,8 @@ class GameInputsPart:
             out[:, 2 * j_ + 1] = np.minimum(np.maximum(bt_, 0.0) / 25.0, 2.0) * kn_
         return out
 
-    def _fin_belief(self):
-        """(2.1, the finish time) his BELIEF of the enemy's stack, never the truth -> (stack [n], its spread [n], he has one [n],
-        the distance's band [n] of FIN_BANDS). A life on the brain (BRAIN_READ): the brain's stack band odds times BRAIN_BAND_MID
-        and the spread of those odds (no answer: no belief); any other seat: the stack belief of EN_STACK (what he dealt, heard and
-        saw) and its spread; neither: none. The distance: to the enemy in his view, else to where he believes him, else FIN_MID.
-        A read: the readers' counters are put back."""
-        n = self.n
-        ar = np.arange(n)
-        foe = self._others_arr()[:n, 0]
-        st, sd, ok = np.zeros(n, np.float32), np.zeros(n, np.float32), np.zeros(n, bool)
-        eh = getattr(self, "es_h", None)
-        if True and eh is not None and len(eh) == n:
-            so = self._slot(foe)
-            st = (self.es_h[ar, so] + self.es_a[ar, so]).astype(np.float32)
-            sd = np.sqrt(np.maximum(self.es_vh[ar, so] + self.es_va[ar, so], 0.0)).astype(np.float32)
-            ok = np.ones(n, bool)
-        bl = getattr(self, "brain_life", None)
-        if True and bl is not None and len(bl) == n and np.asarray(bl, bool).any():
-            on = np.asarray(bl, bool)
-            b = np.asarray(self.brain_band, np.float64)[:n]
-            tot = b.sum(1)
-            bo = on & np.asarray(self.brain_ok, bool)[:n] & (tot > 1e-6)
-            m = (b @ BRAIN_BAND_MID.astype(np.float64)) / np.maximum(tot, 1e-6)
-            v = (b @ (BRAIN_BAND_MID.astype(np.float64) ** 2)) / np.maximum(tot, 1e-6) - m * m
-            st = np.where(on, np.where(bo, m, 0.0), st).astype(np.float32)
-            sd = np.where(on, np.where(bo, np.sqrt(np.maximum(v, 0.0)), 0.0), sd).astype(np.float32)
-            ok = np.where(on, bo, ok)
-        pos = self.state[:n, :3].astype(np.float32)
-        vis = np.asarray(getattr(self, "visible", np.zeros(n, bool)), bool)[:n]
-        bel, bok = self._ins_bel()
-        d = np.where(vis, np.linalg.norm(pos - pos[foe], axis=1), np.where(bok, np.linalg.norm(pos - bel, axis=1), FIN_MID))
-        return st, sd, ok, np.digitize(d, FIN_BANDS).astype(np.int64)
 
-    def _fin(self):
-        """(2.1, the finish time; see FIN_T) -> (fin [n, NW], fin_hi [n, NW], fire [n, NW], he has a belief [n]), as the inputs
-        carry them: seconds to finish the enemy with each weapon / FIN_T and the cautious one (his believed stack plus its spread),
-        at most 2 (2: a weapon he cannot use, a rate of 0, no belief); seconds of fire he has with it / FIN_FIRE_T, at most 2 (the
-        gauntlet he owns: 2). A dead seat: zeros."""
-        n = self.n
-        st, sd, ok, band = self._fin_belief()
-        alive = self.hp[:n] > 0
-        has = self.has[:n].astype(bool)
-        am = np.asarray(self.ammo[:n], np.float32)
-        isg = (np.arange(NW) == G)[None, :]
-        use = has & ((am > 0) | isg) & alive[:, None]
-        rate = np.asarray(FIN_RATE, np.float32)[:, band].T    # [n, NW]
-        can = use & ok[:, None] & (rate > 0)
-        r_ = np.maximum(rate, 1e-6)
-        fin = np.where(can, np.minimum(st[:, None] / r_ / FIN_T, 2.0), 2.0)
-        fhi = np.where(can, np.minimum((st + sd)[:, None] / r_ / FIN_T, 2.0), 2.0)
-        fire = np.where(use, np.where(isg, 2.0, np.minimum(am * W_REFIRE[None, :] / FIN_FIRE_T, 2.0)), 0.0)
-        af = alive[:, None]
-        return (fin * af).astype(np.float32), (fhi * af).astype(np.float32), (fire * af).astype(np.float32), ok & alive
 
-    def _ins_bel(self):
-        """(2.1) where he believes the enemy [n, 3] and that he believes a place [n], read for the instruction (the readers'
-        counters as without the reading)"""
-        n = self.n
-        br_ = self.stats.get("brain_read")
-        br_ = None if br_ is None else np.copy(br_)
-        try:
-            bel, bok = self._bel_base("hunt", np.zeros(0, np.int64))
-        finally:
-            if br_ is not None:
-                self.stats["brain_read"] = br_
-            else:
-                self.stats.pop("brain_read", None)
-        if bel is None or bok is None or len(bel) != n:
-            return np.zeros((n, 3), np.float32), np.zeros(n, bool)
-        return np.asarray(bel, np.float32)[:n], np.asarray(bok, bool)[:n]
 
     def _obs_dead(self, from_end, width):
         """(FAST_OBS) True if all `width` columns ending `from_end - width` from OBS_DIM are absent from _obs_keep_mask."""
@@ -988,136 +542,7 @@ class GameInputsPart:
         i0 = len(km) - from_end
         return not bool(km[i0:i0 + width].any())
 
-    def _ins(self, pos, eye, yaw, pit, rot):
-        """(2.1, INSTR) the inputs of N_INS (see there). Reads only; keeps nothing."""
-        n = self.n
-        out = np.zeros((n, N_INS), np.float32)
-        return out
-        ar = np.arange(n)
-        c1 = N_INS - N_FIN                                   # (third pass) the finish time: the weapon in his hand, for every living seat
-        fin_, fhi_, fire_, fok_ = self._fin()
-        hw_ = np.clip(self.weapon[:n], 0, NW - 1)
-        tail = np.stack([fin_[ar, hw_], fhi_[ar, hw_], fire_[ar, hw_], fok_.astype(np.float32)], 1)
-        out[:, c1 + 3:] = tail
-        v = self.ins_v[:n]
-        on = v > 0
-        if not on.any():
-            return out
-        f = on.astype(np.float32)
-        c = 0
-        out[ar, v] = 1.0                                     # the verb ("none" for a seat under none: zeroed below)
-        c += len(INS_VERBS)
-        st = self.ins_st[:n]
-        out[:, c], out[:, c + 1], out[:, c + 2] = st == INS_DOING, st == INS_DONE, st == INS_FAILED
-        out[:, c + 3] = np.minimum(self.ins_t[:n] / 10.0, 2.0)
-        c += 4
-        pok = self.ins_pok[:n]
-        pf = pok.astype(np.float32)
-        rel = self.ins_p[:n] - pos
-        r_ = rot(rel)
-        out[:, c] = np.clip(r_[:, 0] / 1000.0, -2.0, 2.0) * pf
-        out[:, c + 1] = np.clip(r_[:, 1] / 1000.0, -2.0, 2.0) * pf
-        out[:, c + 2] = np.clip(rel[:, 2] / 200.0, -3.0, 3.0) * pf
-        if self.om is not None and self.route is not None and pok.any():
-            w_ = np.nonzero(pok)[0]
-            R = self.route
-            out[w_, c + 3] = np.minimum(self.om["walk"][R.locate(pos[w_]), R.locate(self.ins_p[w_])] / 10.0, 2.0)
-        out[:, c + 4] = pf
-        c += 5
-        ook = self.ins_ook[:n]
-        of = ook.astype(np.float32)
-        pt = self.ins_o[:n]
-        ey, ep = self._aim_at(eye, pt, yaw, pit)
-        dist = np.linalg.norm(pt - eye, axis=1)
-        out[:, c] = np.clip(ey / 180.0, -1.0, 1.0) * of
-        out[:, c + 1] = np.clip(ep / 90.0, -1.0, 1.0) * of
-        out[:, c + 2] = np.minimum(dist / 1000.0, 3.0) * of
-        out[:, c + 3] = (np.abs(ey) < math.degrees(FOV_H)) & (np.abs(ep) < math.degrees(FOV_V)) & ook
-        if ook.any():
-            w_ = np.nonzero(ook)[0]
-            out[w_, c + 4] = self._v02_clear(eye[w_], pt[w_])
-        c += 5
-        w = self.ins_w[:n]
-        hw = np.nonzero(on & (w >= 0))[0]
-        out[hw, c + np.clip(w[hw], 0, NW - 1)] = 1.0
-        c += NW
-        out[:, c] = (w >= 0) & (self.weapon[:n] == w)
-        c += 1
-        # the firing solution on the point: rockets and plasma fly straight (the flight time alone); a grenade's low arc as _v15's
-        # (the game lofts it by 0.2), within reach or none
-        fly = np.zeros(n, np.float32)
-        ay, ap = ey.copy(), ep.copy()
-        sol = np.zeros(n, bool)
-        for wp_ in (RL, PG):
-            m = ook & (w == wp_)
-            fly[m] = dist[m] / float(P_SPEED[wp_])
-            sol |= m
-        m = ook & (w == GL)
-        if m.any():
-            to = pt - eye
-            D = np.hypot(to[:, 0], to[:, 1]) + 1e-6
-            v_, g_ = float(P_SPEED[GL]), float(P_GRAV[GL])
-            disc = v_ ** 4 - g_ * (g_ * D * D + 2.0 * to[:, 2] * v_ * v_)
-            th = np.arctan2(v_ * v_ - np.sqrt(np.maximum(disc, 0.0)), g_ * D)
-            reach = m & (disc >= 0.0)
-            ap = np.where(reach, np.degrees(-(th - 0.2 * np.cos(th)) - pit), ap)
-            fly = np.where(reach, D / np.maximum(v_ * np.cos(th), 1.0), fly).astype(np.float32)
-            sol |= reach
-        sf = sol.astype(np.float32)
-        wk = (self.ins_when[:n] >= 0) & ook
-        wn = np.maximum(self.ins_when[:n], 0.0)
-        out[:, c] = sf
-        out[:, c + 1] = np.minimum(fly / 2.0, 2.0) * sf
-        out[:, c + 2] = np.clip(ay / 180.0, -1.0, 1.0) * sf
-        out[:, c + 3] = np.clip(ap / 90.0, -1.0, 1.0) * sf
-        out[:, c + 4] = wk
-        out[:, c + 5] = np.minimum(wn / 4.0, 2.0) * wk
-        out[:, c + 7] = self.ins_q[:n] > 0                   # (second pass) quiet asked
-        out[:, c + 6] = np.clip((fly - wn) / 2.0, -1.0, 1.0) * sf * wk
-        wa_ = np.clip(w, 0, NW - 1)                          # (third pass) the finish time of the weapon asked for
-        aw_ = (w >= 0).astype(np.float32)
-        out[:, c1], out[:, c1 + 1], out[:, c1 + 2] = fin_[ar, wa_] * aw_, fhi_[ar, wa_] * aw_, fire_[ar, wa_] * aw_
-        out = out * f[:, None]
-        out[:, c1 + 3:] = tail                               # (live under an instruction or not)
-        return out
 
-    def _ord(self, pos, eye, yaw, pit):
-        """(1.7, COMBAT) the inputs of N_ORD (see there). Reads only; keeps nothing."""
-        n = self.n
-        out = np.zeros((n, N_ORD), np.float32)
-        return out
-        k = self.cmb_k[:n]
-        fut, fok, bel, bok, pred, pok = self._cmb_ahead()
-        pt = np.zeros((n, 3), np.float32)
-        ok = np.zeros(n, bool)
-        it = self.intent[:n]
-        m = (k == 0) & (it == EN_INTENT)                     # the target as chosen: the enemy where he believes him
-        pt[m], ok[m] = bel[m], bok[m]
-        m = (k == 0) & (it >= 1) & (it < EN_INTENT)          # ... an item: the brain's place for him 1 s ahead
-        pt[m], ok[m] = pred[m, 0], pok[m]
-        hj = it - HOLD_INTENT
-        m = np.nonzero((k == 0) & (hj >= 0) & (hj < self.hold_n) & pok)[0]
-        if len(m) and len(self.hold_node):                   # ... a holding place: the first of the brain's places ahead its lane sees
-            R = self.route
-            pn = R.locate(pred[m].reshape(-1, 3)).reshape(len(m), 3)
-            see = self.om["vis"][self.hold_node[hj[m]][:, None], pn]
-            has = see.any(1)
-            first = see.argmax(1)
-            pt[m[has]] = pred[m[has], first[has]]
-            ok[m[has]] = True
-        m = k > 0                                            # an order: its look point
-        pt[m], ok[m] = self.cmb_lk[:n][m], self.cmb_lok[:n][m]
-        out[:, 0], out[:, 1], out[:, 2] = k == 1, k == 2, k == 3
-        out[:, 3] = k == 2
-        ey, ep = self._aim_at(eye, pt, yaw, pit)
-        okf = ok.astype(np.float32)
-        out[:, 4] = np.sin(np.radians(ey)) * okf
-        out[:, 5] = np.cos(np.radians(ey)) * okf
-        out[:, 6] = np.clip(ep / 90.0, -1.0, 1.0) * okf
-        out[:, 7] = np.minimum(np.linalg.norm(pt - eye, axis=1) / 2000.0, 2.0) * okf
-        out[:, 8] = np.clip((pt[:, 2] - pos[:, 2]) / 200.0, -3.0, 3.0) * okf
-        out[:, 9] = okf
-        return out
 
     def _b2(self, pos, c, si):
         """the inputs of N_B2 (see there): the map's holding places, slot by slot"""

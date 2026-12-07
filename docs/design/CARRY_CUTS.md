@@ -313,3 +313,37 @@ from: allowed by rule 13), `sim/order_maps/<map>.npz` (the map's walking times a
 `sim/gen_places/`, `sim/zones/`, `sim/rdrill_spots.json`, `sim/stuck_starts.json`, `sim/rj_clear.json`, `docs/pro_rocket_jumps.json`,
 `sim/win_chance.json`, `data/sim_runs/judge/judge_v060_wpn.npz` and `docs/runs/2.2/2.2b/items_22b.json` (the win judge, kept in
 `game/` until the run that deletes it, as the plan says).
+
+## Part B (after the split): the inputs nothing uses, and aim6 / aim7's remnants
+
+On the owner's word ("We should only be doing the things we need to, anything that is never used can go").
+
+**The inputs.** The game now builds list 30c's 907 inputs and nothing else (`game/input_layout.py`): observe() computes only the
+blocks with a column in the list, cuts each block to its kept columns as it is assembled, and puts them in the list's order.
+`duel_env_ffa30c.py`, the wrapper that took 907 of 1,248 by name at the end, is gone; `new_game` and the list's names (`INPUT_NAMES`,
+`N_BRAIN`, `N_HANDS`, `OBS_DIM` = 907) are the game module's own.
+
+Blocks no longer computed (no column in list 30c; 249 columns): the movement goal (7, computed inline in observe), more enemies
+(`_ffa`, 24), the dense view (`_dense`, 0 wide), pre-fire places (`_pref`, 39), emergence (`_emerge`, 8), drift (`_drift`, 4), the
+order (`_ord`, 10), space and targets (`_sp`, 59), the instruction (`_ins`, 48), the 2.5 movement groups (`_b25m` 28, `_b25b` 16).
+With them went every definition that existed only to feed them: `_pf_load`, `_emg_fwd`, `_emerge_path`, `_sp_bel`, `_fin`,
+`_fin_belief`, `_ins_bel`, `_tangent_250`, `_chain_3wps`, the constants DRIFT_JUMP, DRIFT_SCALE, P_GRAV and the drift's six settings
+(DRIFT_DELAY, DRIFT_MIN, DRIFT_SIGMA, DRIFT_SMOOTH, DRIFT_TAU, DRIFT_WEBER): 28 definitions, 791 lines (`tests/replay/dead.py`, with
+`--force` for the ones a tool's text or a note still named, each read first).
+
+State that held only the cut columns, gone (each listed by the replay as "attributes the game no longer has"): `emg_links`,
+`emg_ok`, `emg_pt`, `emg_tick` (emergence), `pf_lists` (pre-fire places), `_rf_known0` (the drift's jump test), `ffa_hist` (more
+enemies), `_in_step` (the wrapper's flag). In the saved moments (`mom_bank`) the per-seat arrays `emg_ok`, `emg_pt` are gone and the
+moments' inputs are list 30c's 907 instead of 1,248 (compared by name: `tests/replay/compare_moments.py`).
+
+Kept because something besides a cut column reads it: the partly kept blocks are still computed whole and cut as they are assembled:
+walls (5 of 16 kept: all 16 rays also feed the movement network's inputs), items (49 of 54), `_extra` (99 of 111), `_more` (40 of
+56), `_intent` (47 of 51), `_v15` (66 of 68), `_v02` (115 of 143: it also makes the belief the rules and labels read), `_b2` (56 of
+64), `_es` (1 of 6: its enemy-stack estimate feeds the rule labels and the judge), `_sm` (105 of 112). Their 92 unused columns are not
+built into the inputs, but the work inside the blocks that makes only them is not yet cut (see the report's "Not what was asked").
+
+**aim6 and aim7's remnants.** The four settings read only to be range-checked (HAND6, HAND6_FC, HAND6_STAGES, HAND7_AVG), the
+constants HAND7_MAX, HAND6_STAGES_MAX, HAND6_ON, the per-seat names in SEAT_AIM, and the hand's state `h6`, `h7` (only made and
+zeroed): gone. With the moments compared by name the proof can now show it (the `h6`, `h7` arrays leave the saved moments).
+
+Settings: 354 -> 344.

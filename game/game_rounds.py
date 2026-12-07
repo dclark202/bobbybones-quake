@@ -652,8 +652,6 @@ class GameRoundsPart:
             self.first_wp[i] = bool(has_[[RL, RG, LG, SG, GL, PG, HMG]].any())
             self.mv[i], self.cmd[i] = 0.0, 0.0
             self.hb[i] = 0.0
-            self.h6[i] = 0.0
-            self.h7[i] = 0.0
             self.jump_held[i] = False
             self.walk_last[i] = False
             self._air_land_f[i] = -1

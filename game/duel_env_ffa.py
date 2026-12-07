@@ -49,8 +49,61 @@ class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, G
     MOVE = MOVE
     SEAT_AIM = ("PERCEPT_SIGMA", "PERCEPT_SPEED", "FLINCH_PER_DMG", "FLINCH_MAX", "FLINCH_TAU", "MOTOR_NOISE", "MOTOR_BASE",
                 "SURPRISE_MS", "AIM2_W", "AIM2_C_SLIP", "AIM2_S0", "AIM2_CAP_SLIP", "AIM2_C_ECC", "AIM2_E0", "AIM2_CAP_ECC",
-                "AIM2_SPLIT_W", "AIM2_FOCUS_GAIN", "AIM2_FOCUS_SIG", "AIM2_FLINCH", "AIM2_SMOOTH_K", "HAND6", "HAND7_AVG", "HAND6_STAGES",
+                "AIM2_SPLIT_W", "AIM2_FOCUS_GAIN", "AIM2_FOCUS_SIG", "AIM2_FLINCH", "AIM2_SMOOTH_K",
                 "AIM3_W", "AIM3_PURSUIT_TAU", "AIM3_PURSUIT_GAIN", "AIM3_FIX_TAU", "AIM3_SIZE_A", "AIM3_SIZE_B", "AIM3_LEAD", "AIM3_RELOAD",
                 "AIM5_LEAD")
+
+
+# (carry, part B) the inputs the game gives: list 30c's 907, in its order (game/input_layout.py); observe() and step() return them
+from input_layout import INPUT_NAMES, N_BRAIN, N_HANDS, OBS_DIM  # noqa: E402,F401
+
+
+def new_game(map_name, n_matches, seed):
+    """(carry stage 2) a game of one map with n_matches two-seat matches, built and set as 3.0c's training builds and sets it (its
+    trainer's worker, sim/train_duel_rnn.py worker(), and the trainer's curriculum message, all at their 3.0c values): every value
+    from the settings file"""
+    import os
+    P = _paths
+    nav = os.path.join(P.REPO, "data", "maps", "nav_{}_sim.json".format(map_name))
+    env = DuelEnv(os.path.join(P.REPO, "data", "maps", map_name + ".bsp"), n_matches=n_matches, seed=seed,
+                  nav=nav if os.path.exists(nav) else None, close_p=S.CLOSE_P_FIRST, loadout=S.LOADOUT,
+                  teacher=P.repo(S.TEACHER) if S.TEACHER else None)
+    W = WEAPONS
+    env.item_reward = S.ITEM_REWARD
+    env.item_seek = S.ITEM_SEEK
+    env.intent_seek, env.item_loss = S.INTENT_SEEK, S.ITEM_LOSS
+    env.stack_p, env.near_item_p = S.STACK_P, S.NEAR_ITEM_P
+    env.drill_p = S.DRILL_P
+    env.react_frames = round(S.REACT_MS / 25)
+    env.acquire_frames = round(S.ACQUIRE_MS / 25)
+    env.kind_p = tuple(S.KIND_P)
+    assert env.lab is None, "a test map is not 3.0c's game"
+    env.bot_p = S.BOT_P
+    env.loadout_p = tuple(S.LOADOUT_P)
+    env.lab_items_p = S.LAB_ITEMS_P
+    env.lab_gun_p = S.LAB_GUN_P
+    env.dmg_taken_w = S.DMG_TAKEN_W
+    env.no_walk = S.NO_WALK
+    env.arena_len, env.arena_full_p = S.ARENA_LEN, S.ARENA_FULL_P
+    env.arena_sets = [tuple(W.index(x) for x in s_) for s_ in S.ARENA_SETS]
+    env.arena_rooms = tuple({"box": 1, "env": 2, "yard": 3}[x] for x in S.ARENA_ROOMS)
+    env.arena_stack = S.ARENA_STACK
+    env.sg_spawn = S.SG_SPAWN
+    env.drill_weapons = tuple(W.index(w) for w in S.DRILL_WEAPONS)
+    if hasattr(env, "teach_runs"):
+        env.teach_runs = "none" if map_name in S.TEACHER_SKIP else ("jump" if map_name + ":item" in S.TEACHER_SKIP else "all")
+    if hasattr(env, "count_even"):
+        env.count_even = True
+    i_ = np.arange(env.n)                                    # (the trainer's seats: the odd seats of the second half are the league's, an older
+    league_ = (i_ >= env.n // 2) & (i_ % 2 == 1)             # self that is never learnt from)
+    if hasattr(env, "legs_keep_who"):
+        env.legs_keep_who = ~league_
+    if hasattr(env, "rc_mine"):
+        env.rc_mine = ~league_
+    env.round_t[:] = 1e9                                     # every round starts anew at the first step
+    env._teach_update()
+    env.close_p, env.round_len, env.dmg_reward, env.intent_seek = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD, S.INTENT_SEEK
+    return env
+
 
 __all__ = [_k for _k in dir() if not _k.startswith("__")]      # (every global, the private ones too: the next file imports them all)
