@@ -333,3 +333,124 @@ inputs, 133 of them the teacher's (jump ahead 5, blind-shot places 72, holding p
   the game's module (N_BRAIN and N_HANDS are in the teacher's statement). A carried trainer flattens with `teacher/inputs_30c.py`.
 
 **Folders outside git:** `data/carry/tree_9f4996a/` (part 1's game, git archive), `data/carry/proof/inputs_named/`.
+
+## The set-up and step split into phases (the owner's word, 2026-12-06: "do it now")
+
+`__init__` (1,031 lines) and `step` (1,346) are now short methods that call named phases in the order the code ran. Each phase is
+the old lines **verbatim** (the same indentation, the same order), with a docstring: what it does, what it reads from the record,
+what it hands on, and the attributes of the game it sets or changes (the last two lists made from the code). A phase lives in the
+part file it belongs to. The split was made by a tool (scratchpad, not in git: `split_fn.py` with `plan_setup.py` and
+`plan_step.py`): it cuts the method at given top-level statements, works out which of the method's names cross from one phase to
+a later one (a value read where it may not yet be set in the phase), puts those on a record, and checks with Python's `symtable`
+that no phase reads one of the old method's names as a global.
+
+**The records.** A phase unpacks what it reads at its top (`a, b = rec.x, rec.y`) and writes back what a later phase reads at its
+end; the code between is the old code under its old names. A value a phase sets only under a condition is unpacked first too, so
+its value from before (or None) stands as it did. Neither record is kept on the game.
+- `SetUp` (game/game_setup.py), 17 fields: the constructor's 11 arguments, and `group_size` (G), `map_name`, `trigger_spots`,
+  `open_jumps`, `seats` (n), `seats2` (nn2).
+- `StepRecord` (game/game_step.py), 48 fields, each with a note giving the code's name: actions, act, seat_ids, n_seats, policy,
+  in_run, seat_kind, intent_before, intent_done_before, pitch_turn, yaw_turn, fire, duck_at_start, duck_before, jerk, moves,
+  waiting, state_before, switched, walk, state_sub1, yaw_sub1, state, fall_dmg, fallers, pay_game (r_long), reward,
+  damage_book (st), target_state, target_duck, shots_out, shots_weapon, shots_first_sub, attacker, kill_weapon, way_left (phi),
+  way_gained (gain), has_target, item_soon, way_pays, way_pay_now, round_over (m25_done), dead, died, done, events, fell_out,
+  info. Named `StepRecord`, not an extension of `Frame` (the inputs' record): they live and die at different points of a frame.
+
+**The set-up's phases, in order** (file, lines with docstring and unpacking):
+
+| phase | file | lines | what it does |
+|---|---|---|---|
+| `_setup_seats` | game_setup.py | 28 | matches, players, groups; what each knows of the others |
+| `_setup_engine` | game_setup.py | 27 | the engine's world and settings, lava clock, visibility data, respawn clocks |
+| `_setup_rounds_and_scripts` | game_setup.py | 83 | random streams, the constructor's settings, delays, round kinds, scripted players |
+| `_setup_map_tables` | game_setup.py | 55 | crouch, score, sounds; the map's tables; round clock; wall and floor rays |
+| `_setup_items` | game_setup.py | 64 | items, drops, the map's weapons, small items' places, teleporters, pads |
+| `_setup_sight_rays_and_cells` | game_senses.py | 25 | sight rays' directions, map bounds and cells, respawn-sound clocks |
+| `_setup_senses_and_memory` | game_senses.py | 52 | sight error, flinch, memory of items and enemy, life clocks, hearing |
+| `_setup_targets_and_instructions` | game_targets.py | 128 | intention, keep choice, orders, fight options, near misses, instructions |
+| `_setup_routes` | game_setup.py | 72 | the route field from the nav file |
+| `_setup_holding_places` | game_targets.py | 44 | holding places as targets; the order maps |
+| `_setup_runs_and_legs` | game_jumps.py | 74 | jump runs' state, run targets, blind-shot places, legs' switch, open jumps |
+| `_setup_jump_ways` | game_jumps.py | 141 | the pros' jumps: ways, tries, start spots |
+| `_setup_rocket_jumps` | game_jumps.py | 68 | rocket jump runs and RJ_OPEN's ways |
+| `_setup_ways_and_fingers` | game_setup.py | 67 | rocket jump labels, sets of ways, shot scarcity, focus, fingers' keys, pain, zoom |
+| `_setup_movement_network` | game_legs.py | 45 | the movement goals' field and the legs' network |
+| `_setup_bodies` | game_setup.py | 45 | view, mouse, health, armor, weapons, ammo, projectiles |
+| `_setup_counters` | game_setup.py | 82 | the statistics' counters |
+| `_setup_hand_and_hops` | game_hand.py | 46 | the hand's weapon table and state, hop pay, jump-every |
+| `_setup_pay_parts_and_first_spawns` | game_setup.py | 37 | the game's pay, the parts' own set-up, the first spawns |
+
+**step's phases, in order:**
+
+| phase | file | lines | what it does |
+|---|---|---|---|
+| `_step_take_actions` | game_keys.py | 35 | the actions: keep column, scripted and legs' seats, fingers' limits |
+| `_step_target` | game_targets.py | 51 | the intention's rule, openings, the head's target (intend), counters |
+| `_step_keys_mouse_and_weapon` | game_hand.py | 63 | movement keys, fire, the mouse with the hand's limits and noise, the weapon key |
+| `_step_move` | game_step.py | 55 | the engine's substeps; jump held, landings, crouch under a ceiling, yaw |
+| `_step_costs_sounds_and_counters` | game_pay.py | 99 | jerk cost, sound clocks, jumps and teleports heard, fall damage worked out, switch and blind-fire costs, counters, movement rounds' pay |
+| `_step_telefrags_falls_lava` | game_weapons.py | 42 | the damage book begins: telefrags, falls, lava and slime |
+| `_step_trigger` | game_weapons.py | 73 | reloads, empty gun, fire toggle, ammo, blind rockets, which shots leave, noise heard |
+| `_step_shots` | game_weapons.py | 143 | projectiles launched, pellets, instant traces and hits, knockback |
+| `_step_projectiles` | game_weapons.py | 60 | projectiles fly, explode, bounce, time out |
+| `_step_damage_pay` | game_pay.py | 90 | pain sounds, damage per member, damage pay, near misses, contest, rail, high hits, flinch, feedback |
+| `_step_items` | game_step.py | 173 | respawn clocks, items back, pickups and their pay |
+| `_step_item_decay_and_seek` | game_pay.py | 46 | health and armor above 100 tick down; item-seek pay |
+| `_step_way_pay` | game_targets.py | 122 | the way to his target pays; trips given up; pace and speed pay |
+| `_step_run_pay` | game_jumps.py | 102 | item runs and jump runs |
+| `_step_stack_and_drops` | game_pay.py | 37 | stack pay, dropped weapons |
+| `_step_respawns_and_deaths` | game_rounds.py | 101 | respawns, deaths and frags, fallen out of the map |
+| `_step_round_ends` | game_rounds.py | 123 | round and game clocks, rounds that end and begin |
+| `_step_sight_and_hearing` | game_senses.py | 67 | sight and hearing of every other member, the enemy attended to |
+| `_step_finish` | game_step.py | 38 | pre-aim pay, the books into info, hand counters, truth labels, the inputs; returns |
+
+`__init__` is now 27 lines, `step` 25.
+
+**The one line that is not the old code:** `_step_way_pay` and `_step_run_pay` were one block under `if self.route is not None:`
+(205 lines); `_step_run_pay` repeats the condition at its top. `self.route` is set only in the set-up, so the second test gives
+the first's answer. One crossing name was proven not to cross and is left off the record: `u_` in `_step_run_pay` is read only
+under `JUMP_OVER_ANY >= 3`, after it is set under `>= 2` in the same block (the tool's flow test cannot see that the two
+conditions nest).
+
+**Left whole:** `_order_feat` (game_targets.py, 219 lines): it fills one table (X, P, C) block by block through a closure, `fill`,
+that reads ten of its locals; split, every piece would take those ten and the closure with them. No other function is over 200.
+
+**Proof.** The game before is `8bbdfc3`, `git archive` in `data/carry/tree_8bbdfc3`, replayed alongside on the same recordings
+(`--states`), compared with `compare_states.py` (logs in `data/carry/proof/phases/`).
+- Set-up (`4f291fd`), 6 recordings (r_aerowalk, r_bloodrun, r_hektik, n_campgrounds, n_cure, n_toxicity; `setup2.log`): 288,000
+  seat-frames identical to the recordings (largest difference inputs 0.0, pay 0.0, movement network's inputs 0.0; the done flags
+  equal); 13,082,993 attribute-frames against the game before, none differs, none gone, none added.
+- step, first ten phases (`f12355d`; `stepA.log`): the same, 13,082,993 attribute-frames, none differs, gone or added.
+- step, the rest (`e11d07f`; `stepB.log`): the same.
+- All 20 recordings at the end (`all.log`, `all_states.log`): 960,000 seat-frames, 3,000 frames each, identical to the
+  recordings (the teacher's statement flattened equals the recorded 907 inputs, largest difference 0.0; pay, done flags and the
+  movement network's inputs 0.0); 43,602,996 attribute-frames against the game before, none differs, none gone, none added.
+- Speed on one core (Blood Run, network recording, 1,500 frames, 16 seats, `tests.replay.speed`, nothing else of this worker's
+  running; `speed.log`): the game before 64.6 and 65.3 frames a second, after 62.9 and 65.9 (no loss beyond run-to-run spread).
+
+**Sizes:** game/*.py 32 files, 16,566 lines (16,062 before: +504, the docstrings, unpacking lines and the two records); the
+longest functions: `_order_feat` 219, `_step_items` 173, `_step_shots` 143, `_setup_jump_ways` 141, `_in_rocket_aim` 137,
+`observe` 137.
+
+**Found while splitting (old code, nothing changed):**
+- Dead stores kept as they were: `sm` is computed twice (the first, `np.abs(cmd) <= 1.0`, is overwritten on the next line, now in
+  `_step_keys_mouse_and_weapon`); `heard` is computed twice (the first rule, by the enemy's speed over 250, is overwritten by
+  HEAR_FIX's, in `_step_sight_and_hearing`); `prev_nc`, `wy_` (always None), `took_f`, `_nn_spd` in step; `self.vel_frames`,
+  `self.pvs`, `self.je_rng` set twice in the set-up.
+- `assert not False or self.hand_tab is not None` (the set-up, `_setup_hand_and_hops`) checks nothing: it always passes.
+- Names that do not say what they hold: `m25_done` (the move-25 courses' "done") starts the frame's done flags of every round
+  (`done = m25_done`); `human` is the seats a network plays (script 0), not people; `hs_duck0` and `was_duck` are two copies of the
+  same crouch taken on the same line pair.
+
+**Not what was asked:**
+- step's split went in as three commits (the set-up, step's first ten phases with the rest as one temporary phase
+  `_step_rest_of_frame`, then the rest), each proven on 6 recordings; the temporary phase exists only in `f12355d`.
+- The record's fields are unpacked into the old local names at each phase's top, not read as `rec.x` through the code: the old
+  lines stay verbatim, which is what makes the split provable line by line; a phase's first lines say what it reads.
+- `way_left` (phi) and `way_gained` (gain) are handed through more phases than read them: the movement rounds, the pickups and
+  the item seek each set them under a condition of their own, and the tool keeps a value from before wherever a phase may not set
+  it. Never read stale (the way pay sets both before the run pay reads them), but a reader sees them pass through.
+
+**Folders outside git:** `data/carry/tree_8bbdfc3/` (the game before), `data/carry/proof/phases/`; and, by a fault in a script of
+this worker's, `data/carry/proof/phases${T}.json` and `data/carry/proof/phases${T}_work/` (a first try's reports, written under a
+name with an unexpanded variable; left, not deleted).
