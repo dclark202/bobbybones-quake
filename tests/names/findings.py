@@ -36,6 +36,13 @@ FINDINGS = {
         "his way to his target: the shortest, the second, the third",
         "nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0 (the "
         "seven 'ways' inputs that would show it are constant 0 too). An output switched off and kept (rule 7)"),
+    "the brain's places are not turned to his facing": (
+        "where the brain expects the enemy", "the brain's enemy in 1 / 2 / 4 s: forward, left (6 inputs)",
+        "forward (left) in his yaw, from his eyes now",
+        "the place turned by his yaw converted to radians twice: game_inputs._in_where_the_brain_expects_the_enemy takes F.yaw "
+        "(already radians) through np.radians again, so the turn is yaw x pi / 180 radians (23 deg of yaw turns the place by "
+        "0.4 deg): forward and left are near the map's own x and y, not his facing. Up and distance are right. The code is wrong, "
+        "not the words (a change in game/, not made here)"),
 }
 
 
