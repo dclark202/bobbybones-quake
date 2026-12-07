@@ -144,19 +144,26 @@ def main():
         cmp["attr " + k] = attrs[k] == v
     rep["consts_differ"] = [k for k, ok in cmp.items() if not ok]
     rep["consts_compared"] = len(cmp)
+    refused = {}                                             # the loader refuses a save outside the configuration (three made from the save)
+    for nm, f in (("turn_mid30 g 0.5", lambda c: c.__setitem__("turn_mid30", dict(g=0.5, fixed=False))),
+                  ("btoken gate 0.5", lambda c: c.__setitem__("btoken", dict(c["btoken"], gate=0.5))),
+                  ("a v0.4 head", lambda c: c.__setitem__("head", {}))):
+        c = dict(ck)
+        f(c)
+        try:
+            TP.load(c)
+            refused[nm] = False
+        except ValueError:
+            refused[nm] = True
+    rep["loader_refuses"] = refused
+    print("the loader refuses: {}".format(refused))
     rep["n_params"] = sum(p.numel() for p in net.parameters())
     rep["n_params_ref"] = C["n_params"]
     # the graphics card
     if a.device != "cpu":
         dev = torch.device(a.device)
         net2, wv2, _ = TP.load(a.save, device=a.device)
-        Bd = B
-        import types
-        D2 = D
-
-        class Wrap:
-            pass
-        res_g, grads_g = run_on(D2, M, net2, wv2, Bd, dev)
+        res_g, grads_g = run_on(D, M, net2, wv2, B, dev)
         rep["gpu_a"] = {k: mx(res_g[k], res[k]) for k in res}
         rep["gpu_b"] = {k: mx(grads_g[k], grads[k]) for k in grads}
         rep["gpu_a_max"] = max(rep["gpu_a"].values())
@@ -177,12 +184,9 @@ def main():
 
 
 def run_on(D, M, net, wv, B, dev):
-    """the driver with its tensors on dev: torch.as_tensor made on the CPU is moved by a default-device context"""
+    """the driver on the network's device (the driver moves its tensors there)"""
     import torch
-    with torch.device(dev):
-        from teacher import torch_policy as TP
-        TP.MID30_CACHE.clear()
-        res, grads = D.run(M, net, wv, B, grad=True)
+    res, grads = D.run(M, net, wv, B, grad=True)
     return res, grads
 
 

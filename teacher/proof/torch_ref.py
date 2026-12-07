@@ -135,7 +135,7 @@ def main():
     KS_HEADS = tuple(getattr(E_, "KEY_SET_OUTS", ()))                                        # 2382
     I_HEAD = getattr(E_, "INTENT_HEAD", len(ACTION_DIMS) - 1)                                # 2386
     L_HEAD, L_TAKES = (E_.LEGS_HEAD, tuple(E_.LEGS_TAKES)) if len(ACTION_DIMS) > getattr(E_, "LEGS_HEAD", 99) else (-1, ())   # 2387
-    W_HEAD = E_.WAY_HEAD if len(ACTION_DIMS) > getattr(E_, "WAY_HEAD", 99) else -1          # 2393
+    W_HEAD = E_.WAY_HEAD if len(ACTION_DIMS) > getattr(E_, "WAY_HEAD", 99) else -1          # 2392
     LEGS_IN = bool(getattr(E_, "LEGS_IN", False))                                            # 2404
     z_ = np.load(TDR_teacher(a, ref))                                                        # 2414-2418
     LEGS_D = int(z_["w0"].shape[1])

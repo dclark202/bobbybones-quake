@@ -33,20 +33,21 @@ def hash_name(s):
 
 
 def _group(M, net, wv, B, rows, tick, grad, torch):
+    dev = next(net.parameters()).device
     H2L, BEL_L = M.H2L, M.BEL_L
     head2_, belief_ = M.head2_, M.belief_
-    T = lambda a, dt=torch.float32: torch.as_tensor(np.ascontiguousarray(a[rows]), dtype=dt)     # noqa: E731
+    T = lambda a, dt=torch.float32: torch.as_tensor(np.ascontiguousarray(a[rows]), dtype=dt).to(dev)     # noqa: E731
     n = len(rows)
     x, h, xl, bt = T(B["x"]), T(B["h"]), T(B["xl"]), T(B["bt"])
     S = int(H2L["size"])
-    H2S = head2_.State(n, H2L, torch.device("cpu"))
+    H2S = head2_.State(n, H2L, x.device)
     H2S.s = T(B["h2s"])[:, :S].contiguous()
     H2S.valid = T(B["h2s"])[:, S].contiguous()
     H2S.refresh(net.head2)
     g2 = H2S.adds(net.head2)
     lg, v, h1 = net.step(x, h, xl=xl, bt=bt, g2=g2)
     out = dict(logits=lg, v=v, h=h1, v2=net.v2(h1), vh=head2_.value(net.head2, H2S.s, h1), zl=net.zl)
-    BS = belief_.State(n, BEL_L, torch.device("cpu"))
+    BS = belief_.State(n, BEL_L, x.device)
     BS.s, BS.sum, BS.mx, BS.cnt = T(B["b_s"]), T(B["b_sum"]), T(B["b_mx"]), T(B["b_cnt"])
     BS.frame(net.belief, x, bool(tick))
     out.update(b_s=BS.s, b_sum=BS.sum, b_mx=BS.mx, b_cnt=BS.cnt)
@@ -75,6 +76,7 @@ def _seq(M, net, B, U_rows, torch):
     sequence; one reset (done) inside. belief.seq (gru_seq and the loop), head2.seq (fast with gru_seq, and the plain loop) on the ticks'
     inputs the frame pass made (U_rows: [J, B] rows of the batch whose u2 they are), the hands over the sequence as the update's pass
     makes them (hx, enc, attn with bg, uni_parts, the head's gin, gru_seq, pi, mix_in, add_bias for the pull and the lever, out_)"""
+    dev = next(net.parameters()).device
     H2L, BEL_L, head2_, belief_ = M.H2L, M.BEL_L, M.head2_, M.belief_
     R, U = U_rows
     J, Bn = R.shape
@@ -83,14 +85,14 @@ def _seq(M, net, B, U_rows, torch):
     f0 = np.asarray(B["frame"])[R[0]] - (K - 1)
     rows = np.asarray(B["frame0_row"])[R[0]][None, :] + (f0[None, :] + np.arange(T)[:, None]) * Bn   # [T, B] the rows, frame by frame
     assert (np.asarray(B["frame"])[rows] == f0[None, :] + np.arange(T)[:, None]).all(), "the sequence's rows are not consecutive frames"
-    t = lambda k: torch.as_tensor(np.ascontiguousarray(np.asarray(B[k])[rows]))     # noqa: E731
+    t = lambda k: torch.as_tensor(np.ascontiguousarray(np.asarray(B[k])[rows])).to(dev)     # noqa: E731
     xs, xls, bts = t("x"), t("xl"), t("bt")
-    done = torch.zeros(T, Bn)
+    done = torch.zeros(T, Bn, device=dev)
     done[11, 1] = 1.0
     dn = 1.0 - done
-    s0b = torch.as_tensor(np.asarray(B["b_s"])[rows[0]])
+    s0b = torch.as_tensor(np.asarray(B["b_s"])[rows[0]]).to(dev)
     S = int(H2L["size"])
-    h2s0 = torch.as_tensor(np.asarray(B["h2s"])[rows[0]])
+    h2s0 = torch.as_tensor(np.asarray(B["h2s"])[rows[0]]).to(dev)
     out = {}
     out["bel_seq"] = belief_.seq(net.belief, xs, done, s0b, int(BEL_L["every"]), gru_fn=M.gru_seq)
     out["bel_seq_loop"] = belief_.seq(net.belief, xs, done, s0b, int(BEL_L["every"]))
@@ -103,14 +105,14 @@ def _seq(M, net, B, U_rows, torch):
     e = net.enc(xh) + net.attn(xh.reshape(-1, xh.shape[-1]), bt=bts.reshape(-1, bts.shape[-1]), bg=1.0).view(T, Bn, -1)
     dadd, gadd = net.uni_parts(xls)
     eg = e + dadd + ho_f["gin"]
-    h0 = torch.as_tensor(np.asarray(B["h"])[rows[0]])
+    h0 = torch.as_tensor(np.asarray(B["h"])[rows[0]]).to(dev)
     hs = M.gru_seq(net.gru, eg, h0, done)
-    hs_l = M.gru_seq(net.gru, eg, h0, done, lay=M.gru_layout(done, torch.device("cpu")))
+    hs_l = M.gru_seq(net.gru, eg, h0, done, lay=M.gru_layout(done.cpu(), done.device))
     lg = net.pi(hs)
     lg = head2_.mix_in(lg, (None, ho_f["bias"].detach(), ho_f["k"], ho_f["raw"], ho_f["a"]), M.HD_I0)
-    pull = torch.as_tensor(_w("pull", (T, Bn, int(H2L["n_target"]))))
+    pull = torch.as_tensor(_w("pull", (T, Bn, int(H2L["n_target"])))).to(dev)
     lg = head2_.add_bias(lg, pull, M.HD_I0)
-    lev = torch.as_tensor(_w("lev", (T, Bn)))
+    lev = torch.as_tensor(_w("lev", (T, Bn))).to(dev)
     lg = head2_.add_bias(lg, M.fightnet_.lever_vec(lev, int(H2L["n_target"]), torch), M.HD_I0)
     ug = gadd(hs)
     lg = net.out_(lg, hs, (lambda _: ug))
@@ -137,7 +139,7 @@ def run(M, net, wv, B, grad):
         R = np.stack([sel[fr == f] for f in f_t])             # [J, B] in seat order
         u2 = outs[0][1]["u2"]
         pos = {int(r): i for i, r in enumerate(trow)}
-        U = torch.stack([u2[torch.as_tensor([pos[int(r)] for r in R[j]])] for j in range(len(R))]).detach()
+        U = torch.stack([u2[torch.as_tensor([pos[int(r)] for r in R[j]], device=u2.device)] for j in range(len(R))]).detach()
         sq = _seq(M, net, B, (R, U), torch)
         if grad:
             loss = 0.0
@@ -145,11 +147,11 @@ def run(M, net, wv, B, grad):
                 for k, t in o.items():
                     if not t.requires_grad:
                         continue
-                    w = torch.as_tensor(_w(k + ("_t" if len(rows) and tick[rows[0]] else "_n"), tuple(t.shape)))
+                    w = torch.as_tensor(_w(k + ("_t" if len(rows) and tick[rows[0]] else "_n"), tuple(t.shape))).to(t.device)
                     loss = loss + (torch.nan_to_num(t, neginf=0.0, posinf=0.0) * w).sum() / float(len(rows))
             for k, t in sq.items():
                 if t.requires_grad:
-                    w = torch.as_tensor(_w(k, tuple(t.shape)))
+                    w = torch.as_tensor(_w(k, tuple(t.shape))).to(t.device)
                     loss = loss + (torch.nan_to_num(t, neginf=0.0, posinf=0.0) * w).sum() / float(t.shape[0] * t.shape[1])
             for p in list(net.parameters()) + list(wv.parameters()):
                 p.grad = None
@@ -158,14 +160,14 @@ def run(M, net, wv, B, grad):
     res = {}
     for rows, o in outs:
         for k, t in o.items():
-            a = t.detach().float().numpy()
+            a = t.detach().float().cpu().numpy()
             if k not in res:
                 res[k] = np.full((n,) + a.shape[1:], np.nan, np.float32)
             res[k][rows] = a
     for k, t in sq.items():
-        res[k] = t.detach().float().numpy()
+        res[k] = t.detach().float().cpu().numpy()
     grads = {}
     if grad:
         for k, p in list(net.named_parameters()) + [("wv." + k, p) for k, p in wv.named_parameters()]:
-            grads[k] = np.zeros(tuple(p.shape), np.float32) if p.grad is None else p.grad.detach().float().numpy()
+            grads[k] = np.zeros(tuple(p.shape), np.float32) if p.grad is None else p.grad.detach().float().cpu().numpy()
     return res, grads

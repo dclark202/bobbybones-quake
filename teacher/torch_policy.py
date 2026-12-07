@@ -27,6 +27,10 @@ THE API
     dists(logits) -> 13 distributions (JumpCat for the vertical key, KeyCat for the key outputs, Categorical else); d.log_prob(v),
       d.entropy(); jump_only(act_v, code); ks_lp, ks_has, KS_CODE; legs_fwd(net, xl) -> [n, 17]; legs_lp(lg, raw, dc, lo);
       wkey_add(lg, w); mid30_off(g, dev, dtype); gru_seq(cell, e, h0, done, lay=None); gru_layout(done_h, dev); load_net(net, sd)
+    On the graphics card the numbers are not the CPU's, as in the first repository: the attention part runs in bfloat16 there
+    (teacher/attn.py make_module, ATTN_AMP, on unless ATTN_AMP=0) and cuDNN's GRU (gru_seq, belief.seq with gru_fn) may use TF32
+    (proof 6a: on 512 seat-frames the logits differ by up to 0.11, the memory after a 48-frame sequence by up to 0.24, 15 seat-frames
+    draw another action; with ATTN_AMP=0: 0.0004 on a frame, 0.018 over the sequence, no draw differs)
 
 THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and what it read)
     ACTION_DIMS (3,3,3,61,35,2,10,2,2,2,17,2,3)  2377 E_.ACTION_DIMS (duel_env_ffa30c); the save's action_dims
@@ -64,7 +68,7 @@ THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and wh
     H2 True, H2L the save's "head2" with ctrl_src "belief"  3072-3096
     POL_LEGS_IN True            3111 E_.LEGS_IN, no --no-legs-branch
     UNI the save's "legs_unify" (main() remakes it with LU_.layout and mid30_turn_map: equal, proof 6a)   3114-3131
-    UGM LU_.GuideMaps(UNI)      3855 (UNI's gate on)
+    UGM LU_.GuideMaps(UNI, dev) 3855 (UNI's gate on); here one a device (ugm_for)
     NO_SW True                  3134 --no-switch 1
     HD_I0 123, HD_W0 142        3147-3148
     MID30 True, MID_IDX_T None  3156-3160 --turn-mid30 1                         (trimmed: the 2.4h midpoint gate)
@@ -157,7 +161,16 @@ def set_layouts(ck):
         return
     ATT, TRK_L, BEL_L, TRZ_L, AH_L = lay["ATT"], lay["TRK_L"], lay["BEL_L"], lay["TRZ_L"], lay["AH_L"]
     CTL_L, H2L, RF_L, UNI, INPUTS_CK = lay["CTL_L"], lay["H2L"], lay["RF_L"], lay["UNI"], lay["INPUTS_CK"]
-    UGM = LU_.GuideMaps(UNI, torch.device("cpu"))
+    UGM = {}
+
+
+def ugm_for(dev):
+    """[3855] the guide's maps (LU_.GuideMaps(UNI, dev)) on the device the branch's inputs are on: made once a device (the trainer made
+    them once, on its device)"""
+    k = str(dev)
+    if k not in UGM:
+        UGM[k] = LU_.GuideMaps(UNI, dev)
+    return UGM[k]
 
 
 def _eq(a, b):
@@ -383,7 +396,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         what the gate and the motor layer add to his logits (a function of his memory) or None); the branch under the gradient (NO_SW)"""
         if xl is None:
             return None, None
-        ugm_ = UGM
+        ugm_ = ugm_for(xl.device)
         uni_ = self._uni
         h2, lgl = LU_.t_branch(self.legs, xl, grad=NO_SW)     # (--no-switch: under the gradient, the branch learns through them)
         ok = LU_.t_way(xl)
