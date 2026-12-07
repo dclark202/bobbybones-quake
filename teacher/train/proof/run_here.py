@@ -28,7 +28,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="src", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--modules", required=True)
+    ap.add_argument("--modules", default=None, help="(before the swap only) a folder put last on the path; none: teacher/'s modules")
+    ap.add_argument("--coverage", action="append", default=[], help="a folder whose .py files' executed lines are recorded")
     ap.add_argument("--run", default="duel_gru_3_0c")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--matches", type=int, default=8)
@@ -69,7 +70,7 @@ def main():
     if a.cpu:
         env["CUDA_VISIBLE_DEVICES"] = "-1"
     job = dict(trainer_dir=os.path.join(tree, "teacher", "train"), module="trainer30", call_main=[rf, os.path.join(tree, "settings", "train30.toml")],
-               argv=[], out=out, coverage=[], paths=[], paths_last=[os.path.abspath(a.modules)])
+               argv=[], out=out, coverage=[os.path.abspath(c) for c in a.coverage], paths=[], paths_last=[os.path.abspath(a.modules)] if a.modules else [])
     json.dump(job, open(os.path.join(out, "job.json"), "w"), indent=1)
     log = open(os.path.join(out, "trainer.log"), "ab")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (0 if a.normal else getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))

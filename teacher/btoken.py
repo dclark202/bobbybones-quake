@@ -110,6 +110,29 @@ class Token:
         self.K = int(L["every"])
         self.col = int(L["seen_col"])
         self.fut = None                                # (v0.4.3, BLIND_AHEAD) the readout ahead's places in 1, 2, 4 s (map) [n, 3, 3]
+        if _alloc:
+            self.valid = np.zeros(n, bool)
+            self.age = np.zeros(n, np.float32)
+            self.unseen = np.full(n, UNSEEN_CAP, np.float32)
+            self.P = np.zeros((n, 3), np.float64)          # the believed place (map)
+            self.ls = np.zeros((n, 2), np.float32)
+            self.V = np.zeros((n, 2), np.float64)          # the believed velocity (map; units a second)
+            self.lsv = np.zeros(n, np.float32)
+            self.band = np.zeros((n, 4), np.float32)
+            self.hand = np.zeros((n, 9), np.float32)
+            self.own = np.zeros((n, 6), np.float32)
+            self.zone = np.zeros((n, Z_MAX), np.float32)
+            self.zmap = np.full(n, -1, np.int64)
+            self.spd = np.zeros((n, 2), np.float32)
+            self.eta = np.zeros((n, 2), np.float64)        # the direction's natural parameters, turned to the map
+
+    def state(self):
+        return {k: getattr(self, k).copy() for k in ("valid", "age", "unseen", "P", "ls", "V", "lsv", "band", "hand", "own", "zone",
+                                                    "zmap", "spd", "eta")}
+
+    def load(self, st):
+        for k, v in st.items():
+            setattr(self, k, v.copy())
 
     def see(self, obs_raw):
         """once a frame, before features(): his own input "noticed in view" of this frame"""
@@ -120,6 +143,8 @@ class Token:
         """a tick for these seats (rows: bool [n] or None = all): the readouts' outputs [m, 27] / [m, 28] (None: not in the
         network) and his own pose [m or n, 4] and zones' map [m or n] at the tick frame -> the answer kept in map coordinates"""
         r = np.arange(self.n) if rows is None else np.nonzero(rows)[0]
+        if len(r) == 0:
+            return
         pz = pose if len(pose) == len(r) else pose[r]
         zm = zmap if len(zmap) == len(r) else zmap[r]
         y = pz[:, 3]
@@ -155,6 +180,28 @@ class Token:
         self.zmap[r] = zm
         self.valid[r] = True
         self.age[r] = 0.0
+
+    def answer_fut(self, o_ah, pose):
+        """(v0.4.3, BLIND_AHEAD) at a tick of every seat (with answer(None, ...)): the readout ahead's outputs [n, D] (sim/ahead.py:
+        5 numbers a horizon, the first three his place forward, left, up in thousands of units in the facing of the tick) and his
+        pose [n, 4] at the tick frame -> the places in 1, 2, 4 s kept in map coordinates (answer_of's "fut")"""
+        o = np.asarray(o_ah, np.float64)
+        nh = 3
+        f = o[:, :5 * nh].reshape(len(o), nh, 5)
+        pz = np.asarray(pose, np.float64)
+        y = np.repeat(pz[:, 3:4], nh, 1)
+        x_, y_ = _turn(y, f[..., 0] * 1000.0, f[..., 1] * 1000.0)
+        self.fut = _stack([pz[:, None, 0] + x_, pz[:, None, 1] + y_, pz[:, None, 2] + f[..., 2] * 1000.0], -1).astype(np.float32)
+
+    def answer_rows(self, a=0, b=None):
+        """(v0.4.2a, BRAIN_READ) the answer of seats a..b for the simulator's readers (duel_env.brain_in): see answer_of"""
+        return answer_of(self, slice(a, b))
+
+    def reset(self, d):
+        """after a frame: d [n] (1 where his memory and the brain's are cleared): no answer until the next tick"""
+        m = np.asarray(d) > 0.5
+        self.valid[m] = False
+        self.age[m] = 0.0
 
     def features(self, pose, zmap):
         """the token of this frame for every seat [n, F] float16: the answer turned to his pose now (call after see(), before
@@ -213,6 +260,8 @@ def answer_of(tk, rows=slice(None)):
     z = tk.zone[rows]
     zt = np.where(z.sum(1) > 0, z.argmax(1), -1).astype(np.int16)
     d = dict(bel=tk.P[rows].astype(np.float32), ok=tk.valid[rows].copy(), band=tk.band[rows].astype(np.float32), ztop=zt)
+    if getattr(tk, "fut", None) is not None:          # (v0.4.3, BLIND_AHEAD) the places ahead [m, 3, 3], only once answer_fut made them
+        d["fut"] = tk.fut[rows].copy()
     return d
 
 
@@ -348,3 +397,29 @@ def pack(br, tk):
             out[:, o:o + w] = getattr(tk, k)
         o += w
     return out
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/btoken.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+def describe(L):
+    return "brain token (v0.4.1): {} numbers ({}), gate {:.4f}".format(L["dim"], ", ".join(sorted({n.split("_")[0] for n in L["feats"]})),
+                                                                      float(L.get("gate", 0.0)))
+
+
+def pose_from_aux(aux, cols):
+    """his own place and yaw (degrees) [n, 4] and the zones' map number [n] from info["aux"] rows (the trainer)"""
+    C = {k: i for i, k in enumerate(cols)}
+    p = _stack([aux[:, C["x"]], aux[:, C["y"]], aux[:, C["z"]], aux[:, C["yaw"]]], 1).astype(np.float32)
+    zm = aux[:, C["zone_map"]].round().astype(np.int64) if "zone_map" in C else np.full(len(aux), -1, np.int64)
+    return p, zm
+
+
+def gate_step(g, mins, last_mins, start, delay, open_min, cap):
+    """the gate's schedule, one step between two rollouts: shut until start + delay; then rising by (minutes passed) / open_min
+    (open_min 0: held where it is), never above cap (cap 0: shut at once)"""
+    if mins >= start + delay and open_min > 0 and last_mins is not None:
+        g = g + max(0.0, mins - max(last_mins, start + delay)) / open_min
+    return float(min(max(g, 0.0), cap, 1.0))

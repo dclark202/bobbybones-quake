@@ -19,3 +19,14 @@ def apply_np(x, cols, g):
     y = np.array(x, copy=True)
     y[:, cols] = y[:, cols] * np.float32(1.0 - float(g))
     return y
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/rule_fade.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+def describe(L):
+    return "rule fade (v0.4.2a): {} columns at gate {:.4f}; the simulator's readers {}, blind-fire exemption {}".format(
+        int(L.get("n", len(L["cols"]))), float(L.get("g", 0.0)), "on the brain's answer by the same gate" if L.get("readers") else "on the rule",
+        "on the brain" if L.get("blind") else "on the rule")

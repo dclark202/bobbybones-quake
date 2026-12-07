@@ -59,6 +59,12 @@ def raw_lever(L, brain, trk, xobs, items, head, hands, tgt, secs, xp=np):
         dest_ = np.concatenate([np.eye(L["n_target"], dtype=np.float32)[np.clip(np.asarray(tgt, np.int64), 0, L["n_target"] - 1)],
                                 np.minimum(f32(secs) / 10.0, 2.0)[:, None]], 1)
         return np.concatenate([f32(brain), f32(trk), f32(xobs)[:, oc_], f32(items), f32(head), f32(hands), dest_], 1)
+    import torch
+    d_ = brain.device
+    oc_ = torch.as_tensor(L["obs_cols"], dtype=torch.long, device=d_)
+    dest_ = torch.cat([torch.nn.functional.one_hot(tgt.long().clamp(0, L["n_target"] - 1), L["n_target"]).float(),
+                       (secs.float() / 10.0).clamp(max=2.0)[:, None]], 1)
+    return torch.cat([brain.float(), trk.float(), xobs.float()[:, oc_], items.float(), head.float(), hands.float(), dest_], 1)
 
 
 def lever_add(lev, g, xp=np):
@@ -66,6 +72,7 @@ def lever_add(lev, g, xp=np):
     to the bit)"""
     if xp is np:
         return (np.float32(g) * np.asarray(lev, np.float32)).astype(np.float16).astype(np.float32)
+    return (float(g) * lev.float()).half().float()
 
 
 def norm_in(L, x, xp=np):
@@ -75,6 +82,10 @@ def norm_in(L, x, xp=np):
     if xp is np:
         z_ = (np.asarray(x, np.float32) - np.asarray(N_["mean"], np.float32)) / np.asarray(N_["sd"], np.float32)
         return np.clip(z_, -np.float32(IN_CLIP), np.float32(IN_CLIP)).astype(np.float16).astype(np.float32)
+    import torch
+    d_ = x.device
+    z_ = (x.float() - torch.as_tensor(N_["mean"], dtype=torch.float32, device=d_)) / torch.as_tensor(N_["sd"], dtype=torch.float32, device=d_)
+    return z_.clamp(-IN_CLIP, IN_CLIP).half().float()
 
 
 def np_params(sd):
@@ -135,3 +146,149 @@ def lever_vec(add, n_target, xp=np):
     v_ = torch.zeros(tuple(add.shape) + (int(n_target),), dtype=torch.float32, device=add.device)
     v_[..., EN_INTENT] = add.float()
     return v_
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/fightnet.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+VERSION = 1
+
+
+SEED = 2220
+
+
+OPTS = ("him", "cut", "angle", "away")
+
+
+NW_KEY = 10
+
+
+def pass_in(L, X, xp=np):
+    """the pass scorer's numbers of places: X [..., CMB_F] (order_feat()'s columns, a place read as a holding place) -> [..., 19] standardised,
+    clipped, rounded to half precision (sim/desc22.py order_norm's arithmetic)"""
+    P = L["pass_norm"]
+    if xp is np:
+        g_ = (np.asarray(X, np.float32)[..., np.asarray(P["idx"], np.int64)] - np.asarray(P["mean"], np.float32)) / np.asarray(P["sd"], np.float32)
+        return np.clip(g_, -np.float32(IN_CLIP), np.float32(IN_CLIP)).astype(np.float16).astype(np.float32)
+    import torch
+    d_ = X.device
+    g_ = (X.float()[..., torch.as_tensor(P["idx"], dtype=torch.long, device=d_)] - torch.as_tensor(P["mean"], dtype=torch.float32, device=d_)) \
+        / torch.as_tensor(P["sd"], dtype=torch.float32, device=d_)
+    return g_.clamp(-IN_CLIP, IN_CLIP).half().float()
+
+
+def make_module(L):
+    """l1 -> ReLU -> l2 -> ReLU -> l3 (4 scores, 10 weapon scores, 2 values); l3 at zero (every option level, no weapon nudge, values 0); sbias
+    0; from a random stream of its own (the global one untouched)"""
+    import torch
+    import torch.nn as nn
+    if is_lever(L):
+        class LeverNet(nn.Module):
+            """(2.2c) l1 -> ReLU -> l2 -> ReLU -> l3 (the lever, 2 values); l3 at zero (the lever 0, values 0); from a random stream of its own"""
+
+            def __init__(self):
+                super().__init__()
+                with torch.random.fork_rng(devices=[]):
+                    torch.manual_seed(SEED)
+                    self.l1 = nn.Linear(int(L["width"]), int(L["hid"]))
+                    self.l2 = nn.Linear(int(L["hid"]), int(L["hid"]))
+                    self.l3 = nn.Linear(int(L["hid"]), 3)
+                with torch.no_grad():
+                    self.l3.weight.zero_()
+                    self.l3.bias.zero_()
+
+            def forward(self, x):
+                o_ = self.l3(torch.relu(self.l2(torch.relu(self.l1(x.float())))))
+                return o_[:, 0], o_[:, 1:3]
+        return LeverNet()
+    assert int(L.get("version", 0)) == VERSION, "fightnet: layout version {} expected".format(VERSION)
+
+    class FightNet(nn.Module):
+        def __init__(self):
+            super().__init__()
+            with torch.random.fork_rng(devices=[]):
+                torch.manual_seed(SEED)
+                self.l1 = nn.Linear(int(L["width"]), int(L["hid"]))
+                self.l2 = nn.Linear(int(L["hid"]), int(L["hid"]))
+                self.l3 = nn.Linear(int(L["hid"]), int(L["n_out"]))
+            with torch.no_grad():
+                self.l3.weight.zero_()
+                self.l3.bias.zero_()
+            self.sbias = nn.Parameter(torch.zeros(()))
+
+        def forward(self, x):
+            o_ = self.l3(torch.relu(self.l2(torch.relu(self.l1(x.float())))))
+            return o_[:, :len(OPTS)] + self.sbias, o_[:, len(OPTS):len(OPTS) + NW_KEY], o_[:, len(OPTS) + NW_KEY:]
+    return FightNet()
+
+
+def gae_ticks(pay, val, done, gamma, lam):
+    """(torch) GAE on the ticks: pay [J, B] summed over each tick's frames, val [J + 1, B], done [J, B] (a round ended within the tick) ->
+    (adv [J, B], ret [J, B])"""
+    import torch
+    J = pay.shape[0]
+    adv = torch.zeros_like(pay)
+    last = torch.zeros_like(pay[0])
+    for j in range(J - 1, -1, -1):
+        nd_ = 1.0 - done[j]
+        d_ = pay[j] + gamma * val[j + 1] * nd_ - val[j]
+        last = d_ + gamma * lam * nd_ * last
+        adv[j] = last
+    return adv, adv + val[:J]
+
+
+def ppo_term(lp, lp_old, adv, w, clip, cap=3.0):
+    """(torch) the clipped term on rows: ratio exp(lp - lp_old), advantages adv, weights w (0/1) -> the loss (to minimise), the share clipped"""
+    import torch
+    r_ = (lp - lp_old).clamp(max=30.0).exp()
+    t_ = torch.min(r_ * adv, r_.clamp(1 - clip, 1 + clip) * adv)
+    t_ = torch.where(adv < 0, torch.max(t_, cap * adv), t_)
+    ws_ = w.sum().clamp(min=1.0)
+    return -(t_ * w).sum() / ws_, float((((r_ - 1.0).abs() > clip).float() * w).sum() / ws_)
+
+
+def std_adv(a, w):
+    """(torch) advantages brought to mean 0, spread 1 over the rows weighted w"""
+    import torch
+    ws_ = w.sum().clamp(min=1.0)
+    mu_ = (a * w).sum() / ws_
+    sd_ = (((a - mu_) ** 2 * w).sum() / ws_).sqrt().clamp(min=1e-8)
+    return (a - mu_) / sd_
+
+
+def l2_decay(mod, w, lr, step_mult=1.0, all_layers=False, lever_row_mult=1.0):
+    """(rule 11) decoupled decay on the first and the last layer (H2_L2's form): p -= lr x w x p"""
+    import torch
+    if w <= 0:
+        return
+    f_ = 1.0 - float(lr) * float(w) * float(step_mult)
+    with torch.no_grad():
+        if float(lever_row_mult) != 1.0 and hasattr(mod, "l3") and not hasattr(mod, "sbias"):
+            mod.l1.weight.mul_(f_)
+            mod.l3.weight[1:].mul_(f_)
+            fl_ = 1.0 - float(lr) * float(w) * float(lever_row_mult)
+            mod.l3.weight[:1].mul_(fl_)
+            if mod.l3.bias is not None:
+                mod.l3.bias[:1].mul_(fl_)
+        else:
+            ps_ = (mod.l1.weight, mod.l2.weight, mod.l3.weight) if all_layers else (mod.l1.weight, mod.l3.weight)
+            for p_ in ps_:
+                p_.mul_(f_)
+            if all_layers and hasattr(mod, "l3") and mod.l3.bias is not None and not hasattr(mod, "sbias"):
+                mod.l3.bias[:1].mul_(f_)
+
+
+def sizes(mod):
+    """the decayed layers' sizes (their norms): first and last"""
+    out = dict(l1=round(float(mod.l1.weight.norm()), 4), l3=round(float(mod.l3.weight.norm()), 4))
+    if hasattr(mod, "sbias"):
+        out["sbias"] = round(float(mod.sbias), 4)
+    else:                                                    # (2.2c) the lever's own row of the last layer
+        out["l3_lever"] = round(float(mod.l3.weight[0].norm()), 4)
+        out["lever_bias"] = round(float(mod.l3.bias[0]), 4)
+    return out
+
+
+FG_ASK, FG_KIND, FG_CAND = 2048, 4096, 65536                  # (sim/duel_env.py's keep column for a fight option; the trainer checks them)

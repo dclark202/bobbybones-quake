@@ -67,7 +67,6 @@ fight_epochs                 = 2                        # epochs of the lever (f
 fight_lr                     = 0.001                    # Adam rate of the fight-odds readout; only used when fight_odds > 0 (it is 0: off) [learning rate (Adam)]
 fight_odds                   = 0.0                      # switches the fight-odds readout lesson on and scales its rate; at 0 the lesson is skipped (guarded by FOD_ON) [weight factor; >0 = on]
 fight_pass_every             = 4                        # which of his seats' fight readings join the pass lesson: seat index mod k == reading index mod k [count (every k-th seat)]
-fight_w                      = 1.0                      # factor on the fight-odds readout's rate; unused while fight_odds = 0 [factor (dimensionless)]
 fight_warm                   = 0.0                      # NOTHING ACTS ON IT HERE (printed and recorded only); only printed; no ramp reads it (no effect) [minutes of training (mins clock, summed across restarts)]
 
 [h2]
@@ -83,11 +82,7 @@ h2_wadd                      = 0.0                      # head2.wadd, filled eve
 h2_wsc_freeze                = 1                        # 1 = head2's weapon scores (wsc, winp) get no gradient or decay for the whole run [on/off]
 
 [head]
-head                         = ""                       # NOTHING ACTS ON IT HERE (only for a part this network does not have); makes the old 'head' part if non-empty; the trainer asserts there is none (overlap), so it must be empty (no effect) [text: a layout spec, empty = none]
 head_lr_scale                = 0.25                     # NOTHING ACTS ON IT HERE (only for a part this network does not have); lr of the old 'head' part, which cannot exist here (asserted absent): no effect [factor on lr]
-head_v                       = 0.5                      # NOTHING ACTS ON IT HERE (only for a part this network does not have); value-loss weight of the old 'head' part; part absent (asserted): no effect [weight on a loss term]
-head_win                     = 0.1                      # NOTHING ACTS ON IT HERE (only for a part this network does not have); win-label loss weight of the old 'head' part; part absent: no effect [weight on a loss term]
-head_win_true                = 1.0                      # NOTHING ACTS ON IT HERE (printed and recorded only); only printed, and only with the old 'head' part (absent): no effect [weight]
 
 [head2]
 head2                        = 1                        # 1 = make a new strategy head (head2) if the save lacks one; the save's head2 is used otherwise [on/off]
@@ -189,16 +184,9 @@ rule_fade_open               = 250.0                    # minutes for the rule-f
 rule_fade_start              = 18411.038983547685       # the minute the rule-fade gate's delay counts from [minute on the training clock (mins: minutes of training summed across restarts, policy.pt's 'minutes')]
 
 [slow]
-slow_every                   = 48                       # NOTHING ACTS ON IT HERE (only for a new part (the save has it)); layout of a NEW slow memory; none is made (slow_mem 0) and the overlap asserts none (no effect) [frames per slow tick]
-slow_in                      = 128                      # NOTHING ACTS ON IT HERE (only for a new part (the save has it)); layout of a NEW slow memory; none is made (slow_mem 0) and the overlap asserts none (no effect) [count (width)]
-slow_mem                     = 0                        # makes a slow memory if > 0; the overlap asserts there is none, so it must be 0 [on/off]
-slow_size                    = 256                      # NOTHING ACTS ON IT HERE (only for a new part (the save has it)); layout of a NEW slow memory; none is made (slow_mem 0) and the overlap asserts none (no effect) [count (width)]
 
 [space]
-space_lr                     = 0.001                    # Adam rate of the space readout; only used when space_read > 0 (it is 0) [learning rate (Adam)]
 space_read                   = 0.0                      # switches the space readout's lesson on and scales its rate; 0 = skipped (guarded by SPR_ON) [weight; >0 = on]
-space_w                      = 1.0                      # factor on the space readout's rate; unused while space_read = 0 [factor]
-space_warm                   = 0.0                      # NOTHING ACTS ON IT HERE (printed and recorded only); only printed (no effect) [minutes of training (mins clock, summed across restarts)]
 
 [teach]
 teach                        = 0.0                      # start weight of the movement-teacher imitation, fading over teach_minutes from fade_start; 0 = off (guarded kick > 0) [weight]

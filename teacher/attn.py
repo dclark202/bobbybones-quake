@@ -43,6 +43,9 @@ def kept_rows(lay, gate):
     dr = [i for i in drop_rows(lay) if float(gate[i]) <= GATE_SHUT]
     if not dr:
         return None, list(lay["read"])
+    keep = [i for i in range(int(lay["tokens"])) if i not in dr]
+    pos = {r_: j for j, r_ in enumerate(keep)}
+    return keep, [pos[r_] for r_ in lay["read"]]
 
 
 def params_np(sd, prefix="attn."):
@@ -267,3 +270,13 @@ def make_module(lay, out_dim=256, seed=0):
             return out.float()
 
     return Attn()
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/attn.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+def describe(lay):
+    return "{} inputs in {} tokens (+ a summary): ".format(lay["obs_dim"], lay["tokens"] - 1) + ", ".join(
+        "{} {}x{}".format(k["name"], len(k["idx"]), len(k["idx"][0])) for k in lay["kinds"])

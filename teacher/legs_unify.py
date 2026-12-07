@@ -292,3 +292,66 @@ def as_layout(x):
     return x
 
 import json                                                  # noqa: E402 (as_layout reads a layout given as text)
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/legs_unify.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+OUTS = (0, 1, 2, 3, 7, 8)
+
+
+SRC = (0, 1, 2, 3, -1, -1)
+
+
+BDIMS = (3, 3, 2, 9)
+
+
+FLOOR = -10.0
+
+
+def mid30_turn_map(m3_old23, new_pos=None, old_pos=None):
+    """(3.0a) the movement network's turn map [61, 9] from the exact 23-bin one [23, 9]: each new bin gets its group's
+    old bin's row (its nearest old bin, as mid30_groups)"""
+    new_pos = _T61 if new_pos is None else new_pos
+    old_pos = _T23 if old_pos is None else old_pos
+    owner, _, _ = mid30_groups(new_pos, old_pos)
+    new_vals = np.array([-v for v in reversed(new_pos)] + [0] + list(new_pos), np.float64)
+    old_vals = np.array([-v for v in reversed(old_pos)] + [0] + list(old_pos), np.float64)
+    o2old = {j: int(np.nonzero(old_vals == new_vals[j])[0][0]) for j in set(owner.tolist())}
+    M_ = np.asarray(m3_old23, np.float32)
+    assert M_.shape[0] == len(old_vals), M_.shape
+    return np.stack([M_[o2old[int(owner[j])]] for j in range(len(new_vals))], 0)
+
+
+def layout(action_dims, turn, turn_bins, feat, guide, enc=256, hid=256, gate=0, residual=0, mem=512):
+    """the parts' layout: which are on, the mapping of each guided output ("M": [his bins, the branch's bins], or a
+    column for an output the branch lets go: the chance of each of his bins)"""
+    action_dims = [int(d) for d in action_dims]
+    t_turn = np.abs(np.asarray(turn, np.float32)[None, :] - np.asarray(turn_bins, np.float32)[:, None]).argmin(1)
+    M = []
+    for o, s in zip(OUTS, SRC):
+        hd = action_dims[o]
+        if s < 0:
+            m = np.zeros((hd, 1))
+            m[0, 0] = 1.0                 # walk, zoom: "off" (their first bin) for certain
+        elif s == 3:
+            m = np.zeros((hd, BDIMS[3]))
+            m[t_turn, np.arange(BDIMS[3])] = 1.0
+        else:
+            assert BDIMS[s] <= hd, (o, s, hd)
+            m = np.zeros((hd, BDIMS[s]))
+            m[np.arange(BDIMS[s]), np.arange(BDIMS[s])] = 1.0
+        M.append(m.tolist())
+    return dict(version=2, feat=int(bool(feat)), guide=int(bool(guide)), gate=int(bool(gate)), residual=int(bool(residual)),
+                enc=int(enc), hid=int(hid), mem=int(mem), outs=list(OUTS), src=list(SRC), bdims=list(BDIMS), floor=FLOOR, M=M,
+                action_dims=action_dims, motor=int(sum(action_dims[o] for o in OUTS)))
+
+
+def describe(lay):
+    p = ["the legs' features into his fast GRU through legs_door"] if lay["feat"] else []
+    p += ["the legs' guide on his movement outputs {}".format(lay["outs"])] if lay["guide"] else []
+    p += ["the gate g(h) and the motor layer on his own movement outputs (v0.3.4 A)"] if lay.get("gate") else []
+    p += ["the residual on his legs: (1 - a(h)) legs + W h (v0.3.4 B)"] if lay.get("residual") else []
+    return "one movement network: " + "; ".join(p)
