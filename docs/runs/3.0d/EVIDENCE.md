@@ -100,7 +100,7 @@ New files only, each with its test, all passing: `game/ways_between.py` (the way
 every goal row of all ten maps; built in 0.7 to 7.1 s a map, 80 MB on disk for both graphs), `game/aim_dice.py` (exact on a
 million even slices, worst 8.7e-7; the lean's frame-to-frame link 0.8210 at 127 ms), `game/keys_will_play.py` (equal to what
 the game played on every one of 192,000 seat-frames of four recordings; the drawn keys differ from the played ones on 5,621 to
-88,257 of 48,000 x ... seat-frames a recording, so the function is not the draw), `game/inputs_slide.py` (each input against its
+88,257 seat-frames a recording, so the function is not just the draw), `game/inputs_slide.py` (each input against its
 definition; on a recorded game the inputs' slide matches the delayed true slide at 0.977), `game/hearing_trend.py`,
 `teacher/train/move_aim.py` (every add exactly zero at the start; the learner's odds equal the played ones; the size cost
 reaches the part and nothing else). Run again by the design session: `tests/d30/test_move_aim.py` and `test_aim_dice.py`, 0
