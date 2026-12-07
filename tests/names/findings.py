@@ -19,6 +19,13 @@ FINDINGS = {
         "holds (i, i) and a rocket at his own feet adds 0 to all three (and 0 to the damage-dealt pay) while it costs him health. "
         "Corrected wording: 'damage he dealt the enemy since the enemy's spawn' and 'damage he dealt the enemy this frame' (his "
         "own splash is not counted)"),
+    "ITEM_FLAT never pays": (
+        "pay", "ITEM_FLAT = 'MH:0.35,RA:0.30,YA:0.15' (settings [pay]); the terms item_MH, item_RA, item_YA",
+        "a flat pay for taking the mega, the red armor, the yellow armor",
+        "nothing: in game_step._step_items the flat pay is the `elif` of the by-points pay, which is on whenever ITEM_RATE_HP, "
+        "ITEM_RATE_AR or ITEM_PT_LO is above 0 (all three are), and every ITEM_FLAT item is a health or an armor; the terms "
+        "item_MH / item_RA / item_YA hold the by-points pay (ITEM_PT_LO 0.004 a point up to 100, ITEM_PT_HI 0.002 above): the "
+        "mega from 100 health pays 0.2, not 0.35. ITEM_FLAT is a non-zero setting that pays nothing (rule 7)"),
 }
 
 

@@ -57,6 +57,15 @@ def step(env, frames=1, act=None, hold_still=True):
     return out
 
 
+def alive(env, frames=200):
+    """steps until every seat is alive and out of the respawn wait (a frag in an earlier test leaves a body waiting)"""
+    for _ in range(frames):
+        if (env.hp > 0).all() and (env.rsp_wait <= 0).all():
+            return
+        step(env)
+    raise AssertionError("a seat stays dead")
+
+
 def still(env, seats=None):
     """his hand at rest: no view movement carried into the next frame (the mouse's inertia, the hand's bandwidth stage, the pad)"""
     ii = np.arange(env.n) if seats is None else np.asarray(seats)
