@@ -262,4 +262,11 @@ game, and each seat under its own hand.
   jumps; `h2_choice_warm` would hold the item picker for updates 0 to 10 unless 3.0c's 146-line record is in the run folder, so
   it is set to 0; the maps have 849 to 1,827 standing points.
 
+## The owner's answers of 12-07, afternoon (W-060)
+
+- **The first test as changed is accepted** ("yes"): with every change off, the odds equal 3.0c's end frame for frame and the
+  draw's shares equal the odds (`DEVIATIONS.md` row 2, closed).
+- **3.0c's end is copied into this repository as 3.0d's start save** ("yes"): the save, its optimiser, its record and its
+  opponents, under `data/runs/`. The first repository is not changed.
+
 Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.
