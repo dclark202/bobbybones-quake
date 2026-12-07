@@ -1,8 +1,7 @@
 """(carry stage 4) the game's shared names, part game_base3: lines 2591 to 3706 of the module as it stood before the split."""
 from game_base2 import *  # noqa: F401,F403  (the files before this one, in order)
-N_B2 = HOLD_SLOTS * B2_F
 # v0.3.1, B-257 (the owner, 2026-10-15: "he should have a belief about my stack ... an expectation of the enemy's health +
-# uncertainty"): the enemy's stack as he believes it, the last N_ES inputs (zeros with EN_STACK off; with it off nothing
+# uncertainty"): the enemy's stack as he believes it, the group "enemy stack" (one input; zeros with EN_STACK off; with it off nothing
 # else changes). Worked out from his senses only, never from the enemy's true health: a filter he keeps in his head, a
 # mean and a variance for the enemy's health and for his armor, per other player of his group (in a group the inputs
 # are about the enemy he attends to, as the other enemy inputs):
@@ -30,7 +29,7 @@ N_B2 = HOLD_SLOTS * B2_F
 # on which observe() is not called, _es_update() (the plugins' v02_tick). The filter advances a frame at every observe():
 # call observe() once a frame (as for v0.2's clocks).
 EN_STACK = True
-N_ES = 1
+N_ES = 1                                                   # (the group "enemy stack": the seconds since his belief was pinned)
 ES_MU_H = S.ES_MU_H
 ES_MU_A = S.ES_MU_A
 ES_SD_H = S.ES_SD_H
@@ -83,7 +82,7 @@ N_ITEMS = SM_SLOTS * SM_F + 1                              # (the last slot's fi
 N_ORD = 10
 # (1.7b, docs/runs/1.7/1.7b/CARD.md part 6; the owner, 2026-11-06 evening: the yellow armors' timers "can't hurt, as long as it doesn't
 # increase the latency too much") the last N_YT inputs (group "b17b timers"): for the yellow armor and the second yellow armor, as
-# the mega's and the red armor's have been since v6 (N_MEM): known to be taken (1: he took it, heard it taken or saw its place empty;
+# the mega's and the red armor's have been since v6 (the group "memory"): known to be taken (1: he took it, heard it taken or saw its place empty;
 # ITEM_BELIEF's books, bel_t, which every player keeps already) and the seconds since, against its 25 s (/ 25, at most 2; 0 while not
 # known). Zeros where the map has no such item or ITEM_BELIEF is off. From his own senses only (the heard error of SENSE_MINOR).
 N_YT = 4
@@ -464,7 +463,6 @@ assert 0.0 <= DODGE_G <= 1.0, "DODGE_G must be within 0 .. 1"
 # times FG_IN_G (a PLAY_VAR, 1 by default). Zeros with FIGHT off. From his own senses and his own networks only.
 N_FG = 20
 N_AH = 13                                                 # (2.2c, AHEAD_IN: see there) the brain's places ahead, group "b22c ahead"
-N_24H = 54                                                # (2.4h) 30 sight rays + 16 body-wall rays + 4 step_to_cover + 4 unseen rocket splash
 MOVE25 = False
 MOVE25_G = S.MOVE25_G
 NOWAY_FIX = S.NOWAY_FIX
@@ -1006,7 +1004,7 @@ class RouteField:
 
 
     def ways(self, far=15.9):
-        """the seconds of way between any two points of the walking map (N_V02: the way to where he believes the enemy
+        """the seconds of way between any two points of the walking map (his belief of the enemy: the way to where he believes the enemy
         is): W[b, a] is the way from a to b in sixteenths of a second, 255 = none or more than far seconds. Worked out
         once (a search from every point: half a minute on a big map) and kept in a file beside the walking map, or in
         $ROUTE_CACHE, named by a check sum of the links: another set of switches has another file."""

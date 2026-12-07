@@ -358,7 +358,7 @@ class GameStepPart:
         nz_ = (shoot & (self.weapon != G)) | ((prev[:, 6] > 0.5) != (s[:, 6] > 0.5))
         self.hear(nz_ | foot_, foot=foot_ & ~nz_)
         _nn_spd = HF_STEP_SPEED
-        self.note_noise(shoot & (self.weapon != G), (prev[:, 6] > 0.5) != (s[:, 6] > 0.5),      # (N_V02: the same events, for the one who makes them)
+        self.note_noise(shoot & (self.weapon != G), (prev[:, 6] > 0.5) != (s[:, 6] > 0.5),      # (his belief of the enemy: the same events, for the one who makes them)
                         (s[:, 6] > 0.5) & (np.hypot(s[:, 3], s[:, 4]) > _nn_spd) & ~self.duck)
         self.note_shots(np.nonzero(shoot & (self.weapon != G))[0])
         if do_fire.any():
@@ -682,7 +682,7 @@ class GameStepPart:
                 if took and (lab in ("MH", "RA", "YA", "GA") or kind == "wp"):
                     self._hear(0, np.array([i]), 0 if lab == "MH" else 1 if lab == "RA" else 2 if kind == "ar" else 3)
                 if took:
-                    self.note_take(int(i), int(it))          # (N_V02: when he last took it; who heard or saw a big one taken)
+                    self.note_take(int(i), int(it))          # (his belief of the enemy: when he last took it; who heard or saw a big one taken)
                     if PRO_START_P > 0 and self.pro_mm[self._match_of(int(i))]:      # (PRO_START_P) the pro starts' pickups
                         PS_ = self.stats["pro_start"]
                         PS_[12] += 1

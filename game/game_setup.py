@@ -240,9 +240,9 @@ class GameSetupPart:
         la = np.linspace(0, 2 * np.pi, 8, endpoint=False)[[0, 1, 7]]     # the long rays in his field of view: ahead, 45 deg each side
         self.long_dirs = _stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
         self.lo, self.hi = [np.asarray(v, np.float32) for v in self.w.bounds()]
-        self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (N_INTENT)
+        self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (the group "map reader")
         self.cell_zmid = float(self.lo[2] + self.hi[2]) / 2.0
-        self.cell_table = None                              # the map reader's 16 numbers per cell (see N_INTENT)
+        self.cell_table = None                              # the map reader's 16 numbers per cell (the group "map reader")
         if nav:
             ct_ = os.path.join(os.path.dirname(nav), "cells_{}.npy".format(os.path.splitext(os.path.basename(bsp))[0]))
             if os.path.exists(ct_):
@@ -260,7 +260,7 @@ class GameSetupPart:
         self.bel_t = np.full((self.n, len(ROUTE_ITEMS)), 99.0, np.float32)   # the same for every route goal (ITEM_BELIEF)
         self.bel_prev = None                                # the goals' true state at the last look (to notice a pickup)
         self.bel_tick = 0
-        self.e_got = np.zeros((self.n, ng_, 11), np.float32)    # per other player: what he is known to have (see N_MEM)
+        self.e_got = np.zeros((self.n, ng_, 11), np.float32)    # per other player: what he is known to have (the group "memory")
         self.e_life = np.full((self.n, ng_), 99.0, np.float32)  # per other player: seconds since his last known death
         self.life_t = np.zeros(self.n, np.float32)          # seconds since this player's own respawn
         self.first_wp = np.zeros(self.n, bool)              # has picked a weapon up in this life (statistics)
@@ -468,7 +468,7 @@ class GameSetupPart:
                 self.route.T_walk = self.route.T             # the ways of the walking map alone (a scripted player's)
                 self.route.pro_step = np.zeros(self.route.T.shape, bool)   # points whose next step is the pros', not a walk
                 self._trick_points(nav, [(c, d) for k, c, d in spots if k == 0], [(c, d) for k, c, d in spots if k == 1], more_)
-        # the map's holding places (sim/pro_holds/<map>.json, tools/pro_holds.py), in the file's order: N_B2, TARGETS
+        # the map's holding places (sim/pro_holds/<map>.json, tools/pro_holds.py), in the file's order: the holding places' group, TARGETS
         self.hold_pos = np.zeros((0, 3), np.float32)        # where: a point of the walking map
         self.hold_feat = np.zeros((0, 2), np.float32)       # ... the pros' share of holds there / 10, how a pro standing there fares / 0.3
         self.hold_node = np.zeros(0, np.int64)              # ... its point of the walking map (the way to it, as an input)
@@ -1092,7 +1092,7 @@ class GameSetupPart:
         self.jump_held[i] = False
         self._air_land_f[i] = -1
         self.e_got[self._mates(i), self._slot(i)] = 0.0     # what the others knew him to have is gone with him
-        self.v02_pk[self._mates(i), self._slot(i)] = 0.0    # (N_V02: his big pickups as the others counted them)
+        self.v02_pk[self._mates(i), self._slot(i)] = 0.0    # (his belief of the enemy: his big pickups as the others counted them)
         self.dmg_life[i ^ 1] = 0.0                  # what the opponent knows about this player's damage resets
         mode = int(self.mode[i // self.G])
         kind = int(self.kind[i // self.G])

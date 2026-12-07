@@ -83,7 +83,7 @@ class GameWeaponsPart:
                 self.stats["intent_trips"][1] += 1
                 self.stats["intent_reach"] += float(self.intent_t[i])
 
-    def _drops(self, F):
+    def _in_dropped_weapon(self, F):
         """the inputs of N_DROP: the nearest weapon a dead player left that he can see: where (3), that there is one,
         whether it is a rocket launcher, a lightning gun or a railgun, and the share of its time it has left"""
         pos, eye, rot, fdir = F.pos, F.eye, F.rot, F.fdir

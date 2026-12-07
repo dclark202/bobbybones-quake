@@ -513,10 +513,10 @@ class GameRoundsPart:
         return P, Q
 
     def _moment_take(self, m, obs, who=-1):
-        """the moment of match m as it stands at this step's end (obs: the inputs just made)"""
+        """the moment of match m as it stands at this step's end (obs: the inputs just made, by group)"""
         q = self._seats(m)
         P, Q = self._moment_names()
-        return dict(q0=int(q[0]), who=int(who), tick=int(self.g_tick[m]), obs=obs[q].copy(),
+        return dict(q0=int(q[0]), who=int(who), tick=int(self.g_tick[m]), obs={g_: v_[q].copy() for g_, v_ in obs.items()},
                     P={k_: getattr(self, k_)[q].copy() for k_ in P},
                     Q={k_: np.array(getattr(self, k_)[m], copy=True) for k_ in Q},
                     H={k_: [tuple(np.array(a_[q], copy=True) for a_ in f_) for f_ in getattr(self, k_)] for k_ in MOMENT_HIST if hasattr(self, k_)},
@@ -548,7 +548,8 @@ class GameRoundsPart:
             self.load_sets[int(i)] = mo["load"][j_]
             s_ = mo["P"]["state"][j_]
             self.w.reset(int(i), (float(s_[0]), float(s_[1]), float(s_[2])), (float(s_[3]), float(s_[4]), float(s_[5])), float(s_[7]))
-        obs[q] = mo["obs"]
+        for g_, v_ in mo["obs"].items():
+            obs[g_][q] = v_
 
     def _pro_start_step(self):
         """a step's end: the pro starts' frames counted"""

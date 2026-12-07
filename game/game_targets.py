@@ -217,9 +217,9 @@ class GameTargetsPart:
         bt = self.bel_t[:, gi]
         return bt >= resp, np.maximum(0.0, resp - bt)
 
-    def _routes(self, F):
+    def _in_routes(self, F):
         """the inputs of N_ROUTE"""
-        pos, rot = F.pos, F.rot
+        pos = F.pos
         out = np.zeros((self.n, N_ROUTE), np.float32)
         R = self.route
         if R is None:
@@ -240,73 +240,11 @@ class GameTargetsPart:
         return out
 
     def _cell(self, p, ok):
-        """the map cell a point lies in, as a number for the learned table (see N_INTENT); 0 = unknown"""
+        """the map cell a point lies in, as a number for the learned table (the group "map reader"); 0 = unknown"""
         c = _clip(((p[:, :2] - self.lo[:2]) / CELL_SIZE).astype(np.int64), 0, self.cell_n - 1)
         layer = (p[:, 2] > self.cell_zmid).astype(np.int64)
         idx = 1 + layer * int(self.cell_n[0] * self.cell_n[1]) + c[:, 1] * int(self.cell_n[0]) + c[:, 0]
         return np.where(ok, np.minimum(idx, MAX_CELLS - 1), 0).astype(np.float32)
-
-    def _intent(self, F):
-        """the inputs of N_INTENT"""
-        pos, rot, known, seen_t = F.pos, F.rot, F.known, F.seen_t
-        n = self.n
-        out = np.zeros((n, N_INTENT), np.float32)
-        R = self.route
-        k = self.intent
-        if R is not None:
-            node = R.locate(pos)
-            gi = self._trip_goal(k, node)
-            alt = self._alt()
-            for m_, X_ in alt:                               # (a jump run, or jumps open in games: the ways with those jumps)
-                gi[m_] = self._trip_goal(k[m_], node[m_], X_, who=np.nonzero(m_)[0])
-            valid = gi >= 0
-            g = np.maximum(gi, 0)
-            off = _norm(R.nodes[node] - pos, axis=1) / 320.0
-            t = R.T[g, node]
-            nx = R.walk[g, node]
-            via_ = R.via[g, node]
-            gp_ = R.goals[g]
-            for m_, X_ in alt:
-                t, nx, via_ = np.where(m_, X_.T[g, node], t), np.where(m_, X_.next[g, node], nx), np.where(m_[:, None], X_.via[g, node], via_)
-                gp_ = np.where(m_[:, None], X_.goals[g], gp_)    # (RJ_RUN_P: a try's goal row is the landing)
-            ok = valid & (t < 1e8)
-            wp = np.where((nx >= 0)[:, None], R.nodes[np.maximum(nx, 0)], gp_)
-            wp = np.where(((self.state[:len(node), 6] > 0.5) & ~np.isnan(via_[:, 0]))[:, None], via_, wp)   # a jump pad's plate, a teleporter's entrance
-            out[:, 0] = np.minimum((t + off) / 10.0, 2.0) * ok
-            out[:, 1:4] = _clip(rot(wp - pos) / 200.0, -1.0, 1.0) * ok[:, None]
-            grp = np.arange(n) // (self._others_arr().shape[1] + 1)
-            gq_ = np.minimum(g, len(self.route_item) - 1)    # (a holding place's row is no item's: see below)
-            ri_ = getattr(self, "_ri_tab", None)             # (the frame budget, 2026-10-29: made once per map)
-            if ri_ is None or ri_[0] is not self.route_item:
-                ri_ = self._ri_tab = (self.route_item, np.array(self.route_item),
-                                      np.array([self.item_def[i_][2] for i_ in self.route_item], np.float32))
-            it = ri_[1][gq_]
-            resp_ = ri_[2][gq_]
-            bt_ = self.bel_t[np.arange(n), gq_]
-            out[:, 4] = (bt_ >= resp_) * valid
-            out[:, 5] = np.minimum(np.maximum(0.0, resp_ - bt_) / 30.0, 2.0) * valid
-        out[k >= EN_INTENT, 4:6] = 0.0                      # (the enemy, a holding place: no item, nothing to be "up")
-        oh_ = _EYE_INT[k]
-        out[:, 6:12] = oh_[:, :6]
-        out[:, 45:47] = oh_[:, 6:8]                         # (the yellow armors, added after the map reader's)
-        out[:, 12] = np.minimum(self.intent_t / 10.0, 2.0)
-        if self.cell_table is not None:                     # what the map reader says about his cell and the enemy's
-            out[:, 13:29] = self.cell_table[self._cell(pos, np.ones(n, bool)).astype(np.int64)]
-            out[:, 29:45] = self.cell_table[self._cell(known, seen_t < 5.0).astype(np.int64)] * (seen_t < 5.0)[:, None]
-        return out
-
-    def _v9(self, F):
-        """the inputs of N_V9: item respawns heard, the four nearest spawn points"""
-        pos, rot = F.pos, F.rot
-        n = self.n
-        out = np.zeros((n, N_V9), np.float32)
-        out[:, :4] = np.exp(-self.resp_t)
-        if len(self.spawns):
-            d = _norm(self.spawns[None, :, :] - pos[:, None, :], axis=2)
-            order = np.argsort(d, axis=1)[:, :4]
-            for j in range(min(4, len(self.spawns))):
-                out[:, 4 + 3 * j:7 + 3 * j] = _clip(rot(self.spawns[order[:, j]] - pos) / 1000.0, -3, 3)
-        return out
 
     def _rule_contested(self, lab):
         """(RULE_CONTEST) the players for whom the item the rule names (lab) is nearer, by RULE_CONTEST seconds of way or more,

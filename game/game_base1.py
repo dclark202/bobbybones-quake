@@ -168,13 +168,11 @@ W_RULE_RG_OK = 300.0   # owner (2026-10-07): lightning and rail overlap by a lot
 # (2026-10-06, v8) Inputs that are always zero on arena1 were retired, to keep the network near 400 inputs: yellow
 # and green armor and the heavy machine gun (as items, as weapons held, owned, with ammo, in the enemy's hands, in
 # memory, as shot sounds), the third health, the ammo boxes, the map name, the 60 s clock, and the directions of the
-# routes (the chosen route keeps its direction, see N_INTENT). They come back with the duel maps (BACKLOG B-101): a
+# routes (the chosen route keeps its direction, see the group "intention"). They come back with the duel maps (BACKLOG B-101): a
 # widening, as before. The shotgun, grenade launcher and plasma gun stay (owner, 12:50: he must know the game's main
 # weapons on every map, whether this map has them or not).
 OBS_W = np.arange(9)                                       # the weapons the inputs cover: all nine (HMG back for v9: 29 of the 62 maps have one)
 N_XITEMS = 4
-N_VIEW, N_UP, N_LONG = 15, 2, 3
-N_EXTRA = 8 + 5 * N_XITEMS + 20 + 3 + (N_VIEW + N_UP + N_LONG) + (len(OBS_W) + 3) + 4 + 11 + 1
 MAP_IDS = ("bloodrun", "aerowalk", "lostworld")       # third slot was campgrounds until 2026-10-04
 HEAR_EVT = 1200.0                                      # item pickups, weapon fire, jumps, teleports are heard this far
                                                        # (not measured against the game)
@@ -420,7 +418,6 @@ INTENTS = ("none", "MH", "RA", "RL", "RG", "LG", "YA", "YA2", "EN",   # (v13: th
 # itself: _trip_goal.)
 EN_INTENT = 8
 FIGHT_TARGET = False
-N_EN = 1                                                   # one more input (the last): his intention is the enemy
 # TARGETS (stage B part 2, docs/design/V02_STAGE_B.md; owner, 2026-10-11: "Yes"): a target that is never "nothing". Measured
 # that day: with no item due his intention is "nothing", his legs have nowhere to go, and he stands on his own feet at
 # 270 units a second for 13 to 23% of his time, in odd places. "H1" to "H8" are the map's holding places: the eight
@@ -502,7 +499,7 @@ assert INTENTS[HOLD_INTENT] == "H1" and len(INTENTS) == HOLD_INTENT + HOLD_SLOTS
 #   What follows the way: the inputs "his way" (seconds to go, the next step: _intent), his legs (the movement
 # network is shown that set's steps and seconds: copies of its own field made the same way, _move_ways), the trip's pay
 # and what is counted on it (speed on his way; "the item comes back in time"). The item rule, the ways to the items
-# as inputs (N_ROUTE), the way to a holding place as an input (N_B2) and which of two items of a kind is "nearest"
+# as inputs (N_ROUTE), the way to a holding place as an input (the holding places' group) and which of two items of a kind is "nearest"
 # stay the shortest set's.
 #   The pay: nothing is paid for a way as such; a trip pays what it paid, at most its item, whichever way. The trip's
 # count is "the least seconds to go so far" on the set he is on, as a share of that set's whole way at the moment the
@@ -879,7 +876,7 @@ PACE_PAY = S.PACE_PAY
 DROP_LIFE, DROP_MAX, DROP_THROW, DROP_TEACH = 30.0, 6, 140.0, 500.0
 DROP_AMMO = np.array([10, 10, 100, 100, 10, 10, 50, 50, 0], np.float32)       # one pickup's worth per weapon (as LOADOUTS)
 N_DROP = 8
-# v15 (2026-10-10, docs/design/SCOPE_v15.md), the last N_V15 inputs: the jump ahead on his way (jump_links.N_JUMP: that
+# v15 (2026-10-10, docs/design/SCOPE_v15.md), the groups "jump ahead" (the teacher's) and "grenade arc": the jump ahead on his way (jump_links.N_JUMP: that
 # there is one, the speed it needs, the way to its take-off, its length, its rise; in a jump run, zero elsewhere), and for
 # the grenade launcher in his hand what the lead inputs are for rockets and plasma: how far his view is from the one that
 # lands a grenade where he believes the enemy is (the low arc: yaw and pitch, coarse and fine), the seconds of its
@@ -900,7 +897,6 @@ N_PROJ_MORE, PROJ_FAR = 4, 1500.0
 # movement network's choices for that frame, made from its own inputs and under his finger and mouse limits; his view's
 # pitch, his trigger, his weapon key and his intention stay his own. Without a way (no target, a map the network has no
 # walking map of, the try of a jump its pupil fails at before its landing) the switch does nothing and he moves himself.
-# Two inputs, the last of N_V15: the switch as it stands, and that his legs carried him on the last frame.
 # The trainer counts the taken outputs on the frames he moved himself only, and the switch on the frames it was read.
 LEGS = True
 LEGS_EVERY = int(S.LEGS_EVERY)
@@ -936,7 +932,6 @@ KA_COLS = (0, 1, 2, 7, 8)                                   # forward/back, side
 KA_SHUT = 30.0
 
 
-N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_EN
 # AUTO_SWITCH (owner, 2026-10-10: "if you run out of ammo it moves you to a different weapon. Give him that setting and
 # use the weapon swaps from quake live"): the trigger pressed on an empty weapon brings up the highest weapon of the
 # game's own order that has ammunition (the client's cg_switchOnEmpty, in the game's weapon numbers from the top:

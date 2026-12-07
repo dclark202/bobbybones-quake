@@ -857,7 +857,7 @@ SLOTS = ("MH", "RA", "RL", "RG", "LG", "SG", "GL", "PG", "HMG")   # nearest item
 # whether a slot's "the map has one" input is made: the mega, the red armor, the rocket, lightning and grenade launchers are on
 # every one of the ten maps (that input is always 1 there, and list 30c does not hold it)
 SLOT_EXISTS = tuple(k_ not in ("MH", "RA", "RL", "LG", "GL") for k_ in SLOTS)
-MEM_COLS = np.array([0, 1] + [2 + int(w) for w in OBS_W])  # the columns of e_got that are inputs (see N_MEM)
+MEM_COLS = np.array([0, 1] + [2 + int(w) for w in OBS_W])  # the columns of e_got that are inputs (the group "memory")
 # Fight inputs (2026-10-05), appended after everything else:
 #   enemy shots he saw or heard: firing right now 1, time since the last one 2, which weapon it was 9 (every weapon
 #     has its own sound), how long until that weapon can fire again 1, whether he saw it or only heard it 1   = 14
@@ -868,7 +868,6 @@ MEM_COLS = np.array([0, 1] + [2 + int(w) for w in OBS_W])  # the columns of e_go
 #   his right hand: zoomed 1, fire finger free 1, zoom finger free 1                                       = 3
 #   the enemy's pain sound when he is hit within earshot: which of the four (it depends on his health: under 25,
 #     under 50, under 75, above) 4, fading 1. The only clue to the enemy's health; his health itself is never an input. = 5
-N_FIGHT = (5 + len(OBS_W)) + 4 + 2 + 9 + 3 + 5
 # Memory aids (2026-10-05, B-90: things a player keeps in his head), appended after the fight inputs:
 #   the mega health and the red armor: known to have been taken (he took it or heard it taken) 1, and how long ago
 #     as a share of its timer (35 s, 25 s) 1, for each: 4
@@ -876,7 +875,6 @@ N_FIGHT = (5 + len(OBS_W)) + 4 + 2 + 9 + 3 + 5
 #     seen in his hands 9: 11
 #   seconds since his own respawn 1; the enemy's last death known 1 and how long ago 1: 3
 #   his own focus (see FOCUS_SECS): 1
-N_MEM = 4 + len(MEM_COLS) + 3 + 1
 # Routes (2026-10-06): the way to the mega health, the red armor and the three main weapons along the floor, as a
 # player who knows the map has it: seconds of travel 1, and where the next step of the way lies 3, for each. The
 # straight line he had before points through walls, and to the red armor of arena1 across a drop that kills.
@@ -939,51 +937,21 @@ DENSE_YAW, DENSE_PITCH = np.radians(np.linspace(-48, 48, 9)), np.radians(np.lins
 # sim/map_reader.py, cached per map in data/maps/cells_<map>.npy; zeros without the file). Also new: item respawn
 # sounds (mega, red, a weapon, a small health or armor came back within earshot: 4) and the four nearest spawn
 # points (where he is from each: 12).
-N_INTENT = 13 + 32 + 2                                     # (+ 2 since v13: going for a yellow armor)
-N_V9 = 4 + 12
 MAX_CELLS, CELL_SIZE = 16384, 64.0                        # enough cells for the big maps (v9; the table is a file, not weights)
-# v0.2 (2026-10-11; docs/runs/MANIFEST_v0.2.md section 2, docs/design/V16_ATTENTION.md: stage A of the attention model),
-# the last N_V02 inputs, always there (zeros or "nothing known" where a map has no file). Nothing of the game changes
-# with them. Positions are in his own frame (forward, left, up). Five groups, one after the other:
-#   the game (V02_GAME, 3): the share of the round's time left; how loud he has been in the last V02_LOUD_T seconds (the
-#     events hear() is called with: a frame of running steps counts a frame, a shot with anything but the gauntlet, a
-#     jump or a landing V02_LOUD_EVT frames; 1 = heard all the time); he made such a noise in the last second while he
-#     believed an enemy within earshot (seen or heard in the last V02_BY_KNOWN seconds, within EAR_RANGE of where he was
-#     then). Not "an enemy heard him": that would tell him of an enemy standing still behind a wall.
-#   his position (V02_POS, 10): his height above the place he believes the enemy is / 300; his height as a share of the
-#     map's standing places below him; from sim/pro_places/<map>_cells.json for the cell (256 x 256 x 128 units) he
-#     stands in: how a pro seen standing there fares against what his stack would give anywhere (/ 0.3), its sightings
-#     (log, against the map's busiest cell), the pros' weapon in hand there (rockets, rail, lightning), the share of
-#     their sightings there that they push, and that the cell has numbers; how many of the eight places below he has a
-#     clear line to / 8.
-#   the enemy as he believes him (V02_BEL, 21; in a group: the enemy he attends to, a reaction time after his attention
-#     turned, as the older inputs of the enemy's place): that he believes anything (seen or
-#     heard in the last V02_KNOWN seconds, in this round, and not known dead since) and where (his last known place and
-#     a second of his last known movement) / 1500; seconds since he last heard him / 20 (running within HEAR, any sound
-#     of hear() or _hear()) and where / 1500; how far he can have got since (400 units a second, to 3000); the way in
-#     seconds from where he stands to the believed place, and from there to the mega and to the red armor (/ 15; 1 =
-#     none, or nothing believed); the damage dealt to him this life / 200; seconds since his life began (/ 60: since the
-#     frag he made or heard, else since the round began) and that the frag is known; how often he heard or saw him take
-#     the mega, the red armor, a yellow (or green) armor this life (/ 2); rockets, rail, lightning seen in his hands.
-#   the items (V02_ITEMS, 13: the nine SLOTS and the four more items, in the order of their own inputs): seconds since HE
-#     last took the item of that slot / 40 (1 = never in this round).
-#   the places (V02_SLOTS x V02_PF = 8 x 12): the places of sim/pro_places/<map>.json (where the pros' shots land with
-#     nobody in view) nearest to him, nearest first: where / 1500, how far / 2000, a clear line from his eyes (traced every
-#     V02_SEE_EVERY frames a player, kept between), how far from the believed place / 1500, the place's share of the pros'
-#     blind shots / 15, how often they meet and hit the enemy there / 100, how a pro seen standing there fares / 0.3, that
-#     it is the place nearest to the believed one, and that the slot holds a place.
-# A sighting reaches them as late as it can reach the older inputs (his reaction time, and a frame for a used-up focus).
-# What step() keeps for them, and a game server's plugin must (it calls observe() only): note_noise(), note_take(), the
-# reset at a round's start (_v02_round), v02_left; hear(), _hear(), note_death() and _fresh() do their part themselves.
-V02_GAME, V02_POS, V02_BEL, V02_SLOTS, V02_PF = 3, 9, 18, 8, 9
-V02_ITEMS = len(SLOTS) + N_XITEMS
-N_V02 = V02_GAME + V02_POS + V02_BEL + V02_ITEMS + V02_SLOTS * V02_PF
+# His belief of the enemy (v0.2, 2026-10-11), kept by _v02_update (game/inputs_groups.py) and read by the groups "game left and his
+# noise", "his place on the map", "what he knows of the enemy", "since he took each item" and the teacher's "blind-shot places"
+# (game/inputs_declared.py says what each input holds). A sighting reaches it as late as it can reach the other inputs (his
+# reaction time, and a frame for a used-up focus). What step() keeps for it, and a game server's plugin must (it calls observe()
+# only): note_noise(), note_take(), the reset at a round's start (_v02_round), v02_left; hear(), _hear(), note_death() and
+# _fresh() do their part themselves.
+V02_SLOTS, V02_PF = 8, 9                                   # the blind-shot places: slots, and each one's inputs
+V02_ITEMS = len(SLOTS) + N_XITEMS                          # the items whose "since he took it" is an input
 V02_KNOWN, V02_BY_KNOWN, V02_LOUD_T, V02_LOUD_EVT = 20.0, 3.0, 3.0, 8.0
 V02_SEE_EVERY, V02_SEE_TOL, V02_SEE_LIFT, V02_WAY_MAX = 8, 24.0, 8.0, 15.0
-# Stage B part 2: the last N_B2 inputs, always there (zeros on a map without sim/pro_holds/<map>.json; the same with
+# Stage B part 2: the holding places' inputs (the teacher's group "holding places"), always there (zeros on a map without sim/pro_holds/<map>.json; the same with
 # TARGETS on or off, but for "his target"). For each of the map's eight holding places, in the file's order (slot j is
 # the intention "place j"), B2_F numbers: where it is in his own frame (forward, left, up) / 1500; the way to it in
-# seconds along the walking map / 15, capped at 1 (1 = none; the table of N_V02's ways); the pros' share of holds
+# seconds along the walking map / 15, capped at 1 (1 = none; the table of the belief's ways); the pros' share of holds
 # there, per cent / 10, capped at 1; how a pro seen standing there fares against what his stack would give anywhere /
 # 0.3, between -1 and 1; that it is his target now; that the slot holds a place.
 B2_F = 7

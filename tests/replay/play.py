@@ -155,7 +155,7 @@ def replay(path, frames=None, quiet=False):
         if len(diffs) < 200:
             diffs.append(dict(frame=t, what=what, detail=detail))
 
-    o0 = env.observe()
+    o0 = _row(env.observe())
     lx0 = env.legs_prep() if getattr(E, "LEGS_IN", False) else None
     _cmp_arr(fail, -1, "inputs", z["obs0"], o0)
     if lx0 is not None:
@@ -195,6 +195,7 @@ def replay(path, frames=None, quiet=False):
         env.legs_lg = lgn[t]
         ts = time.perf_counter()
         obs, rew, done, info = env.step(act[t])
+        obs = _row(obs)
         if want[t]:                                           # (the trainer's worker on a tick's frame, FG22: the fight options' numbers
             env.fight_feat()                                  # for the coming readings, which the game keeps)
         lx = env.legs_prep() if lx0 is not None else None
@@ -244,6 +245,15 @@ def _states(env, t, st):
             runs[-1][2] += 1
         else:
             runs.append([h, t, 1])
+
+
+def _row(obs):
+    """the game's inputs as list 30c's row a seat: a game that hands out named groups is flattened by the teacher's statement
+    (teacher/inputs_30c.py); an older game's row is its own"""
+    if isinstance(obs, dict):
+        from teacher.inputs_30c import flatten
+        return flatten(obs)
+    return obs
 
 
 def _watch(env, t):

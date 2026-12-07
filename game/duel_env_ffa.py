@@ -40,12 +40,14 @@ from game_inputs import GameInputsPart  # noqa: E402
 from game_weapons import GameWeaponsPart  # noqa: E402
 from game_pay import GamePayPart  # noqa: E402
 from game_inputs_belief import GameInputsBeliefPart  # noqa: E402
+from inputs_groups import GameInputGroupsPart  # noqa: E402
+from inputs_teacher_only import GameInputsTeacherOnlyPart  # noqa: E402
 from game_jumps import GameJumpsPart  # noqa: E402
 from game_keys import GameKeysPart  # noqa: E402
 from game_step import GameStepPart  # noqa: E402
 
 
-class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameJumpsPart, GameKeysPart, GameStepPart):
+class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart):
     MOVE = MOVE
     SEAT_AIM = ("PERCEPT_SIGMA", "PERCEPT_SPEED", "FLINCH_PER_DMG", "FLINCH_MAX", "FLINCH_TAU", "MOTOR_NOISE", "MOTOR_BASE",
                 "SURPRISE_MS", "AIM2_W", "AIM2_C_SLIP", "AIM2_S0", "AIM2_CAP_SLIP", "AIM2_C_ECC", "AIM2_E0", "AIM2_CAP_ECC",
@@ -54,8 +56,9 @@ class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, G
                 "AIM5_LEAD")
 
 
-# (carry, part B) the inputs the game gives: list 30c's 907, in its order (game/input_layout.py); observe() and step() return them
-from input_layout import INPUT_NAMES, N_BRAIN, N_HANDS, OBS_DIM  # noqa: E402,F401
+# the inputs the game gives: by group, as game/inputs_declared.py declares them; observe() and step() return {group: [seats, inputs]}.
+# A network's one row a seat is made from them by a statement (an ordered list of declared inputs): 3.0c's is teacher/inputs_30c.py
+from inputs_declared import GROUPS, NAMES  # noqa: E402,F401
 
 
 def new_game(map_name, n_matches, seed):

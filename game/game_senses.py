@@ -184,7 +184,7 @@ class GameSensesPart:
         self.ear[got] = _stack([ang, up, 1.0 - dist / EAR_RANGE, _clip(close / 400.0, -1.5, 1.5)], 1)
         self.ear_t[got] = 0.0
         self.ear_hum[got] = np.where(hum[got, k[got]], self.weapon[src], -1)
-        dz_ = up * 200.0                                     # (N_V02: when and about where he last heard that player, from
+        dz_ = up * 200.0                                     # (his belief of the enemy: when and about where he last heard that player, from
         dh_ = np.sqrt(np.maximum(dist * dist - dz_ * dz_, 0.0))     # what the sound tells him: direction, height, loudness)
         self.v02_ht[got, self._slot(src)] = 0.0
         self.v02_hp[got, self._slot(src)] = s[got, :3] + _stack([np.cos(ang) * dh_, np.sin(ang) * dh_, dz_], 1)
@@ -343,7 +343,7 @@ class GameSensesPart:
             bt = self.sm_bel[sees, g]
             self.sm_bel[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
 
-    def _sm(self, F):
+    def _in_small_items(self, F):
         """the inputs of N_ITEMS (see SM_ITEMS); zeros with it off"""
         pos, rot = F.pos, F.rot
         n = self.n
@@ -487,24 +487,6 @@ class GameSensesPart:
         add = min(FLINCH_MAX, FLINCH_PER_DMG * float(dmg))
         self.flinch[v] = min(FLINCH_MAX, float(self.flinch[v]) + add)
 
-    def _mem(self, F):
-        """the inputs of N_MEM"""
-        opp = F.opp
-        n = self.n
-        ar = np.arange(n)
-        known = (self.it_t < 90.0).astype(np.float32)
-        items = _stack([known[:, 0], np.minimum(self.it_t[:, 0] / 35.0, 2.0) * known[:, 0],
-                          known[:, 1], np.minimum(self.it_t[:, 1] / 25.0, 2.0) * known[:, 1]], 1)
-        el = self.e_life[ar, self._slot(opp)]
-        ek = (el < 90.0).astype(np.float32)
-        life = _stack([np.minimum(self.life_t / 30.0, 2.0), ek, np.minimum(el / 30.0, 2.0) * ek], 1)
-        focus = _clip(self.focus / FOCUS_SECS, -0.25, 1.0)[:, None]
-        eg_ = self.e_got[ar, self._slot(opp)][:, MEM_COLS]   # (his own respawn's time and his focus: now)
-        mem_ = self._evd("mem", np.concatenate([items, eg_, life[:, 1:]], 1).astype(np.float32))
-        k_ = items.shape[1] + eg_.shape[1]
-        return np.concatenate([mem_[:, :k_], life[:, :1], mem_[:, k_:], focus], 1).astype(np.float32)
-        return np.concatenate([items, self.e_got[ar, self._slot(opp)][:, MEM_COLS], life, focus], 1).astype(np.float32)
-
     def note_respawn(self, k, who=None):
         """item k came back: the players (who, or every member of the item's match) within earshot hear it"""
         kind, val, resp, cap, lab = self.item_def[k]
@@ -581,7 +563,7 @@ class GameSensesPart:
             np.array([1, 1, 0.3], np.float32)
         if kind is not None:
             self.snd_kind[lis] = np.asarray(kind)[ok] if np.ndim(kind) else kind
-        self.v02_ht[lis, self._slot(src)] = 0.0              # (N_V02: when and about where he last heard that player)
+        self.v02_ht[lis, self._slot(src)] = 0.0              # (his belief of the enemy: when and about where he last heard that player)
         self.v02_hp[lis, self._slot(src)] = self.snd_pos[lis, cat]
 
     def _los(self, a, b):
@@ -618,7 +600,7 @@ class GameSensesPart:
         tmin, tmax = tn.max(-1), tf.min(-1)
         return (tmax >= np.maximum(tmin, 0)) & (tmin <= 1)
 
-    def _dodge(self, F):
+    def _in_dodge(self, F):
         """(2.0d, DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside
         opp_hist and as long, as sm_hist), the crossing of the last DG_BACK seconds and the fading sums; a random stream of its
         own (the simulator's is not touched). Called once a frame by observe()"""
@@ -726,7 +708,7 @@ class GameSensesPart:
 
     def _proj(self, F):
         """the enemy projectiles he sees (PROJ_SEE): inside his view cone, within PROJ_FAR, the line from his eyes clear.
-        -> the old inputs for the nearest two (place, speed, kind), and N_V15's part: the same for the next four, then
+        -> the old inputs for the nearest two (place, speed, kind), and the projectiles group's part: the same for the next four, then
         for all six a grenade's fuse left, the seconds to its closest pass, that distance in splash radii"""
         pos, eye, fdir, rot, vel = F.pos, F.eye, F.fdir, F.rot, F.vel
         n, S6 = len(pos), N_PROJ + N_PROJ_MORE
@@ -802,7 +784,7 @@ class GameSensesPart:
             h_[4][s_] = False
 
     def _v02_init(self, bsp):
-        """the memory and the map tables of the N_V02 inputs (see N_V02)"""
+        """the memory and the map tables of the inputs of his belief of the enemy"""
         n = self.n
         ng_ = self._others_arr().shape[1] + 1
         self.v02_left = None                                # a game server sets it: the share of the game's time left
@@ -867,7 +849,7 @@ class GameSensesPart:
         return s2_, self.acq2, self.known2
 
     def _v02_round(self, done):
-        """a new round for these players: nothing is believed, nothing was taken (N_V02)"""
+        """a new round for these players: nothing is believed, nothing was taken (his belief of the enemy)"""
         self.v02_bt[done], self.v02_ht[done], self.v02_pk[done], self.v02_took[done] = 99.0, 99.0, 0.0, 99.0
         self.v02_loud[done], self.v02_by[done], self.v02_see[done] = 0.0, 99.0, False
         for q_ in self.v02_q:                                # (the sightings of the round before, still on their way)
@@ -966,7 +948,7 @@ class GameSensesPart:
         self.es_va = (self.es_va + 2.0 * k_ * (ES_SD_A ** 2 - self.es_va)).astype(np.float32)
         self.es_pin = np.minimum(self.es_pin + DT, 99.0).astype(np.float32)
 
-    def _es(self, F):
+    def _in_enemy_stack(self, F):
         """the inputs of N_ES (see EN_STACK), about the enemy opp of each player (in a group: the one he attends to)"""
         opp = F.opp
         n = self.n
@@ -993,14 +975,14 @@ class GameSensesPart:
         return en_, vis_
 
     def _v02_void(self, j, v):
-        """player j knows that player v died: where he believed him, and where he heard him, is void (N_V02)"""
+        """player j knows that player v died: where he believed him, and where he heard him, is void (his belief of the enemy)"""
         self.v02_bt[j, self._slot(v)] = self.v02_ht[j, self._slot(v)] = 99.0
         for q_ in self.v02_q:
             q_[0][j, (self._slot(v) - self._slot(j)) % (q_[0].shape[1] + 1) - 1] = False
 
     def note_noise(self, shot, hop, steps):
         """the noise each player made this frame, by the events hear() is called with: a shot with anything but the
-        gauntlet, a jump or a landing, a frame of running steps (N_V02: how loud he has been; that he made a noise with
+        gauntlet, a jump or a landing, a frame of running steps (his belief of the enemy: how loud he has been; that he made a noise with
         an enemy believed in earshot). A game server's plugin calls it beside hear()."""
         up_ = self.hp > 0
         add_ = (np.asarray(steps, np.float32) + V02_LOUD_EVT * (np.asarray(shot, np.float32) + np.asarray(hop, np.float32))) * up_
@@ -1012,7 +994,7 @@ class GameSensesPart:
         self.v02_by = np.where((np.asarray(shot, bool) | np.asarray(hop, bool) | np.asarray(steps, bool)) & near_ & up_, 0.0, self.v02_by).astype(np.float32)
 
     def note_take(self, i, it):
-        """player i took item it: he knows when (N_V02: since he last took it); a mega, a red, a yellow or a green armor is
+        """player i took item it: he knows when (his belief of the enemy: since he last took it); a mega, a red, a yellow or a green armor is
         counted by every other player who hears it (as the pickup sound: HEAR_EVT) or has him in view. A game server's
         plugin calls it at every pickup."""
         self.v02_took[i, it] = 0.0
