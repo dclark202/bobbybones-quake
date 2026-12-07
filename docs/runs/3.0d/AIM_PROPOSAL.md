@@ -66,6 +66,17 @@ and the aim knows the body it has to cancel or use. AlphaStar and OpenAI Five ti
 
 **B4. Jump and crouch are in it** as the third key. No rule and no pay line for or against them.
 
+**B6. The same part also adds to the keys' scores (added 12-07 after the owner's question: as first written the part only
+adjusted the aim, which is half of "decides the two together").** Before the keys are drawn, a second output of the part, read
+from the hands' memory alone, adds to the scores of forward/back, strafe, jump/crouch and walk (11 scores); its last layer starts
+at zero too. So his keys in a fight are the sum of three things: the hands' own key scores, the movement network's push, and this
+part's add. The part is the only one of the three that is trained with the aim it leads to.
+
+**B7. Its adds are held small by a cost on their size** (the squared size of what it adds to the keys' and the aim's scores), so
+it stays a correction on the hands and does not grow into a second decider pulling against them. The item picker's add carries
+such a cost in 3.0c's settings (`H2_L2` 0.01; how it is applied was not read). Weight: the item picker's, set by hand. Shown wrong
+by the adds still near zero at update 40 (too heavy) or over the movement network's alarm size of 40 (too light).
+
 **B5. Open until W-047's code reading is back:** the movement network bolted to the hands also pushes his keys in a fight. If that
 push leads him to an item while he fights, the proposal will add: no push while he sees the enemy.
 
