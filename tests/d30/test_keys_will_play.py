@@ -10,7 +10,8 @@ keys the game played (what limit_keys hands on to the move: forward/back, strafe
 limit_keys, which runs unchanged) on every seat his network plays. (Not key_last after the step: a respawn later in the same step
 sets it back to "no keys".) Also: the game's
 inputs equal the recording's on every frame (the answer changed nothing), and how often the answer differs from the keys drawn
-(a test that would pass with the drawn keys alone proves nothing)."""
+(a test that would pass with the drawn keys alone proves nothing); and that the answer needs only the keys and walk (fire, the
+weapon key and zoom set to 0 give the same answer: in the frame's order they are drawn after the aim)."""
 import argparse
 import json
 import os
@@ -32,7 +33,7 @@ def one(path, out, frames):
     from tests.d30.drive import drive
     import keys_will_play as K
     import game_base3 as B
-    acc = dict(seat_frames=0, differ=[0, 0, 0, 0], drawn_differ=[0, 0, 0, 0], first=None, locked=0)
+    acc = dict(seat_frames=0, differ=[0, 0, 0, 0], drawn_differ=[0, 0, 0, 0], first=None, locked=0, no_rest_differ=0)
     pend = {}
 
     def before(t, env, act):
@@ -42,6 +43,9 @@ def one(path, out, frames):
         who = np.asarray(env.script) == 0
         pend["who"] = who
         pend["ans"] = K.keys_will_play(env, a, who)
+        a0 = a.copy()                                        # (the answer from the keys alone: fire, the weapon key and zoom not yet drawn)
+        a0[:, [5, 6, 8]] = 0
+        acc["no_rest_differ"] += int((K.keys_will_play(env, a0, who) != pend["ans"]).any(1).sum())
         pend["drawn"] = np.stack([a[:, 0], a[:, 1], a[:, 2], a[:, 7]], 1)
         pend["ready"] = (env.key_hold + 1 >= B.FINGER_HOLD[None, :]).all(1)
         if "wrapped" not in pend:                            # the keys the game plays: limit_keys' own result, as step() hands it on
@@ -107,6 +111,8 @@ def main():
                     nm, r["frames"], r["seat_frames"], *r["differ"], "" if r["first"] is None else "; first " + json.dumps(r["first"])))
         C.check(sum(r["drawn_differ"]) > 0, "{}: the keys drawn differ from the keys played on {} seat-frames (forward/back {}, strafe {}, "
                 "jump/crouch {}, walk {}): the answer is not the draw".format(nm, sum(r["drawn_differ"]), *r["drawn_differ"]))
+        C.check(r["no_rest_differ"] == 0, "{}: the answer is the same with fire, the weapon key and zoom left out (they are drawn after the aim): "
+                "{} seat-frames differ".format(nm, r["no_rest_differ"]))
         C.check(not r["inputs_differ"], "{}: the game's inputs equal the recording's on every frame (the answer changed nothing)".format(nm))
     C.finish()
 
