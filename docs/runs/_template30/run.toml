@@ -1,0 +1,18 @@
+# A run's own file for 3.0c's trainer (teacher/train/trainer30.py): a template (W-045), not a run. A run copies it to
+# docs/runs/<run>/run.toml and sets its own values; the trainer's values are settings/train30.toml's, the game's settings/game.toml's.
+# Every key below is required, none other is allowed (teacher/train/settings30.py run_file()).
+
+[run]
+name = "duel_gru_template30"            # the run folder's name, under the trainer's runs_dir (outside git)
+start = "data/runs/start_30c_end"       # the folder the run starts from (policy.pt, opt.pt, metrics.jsonl, snapshots/: the league), under the repository's root
+updates = 1000                          # the most updates the run trains
+until = "2026-12-08 06:00"              # the local time it stops at (after the first save at or past it), on the trainer's own clock
+
+# A value that changes during the run: a straight line on the update clock, the from value up to its from update, the to value from its
+# to update; it never holds or steps back. Only a trainer setting (settings/train30.toml). None in this template.
+# [[schedule]]
+# name = "lr"
+# from_value = 1e-4
+# to_value = 5e-5
+# from_update = 0
+# to_update = 100

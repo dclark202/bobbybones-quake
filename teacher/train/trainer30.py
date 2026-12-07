@@ -22,6 +22,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))                # (the repository's root)
+if ROOT not in sys.path:                                     # (settings/, teacher/: imported by their package names)
+    sys.path.insert(0, ROOT)
 DT_MIN = 0.025 / 60.0
 
 
@@ -137,9 +139,7 @@ def worker(remote, map_name, matches, seed):
             if want_:
                 delta["fgf"] = [fight22_w.pack(env)]
             delta["way_trips"] = list(getattr(env, "way_trips", ()))      # (WAYS) this step's trips between two places: [from, to, 16 points]
-            rq_ = np.repeat(env.rdr_m, env.n // env.M)[:env.n]    # next frame played): 1 his seat in a rail drill, 2 the drill's target's seat, 0 neither
-            rv_ = np.where(np.asarray(env.rdr_on[:env.n], bool), 1, np.where(rq_, 2, 0)).astype(np.int8)
-            delta["rdr"] = [rv_.astype(np.int8)]
+            delta["rdr"] = [np.zeros(env.n, np.int8)]        # (2.2e, the rail drill: cut from the game with RDRILL_P 0; no seat is ever in one)
             # frags scored by even (learner) players and by odd players, for learner-vs-snapshot win tracking
             ev = info["events"]
             delta["kills_even"] = sum(1 for e in ev if e["killer"] >= 0 and e["killer"] != e["victim"] and e["killer"] % G % 2 == 0)
@@ -1006,7 +1006,7 @@ def main(run_path, settings_path=None):
     BTOK_L = BTOK_CK
     if BTOK_L is None and a.btoken:
         assert BEL and TRK, "--btoken: with --belief and its readout (--track)"
-        BTOK_L = btoken_.layout(TRK_L, TRZ_L, BK, btoken_.seen_col(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "INPUTS.csv")))
+        BTOK_L = btoken_.layout(TRK_L, TRZ_L, BK, btoken_.seen_col(_gset.repo("docs/INPUTS.csv")))
     BTOK = BTOK_L is not None                                # the token's layers are in the network
     BTOK_ON = BTOK and bool(a.btoken)                        # it is made and fed in this run's rollouts
     if BTOK:
@@ -1022,7 +1022,7 @@ def main(run_path, settings_path=None):
     import rule_fade as rfade_                               # (v0.4.2a) the rule fade (sim/rule_fade.py)
     RF_L = RF_CK
     if RF_L is None and a.rule_fade:
-        RF_L = rfade_.layout(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "INPUTS.csv"),
+        RF_L = rfade_.layout(_gset.repo("docs/INPUTS.csv"),
                              readers=True, blind=bool(getattr(E_, "BLIND_BRAIN", False)))
     RF = RF_L is not None                                    # the network has the entry
     RF_ON = RF and bool(a.rule_fade)                         # the gate moves in this run (off: g 0, the network without the fade)
@@ -2302,16 +2302,7 @@ def main(run_path, settings_path=None):
     def get_cg_spec():
         if CG_SPEC[0] is not None:
             return CG_SPEC[0]
-        if hasattr(E_, "col"):
-            col_fn = E_.col
-        else:
-            _tdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools")
-            if _tdir not in sys.path:
-                sys.path.insert(0, _tdir)
-            import list_inputs as _LI  # noqa: E402
-            _rows = _LI.full_rows()
-            _cmap = {(r_["group"], r_["input"]): int(r_["index"]) for r_ in _rows}
-            col_fn = lambda g_, n_: _cmap[(g_, n_)]  # noqa: E731
+        col_fn = E_.col                                      # (list 30c's columns by name)
         _keys = [("b25b move", "cgaz: sin_wa"), ("b25b move", "cgaz: cos_wa"),
                  ("b25b move", "cgaz: sin_wd"), ("b25b move", "cgaz: cos_wd"),
                  ("b25b move", "tangent: forward"), ("b25b move", "tangent: left"),
@@ -2715,33 +2706,6 @@ def main(run_path, settings_path=None):
     snap_players = torch.from_numpy(league & is_odd).to(dev)          # controlled by the snapshot
     SNAP_IDX = torch.nonzero(snap_players, as_tuple=True)[0]         # (train-perf, --slice-opp) indices of the 25% league opponent seats
     SHM = None                                                       # (train-perf, --shm-rollout) packed shared-memory worker transport
-    HB_SEAT = league & is_odd                                          # (the league's seats, numpy)
-    HB_KIND = np.zeros(N, np.int64)                                    # each seat's habit this life: 0 none, 1 the pros' hand, 2 rail, 3 rockets
-    HB_RNG = np.random.default_rng(4051)                               # (its own stream: his play's draws untouched)
-    HB_NAMES = ("none", "pro", "rg", "rl")
-    HB_FIRST = [True]                                                  # (the league seats' first lives drawn at the first call)
-    assert all(int(g_) == 2 for g_ in w_group[:a.workers]), "--habit-p: duels only (the kills are told by the match's odd seat)"
-    kw_ = dict((k_.split(":")[0], float(k_.split(":")[1])) for k_ in a.habit_kinds.split(",") if k_)
-    HB_W = np.array([kw_.get(n_, 0.0) for n_ in HB_NAMES[1:]], np.float64)
-    assert HB_W.sum() > 0, "--habit-kinds: no weight"
-    HB_W = HB_W / HB_W.sum()
-    import csv as csv_
-    IC_ = {r_["input"]: int(r_["index"]) for r_ in csv_.DictReader(open(os.path.join(ROOT, "docs", "INPUTS.csv"), encoding="utf-8"))}
-    if getattr(E_, "INPUT_LIST", None) is not None:       # (1.8, a cleaned list) the same inputs where the list has them
-        IC_ = {n_: j_ for j_, (g_, n_) in enumerate(E_.INPUT_NAMES)}
-    HB_C = dict(dead=IC_["dead"], inv=IC_["noticed in view"], pos=[IC_["last known position: " + d_] for d_ in ("forward", "left", "up")],
-                own=[IC_["owns " + n_] for n_ in ("rocket launcher", "railgun", "lightning gun")],
-                ammo=[IC_["ammo: " + n_] for n_ in ("rocket launcher", "railgun", "lightning gun")])
-    assert tuple(WEAPONS[:3]) == ("rl", "rg", "lg"), WEAPONS
-    pt_ = json.load(open(os.path.join(ROOT, "docs", "pro_tables.json"), encoding="utf-8"))["all"]
-    HB_IN = np.stack([np.asarray(pt_["in_hand_by_distance"][w_], np.float64) for w_ in ("rl", "rg", "lg")], 1)   # [bins of 50 units, 3]
-    ph_ = json.load(open(os.path.join(HERE, "pro_hand.json"), encoding="utf-8"))
-    sh_ = np.asarray(ph_["maps"]["all"]["share"][0], np.float64)[:, :3]   # travelling, by band since seen: rockets, rail, lightning
-    mn_ = np.asarray(ph_["maps"]["all"]["minutes"][0], np.float64)
-    HB_OUT = (sh_ * mn_[:, None]).sum(0) / mn_.sum()
-    print("habits (1.5a, part C): share {:.3f} of the league seats' lives (live HABIT_P), push {:g}; kinds pro / rail / rockets {}; the pros' "
-          "travelling hand (rockets, rail, lightning) {}".format(a.habit_p, a.habit_push, [round(float(x_), 3) for x_ in HB_W],
-                                                               [round(float(x_), 3) for x_ in HB_OUT / HB_OUT.sum()]), flush=True)
 
     WR_P = [min(1.0, max(0.0, float(a.wrule)))]                        # (live WRULE_P) the share of lives under it
 
@@ -2759,34 +2723,6 @@ def main(run_path, settings_path=None):
         WR_ACC[:] = WR_ACC + np.array((N, float(WR_LIFE.sum()), float((a_ >= 0).sum())))     # (in place: the name stays the outer one)
         return a_
 
-    def habit_push(obs_raw, acc):
-        """(1.5a, part C) [N, HAND_D] the push on the weapon key's logits of the league seats with a habit this frame (zeros elsewhere);
-        a seat's habit is drawn at the first call (its first life) and again on every frame it is dead (so once a life, at its last dead
-        frame); acc [4, 3] gets each kind's league frames"""
-        dead_ = (obs_raw[:, HB_C["dead"]] > 0.5) & HB_SEAT
-        if HB_FIRST[0]:
-            dead_, HB_FIRST[0] = HB_SEAT.copy(), False
-        if dead_.any():
-            n_ = int(dead_.sum())
-            k_ = np.where(HB_RNG.random(n_) < a.habit_p, 1 + HB_RNG.choice(3, size=n_, p=HB_W), 0)
-            HB_KIND[dead_] = k_
-        HB_KIND[~HB_SEAT] = 0
-        acc[:, 0] += np.bincount(HB_KIND[HB_SEAT], minlength=4)
-        b_ = np.zeros((N, HAND_D), np.float32)
-        own_ = (obs_raw[:, HB_C["own"]] > 0.5) & (obs_raw[:, HB_C["ammo"]] > 0.0)       # [N, 3] rockets, rail, lightning
-        m_ = (HB_KIND == 2) & own_[:, 1]
-        b_[m_, 2] = a.habit_push                                       # (the key: 0 keep, then 1 + the weapon's index)
-        m_ = (HB_KIND == 3) & own_[:, 0]
-        b_[m_, 1] = a.habit_push
-        pm_ = HB_KIND == 1
-        if pm_.any():
-            d_ = 1000.0 * np.sqrt((obs_raw[:, HB_C["pos"]].astype(np.float64) ** 2).sum(1))
-            bin_ = np.clip((d_ // 50.0).astype(np.int64), 0, len(HB_IN) - 1)
-            sh_ = np.where((obs_raw[:, HB_C["inv"]] > 0.5)[:, None], HB_IN[bin_], HB_OUT[None, :]) * own_
-            tot_ = sh_.sum(1)
-            ok_ = pm_ & (tot_ > 0)
-            b_[ok_, 1:4] = (a.habit_push * sh_[ok_] / tot_[ok_, None]).astype(np.float32)
-        return b_
     learn = (~snap_players).float()                                    # trained on
     snaps = []                                                         # frozen past policies (state dicts)
     SNAP_G = {}                                                        # (v0.4.1) a league file's own gate of the brain token
@@ -3933,7 +3869,6 @@ def main(run_path, settings_path=None):
     KEEPQ_GV = [0.0]                                         # (2.1) its quiet layer's share of his quiet seconds (live KEEPQ_G)
     CMB_GV, FADD_V = [0.0], [0.0]                            # (1.7) the combat order's share (live CMB_G), the fire push's add (live FADD)
     PADD_V = [0.0]                                           # (1.7) the pointer's adds on the targets and the way (live PADD)
-    HB_ACC = [None]                                          # (1.5a, part C) the last rollout's habit counts: [kind, league frames / his frags / its frags]
     H2HS_ON, H2_HS = False, [1.0]                            # (2.4a) Stage 2 H2_HSCALE: mix=1-hscale, add=hscale
     if H2:
         H2S, H2O = head2_.State(N, H2L, dev), head2_.State(N, H2L, dev)
@@ -4761,7 +4696,6 @@ def main(run_path, settings_path=None):
         IB_ = IX_ = IU_ = None                                           # (2.1, --ins) the kept readings; the candidates of the next reading; the part of u
         b_lpw = torch.zeros(T, N, device=dev) if (WCR or False) else None # (1.5a, B / 2.4a WMED) the weapon key's log-probability as played
         b_lpf = torch.zeros(T, N, device=dev) if FCR else None          # (1.7, S6) the fire key's
-        hb_acc = np.zeros((4, 3), np.float64)         # (1.5a, C) each habit's league frames, his frags and its against it
         b_wd = None     # (1.7c) the table's weapon key action, -1 where his own; (2.1a) the binding's
         if H2:                                                           # (--head2) its ticks' inputs (host, half precision), its value, the
             b_u2 = torch.zeros(T // BK, N, head2_.u_width(H2L), dtype=torch.float16)      # intention's log-probability as played; the
@@ -5409,7 +5343,6 @@ def main(run_path, settings_path=None):
                         lo = head2_.add_bias(lo, PVO_, HD_I0)
                     if OUT_PLAY and OO_ON:                               # (2.1f) ... and its own outlook's term
                         lo = head2_.add_bias(lo, OVO_, HD_I0)
-                    lo = wkey_add(lo, torch.from_numpy(habit_push(obs, hb_acc)).to(lo.device))
                     nm_l = ~MINE_F                                  # keep reading, on its own target scores (before its pull), head and memory,
                     if FGO_ and t % BK == 0 and FG_.get("xo") is not None:   # x its file's own share; held between readings
                         xr_o = FG_["xo"][0].clone()
@@ -5951,8 +5884,6 @@ def main(run_path, settings_path=None):
                 for mk, ek in zip(r[3]["match_of_kill"], r[3]["even_kill"]):
                     if mk >= w_match[w_] // 2:                       # second half of the worker = league matches
                         lk[0 if ek else 1] += 1
-                        if hb_acc is not None and has_snaps:         # (1.5a, C) by the league seat's habit (the match's odd seat)
-                            hb_acc[HB_KIND[w_off[w_] + 2 * int(mk) + 1], 1 if ek else 2] += 1
             RP_["gather"] += time.perf_counter() - tp4_                  # (the replies put together and onto the card, the counters)
         for p in pipes:                                                  # (time.rollout_parts) the workers' own seconds of this rollout
             p.send(("times", None))
@@ -6219,7 +6150,7 @@ def main(run_path, settings_path=None):
                     b_wd=b_wd,
                     keep_raw=keep_raw, t_roll=t_roll, t_done=t_done, HD_RS0=HD_RS0, HD_PEND=HD_PEND, HD0=HD0, hd_secs=hd_secs,
                     SL_RS0=SL_RS0, SL_PEND=SL_PEND, SL_S0=SL_S0, sl_secs=sl_secs, RP=RP_, trk=trk_stats_end(TS_, TK_), bs0=bs0,
-                    b_btok=b_btok, btg=btg_, rfg=rfg_, sfg=float(C.get("sfg", 0.0)), bfg=bfg_, b_u2=b_u2, b_vh=b_vh, b_lpi=b_lpi, h2s0=h2s0, b_lpw=b_lpw, b_lpf=b_lpf, hb_acc=hb_acc,
+                    b_btok=b_btok, btg=btg_, rfg=rfg_, sfg=float(C.get("sfg", 0.0)), bfg=bfg_, b_u2=b_u2, b_vh=b_vh, b_lpi=b_lpi, h2s0=h2s0, b_lpw=b_lpw, b_lpf=b_lpf,
                     b_kd=b_kd, b_kx=b_kx, b_kl=b_kl, b_lpk=b_lpk, kg=KG_PLAY if KEEP else 0.0,
                     b_kqd=b_kqd, b_kqx=b_kqx, b_kql=b_kql, b_lpq=b_lpq, b_sv=b_sv, b_km=b_km, kqg=KQG_PLAY,
                     b_ok=b_ok, b_oc=b_oc, b_ol=b_ol, b_oon=b_oon, b_lpo=b_lpo, b_x=b_x, b_c=b_c, b_p=b_p, b_xm=b_xm, b_wl=b_wl, b_lpwy=b_lpwy,
@@ -6413,7 +6344,6 @@ def main(run_path, settings_path=None):
         KQG_R = float(R.get("kqg") or 0.0)                               # layer as played, the stay value, the keep readings; its share
         B_LPW = R.get("b_lpw")                                           # (1.5a, B) the weapon key as played
         B_LPF = R.get("b_lpf")                                           # (1.7, S6) the fire key as played
-        HB_ACC[0] = R.get("hb_acc")                                      # (1.5a, C) the habits' counts
         B_OK, B_OC, B_OL, B_OON, B_LPO = (R.get(k_) for k_ in ("b_ok", "b_oc", "b_ol", "b_oon", "b_lpo"))   # (1.7) the combat order as played,
         B_X, B_C, B_P, B_XM, B_WL, B_LPWY = (R.get(k_) for k_ in ("b_x", "b_c", "b_p", "b_xm", "b_wl", "b_lpwy"))   # its candidates (host)
         CG_R = float(R.get("cg") or 0.0)
@@ -8538,13 +8468,6 @@ def main(run_path, settings_path=None):
                             head_top_his=q_(wa_[10], wa_[9]), his_top_his=q_(wa_[11], wa_[5]),
                             w=dict(wsc=round(float(pol.head2.wsc.weight.norm()), 5), winp=round(float(pol.head2.winp.weight.norm()), 5),
                                    rows=round(float(pol.pi.weight[HAND_O:HAND_O + HAND_D].norm()), 4))) if WPN else {}))
-            if True and HB_ACC[0] is not None:                          # (1.5a, C) the habits: their share of league frames, his frag share against each
-                ha_ = HB_ACC[0]
-                rec["habit"] = dict(p=round(a.habit_p, 4), push=a.habit_push,
-                                    frames={n_: int(ha_[i_, 0]) for i_, n_ in enumerate(HB_NAMES)},
-                                    frags={n_: [int(ha_[i_, 1]), int(ha_[i_, 2])] for i_, n_ in enumerate(HB_NAMES)},
-                                    share={n_: (round(float(ha_[i_, 1] / (ha_[i_, 1] + ha_[i_, 2])), 3) if ha_[i_, 1] + ha_[i_, 2] > 0 else None)
-                                           for i_, n_ in enumerate(HB_NAMES)})
         if HEADL:                                                        # (--head) the plan's size, plan_in, the head's part of his target, its
             ha_ = hd_acc.numpy()                                         # values' and win head's losses, the read, its step (first pass)
             rs_ = torch.stack(HO_[1]).sum(0).cpu().numpy() if HO_[1] else np.zeros(3)

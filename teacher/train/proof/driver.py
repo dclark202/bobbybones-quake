@@ -2,8 +2,9 @@
 
     python driver.py <job.json>
 
-job.json: {"trainer_dir": folder holding the trainer module, "module": its name, "argv": its arguments, "out": the probe's and the
-coverage's folder, "coverage": [folders whose .py files are covered], "paths": [folders put first on sys.path]}. The worker
+job.json: {"trainer_dir": folder holding the trainer module, "module": its name, "argv": its arguments, "call_main": main()'s own
+arguments, "out": the probe's and the coverage's folder, "coverage": [folders whose .py files are covered], "paths": [folders put
+first on sys.path], "paths_last": [folders put last]}. The worker
 processes (spawned) import this file again as __mp_main__ and read the same job: their lines are recorded too, written every 10 s
 and at exit to <out>/coverage/cov_<pid>.json. The probe (probe.py) writes in the main process only."""
 import atexit
@@ -18,6 +19,7 @@ JOB = json.load(open(os.environ["W045_JOB"], encoding="utf-8"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 for p in [HERE] + list(reversed(JOB.get("paths", []))) + [JOB["trainer_dir"]]:
     sys.path.insert(0, p)
+sys.path += JOB.get("paths_last", [])                       # (folders searched after everything else)
 
 _FILES = set()
 for d in JOB.get("coverage", []):
@@ -71,5 +73,5 @@ if __name__ == "__main__":
     probe.OUT[0] = os.path.join(JOB["out"], "probe")
     sys.argv = [os.path.join(JOB["trainer_dir"], JOB["module"] + ".py")] + list(JOB["argv"])
     T = importlib.import_module(JOB["module"])
-    T.main()
+    T.main(*JOB.get("call_main", []))
     _dump()

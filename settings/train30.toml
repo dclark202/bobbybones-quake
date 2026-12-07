@@ -82,11 +82,6 @@ h2_wadd                      = 0.0                      # (code's note) (--fight
 h2_wpg                       = 0.0                      # (3.0c's live dial H2_WPG, its value at 3.0c's end) [number]
 h2_wsc_freeze                = 1                        # (code's note) (2.2b restart, 11-17) 1: [number]
 
-[habit]
-habit_kinds                  = "pro:1,rg:1,rl:1"        # (code's note) (--habit-p) the habits' weights: [text]
-habit_p                      = 0.0                      # (code's note) (1.5a, part C) the share of the league seats' lives played with a weapon habit (drawn per life, a stream of its own; [number]
-habit_push                   = 2.0                      # (code's note) (--habit-p) the push on the leaning weapon's logit while owned with ammunition; [number]
-
 [head]
 head                         = ""                       # (code's note) (v0.4, docs/v0.4/BUILD_v0.4.md; [text]
 head_lr_scale                = 0.25                     # (code's note) (--head) the head's learning rate as a share of the rest's (its own optimiser group; [number]
@@ -307,6 +302,7 @@ snapshot_min                 = 20                       # (code's note) (no note
 solo_self_drive              = 1                        # (code's note) (v0.3.4 C) 1: in item runs and jump runs his legs do not carry him (duel_env's SOLO_SELF) and the switch's lesson is silent there [number]
 spawn_odds                   = 0.0                      # (code's note) (2.1) the brain's question 'where does he respawn' (sim/spawnodds.py; [number]
 steps                        = 384                      # (code's note) rollout length = training sequence length [number]
+trainer_cpu_mask             = "C03C3"                  # the cores the trainer and its workers run on, a hex mask (3.0c: C03C3, its 8 performance cores; start.ps1's /affinity) [mask]
 turn_mid_g                   = 0.0                      # (code's note) (2.4h) gate on dense mouse midpoint bins in Head 3/4 (0: [number]
 unmap_fade                   = 0.0                      # (code's note) (2.4i) fade -10.0 floor on unmapped crouch (H2[2]) & walk (H7[1]) in legs_unify (0..1); [number]
 value_warm                   = 0                        # (code's note) (v0.6.1) the critic's warm-up: [number]

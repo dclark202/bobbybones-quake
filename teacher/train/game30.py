@@ -20,6 +20,19 @@ OBS_DIM = _I.OBS_DIM
 N_BRAIN, N_HANDS = _I.N_BRAIN, _I.N_HANDS
 INPUT_NAMES = [tuple(x) for x in _I.TEACHER_NAMES]
 INPUT_LIST = dict(name="30c", full=OBS_DIM, names=[list(x) for x in INPUT_NAMES], n_brain=N_BRAIN, n_hands=N_HANDS)
+# 3.0c's simulator values the trainer reads that this repository's game no longer has, at 3.0c's values (its module duel_env_ffa30c over
+# duel_env_ffa, imported under 3.0c's environment: teacher/train/proof/known_module.py): the shares of round kinds the game's carry cut
+# at zero, the head's events (off), and the block sizes of the first repository's full input list the trainer's layouts are counted in
+GEN_START_SHARE = 0.0                                        # the generated starts' share of the playing time (cut at 0)
+PEOPLE_START_SHARE = 0.0                                     # the people's starts' share (cut at 0)
+RAIL_START_P, RAIL_START_LEN = 0.0, 30.0                     # the rail starts' share (cut at 0) and their length [s]
+RDRILL_P = 0.0                                               # the rail drill's share (cut at 0)
+RDR_BANDS = (500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500)   # the rail drill's distance bands [game units]
+RDR_SB = (0.0, 500.0, 750.0, 1000.0, 1250.0)                  # the rail drill's stack bands
+MOMENT_WEIGHTED = 0                                          # the moment bank's weighting (the bank was cut)
+HEAD_EVENTS = False                                          # the head's event inputs (off in 3.0c)
+N_B2, N_V02 = 64, 143                                        # the full list's block sizes: the b2 block, the v02 block
+V02_GAME, V02_POS = 3, 10                                    # ... the v02 block's game and place columns
 new_game = _B.new_game
 flatten = _I.flatten
 

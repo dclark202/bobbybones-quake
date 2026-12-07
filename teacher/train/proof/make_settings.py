@@ -21,6 +21,7 @@ NEW = {   # the names new here: what they are (the first repository's trainer ha
     "runs_dir": "the folder the run folders are made in, under the repository's root (outside git) [path]",
     "gpu_mem_fraction": "the share of the graphics card's memory the trainer may hold (was GPU_MEM_FRACTION in 3.0c's command) [share]",
     "seed": "the trainer's own random streams' seed (torch and numpy; the games are seeded 3000 + worker as always) [number]",
+    "trainer_cpu_mask": "the cores the trainer and its workers run on, a hex mask (3.0c: C03C3, its 8 performance cores; start.ps1's /affinity) [mask]",
     "check_every": "the checks (200 games against the control) every this many updates (CLAUDE.md rule 21) [updates]",
 }
 
