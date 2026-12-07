@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DEFAULT = os.path.join(ROOT, "settings", "train30.toml")
 FOLDED = os.path.join(HERE, "folded.json")
+OWN = ("path", "parts", "items")                             # (the settings object's own attributes, not settings)
 _READ = re.compile(r"\ba\.([a-z_][a-z0-9_]*)\b")
 
 
@@ -65,6 +66,8 @@ def read_names(folder=HERE):
                 for i, ln in enumerate(open(p, encoding="utf-8"), 1):
                     code = ln.split("#", 1)[0]
                     for m in _READ.finditer(code):
+                        if m.group(1) in OWN:
+                            continue
                         out.setdefault(m.group(1), []).append("{}:{}".format(os.path.relpath(p, ROOT), i))
     return out
 
@@ -207,3 +210,10 @@ def apply_schedules(T, R, update):
         T._set(s["name"], v)
         out[s["name"]] = v
     return out
+
+
+def minutes_to(until):
+    """the minutes from now to a local time "YYYY-MM-DD HH:MM" (the run's stop; 3.0c's start.ps1 -Until)"""
+    import datetime
+    t = datetime.datetime.strptime(until, "%Y-%m-%d %H:%M")
+    return (t - datetime.datetime.now()).total_seconds() / 60.0

@@ -104,5 +104,6 @@ def known(L):
                 mod[k] = ("ndarray", v.tolist(), str(v.dtype))
     import json
     os.makedirs(OUT[0], exist_ok=True)
-    json.dump(dict(args={k: v for k, v in vars(a).items() if ok(v)}, env=dict(os.environ), module=mod,
+    cells = {k: list(v) for k, v in L.items() if isinstance(v, list) and 0 < len(v) <= 8 and all(isinstance(x, plain) for x in v)}
+    json.dump(dict(args={k: v for k, v in vars(a).items() if ok(v)}, env=dict(os.environ), module=mod, cells=cells,
                    module_name=getattr(E_, "__name__", None)), open(os.path.join(OUT[0], "known.json"), "w"), indent=1, default=repr)

@@ -49,6 +49,12 @@ class Ev:
                 self.used.add("E_." + n.attr)
                 return K["module"][n.attr]
             return UNKNOWN
+        if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id in K["cells"] and n.value.id not in self.shadow                 and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, int):
+            c = K["cells"][n.value.id]
+            if 0 <= n.slice.value < len(c) and c[n.slice.value] is not UNKNOWN:
+                self.used.add(n.value.id)
+                return c[n.slice.value]
+            return UNKNOWN
         if isinstance(n, ast.Subscript) and self._environ(n.value):
             k = self.val(n.slice)
             if isinstance(k, str):
@@ -229,6 +235,24 @@ def propagate(fn, K):
             nested.update(id(x) for x in ast.walk(t))
     stmts = [t for t in ast.walk(fn) if isinstance(t, ast.Assign) and id(t) not in nested]   # (bound once anywhere in main() itself: the
     changed = True                                                                        # one value it ever holds)
+    # (a one-number cell: X = [v, ...] bound once, read only as X[i] with i a number, never written: X[i] is v's value)
+    uses = {}
+    for t in ast.walk(fn):
+        if isinstance(t, ast.Name) and isinstance(t.ctx, ast.Load):
+            uses.setdefault(t.id, []).append(t)
+    sub_ok = {id(t.value) for t in ast.walk(fn) if isinstance(t, ast.Subscript) and isinstance(t.ctx, ast.Load)
+              and isinstance(t.value, ast.Name) and isinstance(t.slice, ast.Constant) and isinstance(t.slice.value, int)}
+    while changed:
+        changed = False
+        for st in stmts:
+            if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) and isinstance(st.value, ast.List):
+                nm = st.targets[0].id
+                if cnt.get(nm) == 1 and nm not in K["cells"] and all(id(u) in sub_ok for u in uses.get(nm, [])):
+                    vs = [Ev(K).val(x) for x in st.value.elts]
+                    if all(v is not UNKNOWN and isinstance(v, (bool, int, float, str, type(None))) for v in vs):
+                        K["cells"][nm] = vs
+                        changed = True
+    changed = True
     while changed:
         changed = False
         for st in stmts:
@@ -395,7 +419,7 @@ def knowns(known_json, module_json, live_cut, src_tree):
     absent = {t.args[1].value for t in ast.walk(src_tree) if isinstance(t, ast.Call) and isinstance(t.func, ast.Name) and t.func.id == "getattr"
               and len(t.args) >= 2 and isinstance(t.args[0], ast.Name) and t.args[0].id == "E_" and isinstance(t.args[1], ast.Constant)
               and t.args[1].value not in names}
-    return dict(args=args, env=K0["env"], module=mod, module_absent=absent, local={}), writes
+    return dict(args=args, env=K0["env"], module=mod, module_absent=absent, local={}, cells={}), writes
 
 
 def run(src, K, log):
