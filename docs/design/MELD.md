@@ -191,7 +191,34 @@ peaked its target odds are without the random numbers; how far its hands' odds d
 Answered earlier: whole games or pro starts (75 / 25, as 3.0c plays); the brain's lesson (truth only); the pros' jumps in the
 routes (kept; their paths and times dropped); the kept draw (gone, W-022).
 
+### Decided 12-07: hearing's "coming or going" (`WORKLOG.csv` W-040, W-042)
+
+In 3.0c's game the input is always 0 (`game/game_senses.py` 183 on branch `carry`: the closing speed is set to zero for every
+sound). The owner: it goes into the model. Decided:
+
+1. **What the student is given:** how fast the distance between him and the sound's source changed since the previous sound
+   from that same player, with an error of its own, through the same reaction delay as the rest of hearing; and a flag that is
+   0 when there is no trend yet (no earlier sound from that player within 1 s; a weapon's hum gives it all the time). Not the
+   difference of two heard distances: each carries a fresh 10% error, which at 500 units and 0.3 s between steps is about
+   235 units a second of error against a running speed of 320.
+2. **The error: 80 units a second, set by hand.** Nothing measured from people exists for it. It would show wrong if he follows
+   an unseen enemy through walls better than a person can.
+3. **The teacher keeps getting 0**, inside `teacher/` only. Its outputs do not depend on the input, so the pull neither teaches
+   nor forbids its use; pay teaches it from update 0, and the brain, trained on truth, can use it from its pre-training on.
+4. **Cost, stated:** if the student beats the teacher, the record cannot say how much came from hearing and how much from the
+   new shape.
+
 ## 8. Open
 
 1. **The key budget** (section 3.11): proposed that the student has neither the budget nor its input.
 2. **The pay line that reads the enemy's target** (section 3.11): not yet read whether it pays in 3.0c.
+3. **The gauntlet** (owner 12-07: "if what's keeping him from using it is an ammo issue it should be fixed"). Read on `carry`:
+   the game does not hold him back by ammo. The weapon key needs only that he owns the weapon (`game/game_hand.py` 346-347; he
+   always owns it, `game_setup.py` 152), and the trigger lets the gauntlet fire at 0 ammo (`game/game_weapons.py` 614). The
+   ammo input is the constant 0, and a constant input to the teacher's flat first layer is the same as no input, so it cannot
+   be what he reads. What the code does show: a reach of 52 units at 50 damage per 0.4 s (`game_base1.py` 90-93); he spawns
+   with a loaded machine gun; an empty gun switches to the gauntlet last (`AUTO_ORDER`, `game_base1.py` 941); the weapon
+   lesson never names it (`game/game_targets.py` 968-975; whether that lesson teaches in 3.0c is not read). Whether he ever
+   holds it is not measured. Proposed: where the new network reads the weapons through shared weights, the gauntlet's ammo
+   reads as full and never falls; where it does not, the input goes (rule 7); and a fourth measurement on 3.0c's end: the
+   share of frames he holds the gauntlet, his gauntlet hits, and how often he is within 52 units of the enemy.
