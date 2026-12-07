@@ -96,6 +96,14 @@ def check_config(ck):
         ("the brain's readouts trk and trz", "track.0.weight" in sd and "trackz.0.weight" in sd),
         ("the action dims of 3.0c's game", [int(x) for x in ck["action_dims"]] == [3, 3, 3, 61, 35, 2, 10, 2, 2, 2, 17, 2, 3]),
     ]
+    pl = ck.get("player") or {}                              # (3.0d, W-059) what the numpy player (teacher/policy.py) does not have: a save that
+    out += [                                                 # carries one of these is refused, so the numpy path never plays a 3.0d save
+        ("no movement-and-aim part (move_aim.* weights): the numpy player has none", not any(str(k).startswith("move_aim.") for k in sd)),
+        ("fresh aim dice (the player block's AIM_DICE_MEMORY_MS 0): the numpy player has no dice memory",
+         not float(pl.get("AIM_DICE_MEMORY_MS", 0.0) or 0.0) > 0.0),
+        ("the holding places among the targets (the player block's HOLD_TARGETS true): the numpy player has no holding-place mask",
+         bool(pl.get("HOLD_TARGETS", True))),
+    ]
     return out
 
 
