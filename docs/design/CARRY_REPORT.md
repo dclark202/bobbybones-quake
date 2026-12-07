@@ -246,3 +246,90 @@ failing it; its proof is the comparison.
   movement network's own simulator in movement_env.py, input_list's build tools, win_judge's fitting tools, three small helpers.
 - New folder outside git: `data/carry/partB_tree/` (part B's commit, git archive, the game before part 1 for the comparison);
   `data/carry/proof/part1*`.
+
+## After part 1: the moment bank cut, the frame's record, the inputs named (the owner's word, 2026-12-06)
+
+The owner: "rather just rely on column order they should probably be named and grouped"; "The network that will receive the meld
+should have it done right, we only need to keep the old order for the teacher"; "We should only be doing the things we need to,
+anything that is never used can go". The proof of each step compares two things: the recordings (inputs, pay, done flags, the
+movement network's inputs), and the whole state, attribute by attribute and frame by frame, against part 1's game (`9f4996a`,
+`git archive` in `data/carry/tree_9f4996a`) replayed alongside (`play.py --states`, `--project` on the game before with
+`narrowed.py`'s SINCE_PART1, `compare_states.py`; `_pvs_key`, a per-process cache key, is not compared).
+
+**Step 0, the moment bank (`0e7b045`).** Cut (the cut list, "The moment bank"). 6 recordings: identical to the recordings;
+13,082,993 attribute-frames against part 1's game, none differs; gone: `g_snap`, `mom_bank`, `mom_n`; `stats` loses "moments".
+
+**Step 1, the frame's record (`56dcbfb`).** observe() makes a `Frame` once (game/game_inputs.py: 23 fields, each with a one-line
+note) and every input function takes it instead of arguments. 6 recordings: identical; 13,082,993 attribute-frames, none differs.
+
+**Step 2, the inputs declared by name and group (`7017dc7`).**
+- `game/inputs_declared.py`: 44 groups, 907 inputs. A group is what the inputs are about (list 30c's topical groups; the run-era
+  names made plain, table below). Each input: name, what it holds (written from the computing code), unit, range, sense (sight,
+  hearing, own state, memory, map knowledge, or truth), whether it is made from the pros' data, and its average and spread
+  "measured by 3.0c's start network" (its running statistics, 11.2 billion frames). The text of the 907 rows was read from the
+  code by a sub-worker under this worker's brief (every row "checked": yes); this worker checked the columns' order by the proof
+  and spot-checked four rows against the code.
+- One function a group (`_in_<group>`, the frame's record in, the block [seats, inputs] out, in the declared order):
+  `game/inputs_groups.py` for the groups the old blocks were taken apart into; the one-group old blocks keep their file under the
+  group's name; the teacher's three groups in `game/inputs_teacher_only.py`. observe() calls them in the declarations' order and
+  returns `{group: block}`; step() returns the same. His belief of the enemy is brought up to the frame by `_v02_update` just
+  before the first group that reads it (where the old order had it).
+- `game/input_layout.py` and `game/input_list.py` are gone: nothing in game/ indexes a flat row. The saved moment keeps its inputs
+  by group (`_moment_take` / `_moment_set`; **a carried trainer's frozen-moment branch must pass the named groups**).
+- The teacher's statement, `teacher/inputs_30c.py`: list 30c's 907 in its order by declared names, its own names beside, N_BRAIN 691,
+  N_HANDS 903, and the flattening. Only tests/replay imports it. `tests/test_inputs_declared.py` (every input in one group, one
+  function a group, teacher-only groups in their module, the statement's 907 names all declared, none undeclared, no declared
+  input left out): all pass.
+- No state attribute changed shape: the reaction-delay lines keep their keys and their arrays.
+
+Old group -> new group: v02 game -> game left and his noise; v02 position -> his place on the map; v02 believed -> what he knows of
+the enemy; v02 items -> since he took each item; v02 places -> blind-shot places; b2 holds -> holding places; b3 ways -> ways;
+v031 enemy stack -> enemy stack; v036 rocket aim -> rocket aim; b12 small items -> small items; b20d dodge -> dodge; b22b fight ->
+fight options; b17b timers -> yellow armor timers; b22c ahead -> where the brain expects the enemy; b24h sight -> sight rays, close
+walls and cover; b24h splash -> splash places; b30c fingers -> keys held and waits. The 27 others keep their names. 60 inputs are
+renamed (list 30c's names stand beside them in the teacher's statement): the "24h" in the 30 sight rays' names, "lava" -> "lava or
+slime" (16), "bullet, rail or lightning line" -> "rail or lightning line" (3: no bullet line is recorded), the damage inputs say
+"own splash included" (3), and 8 more wordings.
+
+**Proof of step 2 on all 20 recordings** (`data/carry/proof/inputs_named/all*`): 960,000 seat-frames, 3,000 frames each: the
+teacher's statement, flattened, equals the recorded 907 inputs on every frame (largest difference 0.0); the pay, the done flags and
+the movement network's inputs identical (0.0); against part 1's game replayed alongside: 43,602,996 attribute-frames, none differs;
+attributes only the game before holds: `g_snap`, `mom_bank`, `mom_n` (step 0). Part 1's game itself differs from the recordings only
+in `mom_bank` (part B's known change). **Speed** on one core (Blood Run, network recording, 1,500 frames, 16 seats, `tests.replay.speed`,
+nothing else of this worker's running): part 1's game 60.8 and 59.0 frames a second, the named groups 62.6 and 62.4 (no loss).
+
+**Sizes:** game/*.py 32 files, 16,062 lines (15,243 before, +1,034 for the declarations); settings 306; 44 groups, 907 declared
+inputs, 133 of them the teacher's (jump ahead 5, blind-shot places 72, holding places 56); the longest functions: `step` 1,346,
+`__init__` 1,031, `_order_feat` 219, `observe` 137 (226 before), `_in_rocket_aim` 137.
+
+**Found while declaring (from the code; nothing changed):**
+- No input is marked "truth". Borderline: "made a noise near a believed enemy" tests the enemy's place of this frame, not delayed
+  (`note_noise`: up to about 125 ms early); every enemy death is known to him (`note_death`, as the game's frag message tells it).
+- Constant by the code: the seven "ways" (the function returns zeros before computing), "hearing: coming or going" (`hear` stores
+  a closing speed of 0), "ammo: gauntlet". None has zero variance in 3.0c's saved statistics: the ways and the gauntlet's ammo show
+  mean 0 and variance 1.0 (a placeholder, not a measurement), "coming or going" mean 0 and variance 0.68 (a question about how those
+  statistics were gathered, not about the game).
+- Made from the pros' data outside the three teacher groups: "his place on the map" (8 of its 9: the pros' cell numbers and the
+  share of the pros' blind-shot places in clear line), the intention's way when his target is a pros' holding place, the routes on
+  the maps whose ways include the pros' jumps (JUMP_OPEN), the fight options' cut-off and angle points (the holding places) and the
+  fight network's scores.
+- Old code that does not do what its name said: the damage he dealt (enemy, hits, what he knows of the enemy) includes his own
+  splash on himself (`dmg_life += dealt`, `dealt` sums `st["by"]` with (i, i)); the "bullet, rail or lightning line" holds rail and
+  lightning only; "a small health or armor came back" is any item but the mega, the red armor and the weapons; "enemy has the mega /
+  red armor" is set when the pickup is heard only.
+
+**Not what was asked:**
+- Step 2 was not committed group by group: the old blocks shared side effects in a fixed order (the enemy's last velocity before
+  the belief, the belief before the rocket aim and the cover rays, the rocket aim before the splash places), so taking any one apart
+  meant taking all of them apart. It went in as one change, proven on 6 recordings, then on all 20.
+- `stats["moments"]` is cut whole, not kept "for what the whole games' results need": none of its columns counted anything of the
+  whole games (cut list).
+- Two groups keep content that makes a named block awkward, unchanged: "small items" (8 slots of 13, and the last slot's first
+  column "holds a place": 105 inputs), and "what he knows of the enemy", whose four believed-place inputs sit last because list 30c
+  put them at its end (they are its tail, read by no first layer).
+- "his place on the map" and the intention are made partly from the pros' data but are not marked teacher-only (the brief named
+  the three groups that are); the fight options too.
+- The trainer's interface changed: observe() and step() return named groups; `INPUT_NAMES`, `N_BRAIN`, `N_HANDS`, `OBS_DIM` left
+  the game's module (N_BRAIN and N_HANDS are in the teacher's statement). A carried trainer flattens with `teacher/inputs_30c.py`.
+
+**Folders outside git:** `data/carry/tree_9f4996a/` (part 1's game, git archive), `data/carry/proof/inputs_named/`.

@@ -433,3 +433,26 @@ interface: `fg_state`, `keep_feat` (the trainer), `head_events` (the checks; ret
 **Not cut although nothing in the game reads it:** the moment bank (`mom_bank`, `_moment_keep`, the saving in `_moment_take`'s
 callers, `g_snap`): it fed only the mid-game and spawn starts, both cut. Its counters (`stats["moments"]`) share a table with the whole
 games' results, so cutting it needs that table split; not done.
+
+## The moment bank (after part 1: commit `0e7b045`)
+
+The paragraph above is superseded: the bank is cut. Read before cutting: nothing kept reads `mom_bank`. The 25% pro starts read the
+pros' moments (`sim/pro_moments/<map>.npz`, `pro_mo`), not the bank; the trainer's frozen-moment branch (`sim/branch.py`) calls
+`_moment_take` / `_moment_set` itself and never the bank. Cut: `mom_bank`, `mom_n`, `g_snap`, `_moment_keep`, the saving of the
+spawn and mid-game moments (in `_moment_step`, now `_pro_start_step`: the pro starts' frame counters only), `SPAWN_BANK`,
+`MID_BANK`, `MOMENT_COLS`, and `stats["moments"]` whole: none of its 15 columns counts anything of the whole games (columns 0 to 4
+and 11 to 14 were never written; 5 and 6 counted frames of game kinds 3 and 4 outside pro starts, always 0; 7 to 10 counted the
+bank's saving). The whole games' results are `stats["games"]`, untouched. Kept as a bare draw: the draw of a whole game's two
+mid-game moment frames from `rng_mom` (`_moment_game`), because the pro starts draw from the same stream. The first repository's
+trainer reads `agg["moments"]` only under `if "moments" in agg` (nothing to change there).
+
+## The inputs declared by name (after part 1: commits `56dcbfb`, `7017dc7`)
+
+Gone with the named groups: `game/input_layout.py` (the blocks' widths, the cut to list 30c's columns, the assembly into its
+order), `game/input_list.py` (the first repository's list loader and its build tools; nothing else used it), the data row
+`sim/input_list_30c.json` in `game/DATA_FILES.tsv` (the game no longer opens it: the teacher's statement holds the 907 names),
+the widths no code reads (`N_EXTRA`, `N_FIGHT`, `N_MEM`, `N_INTENT`, `N_V9`, `N_V02`, `V02_GAME`, `V02_POS`, `V02_BEL`, `N_V15`,
+`N_EN`, `N_B2`, `N_24H`, `N_VIEW`, `N_UP`, `N_LONG`), and the old blocks taken apart into their groups (`_extra`, `_more`,
+`_fight`, `_pad_ear`, `_mem`, `_v9`, `_intent`, `_v14`, `_v15`, `_v02`, `_b24h`, and the enemy and self inputs computed inline in
+observe). The dead lines inside them went too (a value computed and then overwritten: the enemy's crouch read from the truth
+before the sensed one, the hand's old pad and ear stack after a `return`, the old projectile loop over an empty tuple).
