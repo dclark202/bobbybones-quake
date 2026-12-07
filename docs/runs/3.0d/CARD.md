@@ -1,6 +1,6 @@
 # 3.0d: he fights by choice, with body, aim and fire as one (card, draft for review)
 
-**Status: draft, 2026-12-07. Not decided, not built, not started.** Written for the owner and for a second agent's review.
+**Status: its forks decided by the owner on 2026-12-07 (the last section; W-052). Not built, not started.** Written for the owner and for a second agent's review.
 What the owner has decided is marked **decided**; everything else is **proposed**. The files beside this card:
 
 **Revised 2026-12-07 after the second agent's review (`GEMINI_REVIEW.md`; its findings checked in code by the design session,
@@ -211,10 +211,12 @@ game, and each seat under its own hand.
 - "The enemy" takes him to the enemy's believed place; the movement network does not overwrite him in a fight (W-049).
 - The aim's dice with a memory: liked; the exact numbers not yet answered.
 
-## Forks for the owner
+## The owner's decisions on the forks (12-07, `WORKLOG.csv` W-052). Where the text above differs, this wins.
 
-1. The dice's memory at 127 ms and the 25-update ramp.
-2. A3 (the holding places out now): in 3.0d (proposed; the review agrees), or left to the meld.
-3. F: the item picker paid for fights (proposed; the review's main finding).
-4. The control for the checks: 3.0c's end (proposed; the review agrees), with 2.2e's end every fourth.
-5. The length of the run (the review suggests 60 to 100 updates).
+1. **The dice's memory: 127 ms, ramped over updates 0 to 25** ("agree").
+2. **The holding places leave his target list now** ("out now").
+3. **The item picker is paid his whole pay, fights included** ("yes"): 0 to 1 over updates 0 to 10.
+4. **The control for the checks is 3.0c's end under its own settings, 2.2e's end every fourth** ("yes").
+5. **Length: "100 / 12 hrs"**: 100 updates, 12 hours at the most (3.0c made 146 updates in 15 hours 43 minutes).
+
+Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.
