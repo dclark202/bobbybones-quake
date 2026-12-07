@@ -52,8 +52,8 @@ because the teacher's is wrong there. A teacher that fights is worth more than a
 
 ## 3. The rules proposed for every design from here
 
-- **R1. In contact, only his own network moves him.** Nothing beside it adds to his keys, mouse or fire while he has seen the
-  enemy in the last 2 seconds (the game's own "contact", `CONTACT_S`).
+- **R1. Only his own network moves him, always** (owner 12-07, W-053: "ABSOLUTELY NOTHING should take over movement, period").
+  Nothing beside it adds to his keys, mouse or fire, in a fight or out of one. Ways reach him as inputs only.
 - **R2. The enemy is a real destination and a real object of his inputs,** always. No place stands in for him.
 - **R3. Body, aim and fire are one choice,** made by the network's own outputs.
 - **R4. Items are worth what they do for fights and wins.** After the meld nothing pays for a pickup as such.
@@ -66,10 +66,8 @@ Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
 same and takes it from here. The fight options' points and the pros' spots no longer stand in for his place.
 
-**N2. In contact the movement network adds nothing.** Its three adds (into his memory's input, the weighted choice, the direct
-layer onto his key and turn scores) are multiplied by a dial that is 0 in contact; on the run's schedule the dial goes from 1 at
-update 0 to 0 at update 25. Out of contact it walks his way as before, which after N1 includes the way to the enemy: it carries
-him to the fight and lets go when the fight starts.
+**N2. The movement network adds nothing, anywhere** (R1; decided W-053). Its three adds go from full at update 0 to nothing at
+update 25 on every frame, and the part is then gone. He walks by his own keys from his ways' inputs.
 
 **N3. Body, then aim, then fire: one choice in the hands' own output layer.** Not a part beside it and no cost on its size.
 - **Body:** one output over the 27 combinations of forward/back, left/right and jump/crouch (walk stays its own key). It starts

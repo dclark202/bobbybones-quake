@@ -219,4 +219,16 @@ game, and each seat under its own hand.
 4. **The control for the checks is 3.0c's end under its own settings, 2.2e's end every fourth** ("yes").
 5. **Length: "100 / 12 hrs"**: 100 updates, 12 hours at the most (3.0c made 146 updates in 15 hours 43 minutes).
 
+6. **Nothing takes over or pushes his movement, anywhere** (owner 12-07, W-053: "ABSOLUTELY NOTHING should take over movement,
+   period"). **A2 is replaced:** the movement network's three adds (into his memory's input, the weighted choice, the direct
+   layer onto his key and turn scores) go to zero **everywhere**, in a fight and out of one, from full at update 0 to nothing at
+   update 25; they do not come back after sight is lost. From update 25 his keys and his turn are his own network's alone. He
+   still has his ways as inputs (the `routes` and `intention` groups: the seconds and the first step toward his target, the
+   enemy's believed place included after A1). The fade of 2 seconds after sight is gone with it, and so is the readout "the
+   movement network's add while he sees the enemy": it reads its add overall, to zero by update 25.
+   - *Cost, stated:* 3.0c's end has never walked without that push. He may walk his routes worse for a time (speed, time above
+     400 units a second, big items a minute, trips reached). These are read at every check; a fall is reported, not acted on.
+   - *Shown wrong by:* at update 40 his speed and his big items a minute still clearly under 3.0c's end's (309 units a second;
+     mega 0.86 and red armor 0.98 a player-minute).
+
 Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.

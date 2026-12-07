@@ -110,13 +110,14 @@ start. **The hunt does not end on sight:** `note_hunt` (carry-trainer `game/game
 enemy is in view, which ends the trip and gives the target's draw new random numbers as the fight starts. In 3.0d seeing him
 marks only the arrival; the hunt ends when he dies or nothing is believed of him.
 
-**A2.** Contact is the game's own: seen in the last `CONTACT_S` = 2 seconds (`game/game_targets.py` 936). The movement network's
-three adds (W-047: into his memory's input, `legs_door`; the weighted choice, `legs_gate`; the direct layer, `legs_motor`; first
-repository `sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied by `ramp + (1 - ramp) x fade`. `fade` = seconds since he last
-saw the enemy / `CONTACT_S`, between 0 and 1: 0 on every frame he sees him, back to 1 two seconds after. `ramp` is the
-schedule's: 1 at update 0 (no effect) to 0 at update 25. A step at 2 seconds (the first draft) would snap his legs to a route
-each time the enemy stayed behind a pillar that long, and leave him without his way for 2 seconds when the enemy runs. Per
-network, saved with it: 3.0c's end as the control plays with ramp 1.
+**A2 (owner 12-07, W-053: nothing takes over or pushes his movement, anywhere).** The movement network's three adds (W-047:
+into his memory's input, `legs_door`; the weighted choice, `legs_gate`; the direct layer, `legs_motor`; first repository
+`sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied by one factor on the run's schedule: 1 at update 0, 0 at update 25, on
+every frame, in contact or not. From update 25 the part adds nothing and is deleted from the network that is saved at the end
+(rule 7). The earlier drafts (zero only in contact; a fade back over 2 seconds after sight is lost) are withdrawn. His ways stay
+as inputs: the `routes` group (the seconds and the first step to the big items) and the `intention` group (his goal and the way
+there), which after A1 hold the way to the enemy's believed place when that is his target. Per network, saved with it: 3.0c's
+end as the control plays with the factor at 1.
 
 **A3.** The eight holding-place targets get no odds: their scores are removed before the draw, in the hands' scores, the item
 picker's and the slow plan's alike, so the other targets keep their ratios; the slow plan's forecast is taken over the nine kept targets as well, so none of its
