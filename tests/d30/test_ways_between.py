@@ -11,7 +11,9 @@ the settings file, the tables made (or read from the data folder), then
 - the triangle: T[c, a] <= T[b, a] + T[c, b] on 200,000 random triples;
 - symmetric where the graph is: on the field's links that exist both ways at the same seconds alone, 120 points' searches, the
   seconds from a to b equal those from b to a;
-- the nearest standing point of a place: never a dead point; a live standing point's own place gives that point.
+- the nearest standing point of a place: never a dead point; a live standing point's own place gives that point;
+- the movement network's own field (the graph its way inputs are read on: `t_field_o` on maps with open jumps, else `t_field`;
+  built by the game on the carry's network recording's first 40 frames): the same tables, its goal rows equal to the bit.
 Reports per map the standing points (all, dead), the build's seconds, the file's size and the tables' size in memory."""
 import argparse
 import json
@@ -90,6 +92,29 @@ def one_map(name, out):
     live = ~F.dead
     rep["near_dead_returned"] = int(F.dead[near].sum())
     rep["near_own_share_live"] = float((near[live] == np.nonzero(live)[0]).mean())
+    # 6. the movement network's own field (the graph its way inputs read): built by the game on a network's first frames with a target
+    #    (the carry's network recording of the map, 40 frames, legs_prep as the trainer's worker calls it)
+    main_ = C.main_checkout()
+    rec = os.path.join(main_, "data", "carry", "rec", "n_{}.npz".format(name))
+    if os.path.exists(rec):
+        from tests.d30.drive import drive
+        box = {}
+
+        def after(t, env, act, obs):
+            env.legs_prep()
+            box["env"] = env
+        drive(rec, after=after, frames=40)
+        env = box["env"]
+        L = env.t_field_o if getattr(env, "t_field_o", None) is not None else env.t_field
+        t0 = time.perf_counter()
+        WL = WB.Ways(L, name + "_legs")
+        lrows = []
+        for gi, gp in enumerate(L.goals):
+            b = int(L.locate(gp[None])[0][0])
+            lrows.append(bool(np.array_equal(WL.T[b], L.T[gi]) and np.array_equal(WL.step[b].astype(np.int32), L.next[gi])))
+        rep["legs"] = dict(field="t_field_o" if L is getattr(env, "t_field_o", None) else "t_field", points=len(L.nodes),
+                           invalid=int((~L.valid).sum()), goals=len(lrows), equal=int(sum(lrows)), seconds=round(time.perf_counter() - t0, 1),
+                           file_mb=round(os.path.getsize(WL.path) / 1e6, 2))
     json.dump(rep, open(out, "w"), indent=1)
 
 
@@ -136,6 +161,11 @@ def main():
         C.check(r["triangle_worst_over"] < 1e-3, "{}: triangle on {} triples (worst over {:.2e} s)".format(m, r["triangle_checked"], r["triangle_worst_over"]))
         C.check(r["sym_worst"] < 1e-3, "{}: symmetric links alone ({} of {} links): a to b = b to a on {} pairs (worst {:.2e} s)".format(
             m, r["sym_links"], r["links"], r["sym_pairs"], r["sym_worst"]))
+        if "legs" in r:
+            L = r["legs"]
+            C.check(L["equal"] == L["goals"], "{}: the movement network's field ({}, {} points, {} invalid): the table's rows for its {} goals equal "
+                    "its seconds and next points to the bit ({} equal; built in {} s, {} MB)".format(m, L["field"], L["points"], L["invalid"],
+                                                                                                L["goals"], L["equal"], L["seconds"], L["file_mb"]))
         C.check(r["near_dead_returned"] == 0, "{}: the nearest standing point is never a dead one; a live point's own place gives itself on {:.1%}".format(
             m, r["near_own_share_live"]))
     C.finish()

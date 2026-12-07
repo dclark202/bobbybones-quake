@@ -1,5 +1,6 @@
 """(3.0d, CARD A1) The ways between any two standing points of a map: the seconds and the first step from every standing point to
-every other, made once per map from the same route graph the item ways use, and kept on disk.
+every other, made once per map from the same route graph the item ways use, and kept on disk. The same tables can be made for the
+movement network's own field (movement_env.NavField, the graph its way inputs are read on): its search is the same.
 
 The graph is the route field's own links (`RouteField.radj`): walking (flat walking both ways), teleporters, jump pads and, where
 the map opens the pros' jumps in games (JUMP_OPEN), those jumps (`RouteField.linked`, the field `route_o`). It is the field a
@@ -35,15 +36,21 @@ def game_field(game):
 def graph_key(field):
     """a check sum of the field's links (point counts, every link's ends and its seconds to the microsecond) and of its dead points:
     another graph, another file"""
-    flat = np.array([(u, v, int(round(c * 1e6))) for u, l_ in enumerate(field.radj) for v, c in l_], np.int64).reshape(-1, 3)
+    flat = np.array([(u, e[0], int(round(e[1] * 1e6))) for u, l_ in enumerate(field.radj) for e in l_], np.int64).reshape(-1, 3)
     crc = zlib.crc32(flat.tobytes())
-    crc = zlib.crc32(np.asarray(field.dead, bool).tobytes(), crc)
+    crc = zlib.crc32(dead_points(field).tobytes(), crc)
     return "{}_{:08x}".format(len(field.nodes), crc & 0xffffffff)
+
+
+def dead_points(field):
+    """the points no way leads into or out of: the route field's dead ones, the movement network's field's invalid ones"""
+    return np.asarray(field.dead, bool) if hasattr(field, "dead") else ~np.asarray(field.valid, bool)
 
 
 def search(radj, b, n):
     """seconds and next point toward point b from every point: the route field's own search (game_base3.RouteField.__init__, the
-    goals' rows), verbatim in its order of operations, so its ties break the same way -> (T [n] float32, next [n] int32)"""
+    goals' rows; the movement network's field, movement_env.NavField, searches the same way over links that also carry their kind),
+    verbatim in its order of operations, so its ties break the same way -> (T [n] float32, next [n] int32)"""
     T = np.full(n, NO_WAY, np.float32)
     nxt = np.full(n, -1, np.int32)
     dist, pq = {b: 0.0}, [(0.0, b)]
@@ -51,7 +58,8 @@ def search(radj, b, n):
         d, u = heapq.heappop(pq)
         if d > dist.get(u, 1e18):
             continue
-        for v, c in radj[u]:
+        for e in radj[u]:
+            v, c = e[0], e[1]
             if d + c < dist.get(v, 1e18):
                 dist[v] = d + c
                 nxt[v] = u
@@ -110,7 +118,8 @@ class Ways:
     def nearest_point(self, pos):
         """the standing point nearest each place [k, 3]: the route field's own answer (its grid; height counts double, dead points
         never), as the game finds the point a believed place stands for (game_targets._trip_goal)"""
-        return self.field.locate(np.asarray(pos, np.float32).reshape(-1, 3))
+        out = self.field.locate(np.asarray(pos, np.float32).reshape(-1, 3))
+        return out[0] if isinstance(out, tuple) else out          # (the movement network's field answers (point, distance))
 
     def step_kind(self, a, b):
         """what the first step from a toward b is, for one pair: (where to head for: the pad's plate or the teleporter's entrance, or
@@ -124,4 +133,8 @@ class Ways:
         if k_ in jl_:
             return None, True, int(jl_[k_])
         e_ = self.field._enter.get(k_)
-        return (None if e_ is None else np.asarray(e_, np.float32)), k_ in self.field._special, -1
+        if hasattr(self.field, "_special"):
+            special = k_ in self.field._special
+        else:                                                # (the movement network's field: the link's own kind)
+            special = any(e[0] == k_[0] and e[2] != "walk" for e in self.field.radj[s])
+        return (None if e_ is None else np.asarray(e_, np.float32)), special, -1
