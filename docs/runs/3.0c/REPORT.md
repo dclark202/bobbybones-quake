@@ -67,7 +67,8 @@ distribution 4.65 degrees a frame wide. The hand filters the draw; the network n
 the same as the control's (3.05) under the same hand, so the hand sets it, not the training. The shared assumption is that
 smoothness can be added after the choice. Rule 5 says change the structure: the hands choose a movement over a span of time (the
 planned movement, `aim_b` in W-018), and the draw is held over that span, not redrawn each frame (W-021, where the randomness
-comes from). This belongs in the hands' page for the meld, not in another run of the old stack.
+comes from). It does not block the meld (owner 12-07, W-043): the aim config is the game, and the run after the meld changes it and
+retrains the melded network on pay, as 3.0c retrained 2.2e's end.
 
 ## Not done yet
 
