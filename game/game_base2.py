@@ -542,8 +542,7 @@ WIN_END = S.WIN_END
 #                 round_t = 480 + ((t - 600) mod 120) for t past 600 (exactly 600: 600; the first frame of each further
 #                 period: 480): the clock input (round_t / GAME_LEN), the item-timer waves, the v0.2 "left" (1 - round_t /
 #                 GAME_LEN) and WIN_PAY's time left (the seconds left in the period). The game's frame counter g_tick runs
-#                 on; nothing is reset between periods (no done: the memory goes on). Saved moments are taken before the
-#                 limit only (a mid-game moment is at most at MID_HI; a respawn in overtime is not saved as a spawn moment).
+#                 on; nothing is reset between periods (no done: the memory goes on).
 #                 Counters: stats["overtime"] (OT_COLS). A training switch: not a PLAY_VAR.
 OVERTIME = True
 OT_LEN = 120.0
@@ -597,24 +596,13 @@ OPEN_COLS = ("his lives begun in games", "of them at a spawn point with the pros
              "readings of his intention with an opening's label", "of them his choice was the label",
              "lives that took the first pickup named", "lives that took a second pickup of the opening",
              "seconds to the first big pickup of a life, summed", "lives with a big pickup")
-#   MID_START_P, SPAWN_START_P   rounds begun from SAVED MOMENTS of whole games (the owner, 2026-10-13: "full games, mid game
-#                 starts and '10s after a spawn with a believed enemy location'"): shares of the games' time, beside GAME_P
-#                 and LATE_P and counted like them (a round's kind is drawn by share / length). Whole games must be on
-#                 (GAME_P > 0): the moments come from them, in this simulator, while it runs.
-#                 A moment is everything the simulator keeps for the two players of a match and for the match: every array
-#                 with a row a player or a row a match (bodies, stacks, weapons, rockets in the air, the items' clocks,
-#                 dropped weapons, score and game clock, and what each player KNOWS: where he last saw or heard the enemy
-#                 and when, the item clocks he knows, what he saw the enemy take), the delayed sightings on their way, and
-#                 the inputs of that frame. Begun from it, a round is that game from that frame on: nothing is invented.
-#                 What is not kept: the network's own memory (the trainer's; it starts empty, as at every round), the
-#                 simulator's random numbers, the frame counters that stagger the players' readings (his next reading of
-#                 keys and intention can fall up to a few frames earlier or later), the hand statistics' last two seconds,
-#                 and of the movement library the flags of a body in motion (jump held, the 160 ms after a teleporter,
-#                 the double-jump clock): place, speed and view are exact (measured: tools of 2026-10-13).
-#                   spawn moments   every respawn in a whole game or a mid-game start (SPAWN_START_BEL=1, the default: only
-#                                   with a believed enemy place at that frame), the frame he stands at the spawn point.
-#                   mid moments     MID_PER_GAME frames of every whole game, drawn evenly between MID_LO and MID_HI seconds.
-#                 The newest SPAWN_BANK and MID_BANK moments are kept (a simulator's own; gone with the process).
+#   A MOMENT (what _moment_take copies and _moment_set puts back: the trainer's frozen-moment branch, sim/branch.py) is everything
+#                 the simulator keeps for the two players of a match and for the match: every array with a row a player or a
+#                 row a match (bodies, stacks, weapons, rockets in the air, the items' clocks, dropped weapons, score and game
+#                 clock, and what each player KNOWS), the delayed sightings on their way, and the inputs of that frame. Not
+#                 kept: the network's own memory, the simulator's random numbers, the frame counters that stagger the players'
+#                 readings, the hand statistics' last two seconds, and of the movement library the flags of a body in motion
+#                 (jump held, the 160 ms after a teleporter, the double-jump clock): place, speed and view are exact.
 #   PRO_START_P=<share>   (v0.3.7, the owner's go of 2026-10-19: "this is what I thought they were. Can we do that instead?")
 #                 pro starts: rounds that begin at a moment of a pros' duel on this map (sim/pro_moments/<map>.npz of
 #                 tools/pro_moments.py: every few seconds of the demos' live games, both players in play, the items' states
@@ -664,12 +652,7 @@ PRO_START_COLS = ("pro starts begun", "pro starts ended", "frames of matches in 
 MOMENT_P = PRO_START_P                                    # (the rounds begun from a moment: the pro starts; the mid-game, spawn and rail
 MOMENTS = MOMENT_P > 0                                    #  starts, the late rounds, the fight, people's and generated starts: cut, shares 0)
 assert PRO_START_P >= 0 and GAME_P + MOMENT_P <= 1.0 + 1e-9, "GAME_P and PRO_START_P are shares of the games' time"
-MID_LO, MID_HI, MID_PER_GAME = 60.0, 480.0, 2
-SPAWN_BANK, MID_BANK = 256, 64
-MOMENT_COLS = ("mid-game starts begun", "spawn starts begun", "mid-game starts ended", "spawn starts ended",
-               "a start asked for with no moment saved: a whole game or another kind instead", "frames of matches in mid-game starts", "in spawn starts",
-               "spawn moments saved", "mid-game moments saved", "respawns in whole games and mid-game starts", "of them with a believed enemy place",
-               "mid-game starts ended in the second half of the matches (the first seat is his)", "of those: he won", "level", "he lost")
+MID_LO, MID_HI, MID_PER_GAME = 60.0, 480.0, 2               # (the bare draw at a whole game's start, _moment_game: its bounds)
 # what a moment does not hold: the map's and the setup's tables (some have as many rows as there are players or matches
 # in one simulator or another), the group's fixed structure, and what only reports the step just made to the trainer
 MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_feat", "hold_node", "hold_pos", "item_pos", "jump_a",

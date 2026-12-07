@@ -267,7 +267,7 @@ CROUCH_FIX = True
 #                  The brain's place counts as believed while the answer is there and he saw or heard the enemy within
 #                  BRAIN_KNOWN seconds (the same raw clock as the rule's: V02_KNOWN; 0: whenever there is an answer). A life on
 #                  the brain with no answer believes nothing (it never falls back on the rule). Left on the rule: the
-#                  spawn-moment curriculum (_moment_step), AWARE_LOG, the readout's yardstick (aux).
+#                  AWARE_LOG, the readout's yardstick (aux).
 #                  Counted: stats["brain_lives"] (his lives begun, on the brain), stats["brain_read"] (per reader of
 #                  BRAIN_READERS: seats read, on the brain), stats["brain_err"] (per band of BRAIN_ERR_BINS, seconds since
 #                  seen, out of view, both believing: frames, the rule's place error, the brain's).

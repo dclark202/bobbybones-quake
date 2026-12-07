@@ -1035,7 +1035,7 @@ class GameSetupPart:
         self._v02_init(bsp)
         self._es_init()
         self.stats["run_item"] = np.zeros(1 + len(INTENTS))  # (RUN_TARGET_W) item runs begun, targets drawn by the table by intention
-        if MOMENTS:                                          # (MID_START_P, SPAWN_START_P) the saved moments of whole games
+        if MOMENTS:                                          # (PRO_START_P) the moments' own random stream
             self._moment_init(seed)
         if PRO_START_P > 0:                                 # (PRO_START_P) the moments of the pros' duels on this map
             self._pro_start_init(bsp)

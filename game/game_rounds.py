@@ -312,15 +312,10 @@ class GameRoundsPart:
         self.game[m] = 0
         self.g_win[q], self.g_flat[q] = 0.0, 0.0
 
-    # ---------------------------------------------------------------- rounds begun from moments (PRO_START_P) and the saved moments
+    # ---------------------------------------------------------------- rounds begun from a moment (PRO_START_P: the pros' moments)
     def _moment_init(self, seed):
-        """the books: the moments' own random stream, the saved moments (spawn moments, mid-game moments: the newest are
-        kept) and the frames of a whole game at which a mid-game moment is saved"""
+        """the moments' own random stream (the pro starts' draws)"""
         self.rng_mom = np.random.default_rng([abs(int(seed)), 0xC2])     # the draws' own random stream
-        self.mom_bank = ([], [])
-        self.mom_n = [0, 0]                                  # moments saved so far, by kind (the bank's oldest is replaced)
-        self.g_snap = np.full((self.M, MID_PER_GAME), -1, np.int64)
-        self.stats["moments"] = np.zeros(len(MOMENT_COLS))
         self.pro_mo = None                                   # (PRO_START_P) the map's pro moments (None: no pro starts here)
 
     def _pro_start_init(self, bsp):
@@ -436,7 +431,6 @@ class GameRoundsPart:
         qa = np.array(q)
         self.g_tick[m], self.round_t[m] = tick, np.float32(tick * DT)
         self.game[m] = PRO_KIND
-        self.g_snap[m] = -1                                  # (no moment is saved from it)
         self.g_ot[m] = 0
         self.stats["games"][15] -= 1                         # (_game_start counted a whole game begun)
         d = int(self.frags_r[q[0]] - self.frags_r[q[1]])
@@ -482,8 +476,9 @@ class GameRoundsPart:
         PS_[16] += tick * DT
 
     def _moment_game(self, m):
-        """a whole game begins in match m: its frames for the mid-game moments"""
-        self.g_snap[m] = self.rng_mom.integers(int(round(MID_LO / DT)), int(round(MID_HI / DT)) + 1, MID_PER_GAME)
+        """a whole game begins in match m: the draw that once picked its frames for the mid-game moments (the moment bank, cut),
+        kept as a bare draw so the pro starts' draws from the same stream stay as they were"""
+        self.rng_mom.integers(int(round(MID_LO / DT)), int(round(MID_HI / DT)) + 1, MID_PER_GAME)
 
     def _moment_draw(self, m):
         """match m's new round: a whole game or a pro start (by their shares of the playing time), or neither. A pro start's
@@ -555,42 +550,12 @@ class GameRoundsPart:
             self.w.reset(int(i), (float(s_[0]), float(s_[1]), float(s_[2])), (float(s_[3]), float(s_[4]), float(s_[5])), float(s_[7]))
         obs[q] = mo["obs"]
 
-    def _moment_step(self, obs, done, died, info):
-        """a step's end: the pro starts' frames counted, then this frame's moments saved (spawn moments and mid-game moments:
-        nothing in 3.0c's game reads the bank, see game_base2's MOMENT notes)"""
-        MS = self.stats["moments"]
-        nr_ = np.ones(self.M, bool) if PRO_START_P <= 0 else ~self.pro_mm     # (pro starts count apart)
-        MS[5:7] += (float(((self.game == 3) & nr_).sum()), float(((self.game == 4) & nr_).sum()))
+    def _pro_start_step(self):
+        """a step's end: the pro starts' frames counted"""
         if PRO_START_P > 0 and self.pro_mm.any():            # (PRO_START_P) the pro starts' frames
             PS_ = self.stats["pro_start"]
             PS_[2] += float(self.pro_mm.sum())
             PS_[3] += float((self.pro_mm & ((self.g_tick - self.pro_t0) * DT < PRO_EARLY)).sum())
-        bok = getattr(self, "v02_bel_ok", None)
-        g_ = self._others_arr().shape[1] + 1
-        for v in np.nonzero((self.rsp_born) & ~done)[0]:    # a respawn in a whole game or a mid-game start: the spawn moment
-            m = self._match_of(v)
-            if self.game[m] not in (1, 3) or (PRO_START_P > 0 and self.pro_mm[m]):   # (not from a pro start)
-                continue
-            if True and self.g_tick[m] >= GAME_FRAMES:  # (OVERTIME) moments are taken before the limit only
-                continue
-            MS[9] += 1
-            if bok is None or not bool(bok[v]):
-                continue
-            else:
-                MS[10] += 1
-            self._moment_keep(0, self._moment_take(m, obs, who=int(v) % g_))
-            MS[7] += 1
-        for m in np.nonzero((self.game == 1) & (self.g_snap == self.g_tick[:, None]).any(1))[0]:
-            self._moment_keep(1, self._moment_take(int(m), obs))
-            MS[8] += 1
-
-    def _moment_keep(self, kd, mo):
-        bank, cap = self.mom_bank[kd], (SPAWN_BANK, MID_BANK)[kd]
-        if len(bank) < cap:
-            bank.append(mo)
-        else:
-            bank[self.mom_n[kd] % cap] = mo
-        self.mom_n[kd] += 1
 
     def _moment_end(self, m):
         """the pro start of match m is over (a round begun from a moment: the only kind left): its own counters"""

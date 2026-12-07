@@ -133,6 +133,7 @@ def build_stage1(meta):
 
 
 WATCH = [None, False, {}]            # --watch <out.json> [--project]: the narrowed attributes' hashes a frame (tests/replay/narrowed.py)
+STATES = [None, {}]                 # --states <out.json>: every attribute's hash a frame (run-length), to compare two games (compare_states.py)
 MOMENTS = [None]                    # --moments: the saved moments are compared by name (a dump a full frame), not by one hash
 
 
@@ -166,6 +167,7 @@ def replay(path, frames=None, quiet=False):
                 s0[k_] = z["state0"][names.index(k_)].decode()     # message: not compared on frame -1, compared from frame 0 on)
     _cmp_state(fail, -1, names, z["state0"], s0, rep)
     _watch(env, -1)
+    _states(env, -1, s0)
     act, lgn = z["act"], z["lgn"]
     ans_k = ("bel", "ok", "band", "ztop", "fut")
     ans_v = {k: z[k] for k in ans_k}
@@ -211,6 +213,7 @@ def replay(path, frames=None, quiet=False):
                 MOMENTS[1][t] = moments_digest(env.mom_bank, getattr(E, "INPUT_SRC", None))
         _cmp_state(fail, t, names, ref_state[t], st, rep)
         _watch(env, t)
+        _states(env, t, st)
         if not quiet and (t + 1) % 1000 == 0:
             print("  {} frame {}: {} differences so far ({:.0f} s)".format(meta["map"], t + 1, len(diffs), time.perf_counter() - t0), flush=True)
     rep["seconds"] = time.perf_counter() - t0
@@ -222,7 +225,25 @@ def replay(path, frames=None, quiet=False):
         json.dump(MOMENTS[1], open(MOMENTS[0], "w"))
     if WATCH[0] is not None:
         json.dump(WATCH[2], open(WATCH[0], "w"))
+    if STATES[0] is not None:
+        json.dump(STATES[1], open(STATES[0], "w"))
     return rep
+
+
+def _states(env, t, st):
+    """(--states) every attribute's hash on frame t, run-length coded by attribute ([hash, first frame, frames]); with --project
+    the attributes changed since part 1 (narrowed.py's SINCE_PART1) of the game before are put through their function first"""
+    if STATES[0] is None:
+        return
+    from tests.replay.narrowed import SINCE_PART1
+    for k, h in st.items():
+        if WATCH[1] and k in SINCE_PART1 and h != SKIPPED:
+            h = digest(SINCE_PART1[k][1](getattr(env, k)))
+        runs = STATES[1].setdefault(k, [])
+        if runs and runs[-1][0] == h and runs[-1][1] + runs[-1][2] == t:
+            runs[-1][2] += 1
+        else:
+            runs.append([h, t, 1])
 
 
 def _watch(env, t):
@@ -324,7 +345,11 @@ def run_each(a):
             if a.moments:
                 cmd += ["--moments", os.path.join(a.moments, os.path.basename(p) + ".moments.json")]
             if a.watch:
-                cmd += ["--watch", os.path.join(a.watch, os.path.basename(p) + ".watch.json")] + (["--project"] if a.project else [])
+                cmd += ["--watch", os.path.join(a.watch, os.path.basename(p) + ".watch.json")]
+            if a.states:
+                cmd += ["--states", os.path.join(a.states, os.path.basename(p) + ".states.json")]
+            if a.project:
+                cmd += ["--project"]
             run.append((p, rp, subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=child_flags())))
         time.sleep(1)
         for r in list(run):
@@ -360,7 +385,8 @@ def main():
     ap.add_argument("--game-root", default=ROOT, help="the repository whose game/ and settings/ are replayed (default: this one)")
     ap.add_argument("--moments", default=None, help="compare the saved moments by name: write their digests here (json; one recording)")
     ap.add_argument("--watch", default=None, help="write the narrowed attributes' hashes a frame here (json; one recording; a folder for several)")
-    ap.add_argument("--project", action="store_true", help="with --watch: the game before the change, its attributes put through narrowed.py")
+    ap.add_argument("--states", default=None, help="write every attribute's hash a frame here (json; one recording; a folder for several)")
+    ap.add_argument("--project", action="store_true", help="with --watch or --states: the game before the change, its narrowed attributes put through narrowed.py")
     a = ap.parse_args()
     GAME_ROOT[0] = os.path.abspath(a.game_root)
     pin()
@@ -383,6 +409,9 @@ def main():
             MOMENTS[:] = [a.moments, {}]
         if a.watch:
             WATCH[:] = [a.watch, a.project, {}]
+        WATCH[1] = a.project
+        if a.states:
+            STATES[:] = [a.states, {}]
         reps = [replay(a.recordings[0], a.frames)]
         if cov:
             cov.stop()

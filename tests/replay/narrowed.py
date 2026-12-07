@@ -28,12 +28,13 @@ STATS_CUT = ("arena", "gun", "lab_items", "cf_rounds", "cf_stack_kills", "cf_pla
 
 def _stats(d):
     """stats: the counters of the parts cut in part 1b (the arena, run-and-gun, the items room, collect-to-fight, the legs' turn
-    correction, the test map's courses, the people's and the generated starts, the rail drill), never written, all zero, gone"""
-    return {k: v for k, v in d.items() if k not in STATS_CUT}
+    correction, the test map's courses, the people's and the generated starts, the rail drill), never written, all zero, gone;
+    and "moments", the moment bank's counters (cut with the bank: none of its columns counts anything else)"""
+    return {k: v for k, v in d.items() if k not in STATS_CUT and k != "moments"}
 
 
 NARROWED = {
-    "stats": ("the counters of the parts cut in part 1b: " + ", ".join(STATS_CUT), _stats),
+    "stats": ("the counters of the parts cut in part 1b: " + ", ".join(STATS_CUT) + "; the moment bank's (moments)", _stats),
     "up_dirs": ("the rays above him: 5 -> 2 (straight up, up and ahead; up-left, up-behind, up-right are out of his view)",
                 lambda v: _rows(v, [0, 1])),
     "long_dirs": ("the long level rays: 8 -> 3 (0, 45, 315 deg; the five others are out of his view)", lambda v: _rows(v, [0, 1, 7])),
@@ -41,4 +42,13 @@ NARROWED = {
                 lambda v: None if v is None else (_rows(v[0], [0, 1]), _rows(v[1], [0, 1]), _rows(v[2], [0, 1]))),
     "_ld_ang": ("the long rays' angles, cached: as long_dirs", lambda v: None if v is None else (_rows(v[0], [0, 1, 7]), _rows(v[1], [0, 1, 7]))),
     "evd_hist": ("the enemy's believed stack's delay history: 6 columns -> 1 (the pickups' clock)", _evd),
+}
+
+
+# The changes after part 1 (the moment bank's cut, the frame's record, the inputs declared by name), proven against part 1's game
+# (commit 9f4996a, git archive under data/carry/tree_9f4996a) replayed alongside: play.py --states --project puts that game's
+# attributes named here through their function, and compare_states.py compares every attribute of the two games, frame by frame.
+#     SINCE_PART1[name] = (what changed, part 1's value -> the new game's value)
+SINCE_PART1 = {
+    "stats": ("the moment bank's counters (moments), cut with the bank", lambda d: {k: v for k, v in d.items() if k != "moments"}),
 }

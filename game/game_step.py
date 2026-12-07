@@ -1348,7 +1348,7 @@ class GameStepPart:
         obs = self.observe()
         if AWARE_LOG:                                        # (AWARE_LOG) measuring only
             self._aware_log()
-        if MOMENTS:                                          # the rounds begun from a saved moment are put in place; this frame's
-            self._moment_step(obs, done, died, info)         # moments are saved
+        if MOMENTS:                                          # (PRO_START_P) the pro starts' frames counted
+            self._pro_start_step()
         return obs, reward.astype(np.float32), done, info
 
