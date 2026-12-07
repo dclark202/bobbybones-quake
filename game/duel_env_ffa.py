@@ -91,8 +91,6 @@ def new_game(map_name, n_matches, seed):
     league_ = (i_ >= env.n // 2) & (i_ % 2 == 1)             # self that is never learnt from)
     if hasattr(env, "legs_keep_who"):
         env.legs_keep_who = ~league_
-    if hasattr(env, "rc_mine"):
-        env.rc_mine = ~league_
     env.round_t[:] = 1e9                                     # every round starts anew at the first step
     env._teach_update()
     env.close_p, env.round_len, env.dmg_reward, env.intent_seek = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD, S.INTENT_SEEK
