@@ -124,8 +124,6 @@ class GameWeaponsPart:
         R = self.stats["rail"]
         opp = self._others_arr()[:, 0]
         cnt = (self.script[:n] == 0) & (self.run_k[:n] < 0) & self._counted(ar)
-        if RDRILL:                                           # (RDRILL) the rail's counters are the games': a drill's frames are counted apart (stats["rdr_shot"])
-            cnt = cnt & ~np.repeat(self.rdr_m, n // self.M)[:n]
         d_en = _norm(s[opp, :3] - s[:n, :3], axis=1)
         band = np.where(d_en < RAIL_FAR_LO, 0, np.where(d_en <= RAIL_FAR_HI, 1, 2))
         alive = self.hp[:n] > 0

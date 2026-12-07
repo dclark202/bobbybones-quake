@@ -16,8 +16,6 @@ class GameStepPart:
             self.nm_bud = np.minimum(1.0, self.nm_bud + DT)
         if CONTEST:                                          # (2.2c) the contest pay's books: this frame
             self._cb_begin()
-        if RDRILL:                                           # (RDRILL) the matches in a drill on this frame (its pay and counters are theirs,
-            self.rdr_m0 = self.rdr_m.copy()                  # whatever this step's round ends begin)
         if a.ndim == 2 and a.shape[1] == len(ACTION_DIMS) + 1:
             self.keep_in = a[:, -1].astype(np.int64)
             a = a[:, :-1]
@@ -653,9 +651,6 @@ class GameStepPart:
                 took = False
                 if self.kind[m] != NORMAL and kind in ("wp", "am", "pack") and self.run_k[i] < 0:
                     continue                                  # aim / drill / movement rounds: no weapons or ammo (item runs: everything)
-                if RDRILL and self.rdr_m[m]:                  # (RDRILL) a rail drill: no item of any kind
-                    self.stats["rdrill"][12] += 1
-                    continue
                 if JUMP_PAST_PICK and self.jrun[i] and not self.jrun_past[i] and it == self.jrun_it[i]:
                     continue                                  # (JUMP_PAST_PICK) a jump run's own target: only once he is past the jump
                 gain = 0.0
@@ -1025,8 +1020,6 @@ class GameStepPart:
                         r_long[i] += RUN_ARRIVE
                         self.stats["move_arrive"] += 1
                     if self.jrun[i]:
-                        if self.rc is not None:              # (ROUTE_COPY) the try ends at the armor, or not
-                            self.rc_arr[i] = bool(arr[i])
                         self._jump_place(int(i))            # the next try
                     else:
                         self._run_pick(int(i))
@@ -1168,8 +1161,6 @@ class GameStepPart:
             for m_ in cf_[self.cf_t[cf_] <= 0]:
                 self._collect_to_fight(int(m_))
         klen = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
-        if RDRILL:                                           # (RDRILL) a drill lasts RDR_LEN seconds to the frame (no round_fac)
-            klen = np.where(self.kind == RDR, (RDR_LEN - 0.5 * DT) / self.round_fac, klen)
         ends = np.nonzero(self.round_t > klen * self.round_fac)[0]
         if GAME_ON:                                          # (a whole game ends at its limit, to the frame)
             ends = np.nonzero(np.where(self.game > 0, self.g_tick >= (self.g_end if MOMENTS else GAME_FRAMES), self.round_t > klen * self.round_fac))[0]
@@ -1179,8 +1170,6 @@ class GameStepPart:
             if GAME_ON and self.game[m]:                     # a whole game or a late round is over: its result into the counters
                 self._wsh_cut(int(m))                        # (WIN_SHAPE_K) cut before its end: PSI there is 0 (0 at the end anyway)
                 self._game_end(int(m))
-            if RDRILL and self.rdr_m[m]:                     # (RDRILL) a drill is over
-                self._rdr_end(int(m))
             self.round_fac[m] = self.rng.uniform(0.67, 1.33)
             self.drop_w[m] = -1
             self.run_k[self._seats(int(m))] = -1
@@ -1193,18 +1182,6 @@ class GameStepPart:
             if q_ is not None:
                 self.round_t[m] = 0.0
                 done[q_] = True
-                continue
-            rck_ = 0
-            if rck_:                                         # (RACE) a race stretch, in its share of the playing time (before the drill's and the games' draws)
-                self.round_t[m] = 0.0
-                self._rc_start(int(m), stagger=rck_ == 2)
-                done[self._seats(int(m))] = True
-                continue
-            rdk_ = self._rdr_draw(int(m)) if RDRILL else 0
-            if rdk_:                                         # (RDRILL) a rail drill, in its share of the playing time (before the games' draw)
-                self.round_t[m] = 0.0
-                self._rdr_start(int(m), stagger=rdk_ == 2)
-                done[self._seats(int(m))] = True
                 continue
             if GAME_ON and self._game_draw(int(m)):          # a whole game or a late round, in their share of the games' time
                 done[self._seats(int(m))] = True
@@ -1296,8 +1273,6 @@ class GameStepPart:
                 if len(pp_) > 3:                             # (2.2b, FIGHT_START_P) ... and a fight start: one seat just fragged
                     self._fight_start(pp_[0])
             self._pro_put = []
-        if RDRILL:                                           # (RDRILL) the drills' placements, loadouts, counters; his seats flagged
-            self._rdr_step(s, st, do_fire, do_w, died)
         if len(dead) or len(out) or len(ends) or self._replaced:
             self.state = s = self.w.state()
             self._replaced = False
@@ -1368,8 +1343,6 @@ class GameStepPart:
         self._ps("lg_quiet", reward)
         if GAME_ON:                                          # (WIN_W / FADE_V) the blend in the games; its counters always
             self._wb_blend(reward, info)
-        if RDRILL:                                           # (RDRILL) his drill frames: the hands' damage pay of a landed rail and the far rail only
-            self._rdr_pay(reward)
         self._pt_end(info)
         info["r_long"] = self.r_long.copy()                  # the game's part of this frame's pay, per player
         if LEGS_LAB:                                         # (stage C, part 1) what his legs chose on the frames they carried him, or

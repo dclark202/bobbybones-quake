@@ -12,8 +12,6 @@ class GameJumpsPart:
         if JUMP_WEIGHT and self.jrun_open[i]:                # (JUMP_WEIGHT) the try before, not over: into his success
             self._jump_learn(int(self.jrun_k[i]), False)
         self.jrun_open[i] = JUMP_WEIGHT and bool(self._counted(i))
-        if self.rc is not None:                              # (ROUTE_COPY) the try before ends; this one's route
-            self._rc_close(i)
         if JUMP_WEIGHT:                                      # (JUMP_WEIGHT) the jumps he fails more often
             _jcap_idx = 63
             w_ = np.maximum(JUMP_W_FLOOR, 1.0 - self.jw_s[np.minimum(np.array(ks, np.int64), _jcap_idx)])
@@ -113,13 +111,6 @@ class GameJumpsPart:
         if self._counted(i):
             self.stats["jump_tries"][min(k, 63)] += 1
             self.stats["jump_far"][2 if far else 0] += 1
-        if self.rc is not None:                              # (ROUTE_COPY) a try at the route's jump: one of its routes
-            on_ = k == self.rc["k"]
-            nr_ = len(self.rc["routes"])
-            self.rc_r[i] = (0 if nr_ == 1 or self.rc_rng.random() < ROUTE_COPY_P else 1) if on_ else -1
-            self.rc_ph[i], self.rc_i[i], self.rc_jmp[i], self.rc_down[i] = 0, 0, False, False
-            self.rc_g[i], self.rc_vz[i] = g, 0.0
-            self.rc_live[i], self.rc_arr[i] = on_ and bool(self._counted(i)), False
 
     def _jump_solid_fix(self):
         """(JUMP_SOLID_FIX) the near and far start spots of every jump's entries where the player box (as w.reset puts

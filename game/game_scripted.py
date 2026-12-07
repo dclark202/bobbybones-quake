@@ -124,8 +124,6 @@ class GameScriptedPart:
         if runner.any() and self.route is not None:
             self._runner_keys(idx, runner, out, vis | chase)
             self._lob(idx, out, vis)
-        if RDRILL:                                           # (RDRILL) the drill's target (script 5): its own keys
-            self._rdr_keys(idx, out)
         return out
 
     def _runner_keys(self, idx, r, out, engaged):

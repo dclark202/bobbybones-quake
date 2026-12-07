@@ -157,38 +157,6 @@ if not 0.0 <= LEVEL_PULL <= 1.0:
 #                 50% with the ease toward level). Off: no label, nothing else changes
 RJ_COPY = False
 RJC_HEADS = 9                                          # (RJ_COPY) the outputs labelled: keys 0-2, turn 3, pitch 4, fire 5, weapon 6, walk 7, zoom 8
-#   ROUTE_COPY=aerowalk_ra[:circle|:hop2] (the owner, 2026-10-23 evening: "one route that works", in the jump runs, no rocket
-#                 jump) the whole route to Aerowalk's red armor over the pros' gap jump (sim/pro_gaps/aerowalk.json id 1) as a
-#                 lesson: step() gives info["rj_copy"] (as RJ_COPY: per player and output, int8, -1 = none) the scripted
-#                 runner's choice for his NEXT frame in a jump run's try at that jump, from the try's start to the armor. Two
-#                 routes (sim/route_copy_aerowalk_ra.json, from tools/route_copy_ref.py: the open-loop execution that clears
-#                 the gap from the most of 9 starts): "circle", a circle jump from a standing start about 95 units behind the
-#                 take-off, and "hop2", a circle-jump hop from about 330 back and the gap jump on its landing (the jump held:
-#                 AUTO_HOP). Each try draws one (a stream of its own, ROUTE_COPY_P the share of circle; ":circle" or ":hop2"
-#                 one only; the pupil test, tools/rj_copy_check.py --route, 2026-10-23: hop2 62 to 66% of tries at the armor in
-#                 three samples of about 350, circle 6%: the standing circle jump leaves at 370 u/s, the gap asks about 425, and
-#                 even the open loop with the view put exactly made it from 4 of its 9 starts; use ":hop2"). The runner as a
-#                 policy on his state as the frame ends: (0) away from the staging spot's level or 250 units from it: along his
-#                 try's way, running, the view toward the way two spots ahead (never across a jump: to the staging spot
-#                 instead); near it, on the floor, not in the maneuver: walk to the route's staging spot (where his speed would
-#                 stop him), the view to its start yaw; (1) at it,
-#                 slow and facing: the maneuver, its frame found by his place and velocity (the nearest of the next few
-#                 reference frames; off by more than ROUTE_COPY_TOL: back to 0): the reference's keys, its view yaw a few
-#                 frames ahead (and its turn rate) turned by the angle between his velocity and the reference's, the jump where the reference
-#                 jumps or he is past it; (2) the hop's flight (hop2): air strafing toward 60 units past the take-off (the
-#                 strafe key by the side his velocity must turn to, the view ROUTE_COPY_MARGIN degrees past the angle that
-#                 gains most: a hand a few degrees short of it gains nothing), the jump held as he comes down; (3) the gap's
-#                 flight (from the hop's landing, also when he touches down and leaves inside one frame): air strafing toward
-#                 the landing; (4) over it: walk onto the armor.
-#                 The view through his own mouse (RJ_COPY's chooser), the keys through his hand. Silent: another jump's
-#                 try, dead, a scripted seat, 64 units or more below the take-off on the floor, down off the landing's
-#                 ledge after the gap, more than ROUTE_COPY_FAR from the take-off. Labels only, never an input, no draw from
-#                 the simulator's random stream; the pay is unchanged. Counted (his counted seats): stats["route_copy"] =
-#                 per route [labelled frames, tries ended, over the gap, at the armor (the run's arrival), fallen short].
-#                 The trainer's --rj-copy (live RJ_COPY_W). Off: nothing changes
-ROUTE_COPY = S.ROUTE_COPY
-ROUTE_COPY_P = S.ROUTE_COPY_P
-RC_WISH, RC_DTS = 320.0, 0.008                         # (the strafe angle: Quake's wish speed, the move's step)
 
 
 RJ_ONLY_MAP = {}
@@ -697,145 +665,6 @@ RAIL_START_YAW = S.RAIL_START_YAW
 RAIL_START_AMMO = S.RAIL_START_AMMO
 RAIL_EARLY = 10.0                                          # (the counters: a start's first seconds)
 RAIL_TRIES = 16                                            # pairs tried at a start before the last one drawn stands
-#   RDRILL=1, RDRILL_P=<share>   (2.2e, the owner's rail drill of 2026-11-19; docs/runs/2.2/2.2e/CARD.md "The rail drill": "him in a long
-#                 room, spawned at different distances to the enemy 500--1500 units. Enemy moves fastly and randomly with jumps. He has only
-#                 the rail no mg or gauntlet can move but has no other incentive in this space other than to just shoot at the enemy. he gets
-#                 paid for shots that land", "fine use the duel maps") a round kind of its own (RDR), not a game: a share RDRILL_P of the
-#                 playing time (live: live.json; 0 = not one draw more), drawn at a round's end before the whole games' draw (a drill or
-#                 not, then the other kinds by their shares as before; a match's first round after the simulator is made: a drill with the
-#                 chance RDRILL_P, begun at a drawn point of its stretch, as STAGGER_START's games: the share holds from a process's
-#                 first frame), on this map's long sight lines (sim/rdrill_spots.json, the aim
-#                 room's line finder, tools/run/aim_room.py spots, on a grid of 500 to 1,500 units by 100: a clear line between his spot
-#                 and the target's home at that distance +-4 %, the same floor height +-40, a lane across the line through the target's
-#                 home at least 160 units each way (96 at 1,500), walkable and in his sight).
-#                 A stretch: RDR_LEN (30) seconds in RDR_PLACES (3) placements of RDR_PLACE (10) seconds. At each placement a distance is
-#                 drawn evenly from RDR_LO to RDR_HI (500 to 1,500), the map's line band nearest to it taken (a map without a band near:
-#                 its nearest; stats["rdrill"] counts the bands used), one of that band's lines drawn evenly; he stands at the line's
-#                 near end, the target at its home, his view a random 0 to RDR_YAW (45) degrees off the target's bearing either side
-#                 (pitch level), the target facing him; both 100 health and 100 armor; nothing of the other is seen (the notice delay
-#                 runs as in a game). He is the even seat (the network's: in the league half of the matches the first seat is his),
-#                 the target the odd seat (script 5: never a network's frame).
-#                 Him: the railgun only (no machine gun, no gauntlet, no other weapon), in hand, its ammunition full every frame; no
-#                 item of any kind is picked up in a drill. Free to move and jump. A death (lava, a fall) is a new placement at once.
-#                 The target (script 5, the aim room's strafe and dodger): unarmed, never fires; runs at full speed along its lane,
-#                 reversing at a random time RDR_PATS[k] after the last reversal (0.3-1.2 s in half the stretches, 0.15-0.5 s in the
-#                 other half, drawn a stretch) or at the lane's end; holds the jump key in RDR_JUMP (20 %) of the stretches between two
-#                 reversals; faces him; pulled back onto its lane if pushed off it. Its health and armor are 100 again every frame.
-#                 THE PAY in a drill, his seat: ONLY the hands' damage pay of a landed rail (the term dmg_dealt: DMG_REWARD x the
-#                 points booked) and the far-rail pay (the term rail: RAIL_FAR_PAY by the band, as in a game); every other term of the
-#                 frame (frags, deaths, items, the win chance, damage taken, falls, shaping, ...) is set to exactly 0 and the frame's
-#                 pay is the sum of the two (needs PAY_SPLIT=1). The target's pay is 0. r_long, the win pay and the win shadow: 0.
-#                 A training switch (a curriculum), never a PLAY_VAR: the checks and the servers never play a drill.
-#                 Counters: stats["rdrill"] (RDR_COLS), stats["rdr_band"] (placements by line band, RDR_BANDS), stats["rdr_shot"]
-#                 [RDR_SB bands of the true distance at the shot x (shots, hits, shots with the crosshair off the body on the frame
-#                 before)], stats["rdr_pt"] [2, PAY_TERMS] (his drill frames: each term's sum and size, after the drill's pay).
-#                 The trainer is told a seat's frame is a drill by info's "rdr" (per seat); off (RDRILL unset): nothing of it runs.
-RDRILL = S.RDRILL
-RDRILL_P = S.RDRILL_P
-RDR = 6                                                   # (RDRILL) the round kind
-RDR_LEN, RDR_PLACE, RDR_PLACES = 30.0, 10.0, 3
-RDR_LO, RDR_HI, RDR_YAW, RDR_JUMP = 500.0, 1500.0, 45.0, 0.2
-RDR_PATS = ((0.3, 1.2), (0.15, 0.5))                       # (the aim room's strafe and dodger: seconds between two reversals)
-RDR_SPOTS = _paths.repo(S.RDRILL_SPOTS)
-RDR_BANDS = tuple(range(500, 1501, 100))
-RDR_SB = (0.0, 500.0, 750.0, 1000.0, 1250.0)               # (the shots' bands of the true distance: under 500, 500-750, 750-1000, 1000-1250, 1250+)
-RDR_COLS = ("drills begun", "drills ended", "placements", "of them after a death of his", "his frames in drills", "the target's frames",
-            "the placements' distance, summed", "his deaths in drills", "rail shots (all bands)", "rail hits", "the target's reversals",
-            "his frames with the railgun in hand", "items touched (not taken)", "weapons other than the rail taken away (a placement's spawn loadout included)")
-assert not RDRILL or (0.0 <= RDRILL_P < 1.0 and PAY_SPLIT and GAME_ON), "RDRILL: RDRILL_P a share of the playing time, under 1; it needs PAY_SPLIT=1 and whole games"
-#   RACE=1, RACE_P=<share>   (2.3a, docs/runs/2.3/2.3a/CARD.md: "movement learnt by racing"; owner 2026-11-23: "20% race share") RACE
-#                 STRETCHES: a round kind of its own (RCE), not a game: a share RACE_P of the playing time (live; drawn at a round's end
-#                 before the drill's and the games' draws, as RDRILL's: a match's first round after the simulator is made is a race
-#                 with the chance RACE_P, begun at a drawn point of its stretch), RACE_LEN (60) seconds long. EVERY SEAT OF THE MATCH
-#                 RACES ALONE: each runs its own legs one after another; the two never see, hear, hit or block each other (the
-#                 senses as a MOVE round's; a shot, a rocket's body hit and a blast never touch the other seat), no item is taken.
-#                 A LEG: from the map's fixed list (RACE_LEGS, sim/race_legs.json, tools/run/race_legs.py: about 200 a map, half to an
-#                 item the item picker can choose, a quarter to any floor spot of the walking map, a quarter to a spot at least 64
-#                 units above the start within 400 units across; made from the walking map, nothing from the pros), drawn evenly. He
-#                 is put at its start with a speed drawn evenly 0 .. 320 along a direction drawn evenly, his view any yaw and a pitch
-#                 drawn evenly from level to straight down (89), a stack drawn evenly (health 50 .. 200, armor 0 .. 150), the machine
-#                 gun and the gauntlet; the rocket launcher (10 rockets) and the plasma gun (50 cells) on half the legs and always on
-#                 the high legs; the weapon in hand drawn evenly among his guns. THE DESTINATION IS SHOWN AS A GAME'S TARGET: his
-#                 intention is the leg's (an item leg: that item, exactly its row; a spot leg: a row of its own, after the holding
-#                 places', shown as a holding place is without the "stand there" and holding-place flags), so the way's seconds and
-#                 next step, the jump ahead, the legs' features and the item flags are the very inputs a game's target gives; no
-#                 input says "a race" (the trainer masks his target and its way, never chosen in a race). A leg ends when he reaches
-#                 the destination (his box within 36 units across and PICK_Z in height, as a pickup), dies, or the time limit passes
-#                 (twice the walker's time from the start, at least 6 s, at most 25 s; a leg the walker has no way to: twice the
-#                 straight line / 320). Then the next leg at once.
-#                 THE PAY on a racing seat's frames: ONLY three terms, every other term exactly 0 (needs PAY_SPLIT): "race" (at the
-#                 leg's end RACE_PAY, the size of a frag's pay, for a finish under the GHOST's time, -RACE_PAY otherwise: slower, dead
-#                 or out of time), "progress" (each frame gamma x PHI(after) - PHI(before), PHI = k x (T0 - T), T the remaining
-#                 time to the destination from the walking map's table (the walker's; in the air from the floor under him; a point
-#                 the walker has no way from: 2 x T0 + 5 s when the leg has a walker's way, else the straight line / 320 on the whole
-#                 leg), T0 its value at the leg's start, k = RACE_PAY / max(T0, 1 s): a whole leg's progress sums to RACE_PAY; at
-#                 the start PHI = 0, so any stretch that ends where it began nets gamma^n x PHI - PHI <= 0 there, and going away
-#                 gives back what coming nearer paid), and "dmg_taken" (his own splash, falls and hazards at the game's price).
-#                 r_long, the win pay and the shadow: 0. RACE_GAMMA = the trainer's gamma (0.999).
-#                 GHOSTS (RACE_GHOSTS, a json the side process tools/run/race_ghosts.py writes every 10 updates, read again when it
-#                 changes): per map and leg, the times of each measured save (null: not finished); a leg's ghost is drawn evenly
-#                 among the saves with a value (a save that did not finish: no time to beat but the limit), the walker's time when
-#                 the table has none. RACE_OWN (live 0 .. 1; change 8): the travel-time inputs to an item (the routes' seconds and
-#                 his chosen way's seconds, in games) times (1 - RACE_OWN + RACE_OWN x f), f = min(1, his median time / the
-#                 walker's) of the latest measured save on the item leg whose start is nearest him (within RACE_OWN_R units; else
-#                 1): identical while no time of his beats the walker's.
-#                 RACE_ALL=1: a test only (every round a race from the first frame). RACE_FIX=1: a measurement only (the legs of the
-#                 list and the readout legs in order, each RACE_REPS times, starts drawn from the leg's own seed; no stretch end;
-#                 every run into env.rc_log). Counters: stats["race"] (RC_COLS), stats["rc_kind"], stats["rc_pt"] (his racing
-#                 frames: each term's sum and size), stats["rj_game"], stats["self_game"]. The trainer is told a racing seat by
-#                 info's "rdr" (3). Off (RACE unset): nothing of it runs, not one draw.
-RACE = False
-RACE_P = S.RACE_P
-RACE_OWN = S.RACE_OWN
-RACE_REPS = int(S.RACE_REPS)
-RCE = 7                                                   # (RACE) the round kind (after RDR)
-RACE_LEN, RACE_PAY, RACE_GAMMA = 60.0, 1.0, S.RACE_GAMMA
-RACE_HP, RACE_AR, RACE_ARMED = (50.0, 200.0), (0.0, 150.0), 0.5
-RACE_AMMO = {"rl": 10.0, "pg": 50.0}
-RACE_PITCH, RACE_SPEED, RACE_REACH = 89.0, 320.0, 36.0
-RACE_LEGS = _paths.repo(S.RACE_LEGS)
-RC_KIND = ("item", "floor", "high", "long", "named")       # (2.3b: kind 2 is a ROCKET course with RACE_B, 3 a long open course, 4 a named jump)
-RCK_COLS = ("begun", "finished", "won", "finished by rocket or plasma", "finish time summed", "the walker's time of finished summed",
-            "health and armor spent on finished summed", "lost by death or lava", "lost by time", "rockets fired", "top speed summed (finished)")
-#   RACE_LOG=1, RACE_LOG_DIR=<folder>   (2.3a, the owner's addition for 2.3b: the routes the item picker will choose among, built from his own race lines;
-#                 LOGGING ONLY: it reads the state, draws nothing, changes nothing, so the training's numbers are those without it, to the bit) every
-#                 race leg's row (map, leg, the update the trainer last wrote into <dir>/update.json, the result won / lost / timed out / died, the
-#                 time, health and armor spent, rockets and plasma fired, take-offs, top and mean speed) and, for one leg in RACE_LOG_SAMPLE (10;
-#                 by the process's count of legs, no draw), THE PATH: the walking map's points of the floor under him, each with the frame of the
-#                 leg it was entered at (a time per stretch); and, in games, for each trip of his to a big item (MH, RA, YA, YA2, RL, RG, LG) the
-#                 walking map's points it passed (a count table a map and item, per update). Appended to <dir>/train_<map>_<pid>.jsonl every 60 s
-#                 (or 500 rows) by the simulator's own process (a worker: the rollout never waits on the trainer for it). The ghost measurement
-#                 (RACE_FIX) keeps every leg's path and his place every 5th frame in env.rc_log (tools/run/race_hook.py, race_ghosts.py).
-RACE_LOG = False
-RACE_LOG_DIR = S.RACE_LOG_DIR
-RACE_LOG_SAMPLE = int(S.RACE_LOG_SAMPLE)
-assert not False or (RDRILL and PAY_SPLIT and GAME_ON and 0.0 <= RACE_P < 1.0), "RACE: needs RDRILL=1 (the trainer's channel), PAY_SPLIT=1, whole games; RACE_P under 1"
-#   RACE_B=1, RACE_A=<A>, RACE_REF=<file>   (2.3b, docs/runs/2.3/2.3b/CARD.md: "speed, the standard jumps and rocket jumps, by racing against the
-#                 clock"; with RACE=1) THE RACES OF 2.3b. A COURSE (2.3a's leg; the list sim/race_legs.json of tools/run/race_legs.py, its kinds:
-#                 0 an item, 1 a floor spot, 2 a ROCKET course (a spot at least 64 units above the start within 400 units across, or a place the
-#                 walker cannot reach), 3 a LONG OPEN course (800 to 1,500 units of the walker's way with a long clear run), 4 a NAMED JUMP (Aerowalk
-#                 lightning gun to red armor, Campgrounds bridge to rail); a course's "w" its weight in the draw, 1 when absent) begins with a speed
-#                 drawn evenly 0 .. 600 (RACE_B_SPEED) along a direction drawn evenly, any yaw, a pitch level to straight down. LOADOUT: a rocket
-#                 course the rocket launcher in hand with 10 rockets (the gauntlet and the machine gun beside it), health 100 .. 200, armor
-#                 0 .. 150; every other course the machine gun in hand (and the gauntlet), health 100, armor 0. No plasma.
-#                 THE PAY on a racing frame (no won-or-lost pay, no discount): A x [(T before - T after) - K x dt] ("progress": the first part;
-#                 "race": the clock, -A K dt), T the remaining walking time to the destination (the walker's table at the floor point under him;
-#                 a course the walker cannot do: the straight line / 320, 2.3a's rule), HELD AT ITS TAKE-OFF VALUE WHILE HE IS IN THE AIR (T moves
-#                 only on a frame he stands on the floor, or reaches the destination: T = 0), T before the first frame = W (the walker's time of
-#                 the course from its start; the straight line / 320 where the walker has none). K = W / R, R the course's REFERENCE TIME: the
-#                 median of his own last finished training runs on it (tools: sim/race_ref.py, written by the trainer every update into
-#                 RACE_REF; at least 8 runs in it, else R = W), read again by every simulator process when the file's version changes (looked
-#                 at every 2 s of the process's clock at a course's end). So a finished course sums to A (W - K T) = A K (R - T). A DEATH, LAVA
-#                 (hazard damage on the frame: the course ends there) or THE TIME LIMIT: the clock cost of the remaining time to the limit,
-#                 A K (limit - t), charged at once ("race"), so finishing at any time beats any death or time-out. A course cut by the stretch's
-#                 end: its last frame's two parts, nothing more. "dmg_taken" (his own damage at the game's price, not scaled by A) as 2.3a; every
-#                 other term 0. The trainer is told a racing seat by info's "rdr": 3, on a rocket course 4. Off (RACE_B unset): 2.3a's races.
-RACE_B = False
-RACE_A = S.RACE_A
-RACE_REF = S.RACE_REF
-RACE_B_SPEED, RACE_B_HP, RACE_B_AR, RACE_B_RL = 600.0, (100.0, 200.0), (0.0, 150.0), 10.0
-RCB_ROCKET, RCB_LONG, RCB_NAMED = 2, 3, 4
-assert not False or (False and RACE_A > 0.0), "RACE_B: needs RACE=1 and RACE_A above 0"
 #   PRO_START_P=<share>   (v0.3.7, the owner's go of 2026-10-19: "this is what I thought they were. Can we do that instead?")
 #                 pro starts: rounds that begin at a moment of a pros' duel on this map (sim/pro_moments/<map>.npz of
 #                 tools/pro_moments.py: every few seconds of the demos' live games, both players in play, the items' states
@@ -960,14 +789,8 @@ MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_fe
                  "rail_m", "rail_t0", "rail_shot", "rail_pairs",    # (RAIL_START_P)
                  "pro_mm", "pro_t0", "pro_s0",                     # (PRO_START_P)
                  "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_ov_eye", "_ov_fdir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
-                 "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire",   # (2.1: a force and a drill are the seat's, not the moment's)
-                 "rdr_m", "rdr_pat", "rdr_k", "rdr_dir", "rdr_tmr", "rdr_jump", "rdr_home", "rdr_u", "rdr_v", "rdr_lane", "rdr_d", "rdr_on",   # (RDRILL: a drill's
-                 "rdr_prev", "rdr_ammo", "rdr_m0", "rdr_first",                                                                                       # state is the match's, never a moment's)
-                 "rc_m", "rc_m0", "rc_first", "rc_on", "rc_leg", "rc_rep", "rc_t", "rc_lim", "rc_ghost", "rc_phi", "rc_k", "rc_t0", "rc_row",   # (RACE: a race's state is
-                 "rc_int", "rc_new", "rc_st0", "rc_sw", "rc_fired", "rc_dmg", "rc_W", "rc_euc", "rc_log", "rc_fixq", "rc_g0", "rc_tg",       # the seat's, never a moment's)
-                 "rc_legs", "rc_Tw", "rc_rows", "rc_own", "rc_gh", "rc_gh_t", "rc_gh_m", "rc_cut", "rc_ro", "rc_spl", "rc_rlspl", "rce_rng",
-                 "rcl_path", "rcl_pos", "rcl_to", "rcl_vmax", "rcl_vsum", "rcl_gr", "rcl_buf", "rcl_legs", "rcl_t", "rcl_tn", "rcl_trip", "_rcl_last", "_rc_nd")
-MOMENT_HIST = ("opp_hist", "v02_q", "drift_q")                          # the last frames' sightings: lists of tuples of arrays a player a row
+                 "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire")   # (2.1: a force and a drill are the seat's, not the moment's)
+MOMENT_HIST = ("opp_hist", "v02_q")                          # the last frames' sightings: lists of tuples of arrays a player a row
 #   HIGH_PAY      who stands higher (B-160: he fights from below; owner, 2026-10-09: "fights from the low ground"): a hit
 #                 from above counts for more, to the one who deals it and to the one who takes it, and a hit from below
 #                 for less: by HIGH_PAY (0.25 = a quarter) at HIGH_Z units of height between the two, in proportion

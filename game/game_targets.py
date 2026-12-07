@@ -94,7 +94,7 @@ class GameTargetsPart:
         if len(ri) and self.route_o is not None and getattr(T, "jump_obs", False):   # (JUMP_OPEN: its ways with the open jumps)
             import movement_env as M
             if getattr(self, "t_field_o", None) is None:
-                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
+                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
                                             drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
                                             jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
             T.field = self.t_field_o
@@ -257,7 +257,6 @@ class GameTargetsPart:
             alt = self._alt()
             for m_, X_ in alt:                               # (a jump run, or jumps open in games: the ways with those jumps)
                 gi[m_] = self._trip_goal(k[m_], node[m_], X_, who=np.nonzero(m_)[0])
-            rcr_ = None  # (RACE) a racing seat's target: his leg's destination, by its own row
             valid = gi >= 0
             g = np.maximum(gi, 0)
             off = _norm(R.nodes[node] - pos, axis=1) / 320.0

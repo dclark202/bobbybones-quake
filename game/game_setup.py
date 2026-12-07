@@ -492,7 +492,6 @@ class GameSetupPart:
                     for j_ in range(self.hold_n):
                         self.intent_gi[HOLD_INTENT + j_] = self.hold_g0 + j_
                     self.hold_tg = [[float(x_) for x_ in p_] for p_ in self.hold_pos]
-        self.rc_tg = []                                     # (RACE) the spot legs' destinations as goals of his legs' network (after the holding places)
         self.nr_tg = []                                     # (2.4a/2.4b, NEAR_FIX24/VIA24) the nearby candidates' places as goals of his legs' network
         self.bsp_path = bsp                                 # (1.9a: item_race finds the map's walking table by it)
         self.om = None                                      # (1.7, COMBAT) the map's numbers for the order (tools/order_maps.py)
@@ -777,18 +776,6 @@ class GameSetupPart:
         self.rjc_up = np.full(self.n, 99, np.int64)         # ... frames since he left the floor at the take-off (99: he did not)
         self.rjc_ammo0 = np.zeros(self.n, np.float32)       # ... rockets at the try's start (fewer: the shot of this try is out)
         self.rjc_go = np.zeros(self.n, bool)                # ... the label of the last frame was "jump and fire"
-        self.rc = None                                      # (ROUTE_COPY) the routes on this map (None: none)
-        self.rc_rng = np.random.default_rng(9173)           # (ROUTE_COPY) its own stream: which route a try takes
-        self.rc_r = np.full(self.n, -1, np.int64)           # ... the route of his try (-1: none)
-        self.rc_g = np.zeros(self.n, np.int64)              # ... the goal row of his try's ways
-        self.rc_ph = np.zeros(self.n, np.int64)             # ... the phase (0 to the staging spot, 1 the maneuver, 2 the hop's
-        self.rc_i = np.zeros(self.n, np.int64)              # flight, 3 the gap's, 4 over it); the reference frame
-        self.rc_side = np.ones(self.n, np.int64)            # ... the air strafe's side
-        self.rc_jmp = np.zeros(self.n, bool)                # ... the label of the last frame pressed the jump
-        self.rc_down = np.zeros(self.n, bool)               # ... (hop2) he touched the floor after the hop
-        self.rc_vz = np.zeros(self.n, np.float32)           # ... his upward speed as the last frame ended
-        self.rc_live = np.zeros(self.n, bool)               # ... a counted try not yet ended
-        self.rc_arr = np.zeros(self.n, bool)                # ... the try ends at the armor
         self.way =np.zeros(self.n, np.int64)               # WAYS: his way to his target (0 the shortest, 1 the second set, 2 the third),
         self.way_was = np.zeros(self.n, np.int64)           # ... as it was before this frame's reading,
         self.way_live = np.zeros(self.n, bool)              # ... it was read this frame (with the intention),
@@ -855,8 +842,8 @@ class GameSetupPart:
                 tg = [e["origin"] for e in self.w.entities
                       if e.get("classname", "").startswith(M.GOAL_CLASSES) and "origin" in e
                       and not (T.v14 and e["classname"] == "item_quad")]
-                T.field = (M.NavField(nav, tg + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
-                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.rc_tg + self.nr_tg, world=self.w))     # (TARGETS: the holding places after its own goals; RACE: the spot legs; 2.4a: nr_tg)
+                T.field = (M.NavField(nav, tg + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
+                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.nr_tg, world=self.w))     # (TARGETS: the holding places after its own goals; 2.4a: nr_tg)
                 T.goal_pos = T.field.goals
                 T.jump_obs = bool(ck["jumps"]) if "jumps" in ck.files else False   # trained with the five inputs of a jump ahead
                 T.hand = bool(ck["hand"]) if "hand" in ck.files else False         # ... under his finger limits, with the five inputs of the hand
@@ -1060,8 +1047,10 @@ class GameSetupPart:
         self.stats["run_item"] = np.zeros(1 + len(INTENTS))  # (RUN_TARGET_W) item runs begun, targets drawn by the table by intention
         if MOMENTS:                                          # (MID_START_P, SPAWN_START_P) the saved moments of whole games
             self._moment_init(seed)
-        if RDRILL:                                           # (RDRILL) the rail drill's lines of this map, its state, its books
-            self._rdr_init(bsp, seed)
+        self.stats["rdrill"] = np.zeros(14)                  # (the cut rail drill's counters, all zero: kept for the state proof,
+        self.stats["rdr_band"] = np.zeros(11)                #  which hashes stats whole)
+        self.stats["rdr_shot"] = np.zeros((5, 3))
+        self.stats["rdr_pt"] = np.zeros((2, len(PAY_TERMS)))
         if PRO_START_P > 0:                                 # (PRO_START_P) the moments of the pros' duels on this map
             self._pro_start_init(bsp)
         if OPENINGS:                                         # (OPENINGS) the pros' openings by spawn point
