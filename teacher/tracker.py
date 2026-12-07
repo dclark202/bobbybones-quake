@@ -55,3 +55,78 @@ def np_pass_params(W, prefix="trk."):
 def np_readable(o):
     o = np.asarray(o, np.float32)
     return np.concatenate([1.0 / (1.0 + np.exp(-o[:, :NB])), o[:, NB:]], 1).astype(np.float32)
+
+
+# ---- the torch part (proof 6a), copied from the first repository's sim/tracker.py at 47f2017: make_module (88-126)
+
+
+def make_module(L):
+    """Linear -> ReLU -> Linear -> ReLU -> the outputs; its last layer at zero (every chance 0.5, every quantile 0), from a random stream of
+    its own (the global one untouched)"""
+    import torch
+    import torch.nn as nn
+    assert int(L.get("version", 0)) == VERSION, "tracker: layout version {} expected".format(VERSION)
+
+    class Tracker(nn.Module):
+        def __init__(self):
+            super().__init__()
+            with torch.random.fork_rng(devices=[]):
+                torch.manual_seed(SEED)
+                self.l1 = nn.Linear(int(L["width"]), int(L["hid"]))
+                self.l2 = nn.Linear(int(L["hid"]), int(L["hid"]))
+                self.l3 = nn.Linear(int(L["hid"]), len(OUTS))
+            with torch.no_grad():
+                self.l3.weight.zero_()
+                self.l3.bias.zero_()
+            if L.get("pass"):                                # (2.2a) THE PASS ODDS: one scorer for every place (the trunk's state + the place's numbers ->
+                P_ = L["pass"]                               # 3 logits), from a random stream of its own, its last layer at zero with the measured
+                with torch.random.fork_rng(devices=[]):      # base rates as its bias
+                    torch.manual_seed(SEED + 5)
+                    self.p1 = nn.Linear(int(L["hid"]) + int(P_["n_in"]), int(P_["hid"]))
+                    self.p2 = nn.Linear(int(P_["hid"]), len(P_["horiz"]))
+                with torch.no_grad():
+                    self.p2.weight.zero_()
+                    self.p2.bias.copy_(torch.tensor([math.log(p_ / (1.0 - p_)) for p_ in P_["prior"]]))
+
+        def trunk(self, x):
+            return torch.relu(self.l2(torch.relu(self.l1(x.float()))))
+
+        def forward(self, x):
+            return self.l3(self.trunk(x))
+
+        def pass_logits(self, h, g):
+            """h [B, hid] the trunk's state, g [B, R, n_in] the places' numbers -> [B, R, 3] logits"""
+            hh = h[:, None, :].expand(-1, g.shape[1], -1)
+            return self.p2(torch.relu(self.p1(torch.cat([hh, g.float()], -1))))
+    return Tracker()
+
+# (the torch part's constants, copied from sim/tracker.py lines 32-60 at 47f2017; NB as above)
+VERSION = 1
+SEED = 2201
+OUTS = ("ctl_two", "ctl_one", "ctl_mh", "ctl_ra", "fo_win", "fo_lose", "idie5", "idie10", "hedie5", "hedie10", "con2", "con5",
+        "enh_q10", "enh_q50", "enh_q90", "ena_q10", "ena_q50", "ena_q90")
+QS = (0.1, 0.5, 0.9)
+CTL = slice(0, 4)
+FO = slice(4, 6)
+NEAR_B = slice(6, 12)
+ENH = slice(12, 15)
+ENA = slice(15, 18)
+WIN_F = dict(idie5=200, idie10=400, hedie5=200, hedie10=400, con2=80, con5=200)   # frames (DT 0.025 s)
+# the counters he has, by name (group | input), beside the head's own columns: what he saw and heard of the enemy, what he dealt him since
+# his last respawn, the items he saw or heard him take, how long ago the enemy last died as he knows it, his own respawn
+EXTRA = (("enemy", "noticed in view"), ("enemy", "seen or heard recently"), ("enemy", "damage dealt to the enemy this life"),
+         ("memory", "enemy has the mega health"), ("memory", "enemy has the red armor"),
+         ("memory", "enemy seen with rocket launcher"), ("memory", "enemy seen with railgun"), ("memory", "enemy seen with lightning gun"),
+         ("memory", "enemy seen with machine gun"), ("memory", "enemy seen with shotgun"), ("memory", "enemy seen with grenade launcher"),
+         ("memory", "enemy seen with plasma gun"), ("memory", "enemy seen with heavy machine gun"), ("memory", "enemy seen with gauntlet"),
+         ("memory", "time since his own respawn"), ("memory", "enemy's last death known"), ("memory", "time since the enemy's last death"),
+         ("v02 believed", "seconds since he last heard him"))
+PASS_HORIZ = (1.0, 2.0, 4.0)                                  # (2.2a, the owner's go of 11-16: the odds the enemy passes each target's place)
+PASS_FR = tuple(int(round(h_ / 0.025)) for h_ in PASS_HORIZ)
+PASS_R_XY, PASS_R_Z = 192.0, 128.0                            # ("passes": sim/passodds.py's rule, within this across and up or down)
+PASS_TARGETS = tuple(range(1, 8)) + tuple(range(9, 17))       # (the targets that are a place: the items and the holding places)
+PASS_HID = 64
+SEEN_BINS = (1.0, 3.0, 10.0)                                  # (the range's width by seconds since he last saw or heard the enemy)
+O22 = ("hp", "armor", "es_h", "es_a", "seen_t", "reach", "win_b", "win_it")   # (the simulators' per-seat numbers after each step: sim/train_duel_rnn.py)
+
+import math                                                  # noqa: E402 (make_module's pass-odds prior)

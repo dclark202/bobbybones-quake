@@ -120,3 +120,18 @@ class NpFight:
         x_ = norm_in(self.L, xr_)
         lev_, V_ = np_forward_lever(self.P, x_)
         return dict(lev=lev_, V=V_, x=x_, trk=trk_)
+
+
+# ---- the torch part (proof 6a), copied from the first repository's sim/fightnet.py at 47f2017: lever_vec (121-130)
+
+
+def lever_vec(add, n_target, xp=np):
+    """(2.2c) the lever's add on his target logits [B, n_target]: add [B] in the column of "the enemy", zeros elsewhere"""
+    if xp is np:
+        v_ = np.zeros((len(add), int(n_target)), np.float32)
+        v_[:, EN_INTENT] = np.asarray(add, np.float32)
+        return v_
+    import torch
+    v_ = torch.zeros(tuple(add.shape) + (int(n_target),), dtype=torch.float32, device=add.device)
+    v_[..., EN_INTENT] = add.float()
+    return v_

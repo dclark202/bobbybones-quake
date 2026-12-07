@@ -112,3 +112,158 @@ def forward_np(lay, P, x, hm=None, bt=None, bg=0.0):
     qa = None
     r = _block(P, "b2", t[:, read], t, lay["heads"], gate, qa)
     return _norm(r.reshape(len(x), -1)) @ P["door.weight"].T
+
+
+# ---- the torch part (proof 6a), copied from the first repository's sim/attn.py at 47f2017: make_module (166-312)
+import os
+
+BTOK_SEED = 4142                                             # (sim/attn.py line 65)
+
+
+def make_module(lay, out_dim=256, seed=0):
+    """the torch part: .forward(x [B, obs_dim], already normalised) -> [B, out_dim], what the door lets through"""
+    import torch
+    import torch.nn as nn
+
+    import torch.nn.functional as F_
+
+    D, H_ = lay["D"], lay["heads"]
+    AMP = os.environ.get("ATTN_AMP", "1") == "1"            # on the card the attention part is worked out at half precision (bfloat16):
+                                                             # with whole sequences of 384 frames in an update it is what fills the card
+
+    def norm(x):                                             # (x - mean) / sqrt(variance + 1e-5) over the last axis, no learned scale
+        return F_.layer_norm(x, (x.shape[-1],), None, None, 1e-5)
+
+    class Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q, self.k, self.v, self.o = (nn.Linear(D, D, bias=False) for _ in range(4))
+            self.f1, self.f2 = nn.Linear(D, 2 * D, bias=False), nn.Linear(2 * D, D, bias=False)
+
+        def forward(self, xq, xall, gate=None, qadd=None):
+            B, Q, T = xq.shape[0], xq.shape[1], xall.shape[1]
+            hd = D // H_
+            q = self.q(norm(xq))
+            if qadd is not None:                             # ("mem") the query's part from his memory of the frame before
+                q = q + qadd
+            q = q.view(B, Q, H_, hd).transpose(1, 2)
+            na = norm(xall)
+            k = self.k(na).view(B, T, H_, hd).transpose(1, 2)
+            v = self.v(na).view(B, T, H_, hd).transpose(1, 2)
+            y = xq + self.o(F_.scaled_dot_product_attention(q, k, v, attn_mask=None if gate is None else gate.to(q.dtype)[None, :])
+                            .transpose(1, 2).reshape(B, Q, D))                                           # softmax(q k' / sqrt(hd) + gate) v
+            return y + self.f2(F_.relu(self.f1(norm(y)), inplace=True))
+
+    class Attn(nn.Module):
+        def __init__(self):
+            super().__init__()
+            g = torch.Generator().manual_seed(seed)
+            embs = []
+            for k in lay["kinds"]:
+                if k["name"] in DROP_SHUT:                       # (1.7) its throwaway default start from a stream of its own: the global
+                    with torch.random.fork_rng(devices=[]):      # stream after is the network's without the kind (its weights come from g)
+                        embs.append(nn.Linear(len(k["idx"][0]), D, bias=False))
+                else:
+                    embs.append(nn.Linear(len(k["idx"][0]), D, bias=False))
+            self.emb = nn.ModuleList(embs)
+            for k_, e in zip(lay["kinds"], self.emb):
+                self.register_buffer("idx_" + k_["name"], torch.tensor(k_["idx"], dtype=torch.long) % (lay["obs_dim"] + 1), persistent=False)   # -1 -> a column of zeros
+                with torch.no_grad():
+                    e.weight.copy_(torch.randn(e.weight.shape, generator=g) / max(1.0, e.weight.shape[1]) ** 0.5)
+            self.fast_emb = False
+            by_w, orig_off, cur_off = {}, [], 0
+            for i_, k_ in enumerate(lay["kinds"]):
+                m_i, w_i = len(k_["idx"]), len(k_["idx"][0])
+                by_w.setdefault(w_i, []).append((i_, m_i, cur_off))
+                cur_off += m_i
+            self._fgrp = []
+            inv_perm = [0] * cur_off
+            g_pos = 0
+            for w_i, items_w in by_w.items():
+                bname = "_fidx_{}".format(w_i)
+                fidx = torch.cat([getattr(self, "idx_" + lay["kinds"][i_]["name"]) for i_, _, _ in items_w], 0)
+                self.register_buffer(bname, fidx, persistent=False)
+                self._fgrp.append((w_i, [(i_, m_i) for i_, m_i, _ in items_w], bname))
+                for _, m_i, o0 in items_w:
+                    for q_ in range(m_i):
+                        inv_perm[o0 + q_] = g_pos
+                        g_pos += 1
+            self.register_buffer("_fperm", torch.tensor(inv_perm, dtype=torch.long), persistent=False)
+            self.mark = nn.Parameter(torch.randn(lay["tokens"], D, generator=g) * 0.1)
+            self.b1, self.b2 = Block(), Block()
+            for b in (self.b1, self.b2):
+                for l in (b.q, b.k, b.v, b.o, b.f1, b.f2):
+                    with torch.no_grad():
+                        l.weight.copy_(torch.randn(l.weight.shape, generator=g) / l.weight.shape[1] ** 0.5 * (0.5 if l in (b.o, b.f2) else 1.0))
+            self.door = nn.Linear(2 * D, out_dim, bias=False)
+            nn.init.zeros_(self.door.weight)
+            self.read = list(lay["read"])
+            self._kv = None                                      # (1.7, DROP_SHUT) the rows kept for the gate as it was last looked at
+            self._keep, self._read_k = None, list(lay["read"])
+            if lay.get("gated"):                                 # (see GATE_SHUT)
+                self.register_buffer("gate", torch.zeros(lay["tokens"]))
+            else:
+                self.gate = None
+            self.bgate = 0.0                                     # ("btok", see there) shut: the token is not there
+            if lay.get("btok"):                                  # (made from a stream of its own: the global stream is untouched)
+                with torch.random.fork_rng(devices=[]):
+                    torch.manual_seed(BTOK_SEED)
+                    self.btok_emb = nn.Linear(int(lay["btok"]), D, bias=False)
+                    with torch.no_grad():
+                        self.btok_emb.weight.copy_(torch.randn(self.btok_emb.weight.shape) / max(1.0, float(lay["btok"])) ** 0.5)
+                    self.btok_mark = nn.Parameter(torch.randn(D) * 0.1)
+            if lay.get("mem"):                                   # ("mem", see there) zeros: the exact start
+                self.mq = nn.Linear(int(lay["mem"]), len(lay["read"]) * D)
+                nn.init.zeros_(self.mq.weight)
+                nn.init.zeros_(self.mq.bias)
+
+        def kept(self):
+            """(1.7, DROP_SHUT) the rows kept and the read rows among them; looked at again only when the gate was changed (its
+            version: the trainer sets it in place between rollouts) or moved"""
+            g = self.gate
+            if g is None or not drop_rows(lay):
+                return None, self.read
+            kv = (g._version, g.data_ptr())
+            if kv != self._kv:
+                keep, rd = kept_rows(lay, g.detach().float().cpu().numpy())
+                self._keep = None if keep is None else torch.tensor(keep, dtype=torch.long, device=g.device)
+                self._read_k, self._kv = rd, kv
+            return self._keep, self._read_k
+
+        def forward(self, x, hm=None, bt=None, bg=None):
+            """bt [B, F]: the brain's token's numbers (a layout with "btok"); bg: its gate (default: self.bgate). With the gate
+            at 0 or no bt the token is left out: exactly the sums without it"""
+            g_b = float(self.bgate if bg is None else bg)
+            use_b = bt is not None and g_b > 0.0 and getattr(self, "btok_emb", None) is not None
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=AMP and x.is_cuda):
+                xp = torch.cat([x, x.new_zeros(x.shape[0], 1)], 1)
+                if self.fast_emb:
+                    grp_outs = []
+                    for _, spec, bname in self._fgrp:
+                        Xg = xp[:, getattr(self, bname)].transpose(0, 1)
+                        Wg = torch.stack([self.emb[i_].weight.t() for i_, m_i in spec for _ in range(m_i)], 0)
+                        grp_outs.append(torch.bmm(Xg, Wg).transpose(0, 1))
+                    t = torch.cat(grp_outs, 1).index_select(1, self._fperm)
+                    t = torch.cat([t, x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                else:
+                    toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
+                    t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                gate = self.gate
+                keep, read = self.kept()
+                if keep is not None:                             # (1.7, DROP_SHUT) a shut order token: not there at all
+                    t = t.index_select(1, keep)
+                    gate = gate.index_select(0, keep)
+                if use_b:                                        # ("btok") the brain's token, after the summary
+                    tb = (self.btok_emb(bt.float()) + self.btok_mark)[:, None]
+                    t = torch.cat([t, tb.to(t.dtype)], 1)
+                    g0 = gate if gate is not None else t.new_zeros(t.shape[1] - 1, dtype=torch.float32)
+                    gate = torch.cat([g0.float(), g0.new_full((1,), math.log(g_b), dtype=torch.float32)])
+                t = self.b1(t, t, gate)
+                qa = None
+                if hm is not None and getattr(self, "mq", None) is not None:
+                    qa = self.mq(hm.half().float()).view(x.shape[0], len(self.read), D)
+                r = self.b2(t[:, read], t, gate, qa)
+                out = self.door(norm(r.reshape(x.shape[0], 2 * D)))
+            return out.float()
+
+    return Attn()
