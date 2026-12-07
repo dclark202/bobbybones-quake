@@ -110,7 +110,7 @@ start. **The hunt does not end on sight:** `note_hunt` (carry-trainer `game/game
 enemy is in view, which ends the trip and gives the target's draw new random numbers as the fight starts. In 3.0d seeing him
 marks only the arrival; the hunt ends when he dies or nothing is believed of him.
 
-**A2 (owner 12-07, W-055: nothing takes over or pushes his movement, anywhere).** The movement network's three adds (W-047:
+**ON HOLD (owner 12-07, W-056): this was a misreading of his words. He forbids a hard override of movement; he did not ask for the movement network's adds to be removed. Not decided; do not build from it.** **A2 (owner 12-07, W-055: nothing takes over or pushes his movement, anywhere).** The movement network's three adds (W-047:
 into his memory's input, `legs_door`; the weighted choice, `legs_gate`; the direct layer, `legs_motor`; first repository
 `sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied by one factor on the run's schedule: 1 at update 0, 0 at update 25, on
 every frame, in contact or not. From update 25 the part adds nothing and is deleted from the network that is saved at the end

@@ -66,7 +66,7 @@ Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
 same and takes it from here. The fight options' points and the pros' spots no longer stand in for his place.
 
-**N2. The movement network adds nothing, anywhere** (R1; decided W-055). Its three adds go from full at update 0 to nothing at
+**ON HOLD (owner 12-07, W-056): this was a misreading of his words. He forbids a hard override of movement; he did not ask for the movement network's adds to be removed. Not decided; do not build from it.** **N2. The movement network adds nothing, anywhere** (R1; decided W-055). Its three adds go from full at update 0 to nothing at
 update 25 on every frame, and the part is then gone. He walks by his own keys from his ways' inputs.
 
 **N3. Body, then aim, then fire: one choice in the hands' own output layer.** Not a part beside it and no cost on its size.

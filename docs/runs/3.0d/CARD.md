@@ -219,7 +219,7 @@ game, and each seat under its own hand.
 4. **The control for the checks is 3.0c's end under its own settings, 2.2e's end every fourth** ("yes").
 5. **Length: "100 / 12 hrs"**: 100 updates, 12 hours at the most (3.0c made 146 updates in 15 hours 43 minutes).
 
-6. **Nothing takes over or pushes his movement, anywhere** (owner 12-07, W-055: "ABSOLUTELY NOTHING should take over movement,
+6. **ON HOLD (owner 12-07, W-056): this was a misreading of his words. He forbids a hard override of movement; he did not ask for the movement network's adds to be removed. Not decided; do not build from it.** ~~Nothing takes over or pushes his movement, anywhere~~ (owner 12-07, W-055: "ABSOLUTELY NOTHING should take over movement,
    period"). **A2 is replaced:** the movement network's three adds (into his memory's input, the weighted choice, the direct
    layer onto his key and turn scores) go to zero **everywhere**, in a fight and out of one, from full at update 0 to nothing at
    update 25; they do not come back after sight is lost. From update 25 his keys and his turn are his own network's alone. He
