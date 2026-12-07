@@ -8,6 +8,11 @@ start = "data/runs/start_30c_end"       # the folder the run starts from (policy
 updates = 1000                          # the most updates the run trains
 until = "2026-12-08 06:00"              # the local time it stops at (after the first save at or past it), on the trainer's own clock
 
+[checks]                                # the control the run is checked against every check_every updates and at its end (checks/trainer_entry.py)
+control = "data/runs/start_30c_end/control_22e.pt"   # 3.0c's control, 2.2e's end (the first repository's duel_gru_3_0c/keep/control_22e.pt, copied)
+label = "control_22e"                   # its name in the checks' log
+# games, minutes, procs, maps: checks/trainer_entry.py's own (20 games a map, 10 minutes, 8 processes, the ten maps) when not named
+
 # A value that changes during the run: a straight line on the update clock, the from value up to its from update, the to value from its
 # to update; it never holds or steps back. Only a trainer setting (settings/train30.toml). None in this template.
 # [[schedule]]
