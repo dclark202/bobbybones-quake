@@ -69,6 +69,8 @@ def main():
         for p in need:
             if not os.path.exists(p):
                 bad.append("the start is missing {}".format(p))
+        if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
+            bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
         if not bad:
             files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
             snaps = sorted(os.listdir(os.path.join(start, "snapshots")))
@@ -87,6 +89,28 @@ def main():
     print("LOG {}".format(os.path.join(run_dir, "trainer.log")))
     print("MASK {}".format(a.trainer_cpu_mask))
     print("COMMAND {} {} {}".format(sys.executable, os.path.join(HERE, "trainer30.py"), os.path.abspath(o.run_file)))
+
+
+SAVE_DIALS = (("turn_mid_g", "turn_mid30.g"), ("turn_mid_g", "turn_mid_g"), ("legs_smooth_m", "legs_smooth_m"),
+              ("dead_tok_fade", "dead_tok_fade"), ("mid_bias_level", "mid_bias_level"), ("unmap_fade", "unmap_fade"),
+              ("legs_pos_yaw", "legs_pos_yaw"), ("legs_soft_floor", "legs_soft_floor"), ("legs_yaw", "legs_yaw_g"),
+              ("legs_yaw_gate", "legs_yaw_gate"), ("legs_look_fade", "legs_look_fade"))   # (the trainer's resume: SAVE_DIAL_NAMES)
+
+
+def save_dials(path, a):
+    """each blend dial the save holds, printed beside the settings file's value -> the refusals (a value that differs)"""
+    import torch
+    ck = torch.load(path, weights_only=False, map_location="cpu")
+    out = []
+    for n, k in SAVE_DIALS:
+        v = dict(ck["turn_mid30"]).get("g") if k == "turn_mid30.g" and "turn_mid30" in ck else ck.get(k)
+        if v is None:
+            continue
+        v, s = min(1.0, max(0.0, float(v))), getattr(a, n)
+        print("dial {}: the save {} ({}), the settings file {}".format(n, v, k, s))
+        if min(1.0, max(0.0, float(s))) != v:
+            out.append("the save {} holds {} {} and the settings file names {}: set the settings file to the save's value".format(path, k, v, s))
+    return out
 
 
 if __name__ == "__main__":

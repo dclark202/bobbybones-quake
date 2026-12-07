@@ -1,8 +1,9 @@
 # The trainer of 3.0c's network, carried (stage 7b, W-045)
 
-Status: **built to the point where it runs here to its first learning step; not yet proven equal to the first repository's on
-this repository's game, and not startable** (the network's modules and the checks are W-039's and not on its branch yet). What is
-done, what is proven, and what is left are below; the left list is exact so a fresh worker can continue.
+Status: **proven equal to the first repository's trainer on this repository's game (P1, two updates from 3.0c's end, every
+quantity of the learning; the only differences are the cut parts' own numbers); not startable**: the network's 32 modules and the
+checks are W-039's and are not on its branch (`carry-teacher` at 8941852 holds the names' tests and SPEC.md only). What is done,
+what is proven, and what is left are below; the left list is exact so a fresh worker can continue.
 
 ## 1. Inventory: what runs when 3.0c trains
 
@@ -56,8 +57,7 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
    set (41) is read as the setting of its dial; the 9 arguments it set are settings at their end values. The ramp, the live file, its
    accept checks and `live_settings.env` are gone with it. A value that changes during a run is a schedule in the run's own file
    (`settings30.run_file`, `apply_schedules`: a straight line on the update clock, a function of the update alone, so it never holds
-   or steps back). 26 cells are also written by the resume from the save (the network's own blend dials: turn_mid_g, dead_tok_fade,
-   legs_yaw, lev_g, held_g, pull_g, ...): they are not settings; they come from the save, as they did.
+   or steps back). 26 cells the live file set are also written elsewhere (listed in 5 below).
 3. **Folded again** with the live values known (61 more folds).
 4. **Edited by hand** (each a commit): the worker builds this repository's game by `new_game()` from `settings/game.toml` and gives
    list 30c's 907 inputs taken by name (`teacher/train/game30.py`, `teacher/inputs_30c.flatten`); its replies are the first
@@ -68,7 +68,23 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
    (HABIT_P 0, and the pros' tables they read) and the rail drill's reads (RDRILL_P 0) cut; the checks are called every
    `check_every` updates through W-039's entry point, and fail loudly while it is missing.
 
-`teacher/train/trainer30.py` is now 9,129 lines (from 14,950).
+5. **The dials the save holds** (W-045 carry 8). The live file set 26 cells that other code also writes. Ten are blend dials a save
+   of 3.0c's line holds, which the first repository took from the save unless the command named the argument (in silence): here
+   the save's value plays, the trainer prints each beside the settings file's value and **refuses to start when they differ**, and
+   `start30.py` does the same check before a start (and in the dry run). 3.0c's end save: turn_mid_g 1.0 (`turn_mid30.g`; also
+   `turn_mid_g` 1.0), dead_tok_fade 1.0, legs_yaw 1.0 (`legs_yaw_g`), legs_smooth_m 0, mid_bias_level 0, unmap_fade 0, legs_pos_yaw 0,
+   legs_soft_floor 0, legs_yaw_gate 0, legs_look_fade 0. The settings file had turn_mid_g 0 and dead_tok_fade 0 (the command's values,
+   which the save overrode in silence): now 1.0 and 1.0 (PLAYED.md). Three are settings the trainer fills into the network over the
+   save's value, each printed beside the save's: pull_g 2.0 (save 2.0), held_g 1.0 (save 1.0), head2_gate 0.0 (save 0.0). lev_g 1.0,
+   fgt_gate 0.0 and h2_wadd 0.0 are settings only (the save has none). fgt_g, fgt_w, practice_p are set to 0 after they are read
+   (marked "NOTHING ACTS ON IT HERE"). The rest are the network's own numbers for parts 3.0c's network does not have (cmb_g, padd,
+   fadd, keep_g, keepq_g, w24's g; h2 mix 0.0 from the save, h2_hscale off): no setting, nothing to check.
+6. **The record and rule 7** (carry 7, 8): the update's record no longer reads the 35 counters the carried game never fills (list in
+   carry 7's commit); 15 settings cut with their code (intent_teach x4, rj_teach_w/warm/band/done, brain_human_w, info_pay/delay/warm,
+   h2_wpg, ord_kl, cgaz_seed_w); game30.py's nine values for cut parts removed (its four block sizes stay: the saved network's layouts
+   are counted in them). `settings/train30.toml`: 234 names, each with its unit and one line read from the code path that uses it.
+
+`teacher/train/trainer30.py` is now 8,888 lines (from 14,950).
 
 ## 3. Proofs
 
@@ -77,31 +93,38 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
 | P1a | The first repository's trainer against itself, same seed (`--seed 7`), rollouts overlapping the learning as 3.0c ran | First rollout equal on every tensor; the learning steps differ (n frames, losses, gradients): the next rollout's thread draws from torch's shared random stream while the learning step draws its pieces from it, and the order of the two threads' draws is timing. The run itself is not repeatable |
 | P1b | The same, the next rollout's thread waited for where it starts (`patch.py`; it still plays with the pre-update weights) | Two runs: equal (the folded trainer's run below equals both) |
 | P1c | The folded trainer (14,950 -> 11,388 lines) against the original, serialized, seeded, CPU, two updates from 3.0c's end | **Equal to the bit on 167 quantities**: every tensor of both rollouts (inputs, actions, log-probabilities, values, pay, done flags, ... 52 each), every scalar of every learning step (the loss and each term, the gradient's size whole and by parameter), every parameter and buffer of every network (pol, the league's, the fight network's, the win value's, the plan's) and the optimiser's state after each update |
-| P1d | The carried trainer on this repository's game against P1b | **Not equal yet.** At the first frame, list 30c's "b24h sight" inputs (columns 840 to 885) are 0 in the first repository and not here: its workers made the first frame's inputs under the command's values (SIGHT24_G 0) before the live file set the end values (1.0); here the game is built at the end values. The reference must be run with PLAYED.md's values set from the start (as the replay proof's recordings were), then compared again. The carried trainer then stopped at the first update's record (`KeyError: 'arena'`: the record reads counters the game's carry cut) |
-| P2 | `tools/train30_start.ps1 -Run _template30 -DryRun` | Runs every check and refuses, correctly: the network's 33 modules missing, the checks missing, the start folder missing. Log: `data/carry/proof/w045/p2_dryrun.log` |
-| P3 | Two updates at full size here | Not run (P1d first) |
+| P1d | The carried trainer on this repository's game (`here/p1g`) against the reference run at 3.0c's END values from frame 0 (`ref/p1i`: `run_ref.py --played-end`: every simulator name of the final live.json and live_settings.env in the environment, `--turn-mid-g 1 --dead-tok-fade 1`; its log shows the live file changing no simulator value, only trainer cells set before the first rollout's first action) | **Equal to the bit on 165 of 167 quantities**; the two others are `hb_acc` of each rollout, the cut habits' record counters, in the reference only. The first frame's "b24h sight" difference of the earlier run was the reference's start values (SIGHT24_G 0 before the live file's 1.0), not the game. The update record (`compare_record.py`): every field the carried trainer writes equals the reference's (1,806 and 1,869 fields; the reference's others are the cut counters', the habits' and the live file's) |
+| P1e | The same after the rule-7 cuts, the dials' check and game30's cuts (`here/p1i` against `ref/p1i`) | **163 equal**; the four others are the cut parts' own: `hb_acc` (twice) and `ik_l`, the cut item-rule lesson's loss (0.0 in every step of the reference). Record: 1,801 and 1,864 fields, all equal (the five fewer: the cut parts' fields) |
+| P2 | `tools/train30_start.ps1 -Run _template30 -DryRun` (after carry 8) | Runs every check and refuses, correctly: the network's 32 modules missing, the checks missing, the start folder missing. Log: `data/carry/proof/w045/p2b_dryrun.log` |
+| P3 | Two updates at full size here | Not run: it needs the network's modules in this repository (W-039) |
 
 ## 4. Left, in order
 
-1. **P1d to equality.** Run the reference (`teacher/train/proof/run_ref.py`) with the environment at PLAYED.md's values from the
-   start (the command's `set` values laid over by the final live file's simulator names, and `--turn-mid-g 1 --dead-tok-fade 1`), and
-   compare with `run_here.py`'s run (`compare.py`). Then cut, from the update's record, every counter the game no longer gives (the
-   first: `agg["arena"]`; list them from the game's `env.stats` keys against the record's `agg[...]` reads), and run again until
-   every quantity is equal (the hint-kill count's `G == 2 and` test and the rail drill's zeros are already the same by construction).
-2. **The network's modules from W-039.** `trainer30.py` imports 33 modules of the first repository by name (the list in the dry run's
-   log); the proof runs put the first repository's `sim/` last on the path. When `carry-teacher` has them in `teacher/`, the imports
-   change to them (and the `Policy` class and its helpers that still sit inside `main()`, copied from the first repository, are
-   replaced by W-039's, with P1 run again).
-3. **The checks' entry point from W-039**: `checks/trainer_entry.py` with `start(run_dir=, save=, update=)` (the name is the trainer's
-   proposal; W-039 decides it).
-4. **`folded.json`**: write, from the fold logs, each kept setting's folded tests (the test, its outcome, the other names' values), so
-   `settings30.check_folded` refuses a value that would take a deleted branch. Until then the loader checks names only.
-5. **Parts at zero still in the code** (rule 7): settings at 0 whose code is not behind an `if` on them and so was not folded (for
-   example `h2_copy`, `h2_wpg`, `item_floor_w`, `intent_teach_w`, `rj_teach_w`, `brain_human_w`, `ord_kl`, `pass_w`, `sfade`,
-   `logit_l2`, `cgaz_seed_w`, `keep_teach`): each is a cut by hand, with P1 after.
-6. P3 at full size (30 workers, 168 matches, 360 minibatches) with seconds per update beside 3.0c's (`metrics.jsonl` "time").
-7. 3.0c's end copied under `data/runs/` as a start folder (policy.pt, opt.pt, metrics.jsonl, snapshots/): a copy out of the first
-   repository, on the owner's word.
+1. **The network's modules from W-039** (`carry-teacher` had none at 8941852). The swap, when they are there: `git merge
+   carry-teacher`; the trainer's 32 bare-name imports (ahead, appraise, attn, belief, branch, btoken, change_kinds, control, desc22,
+   fight22, fightnet, fightodds, h2freeze, head, head2, knownodds, legs_unify, mapsense, outlook, passodds, readouts24, rule_fade,
+   slowhalf, slowmem, slowplan, spaceread, spawnodds, stay, track, track_z, tracker, win_value) become imports of teacher/'s modules;
+   the `Policy` class inside `main()` (trainer30.py, `class Policy(nn.Module)` and its helpers JumpCat, KeyCat: copied from the first
+   repository) is replaced by W-039's, the save loaded through W-039's loader; the worker's inputs already go through
+   `teacher.inputs_30c.flatten` by name; the actions through W-039's decoder if it has one. Then P1 again (`run_here.py` without
+   `--modules`) against `ref/p1i`, and the dry run.
+2. **The checks' entry point from W-039**: `checks/trainer_entry.py` with `start(run_dir=, save=, update=)` (the trainer's proposal).
+3. **P3** at full size (30 workers, 168 matches, 360 minibatches, the graphics card) with seconds per update beside 3.0c's
+   (`metrics.jsonl` "time"), after 1.
+4. **Rule 7, the rest** (each a cut with its code, P1 after):
+   - the 63 settings marked "NOTHING ACTS ON IT HERE" in `settings/train30.toml` (read, but the value changes nothing: read after a
+     return, overwritten, stored and never read, functions never called, printed or recorded only, parts 3.0c's network lacks);
+   - the pass-odds part (pass_odds 0: PASS_ON False; pass_w, pass_warm), sfade (0: the strategy columns times 1; it is a gate inside
+     the old network's forward, `pol.rfg2`, so it goes with W-039's network), the weapon key's ratio buffers that fed only the cut
+     h2_wpg terms (`b_lpw`, `LPW_PX`, `WP_ACC`), and EN_I/TG_I (used only by the cut item-rule lesson);
+   - the rail drill's and the races' frames: the worker sends `delta["rdr"]` zeros, and from them the trainer builds rdr_np, b_rdr,
+     b_rdx, b_rce, b_rcr, FRD_, B_RDR/B_RDRF/B_HO, RDR_NF, RDR_SKIP, RDR_ACC (all zeros or no-ops); to cut together. `pol.rdr_emb` and
+     its Adam (`rdr_opt` in the save) are in the saved network's state: they stay until W-039's network decides;
+   - zero_unconditional terms found (multiplied by 0, not behind an `if`): aux_trunk 0 (`0 * h + h.detach()`), h2_wadd 0 (head2's
+     weapon add), head2_cap/head2_gate 0 (head2's gate times its plan input), track_parts' `vel:0`, ent_heads' eight zero weights.
+5. **`folded.json`**: write, from the fold logs, each kept setting's folded tests, so `settings30.check_folded` refuses a value that
+   would take a deleted branch. Until then the loader checks names only.
+6. 3.0c's end copied under `data/runs/` as a start folder (policy.pt, opt.pt, metrics.jsonl, snapshots/): on the owner's word.
 
 ## 5. Found in the old trainer that does not do what its name says (not changed)
 
@@ -110,5 +133,7 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
   stream.
 - The live file's values do not reach the first frame: the workers send their first inputs before the trainer applies `live.json`,
   so a run's first frame is played under its command's start values whatever the live file says (P1d).
+- The save's blend dials overrode the command's values in silence: 3.0c's command says `--turn-mid-g 0 --dead-tok-fade 0`, its save
+  holds 1.0 for both, and the save's played (a resumed run with no argument named takes the save's).
 - `habit_push` is called on every league frame of every rollout and adds zeros when HABIT_P is 0; its tables are the pros' own
   choices (a weapon by distance), a use of people's recordings rule 13 forbids, at zero in 3.0c.
