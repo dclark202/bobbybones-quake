@@ -160,7 +160,6 @@ class GameSetupPart:
             self.zone_map = zones_.MAPS.index(name) if name in zones_.MAPS else -1
         self.sc_style = 0                               # target movement: 0 random (training), else STYLES index
         self.close_band = (300.0, 700.0)                # distance of "close" spawns (test rooms set their own)
-        self.fixed_kind = None                          # test rooms: (kind, scripted type for the odd player)
         self.goal = np.full(group * n_matches, -1, np.int64)  # MOVE rounds: index of the goal item
         self.phi = np.zeros(group * n_matches, np.float32)    # estimated seconds to the goal
         self.walls = np.ones((group * n_matches, N_WALL), np.float32)
@@ -252,47 +251,7 @@ class GameSetupPart:
             if os.path.exists(ct_):
                 self.cell_table = np.load(ct_).astype(np.float32)
         self.resp_t = np.full(self.n, 99.0, np.float32)[:, None].repeat(4, 1)   # seconds since an item respawn was heard: mega, red, weapon, small
-        # Test map ("lab"): fixed rooms described in maps/<map>/rooms.json (tools/make_lab_map.py). On such a map
-        # every round is a lab room: an aim room (fixed placement, walking or jumping target) or a movement course.
-        # New courses added to the map file are picked up here without code changes.
-        self.lab, self.courses = None, []
-        for cand in (os.path.join(_paths.REPO, "maps", name, "rooms.json"),
-                     os.path.join("/ql/maps-data", name, "rooms.json")):
-            if os.path.exists(cand):
-                self.lab = json.load(open(cand))
-                break
-        # places that hurt (lava) or kill (a void), from the map's rooms.json: x0, y0, z0, x1, y1, z1, damage a second
-        # (1000 or more = death). A player is in one when his feet are.
-        self.hurt_zones = np.array((self.lab or {}).get("hurt", []), np.float32).reshape(-1, 7)
         nn2 = group * n_matches
-        self.course = np.full(nn2, -1, np.int64)        # movement course a player is running (-1 = none)
-        self.prog = np.zeros(nn2, np.float32)           # distance along the course's path
-        self.seg = np.zeros(nn2, np.int64)
-        self.c_t = np.zeros(nn2, np.float32)            # seconds in this attempt
-        self.c_top = np.zeros(nn2, np.float32)
-        self.c_h = np.zeros(nn2, np.float32)
-        self.c_phi = np.zeros(nn2, np.float32)
-        self.c_cp_idx = np.zeros(nn2, np.int64)
-        self.lab_zone = np.zeros((n_matches, 4), np.float32)
-        self.lab_home = np.zeros((n_matches, 3), np.float32)
-        self.lab_subj = np.zeros((n_matches, 4), np.float32)    # subject spot and facing
-        self.lab_jump = np.zeros(n_matches, bool)
-        self.lab_p = (0.4, 0.6)                         # share of lab rounds: aim rooms / movement courses
-        self.lab_force = None                           # test suite: dict(kind=..., weapon / where / jump / course)
-        self.lab_aim_len, self.course_len = 25.0, 30.0
-        self.lab_len = np.full(n_matches, 30.0, np.float32)     # length of the lab round each match is in
-        self.items_room = np.zeros(nn2, bool)           # player is in the items room (mega health and red armor on timers)
-        self.lab_items_p = 0.0                          # chance that a course round is the items room instead
-        # Run-and-gun (off unless lab_gun_p > 0): the first player runs a course with a weapon, the second is a
-        # target that keeps appearing ahead of him beside the path. Damage pays in proportion to the runner's speed.
-        self.lab_gun_p = 0.0
-        # Arena (third value of lab_p): the two players of a match fight each other in the aim box or the
-        # environment box, with the same one or two random weapons. No room to avoid each other.
-        self.arena = np.zeros(n_matches, np.int64)      # 0 = not an arena round, 1 = aim box, 2 = environment box
-        self.arena_len = 30.0
-        self.arena_rooms = (1, 2)                       # rooms used for arena rounds: 1 = aim box, 2 = environment box
-        self.arena_sets = None                          # or a list of weapon sets: each player draws his own (uneven fights)
-        self.arena_full_p = 0.5                         # share of arena rounds with the full weapon set (else two random weapons)
         self.percept = np.zeros((self.n, 2), np.float32)  # error on the seen direction to the enemy (yaw, pitch), degrees
         self.percept_sigma = PERCEPT_SIGMA
         self.bearing = np.zeros((self.n, 2), np.float32)    # the true direction to the enemy last frame (yaw, pitch; for PERCEPT_SPEED)
@@ -868,9 +827,6 @@ class GameSetupPart:
         self.round_fac = self.rng.uniform(0.67, 1.33, n_matches).astype(np.float32)   # this round's length, as a share of the nominal one
         self.pain_t = np.full(nn2, 99.0, np.float32)    # seconds since this player last heard the enemy's pain sound
         self.pain_b = np.zeros(nn2, np.int64)           # which one: 0 under 25 health, 1 under 50, 2 under 75, 3 above
-        self.arena_stack = True                         # arena rounds: random health and armor, the same for both players
-        self.arena_hp = np.full(n_matches, SPAWN_HP, np.float32)
-        self.arena_ar = np.zeros(n_matches, np.float32)
         self.zoom = np.zeros(nn2, bool)                 # zoomed in
         self.fire_last = np.zeros(nn2, bool)            # the fire button as the finger has it
         self.mouse_hold = np.full((nn2, 2), 99, np.int64)
@@ -880,10 +836,6 @@ class GameSetupPart:
         self.trail_t = np.full(nn2, 99.0, np.float32)   # seconds since the last enemy bullet / rail / lightning line seen
         self.trail_p = np.zeros((nn2, 3), np.float32)   # the point of that line nearest to this player
         self.no_walk = False                            # True: the walk key does nothing
-        self.gun_courses = ("speed", "ramps", "slalom", "turns")
-        self.gun = np.zeros(nn2, bool)                  # player is a run-and-gun runner
-        self.gun_w = np.zeros(n_matches, np.int64)      # his weapon
-        self.gun_tp = np.zeros(n_matches, np.float32)   # how far along the path the target stands
         self.items_len = 120.0
         if nav and os.path.exists(nav):                 # movement goals: mega, red and yellow armor
             goals = [self.item_pos[k] for k, d in enumerate(self.item_def) if d[4] in ("MH", "RA", "YA")]
@@ -1101,9 +1053,7 @@ class GameSetupPart:
         self.stats["intent_frames"], self.stats["intent_trips"], self.stats["intent_reach"] = np.zeros(len(INTENTS)), np.zeros(4), 0.0
         self.stats["big_up"], self.stats["big_frames"] = np.zeros(2), 0      # mega / red: frames lying there, frames
         self.big_ids = [next((k_ for k_, d_ in enumerate(self.item_def) if d_[4] == lab_), -1) for lab_ in ("MH", "RA")]
-        # per course: attempts, finishes, time (finished attempts), distance, top speed, speed sum, frames, falls, height
-        self.stats["course"] = np.zeros((16, 9))
-        self.lab_course_ids = list(range(len(self.courses)))     # courses used when a lab round picks one
+        self.stats["course"] = np.zeros((16, 9))            # (kept for the state proof: the counters of the cut test-map courses)
         self._game_init()
         self._v02_init(bsp)
         self._es_init()
@@ -1179,7 +1129,7 @@ class GameSetupPart:
         self.resp_t[i] = 99.0
         self.has[i] = False
         self.ammo[i] = 0.0
-        if (kind in (MOVE, COURSE) and self.run_k[i] < 0) or self.script[i] == 1:   # movement round / course / strafing target: unarmed
+        if (kind == MOVE and self.run_k[i] < 0) or self.script[i] == 1:   # movement round / strafing target: unarmed
             self.weapon[i] = G
         elif mode >= 0:                                 # one weapon (finite ammo) + gauntlet
             self.has[i, mode] = True

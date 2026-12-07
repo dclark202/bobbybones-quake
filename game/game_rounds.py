@@ -94,7 +94,7 @@ class GameRoundsPart:
 
     def _game_ok(self):
         """whole games are duels on a real map: not the test map's rooms, not a test room, not a group of more than two"""
-        return GAME_ON and self.lab is None and self.fixed_kind is None and self._others_arr().shape[1] == 1
+        return GAME_ON and self._others_arr().shape[1] == 1
 
     def _game_rates(self):
         """round starts a second of playing time, by kind_p's shares: an ordinary game round, a whole game, a late round,
@@ -394,8 +394,6 @@ class GameRoundsPart:
         self.pro_t0 = np.zeros(self.M, np.int64)             # ... the game's frame it began at
         self.pro_s0 = np.zeros(self.n, np.float32)           # ... each seat's score at its start
         self._pro_put = []
-        if getattr(self, "lab", None) is not None:
-            return
         mapn_ = os.path.splitext(os.path.basename(bsp))[0].lower() + ".npz"
         self.pro_mo = self._moments_load(os.path.join(_paths.SIM, "pro_moments", mapn_), "pro starts")
         if self.pro_mo is not None:

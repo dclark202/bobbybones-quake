@@ -222,7 +222,7 @@ class GameHandPart:
         band = np.where(~ever, 3, np.where(fr < HAND_BAND_F[0], 0, np.where(fr < HAND_BAND_F[1], 1, 2)))
         grp = ar // (self._others_arr().shape[1] + 1)
         game = ((self.script == 0) & (self.hp > 0) & (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k < 0)
-                & ~self.jrun & (self.lab is None))           # a network's seat, alive, in a game on a duel map
+                & ~self.jrun)                                # a network's seat, alive, in a game
         quiet = game & ~inview & (fr >= HAND_OUT_F)
         cnt = self._counted(ar)
         st_ = self.stats

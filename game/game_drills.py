@@ -5,132 +5,6 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 class GameDrillsPart:
     """the other rounds: rail drills, races, item runs, contests, courses"""
 
-    def _course_start(self, i, c):
-        """put player i at the start of course c and begin an attempt"""
-        C = self.courses[c]
-        self.w.reset(i, (C["start"][0], C["start"][1], C["start"][2] + 2.0), (0, 0, 0), C["yaw"])
-        self._fresh(i, C["yaw"])
-        self.course[i], self.prog[i], self.seg[i], self.c_t[i], self.c_top[i], self.c_h[i] = c, 0.0, 0, 0.0, 0.0, 0.0
-        self.c_cp_idx[i] = 0
-        if C["weapon"] == "rl":
-            self.has[i, RL], self.ammo[i, RL], self.weapon[i] = True, 25, RL
-        if C["mortal"]:
-            self.hp[i] = 1.0                                # any fall damage at all ends the attempt
-        if self.gun[i]:
-            self._gun_arm(i)
-            self._gun_place(i // self.G)
-        self.stats["course"][c, 0] += 1
-
-    def _course_close(self, i, finished):
-        """an attempt ends (finished, or the round is over): add it to the course statistics"""
-        c = int(self.course[i])
-        if c < 0:
-            return
-        row = self.stats["course"][c]
-        row[1] += int(finished)
-        row[2] += float(self.c_t[i]) if finished else 0.0
-        row[3] += self.courses[c]["length"] if finished else float(self.prog[i])
-        row[4] += float(self.c_top[i])
-        row[8] += float(self.c_h[i])
-
-    def _course_back(self, i):
-        """after a fall or a death: back to the last checkpoint already passed"""
-        C = self.courses[int(self.course[i])]
-        ok = np.nonzero(C["cprog"] <= self.prog[i] + 32)[0]
-        k = int(ok[C["cprog"][ok].argmax()]) if len(ok) else 0
-        self.w.reset(i, (C["cps"][k, 0], C["cps"][k, 1], C["cps"][k, 2] + 2.0), (0, 0, 0), float(C["cyaw"][k]))
-        self.yaw[i], self.pitch[i], self.mv[i] = float(C["cyaw"][k]), 0.0, 0.0
-        self.hb[i] = 0.0
-        self.jump_held[i] = False
-        self.walk_last[i] = False
-        self._air_land_f[i] = -1
-        self.hp[i], self.armor[i] = (1.0 if C["mortal"] else SPAWN_HP), 0.0
-        if self.gun[i]:
-            self._gun_arm(i)
-        self.stats["course"][int(self.course[i]), 7] += 1
-
-    def _gun_arm(self, i):
-        w_ = int(self.gun_w[i // self.G])
-        self.has[i, w_], self.ammo[i, w_], self.weapon[i] = True, AMMO_MAX[w_], w_
-
-    def _gun_place(self, m):
-        """put the target of a run-and-gun round beside the path, 500 to 900 units ahead of the runner"""
-        a_, b_ = self.G * m, self.G * m + 1
-        C = self.courses[int(self.course[a_])]
-        tp = min(float(self.prog[a_]) + float(self.rng.uniform(500, 900)), C["length"] - 150.0)
-        x = float(np.interp(tp, C["cum"], C["path"][:, 0]))
-        y = float(np.interp(tp, C["cum"], C["path"][:, 1]))
-        k = int(_clip(np.searchsorted(C["cum"], tp) - 1, 0, len(C["seg_len"]) - 1))
-        d = (C["path"][k + 1] - C["path"][k]) / C["seg_len"][k]
-        off = float(self.rng.uniform(-120, 120))
-        x, y = x - d[1] * off, y + d[0] * off
-        z = float(self.state[a_, 2])
-        for up_ in (40.0, 120.0, 220.0, 340.0):             # the floor there: start inside the room, not in a ramp or the ceiling
-            top = float(self.state[a_, 2]) + up_
-            t = self.w.trace(np.array([x, y, top], np.float32), np.array([x, y, top - 2000.0], np.float32))
-            if t["fraction"] > 0.001:
-                z = float(t["endpos"][2]) + 26.0
-                break
-        self.gun_tp[m] = tp
-        self.lab_home[m] = (x, y, z)
-        self.lab_zone[m] = (x - 220, y - 220, x + 220, y + 220)
-        self.lab_jump[m] = self.rng.random() < 0.5
-        ty = float(self.rng.uniform(-180, 180))
-        self.w.reset(b_, (x, y, z + 2.0), (0, 0, 0), ty)
-        self._fresh(b_, ty)
-
-    def _course_step(self, reward):
-        """movement courses: progress along the path, falls, the finish. Returns True if anybody was moved."""
-        moved = False
-        s = self.state
-        for c in np.unique(self.course[self.course >= 0]):
-            C = self.courses[int(c)]
-            idx = np.nonzero(self.course == c)[0]
-            pos = s[idx, :3]
-            a_, b_ = C["path"][:-1], C["path"][1:]
-            ab = b_ - a_
-            t_ = _clip(((pos[:, None, :2] - a_[None]) * ab[None]).sum(2) / (C["seg_len"] ** 2)[None], 0, 1)
-            d = _norm(pos[:, None, :2] - (a_[None] + ab[None] * t_[:, :, None]), axis=2)
-            ks = np.arange(len(a_))[None, :]
-            d = np.where(np.abs(ks - self.seg[idx][:, None]) <= 1, d, 1e9)      # only near the current segment
-            k = d.argmin(1)
-            ar_ = np.arange(len(idx))
-            prog = C["cum"][k] + t_[ar_, k] * C["seg_len"][k]
-            self.seg[idx] = k
-            new = np.maximum(self.prog[idx], prog)
-            reward[idx] += MOVE_SCALE * (_clip((new - self.prog[idx]) / 320.0, -0.5, 0.5) - DT)
-            self.prog[idx] = new
-            sp = np.hypot(s[idx, 3], s[idx, 4])
-            self.c_t[idx] += DT
-            self.c_top[idx] = np.maximum(self.c_top[idx], sp)
-            self.c_h[idx] = np.maximum(self.c_h[idx], pos[:, 2] - C["start"][2])
-            self.stats["course"][c, 5] += float(sp.sum())
-            self.stats["course"][c, 6] += len(idx)
-            if C["weapon"] == "rl":
-                self.ammo[idx, RL] = 25
-            for i in idx[self.gun[idx]]:
-                m_ = int(i) // self.G
-                self.ammo[i, self.gun_w[m_]] = AMMO_MAX[self.gun_w[m_]]
-                self.stats["gun"][1] += 1
-                self.stats["gun"][2] += float(np.hypot(s[i, 3], s[i, 4]))
-                if self.prog[i] > self.gun_tp[m_] - 150.0 and self.gun_tp[m_] < C["length"] - 160.0:
-                    self._gun_place(m_)
-                    moved = True
-            end = C["path"][-1]
-            at_end = (np.hypot(pos[:, 0] - end[0], pos[:, 1] - end[1]) < C["end_r"]) & \
-                ((pos[:, 2] >= C["end_z"]) if C["end_z"] is not None else True)
-            fell = (pos[:, 2] < C["fall_z"]) & ~at_end
-            for i in idx[fell]:
-                reward[i] -= 0.1
-                self._course_back(int(i))
-                moved = True
-            for i in idx[at_end]:
-                reward[i] += 2 * MOVE_ARRIVE
-                self._course_close(int(i), True)
-                self._course_start(int(i), int(c))
-                moved = True
-        return moved
-
     def _run_teach(self):
         """item runs: the keys the scripted runner would press from where he stands, toward the target he was given
         (forward, strafe, jump, turn), as labels for the trainer's teacher loss (--teach, fading). The owner's call of
@@ -703,7 +577,7 @@ class GameDrillsPart:
         pr = self.rj_run_p if self.rj_live else 0.0          # (RJ_RUN_P: rocket jump runs, the same)
         if RJ_FROM_JUMP and pr > 0:                          # (RJ_FROM_JUMP) out of the jump runs' share, not on top of it
             pj = max(0.0, pj - pr) if self.jump_tries else 0.0
-        if self.item_run_p + pj + pr <= 0 or self.route is None or self.fixed_kind is not None or getattr(self, "lab_force", None):
+        if self.item_run_p + pj + pr <= 0 or self.route is None:
             return None
         other = 1.0 / max(1e-9, float((np.asarray(self.kind_p[:3], np.float64) / np.array([self.round_len, 15.0, 15.0])).sum()))
         if GAME_ON and self._game_ok():                  # (whole games and late rounds are longer than a round)

@@ -732,7 +732,7 @@ RAIL_TRIES = 16                                            # pairs tried at a st
 #                 The trainer is told a seat's frame is a drill by info's "rdr" (per seat); off (RDRILL unset): nothing of it runs.
 RDRILL = S.RDRILL
 RDRILL_P = S.RDRILL_P
-RDR = 6                                                   # (RDRILL) the round kind (after NORMAL .. COURSE)
+RDR = 6                                                   # (RDRILL) the round kind
 RDR_LEN, RDR_PLACE, RDR_PLACES = 30.0, 10.0, 3
 RDR_LO, RDR_HI, RDR_YAW, RDR_JUMP = 500.0, 1500.0, 45.0, 0.2
 RDR_PATS = ((0.3, 1.2), (0.15, 0.5))                       # (the aim room's strafe and dodger: seconds between two reversals)
@@ -949,7 +949,7 @@ MOMENT_COLS = ("mid-game starts begun", "spawn starts begun", "mid-game starts e
                "mid-game starts ended in the second half of the matches (the first seat is his)", "of those: he won", "level", "he lost")
 # what a moment does not hold: the map's and the setup's tables (some have as many rows as there are players or matches
 # in one simulator or another), the group's fixed structure, and what only reports the step just made to the trainer
-MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_feat", "hold_node", "hold_pos", "hurt_zones", "item_pos", "jump_a",
+MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_feat", "hold_node", "hold_pos", "item_pos", "jump_a",
                  "jump_b", "jump_lab_off", "lo", "long_dirs", "pad_dest", "pads", "persona_p", "shot_fire", "shot_scarce", "shot_way", "spam_places",
                  "spawn_yaw", "spawns", "spots", "t_bins", "t_goal", "t_route", "t_turn", "tele_in", "tele_out", "up_dirs", "v02_pf", "v02_pp",
                  "v02_ways", "v02_zs", "view_grid", "w_table", "wall_dirs", "xpts", "open_first", "open_rank", "open_kind", "rule_tn", "hand_buf",

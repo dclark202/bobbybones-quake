@@ -23,9 +23,6 @@ class GameWeaponsPart:
         if fl >= 0.999:
             return                                            # no floor under it: it fell out of the map
         p1 = p1 - np.array([0, 0, fl * 600.0 - 24.0], np.float32)
-        for hz in self.hurt_zones:                           # (into lava or a pit: gone)
-            if hz[0] <= p1[0] <= hz[3] and hz[1] <= p1[1] <= hz[4] and p1[2] - 24.0 <= hz[5] + 8.0:
-                return
         free = np.nonzero(self.drop_w[m] < 0)[0]
         j = int(free[0]) if len(free) else int(self.drop_t[m].argmin())
         self.drop_pos[m, j], self.drop_w[m, j], self.drop_t[m, j] = p1, w, DROP_LIFE

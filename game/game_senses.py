@@ -526,7 +526,7 @@ class GameSensesPart:
         lis = self.others[src].reshape(-1)                  # every other member of the shooter's group
         src = np.repeat(src, self.G - 1)
         k_ = np.repeat(self.kind, self.G)[lis]
-        alone = ((k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[lis]))
+        alone = k_ == MOVE
         d = _norm(s[src, :3] - s[lis, :3], axis=1)
         d = np.where(self._hear_ok(lis, src), d, 1e9)     # (HEAR_QL: heard where the game sends it)
         acq_p = self.acquired[lis]
@@ -571,7 +571,7 @@ class GameSensesPart:
         if kind is not None and np.ndim(kind):
             kind = np.repeat(np.asarray(kind), self.G - 1)
         k_ = np.repeat(self.kind, self.G)[src]
-        ok = (_norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE) & (k_ != SOLO) & (k_ != RCE)
+        ok = (_norm(s[src, :3] - s[lis, :3], axis=1) < HEAR_EVT) & (k_ != MOVE)
         ok &= self._hear_ok(lis, src)
         ok &= self.rsp_wait[src] <= 0
         ok &= _norm(s[src, :3] - s[lis, :3], axis=1) < self._evt_reach(lis)
@@ -977,7 +977,7 @@ class GameSensesPart:
         so = self._slot(opp)
         out[:, 0] = np.minimum(self.es_pin[ar, so], 30.0) / 30.0
         grp = ar // (self._others_arr().shape[1] + 1)
-        out[np.isin(self.kind[grp], (MOVE, SOLO, RCE))] = 0.0     # (no enemy about)
+        out[self.kind[grp] == MOVE] = 0.0                    # (no enemy about)
         out = self._evd("es", out)
         return out
 
@@ -1020,14 +1020,14 @@ class GameSensesPart:
         if self._hd_live():                                  # (HEAD_EVENTS) his pickup by class; another's, seen or heard
             c_ = self._hd_class(it)
             self.hd_ev[i, HEAD_COL["took_" + c_]] += 1.0
-            if int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
+            if int(self.kind[self._match_of(i)]) != MOVE:
                 a2_ = getattr(self, "acq2", None)
                 for j in self._mates(i):
                     sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
                     if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                         self.hd_ev[j, HEAD_COL["en_took_" + c_]] += 1.0
         lab = self.item_def[it][4]
-        if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) not in (MOVE, SOLO, RCE):
+        if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) != MOVE:
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack
             a2_ = getattr(self, "acq2", None)
             for j in self._mates(i):
@@ -1035,7 +1035,7 @@ class GameSensesPart:
                 if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                     self._es_take(j, self._slot(i), kd_, float(val_), float(cap_))
         k = 0 if lab == "MH" else 1 if lab == "RA" else 2 if lab in ("YA", "GA") else -1
-        if k < 0 or int(self.kind[self._match_of(i)]) in (MOVE, SOLO, RCE):     # (alone on the map: nobody else is about)
+        if k < 0 or int(self.kind[self._match_of(i)]) == MOVE:     # (alone on the map: nobody else is about)
             return
         s = self.state
         a2_ = getattr(self, "acq2", None)

@@ -130,7 +130,7 @@ class GameTruthPart:
     def _trk_on(self, foe, grp):
         """(TRACK_TRUTH) [n] bool: a duel's game with both players alive and in play (as PREAIM_PAY's `both`)"""
         n = self.n
-        if self._others_arr().shape[1] != 1 or self.lab is not None or self.fixed_kind is not None:
+        if self._others_arr().shape[1] != 1:
             return np.zeros(n, bool)
         game = (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k[:n] < 0) & (self.run_k[foe] < 0)
         rw_ = getattr(self, "rsp_wait", None)
@@ -257,7 +257,7 @@ class GameTruthPart:
         out[:, C["en_left"]] = -si * d[:, 0] + c * d[:, 1]
         out[:, C["en_up"]] = d[:, 2]
         kd = self.kind[grp]
-        about = (kd != MOVE) & (kd != SOLO) & (kd != RCE) & ((kd != COURSE) | self.gun)      # (the rounds in which he can see another player)
+        about = kd != MOVE                                   # (the rounds in which he can see another player)
         out[:, C["en_alive"]] = about & (self.hp[foe] > 0)
         out[:, C["en_in_view"]] = np.asarray(self.visible, bool)
         for k_, id_ in enumerate(self.big_ids):              # the mega, the red armor
@@ -338,7 +338,7 @@ class GameTruthPart:
         ok_ = np.zeros(n, bool)
         foe = oth[:, 0]                                      # (a duel's enemy; with more players no label: ok_ stays 0)
         grp = np.arange(n) // (oth.shape[1] + 1)
-        if oth.shape[1] == 1 and self.lab is None and self.fixed_kind is None:
+        if oth.shape[1] == 1:
             ok_ = (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k[:n] < 0) & (self.run_k[foe] < 0) & \
                 (self.hp[:n] > 0) & (self.hp[foe] > 0)
         r0 = F % R_                                         # 1. this frame as a query
@@ -416,7 +416,7 @@ class GameTruthPart:
                 self.ctl_open[g_, k_] = s_
                 self.ctl_next[g_, k_] = (s_ + 1) % M
         ok_ = np.zeros(n, bool)                              # this frame as a query: a duel's game (trk_on without "alive")
-        if oth.shape[1] == 1 and self.lab is None and self.fixed_kind is None:
+        if oth.shape[1] == 1:
             foe = oth[:, 0]
             ok_ = (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k[:n] < 0) & (self.run_k[foe] < 0)
         C = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}

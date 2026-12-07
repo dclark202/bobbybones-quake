@@ -77,17 +77,10 @@ def new_game(map_name, n_matches, seed):
     env.react_frames = round(S.REACT_MS / 25)
     env.acquire_frames = round(S.ACQUIRE_MS / 25)
     env.kind_p = tuple(S.KIND_P)
-    assert env.lab is None, "a test map is not 3.0c's game"
     env.bot_p = S.BOT_P
     env.loadout_p = tuple(S.LOADOUT_P)
-    env.lab_items_p = S.LAB_ITEMS_P
-    env.lab_gun_p = S.LAB_GUN_P
     env.dmg_taken_w = S.DMG_TAKEN_W
     env.no_walk = S.NO_WALK
-    env.arena_len, env.arena_full_p = S.ARENA_LEN, S.ARENA_FULL_P
-    env.arena_sets = [tuple(W.index(x) for x in s_) for s_ in S.ARENA_SETS]
-    env.arena_rooms = tuple({"box": 1, "env": 2, "yard": 3}[x] for x in S.ARENA_ROOMS)
-    env.arena_stack = S.ARENA_STACK
     env.sg_spawn = S.SG_SPAWN
     env.drill_weapons = tuple(W.index(w) for w in S.DRILL_WEAPONS)
     if hasattr(env, "teach_runs"):

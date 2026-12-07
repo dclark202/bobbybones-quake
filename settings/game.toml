@@ -141,11 +141,6 @@ TARGETS_FREE = 2.0                       # (code's note) (no note in the code) [
 
 [rounds]
 # The round mix of training and the rounds' set-up (the trainer's worker and curriculum included)
-ARENA_FULL_P = 0.5                       # (code's note) (no note in the code) [share, 0 to 1]
-ARENA_LEN = 180.0                        # (code's note) (no note in the code) [s]
-ARENA_ROOMS = ["yard"]                   # (code's note) (no note in the code) [list]
-ARENA_SETS = [["mg"]]                    # (code's note) (no note in the code) [list]
-ARENA_STACK = false                      # (code's note) (no note in the code) [on or off]
 BOT_P = 0.0                              # (code's note) (no note in the code) [share, 0 to 1]
 CLOSE_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
 CLOSE_P_FIRST = 1.0                      # (code's note) (no note in the code) [number]
@@ -165,8 +160,6 @@ GEN_START_SHARE = 0.0                    # (code's note) 'maps': {map: {'own': {
 INS_DRILL_SECS = 8.0                     # (code's note) (no note in the code) [s]
 ITEM_RUN_P = 0.0                         # (code's note) share of the playing time in item runs (see RUN_LEN) [share, 0 to 1]
 KIND_P = [1.0, 0.0, 0.0, 0.0]            # (code's note) (no note in the code) [list]
-LAB_GUN_P = 0.0                          # (code's note) (no note in the code) [share, 0 to 1]
-LAB_ITEMS_P = 0.0                        # (code's note) (no note in the code) [share, 0 to 1]
 LATE_P = 0.0                             # (code's note) (no note in the code) [share, 0 to 1]
 LOADOUT = "all"                          # (code's note) (no note in the code) [text]
 LOADOUT_P = [0.0, 1.0, 0.0, 0.0]         # (code's note) (no note in the code) [list]

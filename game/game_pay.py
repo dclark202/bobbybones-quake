@@ -30,7 +30,7 @@ class GamePayPart:
         """(PREAIM_PAY) the fresh sightings of this frame (see PREAIM_PAY): with the switch on, the zero-sum pay into
         reward; the counters always (state read only, no random draw). Duels only (a group of two)"""
         g_ = self._others_arr().shape[1] + 1
-        if g_ != 2 or self.lab is not None or self.fixed_kind is not None:
+        if g_ != 2:
             return
         n, M = self.n, self.M
         pos = np.asarray(s[:n, :3], np.float64)
@@ -145,10 +145,8 @@ class GamePayPart:
         g_ = self._others_arr().shape[1] + 1
         n = self.n
         ok = (self.kind[:self.M] == NORMAL) & (self.mode[:self.M] < 0)
-        bad = (self.run_k[:n] >= 0) | np.asarray(self.jrun[:n], bool) | np.asarray(self.items_room[:n], bool) | (self.script[:n] != 0)
+        bad = (self.run_k[:n] >= 0) | np.asarray(self.jrun[:n], bool) | (self.script[:n] != 0)
         ok &= ~bad.reshape(-1, g_).any(1)
-        if self.lab is not None or self.fixed_kind is not None:
-            ok[:] = False
         return ok
 
     def _cb_flat(self, k):

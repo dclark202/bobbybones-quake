@@ -203,7 +203,7 @@ class GameStepPart:
         #                                                    switches, counted whatever the switch cost is: FADE_V takes it to 0)
         self._ps("weapon_switch", reward)
         self._ps("hop", reward)
-        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE) & (pkind != RCE) & ((pkind != COURSE) | self.gun)
+        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE)
         if BLIND_RULE:                                       # (rockets by where they land, below; plasma and grenades free)
             bill = blind & np.isin(self.weapon, (MG, SG, LG, RG, HMG))
             pf_ = np.nonzero(bill & (self.seen_t <= PREFIRE_T))[0]
@@ -226,7 +226,7 @@ class GameStepPart:
         else:
             reward -= BLIND_FIRE_W * BLIND_FIRE_COST * blind
         self._ps("blind_fire", reward)
-        fight = human & (pkind != MOVE) & (pkind != RCE) & ((pkind != COURSE) | self.gun)
+        fight = human & (pkind != MOVE)
         lg_, up_ = self.legs_on, human & (self.hp > 0)
         gm_ = up_ & (pkind == NORMAL) & (self.run_k < 0)
         sp_ = np.hypot(prev[:, 3], prev[:, 4])
@@ -282,17 +282,6 @@ class GameStepPart:
         for v in fallers:
             took_f = self._damage(int(v), float(fall[v]))
             self.stats["fall_dmg"] += float(fall[v])
-        for hz in self.hurt_zones:                          # lava and the void
-            feet = s[:, 2] + MINS[2]
-            inz = (s[:, 0] >= hz[0]) & (s[:, 0] <= hz[3]) & (s[:, 1] >= hz[1]) & (s[:, 1] <= hz[4]) &                 (feet >= hz[2]) & (feet < hz[5]) & (self.hp > 0)
-            for v in np.nonzero(inz)[0]:
-                d_ = float(self.hp[v] + self.armor[v] + 1.0) if hz[6] >= 1000 else float(hz[6]) * DT
-                if hz[6] >= 1000:
-                    self.armor[v] = 0.0
-                took_ = self._damage(int(v), d_)
-                st["dmg_taken"][v] += took_ if hz[6] < 1000 else 0.0     # the void costs the death, nothing more
-                self.stats["hurt_dmg"] += d_ if hz[6] < 1000 else 0.0
-                self.stats["void_deaths"] += int(hz[6] >= 1000)
         self.lava_t = np.maximum(0.0, self.lava_t - DT).astype(np.float32)
         live_ = np.nonzero(self.hp > 0)[0]
         if len(live_):
@@ -310,10 +299,6 @@ class GameStepPart:
                 self.stats["hurt_dmg"] += float(dmg_[k_])
                 self.lava_t[v] = LAVA_TICK
 
-        if self.courses and (self.course >= 0).any() and self._course_step(reward):
-            self.state = s = self.w.state()
-            self.yaw = s[:, 7].copy()
-            hs_s1, hs_yaw1 = s, self.yaw.copy()
         self._ps("course", reward)
         # fire: a shot leaves one frame after the command
         self.cool = np.maximum(0.0, self.cool - DT)
@@ -351,8 +336,7 @@ class GameStepPart:
         self.stats["vis_frames_h"] += int((self.visible & hum_).sum())
         self._ps("shot_price", reward)
         if BLIND_RULE:
-            br_ = np.nonzero(use & (self.weapon == RL) & (self.script == 0) & (self.seen_t > 1.0) & (pkind != MOVE) & (pkind != RCE)
-                             & ((pkind != COURSE) | self.gun))[0]
+            br_ = np.nonzero(use & (self.weapon == RL) & (self.script == 0) & (self.seen_t > 1.0) & (pkind != MOVE))[0]
             if len(br_):
                 self._blind_rockets(br_, s, reward)
         self._ps("blind_rocket", reward)
@@ -594,10 +578,6 @@ class GameStepPart:
         taken = dmg_taken + fall                            # from the opponent, own splash and falls alike
         self.stats["soak"] += float(self.soak[self.script == 0].sum())
         self.soak[:] = 0.0
-        if self.gun.any():                                  # run-and-gun: damage pays by how fast the runner is moving
-            gsp = _clip(np.hypot(s[:, 3], s[:, 4]) / 320.0, 0.0, 1.5)
-            self.stats["gun"][0] += float(dealt[self.gun].sum())
-            dealt = np.where(self.gun, dealt * gsp, dealt)
         if DMG_ENEMY_ONLY:                                   # (the weight on an enemy's damage; his own splash, falls and hazards at full cost)
             taken_c = np.asarray(taken, np.float64) - (1.0 - self.dmg_taken_w) * np.asarray(st["dmg_enemy"], np.float64)
             reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_c)).astype(np.float32)
@@ -728,11 +708,6 @@ class GameStepPart:
                 if took and kind == "wp" and not self.first_wp[i]:
                     self.first_wp[i] = True
                     self.stats["first_wp"] += np.array([float(self.life_t[i]), 1.0])
-                if took and self.items_room[i]:              # the items room: each pickup counts, and he can always take the next
-                    reward[i] += ITEMS_ROOM_REWARD
-                    r_long[i] += ITEMS_ROOM_REWARD
-                    self.hp[i], self.armor[i] = 100.0, 0.0
-                    self.stats["lab_items"][0 if lab == "MH" else 1] += 1
                 if took:
                     # health and armor by the points gained; a weapon he did not have counts as 25 points, one he
                     # has already (ammo) as nothing, so standing on a weapon's spot earns nothing
@@ -827,7 +802,7 @@ class GameStepPart:
             dk_ = np.minimum(np.clip(st_ - 100.0, 0.0, DT), self.pt_bal)
             self.pt_bal -= dk_
             dec_ = dk_.sum(1)
-            dec_ *= (self.run_k[:n_] < 0) & ~np.asarray(self.jrun[:n_], bool) & ~np.asarray(self.items_room[:n_], bool)
+            dec_ *= (self.run_k[:n_] < 0) & ~np.asarray(self.jrun[:n_], bool)
             if dec_.any():
                 g_ = self._others_arr().shape[1] + 1
                 c_ = ITEM_DECAY * min(1.0, ITEM_PT_MIX) * dec_
@@ -877,23 +852,12 @@ class GameStepPart:
             grp = np.arange(n) // (self._others_arr().shape[1] + 1)
             it_ = np.array(self.route_item)[np.minimum(g_, len(self.route_item) - 1)]     # (a holding place's row is no item's: "soon" below)
             soon = self.item_up[grp, it_] | (self.item_t[grp, it_] < phi + 5.0) | (self.intent >= EN_INTENT)
-            nb_ = None
-            if nb_ is not None:                              # (NEAR23) a bound place: "soon" = there by his knowledge and of use to him
-                soon = np.where(nb_, self.nr_ok[:n], soon)
             gone_before = self.intent_gone.copy()
-            self.intent_gone = valid & ~soon & (self.intent > 0)
             gb_ = np.minimum(g_, self.bel_t.shape[1] - 1)
             rs_ = np.array([float(self.item_def[i_][2]) for i_ in it_], np.float32)
             bt_ = self.bel_t[np.arange(n), gb_]
             soon_b = (bt_ >= rs_) | (np.maximum(0.0, rs_ - bt_) < phi + 5.0) | (self.intent >= EN_INTENT)
             self.intent_gone = valid & ~soon_b & (self.intent > 0) & (self.intent < HOLD_INTENT)
-            if nb_ is not None:                              # (NEAR23) a bound place gone by his knowledge, or of no use to him now
-                self.intent_gone = np.where(nb_, nb_ & ~self.nr_ok[:n] & (self.hp[:n] > 0) & ~self.intent_done[:n], self.intent_gone)
-                ng_ = nb_ & self.intent_gone & ~gone_before[:n] & self._ez_game()
-                if ng_.any():
-                    self.stats["nr"][3] += float(ng_.sum())
-                    kk_ = self.nr_ckind[np.nonzero(ng_)[0], self.near_c[:n][ng_]]
-                    np.add.at(self.stats["nr_kind"][:, 2], np.maximum(kk_, 0), 1.0)
             en_, vis_ = self.note_hunt(valid)            # nothing is known of him any more (FIGHT_TARGET, HUNT)
             self._cmb_arrive()
             self._fg_note()
@@ -1206,8 +1170,6 @@ class GameStepPart:
         klen = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
         if RDRILL:                                           # (RDRILL) a drill lasts RDR_LEN seconds to the frame (no round_fac)
             klen = np.where(self.kind == RDR, (RDR_LEN - 0.5 * DT) / self.round_fac, klen)
-        if self.fixed_kind is not None:
-            klen = np.full(self.M, self.round_len)
         ends = np.nonzero(self.round_t > klen * self.round_fac)[0]
         if GAME_ON:                                          # (a whole game ends at its limit, to the frame)
             ends = np.nonzero(np.where(self.game > 0, self.g_tick >= (self.g_end if MOMENTS else GAME_FRAMES), self.round_t > klen * self.round_fac))[0]
@@ -1259,21 +1221,13 @@ class GameStepPart:
             kd = int(self.rng.choice(4, p=wts / wts.sum()))
             if self.rng.random() < self.drill_p:            # older option: share of one-weapon rounds
                 kd = DRILL
-            if self.fixed_kind is not None:
-                kd = self.fixed_kind[0]
             if (kd == MOVE and self.field is None) or self.G > 2:      # more than two players: plain fights only
                 kd = NORMAL
             self.kind[m] = kd
             self.mode[m] = -1
             self.script[a_] = self.script[b_] = 0
             self.goal[a_] = self.goal[b_] = -1
-            if self.fixed_kind is not None:                 # test rooms decide who the odd player is
-                self.script[b_] = self.fixed_kind[1]
-                if kd == AIM:
-                    self.mode[m] = int(self.rng.choice(self.aim_weapons))
-                elif kd == DRILL:
-                    self.mode[m] = int(self.rng.choice(self.drill_weapons))
-            elif kd == DRILL:
+            if kd == DRILL:
                 self.mode[m] = int(self.rng.choice(self.drill_weapons))
                 self.drill_mix[m] = self.rng.random() < self.drill_mix_p
             elif kd == AIM:
@@ -1292,7 +1246,7 @@ class GameStepPart:
                     int(self.rng.choice(len(PERSONAS), p=self.persona_p))
             for q in P:
                 self.load_sets[q] = None
-            if kd == NORMAL and self.fixed_kind is None:
+            if kd == NORMAL:
                 u = self.rng.random()
                 guns = [g for g in LOAD_GUNS if g in self.map_weapons and (self.sg_spawn or g != SG)]
                 if u < self.loadout_p[0]:
@@ -1306,7 +1260,7 @@ class GameStepPart:
                     self.mode[m] = int(self.rng.choice(dw))
             self.frags_r[a_] = self.frags_r[b_] = 0
             self.snd_t[a_] = self.snd_t[b_] = 99.0
-            if kd == AIM or (self.fixed_kind is not None and kd == NORMAL):
+            if kd == AIM:
                 # the target first, then the shooter close by, facing it
                 self._spawn(b_, avoid=None)
                 self._spawn(a_, avoid=self.w.state()[b_, :3], close=True)
@@ -1322,7 +1276,7 @@ class GameStepPart:
             self.item_up[m] = True
             self.item_t[m] = 0.0
             self.contest_t[m] = -1.0
-            if CONTEST_P > 0 and kd == NORMAL and self.fixed_kind is None and self.rng.random() < CONTEST_P:
+            if CONTEST_P > 0 and kd == NORMAL and self.rng.random() < CONTEST_P:
                 contest_m.append(int(m))
         if done.any():                                      # a new round: nothing is known
             self.it_t[done], self.e_got[done], self.e_life[done] = 99.0, 0.0, 99.0
@@ -1365,10 +1319,10 @@ class GameStepPart:
             vis = np.zeros(n, bool)
             if len(cand):
                 vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
-            vis &= (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & ((pkind != COURSE) | self.gun)   # movement / solo / race / course: no other player
+            vis &= pkind != MOVE                             # movement: no other player
             vis &= self.rsp_wait[opp] <= 0
-            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
-            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE) & (pkind != SOLO) & (pkind != RCE) & (pkind != COURSE)
+            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE)
+            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE)
             heard &= self.rsp_wait[opp] <= 0
             heard &= self._hear_ok(ar, opp)
             heard &= dist < self._lgd_hear_reach(ar, opp)

@@ -68,24 +68,6 @@ class GameInputsPart:
                          ((self.ear_hum == RG) & (self.ear_t < 0.5)).astype(np.float32),
                          ((self.ear_hum == LG) & (self.ear_t < 0.5)).astype(np.float32)], 1).astype(np.float32)
 
-    # ---- (2.3c) EASY_LOG, STUCK_LOG: counters only (see their switches). Nothing here draws a number or writes the game's state.
-    def _ez_game(self):
-        """(EASY_LOG, STUCK_LOG) [n] the seats on a game frame: a NORMAL match's, no script, run, jump run, items room, drill or race"""
-        n = self.n
-        g_ = self._others_arr().shape[1] + 1
-        ok = np.repeat(np.asarray(self.kind) == NORMAL, g_)[:n] & (np.asarray(self.script)[:n] == 0) & (np.asarray(self.run_k)[:n] < 0)
-        ok &= ~np.asarray(self.jrun, bool)[:n] & ~np.asarray(self.items_room, bool)[:n]
-        if RDRILL and getattr(self, "rdr_m", None) is not None:
-            ok &= ~np.repeat(np.asarray(self.rdr_m, bool), g_)[:n]
-        if getattr(self, "lab", None) is not None:
-            ok[:] = False
-        if getattr(self, "count_even", False):               # (the trainer: his counted seats only, the even ones; a check's player: ez_who, his
-            ok &= np.asarray(self._counted(np.arange(n)), bool)   # side's seats)
-        who_ = getattr(self, "ez_who", None)
-        if who_ is not None and len(who_) >= n:
-            ok &= np.asarray(who_[:n], bool)
-        return ok
-
     def _fight(self, pos, eye, rot, visible):
         """the inputs added on 2026-10-05 (see N_FIGHT)"""
         n = self.n
@@ -411,7 +393,7 @@ class GameInputsPart:
         out[:, :30] = self.w.rays_each(eye[:n].astype(np.float32), vd30, 3000.0, mask=self.sight) * sg_
         out[:, 30:46] = np.minimum(self.walls[:n] * 2.0, 1.0).astype(np.float32) * sg_
         k_m = self.kind[np.arange(n) // (self._others_arr().shape[1] + 1)]
-        alone = (k_m == MOVE) | (k_m == SOLO) | (k_m == RCE) | ((k_m == COURSE) & ~self.gun[:n])
+        alone = k_m == MOVE
         vis_b = np.asarray(visible, bool)[:n]
         bsrc_, bok_ = self._bel_src("cover24", np.nonzero((~alone) & (self.hp[:n] > 0) & ~vis_b)[0])
         bel_ok = np.asarray(bok_ if bok_ is not None else np.zeros(n, bool), bool)[:n]
@@ -520,14 +502,6 @@ class GameInputsPart:
 
 
 
-    def _obs_dead(self, from_end, width):
-        """(FAST_OBS) True if all `width` columns ending `from_end - width` from OBS_DIM are absent from _obs_keep_mask."""
-        return False
-        km = getattr(self, "_obs_keep_mask", None)
-        if km is None or len(km) < from_end:
-            return False
-        i0 = len(km) - from_end
-        return not bool(km[i0:i0 + width].any())
 
 
 

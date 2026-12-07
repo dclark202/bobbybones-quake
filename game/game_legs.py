@@ -34,7 +34,7 @@ class GameLegsPart:
         else:
             vis = self.acquired[ri]
         k_ = self.kind[ri // (self._others_arr().shape[1] + 1)]
-        alone = (k_ == MOVE) | (k_ == SOLO) | (k_ == RCE) | ((k_ == COURSE) & ~self.gun[ri])
+        alone = k_ == MOVE
         return np.where(alone, 0.0, np.asarray(vis, np.float32)).astype(np.float32)
 
     def _move_labels(self, ri, R, land=False, k=None, into=None):

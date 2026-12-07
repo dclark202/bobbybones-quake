@@ -215,8 +215,6 @@ class GameInputsBeliefPart:
             left = np.broadcast_to(np.asarray(self.v02_left, np.float32), (n,))
         else:
             len_ = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
-            if self.fixed_kind is not None:
-                len_ = np.full(len(self.kind), self.round_len)
             len_ = len_ * self.round_fac
             if GAME_ON:                                  # (a whole game or a late round: the share of the game left)
                 len_ = np.where(self.game > 0, GAME_LEN, len_)
