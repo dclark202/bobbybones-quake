@@ -1376,3 +1376,126 @@ class GameTargetsPart:
         rec.policy, rec.in_run, rec.seat_kind, rec.intent_done_before = human, in_run, pkind, prev_done
         rec.intent_before = prev_int
 
+    def _step_way_pay(self, rec):
+        """The way to his target pays as he goes (seconds gained while the item is up or coming up in time), a trip given up
+        gives its pay back, a change of target costs; the pace and speed pay.
+        Reads from the step's record: has_target, in_run, intent_before, intent_done_before, item_soon, n_seats, pay_game, reward,
+            seat_ids, state, way_gained, way_left, way_pay_now, way_pays
+        Hands on: has_target, item_soon, pay_game, reward, round_over, way_gained, way_left, way_pay_now, way_pays
+        Changes on the game: _spr_now, intent_best, intent_fast, intent_gone, intent_paid, intent_phi0, pace_g, stats"""
+        ar, gain, in_run, n, pay, pay_now = rec.seat_ids, rec.way_gained, rec.in_run, rec.n_seats, rec.way_pays, rec.way_pay_now
+        phi, prev_done, prev_int, r_long = rec.way_left, rec.intent_done_before, rec.intent_before, rec.pay_game
+        reward, s, soon, valid = rec.reward, rec.state, rec.item_soon, rec.has_target
+        m25_done = np.zeros(n, bool)
+        if self.route is not None:
+            # The chosen way pays as he goes (see INTENTS): seconds of it gained, while the item is up or comes up before
+            # he can be there. Only steady movement counts; a changed intention starts a new count.
+            R_ = self.route
+            node = R_.locate(s[:, :3])
+            gi_ = self._trip_goal(self.intent, node)
+            alt_ = self._alt()
+            for m_, X_ in alt_:                              # (a jump run, or jumps open in games: the ways with those jumps)
+                gi_[m_] = self._trip_goal(self.intent[m_], node[m_], X_, who=np.nonzero(m_)[0])
+            valid = gi_ >= 0
+            g_ = np.maximum(gi_, 0)
+            t_ = R_.T[g_, node]
+            for m_, X_ in alt_:
+                t_ = np.where(m_, X_.T[g_, node], t_)
+            tb_ = t_                                         # (the shortest set's seconds)
+            phi = np.where(valid, t_ + _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0, 0.0)
+            grp = np.arange(n) // (self._others_arr().shape[1] + 1)
+            it_ = np.array(self.route_item)[np.minimum(g_, len(self.route_item) - 1)]     # (a holding place's row is no item's: "soon" below)
+            soon = self.item_up[grp, it_] | (self.item_t[grp, it_] < phi + 5.0) | (self.intent >= EN_INTENT)
+            gone_before = self.intent_gone.copy()
+            gb_ = np.minimum(g_, self.bel_t.shape[1] - 1)
+            rs_ = np.array([float(self.item_def[i_][2]) for i_ in it_], np.float32)
+            bt_ = self.bel_t[np.arange(n), gb_]
+            soon_b = (bt_ >= rs_) | (np.maximum(0.0, rs_ - bt_) < phi + 5.0) | (self.intent >= EN_INTENT)
+            self.intent_gone = valid & ~soon_b & (self.intent > 0) & (self.intent < HOLD_INTENT)
+            en_, vis_ = self.note_hunt(valid)            # nothing is known of him any more (FIGHT_TARGET, HUNT)
+            self._cmb_arrive()
+            self._fg_note()
+            self.stats["en_frames"] += np.array([(en_ & (self.script == 0) & (self.hp > 0)).sum(), (en_ & self.legs_on).sum(),
+                                                 (en_ & vis_ & (self.script == 0)).sum()], np.float64)
+            if self.hold_n:                                  # a holding place as the target (TARGETS): reached where he stands at it,
+                hd_ = self.intent >= HOLD_INTENT             # given up where no way leads to it
+                at_, new_ = self.note_holds()
+                self.intent_gone = self.intent_gone | (hd_ & (~valid | (t_ >= 1e8)))
+                up_ = hd_ & (self.script == 0) & (self.hp > 0)
+                new_ = new_ & up_
+                self.stats["intent_trips"][1] += int(new_.sum())
+                self.stats["intent_reach"] += float(self.intent_t[new_].sum())
+                self.stats["hold_frames"] += np.array([up_.sum(), (up_ & self.legs_on).sum(), (up_ & at_).sum(),
+                                                       (up_ & np.asarray(self.visible, bool)[:len(up_)]).sum(), new_.sum(),
+                                                       np.hypot(s[:, 3], s[:, 4])[up_ & ~at_].sum()], np.float64)
+            self.intent_phi0 = np.where(self.intent_changed, np.maximum(phi, 1.0), self.intent_phi0).astype(np.float32)
+            # Only ground never reached before on this trip pays (the least seconds-to-go so far). Until 2026-10-08 every
+            # frame's change paid unless it was a jump of 0.4 s or more: a fall cost nothing and the walk back was paid
+            # again (at Blood Run's red armor four falls in a minute paid 2.9 times the armor), and backing off from a goal
+            # chosen close by ran the trip's balance far below zero. Now a trip pays at most its item and never less than 0.
+            self.intent_best = np.where(self.intent_changed, phi, self.intent_best).astype(np.float32)
+            gain = np.maximum(0.0, self.intent_best - phi)
+            self.intent_best = np.minimum(self.intent_best, phi).astype(np.float32)
+            pay = valid & soon & ~self.intent_changed & ~self.intent_done & (self.script == 0) & (self.hp > 0) & ~self.rjrun   # (RJ_RUN_P: nothing for the way)
+            if self.hold_n:                                  # (nothing is paid for the way to a holding place, nor for speed on it)
+                pay = pay & (self.intent < HOLD_INTENT)
+            pay = pay & (self.intent != EN_INTENT)
+            worth =self.item_reward * np.array(INTENT_VALUE, np.float32)[self.intent]      # the whole way is worth the pickup
+            # a trip given up pays nothing (v9); one whose item another player took is not given up
+            claw = self.intent_changed & (prev_int > 0) & ~prev_done & ~in_run & ~gone_before[:len(prev_int)]
+            reward -= self.intent_paid * claw
+            self._pt("way_claw", ar, -(self.intent_paid * claw))
+            fast_ = np.where(self.intent_paid > 0, self.intent_fast, 0.0)      # the part of it that was pay for speed (a new life
+            r_long -= (self.intent_paid - fast_) * claw                        # put intent_paid to nothing: _fresh)
+            self.intent_fast = np.where(claw | self.intent_done, 0.0, fast_).astype(np.float32)
+            self.intent_paid = np.where(claw | self.intent_done, 0.0, self.intent_paid).astype(np.float32)
+            pay_now = self.intent_seek * worth * gain / self.intent_phi0 * pay
+            sw_chg = self.intent_changed                     # (2.1a, INSTR) a change of target the instruction made is the head's decision:
+            reward += pay_now - INTENT_SWITCH * (sw_chg & (prev_int > 0) & ~in_run)
+            self._pt("way", ar, pay_now)
+            r_long += pay_now - INTENT_SWITCH * (sw_chg & (prev_int > 0) & ~in_run)
+            self.intent_paid = (self.intent_paid + pay_now).astype(np.float32)
+            if self.hold_n:                                  # (leaving a holding place costs nothing, as leaving "nothing")
+                free_ = INTENT_SWITCH * (sw_chg & (prev_int >= HOLD_INTENT) & ~in_run)
+                reward += free_
+                r_long += free_
+            if PACE_PAY or SPEED_PAY or SPEED_PAY_RUN:       # faster than running pace on his way, nobody about (see PACE_PAY, SPEED_PAY)
+                if getattr(self, "pace_g", None) is None or len(self.pace_g) != n:
+                    self.pace_g = np.zeros(n, np.float32)    # new ground gained lately (seconds of the way; 0.5 = running pace)
+                self.pace_g = (0.95 * self.pace_g + np.where(pay, gain, 0.0)).astype(np.float32)
+                sp_h = np.hypot(s[:, 3], s[:, 4])
+                trip = pay & ~in_run & ~self.visible & (self.seen_t > 1.5)
+                if SPEED_LOS:                                # (SPEED_LOS) out of his line of sight, whichever way he faces
+                    c_ = np.nonzero(trip & (sp_h > SPEED_LO))[0]
+                    if len(c_):
+                        eye_ = self._eye(s)[c_]
+                        for o_ in self._others_arr()[c_].T:     # (every other player of his group)
+                            los_ = self._los(eye_, s[o_, :3] + np.array([0, 0, 8.0], np.float32))
+                            los_ &= _norm(s[o_, :3] - s[c_, :3], axis=1) < 4000
+                            los_ &= self.rsp_wait[o_] <= 0
+                            trip[c_[los_]] = False
+                fast = trip & (self.pace_g > 0.3)
+                pace_now = PACE_PAY * DT * _clip(sp_h / 320.0 - 1.0, 0.0, 1.0) * fast
+                if SPEED_PAY or SPEED_PAY_RUN:               # per stretch of new ground, by the speed he covers it at (see SPEED_PAY)
+                    new_ = np.minimum(np.where(pay, gain, 0.0), 3.0 * DT)      # (a teleporter's leap counts as three frames' running)
+                    sp_f = (320.0 / SPEED_HI) * new_ * _clip((sp_h - SPEED_LO) / (SPEED_HI - SPEED_LO), 0.0, 1.0)
+                    run_ok = in_run & (self.script == 0) & (self.hp > 0) & ~self.rjrun & ~False     # (RJ_RUN_P: nor for speed)
+                    pace_now = pace_now + SPEED_PAY * sp_f * trip
+                    reward += SPEED_PAY_RUN * sp_f * run_ok
+                    self._spr_now = (SPEED_PAY_RUN * sp_f * run_ok).astype(np.float32)   # (JRUN_SPEED_BACK) given back with a failed try
+                    self._pt("speed_run", ar, SPEED_PAY_RUN * sp_f * run_ok)
+                    self.stats["speed_pay"] += float((SPEED_PAY * sp_f * trip).sum())
+                    self.stats["speed_pay_run"] += float((SPEED_PAY_RUN * sp_f * run_ok).sum())
+                    self.stats["speed_frames"] += int(((sp_f > 0) & (trip | run_ok)).sum())
+                reward += pace_now
+                self._pt("speed", ar, pace_now)
+                self.intent_paid = (self.intent_paid + pace_now).astype(np.float32)     # a trip given up gives it back
+                self.intent_fast = (self.intent_fast + pace_now).astype(np.float32)     # ... as pay for speed, not the game's
+                self.stats["pace_pay"] += float(pace_now.sum())
+                self.stats["pace_frames"] += int((fast & (sp_h > 320.0)).sum())
+                self.stats["trip_frames"] += int(trip.sum())
+                self.stats["trip_speed"] += float(sp_h[trip].sum())
+            self._ps("intent_switch", reward)
+        rec.way_gained, rec.round_over, rec.way_pays, rec.way_pay_now, rec.way_left = gain, m25_done, pay, pay_now, phi
+        rec.pay_game, rec.reward, rec.item_soon, rec.has_target = r_long, reward, soon, valid
+

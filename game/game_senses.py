@@ -1115,3 +1115,71 @@ class GameSensesPart:
         self.near_item_p = 0.0                              # v9: share of spawns within 2 s of the mega or the red armor
         su.seats2 = nn2
 
+    def _step_sight_and_hearing(self, rec):
+        """Sight and hearing of every other member (in view, noticed, heard, last known place), the enemy he attends to, the
+        aim's counters, the teacher's update.
+        Reads from the step's record: events, n_seats, seat_ids, state
+        Hands on: info
+        Changes on the game: acq2, acquired, foe, known, known2, seen2, seen_t, stats, vis2, vis_run, vis_run2, visible"""
+        ar, events, n, s = rec.seat_ids, rec.events, rec.n_seats, rec.state
+
+        # senses: sight (line of sight + field of view) and hearing (rough position), for every other member
+        eye = self._eye(s)
+        yr, pr = np.radians(self.yaw), np.radians(self.pitch)
+        fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
+        pkind = np.repeat(self.kind, self.G)
+        off = np.zeros((n, self.G - 1), np.float32)
+        for k_ in range(self.G - 1):
+            opp = self.others[:, k_]
+            to = s[opp, :3] - eye
+            dist = _norm(to, axis=1) + 1e-6
+            cosang = (to * fdir).sum(1) / dist
+            off[:, k_] = 1.0 - cosang
+            infov = cosang > self.fov()[2]
+            cand = np.nonzero(infov & (dist < 4000))[0]
+            vis = np.zeros(n, bool)
+            if len(cand):
+                vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
+            vis &= pkind != MOVE                             # movement: no other player
+            vis &= self.rsp_wait[opp] <= 0
+            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE)
+            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE)
+            heard &= self.rsp_wait[opp] <= 0
+            heard &= self._hear_ok(ar, opp)
+            heard &= dist < self._lgd_hear_reach(ar, opp)
+            self.vis2[:, k_] = vis
+            self.vis_run2[:, k_] = np.where(vis, self.vis_run2[:, k_] + 1, 0)
+            acq = vis & (self.vis_run2[:, k_] >= self._acq_need() + self.acq_extra2[:, k_])
+            self.acq2[:, k_] = acq
+            self.known2[acq, k_] = s[opp[acq], :3]
+            if heard.any() and True:                     # (HEAR_FIX) placed by the sound: its direction and loudness
+                self.known2[heard, k_] = self._hf_place(np.nonzero(heard)[0], opp[heard], muff=self._lgd_muff(ar[heard], opp[heard]))
+            elif heard.any():
+                self.known2[heard, k_] = s[opp[heard], :3] + self.rng.normal(0, 80, (int(heard.sum()), 3)).astype(np.float32) * \
+                    np.array([1, 1, 0], np.float32)
+            self.seen2[:, k_] = np.where(acq | heard, 0.0, self.seen2[:, k_] + DT)
+        self.foe = self.others[ar, self.fidx]
+        opp = self.foe
+        vis = self.vis2[ar, self.fidx]
+        self.visible = vis
+        self.vis_run = self.vis_run2[ar, self.fidx]
+        self.acquired = self.acq2[ar, self.fidx]
+        self.known = self.known2[ar, self.fidx]
+        self.seen_t = self.seen2[ar, self.fidx]
+        to = s[opp, :3] - eye
+        dist = _norm(to, axis=1) + 1e-6
+        vh = np.nonzero(vis & (self.script == 0))[0]        # aim quality while the enemy is in view
+        if len(vh):
+            cosang = _clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
+            self.stats["aim_err"] += float(np.degrees(np.arccos(cosang)).sum())
+            self.stats["aim_frames"] += len(vh)
+            self.stats["on_target"] += int(self._seg_box(eye[vh], eye[vh] + fdir[vh].astype(np.float32) * 4000.0,
+                                                         s[opp[vh], :3],
+                                                         np.where(self.duck[opp[vh]], TOP_DUCK, TOP)).sum())
+            nv = vh[pkind[vh] == NORMAL]
+            np.add.at(self.stats["w_dist"], (np.digitize(dist[nv], [300.0, 700.0]), self.weapon[nv]), 1)
+            self._note_close(vh, s, to, dist)
+        self._teach_update()
+        info = dict(events=events)
+        rec.info = info
+

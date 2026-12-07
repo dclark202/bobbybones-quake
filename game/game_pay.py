@@ -784,11 +784,11 @@ class GamePayPart:
     def _step_costs_sounds_and_counters(self, rec):
         """The pay begins (the jerk cost, the books); the sound clocks; jumps and teleports heard; the speed history; this
         frame's fall damage worked out; the weapon-switch and blind-fire costs; the frame's counters; the movement rounds' pay.
-        Reads from the step's record: fire, jerk, n_seats, policy, seat_kind, state, state_before, switched, waiting, walk
-        Hands on: fall_dmg, fallers, pay_game, reward
+        Reads from the step's record: fire, jerk, n_seats, policy, seat_kind, state, state_before, switched, waiting, walk, way_left
+        Hands on: fall_dmg, fallers, pay_game, reward, way_left
         Changes on the game: pain_t, phi, r_long, shot_t, snd_t, sp_hist, stats, trail_t, wb_cb"""
-        fire, human, jerk, n, out_, pkind = rec.fire, rec.policy, rec.jerk, rec.n_seats, rec.waiting, rec.seat_kind
-        prev, s, sw, walk = rec.state_before, rec.state, rec.switched, rec.walk
+        fire, human, jerk, n, out_, phi = rec.fire, rec.policy, rec.jerk, rec.n_seats, rec.waiting, rec.way_left
+        pkind, prev, s, sw, walk = rec.seat_kind, rec.state_before, rec.state, rec.switched, rec.walk
         reward = -JERK_COST * COST_JERK_W * jerk.astype(np.float32)
         self._pt_begin()
         self._ps("jerk", reward)
@@ -879,7 +879,7 @@ class GamePayPart:
                 self._new_goal(int(i))
         self._ps("move_round", reward)
         self.stats["jerk"] += float(jerk.sum())
-        rec.fall_dmg, rec.fallers, rec.pay_game, rec.reward = fall, fallers, r_long, reward
+        rec.fall_dmg, rec.fallers, rec.way_left, rec.pay_game, rec.reward = fall, fallers, phi, r_long, reward
 
     def _step_damage_pay(self, rec):
         """Damage dealt and taken this frame: the dodge's fire marks, pain sounds heard, the damage per member of the group, the
@@ -971,4 +971,89 @@ class GamePayPart:
         qr_ = (de_ | hitby | np.asarray(self.visible, bool)[:n])[:self.n]
         self.out_qt = np.where(qr_, 0.0, np.minimum(self.out_qt[:self.n] + DT, 99.0)).astype(np.float32)
         rec.attacker, rec.kill_weapon, rec.reward = attacker, kill_w, reward
+
+    def _step_item_decay_and_seek(self, rec):
+        """Health and armor above 100 tick down (ITEM_DECAY charges back what was paid above 100), and the item-seek pay.
+        Reads from the step's record: n_seats, pay_game, reward, state, way_gained, way_left
+        Hands on: pay_game, reward, way_gained, way_left
+        Changes on the game: armor, hp, pt_bal, seek_phi, stats"""
+        gain, n, phi, r_long, reward, s = rec.way_gained, rec.n_seats, rec.way_left, rec.pay_game, rec.reward, rec.state
+        if ITEM_DECAY > 0 and self.pt_bal is not None and len(self.pt_bal) == self.n:
+            # (ITEM_DECAY) the tick-down above 100 charges back what was paid above 100 (not the spawn's 125, not what damage took
+            # first); the enemy gains it
+            n_ = self.n
+            st_ = np.stack([self.hp[:n_], self.armor[:n_]], 1).astype(np.float64)
+            self.pt_bal = np.minimum(self.pt_bal, np.maximum(0.0, st_ - 100.0))
+            dk_ = np.minimum(np.clip(st_ - 100.0, 0.0, DT), self.pt_bal)
+            self.pt_bal -= dk_
+            dec_ = dk_.sum(1)
+            dec_ *= (self.run_k[:n_] < 0) & ~np.asarray(self.jrun[:n_], bool)
+            if dec_.any():
+                g_ = self._others_arr().shape[1] + 1
+                c_ = ITEM_DECAY * min(1.0, ITEM_PT_MIX) * dec_
+                back_ = np.repeat(c_.reshape(-1, g_).sum(1), g_) - c_    # (each mate gains it all, as the pickups' zero-sum)
+                reward[:n_] += back_ - c_
+                r_long[:n_] += back_ - c_
+                self.stats["item_pt"][2] += float(dec_.sum())
+                if PAY_SPLIT:
+                    self._pt("item_decay", np.arange(n_), back_ - c_)
+        self.hp = np.where(self.hp > 100, np.maximum(100.0, self.hp - DT), self.hp)
+        self.armor = np.where(self.armor > 100, np.maximum(100.0, self.armor - DT), self.armor)
+        if self.item_seek > 0 and self.route is not None:
+            # Going for the items pays as he goes: seconds of travel gained toward the nearest big item that is lying
+            # there and that he can use (mega below 200 health, red armor below 200 armor, a weapon he does not have).
+            # Only steady movement counts: a jump in the figure (item taken, death, teleporter) pays nothing.
+            R_ = self.route
+            node = R_.locate(s[:, :3])
+            off_ = _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
+            up_ = self.item_up[np.arange(n) // (self._others_arr().shape[1] + 1)]
+            phi = np.full(n, 15.0, np.float32)
+            for gi, lab_ in enumerate(self.route_goal):
+                use = up_[:, self.route_item[gi]] & ((self.hp < 200) if lab_ == "MH" else (self.armor < 200) if lab_ == "RA"
+                                                    else ~self.has[:, WEAPONS.index(lab_.lower())])
+                phi = np.where(use, np.minimum(phi, R_.T[gi, node] + off_), phi)
+            gain = self.seek_phi - phi
+            reward += self.item_seek * np.where(np.abs(gain) < 0.4, gain, 0.0) * (self.script == 0) * (self.hp > 0)
+            r_long += self.item_seek * np.where(np.abs(gain) < 0.4, gain, 0.0) * (self.script == 0) * (self.hp > 0)
+            self.seek_phi = phi.astype(np.float32)
+        self._ps("item_seek", reward)
+        rec.way_gained, rec.way_left, rec.pay_game, rec.reward = gain, phi, r_long, reward
+
+    def _step_stack_and_drops(self, rec):
+        """The pay for the stack he keeps, the dropped weapons (DROPS), the win shadow's flat frags cleared.
+        Reads from the step's record: pay_game, reward, seat_kind
+        Hands on: reward
+        Changes on the game: bare_t, stats, ws_flat"""
+        pkind, r_long, reward = rec.seat_kind, rec.pay_game, rec.reward
+        self._ps("stack_diff", reward)
+        if STACK_PAY or STACK_WPN or STACK_BARE or STACK_LOW:   # pay for the stack he keeps (see STACK_PAY)
+            on = (pkind == NORMAL) & (self.hp > 0) & (self.script == 0) & (self.run_k < 0)
+            big = self.has[:, [RL, LG, RG]].sum(1)
+            over = (_clip(self.hp - 100.0, 0.0, 100.0) + _clip(self.armor, 0.0, 100.0)) / 200.0
+            if getattr(self, "bare_t", None) is None or len(self.bare_t) != len(self.hp):
+                self.bare_t = np.zeros(len(self.hp), np.float32)       # seconds of this life without a big weapon
+            self.bare_t = np.where(on & (big == 0), self.bare_t + DT, 0.0).astype(np.float32)
+            low = _clip((STACK_LOW_AT - (self.hp + self.armor)) / STACK_LOW_AT, 0.0, 1.0)
+            pay = (STACK_PAY * over + STACK_WPN * big / 3.0
+                   - STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP)
+                   - STACK_LOW * low) * (DT / 60.0)
+            reward += np.where(on, pay, 0.0)
+            r_long += np.where(on, pay, 0.0)
+            self.stats["stack_frames"] += int(on.sum())
+            self.stats["stack_over"] += float(over[on].sum())
+            self.stats["stack_big"] += float(big[on].sum())
+            self.stats["stack_bare"] += int((on & (big == 0)).sum())
+            self.stats["stack_low"] += int((on & (low > 0)).sum())
+            self.stats["stack_cost"] += float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) + STACK_LOW * low)[on].sum()) * DT / 60.0
+
+        self._ps("stack_keep", reward)
+        if (self.drop_w >= 0).any():                         # weapons that dead players left (see DROPS)
+            self._drops_step(reward)
+
+        self._ps("drops", reward)
+
+        self._ps("know", reward)
+        if WIN_SHADOW:
+            self.ws_flat[:] = 0.0
+        rec.reward = reward
 

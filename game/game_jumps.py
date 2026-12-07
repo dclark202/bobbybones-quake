@@ -706,3 +706,106 @@ class GameJumpsPart:
                     self.rj_open_field = RJ_.linked_all(R_, lj_ + [(a_, b_, t_, k_ + len(js_)) for a_, b_, t_, k_ in lo_], js_ + rjs_,
                                                         RJ_OPEN_COST, n_plain=len(js_))
 
+    def _step_run_pay(self, rec):
+        """Item runs and jump runs: the way gained against the clock, a bonus on taking the item, a jump's try counted; the
+        way's seconds kept for the next frame. (Its condition repeats _step_way_pay's: the two were one block, split here.)
+        Reads from the step's record: has_target, in_run, item_soon, n_seats, pay_game, reward, state, state_before, way_gained,
+            way_left, way_pay_now, way_pays
+        Hands on: pay_game, reward
+        Changes on the game: intent_phi, jrun_edge, jrun_f, jrun_lift, jrun_new, jrun_open, jrun_over, jrun_paid, jrun_past, jrun_spd,
+            jrun_t, stats"""
+        gain, in_run, n, pay, pay_now = rec.way_gained, rec.in_run, rec.n_seats, rec.way_pays, rec.way_pay_now
+        phi, prev, r_long, reward, s, soon = rec.way_left, rec.state_before, rec.pay_game, rec.reward, rec.state, rec.item_soon
+        valid = rec.has_target
+        if self.route is not None:
+            run = in_run & (self.script == 0)
+            if run.any():                                   # item runs: the way gained against the clock, a bonus on taking it
+                alive = run & (self.hp > 0)
+                aw_ = alive & ~self.rjrun                    # (RJ_RUN_P: a rocket jump run pays its arrival only, below)
+                reward += RUN_SCALE * (np.where(pay, gain, 0.0) - DT) * aw_
+                r_long += RUN_SCALE * (np.where(pay, gain, 0.0) - DT) * aw_
+                sp_ = np.hypot(s[:, 3], s[:, 4])
+                self.stats["move_frames"] += int(aw_.sum())
+                self.stats["move_speed"] += float(sp_[aw_].sum())
+                self.stats["move_fast"] += int(((sp_ > 330) & (s[:, 6] < 0.5) & aw_).sum())
+                arr = run & self.intent_done & (self.run_k > 0) & (self.intent == self.run_k) & ~self.rjrun     # (the pickup may be booked after this block: no "since last frame" test)
+                gone = run & ~arr & (self.run_k > 0) & (self.intent == self.run_k) & valid & ~soon & ~self.intent_done & ~self.rjrun
+                rr = np.nonzero(alive & self.rjrun)[0] if self.rj_live else ()     # (RJ_RUN_P) rocket jump runs: at the landing, or not
+                if len(rr):
+                    self._rj_step(rr, s, prev, reward, r_long)
+                self.jrun_new[:] = False
+                jr = np.nonzero(alive & self.jrun)[0]       # jump runs: over the gap, fallen short of it, or out of time
+                if len(jr):
+                    self.stats["jump_frames"] += len(jr)
+                    self.jrun_t[jr] -= DT
+                    kk_ = self.jrun_k[jr]
+                    A_, B_, p_ = self.jump_a[kk_], self.jump_b[kk_], s[jr, :3]
+                    self.jrun_paid[jr] += (pay_now[jr] + RUN_SCALE * np.where(pay[jr], gain[jr], 0.0)).astype(np.float32)
+                    if JRUN_SPEED_BACK and getattr(self, "_spr_now", None) is not None and len(self._spr_now) == n:
+                        if getattr(self, "jrun_spd", None) is None or len(self.jrun_spd) != n:
+                            self.jrun_spd = np.zeros(n, np.float32)
+                        self.jrun_spd[jr] += self._spr_now[jr]   # (its own counter: the speed pay is in reward only, not r_long)
+                    self.jrun_edge[jr] |= (np.hypot(p_[:, 0] - A_[:, 0], p_[:, 1] - A_[:, 1]) < 120.0) & (np.abs(p_[:, 2] - A_[:, 2]) < 64.0)
+                    landed_ = (s[jr, 6] > 0.5) | ((prev[jr, 5] < 0.0) & (s[jr, 5] > 0.0))   # on the floor, or touched it and jumped again inside the frame
+                    ov_ = ~self.jrun_over[jr] & self.jrun_edge[jr] & (_norm(p_ - B_, axis=1) < 110.0) & (landed_ | arr[jr])
+                    if JUMP_OVER_ANY:                        # (JUMP_OVER_ANY) over it from his own take-off
+                        L_ = self.jrun_lift[jr]
+                        gap_ = np.hypot(A_[:, 0] - B_[:, 0], A_[:, 1] - B_[:, 1])
+                        if JUMP_OVER_ANY >= 2:                   # (=2) from the take-off's side, at its height
+                            u_ = (A_[:, :2] - B_[:, :2]) / np.maximum(gap_, 1e-6)[:, None]
+                            far_ = ((L_[:, :2] - B_[:, :2]) * u_).sum(1) >= 0.5 * gap_
+                            high_ = np.abs(L_[:, 2] - A_[:, 2]) <= 48.0
+                            ring_ = 128.0
+                        else:
+                            far_ = np.hypot(L_[:, 0] - B_[:, 0], L_[:, 1] - B_[:, 1]) >= 0.6 * gap_
+                            high_ = L_[:, 2] >= np.minimum(A_[:, 2], B_[:, 2]) - 48.0
+                            ring_ = 110.0
+                        at_ = (_norm(p_ - B_, axis=1) < ring_) & (p_[:, 2] >= B_[:, 2] - 40.0)
+                        if JUMP_OVER_ANY >= 2:                   # (=2) this rule alone: "been at the take-off, then at the landing
+                            ov_ = ~self.jrun_over[jr] & at_ & far_ & high_ & landed_    # some way" counted walks round (Hektik 15)
+                            if JUMP_OVER_ANY >= 3:               # (=3) ... and down no shorter than the gap less 64 u from the take-off
+                                ov_ &= ((p_[:, :2] - A_[:, :2]) * -u_).sum(1) >= gap_ - 64.0
+                        else:
+                            ov_ |= ~self.jrun_over[jr] & at_ & far_ & high_ & landed_
+                        self.jrun_lift[jr[landed_]] = p_[landed_]
+                    self.jrun_over[jr[ov_]] = True
+                    _ov_pay = JUMP_OVER_PAY
+                    if _ov_pay > 0:                          # (JUMP_OVER_PAY) over the gap: paid once a try, kept
+                        reward[jr[ov_]] += _ov_pay
+                        r_long[jr[ov_]] += _ov_pay
+                    for i_ in (jr[ov_ & self.jrun_open[jr]] if JUMP_WEIGHT else ()):   # (JUMP_WEIGHT) over: into his success
+                        self._jump_learn(int(self.jrun_k[i_]), True)
+                        self.jrun_open[i_] = False
+                    oc_ = ov_ & self._counted(jr)
+                    self.stats["jump_far"][1] += int((oc_ & ~self.jrun_far[jr]).sum())
+                    self.stats["jump_far"][3] += int((oc_ & self.jrun_far[jr]).sum())
+                    past_ = ov_ | ((_norm(p_ - B_, axis=1) < 110.0) & landed_)     # landed at the jump's landing, over it or
+                    self.jrun_past[jr[past_]] = True                                        # round it: from here the plain ways with
+                    self.jrun_f[jr[past_]] = 0                                              # the pros' jumps, to the item
+                    _jstat_cap = 63
+                    np.add.at(self.stats["jump_over"], np.minimum(kk_[ov_ & self._counted(jr)], _jstat_cap), 1)
+                    at_gap_ = np.hypot(p_[:, 0] - B_[:, 0], p_[:, 1] - B_[:, 1]) < np.hypot(A_[:, 0] - B_[:, 0], A_[:, 1] - B_[:, 1]) + 150.0
+                    short_ = self.jrun_edge[jr] & ~self.jrun_over[jr] & at_gap_ & (p_[:, 2] < np.minimum(A_[:, 2], B_[:, 2]) - 90.0)
+                    np.add.at(self.stats["jump_short"], np.minimum(kk_[short_ & self._counted(jr)], _jstat_cap), 1)
+                    for i in jr[(short_ | (self.jrun_t[jr] <= 0)) & ~arr[jr]]:
+                        reward[i] -= float(self.jrun_paid[i])    # a try that ends without the item gives back what its way paid
+                        r_long[i] -= float(self.jrun_paid[i])
+                        if JRUN_SPEED_BACK and getattr(self, "jrun_spd", None) is not None:
+                            reward[i] -= float(self.jrun_spd[i])  # ... and its speed pay (JRUN_SPEED_BACK; reward only)
+                        self._jump_place(int(i))
+                for i in np.nonzero(arr | gone | (run & (self.run_k == 0)))[0]:
+                    if self.jrun_new[i]:
+                        continue
+                    if arr[i]:
+                        reward[i] += RUN_ARRIVE
+                        r_long[i] += RUN_ARRIVE
+                        self.stats["move_arrive"] += 1
+                    if self.jrun[i]:
+                        self._jump_place(int(i))            # the next try
+                    else:
+                        self._run_pick(int(i))
+            self.intent_phi = phi.astype(np.float32)
+
+        self._ps("runs", reward)
+        rec.pay_game, rec.reward = r_long, reward
+

@@ -577,3 +577,229 @@ class GameRoundsPart:
         self.pro_mm[m] = False
         self.game[m] = 0
         self.g_win[q], self.g_flat[q] = 0.0, 0.0
+
+    def _step_respawns_and_deaths(self, rec):
+        """Respawns whose wait is over; deaths and frags (pay, counters, events, his memory); the dead respawned or put to
+        their next try; players that fell out of the map.
+        Reads from the step's record: attacker, damage_book, kill_weapon, n_seats, reward, round_over, state
+        Hands on: dead, died, done, events, fell_out, state
+        Changes on the game: frags_r, g_flat, hunt_t, rsp_born, rsp_wait, sc_persona, state, stats, wb_cb, ws_flat, x_goal"""
+        attacker, kill_w, m25_done, n, reward = rec.attacker, rec.kill_weapon, rec.round_over, rec.n_seats, rec.reward
+        s, st = rec.state, rec.damage_book
+        # deaths, frags, respawns
+        self.rsp_born[:] = False                         # point chosen now, by where the enemy is now (see _spawn)
+        back_ = np.nonzero(self.rsp_wait > 0)[0]
+        self.rsp_wait[back_] -= 1
+        for v in back_[self.rsp_wait[back_] == 0]:
+            self._spawn(int(v), avoid=s[self._others_arr()[v, 0], :3])
+            self.rsp_born[v] = True
+            self.state = s = self.w.state()
+        done = m25_done                                     # end of the round (memory and returns reset here only)
+        died = np.zeros(n, bool)
+        events = []
+        dead = np.nonzero(self.hp <= 0)[0]
+        dead = dead[self.rsp_wait[dead] <= 0]
+        for v in dead:
+            k = st["killer"][v] if st["killer"][v] >= 0 else attacker[v]
+            gm_ = GAME_ON and bool(self.game[self._match_of(v)])    # a whole game or a late round (GAME_P): the game's score,
+            if gm_:                                                 # and with WIN_PAY the frag is paid by the game (_game_step)
+                self.g_flat[v] -= 1.0
+                if WIN_SHADOW:
+                    self.ws_flat[v] -= 1.0
+                    if k >= 0 and k != v:
+                        self.ws_flat[k] += 1.0
+                if k >= 0 and k != v:
+                    self.g_flat[k] += 1.0
+                else:
+                    self.frags_r[v] -= 1                    # (his own hand or the world: a point off him)
+            reward[v] -= 1.0
+            self.wb_cb[v] -= 1.0
+            self._pt("death", v, -1.0)
+            died[v] = True
+            if k >= 0 and k != v:
+                reward[k] += 1.0
+                self.wb_cb[k] += 1.0
+                self._pt("frag", k, 1.0)
+                self._drop_weapon(int(v), int(k))
+                self.frags_r[k] += 1
+                self.stats["frags"] += 1
+                self.stats[WEAPONS[kill_w.get(v, 0)] + "_frags"] += int(self.script[k] == 0)
+                if self.script[v] >= 2:                     # the scripted fighter or the item runner
+                    self.stats["frags_vs_bot"] += 1
+                    self.stats["vs_persona"][0, self.sc_persona[v]] += 1
+                elif self.script[v] == 1:
+                    self.stats["target_kills"] += 1
+                if self.script[k] >= 2:
+                    self.stats["bot_frags"] += 1
+                    self.stats["sc_frags_w"][int(kill_w.get(v, 0))] += 1
+                    self.stats["vs_persona"][1, self.sc_persona[k]] += 1
+                    if self.script[k] == 3 and self.sc_persona[k] == HOLDER and self.rng.random() < HOLD_HUNT_P:
+                        self.hunt_t[k], self.x_goal[k] = HOLD_HUNT, -1
+            else:
+                self.stats["suicides"] += 1
+            events.append(dict(victim=int(v), killer=int(k), weapon=int(kill_w.get(v, -1))))
+            self.note_death(int(v), int(k))
+        for v in dead:
+            if self.jrun[v]:                                # (a jump run: the next try)
+                self._jump_place(int(v))
+                continue
+            if self.rjrun[v]:                               # (a rocket jump run: the next try)
+                self._rj_place(int(v))
+                continue
+            if self._wait_on(int(v)):                       # (RESPAWN_QL) out of play for the game's respawn wait
+                continue
+            self._spawn(int(v), avoid=s[self.foe[v], :3], close=True if self.kind[v // self.G] in (AIM, DRILL) else None)
+            if self.goal[v] >= 0:
+                self._new_goal(int(v))
+        lo, hi = self.w.bounds()
+        out = np.nonzero(s[:, 2] < lo[2] - 64)[0]            # fell out of the map: a suicide
+        out = out[self.rsp_wait[out] <= 0]
+        for v in out:
+            if not died[v]:
+                gm_ = GAME_ON and bool(self.game[self._match_of(v)])
+                if gm_:                                      # (a whole game: a point off him, and the death is an event)
+                    self.g_flat[v] -= 1.0
+                    if WIN_SHADOW:
+                        self.ws_flat[v] -= 1.0
+                    self.frags_r[v] -= 1
+                    events.append(dict(victim=int(v), killer=-1, weapon=-1))
+                reward[v] -= 1.0
+                self.wb_cb[v] -= 1.0
+                self._pt("death", v, -1.0)
+                died[v] = True
+                self.stats["suicides"] += 1
+                if self._wait_on(int(v)):                   # (RESPAWN_QL) out of play for the game's respawn wait
+                    continue
+                self._spawn(int(v), avoid=s[self.foe[v], :3])
+                if self.jrun[v]:                            # (a jump run: the next try)
+                    self._jump_place(int(v))
+                if self.rjrun[v]:                           # (a rocket jump run: the next try)
+                    self._rj_place(int(v))
+                if self.goal[v] >= 0:
+                    self._new_goal(int(v))
+        self._ps("deaths_other", reward)
+        rec.dead, rec.died, rec.done, rec.events, rec.fell_out, rec.state = dead, died, done, events, out, s
+
+    def _step_round_ends(self, rec):
+        """The round clock and the games' clock; the rounds that end (a new round's kind, scripts, weapons and spawns); a new
+        round's memory cleared; the contest and the pro starts; the state read again.
+        Reads from the step's record: dead, done, fell_out, reward, state
+        Hands on: state
+        Changes on the game: _pro_put, _replaced, _seats, bel_t, contest_t, drill_mix, drop_w, e_got, e_life, frags_r, goal, hold_ahead,
+            it_t, item_t, item_up, jrun, jrun_open, kind, load_sets, mode, rjrun, round_fac, round_t, run_k, sc_persona, script, sm_bel,
+            snd_t, state"""
+        dead, done, out, reward, s = rec.dead, rec.done, rec.fell_out, rec.reward, rec.state
+        # short rounds (curriculum): restart both players near each other every ~round_len seconds
+        self.round_t += DT
+        if GAME_ON:                                          # whole games and late rounds: their clock, and the frame's pay by the game
+            self._game_step(reward)
+        self._ps("win_pay", reward)
+        klen = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
+        ends = np.nonzero(self.round_t > klen * self.round_fac)[0]
+        if GAME_ON:                                          # (a whole game ends at its limit, to the frame)
+            ends = np.nonzero(np.where(self.game > 0, self.g_tick >= GAME_FRAMES, self.round_t > klen * self.round_fac))[0]
+            ends = self._ot_ends(ends)
+        contest_m = []
+        for m in ends:
+            if GAME_ON and self.game[m]:                     # a whole game or a late round is over: its result into the counters
+                self._wsh_cut(int(m))                        # (WIN_SHAPE_K) cut before its end: PSI there is 0 (0 at the end anyway)
+                self._game_end(int(m))
+            self.round_fac[m] = self.rng.uniform(0.67, 1.33)
+            self.drop_w[m] = -1
+            self.run_k[self._seats(int(m))] = -1
+            self.jrun[self._seats(int(m))] = False
+            self.jrun_open[self._seats(int(m))] = False      # (JUMP_WEIGHT: a try cut by the run's end counts nothing)
+            self.rjrun[self._seats(int(m))] = False
+            q_ = self._item_run_start(int(m))                # an item run in a share of the rounds (RUN_LEN)
+            if q_ is not None:
+                self.round_t[m] = 0.0
+                done[q_] = True
+                continue
+            if GAME_ON and self._game_draw(int(m)):          # a whole game or a late round, in their share of the games' time
+                done[self._seats(int(m))] = True
+                continue
+            self.round_t[m] = 0.0
+            a_, b_ = self.G * m, self.G * m + 1
+            P = list(range(self.G * m, self.G * m + self.G))
+            done[P] = True
+            # kind_p is the share of playing TIME per kind: normal rounds last much longer than the others, so
+            # the chance of starting each kind is weighted by 1 / its length
+            wts = np.asarray(self.kind_p, np.float64) / np.array([self.round_len, 15.0, 15.0, self.move_len])
+            if GAME_ON and self._game_ok():                  # (the whole games' and late rounds' part of the games' time was drawn above)
+                wts[0] *= max(0.0, 1.0 - GAME_P - MOMENT_P)
+            kd = int(self.rng.choice(4, p=wts / wts.sum()))
+            if self.rng.random() < self.drill_p:            # older option: share of one-weapon rounds
+                kd = DRILL
+            if (kd == MOVE and self.field is None) or self.G > 2:      # more than two players: plain fights only
+                kd = NORMAL
+            self.kind[m] = kd
+            self.mode[m] = -1
+            self.script[a_] = self.script[b_] = 0
+            self.goal[a_] = self.goal[b_] = -1
+            if kd == DRILL:
+                self.mode[m] = int(self.rng.choice(self.drill_weapons))
+                self.drill_mix[m] = self.rng.random() < self.drill_mix_p
+            elif kd == AIM:
+                self.mode[m] = int(self.rng.choice(self.aim_weapons))
+                self.script[b_] = 1
+            elif kd == NORMAL and self.route is not None and self.rng.random() < self.runner_p:
+                self.script[b_] = 3                          # the item runner, with the all-round fighter's aim
+                self.sc_persona[b_] = 0
+                if True and TRICK_P.sum() > 0 and self.rng.random() < TRICK_P.sum():   # ... or one of the three in his place
+                    self.sc_persona[b_] = (HOLDER, LOBBER, WATCHER)[int(self.rng.choice(3, p=TRICK_P / TRICK_P.sum()))]   # (until 2026-10-10
+                    self.hold_ahead[b_] = self.sc_persona[b_] == HOLDER and self.rng.random() < HOLD_STACK              # only in the yard's rounds)
+            elif kd == NORMAL and self.G == 2 and self.rng.random() < self.bot_p:
+                self.script[b_] = 2
+            if self.script[b_] == 2:
+                self.sc_persona[b_] = self.persona_force if self.persona_force is not None else \
+                    int(self.rng.choice(len(PERSONAS), p=self.persona_p))
+            for q in P:
+                self.load_sets[q] = None
+            if kd == NORMAL:
+                u = self.rng.random()
+                guns = [g for g in LOAD_GUNS if g in self.map_weapons and (self.sg_spawn or g != SG)]
+                if u < self.loadout_p[0]:
+                    for q in P:
+                        self.load_sets[q] = tuple(int(x) for x in self.rng.choice(guns, min(len(guns), int(self.rng.integers(1, 3))), replace=False))
+                elif u < self.loadout_p[0] + self.loadout_p[1]:
+                    for q in P:
+                        self.load_sets[q] = ()
+                elif u >= sum(self.loadout_p[:3]):              # the same single weapon for both (finite ammo)
+                    dw = [g for g in self.drill_weapons if g in self.map_weapons or g == MG] or list(self.drill_weapons)
+                    self.mode[m] = int(self.rng.choice(dw))
+            self.frags_r[a_] = self.frags_r[b_] = 0
+            self.snd_t[a_] = self.snd_t[b_] = 99.0
+            if kd == AIM:
+                # the target first, then the shooter close by, facing it
+                self._spawn(b_, avoid=None)
+                self._spawn(a_, avoid=self.w.state()[b_, :3], close=True)
+            else:
+                self._spawn(a_, avoid=None)
+                self._spawn(b_, avoid=self.w.state()[a_, :3], close=0.0 if kd == MOVE else True if kd == DRILL else None)
+                for q in P[2:]:
+                    self.script[q], self.goal[q], self.frags_r[q], self.snd_t[q] = 0, -1, 0, 99.0
+                    self._spawn(q, avoid=self.w.state()[q - 1, :3])
+            if kd == MOVE:
+                self._new_goal(a_)
+                self._new_goal(b_)
+            self.item_up[m] = True
+            self.item_t[m] = 0.0
+            self.contest_t[m] = -1.0
+            if CONTEST_P > 0 and kd == NORMAL and self.rng.random() < CONTEST_P:
+                contest_m.append(int(m))
+        if done.any():                                      # a new round: nothing is known
+            self.it_t[done], self.e_got[done], self.e_life[done] = 99.0, 0.0, 99.0
+            self.bel_t[done] = 99.0
+            if self.sm_bel is not None:
+                self.sm_bel[done] = 99.0
+            self._v02_round(done)
+        for m_ in contest_m:                                 # ... but for the rounds that start as a race for a big item
+            self._contest_start(m_)
+        if PRO_START_P > 0 and self._pro_put:                # ... and for the pro starts: the moment of a pros' duel
+            for pp_ in self._pro_put:
+                self._pro_start(pp_[0], pp_[1])
+            self._pro_put = []
+        if len(dead) or len(out) or len(ends) or self._replaced:
+            self.state = s = self.w.state()
+            self._replaced = False
+        rec.state = s
