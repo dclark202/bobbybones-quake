@@ -1,9 +1,10 @@
 # The trainer of 3.0c's network, carried (stage 7b, W-045)
 
-Status: **proven equal to the first repository's trainer on this repository's game (P1, two updates from 3.0c's end, every
-quantity of the learning; the only differences are the cut parts' own numbers); not startable**: the network's 32 modules and the
-checks are W-039's and are not on its branch (`carry-teacher` at 8941852 holds the names' tests and SPEC.md only). What is done,
-what is proven, and what is left are below; the left list is exact so a fresh worker can continue.
+Status: **swapped onto this repository's network and proven equal again with no path into the first repository** (P1, two updates
+from 3.0c's end, every quantity of the learning; the only differences are the cut parts' own numbers); **the checks wired** (every
+`check_every` updates and at the end, against the run file's control); **the start's dry run passes** on a copy of the start folder
+(P2); **two updates at full size** (P3, below). Left: the rest of rule 7 (section 4). What is done, what is proven, and what is left are
+below; the left list is exact so a fresh worker can continue.
 
 ## 1. Inventory: what runs when 3.0c trains
 
@@ -84,7 +85,27 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
    h2_wpg, ord_kl, cgaz_seed_w); game30.py's nine values for cut parts removed (its four block sizes stay: the saved network's layouts
    are counted in them). `settings/train30.toml`: 234 names, each with its unit and one line read from the code path that uses it.
 
-`teacher/train/trainer30.py` is now 8,888 lines (from 14,950).
+7. **The swap** (carry 10 to 12, after merging `carry-teacher` at ba0189a, no conflict). The trainer plays teacher.torch_policy's
+   network (W-039): its Policy and helpers replace the trainer's copy; the save is checked against 3.0c's configuration at the start
+   (teacher.teacher.check_config, torch_policy.check_torch; in start30.py's dry run too) and the trainer's layouts asserted equal to the
+   network's. The dials torch_policy plays at one value only (legs_g, door_g, legs_yaw, legs_yaw_gate, legs_look_fade, legs_smooth_m,
+   mid_bias_level, unmap_fade, legs_pos_yaw, legs_soft_floor, sfade, clean_fade, w24) are no longer written into the network: their
+   values are checked (`fixed_dials`: the settings at the start and every rollout, every league file at the start); a league file with a
+   shut attention door is refused. Of the 32 modules: 15 are teacher/'s as W-039 wrote them or with the trainer's part added at the file's
+   end (ahead, attn, belief, btoken, control, fight22, fightnet, head2, legs_unify, rule_fade, slowplan, track, track_z, tracker,
+   win_value; three branches W-039 cut that the trainer runs restored: attn.kept_rows' dropped rows, btoken.Token's allocation and its
+   answer ahead, fightnet's torch lever); change_kinds and h2freeze carried whole; outlook's `_qt` (a quantile) moved into the trainer;
+   the other 15 never run for 3.0c (appraise, branch, desc22, fightodds, head, knownodds, mapsense, outlook, passodds, readouts24,
+   slowhalf, slowmem, spaceread, spawnodds, stay): removed with their dead code (519 lines) and the 12 settings only it read. The
+   trainer's zonemap is the game's (game/zonemap.py); the brain's token reads teacher/zonemap.py, pointed at the game's folder.
+8. **The checks** (carry 11, 12): the run's own file names its control (`[checks] control, label`, and optionally games, minutes,
+   procs, maps); start30.py refuses a missing control and writes `<run>/checks.json`; the trainer refuses to start without it; a check
+   every `check_every` updates (the save written first when it is not a tenth update) and at the run's end save, through
+   `checks.trainer_entry.start`, named by the run's own update count (`u<metrics.jsonl's records + this process's update>`). The save
+   records `env_vars` NO_SWITCH=1 (the league's loader and the teacher's check read it); teacher/teacher.py plays a save's `player`
+   block whole when it holds one (on 3.0c's end save and a carried save the 54 names are equal).
+
+`teacher/train/trainer30.py` is now 7,834 lines (from 14,950).
 
 ## 3. Proofs
 
@@ -95,36 +116,33 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
 | P1c | The folded trainer (14,950 -> 11,388 lines) against the original, serialized, seeded, CPU, two updates from 3.0c's end | **Equal to the bit on 167 quantities**: every tensor of both rollouts (inputs, actions, log-probabilities, values, pay, done flags, ... 52 each), every scalar of every learning step (the loss and each term, the gradient's size whole and by parameter), every parameter and buffer of every network (pol, the league's, the fight network's, the win value's, the plan's) and the optimiser's state after each update |
 | P1d | The carried trainer on this repository's game (`here/p1g`) against the reference run at 3.0c's END values from frame 0 (`ref/p1i`: `run_ref.py --played-end`: every simulator name of the final live.json and live_settings.env in the environment, `--turn-mid-g 1 --dead-tok-fade 1`; its log shows the live file changing no simulator value, only trainer cells set before the first rollout's first action) | **Equal to the bit on 165 of 167 quantities**; the two others are `hb_acc` of each rollout, the cut habits' record counters, in the reference only. The first frame's "b24h sight" difference of the earlier run was the reference's start values (SIGHT24_G 0 before the live file's 1.0), not the game. The update record (`compare_record.py`): every field the carried trainer writes equals the reference's (1,806 and 1,869 fields; the reference's others are the cut counters', the habits' and the live file's) |
 | P1e | The same after the rule-7 cuts, the dials' check and game30's cuts (`here/p1i` against `ref/p1i`) | **163 equal**; the four others are the cut parts' own: `hb_acc` (twice) and `ik_l`, the cut item-rule lesson's loss (0.0 in every step of the reference). Record: 1,801 and 1,864 fields, all equal (the five fewer: the cut parts' fields) |
-| P2 | `tools/train30_start.ps1 -Run _template30 -DryRun` (after carry 8) | Runs every check and refuses, correctly: the network's 32 modules missing, the checks missing, the start folder missing. Log: `data/carry/proof/w045/p2b_dryrun.log` |
-| P3 | Two updates at full size here | Not run: it needs the network's modules in this repository (W-039) |
+| P1f | The swapped trainer (torch_policy's network, teacher/'s modules, no path into the first repository: `here/p1r`, again after the checks' wiring `here/p1v`) against `ref/p1i` | **163 equal**, the four others the cut parts' own (`hb_acc` twice, `ik_l` twice); the record's 1,801 and 1,864 fields all equal |
+| Checks | `here/p1v`: the end check through `checks.trainer_entry.start`, 1 game on bloodrun against control_22e | Started hidden (pythonw, no window), the trainer went on and ended; check.json, checks.jsonl, watch.log written (1-0) |
+| Restart | `here/restart1`: two updates from a carried save (here/p1v's run folder) | Starts (the save passes torch_policy's checks), trains, 149 records, checks its end |
+| P2 | `tools/train30_start.ps1 -Run p3_w045 -DryRun` on a copy of the start folder (`data/carry/proof/w045/p3_start`) | Every check passes; prints the copies, the run folder, the checks, the dials, the cores (C03C3) and the command; nothing copied or started (`p2c_dryrun.log`). A missing control is refused (`p2c_refused_control.log`); the trainer without checks.json is refused at its start |
+| P3 | Full size (30 workers, 168 matches, 360 minibatches, the card, cores C03C3, hidden) from the proof copy, 2 updates, other workers' 20 or so python processes (replays, checks) running | **Not completed: the machine ran out of memory** (commit charge down to 3.5 GB free of 103). Run `p3_run`: the trainer died in torch's c10.dll (access violation, 16:27, in the first rollout). Run `p3b_run`: workers died of numpy allocation failures, update 1 completed (rollout 269.9 s, learning 257.6 s, 7,327 frames a second over both, not overlapped: the first update of a process), the next rollout failed. The card's peak: 14.3 GB used (about 13 GB the trainer's). 3.0c's last 10 updates: rollout 302.6 s, learning 387.8 s, an update 388.1 s (overlapped), 9,931 frames a second. The stop script (`p3c_run`): stopped the trainer, its 30 workers and the launcher; no process of it left |
 
 ## 4. Left, in order
 
-1. **The network's modules from W-039** (`carry-teacher` had none at 8941852). The swap, when they are there: `git merge
-   carry-teacher`; the trainer's 32 bare-name imports (ahead, appraise, attn, belief, branch, btoken, change_kinds, control, desc22,
-   fight22, fightnet, fightodds, h2freeze, head, head2, knownodds, legs_unify, mapsense, outlook, passodds, readouts24, rule_fade,
-   slowhalf, slowmem, slowplan, spaceread, spawnodds, stay, track, track_z, tracker, win_value) become imports of teacher/'s modules;
-   the `Policy` class inside `main()` (trainer30.py, `class Policy(nn.Module)` and its helpers JumpCat, KeyCat: copied from the first
-   repository) is replaced by W-039's, the save loaded through W-039's loader; the worker's inputs already go through
-   `teacher.inputs_30c.flatten` by name; the actions through W-039's decoder if it has one. Then P1 again (`run_here.py` without
-   `--modules`) against `ref/p1i`, and the dry run.
-2. **The checks' entry point from W-039**: `checks/trainer_entry.py` with `start(run_dir=, save=, update=)` (the trainer's proposal).
-3. **P3** at full size (30 workers, 168 matches, 360 minibatches, the graphics card) with seconds per update beside 3.0c's
-   (`metrics.jsonl` "time"), after 1.
-4. **Rule 7, the rest** (each a cut with its code, P1 after):
-   - the 63 settings marked "NOTHING ACTS ON IT HERE" in `settings/train30.toml` (read, but the value changes nothing: read after a
-     return, overwritten, stored and never read, functions never called, printed or recorded only, parts 3.0c's network lacks);
-   - the pass-odds part (pass_odds 0: PASS_ON False; pass_w, pass_warm), sfade (0: the strategy columns times 1; it is a gate inside
-     the old network's forward, `pol.rfg2`, so it goes with W-039's network), the weapon key's ratio buffers that fed only the cut
-     h2_wpg terms (`b_lpw`, `LPW_PX`, `WP_ACC`), and EN_I/TG_I (used only by the cut item-rule lesson);
-   - the rail drill's and the races' frames: the worker sends `delta["rdr"]` zeros, and from them the trainer builds rdr_np, b_rdr,
-     b_rdx, b_rce, b_rcr, FRD_, B_RDR/B_RDRF/B_HO, RDR_NF, RDR_SKIP, RDR_ACC (all zeros or no-ops); to cut together. `pol.rdr_emb` and
-     its Adam (`rdr_opt` in the save) are in the saved network's state: they stay until W-039's network decides;
-   - zero_unconditional terms found (multiplied by 0, not behind an `if`): aux_trunk 0 (`0 * h + h.detach()`), h2_wadd 0 (head2's
-     weapon add), head2_cap/head2_gate 0 (head2's gate times its plan input), track_parts' `vel:0`, ent_heads' eight zero weights.
-5. **`folded.json`**: write, from the fold logs, each kept setting's folded tests, so `settings30.check_folded` refuses a value that
-   would take a deleted branch. Until then the loader checks names only.
-6. 3.0c's end copied under `data/runs/` as a start folder (policy.pt, opt.pt, metrics.jsonl, snapshots/): on the owner's word.
+1. **P3 at full size on a machine with the memory free** (the other jobs' processes held about 19 GB; a full-size start needs the commit
+   charge 3.0c had). Then seconds per update beside 3.0c's (rollout 302.6 s, learning 387.8 s, update 388.1 s, 9,931 frames a second).
+2. **Rule 7, the rest** (each a cut with its code, P1 after; hold back what 3.0d's card names, at least `h2_cpay` and the item picker's
+   pay dial):
+   - the 56 settings still marked "NOTHING ACTS ON IT HERE" in `settings/train30.toml`;
+   - the pass-odds part (PASS_ON False: torch_policy has no `passr`), the dead branches on flags torch_policy decides (HEADL, SLOW,
+     ORDER, KEEP, KQ, INSL, OUT_PLAY, SH_PLAY, O22_PLAY, FOD_ON, SPR_ON, W24_ON, MOVE25_ON, VP_ON) and the attributes of the cut parts
+     still named in dead code (`h2vc`, `h2vw`, `vr`, `vwm`, `w24_*`, `near`, `via`, `head`, `slow`, `passr`, `fight`, `space`, `order`);
+     the WR_*, near23_, via24_ names dead code still reads (undefined: pyflakes);
+   - the weapon-ratio buffers that fed only cut terms (b_lpw, LPW_PX, WP_ACC), EN_I/TG_I;
+   - the rail drill's zeros (rdr_np, b_rdr, b_rdx, b_rce, b_rcr, FRD_, B_RDR*/B_HO, RDR_NF, RDR_SKIP, RDR_ACC); `pol.rdr_emb` and its
+     Adam stay (the save's state dict and `rdr_opt`);
+   - the zero-multiplied terms: aux_trunk 0, h2_wadd 0, head2_cap/head2_gate 0, track_parts' vel 0, ent_heads' eight zero weights.
+3. **`folded.json`**: from the fold logs, each kept setting's folded tests, so `settings30.check_folded` refuses a value that would take a
+   deleted branch, with a test. Until then the loader checks names only; the dials torch_policy plays at one value are refused by the
+   trainer's `fixed_dials` at its start.
+4. **H2_CPAY** (3.0d asks it live): in the first repository it exists only with `--value-parts` (separate value outputs for the pay
+   parts: vpi, vpw, h2vw) and its own critic `h2vc`, network parts 3.0c's network (torch_policy) does not have. Not restored: a design
+   question (see the W-045 report).
 
 ## 5. Found in the old trainer that does not do what its name says (not changed)
 
