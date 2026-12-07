@@ -125,9 +125,6 @@ overlap_prox_merge           = 1                        # the proximal pass over
 overlap_switch_ms            = 0.2                      # Python's thread switch interval while the rollout thread overlaps learning [milliseconds]
 
 [pass]
-pass_odds                    = 0.0                      # switches the brain's pass-odds readout lesson on (needs the readout in the save); 0 = off [weight; >0 = on]
-pass_w                       = 0.0                      # pass-odds lesson weight (with its ramp); only used when pass_odds > 0 [factor]
-pass_warm                    = 30.0                     # the pass lesson ramps 0 -> 1 over this many minutes from this process's start minute [minutes of training (mins clock, summed across restarts)]
 
 [plan]
 plan                         = 1                        # must be 1 (asserted with the pull); the slow plan inside head2 is taught by its own Adam [on/off]

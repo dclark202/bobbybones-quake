@@ -247,7 +247,6 @@ def jump_far_rec(agg, agg_map):
 
 BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.")              # (v0.4.0) the brain's layers: the readout, its second part (--track-z), the belief
 BRAIN_PFX = BRAIN_PFX + ("control.",)                               # (v0.4.3, --control) the readout "in control": a brain layer
-BRAIN_PFX = BRAIN_PFX + ("passr.",)                                 # (1.7) the brain's pass readout: a brain layer
 BRAIN_PFX = BRAIN_PFX + ("fight.",)                                 # (1.7b, --fight-odds) the brain's fight odds: a brain layer (its own Adam)
 BRAIN_PFX = BRAIN_PFX + ("space.",)                                 # (2.0b, --space-read) the brain's readout "space": a brain layer (its own Adam)
 def aux_labels(A, dn, ix, frames):
@@ -597,8 +596,6 @@ def main(run_path, settings_path=None):
     #                                                          on the frames his legs moved him only
     W_HEAD = E_.WAY_HEAD     # (WAYS) his way to his target: read with the intention,
 
-    EN_I = E_.EN_INTENT     # (FIGHT_TARGET, HUNT) the intention "the enemy"
-    TG_I = (E_.HOLD_INTENT, E_.HOLD_INTENT + E_.HOLD_SLOTS)     # (TARGETS) the intentions "place 1" to "place 8"
 
     # (LEGS_IN=1, B-253 stage a) his legs' network is a branch of his own: legs.0, legs.2, legs.4 (61 -> 256 -> 256 -> 17,
     # tanh), its weights those of --teacher's policy.npz (or the network's own, when it has them); frozen (no gradient, not
@@ -766,7 +763,6 @@ def main(run_path, settings_path=None):
     TRZ_CK = None                                            # (--track-z, v0.4.0) the readout's second part: comes with the network
     BTOK_CK = None                                           # (--btoken, v0.4.1) the brain's token: comes with the network
     AH_CK = None                                             # (--ahead, v0.4.1) the readout of what comes next: comes with the network
-    PASS_CK = None                                           # (1.7) the brain's pass readout: comes with the network
     CTL_CK = None                                            # (--control, v0.4.3) the readout "in control": comes with the network
     FOD_CK = None                                            # (--fight-odds, 1.7b) the fight odds: comes with the network
     SPR_CK = None                                            # (--space-read, 2.0b) the readout "space": comes with the network
@@ -811,7 +807,6 @@ def main(run_path, settings_path=None):
         TRZ_CK = ck0_.get("track_z") if any(k_.startswith("trackz.") for k_ in ck0_["model"]) else None
         BTOK_CK = ck0_.get("btoken") if any(k_.startswith("attn.btok_") for k_ in ck0_["model"]) else None
         AH_CK = ck0_.get("ahead") if any(k_.startswith("ahead.") for k_ in ck0_["model"]) else None
-        PASS_CK = ck0_.get("passodds") if any(k_.startswith("passr.") for k_ in ck0_["model"]) else None
         CTL_CK = ck0_.get("control") if any(k_.startswith("control.") for k_ in ck0_["model"]) else None
         FOD_CK = ck0_.get("fightodds") if any(k_.startswith("fight.") for k_ in ck0_["model"]) else None
         SPR_CK = ck0_.get("spaceread") if any(k_.startswith("space.") for k_ in ck0_["model"]) else None
@@ -1037,14 +1032,6 @@ def main(run_path, settings_path=None):
         print("ahead (v0.4.1): the brain's readout of the enemy in {} s, what he goes for ({}), when he appears; {}; lesson {} rising over {} min, "
               "its layers at {} times --lr".format(AH_L["horiz"], AH_L["n_target"], "from the network" if AH_CK is not None else "new (its last layer at zero)",
                                                     AH_PARTS if AH_ON else "off", a.ahead_warm, AH_LR), flush=True)
-    PASS_L = PASS_CK                                         # (1.7) the brain's pass readout: from the network, or new with --pass-odds
-    PASS = PASS_L is not None
-    PASS_ON = PASS and TRK_ON and a.pass_odds > 0
-    if PASS:
-        TRK_SAVE["passodds"] = PASS_L
-        print("pass odds (1.7): the brain's readout of the odds he passes each candidate within {} s; {}; lesson {} rising over {} min, its "
-              "layers at {} times --lr".format(PASS_L["horiz"], "from the network" if PASS_CK is not None else "new (its last layer at zero)",
-                                               a.pass_odds if PASS_ON else "off", a.pass_warm, AH_LR), flush=True)
     if CTL_CK is not None and int(CTL_CK.get("version", 1)) != 2:  # (v0.4.2b) a one-readout layout of branch v043-control: not carried over
         print("control: the network's readout (layout version {}) is left out; new readouts are made".format(CTL_CK.get("version", 1)), flush=True)
         CTL_CK = None
@@ -1337,10 +1324,6 @@ def main(run_path, settings_path=None):
                 sd = dict(sd)
                 for k_, v_ in net.head2.state_dict().items():
                     sd["head2." + k_] = torch.zeros_like(v_) if k_.startswith(("plan_in.", "target.", "gate")) else v_
-            if getattr(net, "passr", None) is not None and "passr.l1.weight" not in sd:                # (1.7) a file without the brain's
-                sd = dict(sd)                                                                           # pass readout: the network's own
-                for k_, v_ in net.passr.state_dict().items():                                           # (the league plays its seats with
-                    sd["passr." + k_] = v_                                                              # the learner's odds)
             for has_, key_, pfx_ in ((head2_.has_cmb, "head2.op_v.weight", ("ok_", "op_", "cmb_g", "padd")),   # (1.7) a file without the combat
                                      (head2_.has_fire, "head2.fsc.weight", ("fsc.", "fadd"))):        # order or the fire push (1.6a's end,
                 if has_(getattr(net, "head2", None)) and key_ not in sd:                              # the anchors): zeros, share and add 0
@@ -1555,14 +1538,6 @@ def main(run_path, settings_path=None):
             opt.add_param_group({"params": ps_, "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             GROUP_NAMES.append("cmb")
             CMB_GROUP[0] = True
-    PASS_GROUP = [False]
-
-    def pass_group():
-        """(1.7) the brain's pass readout in a group of its own, at the readouts' rate"""
-        if PASS and not PASS_GROUP[0]:
-            opt.add_param_group({"params": list(pol.passr.parameters()), "lr": a.lr * AH_LR, "lr_scale": AH_LR})
-            GROUP_NAMES.append("pass")
-            PASS_GROUP[0] = True
     INSL = False                                        # (2.1) the instruction's scorer inside the head (a file from tools/head21_init.py)
     INS_GROUP = [False]
 
@@ -1720,7 +1695,6 @@ def main(run_path, settings_path=None):
                 if names_ is not None:                        # (1.7) saved with its groups' names: added back in that order
                     fn_ = dict(trk=trk_group, bel=trk_group, trz=trz_group, btok=v41_group, ahead=v41_group, h2=h2_group, keep=keep_group,
                                wpn=wpn_group, cmb=cmb_group)
-                    fn_["pass"] = pass_group
                     fn_["ins"] = ins_group
                     fn_["keepq"] = keepq_group
                     fn_["move_aim"] = ma_group
@@ -1961,7 +1935,6 @@ def main(run_path, settings_path=None):
     keep_group()                                             # (1.4c) ... then the keep choice's
     wpn_group()                                              # (1.5a) ... then the head's weapon part's
     cmb_group()                                              # (1.7) ... then the combat order's and the fire push's
-    pass_group()                                             # (1.7) ... then the brain's pass readout's
     ins_group()                                              # (2.1) ... then the instruction's scorer's (inside the head)
     keepq_group()                                            # (2.1) ... then the keep choice's quiet layer's
     if WPN:
@@ -2008,14 +1981,6 @@ def main(run_path, settings_path=None):
         print("btoken: gate {:.4f} now; shut until minute {:.1f} (--btoken-start {:.1f} + --btoken-delay {:g}), then 0 -> 1 over {:g} min, "
               "never above {:g} (live: BTOK_GATE_CAP, BTOK_GATE_OPEN; BELIEF_LR the brain's rate, now {:g})".format(
                   BTOK_G[0], BTOK_T0 + a.btoken_delay, BTOK_T0, a.btoken_delay, a.btoken_open, a.btoken_cap, a.belief_lr), flush=True)
-
-    PASS_T0 = float(elapsed0)
-
-    def pass_lesson_w(mins):
-        """(1.7) the brain's pass lesson's factor at this minute: rising from nothing over --pass-warm"""
-        if not PASS_ON:
-            return 0.0
-        return a.pass_w * (min(1.0, max(0.0, mins - PASS_T0) / a.pass_warm))
 
     def ah_lesson_w(mins):
         """(--ahead) the factor of its lesson at this minute: rising from nothing over --ahead-warm"""
@@ -4000,7 +3965,7 @@ def main(run_path, settings_path=None):
         b_hr = torch.zeros(T, N, device=dev)   # (--head2-pay) the head's own pay
         b_rpi = b_rpw = b_vpi = b_vpw = b_hrw = b_vhw = None             # (2.3c, --value-parts) the pay parts and their values
         b_hrc = torch.zeros(T, N, device=dev)                            # (3.0d, F) the fight part of the item picker's pay (h2_cpay x fight)
-        b_vhc = b_vwm = None                                             # (no value part of its own: head2's value learns the whole; h2vc unreached)
+        b_vwm = None                                                     # (no value part of its own: head2's value learns the whole)
         b_done = torch.zeros(T, N, device=dev)
         b_w = torch.zeros(T, N, device=dev)
         b_live = torch.zeros(T, N, device=dev)                           # the intention head was read on that frame
@@ -4382,8 +4347,6 @@ def main(run_path, settings_path=None):
                 if OT_:                                                  # before the frame's step from the candidates the simulators made after
                     X_ = torch.from_numpy(OX_[0]).to(dev).float()       # the tick's frame, the brain's odds written in (its state is the tick's),
                     Cc_ = torch.from_numpy(OX_[1]).to(dev).float()      # held to the next reading: its adds on the targets and the way play from
-                    if PASS:                                             # this frame on, as the learning step reads them (segment j: reading j)
-                        X_[..., CMB_PASS0:CMB_PASS0 + 3] = torch.sigmoid(net.passr(BS_.s, X_)).to(X_.dtype)
                     j_ = t // BK
                     b_x[j_], b_c[j_], b_p[j_], b_xm[j_] = X_.half().cpu(), Cc_.half().cpu(), torch.from_numpy(OX_[2]), True
                     H2S.order_tick(net.head2, X_, Cc_)
@@ -4411,9 +4374,6 @@ def main(run_path, settings_path=None):
                         if b_vhw is not None:
                             b_vhw[t] = net.h2vw(torch.cat([H2S.s, h], -1)).squeeze(-1).float()
                             b_vh[t] = b_vh[t] + b_vhw[t]
-                        if b_vhc is not None:
-                            b_vhc[t] = net.h2vc(torch.cat([H2S.s, h], -1)).squeeze(-1).float()
-                            b_vh[t] = b_vh[t] + b_vhc[t]
                         if b_vw is not None:
                             b_vw[t] = head2_.value_w(net.head2, H2S.s, h)
                         s_keep_ = H2S.s
@@ -4427,9 +4387,6 @@ def main(run_path, settings_path=None):
                         if b_vhw is not None:                            # (2.3c, --value-parts) the item picker's win part's value: the sum in b_vh
                             b_vhw[t] = net.h2vw(torch.cat([H2S.s, h], -1)).squeeze(-1).float()
                             b_vh[t] = b_vh[t] + b_vhw[t]
-                        if b_vhc is not None:                            # (2.4a, --h2-cpay) zero-init combat value part for head2
-                            b_vhc[t] = net.h2vc(torch.cat([H2S.s, h], -1)).squeeze(-1).float()
-                            b_vh[t] = b_vh[t] + b_vhc[t]
                         if b_vw is not None:                             # (2.1, --ins-pay-win) its value of the win-chance pay
                             b_vw[t] = head2_.value_w(net.head2, H2S.s, h)
                         s_keep_ = H2S.s                                  # (1.4c) the state this frame's outputs read (before its tick)
@@ -5167,9 +5124,6 @@ def main(run_path, settings_path=None):
                     if b_vhw is not None:                                # (2.3c, --value-parts) the bootstrap's win part
                         b_vhw[T] = net.h2vw(torch.cat([H2S.s, hT_], -1)).squeeze(-1).float()
                         b_vh[T] = b_vh[T] + b_vhw[T]
-                    if b_vhc is not None:                                # (2.4a, --h2-cpay) bootstrap combat part
-                        b_vhc[T] = net.h2vc(torch.cat([H2S.s, hT_], -1)).squeeze(-1).float()
-                        b_vh[T] = b_vh[T] + b_vhc[T]
                     if b_vw is not None:
                         b_vw[T] = head2_.value_w(net.head2, H2S.s, hT_)
             if False or MOVE25_ON:                                      # (2.3b/2.5a) the bootstrap on a race/course frame: vr (AFTER VP_ON!)
@@ -5365,7 +5319,7 @@ def main(run_path, settings_path=None):
                     b_viax=None, b_viav=None, b_viap=None,
                     b_viac=None, b_vialp=None, b_viam=None,
                     via_g=0.0, vias=None,
-                    b_rpi=b_rpi, b_rpw=b_rpw, b_vpi=b_vpi, b_vpw=b_vpw, b_hrw=b_hrw, b_vhw=b_vhw, b_hrc=b_hrc, b_vhc=b_vhc, b_vwm=b_vwm,
+                    b_rpi=b_rpi, b_rpw=b_rpw, b_vpi=b_vpi, b_vpw=b_vpw, b_hrw=b_hrw, b_vhw=b_vhw, b_hrc=b_hrc, b_vwm=b_vwm,
                     b_w24=b_w24, cfg=cfg_, w24g=w24g_, lyg=lyg_, lygg=lygg_, llf=llfg_, h2cpg=h2cpg_, h2a=float(net.head2.add) if H2 else 0.0, r24_b=r24_b,
                     mbl=float(C.get("mbl", 0.0)), uf=float(C.get("uf", 0.0)), lpy=float(C.get("lpy", 0.0)), lsf=float(C.get("lsf", 0.0)),
                     tmg=float(C.get("tmg", 1.0)), lsm=float(C.get("lsm", 0.0)), dtf=C.get("dtf"),   # (3.0a, card row 12: every trainer dial on his logits, as played)
@@ -6045,7 +5999,6 @@ def main(run_path, settings_path=None):
             ys_ = None
             NPA_ = len(ahead_.PARTS)
             ah_acc = torch.zeros(2 * NPA_ + 4, dtype=torch.float64, device=ADEV)  # the parts' loss sums, their frames, the place's error at 1, 2, 4 s, frames
-        ps_w = pass_lesson_w(mins) if (PASS_ON and trk_w > 0 and CMB and R.get("b_p") is not None) else 0.0
         BTOK_ISO = None
         if trk_w > 0:
             TRK_Y = b_aux[:T][..., TRK_TC]                               # [T, N, 13] float16, off the card (a piece goes over with its minibatch)
@@ -6899,8 +6852,6 @@ def main(run_path, settings_path=None):
                     nn.utils.clip_grad_norm_(pol.trackz.parameters(), 0.5, **_ckw)
                 if AH:                                                   # (--ahead) on its own, as the readout's
                     nn.utils.clip_grad_norm_(pol.ahead.parameters(), 0.5, **_ckw)
-                if PASS:                                                 # (1.7) the brain's pass readout: on its own, as the other readouts
-                    nn.utils.clip_grad_norm_(pol.passr.parameters(), 0.5, **_ckw)
                 if MA_ON:                                                # (3.0d) the movement-and-aim part's gradient clipped on its own: the
                     MA_ACC[5] += float(nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5, **_ckw))   # rest's step is as without it
                     MA_ACC[6] += 1.0
@@ -7352,8 +7303,6 @@ def main(run_path, settings_path=None):
                 rec["cmb"] = dict(
                     g=round(CG_R, 5), g_next=round(CMB_GV[0], 5), padd=round(PADD_V[0], 5), asked=int(ca_[0]), p_order=q_(ca_[1], ca_[0]),
                     drawn={k_: q_(ca_[2 + j_], ca_[0]) for j_, k_ in enumerate(K_)}, p={k_: q_(ca_[2 + NK_ + j_], ca_[0]) for j_, k_ in enumerate(K_)},
-                    passodds=dict(w=round(a.pass_w, 4), loss=q_(ca_[10], ca_[11], 5), brier=q_(ca_[12], ca_[11], 5), base=q_(ca_[13], ca_[11]),
-                                  questions=int(ca_[11])) if PASS else None,
                     w=dict(ok_s=round(float(pol.head2.ok_s.weight.norm()), 5), ok_c=round(float(pol.head2.ok_c.weight.norm()), 5),
                            op_s=round(float(pol.head2.op_s.weight.norm()), 5), op_x=round(float(pol.head2.op_x.weight.norm()), 5),
                            op_v=round(float(pol.head2.op_v.weight.norm()), 5)) if CMB else None,
