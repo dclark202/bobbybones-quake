@@ -177,7 +177,7 @@ game, and each seat under its own hand.
 
 ## Research check
 
-1. **The game.** No rule of the game changes. A1 uses the game's own walking ways; A2's contact is the game's own.
+1. **The game.** No rule of the game changes. A1 uses the game's own ways.
 2. **What wins.** A duel is won by frags; control of items is a means to uneven fights (`CLAUDE.md` rule 16). A player ahead on
    stack who does not go to the enemy does not turn the stack into frags.
 3. **The player's view.** A person mirrors the enemy's strafe so the mouse has less to do (the owner, 12-07); a person knows what
