@@ -26,6 +26,16 @@ FINDINGS = {
         "ITEM_RATE_AR or ITEM_PT_LO is above 0 (all three are), and every ITEM_FLAT item is a health or an armor; the terms "
         "item_MH / item_RA / item_YA hold the by-points pay (ITEM_PT_LO 0.004 a point up to 100, ITEM_PT_HI 0.002 above): the "
         "mega from 100 health pays 0.2, not 0.35. ITEM_FLAT is a non-zero setting that pays nothing (rule 7)"),
+    "zoom output does nothing": (
+        "outputs", "zoom (action column 8)",
+        "zoom: his view narrows to ZOOM (0.4)",
+        "nothing for a network's seat: game_keys.limit_keys sets the column to 0 for every seat the network plays (ZOOM_OFF, "
+        "folded on) before the fingers read it; only a scripted seat's zoom passes. An output switched off and kept (rule 7)"),
+    "way output does nothing": (
+        "outputs", "his way (action column 12, N_WAYS 3)",
+        "his way to his target: the shortest, the second, the third",
+        "nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0 (the "
+        "seven 'ways' inputs that would show it are constant 0 too). An output switched off and kept (rule 7)"),
 }
 
 
