@@ -70,6 +70,7 @@ fight_pass_every             = 4                        # which of his seats' fi
 fight_warm                   = 0.0                      # NOTHING ACTS ON IT HERE (printed and recorded only); only printed; no ramp reads it (no effect) [minutes of training (mins clock, summed across restarts)]
 
 [h2]
+h2_cpay                      = 0.0                      # (3.0d, F) the item picker's pay = items + h2_cpay x the fight part (damage dealt and taken, frags, deaths) + win_scale_items x win, learnt by head2's own value; 0 = items and win only, as 3.0c [share 0..1]
 h2_choice_warm               = 10                       # for the run's first N updates: head2 held except its forecast (with h2_freeze), its choice and weapon-credit PPO terms x 0 [updates (the run's count: metrics.jsonl lines, carried from the start save)]
 h2_fpg                       = 0.0                      # NOTHING ACTS ON IT HERE (off because head2_fpg is -1); the fire key's credit to the head's own term; only used if head2_fpg >= 0 (it is -1: FCR off), so no effect [share 0..1]
 h2_freeze                    = 1                        # 1 = during the h2_choice_warm window every head2 weight except its forecast's last layer gets no gradient or decay [on/off]
@@ -219,6 +220,12 @@ win_value_lr                 = 0.001                    # base Adam rate of the 
 win_value_start              = 19593.9                  # the win-value lesson's ramp counts from this minute [minute on the training clock (mins: minutes of training summed across restarts, policy.pt's 'minutes')]
 win_value_w                  = 1.0                      # factor on the win value's learning rate [factor]
 win_value_warm               = 60.0                     # the win-value factor rises 0 -> 1 over this many minutes after win_value_start [minutes of training (mins clock, summed across restarts)]
+
+[d30]
+aim_dice_memory_ms           = 0.0                      # (3.0d, D) the aim's dice memory of his seats: each frame the turn's and the pitch's lean keeps exp(-25 ms / memory) of itself (game/aim_dice.py); 0 = a fresh roll every frame; written into the save's player block as AIM_DICE_MEMORY_MS [milliseconds]
+hold_targets                 = true                     # (3.0d, A3) false = the pros' eight holding places are out of his targets (their scores -1e4 in the network's output, the other targets' ratios kept); written into the save's player block as HOLD_TARGETS [on/off]
+move_aim                     = false                    # (3.0d, B) true = the movement-and-aim part beside the hands (teacher/train/move_aim.py): adds to the keys', turn's, pitch's and fire's scores, its last layers from zero; false = no part (a save with one is refused) [on/off]
+move_aim_cost                = 0.01                     # (3.0d, B) weight of the part's size cost: weight x (mean square of each head's add, summed over the three heads), in the loss [weight on a loss term]
 
 [general]
 anchor_p                     = 0.24                     # chance that a rollout's league opponent is drawn from the fixed anchors instead of recent snapshots [share 0..1 (chance)]

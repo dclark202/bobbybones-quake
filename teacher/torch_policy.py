@@ -131,6 +131,8 @@ BTOK_GATE = 1.0
 NO_SW = True
 HD_I0, HD_W0 = 123, 142
 ZM_O = 119
+HOLD_I0, HOLD_N = 9, 8                                       # (3.0d, A3) the pros' eight holding places among the 17 targets (the game's HOLD_INTENT, HOLD_SLOTS)
+HOLD_OUT = -1e4                                              # ... their scores when the network's HOLD_TARGETS is false: "never", as the zoom's mask
 LEGS_SMOOTH_M = 0.0
 BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")
 # the layouts: the save's own (set_layouts), as main() read them on --resume
@@ -216,12 +218,51 @@ def load(src, device="cpu"):
         raise ValueError("torch_policy: the save is outside 3.0c's configuration: {}".format("; ".join(bad)))
     set_layouts(ck)
     net = Policy()
+    if has_move_aim(ck["model"]):                            # (3.0d) a save with the movement-and-aim part: the part made, then loaded strict
+        add_move_aim(net, ck["move_aim"])
+    net.hold_targets = player_settings(ck)["hold_targets"]
     load_net(net, ck["model"])
     net.load_state_dict(ck["model"], strict=True)
     net = net.to(device)
     wv = win_value_.make_module(ck["win_value"]["layout"])
     wv.load_state_dict(ck["win_value"]["model"], strict=True)
     return net, wv.to(device), ck
+
+
+MOVE_AIM_PFX = "move_aim."
+
+
+def has_move_aim(sd):
+    """(3.0d) does a state dict hold the movement-and-aim part's weights"""
+    return any(str(k).startswith(MOVE_AIM_PFX) for k in sd)
+
+
+def add_move_aim(net, cfg=None):
+    """(3.0d, card B) the movement-and-aim part on the network (teacher/train/move_aim.py): its shape from a save's "move_aim" entry
+    (config), else the part's own; its last layers at zero (every add exactly 0 until it learns). Returns the part"""
+    from teacher.train import move_aim as MA
+    c = dict(cfg or {})
+    net.move_aim = MA.MoveAim(memory=c.get("memory", H), hidden=c.get("hidden", (64, 64, 32)), dims=c.get("dims", ACTION_DIMS[:6]))
+    assert tuple(net.move_aim.dims) == tuple(ACTION_DIMS[:6]) and int(net.move_aim.memory) == H, "the part does not fit 3.0c's network"
+    return net.move_aim
+
+
+def player_settings(ck):
+    """(3.0d, CLAUDE.md rule 10) the per-network settings a save plays with, from its player block: HOLD_TARGETS (the pros' eight holding
+    places among his targets; none: true, as every save before 3.0d) and AIM_DICE_MEMORY_MS (the aim's dice memory; none: 0, fresh dice)"""
+    pl = ck.get("player") or {}
+    return dict(hold_targets=bool(pl.get("HOLD_TARGETS", True)), aim_dice_memory_ms=float(pl.get("AIM_DICE_MEMORY_MS", 0.0)))
+
+
+def hold_bound(pull_g, floor):
+    """(3.0d, A3) why a masked holding place cannot come back after out_: the adds made after it are finite and bounded. The pull is
+    pull_g x log(max(odds, floor)): between pull_g x log(floor) and 0, so it can only lower a score. The lever adds to "the enemy" only
+    (not a holding place). The held draw adds Gumbel numbers of at most -log(-log(1 - 1e-7)) = 16.1 (the trainer clamps its uniforms
+    there) and at least -log(-log(1e-12)) = -3.3. -> (the largest score a masked target can reach with its Gumbel number, the smallest
+    margin a kept target needs: its score with its Gumbel number above the first). A kept target's score is never near -1e4"""
+    import math
+    g_hi, g_lo = -math.log(-math.log(1.0 - 1e-7)), -math.log(-math.log(1e-12))
+    return HOLD_OUT + 0.0 + g_hi, g_lo + float(pull_g) * math.log(float(floor))
 
 
 def gru_layout(done_h, dev):
@@ -370,6 +411,8 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.head2 = head2_.make_module(H2L)                 # (--head2) sim/head2.py
         self.rdr_emb = nn.Parameter(torch.zeros(256))        # (2.2e, RDRILL) the hands told "a drill": zeros
         self.turn_mid_g = TURN_MID_G
+        self.hold_targets = True                             # (3.0d, A3) the network's own HOLD_TARGETS (its save's player block; none: true, as 3.0c)
+        self.move_aim = None                                 # (3.0d, B) the movement-and-aim part when the network has one (add_move_aim)
 
     def hx(self, x):
         """(--rule-fade) the inputs as the hands read them: the rule-made columns times (1 - rfg); x itself at 0"""
@@ -389,6 +432,10 @@ class Policy(nn.Module):                                     # [3246-3562]
         lg = lg + mid30_off(getattr(self, "turn_mid_g", 0.0), lg.device, lg.dtype)    # (3.0a) the group rule, after every add
         zc_ = torch.tensor([0.0, -1e4], device=lg.device, dtype=lg.dtype).expand(lg.shape[:-1] + (2,))    # (3.0a, --zoom-mask) "off" for certain
         lg = torch.cat([lg[..., :ZM_O], zc_, lg[..., ZM_O + 2:]], -1)
+        if not self.hold_targets:                            # (3.0d, A3) the eight holding places out of his targets: their scores "never",
+            h0_ = HD_I0 + HOLD_I0                            # the other targets' ratios kept (the adds made after this, the pull and the
+            hc_ = torch.full(lg.shape[:-1] + (HOLD_N,), HOLD_OUT, device=lg.device, dtype=lg.dtype)   # lever, are finite: see hold_bound)
+            lg = torch.cat([lg[..., :h0_], hc_, lg[..., h0_ + HOLD_N:]], -1)
         return lg
 
     def uni_parts(self, xl):
@@ -520,5 +567,16 @@ def load_net(net, sd):
     bad = net.load_state_dict(sd, strict=False)              # the learner's own readout reads every seat)
     odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith("aux.") and not k_.startswith("head.aux.")
            and not k_.startswith(BRAIN_PFX) and not k_.startswith("attn.btok_")      # (v0.4.1: a file without the brain's token plays it shut)
-           and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias") and not k_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))]
+           and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias") and not k_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
+           and not k_.startswith(MOVE_AIM_PFX)]                    # (3.0d: a file without the movement-and-aim part; the caller zeroes its adds)
     assert not odd, "the network does not fit: {}".format(odd)
+    if getattr(net, "move_aim", None) is not None and not has_move_aim(sd):   # (3.0d) a file without the part plays without it: its last
+        zero_move_aim(net.move_aim)                                           # layers at zero, every add exactly 0
+
+
+def zero_move_aim(part):
+    """(3.0d) the part's adds made exactly zero (its three heads' last layers), as a network without the part plays"""
+    with torch.no_grad():
+        for hd_ in (part.keys, part.aim, part.fire):
+            hd_[2].weight.zero_()
+            hd_[2].bias.zero_()

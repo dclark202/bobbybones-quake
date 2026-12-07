@@ -19,6 +19,9 @@ ANCHORS = (
     # the learning step, but its draws from torch's shared random stream all come before the learning step's (overlapped, the two
     # threads' draws interleave by timing, and two runs of the same code differ: W-045's seeded ref-against-ref run)
     ('box["th"].start()', 'box["th"].start(); box["th"].join()'),
+    # (3.0d, W-059) the reference's recorded turn and pitch steps in place of the dice's (QLBOT2_FEED: the reference's probe folder; unset:
+    # the dice's own): the replay follows the reference's game, so every other quantity can be compared (DEVIATIONS.md row 2)
+    ('act[:, 3], act[:, 4] = t_i_, p_i_', 't_i_, p_i_ = _W45.feed(upd, t, t_i_, p_i_); act[:, 3], act[:, 4] = t_i_, p_i_'),
 )
 
 

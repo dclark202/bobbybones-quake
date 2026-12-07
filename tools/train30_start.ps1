@@ -33,3 +33,15 @@ $LINE = 'start "" /b /wait /affinity ' + $MASK + ' ' + $CMD + ' >> "' + $TLOG + 
 if ($DryRun) { Log ("DRY RUN: every check passed; a start would run, hidden: cmd.exe /c " + $LINE); exit 0 }
 $t = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", $LINE -WorkingDirectory $ROOT -WindowStyle Hidden -PassThru
 Log ("trainer started: cmd " + $t.Id + " (hidden), cores " + $MASK + ", log " + $TLOG)
+# (3.0d, CLAUDE.md "run helpers end with the run") the reaper beside the trainer, hidden (pythonw: no console): it waits for the trainer,
+# lets the run's checks (the end check) finish, then stops whatever still names the run's folder (tools\run\reaper.py)
+$tp = $null
+for ($i = 0; $i -lt 60 -and $null -eq $tp; $i++) {
+    Start-Sleep -Seconds 1
+    $tp = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -like "python*" -and $_.CommandLine -like "*trainer30.py*" -and $_.CommandLine -like ("*" + $RF + "*") }) | Select-Object -First 1
+}
+if ($null -eq $tp) { Log "THE TRAINER'S PROCESS WAS NOT FOUND within 60 s: no reaper started (stop its helpers by hand when it ends)"; exit 1 }
+$PYW = Join-Path (Split-Path -Parent $PY) "pythonw.exe"
+$RUNDIR = Split-Path -Parent $TLOG
+$rp = Start-Process -FilePath $PYW -ArgumentList @((Join-Path $ROOT "tools\run\reaper.py"), ('"' + $RUNDIR + '"'), "--trainer-pid", $tp.ProcessId) -WorkingDirectory $ROOT -WindowStyle Hidden -PassThru
+Log ("reaper started: " + $rp.Id + " (pythonw, hidden), watching trainer " + $tp.ProcessId + "; its log " + (Join-Path $RUNDIR "watch\reaper.log"))

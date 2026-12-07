@@ -45,6 +45,8 @@ def main():
     ap.add_argument("--check-minutes", type=float, default=1.0)
     ap.add_argument("--check-maps", default="bloodrun")
     ap.add_argument("--check-every", type=int, default=None, help="the settings' check_every for the proof (none: the file's)")
+    ap.add_argument("--feed", default=None, help="(3.0d) a reference probe folder: its recorded turn and pitch steps replace the dice's")
+    ap.add_argument("--run-settings", default=None, help="(3.0d) a TOML fragment: the run file's [settings] and [[schedule]] entries")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out):
@@ -73,6 +75,9 @@ def main():
         '[run]\nname = "{}"\nstart = "3.0c\'s end (policy.pt at update 146)"\nupdates = {}\nuntil = "2099-01-01 00:00"\n'.format(a.run, a.updates)
         + '\n[checks]\ncontrol = {}\nlabel = "control_22e"\ngames = {}\nminutes = {}\nprocs = 1\nmaps = ["{}"]\n'.format(
             json.dumps(os.path.abspath(a.control).replace("\\", "/")), a.check_games, a.check_minutes, a.check_maps))
+    if a.run_settings:
+        with open(rf, "a", encoding="utf-8", newline="\n") as fh_:
+            fh_.write("\n" + open(a.run_settings, encoding="utf-8").read())
     sys.path.insert(0, os.path.join(REPO, "teacher", "train"))
     sys.path.insert(0, REPO)
     import settings30
@@ -81,6 +86,8 @@ def main():
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     if a.cpu:
         env["CUDA_VISIBLE_DEVICES"] = "-1"
+    if a.feed:
+        env["QLBOT2_FEED"] = os.path.abspath(a.feed)
     job = dict(trainer_dir=os.path.join(tree, "teacher", "train"), module="trainer30", call_main=[rf, os.path.join(tree, "settings", "train30.toml")],
                argv=[], out=out, coverage=[os.path.abspath(c) for c in a.coverage], paths=[], paths_last=[os.path.abspath(a.modules)] if a.modules else [])
     json.dump(job, open(os.path.join(out, "job.json"), "w"), indent=1)

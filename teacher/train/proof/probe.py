@@ -107,3 +107,25 @@ def known(L):
     cells = {k: list(v) for k, v in L.items() if isinstance(v, list) and 0 < len(v) <= 8 and all(isinstance(x, plain) for x in v)}
     json.dump(dict(args={k: v for k, v in vars(a).items() if ok(v)}, env=dict(os.environ), module=mod, cells=cells,
                    module_name=getattr(E_, "__name__", None)), open(os.path.join(OUT[0], "known.json"), "w"), indent=1, default=repr)
+
+
+FEED = {}
+
+
+def feed(upd, t, t_i, p_i):
+    """(3.0d, W-059) the turn and pitch steps the reference recorded at rollout upd, frame t (its probe folder: QLBOT2_FEED), in place of the
+    dice's; the dice's own where QLBOT2_FEED is unset. Counts the frames whose dice step differs from the reference's (FEED["diff"])"""
+    src = os.environ.get("QLBOT2_FEED")
+    if not src:
+        return t_i, p_i
+    if FEED.get("upd") != upd:
+        with open(os.path.join(src, "roll_{}.pkl".format(upd)), "rb") as fh:
+            FEED.update(upd=upd, act=pickle.load(fh)["arrays"]["b_act"])
+    import torch
+    a = torch.from_numpy(FEED["act"][t]).to(t_i.device)
+    FEED["diff"] = FEED.get("diff", 0) + int((a[:, 3] != t_i).sum() + (a[:, 4] != p_i).sum())
+    FEED["n"] = FEED.get("n", 0) + 2 * len(t_i)
+    if OUT[0] is not None:
+        with open(os.path.join(OUT[0], "feed.txt"), "w") as fh:
+            fh.write("dice steps differing from the reference's: {} of {}\n".format(FEED["diff"], FEED["n"]))
+    return a[:, 3].clone(), a[:, 4].clone()

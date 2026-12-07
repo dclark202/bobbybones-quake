@@ -82,6 +82,25 @@ def o22_pack(env):
     return out
 
 
+def fingers_of(env):
+    """(3.0d, B2) the fingers' state game/keys_will_play.py reads (_KeyState.NAMES, and `script`: the seats the game plays by script), from
+    the game's public attributes after a step: what limit_keys starts the next frame from. Copies; reads only"""
+    from game_base2 import _KeyState
+    out = {nm_: (None if getattr(env, nm_, None) is None else np.array(getattr(env, nm_), copy=True)) for nm_ in _KeyState.NAMES}
+    out["script"] = np.array(env.script, copy=True)
+    return out
+
+
+class Fingers:
+    """(3.0d, B2) every seat's fingers' state as one object keys_will_play reads (the workers' parts laid end to end, in the seats' order)"""
+
+    def __init__(self, parts):
+        from game_base2 import _KeyState
+        for nm_ in tuple(_KeyState.NAMES) + ("script",):
+            vs_ = [p_[nm_] for p_ in parts]
+            setattr(self, nm_, None if any(v_ is None for v_ in vs_) else np.concatenate(vs_, 0))
+
+
 def worker(remote, map_name, matches, seed):
     """a rollout worker: one game of this repository's (game/, built by its new_game() from the settings file) on one map, stepped with
     the trainer's actions; its replies as the first repository's worker gave them to 3.0c's trainer (sim/train_duel_rnn.py worker(),
@@ -98,7 +117,8 @@ def worker(remote, map_name, matches, seed):
                  sorted(set(E_.INTENTS.index(l_) for l_ in (getattr(env, "route_goal", None) or ())     # (--item-floor) the map's big items
                             if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),                     # as intentions (MH .. YA2)
                  target_ok(env, E_),                                                                    # (2.1f) the targets this map has
-                 None))                                    # (2.4a) weapon timing & range inputs
+                 None,                                     # (2.4a) weapon timing & range inputs
+                 fingers_of(env)))                         # (3.0d, B2) the fingers' state the first frame's keys start from
     last = {k: np.copy(v) for k, v in env.stats.items()}
     tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)      # (time.rollout_parts) this worker's seconds, since the last "times"
     t_idle = time.perf_counter()
@@ -160,6 +180,7 @@ def worker(remote, map_name, matches, seed):
                     delta["ji_n"], delta["ji_d"], delta["ji_h"], delta["ji_w"] = (float(len(gs_)), float(np.abs(env.wh_raw[gs_] - env.wb_raw[gs_]).sum()),
                                                                               float(np.abs(env.wh_raw[gs_]).sum()), float(np.abs(env.wb_raw[gs_]).sum()))
             delta["key_set"] = [np.asarray(env.key_set, np.int16)]
+            delta["fingers"] = [fingers_of(env)]             # (3.0d, B2) the fingers' state the next frame's keys start from (a list: not summed)
             lx_ = env.legs_prep()                            # (LEGS_IN) the movement network's inputs of the next frame
             t_lp = time.perf_counter()
             tw_["legs_prep"] += t_lp - t_st
@@ -557,6 +578,15 @@ def main(run_path, settings_path=None):
     sys.path.insert(0, HERE)
     import game30 as E_                                      # the game as the trainer reads it, list 30c's inputs taken by name
     ACTION_DIMS, OBS_DIM, PERSONAS, WEAPONS = E_.ACTION_DIMS, E_.OBS_DIM, E_.PERSONAS, E_.WEAPONS
+    import aim_dice as AD_                                   # (3.0d, D) the aim's draw with a memory (game/aim_dice.py: one draw for training, checks, server)
+    import keys_will_play as KWP_                            # (3.0d, B2) the keys that will play (game/keys_will_play.py: the game's own finger rule)
+    from teacher.train import move_aim as MA_                # (3.0d, B) the movement-and-aim part
+    MA_ON, HOLD_T = bool(a.move_aim), bool(a.hold_targets)   # (3.0d) the part beside the hands; the holding places among his targets
+    assert int(E_.HOLD_INTENT) == TP.HOLD_I0 and int(E_.HOLD_SLOTS) == TP.HOLD_N, "the network's holding places are not the game's"
+    print("3.0d: movement-and-aim part {}; holding places {}; aim dice memory {} ms at the start (scheduled: {}); item picker's fight pay "
+          "h2_cpay {} at the start".format("ON (cost weight {})".format(a.move_aim_cost) if MA_ON else "off", "kept" if HOLD_T else "OUT",
+                                           a.aim_dice_memory_ms, any(s_["name"] == "aim_dice_memory_ms" for s_ in RUN["schedules"]),
+                                           a.h2_cpay), flush=True)
     KEY_HEADS = (0, 1, 2, 6)                                 # forward, strafe, vertical, weapon key: the left hand's outputs
     V_HEAD = 2                                               # (JUMP_EVERY) the vertical key (none, jump, crouch): its jump bit is read on every
     KS_HEADS = tuple(getattr(E_, "KEY_SET_OUTS", ()))
@@ -764,6 +794,7 @@ def main(run_path, settings_path=None):
         NR_CK0 = ck0_                                        # (2.3c, --near23) the file's scorer layout is read from it
         VIA_CK0 = ck0_                                       # (2.4b, --via24) the file's via24 scorer layout is read from it
         W24_CK, R24_CK = ck0_.get("w24"), ck0_.get("readouts24")
+        MA_CK = (ck0_.get("move_aim"), TP.has_move_aim(ck0_["model"]))   # (3.0d) the part's shape in the save, and whether it has the part
         ATT = ck0_.get("attn")
         SLOW_CK = ck0_.get("slow")
         HEAD_CK = ck0_.get("head")
@@ -1396,7 +1427,13 @@ def main(run_path, settings_path=None):
             t_ = {d_: v_ for d_, v_ in t_.items() if d_ not in ("pos_yaw", "soft_floor", "unmap_fade")}
         assert TP._eq(locals()[k_], t_), "the trainer's {} is not the network's (teacher.torch_policy)".format(k_)
     assert tuple(AUX_NEW) == tuple(TP.AUX_NEW) and H == TP.H and tuple(ACTION_DIMS) == tuple(TP.ACTION_DIMS) and LEGS_D == TP.LEGS_D
-    pol = TP.Policy().to(dev)
+    pol = TP.Policy()
+    if MA_ON:                                                # (3.0d, B) the movement-and-aim part beside the hands: its last layers at zero
+        TP.add_move_aim(pol, MA_CK[0])                       # (a save with the part: its shape; its weights by the load below)
+    elif MA_CK[1]:
+        raise SystemExit("the start save has the movement-and-aim part and the settings say move_aim false: a network plays with its parts")
+    pol.hold_targets = HOLD_T                                # (3.0d, A3) his targets with or without the holding places
+    pol = pol.to(dev)
     with torch.no_grad():
         for k_, v_ in LEGS_SD.items():
             pol.state_dict()[k_].copy_(torch.from_numpy(np.asarray(v_)))
@@ -1415,7 +1452,8 @@ def main(run_path, settings_path=None):
     opt = torch.optim.Adam([p_ for n_, p_ in pol.named_parameters() if not n_.startswith("legs.") and not (HEADL and n_.startswith("head."))
                             and not (UNI_ON and n_.startswith(UNI_PFX)) and not n_.startswith(BRAIN_PFX) and not n_.startswith("attn.btok_")
                             and not (H2 and n_.startswith("head2.")) and n_ != "rdr_emb" and not n_.startswith("vr.")
-                            and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))],
+                            and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
+                            and not n_.startswith(TP.MOVE_AIM_PFX)],   # (3.0d: the part in a group of its own, ma_group)
                            lr=a.lr, eps=1e-5, **_fused_kw)   # (LEGS_IN: not the branch; --head: not the head)
     VR_OPT = torch.optim.Adam(list(pol.vr.parameters()), lr=a.lr, eps=1e-5, **_fused_kw) if (False or MOVE25_ON) else None   # (2.3b/2.5a) the race/course value: its own Adam
     NR_OPT = None   # (2.3c) the nearby rows' scorer: its own Adam
@@ -1554,6 +1592,15 @@ def main(run_path, settings_path=None):
                                  "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             GROUP_NAMES.append("wpn")
             WPN_GROUP[0] = True
+    MA_GROUP = [False]
+
+    def ma_group():
+        """(3.0d, B) the movement-and-aim part in a group of its own at the hands' rate (lr_scale 1, the main group's): an optimizer saved
+        without it (3.0c's) loads into the groups before it, and Adam starts the part fresh"""
+        if MA_ON and not MA_GROUP[0]:
+            opt.add_param_group({"params": list(pol.move_aim.parameters()), "lr": a.lr, "lr_scale": 1.0})
+            GROUP_NAMES.append("move_aim")
+            MA_GROUP[0] = True
     obs_mean, obs_var, obs_count = np.zeros(OBS_DIM), np.ones(OBS_DIM), 1e-4
     LEGS_YAW_G = [min(1.0, max(0.0, float(a.legs_yaw)))]     # (2.4a, live LEGS_YAW)
     LEGS_YAW_GATE_G = [min(1.0, max(0.0, float(a.legs_yaw_gate)))]   # (2.4e, live LEGS_YAW_GATE)
@@ -1681,6 +1728,7 @@ def main(run_path, settings_path=None):
                     fn_["pass"] = pass_group
                     fn_["ins"] = ins_group
                     fn_["keepq"] = keepq_group
+                    fn_["move_aim"] = ma_group
                     for nm_ in names_:
                         fn_[nm_]()
                     assert GROUP_NAMES == list(names_), "the optimizer's groups {} are not the save's {}".format(GROUP_NAMES, list(names_))
@@ -1793,6 +1841,7 @@ def main(run_path, settings_path=None):
     trk_group()                                              # (--track) the readout's group, if the optimizer's state did not bring it
     trz_group()                                              # (--track-z) the second part's, after it
     v41_group()                                              # (v0.4.1) the token's and the ahead's, after them
+    ma_group()                                               # (3.0d) the movement-and-aim part's, if the optimizer's state did not bring it
     S1_FROZEN_SNAP = {}
     ANC_GEN = torch.Generator().manual_seed(2502)
     ANC_W_VIS = torch.ones(len(ACTION_DIMS), dtype=torch.float32, device=dev)
@@ -2147,8 +2196,10 @@ def main(run_path, settings_path=None):
                         react_ms=S.REACT_MS, acquire_ms=S.ACQUIRE_MS, no_walk=bool(S.NO_WALK),
                         env_vars={"NO_SWITCH": "1"},  # (--no-switch) the network's legs' switch retired: what the league's loader and
                         #                               the teacher's check (teacher.teacher.check_config) read of a save, at a restart too
-                        player={k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.")
-                                for k_ in ns_},              # (CLAUDE.md rule 10) the per-player block it trained with, whole
+                        player=dict({k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.")
+                                     for k_ in ns_},         # (CLAUDE.md rule 10) the per-player block it trained with, whole; (3.0d) and the
+                                    AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T)),   # network's own two, in force
+                        **({"move_aim": MA_.save(pol.move_aim)["config"]} if MA_ON else {}),   # (3.0d, B: its shape; its weights in "model")
                         statement=[list(x_) for x_ in __import__("teacher.inputs_30c", fromlist=["STATEMENT"]).STATEMENT],   # its inputs by name
                         round_secs=ROUND_SECS_CK, arena_secs=float(a.arena_len),
                         game_secs=float(getattr(E_, "GAME_LEN", 0.0)),      # (GAME_P, LATE_P) he has played whole
@@ -2209,6 +2260,7 @@ def main(run_path, settings_path=None):
     SNAP_LSF = {}                                                      # (2.5a) ... and of LEGS_SOFT_FLOOR
     SNAP_MELD = {}                                                     # (3.1a, --meld-body) ... and of the fades LEGS_G, DOOR_G (a file without them: 1, 1)
     SNAP_TMG = {}                                                      # (3.0a, --turn-mid30) ... and of the 61/35 steps' opening (an anchor: its file's, 0)
+    SNAP_DICE, SNAP_HOLD = {}, {}                                      # (3.0d, rule 10) ... and its own aim dice memory and holding places (its player block)
     SNAP_VG = {}                                                       # (2.4b) ... and of VIA_G
     SNAP_NS = {}                                                       # (--no-switch) id(state dict) -> its switch is retired (a step-6 network)
     LG_NAME = {}                                                       # (1.4b, --pfsp) id(state dict) -> its league file's name
@@ -2244,6 +2296,7 @@ def main(run_path, settings_path=None):
         SNAP_LSM[id(snaps[-1])] = float(ck_.get("legs_smooth_m", 0.0))
         SNAP_MBL[id(snaps[-1])] = float(ck_.get("mid_bias_level", 0.0))
         SNAP_TMG[id(snaps[-1])] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
+        SNAP_DICE[id(snaps[-1])], SNAP_HOLD[id(snaps[-1])] = TP.player_settings(ck_)["aim_dice_memory_ms"], TP.player_settings(ck_)["hold_targets"]
         SNAP_MELD[id(snaps[-1])] = (float((ck_.get("meld") or {}).get("legs_g", 1.0)), float((ck_.get("meld") or {}).get("door_g", 1.0)))   # (3.1a: its own fades; none: 1)
         SNAP_UF[id(snaps[-1])] = float(ck_.get("unmap_fade", (ck_.get("legs_unify") or {}).get("unmap_fade", 0.0)))
         SNAP_LPY[id(snaps[-1])] = float(ck_.get("legs_pos_yaw", (ck_.get("legs_unify") or {}).get("pos_yaw", 0.0)))
@@ -2268,6 +2321,7 @@ def main(run_path, settings_path=None):
         SNAP_LSM[id(anchors[-1])] = float(ck_.get("legs_smooth_m", 0.0))
         SNAP_MBL[id(anchors[-1])] = float(ck_.get("mid_bias_level", 0.0))
         SNAP_TMG[id(anchors[-1])] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
+        SNAP_DICE[id(anchors[-1])], SNAP_HOLD[id(anchors[-1])] = TP.player_settings(ck_)["aim_dice_memory_ms"], TP.player_settings(ck_)["hold_targets"]
         SNAP_MELD[id(anchors[-1])] = (float((ck_.get("meld") or {}).get("legs_g", 1.0)), float((ck_.get("meld") or {}).get("door_g", 1.0)))   # (3.1a)
         assert "turn_mid30" in ck_, "--turn-mid30 1: a league file not converted by tools/init_30a.py: {}".format(f)
         SNAP_UF[id(anchors[-1])] = float(ck_.get("unmap_fade", (ck_.get("legs_unify") or {}).get("unmap_fade", 0.0)))
@@ -3439,6 +3493,8 @@ def main(run_path, settings_path=None):
         def __iter__(self):
             return (self[j_] for j_ in range(len(self.parts)))
     CARRY = dict(obs=obs, teach=teach, hand=hand, aux=aux, legs_x=legs_x, scr=scr, h=h, h_opp=h_opp, rjl=rjl, rjc=rjc)    # from rollout to rollout
+    CARRY.update(fing=Fingers([f_[8] for f_ in first]),                 # (3.0d) the fingers' state of the first frame; the leans: fresh at
+                 dice_z=torch.zeros(N, 2, dtype=torch.float64, device=dev), dice_reset=torch.ones(N, dtype=torch.bool, device=dev))   # the first frame
     if BTOK_ON:                                                          # (v0.4.1) the brain token's state of every seat (numpy, on the host)
         assert TRK_ON, "--btoken: with the readout's truth (TRACK_TRUTH=1): his own place and yaw come from info['aux']"
         CARRY["tok"] = btoken_.Token(N, BTOK_L)
@@ -3569,6 +3625,7 @@ def main(run_path, settings_path=None):
             SNAP_LSM[id(snaps[-1])] = float(LEGS_SMOOTH_M[0])            # (2.4h: and its LEGS_SMOOTH_M dial)
             SNAP_MBL[id(snaps[-1])] = float(MID_BIAS_LEVEL_G[0])         # (2.4i: and its MID_BIAS_LEVEL dial)
             SNAP_TMG[id(snaps[-1])] = float(TURN_MID_G[0])               # (3.0a: and its opening of the 61/35 steps)
+            SNAP_DICE[id(snaps[-1])], SNAP_HOLD[id(snaps[-1])] = float(DICE_IN_FORCE[0]), HOLD_T   # (3.0d: and its dice memory, its targets)
             SNAP_MELD[id(snaps[-1])] = (float(LEGS_G_[0]), float(DOOR_G_[0]))   # (3.1a: and the fades it played at)
             SNAP_UF[id(snaps[-1])] = float(UNMAP_FADE_G[0])              # (2.4i: and its UNMAP_FADE dial)
             SNAP_LPY[id(snaps[-1])] = float(LEGS_POS_YAW_G[0])           # (2.4i: and its LEGS_POS_YAW dial)
@@ -3593,6 +3650,8 @@ def main(run_path, settings_path=None):
             if RF:                                                       # (v0.4.2a) the file's own fade (0: none)
                 _opp_t.rfg = RF_OPP[0] = float(SNAP_FG.get(id(sd_o_), 0.0)) if RF_ON else 0.0
             _opp_t.turn_mid_g = float(SNAP_TMG.get(id(sd_o_), 0.0))
+            _opp_t.hold_targets = bool(SNAP_HOLD.get(id(sd_o_), True))   # (3.0d, rule 10) its own holding places and its own dice memory
+            OPP_DICE[0] = float(SNAP_DICE.get(id(sd_o_), 0.0))
             k_ = id(sd_o_)
             fixed_dials("the league's {}".format(OPP_NAME[0]), legs_g=SNAP_MELD.get(k_, (1.0, 1.0))[0], door_g=SNAP_MELD.get(k_, (1.0, 1.0))[1],
                         legs_yaw_g=SNAP_LYG.get(k_, 1.0), legs_yaw_gate=SNAP_LYG_GATE.get(k_, 0.0), legs_look_fade=SNAP_LLF.get(k_, 0.0),
@@ -3871,6 +3930,94 @@ def main(run_path, settings_path=None):
                                hidden_share=round(TS["pay_hidden"] / max(1e-9, TS["pay_abs"]), 4), pairs_sum=float(TS["pay_sum"]))
         return out_
 
+    TURN_T = torch.tensor(np.asarray(E_.TURN, np.float32), device=dev)     # (3.0d) the turn's 61 and the pitch's 35 steps, degrees a frame
+    PITCH_T = torch.tensor(np.asarray(E_.PITCH, np.float32), device=dev)
+    assert len(TURN_T) == ACTION_DIMS[3] and len(PITCH_T) == ACTION_DIMS[4]
+    TURN_CL = TURN_T.double().clamp(-30.0, 30.0)                         # (the spread's steps clipped at the cap, as checks/view_readouts.py)
+    DGEN = torch.Generator().manual_seed(int(a.seed) + 3005)             # (3.0d) the dice's own stream: the leans' fresh numbers, the fire's coupling
+    DICE_IN_FORCE = [float(a.aim_dice_memory_ms)]                       # (3.0d) the dice memory of the rollout the network last learnt from
+    OPP_DICE = [0.0]                                                     # (3.0d) the league file of this rollout: its own dice memory (its player block)
+
+    def fire_couple(f0, p0, p1, u):
+        """(3.0d, B3) fire drawn from its final odds p1 given the draw f0 made from its odds before the part's add p0 (the maximal coupling:
+        f0 is kept wherever it can be; where the odds rose a "hold" becomes "fire" with chance (p1 - p0) / (1 - p0), where they fell a "fire"
+        becomes "hold" with chance (p0 - p1) / p0; u a uniform per seat). An exact draw from p1; f0 itself wherever p1 equals p0"""
+        up_ = (f0 == 0) & (p1 > p0) & (u < (p1 - p0) / (1.0 - p0).clamp(min=1e-300))
+        dn_ = (f0 == 1) & (p1 < p0) & (u < (p0 - p1) / p0.clamp(min=1e-300))
+        return torch.where(up_, torch.ones_like(f0), torch.where(dn_, torch.zeros_like(f0), f0))
+
+    def turn_mean(lg):
+        """[N] the average of his turn odds (degrees a frame, the steps clipped at the cap)"""
+        return torch.softmax(lg[:, OFFS[3]:OFFS[4]].double(), -1) @ TURN_CL
+
+    EN_T, HOLD0_ = int(E_.EN_INTENT), int(E_.HOLD_INTENT)
+    D30_NAMES = ("alive", "sd_sum", "two_sided", "fastest", "in_view", "sd_sum_view", "two_sided_view", "fastest_view",
+                 "lean_n", "lean_x", "lean_y", "lean_xy", "lean_xx", "lean_yy", "en_target", "contact", "en_target_contact", "hold_target",
+                 "readings", "ip_en", "lev_en", "pull_en", "ip_en_rise", "spare")
+
+    def d30_frame(D, lg, z, prev, res, mine, FG, o22, HD, g2, b_pull_t, b_lev_t, t):
+        """(3.0d, card "Read at every check", the parts the trainer can read) one frame's sums on his alive seats (D30_NAMES): his turn odds'
+        spread, weight on both sides (10% or more each way), most likely step the fastest (|step| 29.99 or more), in all and with the enemy in
+        view; how his turn odds' average moves to the next frame against this frame's lean (the sums of a correlation; the frame's pairs in
+        one life); his target the enemy (all, in contact: seen within 2 s), a holding place; at a keep reading, on "the enemy": the item
+        picker's score (centred over the targets he can choose), the lever's add, the slow plan's pull"""
+        with torch.no_grad():
+            al_ = mine & (FG["st"][:, 5] > 0)
+            vw_ = al_ & (FG["st"][:, 2] > 0)
+            p_ = torch.softmax(lg[:, OFFS[3]:OFFS[4]].double(), -1)
+            mu_ = p_ @ TURN_CL
+            sd_ = (p_ @ TURN_CL ** 2 - mu_ ** 2).clamp(min=0.0).sqrt()
+            two_ = ((p_[:, TURN_CL < 0].sum(-1) >= 0.1) & (p_[:, TURN_CL > 0].sum(-1) >= 0.1)).double()
+            fst_ = (TURN_T[p_.argmax(-1)].abs() >= 29.99).double()
+            for o_, m_ in ((0, al_), (4, vw_)):
+                m_ = m_.double()
+                D[o_] += m_.sum()
+                D[o_ + 1] += (sd_ * m_).sum()
+                D[o_ + 2] += (two_ * m_).sum()
+                D[o_ + 3] += (fst_ * m_).sum()
+            if prev is not None:                                      # (this frame's average against the frame before's lean, same life)
+                ok_ = (al_ & ~res).double()
+                x_, y_ = prev[1], mu_ - prev[0]
+                D[8:14] += torch.stack([ok_.sum(), (x_ * ok_).sum(), (y_ * ok_).sum(), (x_ * y_ * ok_).sum(), (x_ * x_ * ok_).sum(),
+                                        (y_ * y_ * ok_).sum()])
+            tg_ = HD["kf"][:, 2].long() if HD is not None else None
+            if tg_ is not None:
+                ct_ = al_ & torch.from_numpy(np.asarray(o22[:, 4] < 2.0)).to(dev) if o22 is not None else al_ & (FG["st"][:, 2] > 0)
+                D[14] += ((tg_ == EN_T) & al_).double().sum()
+                D[15] += ct_.double().sum()
+                D[16] += ((tg_ == EN_T) & ct_).double().sum()
+                D[17] += ((tg_ >= HOLD0_) & al_).double().sum()
+            if g2 is not None and t % BK == 0:                        # (a keep reading: the item picker's own score on "the enemy")
+                own_ = (g2[2] + g2[4]) * g2[3] + g2[1]                 # ((k + add) x its choice + its bias: its part of his target scores)
+                kept_ = torch.ones(own_.shape[-1], dtype=torch.bool, device=dev)
+                if not HOLD_T:
+                    kept_[HOLD0_:] = False
+                ipc_ = own_[:, EN_T] - own_[:, kept_].mean(-1)
+                m_ = al_.double()
+                D[18] += m_.sum()
+                D[19] += (ipc_.double() * m_).sum()
+                if b_lev_t is not None:
+                    D[20] += (b_lev_t.double() * m_).sum()
+                if b_pull_t is not None:
+                    D[21] += (b_pull_t[:, EN_T].double() * m_).sum()
+
+    def d30_record(D, ma_sizes=None):
+        """(3.0d) the update's record of the readouts the trainer reads (d30_frame's sums made into shares and averages)"""
+        d_ = [float(v_) for v_ in D.cpu()]
+        f_ = lambda a_, b_: round(a_ / b_, 4) if b_ > 0 else None    # noqa: E731
+        n_, sx_, sy_, sxy_, sxx_, syy_ = d_[8:14]
+        cov_ = sxy_ / n_ - (sx_ / n_) * (sy_ / n_) if n_ > 1 else 0.0
+        vx_ = sxx_ / n_ - (sx_ / n_) ** 2 if n_ > 1 else 0.0
+        vy_ = syy_ / n_ - (sy_ / n_) ** 2 if n_ > 1 else 0.0
+        out_ = dict(turn_sd=f_(d_[1], d_[0]), two_sided=f_(d_[2], d_[0]), fastest=f_(d_[3], d_[0]), frames=int(d_[0]),
+                    turn_sd_view=f_(d_[5], d_[4]), two_sided_view=f_(d_[6], d_[4]), fastest_view=f_(d_[7], d_[4]), frames_view=int(d_[4]),
+                    lean_link=round(cov_ / np.sqrt(vx_ * vy_), 4) if vx_ > 0 and vy_ > 0 else None, lean_pairs=int(n_),
+                    en_share=f_(d_[14], d_[0]), en_share_contact=f_(d_[16], d_[15]), hold_share=f_(d_[17], d_[0]),
+                    en_item_picker=f_(d_[19], d_[18]), en_lever=f_(d_[20], d_[18]), en_pull=f_(d_[21], d_[18]), readings=int(d_[18]))
+        if ma_sizes is not None:
+            out_["move_aim_rms"] = dict(keys=ma_sizes[0], aim=ma_sizes[1], fire=ma_sizes[2])
+        return out_
+
     def rollout(net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_vg=0.0):
         """one rollout of T frames: his seats played by `net`, the league's by `onet` (off: pol and opp; --overlap: the copy
         ACT, in the rollout's thread); C the carry from rollout to rollout (the simulators' last frame, the memories),
@@ -3900,7 +4047,6 @@ def main(run_path, settings_path=None):
         lyg_ = float(C.get("lyg", 1.0))                                  # (2.4a) LEGS_YAW dial of this rollout
         lygg_ = float(C.get("lygg", 0.0))                                # (2.4e) LEGS_YAW_GATE dial of this rollout
         llfg_ = float(C.get("llf", 0.0))                                 # (2.4b) LEGS_LOOK_FADE dial of this rollout
-        h2cpg_ = 0.0  # (2.4a) H2_CPAY dial of this rollout
         w24_np = C.get("w24")
         b_w24 = torch.zeros(T, N, W24_N, dtype=torch.float16, device=dev) if W24_ON else None
         if RF:
@@ -3924,7 +4070,8 @@ def main(run_path, settings_path=None):
         b_rew = torch.zeros(T, N, device=dev)
         b_hr = torch.zeros(T, N, device=dev)   # (--head2-pay) the head's own pay
         b_rpi = b_rpw = b_vpi = b_vpw = b_hrw = b_vhw = None             # (2.3c, --value-parts) the pay parts and their values
-        b_hrc = b_vhc = b_vwm = None
+        b_hrc = torch.zeros(T, N, device=dev)                            # (3.0d, F) the fight part of the item picker's pay (h2_cpay x fight)
+        b_vhc = b_vwm = None                                             # (no value part of its own: head2's value learns the whole; h2vc unreached)
         b_done = torch.zeros(T, N, device=dev)
         b_w = torch.zeros(T, N, device=dev)
         b_live = torch.zeros(T, N, device=dev)                           # the intention head was read on that frame
@@ -4254,6 +4401,15 @@ def main(run_path, settings_path=None):
         lk = [0, 0]                                                      # league matches: learner kills, snapshot kills
         t_roll = time.time()                                             # (the record's "time": the rollout's seconds, the learning step's)
         RP_ = dict(net=0.0, legs_net=0.0, send=0.0, wait=0.0, gather=0.0)   # (time.rollout_parts) the trainer's seconds of the rollout by part
+        # (3.0d) the draw's new order (DETAILS 2): the part's adds, the keys that will play, the aim through the dice with a memory
+        FING_ = C["fing"]                                                # the fingers' state each frame's keys start from (the workers')
+        DZ_, DRES_ = C["dice_z"], C["dice_reset"]                        # the turn's and pitch's lean of every seat [N, 2]; a new life or round
+        DMEM_ = (float(a.aim_dice_memory_ms), float(OPP_DICE[0]) if has_snaps else 0.0)   # his memory (the schedule's), the league file's own
+        DR_ = (AD_.keep_share(DMEM_[0]), AD_.keep_share(DMEM_[1]))
+        h2cpg_ = float(a.h2_cpay)                                        # (3.0d, F) the item picker's share of the fight pay in this rollout
+        b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if MA_ON else None   # (B2) the keys that played, each frame
+        D30_ = torch.zeros(24, dtype=torch.float64, device=dev)         # (3.0d) this rollout's readouts' sums (d30_record)
+        TMU_ = None                                                      # ... his turn odds' average of the frame before, and its lean
         for t in range(T):
             if stop is not None and stop.is_set():                       # (--overlap) the run is over: the rollout is let go
                 return None
@@ -4489,15 +4645,11 @@ def main(run_path, settings_path=None):
                     NRH_[0] = None   # (2.3c) the intention's distribution over the 17 and the rows (at share 0
                     #                                                      the 17's alone: a draw from the list with the rows at -inf is not the same
                     #                                                      draw under one seed, near_ident.py; the log-probabilities are, to the bit)
+                    if MA_ON:                                            # (3.0d, B1) the part's add to the three keys' scores, read from his memory
+                        logits = net.move_aim.with_keys(logits, net.zl)
                     ds = dists(logits)
-                    act = torch.stack([d.sample() for d in ds], -1)
-                lps = [d.log_prob(act[:, i]) for i, d in enumerate(ds)]
-                if H2:                                                   # (--head2) the intention as played, for its own ratio
-                    b_lpi[t] = lps[I_HEAD]
-                if WCR or False:                                          # (1.5a, B / 2.4a WMED) the weapon key as played, for the head's own ratio
-                    b_lpw[t] = lps[HAND_HEAD]
-                if FCR:                                                  # (1.7, S6) the fire key as played, so
-                    b_lpf[t] = lps[5]
+                    act = torch.stack([d.sample() for d in ds], -1)      # (every output as before, one draw each in their order: the keys and walk
+                act_his_ = act.clone()                                   # played; turn and pitch replaced by the dice below, fire by its final odds)
                 ozl_s_ = None
                 if has_snaps and HEADL:                                      # (--head) the league's network with its own head, if open
                     lo, _, h_opp = onet.step(x, h_opp, hd=HS_O if onet.head_open else None, ev=ev_, xl=xlu_o_)
@@ -4506,6 +4658,8 @@ def main(run_path, settings_path=None):
                 elif has_snaps:
                     ozl_s_ = None
                     lo, _, h_opp = onet.step(x, h_opp, xl=xlu_o_, bt=bt_t, g2=H2O.adds(onet.head2) if (H2 and onet.h2_open) else None)
+                    if MA_ON:                                            # (3.0d, B1) the league file's own part (a file without one: zero adds)
+                        lo = onet.move_aim.with_keys(lo, onet.zl)
                     if PIH_PLAY and PO_ON:                               # (2.1d) a league network's own pull on its seats' target logits
                         lo = head2_.add_bias(lo, PVO_, HD_I0)
                     nm_l = ~MINE_F                                  # keep reading, on its own target scores (before its pull), head and memory,
@@ -4530,6 +4684,52 @@ def main(run_path, settings_path=None):
                     else:
                         act_o = draw(onet, lo)[0] if ORDER else torch.stack([d.sample() for d in dists(lo)], -1)
                         act = torch.where(snap_players[:, None], act_o, act)
+                # (3.0d, DETAILS 2 steps 3 to 5) the keys that will play; the part's add to turn and pitch; turn and pitch through the dice with
+                # a memory (game/aim_dice.py, his seats at the schedule's memory, a league file's at its own); the part's add to fire and fire
+                # drawn from its final odds; every log-probability from the final odds
+                lo_ = lo if has_snaps else None
+                if MA_ON:
+                    kp_ = KWP_.keys_will_play(FING_, act.cpu().numpy(), who=np.asarray(FING_.script) == 0)   # [N, 4]: what limit_keys will play
+                    b_kp[t] = torch.from_numpy(kp_).to(device=dev, dtype=torch.int8)
+                    p11_ = MA_.eleven(torch.from_numpy(kp_)).to(dev)
+                    logits = net.move_aim.with_aim(logits, net.zl, p11_)
+                    if lo_ is not None:
+                        lo_ = onet.move_aim.with_aim(lo_, onet.zl, p11_)
+                lga_ = logits if lo_ is None else torch.where(snap_players[:, None], lo_, logits)
+                fresh_ = torch.randn((N, 2), generator=DGEN, dtype=torch.float64).to(dev)
+                rs_ = DRES_[:, None].expand(-1, 2)
+                zn_ = AD_.lean_step(DZ_, fresh_, DR_[0], rs_)
+                if lo_ is not None:
+                    zn_ = torch.where(snap_players[:, None], AD_.lean_step(DZ_, fresh_, DR_[1], rs_), zn_)
+                DZ_ = zn_
+                t_i_ = AD_.draw(lga_[:, OFFS[3]:OFFS[4]], DZ_[:, 0])
+                p_i_ = AD_.draw(lga_[:, OFFS[4]:OFFS[5]], DZ_[:, 1])
+                act = act.clone()
+                act[:, 3], act[:, 4] = t_i_, p_i_
+                if MA_ON:                                                # the fire: its odds after the part's add, drawn by the exact coupling with the
+                    pf0_ = torch.softmax(lga_[:, OFFS[5]:OFFS[6]].double(), -1)[:, 1]   # draw made above (the same fire where the odds did not move)
+                    td_, pd_ = TURN_T[t_i_], PITCH_T[p_i_]
+                    logits = net.move_aim.with_fire(logits, net.zl, p11_, td_, pd_)
+                    if lo_ is not None:
+                        lo_ = onet.move_aim.with_fire(lo_, onet.zl, p11_, td_, pd_)
+                    lgf_ = logits if lo_ is None else torch.where(snap_players[:, None], lo_, logits)
+                    pf1_ = torch.softmax(lgf_[:, OFFS[5]:OFFS[6]].double(), -1)[:, 1]
+                    act[:, 5] = fire_couple(act[:, 5], pf0_, pf1_, torch.rand(N, generator=DGEN, dtype=torch.float64).to(dev))
+                if lo_ is not None:
+                    lo = lo_
+                ds = dists(logits)
+                act_his_ = torch.where(snap_players[:, None], act_his_, act) if has_snaps else act   # (his draws on his seats as played; on a league
+                lps = [d.log_prob(act_his_[:, i]) for i, d in enumerate(ds)]   # seat his own draws, as before: weightless there)
+                if H2:                                                   # (--head2) the intention as played, for its own ratio
+                    b_lpi[t] = lps[I_HEAD]
+                if WCR or False:                                          # (1.5a, B / 2.4a WMED) the weapon key as played, for the head's own ratio
+                    b_lpw[t] = lps[HAND_HEAD]
+                if FCR:                                                  # (1.7, S6) the fire key as played, so
+                    b_lpf[t] = lps[5]
+                d30_frame(D30_, logits, DZ_, TMU_, DRES_, MINE_F, FG_, O22_NOW, HD_ if HELD else None,
+                          H2S.adds(net.head2) if (H2 and t % BK == 0) else None, b_pull[t] if b_pull is not None else None,
+                          b_lev[t] if b_lev is not None else None, t)
+                TMU_ = (turn_mean(logits), DZ_[:, 0].clone(), DRES_.clone())
                 if HELD:                                                 # (2.1c) the held draw. A seat whose target ended (or is "nothing", once a
                     cur_h = HD_["kf"][:, 2].long()                       # second) gets new random numbers and a new coin for the trip; under the
                     fr_ = HD_["te"] | ((cur_h == 0) & (t % 40 == 0) & (True))     # coin its target is the highest of its scores plus its numbers, at every
@@ -4749,6 +4949,8 @@ def main(run_path, settings_path=None):
             b_rl[t] = torch.from_numpy(np.concatenate([r[11] for r in res])).to(dev)
             d = torch.from_numpy((np.concatenate([r[2] for r in res])).astype(np.float32)).to(dev)
             b_done[t] = d
+            FING_ = Fingers([r[3]["fingers"][0] for r in res])          # (3.0d) the fingers' state the next frame's keys start from
+            DRES_ = (d > 0) | (FG_["st"][:, 5] <= 0)                     # (3.0d) a new round, or dead: the next frame's lean starts fresh
             wp_ = torch.from_numpy(np.concatenate([r[20] if r[20] is not None else np.zeros((len(r[2]), 3), np.float32) for r in res]))
             WV_ST[0].frame(wp_[:, 0], wp_[:, 1], wp_[:, 2] > 0)
             if b_ws is not None:                                     # (2.1, --branch) kept for the branches' "what the judge saw"
@@ -5099,6 +5301,7 @@ def main(run_path, settings_path=None):
         PLAN_R = None                                                    # (2.1c, --plan) this rollout's readouts, handed to its own update
         HELD_R = None
         C.update(obs=obs, teach=teach, hand=hand, aux=aux, legs_x=legs_x, scr=scr, h=h, h_opp=h_opp, rjl=rjl, rjc=rjc)
+        C.update(fing=FING_, dice_z=DZ_, dice_reset=DRES_)               # (3.0d) the fingers, the leans and their resets, to the next rollout
         MELD_R = None
         C["rdr"] = rdr_np
         if W24_ON:
@@ -5237,7 +5440,8 @@ def main(run_path, settings_path=None):
                     b_w24=b_w24, cfg=cfg_, w24g=w24g_, lyg=lyg_, lygg=lygg_, llf=llfg_, h2cpg=h2cpg_, h2a=float(net.head2.add) if H2 else 0.0, r24_b=r24_b,
                     mbl=float(C.get("mbl", 0.0)), uf=float(C.get("uf", 0.0)), lpy=float(C.get("lpy", 0.0)), lsf=float(C.get("lsf", 0.0)),
                     tmg=float(C.get("tmg", 1.0)), lsm=float(C.get("lsm", 0.0)), dtf=C.get("dtf"),   # (3.0a, card row 12: every trainer dial on his logits, as played)
-                    meld=MELD_R)                                         # (3.1a)
+                    meld=MELD_R,                                         # (3.1a)
+                    b_kp=b_kp, d30=D30_, dice_ms=DMEM_, h2_cpay=h2cpg_)   # (3.0d) the keys that played; the readouts' sums; the dice's memories
 
     def launch(upd):
         """(--overlap) between two rollouts: what comes before rollout `upd`, pol copied into ACT, the rollout started in a thread"""
@@ -5383,6 +5587,8 @@ def main(run_path, settings_path=None):
         HW_R, HW2_R = float(MELD_RR.get("hw", 0.0)), float(MELD_RR.get("hw2", 0.0))
         B_REF = MELD_RR.get("b_ref")
         H2CP_R = float(R.get("h2cpg") or 0.0)
+        D30_R = (R["d30"].clone(), tuple(R["dice_ms"]), float(R["h2_cpay"]))   # (3.0d) this rollout's readouts, its dice memories, its h2_cpay
+        DICE_IN_FORCE[0] = float(R["dice_ms"][0])                      # (3.0d) the memory the network learns from now: the one a save holds
         SGI_ = torch.arange(T, device=dev) // BK                         # (each frame's keep reading)
         NR_ACC = torch.zeros(8, dtype=torch.float64, device=dev)          # (2.3c, first pass) the rows' term: frames, clipped share; size sum, its readings
         NR_RAW_MAX = [0.0]
@@ -5394,6 +5600,9 @@ def main(run_path, settings_path=None):
             HELD_ST[0] = R.get("held")
         if PLAN is not None:                                             # (2.1c, --plan) the slow plan's readouts of this update's own rollout
             PLAN_ST[0] = R.get("plan")                                   # (for the record: a main-scope holder)
+        B_KP = R.get("b_kp")                           # (3.0d, B) the keys that played a frame (the part's aim and fire heads read them)
+        MA_ACC = torch.zeros(8, dtype=torch.float64, device=dev)    # (3.0d) the part: its size cost (sum, pieces), its adds' squares (keys, aim, fire)
+        #                                                  on his learner frames of the first pass and those frames, its gradient's size (sum, count)
         B_PULL = R.get("b_pull")                       # (2.1d, --pull) the pull on his target logits a frame, as played: added in
         PULL_R = R.get("pull")                         # every pass of the learner that forms the target's distribution
         B_OUT = None                         # (2.1f, --outlook) the outlook's term on his target logits a frame, as played
@@ -5878,6 +6087,10 @@ def main(run_path, settings_path=None):
                     w_add_ = float(pol.w24_g) * pol.w24_mot(B_W24[:, chunk].to(lg_in_.dtype))
                     lg_in_ = torch.cat([lg_in_[..., :HD_I0] + w_add_, lg_in_[..., HD_I0:]], -1)
                 lg_out_ = gd_(lg_in_, hs_a)
+                if MA_ON:                                                # (3.0d, B) right after the sequence pass: the part's adds in the frame's
+                    ac_ = b_act[:, chunk]                                # order, recomputed from the keys that played and the turn and pitch
+                    lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(B_KP[:, chunk]).to(hs_a.dtype),   # steps played
+                                               ac_[..., 3], ac_[..., 4], TURN_T, PITCH_T)
                 v_out_ = vsel_(hs_a, chunk)
                 v2_out_ = pol.v2(hs_a)
             return lg_out_.float(), v_out_.float(), hs_a.float(), (v2_out_.float() if v2_out_ is not None else None)
@@ -6696,6 +6909,21 @@ def main(run_path, settings_path=None):
                                                    mf_.sum(), (pf_.exp() * mf_).sum(), ((Af_ == 1).float() * mf_).sum(), (-pf_ * mf_).sum(),
                                                    ((Av_ == 1).float() * (Af_ == 1).float() * mj_ * mf_).sum(), (mj_ * mf_).sum(),
                                                    torch.zeros((), device=yr_.device)]).double()
+                if MA_ON:                                                # (3.0d, B) the cost on the part's size: weight x the mean square of each
+                    p11c_ = MA_.eleven(B_KP[:, chunk]).to(hs_all.dtype)  # head's add on his learner frames (his memory as a number: the cost
+                    tdc_, pdc_ = TURN_T[A[..., 3].long()], PITCH_T[A[..., 4].long()]   # moves the part and nothing else)
+                    mac_ = pol.move_aim.size_cost(hs_all[..., :H], p11c_, tdc_, pdc_, weight=float(a.move_aim_cost), mask=wgt > 0)
+                    loss = loss + mac_
+                    if epoch == 0:
+                        with torch.no_grad():
+                            zd_ = hs_all[..., :H].detach()
+                            m_ = (wgt > 0).double()[..., None]
+                            ads_ = (pol.move_aim.keys_add(zd_), pol.move_aim.aim_add(zd_, p11c_), pol.move_aim.fire_add(zd_, p11c_, tdc_, pdc_))
+                            MA_ACC[0] += float(mac_.detach())
+                            MA_ACC[1] += 1.0
+                            for i_, ad_ in enumerate(ads_):
+                                MA_ACC[2 + i_] += float(((ad_.double() ** 2) * m_).sum() / ad_.shape[-1])
+                            MA_ACC[7] += float(m_.sum())
                 opt.zero_grad()
                 if RDR_OPT is not None:                                  # (2.2e) the drill's vector is not in opt: its gradient cleared here
                     pol.rdr_emb.grad = None
@@ -6756,7 +6984,10 @@ def main(run_path, settings_path=None):
                     nn.utils.clip_grad_norm_(pol.ahead.parameters(), 0.5, **_ckw)
                 if PASS:                                                 # (1.7) the brain's pass readout: on its own, as the other readouts
                     nn.utils.clip_grad_norm_(pol.passr.parameters(), 0.5, **_ckw)
-                _main_excl = ("w24_mot.",)
+                if MA_ON:                                                # (3.0d) the movement-and-aim part's gradient clipped on its own: the
+                    MA_ACC[5] += float(nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5, **_ckw))   # rest's step is as without it
+                    MA_ACC[6] += 1.0
+                _main_excl = ("w24_mot.", TP.MOVE_AIM_PFX)
                 _main_ps = [p_ for n_, p_ in pol.named_parameters()
                             if not n_.startswith(_main_excl)
                             and not (True and n_.startswith("aux."))
@@ -7806,6 +8037,11 @@ def main(run_path, settings_path=None):
             is_mean=round(IS_[0], 4), is_max=round(IS_[1], 3), is_capped=round(IS_[2], 4), is_low=round(IS_[3], 4),
             is_cap=a.overlap_is_cap, prox_values=bool(a.overlap_prox_values), prox_s=round(IS_[4], 1),
             kl_played=round(OVK_[0] / max(1, kl_n), 5))          # KL(played || after the update) (kl is the learner's own step)
+        mfr_ = float(MA_ACC[7]) if MA_ON else 0.0                        # (3.0d) the readouts (d30_record) and the part's sizes on his learner frames
+        rec["d30"] = dict(d30_record(D30_R[0], [round(float(np.sqrt(float(MA_ACC[2 + i_]) / mfr_)), 6) for i_ in range(3)] if mfr_ > 0 else None),
+                          aim_dice_memory_ms=D30_R[1][0], aim_dice_memory_ms_league=D30_R[1][1], h2_cpay=D30_R[2], move_aim=MA_ON,
+                          hold_targets=HOLD_T, move_aim_cost=round(float(MA_ACC[0]) / max(1.0, float(MA_ACC[1])), 8) if MA_ON else None,
+                          move_aim_grad=round(float(MA_ACC[5]) / max(1.0, float(MA_ACC[6])), 6) if MA_ON else None)
         t_prev = t_end
         log.write(json.dumps(rec) + "\n")
         log.flush()

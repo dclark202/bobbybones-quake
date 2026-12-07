@@ -4,6 +4,7 @@
     T = settings30.load()                         # every value by name: T.lr, T.gamma, ...; a missing or an unknown name is an error
     R = settings30.run_file("docs/runs/3.0d/run.toml", T)     # the run's own file: its name, its start, its schedules
     settings30.apply_schedules(T, R, update)      # the scheduled values at that update, set on T (before the update's rollout)
+    The run's file may also hold [settings]: the run's own values of trainer settings (name = value), set on T by run_file.
 
 The trainer reads its settings as `a.<name>` (the first repository's argument names, kept: the carry copies the trainer, it does not
 rename it). The file holds exactly the names the trainer's code reads: a name the code reads and the file lacks is an error, and a
@@ -162,9 +163,22 @@ def run_file(path, T):
     folded tests"""
     with open(path, "rb") as fh:
         doc = tomllib.load(fh)
-    unknown = set(doc) - {"run", "schedule", "checks"}
+    unknown = set(doc) - {"run", "schedule", "checks", "settings"}
     if unknown or "run" not in doc or "checks" not in doc:
-        raise ValueError("run file {}: needs [run] and [checks] and may have [[schedule]]; {} not known".format(path, sorted(unknown)))
+        raise ValueError("run file {}: needs [run] and [checks] and may have [settings] and [[schedule]]; {} not known".format(path, sorted(unknown)))
+    own = dict(doc.get("settings", {}))                      # (3.0d) [settings]: this run's values of trainer settings, set on T here (the
+    for k, v in own.items():                                 # settings file holds the values every run starts from; a run's own values are
+        if k not in T:                                       # in its own file, never in a command)
+            raise ValueError("run file {}: [settings] {} is not a trainer setting ({})".format(path, k, T.path))
+        if isinstance(v, dict) or (type(v) is not type(getattr(T, k)) and not (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                                            and isinstance(getattr(T, k), (int, float)) and not isinstance(getattr(T, k), bool))):
+            raise ValueError("run file {}: [settings] {} = {!r} is not of the setting's kind ({!r})".format(path, k, v, getattr(T, k)))
+    if own:
+        vals = dict(T.items())
+        vals.update(own)
+        check_folded(vals, path)
+        for k, v in own.items():
+            T._set(k, v)
     c = doc["checks"]
     if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS):
         raise ValueError("run file {}: [checks] must name {} and may name {} (it names {})".format(path, CHECK_KEYS, CHECK_OPTS, sorted(c)))
@@ -181,6 +195,8 @@ def run_file(path, T):
                 path, s["name"], T.path))
         if s["name"] in seen:
             raise ValueError("run file {}: {} is scheduled twice".format(path, s["name"]))
+        if s["name"] in own:
+            raise ValueError("run file {}: {} is both in [settings] and scheduled".format(path, s["name"]))
         seen.add(s["name"])
         if not (isinstance(s["from_update"], int) and isinstance(s["to_update"], int) and 0 <= s["from_update"] < s["to_update"]):
             raise ValueError("run file {}: {}: from update {} must be below to update {} (whole updates, 0 or more)".format(
@@ -192,7 +208,7 @@ def run_file(path, T):
             vals = dict(T.items())
             vals[s["name"]] = value_at(s, u)
             check_folded(vals, path)
-    return dict(run=r, schedules=scheds, checks=dict(c))
+    return dict(run=r, schedules=scheds, checks=dict(c), settings=own)
 
 
 def checks_json(R, root):

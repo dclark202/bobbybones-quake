@@ -68,17 +68,17 @@ class MoveAim(nn.Module):
 
     # ---------------------------------------------------------------- placed on the hands' scores
     def with_keys(self, lg, z):
-        a = self.keys_add(z).to(lg.dtype)
-        return torch.cat([lg[..., :self.off[3]] + a, lg[..., self.off[3]:]], -1)
+        ad = self.keys_add(z).to(lg.dtype)
+        return torch.cat([lg[..., :self.off[3]] + ad, lg[..., self.off[3]:]], -1)
 
     def with_aim(self, lg, z, played11):
-        a = self.aim_add(z, played11).to(lg.dtype)
-        return torch.cat([lg[..., :self.off[3]], lg[..., self.off[3]:self.off[5]] + a, lg[..., self.off[5]:]], -1)
+        ad = self.aim_add(z, played11).to(lg.dtype)
+        return torch.cat([lg[..., :self.off[3]], lg[..., self.off[3]:self.off[5]] + ad, lg[..., self.off[5]:]], -1)
 
     def with_fire(self, lg, z, played11, turn_deg, pitch_deg):
-        a = self.fire_add(z, played11, turn_deg, pitch_deg).to(lg.dtype)
+        ad = self.fire_add(z, played11, turn_deg, pitch_deg).to(lg.dtype)
         i = self.off[5] + FIRE_ON
-        return torch.cat([lg[..., :i], lg[..., i:i + 1] + a, lg[..., i + 1:]], -1)
+        return torch.cat([lg[..., :i], lg[..., i:i + 1] + ad, lg[..., i + 1:]], -1)
 
     # ---------------------------------------------------------------- the cost on its size
     def size_cost(self, z, played11, turn_deg, pitch_deg, weight=WEIGHT, mask=None):
@@ -87,16 +87,16 @@ class MoveAim(nn.Module):
         z = z.detach()
         adds = (self.keys_add(z), self.aim_add(z, played11.detach()), self.fire_add(z, played11.detach(), turn_deg.detach(), pitch_deg.detach()))
         if mask is None:
-            return weight * sum((a * a).mean() for a in adds)
+            return weight * sum((ad * ad).mean() for ad in adds)
         m = mask.to(z.dtype)[..., None]
         den = m.sum().clamp(min=1.0)
-        return weight * sum(((a * a) * m).sum() / (den * a.shape[-1]) for a in adds)
+        return weight * sum(((ad * ad) * m).sum() / (den * ad.shape[-1]) for ad in adds)
 
     def sizes(self, z, played11, turn_deg, pitch_deg):
         """(a readout) the root mean square of each head's add: keys, aim, fire"""
         with torch.no_grad():
             adds = (self.keys_add(z), self.aim_add(z, played11), self.fire_add(z, played11, turn_deg, pitch_deg))
-            return [float((a.float() ** 2).mean().sqrt()) for a in adds]
+            return [float((ad.float() ** 2).mean().sqrt()) for ad in adds]
 
 
 def step_numbers(turn_deg, pitch_deg):
