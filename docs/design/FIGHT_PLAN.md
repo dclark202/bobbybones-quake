@@ -38,7 +38,8 @@ Four parts hold that in place:
 2. **A route-walker pushes his keys and his mouse all the time,** in sight of the enemy too (W-047): toward the place, while he is
    trying to fight. The fight options add more places (points taken from the pros' games).
 3. **Body, aim and fire are three separate rolls,** and he is told nothing about what his body does to his aim.
-4. **The pay's largest part is a judge of stack and weapons** (`game/win_judge.py`: his chance of winning from the frag lead and
+4. **The part that chooses his target is not paid for fights** (N6): its pay is items and the judge only. And **the pay's
+   largest part is a judge of stack and weapons** (`game/win_judge.py`: his chance of winning from the frag lead and
    the stack edge). It pays the moment an item is taken, fight or no fight. The pay is not mainly item pay (items 14%, combat 43%),
    so the pay is not the first fault; the means are. But the judge rewards collecting on its own.
 
@@ -78,17 +79,19 @@ him to the fight and lets go when the fight starts.
 - **Fire:** the fire score also reads the body and the turn and pitch steps just drawn. New weights at zero.
 - Update 0 plays exactly as 3.0c's end. After that these are the hands' own weights, learnt at the hands' own rate.
 
-**N4. Inputs that tie body to aim** (11, all at zero weight at the start; definitions and scales in `docs/runs/3.0d/DETAILS.md` 3):
-- the enemy's slide across his view, left-right and up-down, each split into the enemy's part and his own part (4);
-- his sideways and closing speed against the line to the enemy (2); the time until he lands (1);
-- **what each key would do:** the left-right slide 100 ms from now if he holds strafe left, nothing, or strafe right (3), and the
-  up-down slide if he jumps now (1), from the game's own movement rules.
+**N4. Inputs that tie body to aim** (7, all at zero weight at the start; definitions and scales in `docs/runs/3.0d/DETAILS.md` 3):
+the enemy's slide across his view, left-right and up-down, each split into the enemy's part and his own part (4); his sideways
+and closing speed against the line to the enemy (2); the time until he lands (1). Four more for "what each key would do" were
+cut after the review.
 
 **N5. The pros' eight holding places leave his target list** (12.4% of his time; rule 13; the meld drops them anyway). The teacher
 then spends its time only on rows the student has.
 
-**N6. The pay stays 3.0c's, less the pay for taking big items in order** (2.4% of the pay's size; it pays an item round as such).
-The judge stays through 3.1 as decided: its replacement, the critic's win part, is trained in 3.1.
+**N6. The part that chooses his target is paid for fights.** Found by the second agent's review and checked in code
+(`docs/runs/3.0d/EVIDENCE.md` 7): the item picker owns all of the learning of his target's scores, and its pay is the item pay
+plus the judge's win pay. Damage, frags and deaths never reach it directly. In 3.0d its pay is his whole pay. This is the
+largest single cause of section 2's fault and was missing from this page's first draft. The pay itself stays 3.0c's; the judge
+stays through 3.1 as decided.
 
 **Read at every check, both seats:** the share of time his target is the enemy, in all, in contact and when ahead (today 3.6%,
 5.7% of changes, 4.9%); frags within 10 seconds of a contact that began with the enemy as his target; fights begun ahead against

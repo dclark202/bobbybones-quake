@@ -3,11 +3,17 @@
 **Status: draft, 2026-12-07. Not decided, not built, not started.** Written for the owner and for a second agent's review.
 What the owner has decided is marked **decided**; everything else is **proposed**. The files beside this card:
 
+**Revised 2026-12-07 after the second agent's review (`GEMINI_REVIEW.md`; its findings checked in code by the design session,
+`EVIDENCE.md` 7).** What changed: F is replaced (the big-order pay is weapon pay and stays; the part that chooses his target is
+paid for fights from now on); A1 no longer ends the hunt when the enemy comes into view; A2 fades back in after sight is lost
+instead of stepping; the four "what each key would do" inputs are cut; B's build notes; two readouts added.
+
 | File | Holds |
 |---|---|
 | `DETAILS.md` | Each change exactly: definitions, numbers, the order inside a frame, what the learner scores |
 | `EVIDENCE.md` | Every number this card rests on, where it was read, and what was not read |
 | `REVIEW.md` | For the reviewer: the claims most worth attacking, the open forks, how to check each |
+| `GEMINI_REVIEW.md` | The second agent's review, as received |
 | `dice_model.py` | The model of the hand behind the dice's numbers; runs in a minute |
 | `../../design/FIGHT_PLAN.md` | The fault as a whole and the plan after the meld |
 
@@ -27,8 +33,8 @@ What the owner has decided is marked **decided**; everything else is **proposed*
 
 | # | Today (3.0c) | 3.0d | Why |
 |---|---|---|---|
-| A1 | The target "the enemy" leads to the item or holding place nearest the enemy's believed place; the fight options' points (from the pros' games) can stand in for it | It leads to where the brain believes the enemy is (his seen place while seen). The game gets ways between any two points of a map | Choosing the enemy is useless today, so he does not (3.6% of his time; 4.9% when ahead on stack). 3.1's enemy row needs the same ways |
-| A2 | The movement network bolted to the hands adds into his memory and onto his key and turn scores on every frame with a way, in sight of the enemy too | In contact (the enemy seen in the last 2 seconds, the game's own `CONTACT_S`) all three of its adds are multiplied by a dial: 1 at update 0, 0 at update 25. Out of contact it walks his way as before, the way to the enemy included | In a fight a route-walker pushes his legs and his mouse toward a place. After A1 it carries him to the fight and lets go |
+| A1 | The target "the enemy" leads to the item or holding place nearest the enemy's believed place; the fight options' points (from the pros' games) can stand in for it | It leads to where the brain believes the enemy is (his seen place while seen). The game gets ways between any two points of a map | Choosing the enemy is useless today (3.6% of his time; 4.9% when ahead on stack). 3.1's enemy row needs the same ways. The ways are made from the game's full route graph (teleporters, jump pads, the open jumps), not the walking-only table; the maps have 849 to 1,827 standing points, so the tables are small. **And the hunt no longer ends when the enemy comes into view** (today `note_hunt` marks it done on sight, which ends the trip and draws his target anew at the start of the fight): it ends when the enemy dies or nothing is believed of him |
+| A2 | The movement network bolted to the hands adds into his memory and onto his key and turn scores on every frame with a way, in sight of the enemy too | Its three adds are multiplied by a factor that is 0 on every frame he sees the enemy and climbs in a straight line back to 1 over the 2 seconds after he loses sight (`CONTACT_S`). On the schedule the factor is blended in from update 0 (no effect) to update 25 (full). Out of contact it walks his way as before, the way to the enemy included | In a fight a route-walker pushes his legs and his mouse toward a place. After A1 it carries him to the fight and lets go |
 | A3 | Eight of his 17 targets are the pros' holding places (12.4% of his time) | They leave the list: their scores are taken out before the draw, so his odds over the other targets keep their ratios | Rule 13; the meld has no such rows, so the teacher's time on them cannot be taught |
 
 ### B. Body, aim and fire are one choice (owner's decision W-048, W-049; the form is proposed; `DETAILS.md` 2)
@@ -48,8 +54,7 @@ These are the hands' own output weights, learnt at the hands' own rate, with no 
 |---|---|---|
 | C1 | The enemy's slide across his view, left-right and up-down, each split into the part from the enemy's motion (as old as his reaction time) and the part from his own (now) | 4 |
 | C2 | His sideways and closing speed against the line to the enemy; the time until he lands | 3 |
-| C3 | What each key would do: the left-right slide 100 ms from now if he holds strafe left, nothing, or strafe right; the up-down slide if he jumps now | 4 |
-| C4 | **Hearing: coming or going**, live (always 0 today): the change in distance to the sound's source since the last sound from the same player, with an error of 80 units a second and a "no trend yet" flag (the design of W-042). **Decided**; the owner calls it the biggest fix | 1 + flag |
+| C3 | **Hearing: coming or going**, live (always 0 today): the change in distance to the sound's source since the last sound from the same player, with an error of 80 units a second and a "no trend yet" flag (the design of W-042). **Decided**; the owner calls it the biggest fix | 1 + flag |
 
 All start at zero weight; their averages and spreads are measured on 3.0c's end before the start.
 
@@ -70,11 +75,14 @@ mega / red armor" fixed if W-039's tests confirm the faults. Misnamed inputs ren
 with unmeasured averages measured. Every network under its own saved settings in every seat. The two-maps-in-one-process fault
 checked in the trainer.
 
-### F. The pay (proposed)
+### F. The part that chooses his target is paid for fights (proposed; found by the review, checked in code)
 
-3.0c's, less the pay for taking the big items in order (the term the trainer books as `big_order`, 2.4% of the pay's size; taken
-to be `BIG_PICK_SEQ`, its code not read): it pays an item round as such. The judge stays
-through 3.1 (decided 12-05): the critic's win part that replaces it is trained in 3.1.
+| Today | 3.0d |
+|---|---|
+| His target's scores get all of their learning from the item picker's own pay (the hands' share of that gradient is set to nothing), and that pay is **the item pay plus the judge's win pay**. Damage dealt and taken, frags and deaths (43% of his pay by size) never reach the part that chooses where he goes; fights reach it only through the judge | The item picker's pay is his whole pay: items, fights and the win pay. The trainer already has the dial for it (`H2_CPAY`); from 0 at update 0 to 1 at update 10, so its value output can follow. The item picker is not held still for the run's first updates (`h2_choice_warm` 0: it is not a new part) |
+
+The pay itself is 3.0c's, unchanged. The pay booked as `big_order` stays: it pays the first, second and third big **weapon** of a
+life, not an item round (the first draft misread it). The judge stays through 3.1 (decided 12-05).
 
 ### G. The run's machinery
 
@@ -86,8 +94,9 @@ unasked.
 
 | Updates | What moves |
 |---|---|
-| 0 | A1 (the enemy's way), A3 (holding places out), B and C in at zero weight, C4 live, E, F |
-| 0 to 25, straight lines | The dice's memory 0 to 127 ms; the movement network's add in contact 1 to 0 |
+| 0 | A1 (the enemy's way), A3 (holding places out), B and C in at zero weight, hearing live, E |
+| 0 to 10 | F: the fight pay into the item picker's pay, 0 to 1 |
+| 0 to 25, straight lines | The dice's memory 0 to 127 ms; A2's factor from no effect to full |
 | 25 to the end | Everything held |
 
 The length is the owner's. Nothing holds or steps back on its own.
@@ -105,12 +114,14 @@ game, and each seat under its own hand.
 | Share of time his target is the enemy: in all, in contact, when ahead on stack | 3.0c: 3.6%; 5.7% of his target changes in contact; 4.9% |
 | Frags within 10 s of a contact that began with the enemy as his target; fights begun ahead against behind | New |
 | Out-stacked: he dies; the weaker side hits first | 3.0c 0.42 (pros 0.30); 0.33 (pros 0.47) |
-| The movement network's add in contact | To zero by update 25 |
+| On the target "the enemy": the item picker's score, the fight lever's, the slow plan's pull | 3.0c: item scores' size 19.5, lever 0.45; the pull at a 3.6% share is 2 x log(0.036) = -6.65 |
+| The movement network's add while he sees the enemy | To zero by update 25 |
 | In contact: share of time he moves sideways with the enemy; the whole slide against the enemy's part; frames his view takes to answer his own strafe | New |
 | Hit rate and the view's change of speed in the air and crouched against standing | New |
 | Lightning, machine gun and rocket hit rates; lightning shots a minute | 3.0c 42% / 37% / 47%; 144 |
 | The view's change of speed, typical and large; share of view speed the enemy's motion explains | 3.0c 1.23 / 4.27; 0.36. 2.4i 0.61 / 2.2; 0.55. People 0.4-0.5 / 1.4-1.9 |
 | The spread of his turn odds; weight on both sides; most likely step the fastest; the spread on the 4 frames before a rocket | 3.0c 4.65 degrees a frame; 3.0b 39%; 3.0c 29%; new |
+| Does he steer against his own lean: how his odds' average next frame goes with this frame's lean | New. Clearly negative (under -0.15): he is cancelling the dice, not narrowing |
 | The size of the new weights (B2, B3, C); how far the body's odds are from the product of three keys | Zero at update 0 |
 | Mega and red armor shares, speed, key changes refused, empty weapon in hand | 3.0c 52% / 39%, 309, 36%, 1.35% |
 
@@ -118,7 +129,9 @@ game, and each seat under its own hand.
 - his share on the enemy when ahead has not at least doubled (4.9%);
 - the record against 3.0c's end under 40% (rule 18), or lightning shots a minute falling as in 3.0b (180 to 38);
 - lightning under 30% or rockets under 45%;
-- the spread of his turn odds still above 4;
+- the spread of his turn odds still above 4; or under 2 with the view still changing speed by more than 1 (then the shake is
+  the hand being overdriven with full-speed steps, not the dice: the hand is the next thing to look at, on the owner's word);
+- his share on the enemy stuck while the item picker's score for it rises: the slow plan's pull is holding it down;
 - the new weights still near zero.
 
 ## Set by hand or assumed, and what would show it wrong
@@ -126,7 +139,7 @@ game, and each seat under its own hand.
 | Part | Assumed | Shown wrong by |
 |---|---|---|
 | He does not choose the enemy because the choice is useless and his legs are not his in a fight | His numbers (`EVIDENCE.md` 1) and the code's path | A1 and A2 in, the movement network's add at zero in contact, and his share on the enemy does not move |
-| His score for "the enemy" can rise in a short run | It starts at a size of 0.45 against the item scores' 19.5 | The share flat at update 40. Nothing forces it (rule 14) |
+| His score for "the enemy" can rise in a short run | With F the part that owns the target's learning is paid for fights for the first time. The slow plan's pull (twice the log of its forecast of his own target odds) stands at -6.65 on a 3.6% target and follows only as his odds move | The share flat at update 40 with the item picker's score for it rising: the pull is the block |
 | Contact is "seen in the last 2 seconds" | The game's own value | His legs snapping to a route each time the enemy steps behind a pillar for longer |
 | A lean that lasts as long as the hand's lag makes wide, two-sided odds cost hits | `dice_model.py`: at a spread of 4.65 the wobble of the view's speed goes from 1.44 (fresh) to 3.40 degrees a frame (127 ms) | The spread not falling while his hit rate does |
 | Narrow odds are the cure for the shake | The same model: spread 2.0 gives 0.23-0.27 typical, 1.0 gives 0.11-0.14, under any dice | A narrow spread with the view still changing speed by more than 1 |
@@ -147,10 +160,15 @@ game, and each seat under its own hand.
 - **The judge still pays for stack at pickup** through 3.1.
 - **Two collectors do not punish each other in self-play.** 3.0d gives him the means to hunt; whether hunting wins depends on
   opponents that make collecting lose, and those come after the meld.
-- **The joint choice is one frame deep.** A strafe he will start next frame is not known to this frame's aim; the C3 inputs
-  cover part of that.
-- **Not read by the design session:** the fight options' code, the item picker's training, the pay's code line by line, how many
-  standing points a map has (the size of A1's ways). `REVIEW.md` lists them.
+- **The joint choice is one frame deep.** A strafe he will start next frame is not known to this frame's aim.
+- **Narrow odds may not end the shake.** Over half of it may be full-speed steps flipped left and right to drive the hand's
+  inertia faster (most likely step the fastest on 29% of frames). The dice do nothing against that. The hand is decided
+  (`aim_1.0`) and is not reopened here; the readouts say if it has to be.
+- **He may learn to cancel the lean** by shifting his odds against it, since he sees his own view at once. The view would
+  still smooth; the spread readout would not show it. Hence the new readout.
+- **Read since the first draft** (the review's findings, checked): the item picker's pay, the big-order pay, `note_hunt`, the
+  finger rule's shared little finger. **Still not read by the design session:** the judge's item term (the review says it pays
+  for being nearer the mega and red armor than the enemy), the slow plan's training, the fight options (the review: dead in 3.0c).
 
 ## Research check
 
@@ -160,7 +178,8 @@ game, and each seat under its own hand.
 3. **The player's view.** A person mirrors the enemy's strafe so the mouse has less to do (the owner, 12-07); a person knows what
    his own keys will do to his view. The slide is worth 0.92 degrees a frame at 320 units a second and 500 units.
 4. **In and out of control.** A1 gives the player in control the hunt; nothing here teaches the player out of control to hide.
-5. **Self-play equilibrium.** The only pay change removes a pay for an item round. See the weakness on two collectors.
+5. **Self-play equilibrium.** No pay changes. What changes is which part learns from the fight pay. See the weakness on two
+   collectors.
 6. **Bot precedent.** AlphaStar and OpenAI Five choose the parts of one action in order, each read with the ones before, and draw
    no strategy label by dice (`docs/design/STRATEGY_PLAN.md`). Noise that is linked over time is used for the same kind of
    learner on real robots to stop shaking (Raffin et al. 2021; Eberhard et al. 2023; Hollenstein et al. 2024): cited from memory,
@@ -172,7 +191,7 @@ game, and each seat under its own hand.
 
 ## Before the start
 
-1. **Off = identical:** memory 0, the new weights at zero, the dials at their start, A1, A3, C4 and F switched to 3.0c's: a replay
+1. **Off = identical:** memory 0, the new weights at zero, the dials at their start, A1, A3 and hearing switched to 3.0c's: a replay
    equal to 3.0c's end action for action. And the trainer's own proof (W-045): two updates from 3.0c's end equal the first
    repository's.
 2. The dice are honest: on fixed odds, a million steps come out in the odds' own shares at memory 0 and 127.
@@ -195,6 +214,7 @@ game, and each seat under its own hand.
 ## Forks for the owner
 
 1. The dice's memory at 127 ms and the 25-update ramp.
-2. A3 (the holding places out now) and F (the order pay cut): in 3.0d, or left to the meld.
-3. The control for the checks: 3.0c's end (proposed), with 2.2e's end every fourth.
-4. The length of the run.
+2. A3 (the holding places out now): in 3.0d (proposed; the review agrees), or left to the meld.
+3. F: the item picker paid for fights (proposed; the review's main finding).
+4. The control for the checks: 3.0c's end (proposed; the review agrees), with 2.2e's end every fourth.
+5. The length of the run (the review suggests 60 to 100 updates).

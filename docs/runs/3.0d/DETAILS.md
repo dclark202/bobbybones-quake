@@ -86,13 +86,15 @@ zero when not noticed), with the line from his eye to the enemy's seen place and
 | 5 | His sideways speed to the line | Units a second, left + | / 400, clipped at 3 |
 | 6 | His closing speed | Units a second, toward the enemy + | / 400, clipped at 3 |
 | 7 | Time until he lands | Seconds until his feet reach the floor under him, from his height and vertical speed under the game's gravity; 0 on the ground | capped at 1 |
-| 8-10 | The left-right slide in 100 ms if he holds strafe left / nothing / strafe right | Input 2 recomputed with the speed the game's own ground or air movement would give him after 4 frames of that key | / 2, clipped at 3 |
-| 11 | The up-down slide if he jumps now | Input 4 recomputed with the jump's take-off speed; 0 in the air | / 2, clipped at 3 |
-| 12, 13 | Hearing: coming or going, and "no trend yet" | The change in distance to the sound's source since the last sound from the same player, per second, with an error of 80 units a second; the flag is 1 until a second sound from him (W-042's design). **Decided** | as W-042 |
+| 8, 9 | Hearing: coming or going, and "no trend yet" | The change in distance to the sound's source since the last sound from the same player, per second, with an error of 80 units a second; the flag is 1 until a second sound from him (W-042's design). **Decided** | as W-042 |
 
 For scale: strafing at 320 units a second with the enemy 500 units away is 0.92 degrees a frame (input 2 at 0.46); at 300 units,
 1.53. Crouch has no input of its own: he has "crouched" and "jump / crouch held" already, and its effect on aim arrives in input
 4. The first layer's new columns start at zero. Averages and spreads are measured on 3.0c's end's play before the start.
+
+Cut after the review: four inputs for "what each key would do" (the slide 100 ms on under each strafe key, and under a jump).
+They can be worked out from inputs 2, 5 and 7 and the distance, they ignore walls and ramps, and they can be added later at zero
+weight if the body's choice turns out to need them.
 
 ## 4. The enemy as a target; the movement network in contact; the holding places (card A)
 
@@ -101,15 +103,24 @@ nearest in seconds to the believed place ("there is no row for an arbitrary poin
 replaced by the chosen fight option's point. In 3.0d the goal is the standing point nearest the believed place itself (the seen
 place while seen), and the fight options' points no longer replace it. The game needs the seconds and the first step from any
 standing point to any other, per map, made once and kept on disk; the routes' inputs for that target read the same table.
-Whether the fight options and their inputs stay as inputs only is open until their code is read (`REVIEW.md`).
+The tables are made from the full route graph the item ways use (teleporters, jump pads, the open jumps), not the walking-only
+table in the map files; the maps have 849 to 1,827 standing points (the review's count, not re-counted). The review reads the
+fight options as never chosen in 3.0c (`cmb_k` is 0 everywhere), so nothing replaces the believed place; that is asserted at the
+start. **The hunt does not end on sight:** `note_hunt` (carry-trainer `game/game_senses.py` 965-975) sets `intent_done` when the
+enemy is in view, which ends the trip and gives the target's draw new random numbers as the fight starts. In 3.0d seeing him
+marks only the arrival; the hunt ends when he dies or nothing is believed of him.
 
 **A2.** Contact is the game's own: seen in the last `CONTACT_S` = 2 seconds (`game/game_targets.py` 936). The movement network's
 three adds (W-047: into his memory's input, `legs_door`; the weighted choice, `legs_gate`; the direct layer, `legs_motor`; first
-repository `sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied in contact by `LEGS_IN_CONTACT`, on the schedule from 1 at
-update 0 to 0 at update 25. Out of contact: unchanged. Per network, saved with it: 3.0c's end as the control plays with 1.
+repository `sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied by `ramp + (1 - ramp) x fade`. `fade` = seconds since he last
+saw the enemy / `CONTACT_S`, between 0 and 1: 0 on every frame he sees him, back to 1 two seconds after. `ramp` is the
+schedule's: 1 at update 0 (no effect) to 0 at update 25. A step at 2 seconds (the first draft) would snap his legs to a route
+each time the enemy stayed behind a pillar that long, and leave him without his way for 2 seconds when the enemy runs. Per
+network, saved with it: 3.0c's end as the control plays with ramp 1.
 
 **A3.** The eight holding-place targets get no odds: their scores are removed before the draw, in the hands' scores, the item
-picker's and the slow plan's alike, so the other targets keep their ratios. Their input group stays in the old network's input
+picker's and the slow plan's alike, so the other targets keep their ratios; the slow plan's forecast is taken over the nine kept targets as well, so none of its
+weight sits on targets he cannot choose. Their input group stays in the old network's input
 row (it is there for the teacher only) and reads as it does today.
 
 ## 5. The fixes (card E; decided, W-046)
@@ -126,7 +137,29 @@ row (it is there for the teacher only) and reads as it does today.
 | Two maps in one process | Checked: whether the trainer builds more than one game a process, and if so whether play differs | Carry report, section 7 |
 | End of run | Rule 21's two comparisons played unasked; the reaper; the pinned interpreter | |
 
-## 6. The pay (card F)
+## 6. The item picker is paid for fights (card F)
 
-3.0c's settings with the pay for taking the big items in order deleted: the term the trainer books as `big_order`, 2.4% of the
-pay's size in 3.0c's last update. It is taken to be the setting `BIG_PICK_SEQ` (0.1, 0.06, 0.05); the pay's code was not read.
+Read on branch `carry-trainer` (`teacher/train/trainer30.py`) and the first repository's `sim/fight22.py`:
+- His pay is booked in parts: items, fight (damage dealt and taken, frags, deaths), win (the judge) (`fight22.py` 19-27, 46-61).
+- The item picker's pay is `items + win_scale_items x win` (`trainer30.py` 5617); the fight part is added only through a dial
+  that stands at 0 (`h2cpg_`, 4612; `b_hrc`, 5615).
+- The target's scores learn only from that pay: with `head2_add` on, the hands' own gradient on the target's choice is taken out
+  in full (`c_ = min(1, H2_PG x h2_pg)` = 1; `trainer30.py` 7211-7214).
+
+In 3.0d the dial goes from 0 at update 0 to 1 at update 10 and stays: the item picker's pay is his whole pay.
+`h2_choice_warm` (10 in `settings/train30.toml`: the item picker held still for a run's first 10 updates) is 0.
+The pay's settings do not change. `BIG_PICK_SEQ` stays: `game/game_step.py` 245 pays it for a big weapon (`kind == "wp"`), the
+first, second and third of a life.
+
+## 7. Build notes for B from the review (to be checked at the build)
+
+- Walk is drawn with the body before "the body that will play" is worked out: crouch and walk share the little finger
+  (`game/game_keys.py`), so one can block the other.
+- A locked finger's "set of choices that would have played the same" becomes a set over the 27 combinations (27 bits); nothing
+  that stores it may cut it short. No width bonus on the body (3.0c has none on forward and strafe).
+- The new layers: 64 wide for the aim, 32 to 64 for fire (not 128); only the last layer starts at zero, the one before it starts
+  as any layer does, or nothing would ever learn.
+- Fire reads the drawn steps as degrees / 10 and as a squashed value, so a half-degree tick and a 15-degree flick are both readable.
+- `KEY_EVERY` is 1 (the keys are read every frame), so the jump read between readings never happens; asserted.
+- `MELD.md` 3.3 follows when this is decided: the student has the same body, aim, fire order, and the teacher's aim and fire odds
+  are read with the student's played body.

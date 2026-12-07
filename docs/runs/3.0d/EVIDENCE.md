@@ -80,3 +80,16 @@ script is in neither repository. The owner's word stands over it (W-048).
 - How narrow his turn odds are on the frames before a rocket shot.
 - The size of the movement network's adds in contact.
 - No recording was measured for strafing: W-047's measurement was stopped on the owner's word before any table.
+
+## 7. The second agent's findings, checked by the design session (2026-12-07)
+
+| Finding | Checked where | Holds? |
+|---|---|---|
+| The item picker's pay is items + win; no fight pay | carry-trainer `teacher/train/trainer30.py` 4612, 5615-5617; first repository `sim/fight22.py` 19-27, 46-61 | Yes. One correction: fights are not wholly unseen, since the judge's win pay moves with frags and with the stacks |
+| The hands' gradient on the target's choice is removed in full | `trainer30.py` 7211-7214; `H2_PG` 1.0 in 3.0c's settings in force | Yes |
+| `big_order` is weapon pay | carry-trainer `game/game_step.py` 245-253, `game/game_pay.py` 768-779 | Yes. The first draft's F was wrong |
+| Seeing the enemy marks the hunt done | carry-trainer `game/game_senses.py` 965-975 | Yes |
+| `KEY_EVERY` 1; `CONTEST_W` and `CEDE_W` 0; `JUDGE_PAY` on | carry-trainer `settings/game.toml` 113, 179, 181, 205 | Yes |
+| The slow plan's pull is `pull_g` 2.0 x log(forecast, floor 0.01) | `settings/train30.toml` 174-175 | The setting, yes; its code path not read |
+| The judge's item term pays for being nearer the mega and red armor | not checked | Open |
+| Fight options never chosen in 3.0c; standing points 849 to 1,827 a map; crouch and walk share a finger | not checked | Open; for the build |
