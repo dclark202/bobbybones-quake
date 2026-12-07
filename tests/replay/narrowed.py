@@ -22,7 +22,18 @@ def _evd(d):
     return out
 
 
+STATS_CUT = ("arena", "gun", "lab_items", "cf_rounds", "cf_stack_kills", "cf_plain_kills", "turn_add", "course", "people_start",
+             "gen_start", "rdrill", "rdr_band", "rdr_shot", "rdr_pt")
+
+
+def _stats(d):
+    """stats: the counters of the parts cut in part 1b (the arena, run-and-gun, the items room, collect-to-fight, the legs' turn
+    correction, the test map's courses, the people's and the generated starts, the rail drill), never written, all zero, gone"""
+    return {k: v for k, v in d.items() if k not in STATS_CUT}
+
+
 NARROWED = {
+    "stats": ("the counters of the parts cut in part 1b: " + ", ".join(STATS_CUT), _stats),
     "up_dirs": ("the rays above him: 5 -> 2 (straight up, up and ahead; up-left, up-behind, up-right are out of his view)",
                 lambda v: _rows(v, [0, 1])),
     "long_dirs": ("the long level rays: 8 -> 3 (0, 45, 315 deg; the five others are out of his view)", lambda v: _rows(v, [0, 1, 7])),

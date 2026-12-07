@@ -347,3 +347,89 @@ constants HAND7_MAX, HAND6_STAGES_MAX, HAND6_ON, the per-seat names in SEAT_AIM,
 zeroed): gone. With the moments compared by name the proof can now show it (the `h6`, `h7` arrays leave the saved moments).
 
 Settings: 354 -> 344.
+
+## Part 1 (after part B): the unread columns' work, and the functions no replay reaches
+
+On the owner's word ("We should only be doing the things we need to, anything that is never used can go").
+
+### 1a. The partly kept blocks make only list 30c's columns (commit `dd9e0b7`)
+
+Each of the ten blocks that part B still computed whole and cut at assembly now computes only the columns list 30c holds; the
+92 others are not made at all. By block (what is no longer made, and why it was never needed):
+
+| Block | Not made | Kept because something else reads it |
+|---|---|---|
+| walls (16 -> 5) | the field-of-view mask of the 11 rays outside his view (67.5 to 292.5 deg) | all 16 rays are still traced: his legs' inputs (`_legs_pre`, `self.walls`) and the 2.4h sight block read every one |
+| items (54 -> 49) | "the map has one" of the mega, red armor, rocket, lightning and grenade launchers (always 1 on the ten maps): `SLOT_EXISTS` | the other four slots' "exists" (some maps lack the railgun, shotgun, plasma, heavy machine gun) |
+| extra (111 -> 99) | the four more items' "exists"; the rays above him up-left, up-behind, up-right (no longer traced: `up_dirs` 5 -> 2); the long level rays at 90 to 270 deg (no longer traced: `long_dirs` 8 -> 3) | the clock, sounds, place, view rays, enemy, hits, teleporters unchanged |
+| more (56 -> 40) | the "deadly drop" columns (a test map's void: the duel maps have none, the branch that made them read `hurt_zones`, always empty) | the lava and slime columns (the same traces) |
+| intent (51 -> 47) | the playing style's one-hot | `self.style` still picks his preferred weapon (`STYLE_W`) |
+| v15 (68 -> 66) | his legs' switch and "his legs carried him" | `self.legs`, `self.legs_on` feed the legs' pay, labels and counters |
+| v02 (143 -> 115) | the height above the believed enemy; the believed place's three ways (and `v02_big`, which fed only them: gone); each place's distance from the believed enemy, its "nearest to the believed enemy" flag and its "slot holds a place" (always 1) | the belief itself (`v02_bel`, `v02_bel_ok`, `v02_bt_now`: the rules, labels and the legs read it), `v02_ways` (the b2 holds' ways read it) |
+| b2 (64 -> 56) | each hold's "slot holds a place" (always 1) | |
+| es (6 -> 1) | the believed health, armor, both, spread and "weak" | `_es_update` and its state: the rule labels and the judge read them. The delay line `evd_hist["es"]` now holds the one kept column (the pickups' clock) |
+| sm (112 -> 105) | the first seven slots' "holds a place" (always 1 on the ten maps) | the last slot's (a map with fewer than eight places leaves it 0) |
+
+State narrowed on purpose (not gone): `up_dirs`, `long_dirs`, `_ud_ang`, `_ld_ang` (the rays' tables and their cached angles), and
+`evd_hist` (its "es" line). The replay cannot match them against the reference's hash; `tests/replay/narrowed.py` names each with the
+function that takes the game before to what the game after must hold, and `play.py --watch` (with `--project` on the game before,
+`data/carry/partB_tree`) and `compare_watch.py` prove it frame by frame. Gone: `v02_big`. `dead.py` then took out 18 definitions
+nothing read: the full list's width sums (`OBS_BASE`, `OBS_DIM` of game_base3, `N_GOAL`, `N_V14`, `N_LEGS`, `N_PAD`, `N_EAR`, `N_MORE`,
+`N_DENSE`, `N_25M`, `N_25B`, `N_FFA`), `ES_WEAK`, and helpers no code calls (`movement_env.N_HAND`, `N_MOUSE`, `pvs.Vis.leaves_np`,
+`Vis.sent`, `qsim.has_locate`, `World.contents`, `win_judge.items_default`); `_obs_dead` (began with `return False`) and its test in
+`_b24h` (decided by SIGHT24_G 1.0 and RAIM_BELIEF 1.0) were folded. No setting and no data file fed only the cut columns.
+
+### 1b. The functions no replay reaches (commits `33866f9` to `8be2d3d`, and the stats counters after them)
+
+A coverage replay of all 20 recordings on `dd9e0b7` found 80 functions (1,937 lines) whose body never ran (the earlier count, 62,
+was on the game before part B). Each was read. Cut where the reason it is unreachable is a share or setting that is zero or off in
+3.0c and not on the list above; 32 functions (751 lines) and what only they used:
+
+- The test map's courses: `self.lab` is loaded only from a map's `rooms.json`, which no duel map has (new_game asserts it None):
+  `_course_start`, `_course_close`, `_course_back`, `_course_step`, `_gun_arm`, `_gun_place`; with them `fixed_kind` (only the first
+  repository's test suite set it), the round kinds SOLO and COURSE (never assigned), the items room, run-and-gun, the arena values,
+  `hurt_zones` (always empty), `lab_force`.
+- `_collect_to_fight`: COLLECT_FIGHT_P 0 (the checks leave it at the code's 0; the trainer sets `collect_fight_p` only to 0). The one
+  random draw made before its zero test (`rng.random() < collect_fight_p` in `_item_run_start`) is kept, as a bare draw.
+- `_rail_place`: RAIL_START_P 0.
+- The rail drill (`_rdr_*`, ten functions, four of which ran doing nothing): RDRILL_P 0, not on the list, left at 0 by the checks;
+  `_rdr_draw` returned 0 before any of its draws. RDRILL itself is on the list but decided nothing else. **The first repository's
+  trainer reads `env.rdr_m`, `env.rdr_on` when RDRILL is set (all zeros in 3.0c): a carried trainer must drop that read.**
+- The races (`_rc_ghost`, `_rc_start`, `_rc_leg`, `_rc_T`, `_rc_close`): RACE folded off at stage 3 left `rck_ = 0; if rck_:`; ROUTE_COPY
+  is ''.
+- `drift_clear` (DRIFT_IN off, `drift_ang` never made), `_ez_game` (its caller sat under NEAR23 with a literal None), `_wb_pnext` (WIN_STACK
+  off; called only after a `return`), `_late_start` (LATE_P 0), `_gen_bias_now`, `_gen_place`, `_gen_moment`, `_gen_init` (GEN_START_SHARE 0),
+  `_fight_start` (FIGHT_START_P 0), `note_combat`, `note_frame`, `_hd_class`, `_hd_live`, `_hd_game`, `_hd_result` (HEAD_EVENTS off; the
+  plugin calls them only with it on), `turn_sum` (LEGS_TURN_ADD off).
+
+No cut removes a draw from the game's random streams (three streams went with their parts without ever drawing: `rdr_rng`, `rc_rng`,
+and `rng_mom`'s generated-start draws); sums that lost a term lost only an exact 0.0, the order of additions kept.
+
+Settings: 344 -> 306 (ARENA_FULL_P, ARENA_LEN, ARENA_ROOMS, ARENA_SETS, ARENA_STACK, LAB_GUN_P, LAB_ITEMS_P, RACE_A, RACE_GAMMA,
+RACE_LEGS, RACE_OWN, RACE_P, RACE_REF, RACE_REPS, RACE_LOG_DIR, RACE_LOG_SAMPLE, RDRILL, RDRILL_P, RDRILL_SPOTS, ROUTE_COPY, ROUTE_COPY_P,
+COLLECT_FIGHT_P, FIGHT_START_P, GEN_FAR, GEN_NEAR_S, GEN_START_SHARE, GEN_BIAS, LATE_P, MID_START_P, MOMENT_WEIGHTED, PEOPLE_START_SHARE,
+PEOPLE_MOMENTS_DIR, RAIL_START_AMMO, RAIL_START_LEN, RAIL_START_P, RAIL_START_YAW, SPAWN_START_LEN, SPAWN_START_P). RDRILL, RAIL_START_LEN
+and RAIL_START_YAW were on the list; they left because nothing reads them any more. MOMENT_P is now PRO_START_P. Data files no longer
+opened: `sim/rdrill_spots.json`, `sim/gen_places/<map>.npz` (and `sim/gen_bias.json`, `data/people_moments/`, `maps/<map>/rooms.json`,
+which never existed). `tests/replay/api_keep.txt`: 53 names only cut parts used, out.
+
+The cut parts' counters in `stats` (arena, gun, lab_items, cf_rounds, cf_stack_kills, cf_plain_kills, turn_add, course, people_start,
+gen_start, rdrill, rdr_band, rdr_shot, rdr_pt: never written, all zero) are gone too; `stats` is narrowed on purpose (narrowed.py).
+
+**Stay** (48), each with its reason: the checks' scripted opponents (`_script_actions`, `_runner_keys`, `_walk_keys`, `_lob`, `_trick_goals`,
+`_enter`; duel_eval sets script 3 and personas); `_new_goal` (MOVE rounds, by `kind_p`); item, jump and rocket-jump runs (`_run_pick`,
+`_jump_place`, `_jump_learn`, `_rj_step`, `_rj_place`, `rocket_jumps.stack`: the instance values `item_run_p`, `jump_run_p`, `rj_run_p`);
+`_pro_hop` (PRO_JUMP, on the list); `_contest_start`, `_spawn_at`, `_cb_value` (CONTEST_P, CONTEST, CONTEST_W on the list; unreachable in
+both training, where no normal round is drawn since GAME_P + PRO_START_P = 1, and the checks, which leave CONTEST_P at 0, but both
+causes are on-list settings); `_rc_line` (RAIL_CHAIN, RAIL_LINE_PAY on the list); `_teach_drop` (STACK_TEACH on the list); the callers'
+interface: `fg_state`, `keep_feat` (the trainer), `head_events` (the checks; returns the zeros it always gave), `note_hit`, `aim2_clear`,
+`proj_clear`, `surprise_frames`, the `level` setter (the server plugin), `_moment_set` (the trainer's frozen-moment branch,
+`sim/branch.py`). With no setting behind them and no caller in the game, kept only because the rule above does not cover them:
+`movement_env`'s own simulator (`arrive_points`, `MoveEnv.__init__`, `_reset`, `place`, `_c2_clear`, `_way`, `_look_draw`, `_c2_pay`,
+`_c2_ep`, `limit_keys`, `mouse_turn`, `step`: the game makes a `MoveEnv` only through `__new__`, for the old movement network's inputs),
+`input_list`'s command-line tools (`build`, `extend`, `show`), `win_judge`'s fitting tools (`init`, `save`), `rocket_jumps.linked_all`,
+`qsim.World.items`, `World.set`.
+
+**Not cut although nothing in the game reads it:** the moment bank (`mom_bank`, `_moment_keep`, the saving in `_moment_take`'s
+callers, `g_snap`): it fed only the mid-game and spawn starts, both cut. Its counters (`stats["moments"]`) share a table with the whole
+games' results, so cutting it needs that table split; not done.

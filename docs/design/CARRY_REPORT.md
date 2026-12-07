@@ -207,3 +207,42 @@ justified in the cut list); the saved moments compared by name against the game 
 - Stage 2's (`d3304f0`) says "533 names and 33 more": the file held 532 values in all, 33 of them the trainer's.
 - Stage 4's (`597242a`) says the per-player block gets "plain descriptions": 64 were written by hand; the drift values' (since cut)
   and two lead values' wording was not checked against the code.
+
+## Part 1: the input cut finished (the owner's word, 2026-12-06)
+
+What was cut and why: the cut list, "Part 1". 1a: the ten partly kept input blocks make only list 30c's columns (the 92 others are
+not computed; `dd9e0b7`). 1b: 32 of the 80 functions no replay reaches are cut with what only they used, 48 stay with their reasons
+(`33866f9` to `8be2d3d`; the 1b reading and cuts were done by a second worker from this one's brief); then the cut parts' zero counters
+in `stats` (the commit with this text).
+
+**Proof** (`data/carry/proof/part1*`): all 20 recordings, 960,000 seat-frames, 3,000 frames each:
+- the 907 inputs, the pay, the done flags and the movement network's inputs identical on every frame: largest difference 0.0;
+- every attribute of the game's state compared by name with the reference: none differs except the six narrowed on purpose
+  (`up_dirs`, `long_dirs`, `_ud_ang`, `_ld_ang`, `evd_hist`, `stats`); those are proven against the game before part 1 (part B's
+  commit, `data/carry/partB_tree`, replayed alongside with each attribute put through `tests/replay/narrowed.py`): 360,120
+  attribute-frames, none differs (`compare_watch.py`; the game before differs from the reference only in `mom_bank`, part B's known
+  change). Attributes the game no longer has: 98 (10 from part B, `v02_big` from 1a, 87 from 1b; listed in the cut list's 1b
+  section and `part1.json`);
+- the saved moments compared by name with part B's game (`partB_moments_new`): 1,073,555 entries compared, none differs; the
+  per-seat arrays gone with the cut parts listed (`part1_moments.log`).
+
+**Sizes:** game/*.py 16,992 -> 15,243 lines (31 files); settings 344 -> 306; the longest functions: `step` 1,346, `__init__` 1,031,
+`observe` 226, `_order_feat` 219, `_raim` 136.
+
+**A new proof tool.** A change that narrows a state attribute on purpose (a table or a buffer that held columns nothing reads) cannot
+match the reference's hash. `tests/replay/narrowed.py` names each such attribute with the function from the old value to the new;
+`play.py --watch <folder>` dumps their hashes a frame, `--project` (on the game before, `--game-root`) puts the old values through
+the function first, and `compare_watch.py` compares the two. play.py lists a narrowed attribute as "narrowed on purpose" instead of
+failing it; its proof is the comparison.
+
+**Not what was asked / left:**
+- The moment bank (`mom_bank` and its saving) is kept although nothing in 3.0c's game reads it any more (it fed only the mid-game
+  and spawn starts, cut in 1b); its counters share `stats["moments"]` with the whole games' results. Not cut.
+- The rail drill is cut although RDRILL is on the "training and checks differ" list: what made it unreachable is RDRILL_P 0 (not on
+  the list; the checks leave it at 0). A carried trainer must not read `env.rdr_m` / `env.rdr_on`.
+- The code's notes above some constants still describe the cut columns (N_ES, the v02 blocks' layout, N_V15's legs inputs) and the
+  cut starts (the moment constants in game_base2.py): part 2's declarations replace the input notes.
+- Kept with no caller in the game and no setting behind them (the rule cuts only what a zero setting makes unreachable): the old
+  movement network's own simulator in movement_env.py, input_list's build tools, win_judge's fitting tools, three small helpers.
+- New folder outside git: `data/carry/partB_tree/` (part B's commit, git archive, the game before part 1 for the comparison);
+  `data/carry/proof/part1*`.

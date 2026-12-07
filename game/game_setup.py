@@ -898,14 +898,10 @@ class GameSetupPart:
         self.dg_st = None                               # (DODGE_IN) its histories and fading sums, made by _dodge
         self.stats = dict(frags=0, suicides=0, dmg=0.0, self_dmg=0.0, jerk=0.0,
                           pick_hp=0, pick_ar=0, pick_mega=0, pick_ra=0, pick_wp=0, pick_am=0,
-                          arena=np.zeros(8),              # frags, player-frames, sum of speed, frames with the enemy in view, damage,
-                                                          # frames standing still, frames looking over 40 degrees up or down, crouched frames
                           zoom_frames=0.0, key_asked=0, key_changes=0, key_blocked=0,   # movement-key changes made / refused by the finger limits
-                          gun=np.zeros(3),                # run-and-gun: damage dealt, runner frames, sum of runner speed
-                          lab_items=np.zeros(3),          # items room: mega pickups, red armor pickups, player-frames
                           switches=0, fire_frames=0, blind_frames=0, play_frames=0, aim_err=0.0, aim_frames=0,
                           on_target=0, move_frames=0, move_arrive=0, move_speed=0.0, move_fast=0,
-                          cf_rounds=0, cf_stack_kills=0, cf_plain_kills=0, stack_frames=0, stack_over=0.0, stack_big=0.0, stack_bare=0, stack_low=0, stack_cost=0.0, stack_teach_frames=0, fire_vis=0, vis_frames_h=0, shot_cost=0.0, shot_n=0, shot_fac=0.0, soak=0.0, pick_wpnew=0, contest_rounds=0, contest_taken=0,
+                          stack_frames=0, stack_over=0.0, stack_big=0.0, stack_bare=0, stack_low=0, stack_cost=0.0, stack_teach_frames=0, fire_vis=0, vis_frames_h=0, shot_cost=0.0, shot_n=0, shot_fac=0.0, soak=0.0, pick_wpnew=0, contest_rounds=0, contest_taken=0,
                           know=0.0, know_frames=0, pace_pay=0.0, pace_frames=0, trip_frames=0, trip_speed=0.0,
                           drops=0, pick_drop=0, pick_drop_new=0, drop_teach_frames=0,
                           close_v=np.zeros(3), close_n=np.zeros(3),     # his speed toward an enemy in view, by health plus armor: under 60, to 125, over
@@ -936,7 +932,6 @@ class GameSetupPart:
                           hold_frames=np.zeros(6),        # TARGETS: frames his intention is a holding place, of them on his legs, standing at it,
                                                           # with the enemy in view; times he reached one; the sum of his speed on the way (not yet at it)
                           auto_switch=0,                  # AUTO_SWITCH: weapon changes the game made for him on an empty weapon
-                          turn_add=np.zeros(3),           # LEGS_TURN_ADD: frames his legs carried him (counted seats), of them with a correction, its size (sum)
                           walk_jump=0,                    # frames of policy seats with walk and jump both asked (before WALK_NO_JUMP)
                           solo=np.zeros(2),               # SOLO_SELF: frames he drove himself in runs (counted seats, alive), his speed there (sum)
                           hop_quiet=0,                    # HOP_QUIET: take-offs whose pay it silenced
@@ -1036,17 +1031,12 @@ class GameSetupPart:
         self.stats["intent_frames"], self.stats["intent_trips"], self.stats["intent_reach"] = np.zeros(len(INTENTS)), np.zeros(4), 0.0
         self.stats["big_up"], self.stats["big_frames"] = np.zeros(2), 0      # mega / red: frames lying there, frames
         self.big_ids = [next((k_ for k_, d_ in enumerate(self.item_def) if d_[4] == lab_), -1) for lab_ in ("MH", "RA")]
-        self.stats["course"] = np.zeros((16, 9))            # (kept for the state proof: the counters of the cut test-map courses)
         self._game_init()
         self._v02_init(bsp)
         self._es_init()
         self.stats["run_item"] = np.zeros(1 + len(INTENTS))  # (RUN_TARGET_W) item runs begun, targets drawn by the table by intention
         if MOMENTS:                                          # (MID_START_P, SPAWN_START_P) the saved moments of whole games
             self._moment_init(seed)
-        self.stats["rdrill"] = np.zeros(14)                  # (the cut rail drill's counters, all zero: kept for the state proof,
-        self.stats["rdr_band"] = np.zeros(11)                #  which hashes stats whole)
-        self.stats["rdr_shot"] = np.zeros((5, 3))
-        self.stats["rdr_pt"] = np.zeros((2, len(PAY_TERMS)))
         if PRO_START_P > 0:                                 # (PRO_START_P) the moments of the pros' duels on this map
             self._pro_start_init(bsp)
         if OPENINGS:                                         # (OPENINGS) the pros' openings by spawn point

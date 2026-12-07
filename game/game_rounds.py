@@ -327,7 +327,6 @@ class GameRoundsPart:
         """(PRO_START_P) the map's moments of the pros' duels (sim/pro_moments/<map>.npz; none: no pro starts here), its items
         matched to this simulator's (same class, within 48 units), the books"""
         self.stats["pro_start"] = np.zeros(len(PRO_START_COLS))
-        self.stats["people_start"] = np.zeros(4)            # (the cut people's starts' counters, all zero: kept for the state proof)
         self.pro_mm = np.zeros(self.M, bool)                 # match m is in a pro start
         self.pro_t0 = np.zeros(self.M, np.int64)             # ... the game's frame it began at
         self.pro_s0 = np.zeros(self.n, np.float32)           # ... each seat's score at its start
@@ -336,7 +335,6 @@ class GameRoundsPart:
         self.pro_mo = self._moments_load(os.path.join(_paths.SIM, "pro_moments", mapn_), "pro starts")
         if self.pro_mo is not None:
             self.pro_mean = self._moments_mean(self.pro_mo)
-        self.stats["gen_start"] = np.zeros(5)               # (the cut generated starts' counters, all zero: kept for the state proof)
 
     @staticmethod
     def _moments_mean(P):
