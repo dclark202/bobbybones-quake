@@ -1,6 +1,7 @@
 # 3.0d: the aim changes, exactly
 
-**Status: proposed 2026-12-07, not decided.** Nothing here is built. `WORKLOG.csv` W-046 (the fixes, decided), W-047 (the
+**Status: proposed 2026-12-07, not decided. Part B is withdrawn (owner 12-07, `WORKLOG.csv` W-049): it is replaced by
+`docs/design/FIGHT_PLAN.md` N2 and N3. Parts A and C stand as proposed.** Nothing here is built. `WORKLOG.csv` W-046 (the fixes, decided), W-047 (the
 strafing measurement, running), W-048 (movement and aim decided together, the owner's decision). Read from the carried game on
 branch `carry` at `01790e2` (`game/game_hand.py`, `game/game_keys.py`, `game/game_base1.py`, `game/inputs_declared.py`) and the
 first repository's trainer (`sim/train_duel_rnn.py` 3577-3590, 9055-9078).
