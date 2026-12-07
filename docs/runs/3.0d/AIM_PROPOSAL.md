@@ -77,8 +77,17 @@ it stays a correction on the hands and does not grow into a second decider pulli
 such a cost in 3.0c's settings (`H2_L2` 0.01; how it is applied was not read). Weight: the item picker's, set by hand. Shown wrong
 by the adds still near zero at update 40 (too heavy) or over the movement network's alarm size of 40 (too light).
 
-**B5. Open until W-047's code reading is back:** the movement network bolted to the hands also pushes his keys in a fight. If that
-push leads him to an item while he fights, the proposal will add: no push while he sees the enemy.
+**B5. The movement network's push fades out while he sees the enemy** (from W-047's code reading, first repository at `47f2017`:
+`sim/train_duel_rnn.py` 3481-3506, `sim/duel_env.py` `_trip_goal` and `note_hunt`, `sim/legs_unify.py` 9-14). The movement network
+bolted to the hands never drives him, but on every frame where his target has a way it adds into his memory's input and onto his
+own scores for forward/back, strafe, jump/crouch and **turn**. With the target "the enemy" it walks to the item or holding place
+nearest the enemy's believed place and the push goes on through the fight (seeing the enemy marks the hunt arrived, not ended).
+Its mapping also pushes against crouch on every such frame. So in a fight a route-walker is pushing his legs and his mouse.
+Proposed: while he has noticed the enemy in view, all three of its adds (into his memory, the weighted choice, the direct layer)
+are multiplied by a dial that goes from 1 at update 0 to 0 at update 25 on the run's schedule; out of sight of the enemy it pushes
+as before. This removes a helper; it holds him to nothing. Not measured: how large the push is in a fight and on what share of
+fight frames it is on; both are read at every check (F). Costs: it is the one change here that is not "off = identical" once the
+dial moves, and he may walk worse in fights before the new part learns.
 
 ## C. Seven new inputs
 
@@ -122,7 +131,8 @@ Beside 3.0c's readouts (hit rates, lightning shots a minute, the view's change o
 - The spread of his turn odds (3.0c's end: 4.65 degrees a frame), the share of frames with weight on both left and right (3.0b: 39%),
   the share whose most likely step is the fastest (3.0c: 29%), direction flips a second of the odds' average (3.0b: 9.3).
 - The same spread on the 4 frames before a rocket shot.
-- The size of what the "aim after keys" part adds; the size of the new columns' weights.
+- The size of what the "aim after keys" part adds; the size of the new columns' weights; the share of fight frames with the
+  movement network's push on, and its size there.
 - The share of fight time he moves sideways with the enemy; the size of the whole slide against the enemy's part alone; the frames
   his view takes to answer his own strafe; hit rate and change of view speed in the air and crouched against standing (W-047 sets
   the scale).
