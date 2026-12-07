@@ -75,19 +75,6 @@ class Vis:
             out[k] = leaf
         return out
 
-    def leaves_np(self, points):
-        """leaves() as numpy steps (the reference it is checked against)"""
-        p = np.asarray(points, np.float64).reshape(-1, 3)
-        node = np.zeros(len(p), np.int64)
-        live = node >= 0
-        while live.any():
-            i = np.nonzero(live)[0]
-            nd = node[i]
-            pk = self.nplane[nd]
-            d = (self.pn[pk] * p[i]).sum(1) - self.pd[pk]
-            node[i] = np.where(d < 0, self.nchild[nd, 1], self.nchild[nd, 0])
-            live[i] = node[i] >= 0
-        return -1 - node
 
     def clusters(self, points):
         return self.lcluster[self.leaves(points)]
@@ -109,11 +96,3 @@ class Vis:
         pts = np.concatenate([pos[:, None, :] + ((mins + maxs) / 2.0)[None, None, :], pos[:, None, :] + corners[None]], 1)
         return self.clusters(pts.reshape(-1, 3)).reshape(len(pos), 9)
 
-    def sent(self, eye, pos, box=True):
-        """(N, 3) eyes, (N, 3) entity origins -> (N,) the server sends that entity (and its sounds) to that client.
-        box False: the entity is a point (a temporary event at a place, an item)"""
-        ce = self.clusters(eye)
-        if not box:
-            return self.sees(ce, self.clusters(pos))
-        cb = self.box_clusters(pos)
-        return self.sees(ce[:, None], cb).any(1)

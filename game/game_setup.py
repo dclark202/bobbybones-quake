@@ -240,8 +240,8 @@ class GameSetupPart:
         self.view_grid_24h = np.radians([(y, q) for q in vp24 for y in va24
                                          if not (q in (-25, 0, 25) and y in (-40, -20, 0, 20, 40))]).astype(np.float32)
         self.up_dirs = np.array([[0, 0, 1.0]] + [[math.cos(t) * 0.7071, math.sin(t) * 0.7071, 0.7071]
-                                                 for t in np.radians([0, 90, 180, 270])], np.float32)
-        la = np.linspace(0, 2 * np.pi, N_LONG, endpoint=False)
+                                                 for t in np.radians([0])], np.float32)     # straight up; up and ahead
+        la = np.linspace(0, 2 * np.pi, 8, endpoint=False)[[0, 1, 7]]     # the long rays in his field of view: ahead, 45 deg each side
         self.long_dirs = _stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
         self.lo, self.hi = [np.asarray(v, np.float32) for v in self.w.bounds()]
         self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (N_INTENT)

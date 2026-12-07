@@ -30,13 +30,12 @@ N_B2 = HOLD_SLOTS * B2_F
 # on which observe() is not called, _es_update() (the plugins' v02_tick). The filter advances a frame at every observe():
 # call observe() once a frame (as for v0.2's clocks).
 EN_STACK = True
-N_ES = 6
+N_ES = 1
 ES_MU_H = S.ES_MU_H
 ES_MU_A = S.ES_MU_A
 ES_SD_H = S.ES_SD_H
 ES_SD_A = S.ES_SD_A
 ES_TAU = S.ES_TAU
-ES_WEAK = 80.0
 ES_BAND_VAR = 25.0 ** 2 / 12.0                             # the spread of a health known to lie in a band of 25
 EN_ON = False or True
 # v0.4, the head (docs/v0.4/BUILD_v0.4.md section 3), HEAD_EVENTS=1 (a PLAY_VAR, off by default): what happened to him since
@@ -120,8 +119,9 @@ EMG_EVERY, EMG_FRESH, EMG_STEPS = 4, 5.0, 96
 # state; the plugins clear it where they clear opp_hist and on frames without observe()).
 DRIFT_IN = False
 N_DRIFT = 4
-SM_SLOTS, SM_F, SM_GROUP = 8, 14, 200.0                    # (with groups the ten maps hold 7 to 12 places)
-N_ITEMS = SM_SLOTS * SM_F
+SM_SLOTS, SM_F, SM_GROUP = 8, 13, 200.0                    # (with groups the ten maps hold 7 to 12 places)
+N_ITEMS = SM_SLOTS * SM_F + 1                              # (the last slot's first column: it holds a place; the slots before it
+#                                                             always do on the ten maps, so theirs is not made)
 # (1.7, COMBAT; docs/runs/1.7/BUILD.md part 6: "the point to watch or shoot as a few inputs of the hands (its direction from his view,
 # its distance, its height), beside the way") the last N_ORD inputs (group "b17 order", one attention token): the order he follows
 # (cut off, spam, break off: one-hot; the target as chosen: none), whether its point is one to shoot (spam), and the point to watch or
@@ -515,8 +515,6 @@ assert 0.0 <= DODGE_G <= 1.0, "DODGE_G must be within 0 .. 1"
 N_FG = 20
 N_AH = 13                                                 # (2.2c, AHEAD_IN: see there) the brain's places ahead, group "b22c ahead"
 N_24H = 54                                                # (2.4h) 30 sight rays + 16 body-wall rays + 4 step_to_cover + 4 unseen rocket splash
-N_25M = 28                                                # (2.5a) kinesthetic, strafe-cone, route lookahead & ledge-sight columns
-N_25B = 16                                                # (2.5b) CGaz crosshair offsets, 250u path tangent, speed, pmf_jump_held, 8 radial hazards
 MOVE25 = False
 MOVE25_G = S.MOVE25_G
 NOWAY_FIX = S.NOWAY_FIX
@@ -547,8 +545,6 @@ N_30C = 9
 #                with an error of the dodge's own. Needs SENSE_MINOR.
 DODGE_SEEN = True
 assert not True or True, "DODGE_SEEN needs SENSE_MINOR (his facing input's sighting and error)"
-N_FFA = 2 * 11 + 2                                     # two more enemies in view (11 each), enemies in view, players
-OBS_DIM = OBS_BASE + N_EXTRA + N_FIGHT + N_MEM + N_ROUTE + N_FFA + N_PAD + N_EAR + N_MORE + N_DENSE + N_V9 + N_INTENT + N_DROP + N_V14 + N_V15 + N_V02 + N_B2 + N_B3 + N_ES + N_RAIM + N_PREF + N_EMG + N_DRIFT + N_ITEMS + N_ORD + N_YT + N_SP + N_SPT + N_INS + N_DG + N_FG + N_AH + N_24H + N_25M + N_25B + N_30C
 CELL_COLS = None                                          # no learned cell table in the network any more
 # Stage B, part 1 (docs/design/V02_STAGE_B.md): what the trainer's --aux lesson is made of. step() gives info["aux"], one row
 # a player, as the game truly stands AFTER the step (the frame the returned inputs show) and what happened IN the step.

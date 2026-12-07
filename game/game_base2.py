@@ -1149,14 +1149,18 @@ N_WALL, N_FLOOR, N_PROJ = 16, 8, 2
 _EYE4, _EYE_NW, _EYE_INT = np.eye(4, dtype=np.float32), np.eye(NW, dtype=np.float32), np.eye(len(INTENTS), dtype=np.float32)
 _PROJ_RAD = None                                             # (made below P_RADIUS: the splash radius by weapon, 1 for the others)
 _WALL_A = (np.linspace(0, 2 * np.pi, N_WALL, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
+WALL_SEEN = [0, 1, 2, 14, 15]                               # the wall rays his inputs read: 0, 22.5, 45, 315 and 337.5 deg (the
+#                                                             others lie outside his field of view; all 16 feed his legs' inputs)
 _FLOOR_A = (np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False) + np.pi) % (2 * np.pi) - np.pi
 _HAZ_A = np.linspace(0, 2 * np.pi, 8, endpoint=False)
 _HAZ_COS, _HAZ_SIN, _HAZ_SEE = np.cos(_HAZ_A), np.sin(_HAZ_A), np.abs((_HAZ_A + np.pi) % (2 * np.pi) - np.pi)
 for _t in (_EYE4, _EYE_NW, _EYE_INT, _WALL_A, _FLOOR_A, _HAZ_A, _HAZ_COS, _HAZ_SIN, _HAZ_SEE):
     _t.flags.writeable = False
 SLOTS = ("MH", "RA", "RL", "RG", "LG", "SG", "GL", "PG", "HMG")   # nearest item of each kind is an input
+# whether a slot's "the map has one" input is made: the mega, the red armor, the rocket, lightning and grenade launchers are on
+# every one of the ten maps (that input is always 1 there, and list 30c does not hold it)
+SLOT_EXISTS = tuple(k_ not in ("MH", "RA", "RL", "LG", "GL") for k_ in SLOTS)
 MEM_COLS = np.array([0, 1] + [2 + int(w) for w in OBS_W])  # the columns of e_got that are inputs (see N_MEM)
-OBS_BASE = 3 + 1 + 5 + 2 + N_WALL + N_FLOOR + 18 + 9 * N_PROJ + 3 * len(OBS_W) + 6 * len(SLOTS) + N_GOAL
 # Fight inputs (2026-10-05), appended after everything else:
 #   enemy shots he saw or heard: firing right now 1, time since the last one 2, which weapon it was 9 (every weapon
 #     has its own sound), how long until that weapon can fire again 1, whether he saw it or only heard it 1   = 14
@@ -1187,7 +1191,6 @@ N_ROUTE = len(ROUTE_ITEMS)                               # v8: seconds only; the
 # a quiet moment (action "lift"). Set from the owner's sessions: longest one-way turn 219 degrees (99 in 100 under
 # 170), pauses inside long turns 125 ms. Inputs: where the hand is on the pad (-1 to 1), mouse in the air: 2
 PAD_DEG, PAD_LIFT = S.PAD_DEG, 5
-N_PAD = 2
 # Hearing (2026-10-06): in the game a sound tells where it comes from, whether it is above or below, and whether
 # its maker is coming or going. For the nearest enemy heard (running steps, jumps and landings, shots, within
 # EAR_RANGE; no line of sight needed): just heard 1, fading 1, direction 2 (sin, cos against his view), above or
@@ -1195,7 +1198,6 @@ N_PAD = 2
 # A railgun or a lightning gun in an enemy's hands hums: heard within HUM_RANGE even when he stands still and does not
 # fire, and the hum tells which of the two it is: 2 more inputs.
 EAR_RANGE, EAR_NOISE, HUM_RANGE = 1000.0, 10.0, 500.0
-N_EAR = 7 + 2
 # The game's rules for hearing and for a respawn (B-270, 2026-10-19; docs/v0.4/FIDELITY_AUDIT.md gaps 3, 4 and 9). All off
 # by default; off, the simulator is what it was (fixed runs of the trainer's workers, bit for bit).
 #   HEAR_QL=1        (a PLAY_VAR) a sound is heard only where the game sends it: a Quake 3 / Quake Live server sends a client
@@ -1229,11 +1231,9 @@ RESPAWN_QL_FRAMES = int(round((2.1) / DT))
 #   where the nearest jump pad lands: 3
 #   his own two nearest projectiles in flight: place 3, speed 3, kind 3, each: 18
 HAZ_DIST = (96.0, 224.0)
-N_MORE = 32 + 3 + 3 + 18
 # A denser picture of the view (an experiment, off unless the environment variable DENSE_VIEW is 1): 9 x 5 distances
 # across his view where the standard picture has 5 x 3, for reading cover, doorways and corners. Not in any run yet.
 DENSE_YAW, DENSE_PITCH = np.radians(np.linspace(-48, 48, 9)), np.radians(np.linspace(-30, 30, 5))
-N_DENSE = 0
 # The intention as an input (see INTENTS): the chosen way's seconds 1, next step 3, the item up 1, seconds until it
 # comes back 1, which intention 6, seconds since chosen 1; and the map cells (v8): the 64-unit cell of the map he
 # stands in and the one the enemy was last known in, as numbers for a learned table (the network keeps 16 learned
@@ -1242,7 +1242,7 @@ N_DENSE = 0
 # sim/map_reader.py, cached per map in data/maps/cells_<map>.npy; zeros without the file). Also new: item respawn
 # sounds (mega, red, a weapon, a small health or armor came back within earshot: 4) and the four nearest spawn
 # points (where he is from each: 12).
-N_INTENT = 13 + 32 + 4 + 2                                 # (+ 4 since v12: his playing style, see STYLES; + 2 since v13: going for a yellow armor)
+N_INTENT = 13 + 32 + 2                                     # (+ 2 since v13: going for a yellow armor)
 N_V9 = 4 + 12
 MAX_CELLS, CELL_SIZE = 16384, 64.0                        # enough cells for the big maps (v9; the table is a file, not weights)
 # v0.2 (2026-10-11; docs/runs/MANIFEST_v0.2.md section 2, docs/design/V16_ATTENTION.md: stage A of the attention model),
@@ -1278,7 +1278,7 @@ MAX_CELLS, CELL_SIZE = 16384, 64.0                        # enough cells for the
 # A sighting reaches them as late as it can reach the older inputs (his reaction time, and a frame for a used-up focus).
 # What step() keeps for them, and a game server's plugin must (it calls observe() only): note_noise(), note_take(), the
 # reset at a round's start (_v02_round), v02_left; hear(), _hear(), note_death() and _fresh() do their part themselves.
-V02_GAME, V02_POS, V02_BEL, V02_SLOTS, V02_PF = 3, 10, 21, 8, 12
+V02_GAME, V02_POS, V02_BEL, V02_SLOTS, V02_PF = 3, 9, 18, 8, 9
 V02_ITEMS = len(SLOTS) + N_XITEMS
 N_V02 = V02_GAME + V02_POS + V02_BEL + V02_ITEMS + V02_SLOTS * V02_PF
 V02_KNOWN, V02_BY_KNOWN, V02_LOUD_T, V02_LOUD_EVT = 20.0, 3.0, 3.0, 8.0
@@ -1289,6 +1289,6 @@ V02_SEE_EVERY, V02_SEE_TOL, V02_SEE_LIFT, V02_WAY_MAX = 8, 24.0, 8.0, 15.0
 # seconds along the walking map / 15, capped at 1 (1 = none; the table of N_V02's ways); the pros' share of holds
 # there, per cent / 10, capped at 1; how a pro seen standing there fares against what his stack would give anywhere /
 # 0.3, between -1 and 1; that it is his target now; that the slot holds a place.
-B2_F = 8
+B2_F = 7
 
 __all__ = [_k for _k in dir() if not _k.startswith("__")]      # (every global, the private ones too: the next file imports them all)

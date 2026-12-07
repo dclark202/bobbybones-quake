@@ -144,8 +144,6 @@ ITEM_GAIN = (("MH", 100.0, 0.0, 200.0), ("RA", 0.0, 100.0, 200.0))     # (the it
 SPAWN_HP = 125.0
 
 
-def items_default():
-    return dict(version=2, tau0=2.0, tau1=0.2, horizon=15.0, k=[1.0, 1.0], dead_walk=8.0, far=60.0)
 
 
 def race_p(walk_a, walk_b, tsp, IP, far=60.0):

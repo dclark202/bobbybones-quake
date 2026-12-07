@@ -31,6 +31,9 @@ for _nm, _w in BLOCKS:
     _off += _w
 BUILT = tuple(nm for nm, _ in BLOCKS if len(KEEP[nm]))        # the blocks observe() computes
 FULL_KEEP = {nm: len(KEEP[nm]) == w for nm, w in BLOCKS}      # ... whole (no column cut)
+# (carry, part 1) the blocks whose function makes only the columns list 30c holds (its other columns are not computed)
+NARROW = ("walls", "items", "extra", "more", "intent", "v15", "v02", "b2", "es", "sm")
+assert not any(FULL_KEEP[nm] for nm in NARROW) and all(FULL_KEEP[nm] or nm in NARROW for nm in BUILT)
 PERM = np.argsort(np.argsort(_src))                           # list position j's column is the PERM[j]-th of the kept columns in block order
 _kept_sorted = np.sort(_src)
 assert (_kept_sorted[PERM] == _src).all()
@@ -42,5 +45,6 @@ def assemble(parts):
     for (nm, a), want in zip(parts, BUILT):
         assert nm == want, (nm, want)
         a = np.asarray(a)
-        cols.append(a if FULL_KEEP[nm] else a[:, KEEP[nm]])
+        assert a.shape[1] == len(KEEP[nm]), (nm, a.shape, len(KEEP[nm]))
+        cols.append(a)
     return np.concatenate(cols, 1)[:, PERM]

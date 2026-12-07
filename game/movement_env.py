@@ -59,8 +59,6 @@ RING, MIDDLE, INDEX, THUMB = range(4)
 FINGER_HOLD = np.array([6, 6, 6, 4], np.int64)              # frames a finger waits after it has acted
 KEY_EVERY, KEY_BURST = 4, 10.0                              # the keys are read every 4 frames; a burst of ten key actions
 KEY_RATE = S.KEY_RATE         # ... refilled at this many a second (v14: 8)
-N_HAND = 5                                                  # inputs: the keys held (forward, strafe, jump), the hand's budget, frames to the next reading
-N_MOUSE = 3                                                 # inputs: the view's turning speed, the direction the hand turns, frames until it may change
 MOUSE_SMOOTH, MOUSE_SMOOTH_FINE, TURN_CAP = 0.75, 0.2, 30.0   # his mouse (duel_env): inertia a frame, for commands up to a degree, the fastest flick
 MOUSE_REV = 8                                               # frames after a change of the turn's direction before the hand changes it again (0.2 s)
 # Stage C part 2 (docs/design/V02_STAGE_C.md): his legs learn to run while they look somewhere, and to arrive at a place

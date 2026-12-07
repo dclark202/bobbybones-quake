@@ -31,8 +31,7 @@ class GameInputsBeliefPart:
             out[:, JL.N_JUMP:JL.N_JUMP + 6] = _stack([_clip(ey / 30.0, -1, 1), _clip(ey / 2.0, -1, 1), _clip(ep / 15.0, -1, 1),
                                            _clip(ep / 2.0, -1, 1), _clip(tf / 1.5, 0, 2), np.ones(len(pos))], 1) * reach[:, None]
         if getattr(self, "_pm", None) is not None:           # the projectiles he sees beyond the nearest two, and what each is about to do
-            out[:, JL.N_JUMP + 6:N_V15 - N_LEGS - N_EN] = self._pm
-        out[:, N_V15 - N_EN - 2], out[:, N_V15 - N_EN - 1] = (self.legs & ~self.solo_now) if SOLO_SELF else self.legs, self.legs_on
+            out[:, JL.N_JUMP + 6:N_V15 - N_EN] = self._pm
         out[:, N_V15 - 1] = self.intent == EN_INTENT
         return out
 
@@ -235,17 +234,16 @@ class GameInputsBeliefPart:
         out[:, 2] = self.v02_by < 1.0
         # ---- his position
         o = V02_GAME
-        out[:, o] = _clip((pos[:, 2] - bel[:, 2]) / 300.0, -1.0, 1.0) * bel_ok
         if len(self.v02_zs):
-            out[:, o + 1] = np.searchsorted(self.v02_zs, pos[:, 2] + 1.0) / float(len(self.v02_zs))
+            out[:, o] = np.searchsorted(self.v02_zs, pos[:, 2] + 1.0) / float(len(self.v02_zs))
         else:
-            out[:, o + 1] = _clip((pos[:, 2] - self.lo[2]) / max(1.0, float(self.hi[2] - self.lo[2])), 0.0, 1.0)
+            out[:, o] = _clip((pos[:, 2] - self.lo[2]) / max(1.0, float(self.hi[2] - self.lo[2])), 0.0, 1.0)
         if self.v02_cell is not None:
             size_, lo_, dims_, idx_, rows_ = self.v02_cell
             ci = np.floor(pos / size_).astype(np.int64) - lo_
             ok = ((ci >= 0) & (ci < dims_)).all(1)
             ci = _clip(ci, 0, dims_ - 1)
-            out[:, o + 2:o + 9] = rows_[np.where(ok, idx_[ci[:, 0], ci[:, 1], ci[:, 2]], 0)]
+            out[:, o + 1:o + 8] = rows_[np.where(ok, idx_[ci[:, 0], ci[:, 1], ci[:, 2]], 0)]
         # ---- the enemy as he believes him
         o = V02_GAME + V02_POS
         ht = self.v02_ht[ar, so]
@@ -254,32 +252,18 @@ class GameInputsBeliefPart:
         out[:, o + 4] = np.minimum(ht, 20.0) / 20.0
         out[:, o + 5:o + 8] = _clip(rot(self.v02_hp[ar, so] - pos) / 1500.0, -2.0, 2.0) * (ht < 90.0)[:, None]
         out[:, o + 8] = np.where(bel_ok, np.minimum(bt * 400.0, 3000.0) / 3000.0, 1.0)
-        way = np.ones((n, 3), np.float32)
-        R = self.route
-        if R is not None:
-            nb = R.locate(bel)
-            if self.v02_ways is not None:
-                na = R.locate(pos)
-                v_ = self.v02_ways[nb, na]
-                t_ = v_ / 16.0 + _norm(R.nodes[na] - pos, axis=1) / 320.0
-                way[:, 0] = np.where(bel_ok & (v_ < 255), np.minimum(t_, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
-            for j_, g_ in enumerate(self.v02_big):
-                if g_ >= 0:
-                    t_ = R.T[g_, nb]
-                    way[:, 1 + j_] = np.where(bel_ok & (t_ < 1e8), np.minimum(t_, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
-        out[:, o + 9:o + 12] = way
         dm_ = getattr(self, "dmg_on", None)                  # (a group of more than two: the damage dealt to that player)
-        out[:, o + 12] = np.minimum((self.dmg_life if dm_ is None or dm_.shape[1] == 2 else dm_[ar, so]) / 200.0, 2.0)
+        out[:, o + 9] = np.minimum((self.dmg_life if dm_ is None or dm_.shape[1] == 2 else dm_[ar, so]) / 200.0, 2.0)
         el = self.e_life[ar, so]
         cs_ = self._clock_seats()                            # (a check: his own clock)
-        out[:, o + 13] = np.minimum(np.minimum(el, self.round_t[grp] if cs_ is None else cs_[0]), 60.0) / 60.0
-        out[:, o + 14] = el < 90.0
-        out[:, o + 15:o + 18] = np.minimum(self.v02_pk[ar, so], 2.0) / 2.0
-        out[:, o + 18:o + 21] = self.e_got[ar, so][:, [2 + RL, 2 + RG, 2 + LG]]
+        out[:, o + 10] = np.minimum(np.minimum(el, self.round_t[grp] if cs_ is None else cs_[0]), 60.0) / 60.0
+        out[:, o + 11] = el < 90.0
+        out[:, o + 12:o + 15] = np.minimum(self.v02_pk[ar, so], 2.0) / 2.0
+        out[:, o + 15:o + 18] = self.e_got[ar, so][:, [2 + RL, 2 + RG, 2 + LG]]
         hw_ = self._evd("v02_h", np.concatenate([ht[:, None], self.v02_hp[ar, so]], 1).astype(np.float32))     # pickups and
         out[:, o + 4] = np.minimum(hw_[:, 0], 20.0) / 20.0                                                     # weapons he noted
         out[:, o + 5:o + 8] = _clip(rot(hw_[:, 1:4] - pos) / 1500.0, -2.0, 2.0) * (hw_[:, 0] < 90.0)[:, None]
-        out[:, o + 12:o + 21] = self._evd("v02_e", out[:, o + 12:o + 21])
+        out[:, o + 9:o + 18] = self._evd("v02_e", out[:, o + 9:o + 18])
         # ---- the items: since he last took the one of each slot
         o = V02_GAME + V02_POS + V02_BEL
         out[:, o:o + V02_ITEMS] = 1.0
@@ -313,13 +297,9 @@ class GameInputsBeliefPart:
             blk[:, :S, :3] = _clip(blk[:, :S, :3], -2.0, 2.0)
             blk[:, :S, 3] = np.minimum(d_pl[ar2, order] / 2000.0, 1.5)
             blk[:, :S, 4] = see
-            blk[:, :S, 5] = np.where(bel_ok[:, None], np.minimum(_norm(pp_ - bel[:, None, :], axis=2) / 1500.0, 1.0), 1.0)
-            blk[:, :S, 6:10] = self.v02_pf[order]
-            nearest_ = _norm(self.v02_pp[None, :, :] - bel[:, None, :], axis=2).argmin(1)
-            blk[:, :S, 10] = (order == nearest_[:, None]) & bel_ok[:, None]
-            blk[:, :S, 11] = 1.0
+            blk[:, :S, 5:9] = self.v02_pf[order]
             out[:, o:] = blk.reshape(n, -1)
-            out[:, V02_GAME + 9] = see.sum(1) / float(V02_SLOTS)
+            out[:, V02_GAME + 8] = see.sum(1) / float(V02_SLOTS)
         # ---- their clocks
         self.v02_bt = np.minimum(self.v02_bt + DT, 99.0).astype(np.float32)
         self.v02_ht = np.minimum(self.v02_ht + DT, 99.0).astype(np.float32)

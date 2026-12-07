@@ -395,19 +395,21 @@ class GameSensesPart:
             self.sm_took[:] = False
         for s_ in range(order.shape[0]):
             b = s_ * SM_F
+            if s_ == SM_SLOTS - 1:                           # the last slot holds a place (fewer places on a map: zero)
+                out[:, b] = 1.0
+                b += 1
             pk = order[s_]
-            out[:, b] = 1.0
-            out[ar, b + 1 + kinds[pk]] = 1.0
+            out[ar, b + kinds[pk]] = 1.0
             ip = where[pk]
-            out[:, b + 6:b + 9] = np.clip(rot(ip - pos) / 1000.0, -3, 3)
+            out[:, b + 5:b + 8] = np.clip(rot(ip - pos) / 1000.0, -3, 3)
             t_ = T[pk, ar]
-            out[:, b + 9] = np.where(t_ < 1e8, np.minimum(t_ / 10.0, 3.0), 3.0)
+            out[:, b + 8] = np.where(t_ < 1e8, np.minimum(t_ / 10.0, 3.0), 3.0)
             if R is not None:
                 nx = R.next[self.sm_g0 + pk, node]
                 st = rot(np.where((nx >= 0)[:, None], R.nodes[np.maximum(nx, 0)], ip) - pos)[:, :2]
-                out[:, b + 10:b + 12] = st / (np.linalg.norm(st, axis=1, keepdims=True) + 1e-6)
-            out[:, b + 12] = there[pk, ar]
-            out[:, b + 13] = gives[pk, ar]
+                out[:, b + 9:b + 11] = st / (np.linalg.norm(st, axis=1, keepdims=True) + 1e-6)
+            out[:, b + 11] = there[pk, ar]
+            out[:, b + 12] = gives[pk, ar]
         return out
 
     def _belief_update(self):
@@ -821,7 +823,6 @@ class GameSensesPart:
         zs_ = R.nodes[~R.dead][:, 2] if R is not None else self.spots[:, 2] if self.spots is not None else np.zeros(0, np.float32)
         self.v02_zs = np.sort(np.asarray(zs_, np.float32))  # the heights of the map's standing places
         self.v02_ways = R.ways() if R is not None else None     # seconds of way between any two points (RouteField.ways)
-        self.v02_big = [self.intent_gi[INTENTS.index(l_)] for l_ in ("MH", "RA")]      # the route goals of the mega and the red armor (-1: none)
         here_ = os.path.join(_paths.SIM, "pro_places")
         name = os.path.splitext(os.path.basename(bsp))[0].lower()
         self.v02_cell = None                                # the pros' numbers by cell: size, lowest cell, cells a side, cell -> row, rows
@@ -974,13 +975,7 @@ class GameSensesPart:
         self._es_update()
         ar = np.arange(n)
         so = self._slot(opp)
-        h, a = self.es_h[ar, so], self.es_a[ar, so]
-        out[:, 0] = h / 200.0
-        out[:, 1] = a / 200.0
-        out[:, 2] = (h + a) / 300.0
-        out[:, 3] = np.sqrt(np.maximum(self.es_vh[ar, so] + self.es_va[ar, so], 0.0)) / 150.0
-        out[:, 4] = np.minimum(self.es_pin[ar, so], 30.0) / 30.0
-        out[:, 5] = (h + a) < ES_WEAK
+        out[:, 0] = np.minimum(self.es_pin[ar, so], 30.0) / 30.0
         grp = ar // (self._others_arr().shape[1] + 1)
         out[np.isin(self.kind[grp], (MOVE, SOLO, RCE))] = 0.0     # (no enemy about)
         out = self._evd("es", out)

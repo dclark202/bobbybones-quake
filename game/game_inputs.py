@@ -10,35 +10,18 @@ class GameInputsPart:
         """the inputs of N_MORE"""
         n = self.n
         ar = np.arange(n)
-        haz = np.zeros((n, 32), np.float32)
-        if len(self.hurt_zones):
-            ang = np.linspace(0, 2 * np.pi, 8, endpoint=False)
-            see = True
-            for r_, dist in enumerate(HAZ_DIST):
-                sx = pos[:, 0:1] + (c[:, None] * np.cos(ang)[None] - si[:, None] * np.sin(ang)[None]) * dist
-                sy = pos[:, 1:2] + (si[:, None] * np.cos(ang)[None] + c[:, None] * np.sin(ang)[None]) * dist
-                starts = _stack([sx, sy, np.repeat(pos[:, 2:3], 8, 1)], 2).reshape(-1, 3).astype(np.float32)
-                fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(n, 8)
-                ez = pos[:, 2:3] - fr * 1200.0               # the floor under that spot
-                for hz in self.hurt_zones:
-                    inxy = (sx >= hz[0]) & (sx <= hz[3]) & (sy >= hz[1]) & (sy <= hz[4])
-                    kill = hz[6] >= 1000
-                    hit = inxy & ((ez <= hz[5]) if kill else ((ez >= hz[2] - 8) & (ez <= hz[5] + 8)))
-                    k0 = 16 * r_ + (8 if kill else 0)
-                    haz[:, k0:k0 + 8] = np.maximum(haz[:, k0:k0 + 8], hit & see)
-        else:  # (LAVA: always)
-            see = True
-            ca_, sa_ = c[:, None] * _HAZ_COS[None], si[:, None] * _HAZ_SIN[None]     # (both radii: one call each, below)
-            cb_, sb_ = si[:, None] * _HAZ_COS[None], c[:, None] * _HAZ_SIN[None]
-            R_ = len(HAZ_DIST)
-            sx = _stack([pos[:, 0:1] + (ca_ - sa_) * dist for dist in HAZ_DIST])     # (radii, players, 8)
-            sy = _stack([pos[:, 1:2] + (cb_ + sb_) * dist for dist in HAZ_DIST])
-            starts = _stack([sx, sy, np.broadcast_to(np.repeat(pos[:, 2:3], 8, 1), sx.shape)], 3).reshape(-1, 3).astype(np.float32)
-            fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(R_, n, 8)
-            ez = pos[None, :, 2:3] - fr * 1200.0             # the floor under that spot (a liquid's bottom: the ray goes through it)
-            cc = self.w.contents_n(_stack([sx, sy, ez + 4.0], 3).reshape(-1, 3)).reshape(R_, n, 8)
-            for r_ in range(R_):
-                haz[:, 16 * r_:16 * r_ + 8] = (((cc[r_] & (C_LAVA | C_SLIME)) != 0) & (fr[r_] < 0.999)) & see
+        haz = np.zeros((n, 16), np.float32)                  # lava or slime at 8 bearings, 96 and then 224 units out
+        ca_, sa_ = c[:, None] * _HAZ_COS[None], si[:, None] * _HAZ_SIN[None]     # (both radii: one call each, below)
+        cb_, sb_ = si[:, None] * _HAZ_COS[None], c[:, None] * _HAZ_SIN[None]
+        R_ = len(HAZ_DIST)
+        sx = _stack([pos[:, 0:1] + (ca_ - sa_) * dist for dist in HAZ_DIST])     # (radii, players, 8)
+        sy = _stack([pos[:, 1:2] + (cb_ + sb_) * dist for dist in HAZ_DIST])
+        starts = _stack([sx, sy, np.broadcast_to(np.repeat(pos[:, 2:3], 8, 1), sx.shape)], 3).reshape(-1, 3).astype(np.float32)
+        fr = self.w.rays(starts, np.array([[0, 0, -1.0]], np.float32), 1200.0).reshape(R_, n, 8)
+        ez = pos[None, :, 2:3] - fr * 1200.0                 # the floor under that spot (a liquid's bottom: the ray goes through it)
+        cc = self.w.contents_n(_stack([sx, sy, ez + 4.0], 3).reshape(-1, 3)).reshape(R_, n, 8)
+        for r_ in range(R_):
+            haz[:, 8 * r_:8 * r_ + 8] = ((cc[r_] & (C_LAVA | C_SLIME)) != 0) & (fr[r_] < 0.999)
         self.last_vel = np.where(visible[:, None], opp_vel, self.last_vel).astype(np.float32)
         lv = rot(self.last_vel) / 400.0 * (seen_t < 5.0)[:, None]
         pd = np.zeros((n, 3), np.float32)
@@ -132,11 +115,15 @@ class GameInputsPart:
         trail = np.concatenate([_clip(rot(tw_[:, :3] - eye) / 500.0, -4, 4) * tw_[:, 4:5], tw_[:, 3:4]], 1)
         return np.concatenate([shots, trail, body, hand, mouse, pain], 1).astype(np.float32)
 
-    def _item_blocks(self, slots, pos, eye, fdir, up, rot):
+    def _item_blocks(self, slots, pos, eye, fdir, up, rot, exists):
         """(the frame budget, 2026-10-29) _item_block for many (ids, rank) at once, side by side: the same numbers, with one
-        distance table, one sight cone and one call of traces (rays_md: the same trace as rays_each, ray by ray)"""
+        distance table, one sight cone and one call of traces (rays_md: the same trace as rays_each, ray by ray).
+        exists: per slot, whether its "the map has it" column is made (5 or 6 columns a slot: where (3), [exists], up in view,
+        taken in view)"""
         n = self.n
-        out = np.zeros((n, 6 * len(slots)), np.float32)
+        w_ = [6 if e_ else 5 for e_ in exists]
+        o0_ = np.concatenate([[0], np.cumsum(w_)]).astype(np.int64)
+        out = np.zeros((n, int(o0_[-1])), np.float32)
         live = [(b_, np.array(ids), r_) for b_, (ids, r_) in enumerate(slots) if len(ids) > r_]
         if not live:
             return out
@@ -156,11 +143,12 @@ class GameInputsPart:
             sees[bi, ci] = fr * 1500.0 >= dd[bi, ci] - 24
         isup = up[ar[None, :], its]
         for k_, (b_, _, _) in enumerate(live):
-            o_ = out[:, 6 * b_:6 * b_ + 6]
+            o_ = out[:, o0_[b_]:o0_[b_ + 1]]
             o_[:, 0:3] = rot(p[k_] - pos) / 1000.0
-            o_[:, 3] = 1.0
-            o_[:, 4] = sees[k_] & isup[k_]
-            o_[:, 5] = sees[k_] & ~isup[k_]
+            if exists[b_]:
+                o_[:, 3] = 1.0
+            o_[:, -2] = sees[k_] & isup[k_]
+            o_[:, -1] = sees[k_] & ~isup[k_]
         return out
 
     # ---------------------------------------------------------------- observation
@@ -183,8 +171,9 @@ class GameInputsPart:
                          np.zeros((n, N_WALL), np.float32)], 2)
         walls = self.w.rays_each(pos, dirs, 512.0)
         self.walls = walls
+        walls = walls[:, WALL_SEEN]                          # (all 16 rays feed his legs' inputs; his own inputs read the five ahead)
         if self.fov_sight:                                   # only what the eyes cover (see FOV_H, FOV_V)
-            wa = _WALL_A
+            wa = _WALL_A[WALL_SEEN]
             fh, fv, _ = self.fov()
             see = (np.abs(wa)[None, :] <= fh[:, None]) & (np.abs(pit)[:, None] <= fv[:, None])
             walls = np.where(see, walls, UNSEEN).astype(np.float32)
@@ -356,7 +345,7 @@ class GameInputsPart:
         # items: where the nearest one of each big kind is (map knowledge), and whether it is up, but only
         # while looking at it from within 1500 units (no timers given: remembering them is the player's job)
         up = np.repeat(self.item_up, self.G, axis=0)                          # per player (its match)
-        items = self._item_blocks([(ids, 0) for ids in self.slot_items], pos, eye, fdir, up, rot)
+        items = self._item_blocks([(ids, 0) for ids in self.slot_items], pos, eye, fdir, up, rot, SLOT_EXISTS)
         own = _stack([self.hp / 200.0, self.armor / 200.0, np.minimum(self.cool, 1.5) / 1.5, self.pitch / 90.0,
                         (self.hp <= 0).astype(np.float32)], 1)
         # (carry, part B) the blocks list 30c reads, in their order (game/input_layout.py); the ones it reads nothing of (the
@@ -413,8 +402,6 @@ class GameInputsPart:
         4 causal step_to_cover cols (46..49), and 4 unseen corner/lip rocket splash cols (50..53)."""
         n = self.n
         out = np.zeros((n, N_24H), np.float32)
-        if self._obs_dead(N_24H + N_25M + N_25B + N_30C, N_24H) or (SIGHT24_G <= 0.0 and RAIM_BELIEF <= 0.0):
-            return out
         sg_ = float(SIGHT24_G)
         zf = np.where(self.zoom[:n], ZOOM, 1.0)[:, None]
         vg = self.view_grid_24h
@@ -566,7 +553,6 @@ class GameInputsPart:
         blk[:, :H, 4:6] = self.hold_feat[None, :, :]
         if self.hold_n:
             blk[:, :H, 6] = (self.intent[:n, None] - HOLD_INTENT) == np.arange(H)[None, :]
-        blk[:, :H, 7] = 1.0
         return blk.reshape(n, -1)
 
     def _b3(self, pos):
@@ -614,7 +600,7 @@ class GameInputsPart:
                 best_ = (self.frags_r[oth_] + adj_[:, 1:]).max(1)
                 clock[:, 5], clock[:, 6] = np.minimum(own_ / 10.0, 2.0), np.minimum(best_ / 10.0, 2.0)
                 clock[:, 7] = _clip((own_ - best_) / 5.0, -2, 2)
-        xitems = self._item_blocks(self.xslots, pos, eye, fdir, up, rot)
+        xitems = self._item_blocks(self.xslots, pos, eye, fdir, up, rot, (False,) * N_XITEMS)
         # sounds: how long ago and roughly where, per category; which pickup it was
         fresh = self.snd_t < 5.0
         rel = _stack([rot(self.snd_pos[:, j] - pos) / 1000.0 for j in range(4)], 1) * fresh[:, :, None]
@@ -649,7 +635,7 @@ class GameInputsPart:
         ld = self.long_dirs
         ldw = _stack([c[:, None] * ld[None, :, 0] - si[:, None] * ld[None, :, 1],
                         si[:, None] * ld[None, :, 0] + c[:, None] * ld[None, :, 1],
-                        np.zeros((n, N_LONG), np.float32)], 2).astype(np.float32)
+                        np.zeros((n, len(ld)), np.float32)], 2).astype(np.float32)
         far = self.w.rays_each(pos, ldw, 2000.0)
         if self.fov_sight:
             lq_ = getattr(self, "_ld_ang", None)

@@ -167,7 +167,6 @@ W_RULE_RG_OK = 300.0   # owner (2026-10-07): lightning and rail overlap by a lot
 # (the distances are people's: in 183 minutes of logged play, with every weapon to hand, the weapon fired most was
 # rockets below 150 units (28%), lightning from 150 to 700 (28% rising to 64%, rockets 17% then 6%), the rail beyond
 # 700 (40%); tools/player_card.py. The first guess was rockets 100 to 450, the rail beyond 600.)
-N_GOAL = 7                                             # goal inputs: on, where (3), next waypoint (3)
 # inputs added after duel_gru_v3 (appended at the end, so an older network can be widened without losing skills):
 # clock and score 10, more items 8 x 6, sounds 20, map position and identity 6, view / up / long rays 28,
 # enemy details 12, hit feedback 4, nearest teleporter and jump pad 11, crouched 1
@@ -179,8 +178,8 @@ N_GOAL = 7                                             # goal inputs: on, where 
 # weapons on every map, whether this map has them or not).
 OBS_W = np.arange(9)                                       # the weapons the inputs cover: all nine (HMG back for v9: 29 of the 62 maps have one)
 N_XITEMS = 4
-N_VIEW, N_UP, N_LONG = 15, 5, 8
-N_EXTRA = 8 + 6 * N_XITEMS + 20 + 3 + (N_VIEW + N_UP + N_LONG) + (len(OBS_W) + 3) + 4 + 11 + 1
+N_VIEW, N_UP, N_LONG = 15, 2, 3
+N_EXTRA = 8 + 5 * N_XITEMS + 20 + 3 + (N_VIEW + N_UP + N_LONG) + (len(OBS_W) + 3) + 4 + 11 + 1
 MAP_IDS = ("bloodrun", "aerowalk", "lostworld")       # third slot was campgrounds until 2026-10-04
 HEAR_EVT = 1200.0                                      # item pickups, weapon fire, jumps, teleports are heard this far
                                                        # (not measured against the game)
@@ -890,16 +889,6 @@ PACE_PAY = S.PACE_PAY
 DROP_LIFE, DROP_MAX, DROP_THROW, DROP_TEACH = 30.0, 6, 140.0, 500.0
 DROP_AMMO = np.array([10, 10, 100, 100, 10, 10, 50, 50, 0], np.float32)       # one pickup's worth per weapon (as LOADOUTS)
 N_DROP = 8
-# v14 (owner, 2026-10-09: "yes to additional inputs"; "He needs to have lead reading ... If there's additional inputs that
-# would help him with this scope them"), the last N_V14 inputs:
-#   his own movement, read out for strafe jumping (4): speed over the ground / 400; the sine and cosine of the angle from
-#   his view to the way he is moving (zero under 50 units a second); the speed gained over the last 100 ms / 100.
-#   where a rocket or a plasma ball fired now would meet the enemy he sees (6; zero with another weapon in hand or no enemy
-#   in view): the crosshair's distance from that meeting point left-right (30 degrees, and fine: 2) and up-down (15, 2),
-#   the flight time / 1.5 s, and how far below the meeting point the floor under it lies, as an angle / 15 degrees (a
-#   rocket at his feet). Worked out from what he knows of the enemy (as old as his reaction time, the enemy's movement
-#   200 ms old): a straight line on the ground, a thrown body's arc in the air, the projectile's speed (P_SPEED).
-N_V14 = 10
 # v15 (2026-10-10, docs/design/SCOPE_v15.md), the last N_V15 inputs: the jump ahead on his way (jump_links.N_JUMP: that
 # there is one, the speed it needs, the way to its take-off, its length, its rise; in a jump run, zero elsewhere), and for
 # the grenade launcher in his hand what the lead inputs are for rockets and plasma: how far his view is from the one that
@@ -929,7 +918,6 @@ LEGS_OFF = int(S.LEGS_OFF)    # readings of "my own movement" in a row that end 
 LEGS_KEEP = min(1.0, max(0.0, S.LEGS_KEEP))
 LEGS_LAB = True and (False or LEGS_KEEP < 1.0)       # the labels are worked out and given
 LEGS_FAST, LEGS_GAIN_FRAMES = 400.0, 80
-N_LEGS = 2
 INTENT_HEAD, LEGS_HEAD, LEGS_TAKES = 10, 11, (0, 1, 2, 3, 7, 8)
 # B-253 stage (a) (the owner, 2026-10-15: "the separate movement network should really be part of the main fast network"):
 # his legs' network as a branch of his own network. LEGS_IN=1 (with LEGS; a PLAY_VAR): legs_prep(), called by whoever
@@ -979,7 +967,7 @@ def turn_sum(turn, add):
     return np.where(a_ != 0.0, _clip(t_ + a_, -float(TURN[-1]), float(TURN[-1])), t_).astype(np.float32)
 
 
-N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_LEGS + N_EN
+N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_EN
 # AUTO_SWITCH (owner, 2026-10-10: "if you run out of ammo it moves you to a different weapon. Give him that setting and
 # use the weapon swaps from quake live"): the trigger pressed on an empty weapon brings up the highest weapon of the
 # game's own order that has ammunition (the client's cg_switchOnEmpty, in the game's weapon numbers from the top:

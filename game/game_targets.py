@@ -249,7 +249,6 @@ class GameTargetsPart:
         """the inputs of N_INTENT"""
         n = self.n
         out = np.zeros((n, N_INTENT), np.float32)
-        out[np.arange(n), 45 + self.style] = 1.0            # his playing style
         R = self.route
         k = self.intent
         if R is not None:
@@ -288,7 +287,7 @@ class GameTargetsPart:
         out[k >= EN_INTENT, 4:6] = 0.0                      # (the enemy, a holding place: no item, nothing to be "up")
         oh_ = _EYE_INT[k]
         out[:, 6:12] = oh_[:, :6]
-        out[:, 49:51] = oh_[:, 6:8]                         # (the yellow armors, added after the style inputs)
+        out[:, 45:47] = oh_[:, 6:8]                         # (the yellow armors, added after the map reader's)
         out[:, 12] = np.minimum(self.intent_t / 10.0, 2.0)
         if self.cell_table is not None:                     # what the map reader says about his cell and the enemy's
             out[:, 13:29] = self.cell_table[self._cell(pos, np.ones(n, bool)).astype(np.int64)]

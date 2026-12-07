@@ -109,10 +109,6 @@ def _init_locate():
         pass
 
 
-def has_locate():
-    if not _LOC_INIT:
-        _init_locate()
-    return _LOC_F32 is not None
 
 
 def locate_grid(pos, lo_f32, dims_i32, table_i32):
@@ -382,5 +378,3 @@ class World:
         """-1 if the point is outside the playable map"""
         return self.lib.qsim_cluster(np.asarray(point, np.float32))
 
-    def contents(self, point):
-        return self.lib.qsim_contents(np.asarray(point, np.float32))
