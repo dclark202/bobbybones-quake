@@ -76,6 +76,17 @@ def main():
                 a.check_every, cj.get("games", 20), cj["label"], cj["control"]))
         except Exception as e:                               # noqa: BLE001
             bad.append("the checks: {}".format(e))
+        if os.path.exists(need[0]):                          # the start's save is 3.0c's network (teacher.torch_policy: the trainer refuses
+            try:                                             # any other at its start too)
+                import torch
+                from teacher import torch_policy as TP
+                from teacher.teacher import check_config
+                ck_ = torch.load(need[0], weights_only=False, map_location="cpu")
+                nb_ = [w_ for w_, ok_ in list(check_config(ck_)) + list(TP.check_torch(ck_)) if not ok_]
+                print("the start's save: {} ({})".format(need[0], "3.0c's network" if not nb_ else "NOT 3.0c's network"))
+                bad += ["the start's save is outside 3.0c's configuration: {}".format(w_) for w_ in nb_]
+            except Exception as e:                           # noqa: BLE001
+                bad.append("the start's save does not load: {}".format(e))
         if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
             bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
         if not bad:

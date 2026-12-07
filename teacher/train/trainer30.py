@@ -2276,6 +2276,15 @@ def main(run_path, settings_path=None):
         SNAP_VG[id(anchors[-1])] = float(ck_.get("via_g", 0.0)) if "via.v.weight" in ck_["model"] else 0.0
         SNAP_NS[id(anchors[-1])] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
     print("league anchors: {} (in {:.0%} of the rollouts)".format(len(anchors), a.anchor_p), flush=True)
+    for sd_l_ in snaps + anchors:                                      # (W-045) every league file plays in 3.0c's network (teacher.torch_policy):
+        k_ = id(sd_l_)                                                 # its dials at the values that network plays, its attention door open;
+        fixed_dials("the league's {}".format(LG_NAME.get(k_)), legs_g=SNAP_MELD.get(k_, (1.0, 1.0))[0],   # refused at the start, not
+                    door_g=SNAP_MELD.get(k_, (1.0, 1.0))[1], legs_yaw_g=SNAP_LYG.get(k_, 1.0),             # when it is drawn
+                    legs_yaw_gate=SNAP_LYG_GATE.get(k_, 0.0), legs_look_fade=SNAP_LLF.get(k_, 0.0), legs_smooth_m=SNAP_LSM.get(k_, 0.0),
+                    mid_bias_level=SNAP_MBL.get(k_, 0.0), unmap_fade=SNAP_UF.get(k_, 0.0), legs_pos_yaw=SNAP_LPY.get(k_, 0.0),
+                    legs_soft_floor=SNAP_LSF.get(k_, 0.0), sfade=SNAP_SG.get(k_, 0.0), clean_fade=SNAP_CG.get(k_, 0.0), w24=SNAP_WG.get(k_, 0.0))
+        if not float(sd_l_["attn.door.weight"].abs().sum()) > 0:
+            raise SystemExit("the league's {}: its attention part's door is shut; 3.0c's network plays it open".format(LG_NAME.get(k_)))
     opp = copy.deepcopy(pol).eval()
     OPP_CUR = [opp]
     last_snap = time.time()
@@ -5277,9 +5286,10 @@ def main(run_path, settings_path=None):
     def run_check(upd):
         """(CLAUDE.md rule 21) the checks of this update's save (policy.pt, saved at this update): 200 games against the control, by the
         checks' entry point (checks/trainer_entry.py: a hidden process, returned from at once; it copies the save first); the trainer goes on"""
-        pid_ = checks_entry.start(run_dir=out, save=os.path.join(out, "policy.pt"), update=upd)
-        CHECKED.add(upd)
-        print("check of update {} started (pid {}): {}".format(upd, pid_, os.path.join(out, "checks", "u{}".format(upd))), flush=True)
+        ru_ = UPD_DONE0 + upd                                            # (named by the run's own count: metrics.jsonl's records before this
+        pid_ = checks_entry.start(run_dir=out, save=os.path.join(out, "policy.pt"), update=ru_)   # process and this one's; a restart never
+        CHECKED.add(upd)                                                 # reuses a check's folder)
+        print("check of update {} (the run's {}) started (pid {}): {}".format(upd, ru_, pid_, os.path.join(out, "checks", "u{}".format(ru_))), flush=True)
 
     PEND, R, t_prev = None, None, None                                   # (--overlap) the rollout in flight; the last rollout's buffers
     upd0_ = update
