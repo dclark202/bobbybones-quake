@@ -613,7 +613,7 @@ def main(run_path, settings_path=None):
     assert int(z_["wp"].shape[0]) == 17, "the legs' network has {} outputs, the simulator samples 3 + 3 + 2 + 9".format(z_["wp"].shape[0])
     print("legs inside (LEGS_IN, B-253 stage a): the branch {} -> 256 -> 256 -> 17 from {} ({} weights), {}".format(
         LEGS_D, S.TEACHER, sum(v_.size for v_ in LEGS_SD.values()),
-        "learning at {:g} of the rate (stage b), exploration bonus {:g}".format(a.legs_learn, a.legs_ent)), flush=True)
+        "learning at {:g} of the rate (stage b)".format(a.legs_learn)), flush=True)
     # (--legs-learn, B-253 stage b) the branch learns: its log-probability of its own draw (env.legs_raw: before the turn's
     # hand rule) on the frames his legs moved him joins the ratio; its own optimiser group at --legs-learn of the rate
     LEGS_DIMS = (3, 3, 2, 9)                                 # the branch's four choices: forward, sideways, jump, turn (the simulator's order)
@@ -667,8 +667,6 @@ def main(run_path, settings_path=None):
                 m = head2_.bound_mask(m, wd)                     # choice stood (the one definition: sim/head2.py)
             if True and j == V_HEAD and not ent:                   # (JUMP_EVERY) the jump read on every frame
                 m = None
-            if j == L_HEAD and so is not None and a.solo_self_drive:     # (--solo-self-drive) not in his runs
-                m = m * (1.0 - so)
             if j == L_HEAD and True:                            # (--no-switch) the switch's lesson dropped
                 m = ll * 0.0
             if j == W_HEAD:                                      # (WAYS) his way: on the frames the intention was read; on none with the switch off
@@ -857,7 +855,7 @@ def main(run_path, settings_path=None):
     aux = None
     AUX_COLS = getattr(E_, "AUX_COLS", None)
     assert AUX_COLS is not None and all(len(f) > 2 and f[2] is not None for f in first), \
-        "--aux: the simulator {} gives no info['aux'] (p_b1_env.py)".format(a.env)
+        "--aux: the game gives no info['aux']"
     AUX_IX = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
     aux = np.concatenate([f[2] for f in first])
     fr_ = [int(x_) for x_ in a.aux_frames.split(",")]
@@ -872,20 +870,19 @@ def main(run_path, settings_path=None):
         AUX_SAVE["aux_heads"].update({h_: AUX_NN[h_] for h_ in AUX_NEW})
     if AUX_Q:
         assert all(c_ in AUX_IX for c_ in ("en_target", "en_band", "en_weapon", "mega_take", "red_take")), \
-            "--aux-heads {}: the simulator {} has not the columns for them (p_g15_env.py)".format(a.aux_heads, a.env)
-        AUX_FW = min(int(a.aux_first_frames), a.steps - a.steps // 4)
+            "--aux-heads {}: the game has not the columns for them".format(a.aux_heads)
+        AUX_FW = a.steps - a.steps // 4                    # (the window of 'who takes the big items first': three quarters of a rollout)
         AUX_SAVE["aux_heads"].update(target_classes=tuple(E_.INTENTS), band_edges=tuple(getattr(E_, "AUX_BANDS", ())), weapon_classes=tuple(E_.WEAPONS),
                                      first_classes=("nobody", "he", "another"), first_frames=AUX_FW)
-        print("aux: and {}: {} outputs; who takes the big items next within {} frames (asked: {})".format(
-            "+".join(AUX_Q), "+".join(str(AUX_NN[h_]) for h_ in AUX_Q), AUX_FW, a.aux_first_frames), flush=True)
+        print("aux: and {}: {} outputs; who takes the big items next within {} frames".format(
+            "+".join(AUX_Q), "+".join(str(AUX_NN[h_]) for h_ in AUX_Q), AUX_FW), flush=True)
     if "near" in AUX_Q:
-        assert "en_near" in AUX_IX, "--aux-heads near: the simulator {} has not the column for it (p_g15_near_env.py)".format(a.env)
+        assert "en_near" in AUX_IX, "--aux-heads near: the game has not the column for it"
         AUX_NW = max(1, min(int(a.aux_near_frames), a.steps - a.steps // 4))
         AUX_SAVE["aux_heads"].update(near_classes=tuple(E_.INTENTS), near_frames=AUX_NW)
         print("aux: near: the landmark nearest the enemy now and {} frames on (asked: {})".format(AUX_NW, a.aux_near_frames), flush=True)
 
-    AUX_TAIL, AUX_FRESH = AUX_W > 0 and a.aux_tail, (float(a.aux_fresh))      # (v0.2.2) the revised guessing game
-    AUX_UNSEEN, AUX_MEAS = AUX_W > 0 and a.aux_unseen, AUX_W > 0 and a.aux_measure
+    AUX_FRESH = float(a.aux_fresh)                           # (v0.2.2) the revised guessing game
     AUX_TW, AUX_TWN, AUX_TAILD, AUX_LIFE, AX2_ST = 0, 0, None, None, {}
     BEL_IX = None
     assert 0.0 <= AUX_FRESH <= AUX_BEL_AGE, "--aux-fresh: 0 to {} seconds".format(AUX_BEL_AGE)
@@ -925,6 +922,7 @@ def main(run_path, settings_path=None):
     if BEL_L is None and a.belief > 0:
         BEL_L = belief_.layout(OBS_DIM, hid=a.belief, every=a.belief_every)
     BEL = BEL_L is not None
+    assert BEL, "3.0c's network has the belief memory (the readout reads it; the branches without it are cut)"
     BK = int(BEL_L["every"]) if BEL else 0
     if BEL:
         n_it_, n_or_ = getattr(E_, "N_ITEMS", 0), getattr(E_, "N_ORD", 0) + (getattr(E_, "N_YT", 0) + getattr(E_, "N_SP", 0) + getattr(E_, "N_SPT", 0))   # (the brain reads the inputs it was made with: the first
@@ -947,9 +945,8 @@ def main(run_path, settings_path=None):
         TRK_L = dict(TRK_L, weights=TRK_PARTS)
     if BEL:                                                  # (the layout says what the readout reads: tools and checks can tell)
         TRK_L = dict(TRK_L, src="belief", inp=int(BEL_L["hid"]))
-        print("track: --track-trunk {} is not used with --belief (the lesson reaches the belief and the readout only)".format(a.track_trunk), flush=True)
     TRK_IN = int(BEL_L["hid"]) if BEL else H                 # what the readout reads: the belief's state, or his memory
-    TRK_EVERY = BK if BEL else a.info_every                  # the frames the readout is scored on in the rollout (the counters)
+    TRK_EVERY = BK                                           # the frames the readout is scored on in the rollout (the belief's ticks)
     TRK_SAVE = {"track": TRK_L} if TRK else {}
     from teacher import track_z as trz_
     import zonemap as zonemap_                               # (the game's: game/zonemap.py)
@@ -1077,10 +1074,10 @@ def main(run_path, settings_path=None):
     if FOD:
         TRK_SAVE["fightodds"] = FOD_L
         print("fight odds (1.7b): the brain's readout of how a fight that is on ends (his enemy dead first, he dead first) within {} frames, "
-              "on the brain's state and his hands' memory ({} -> {} -> 2), {}; lesson {} (rate {} x weight, rising over {} min); its ring "
+              "on the brain's state and his hands' memory ({} -> {} -> 2), {}; lesson {} (rate {} x weight); its ring "
               "every {} tick(s)".format(FOD_L["horizon"], FOD_L["width"], FOD_L["readouts"][0]["hid"],
                                         "from the network" if FOD_CK is not None else "new (its last layer at zero)",
-                                        a.fight_odds if FOD_ON else "off", a.fight_lr, a.fight_warm, FOD_L["every"]), flush=True)
+                                        a.fight_odds if FOD_ON else "off", a.fight_lr, FOD_L["every"]), flush=True)
     SPR_L = SPR_CK                                           # (--space-read, 2.0b) the readout "space": its layout, from the network or new
     SPR = SPR_L is not None
     SPR_ON = SPR and a.space_read > 0
@@ -1107,22 +1104,22 @@ def main(run_path, settings_path=None):
         cols_ = tuple(getattr(E_, "AUX_COLS", ()))
         need_ = track_.COLS + ("trk_on", "en_in_view", "unseen_s", "bel_ok", "bel_fwd", "bel_left", "bel_up", "bel_age", "es_stack")
         assert all(c_ in cols_ for c_ in need_) and all(len(f) > 2 and f[2] is not None for f in first), \
-            "--track / --info-pay: the simulator {} gives no TRACK_TRUTH columns (set TRACK_TRUTH=1)".format(a.env)
+            "--track / --info-pay: the game gives no TRACK_TRUTH columns"
         TRK_IX = {k_: i_ for i_, k_ in enumerate(cols_)}
         TRK_TC = [TRK_IX[c_] for c_ in track_.COLS]
         if TRZ_ON:                                           # (--track-z) its truth: TRACK_Z=1
             assert all(c_ in cols_ for c_ in trz_.COLS + ("zone_map", "zone_seen", "x", "y", "z", "yaw")), \
-                "--track-z: the simulator {} gives no TRACK_Z columns (set TRACK_Z=1)".format(a.env)
+                "--track-z: the game gives no TRACK_Z columns"
             TRZ_TC = [TRK_IX[c_] for c_ in trz_.COLS]
             print("track_z (v0.4.0): the readout's second part {} ({} -> {} -> {}: zones over at most {}, speed, direction over 0.2 s); "
-                  "lesson parts {} rising over {} min, its layers at {} times --lr".format(
+                  "lesson parts {}, its layers at {} times --lr".format(
                       "from the network" if TRZ_CK is not None else "new (its last layer at zero)", TRZ_L["inp"], TRZ_L["hid"], TRZ_L["d"],
-                      trz_.MAX_Z, TRZ_PARTS, a.track_z_warm, TRZ_LR), flush=True)
+                      trz_.MAX_Z, TRZ_PARTS, TRZ_LR), flush=True)
         if aux is None:
             aux = np.concatenate([f[2] for f in first])
-        print("track (v0.3.11): the belief readout {} ({} -> {} -> {}); lesson {} (memory share {}, warm {} min), parts {}{}".format(
+        print("track (v0.3.11): the belief readout {} ({} -> {} -> {}); lesson {} (on the belief's state), parts {}{}".format(
                   "from the network" if TRK_CK is not None else "new (its last layer at zero)", TRK_IN, TRK_L["hid"], TRK_L["d"], a.track,
-                  a.track_trunk if not BEL else "none (--belief)", a.track_warm, TRK_PARTS,
+                  TRK_PARTS,
                   ""), flush=True)
         if BEL:
             print("track (v0.4.0 A): the readout reads the belief memory's state ({}); lesson and counters on its ticks (every {} frames); "
@@ -1133,14 +1130,8 @@ def main(run_path, settings_path=None):
     HEADL = HEAD_CK                                          # (--head) the network's own head, or a new one with its links at zero
     HEAD_SAVE = {"head": HEADL} if HEADL else {}             # (a checkpoint without the part is as it was)
     H2L = H2_CK                                              # (--head2, v0.4.3) the network's own strategy head, or a new one at zero
-    if H2L is None and a.head2:
-        from teacher import head2 as head2_
-        assert BEL and TRK, "--head2: with the brain (--belief) and its readout (--track)"
-        H2L = head2_.layout(brain=int(BEL_L["hid"]), trk=int(TRK_L["d"]), trz=int(TRZ_L["d"]) if TRZ else 0, ahead=int(AH_L["d"]) if AH else 0,
-                            ctrl=a.head2_ctrl, hands=H, enc=256, size=a.head2_size, inp=a.head2_inp, plan=a.head2_plan,
-                            n_target=ACTION_DIMS[I_HEAD], every=BK, gamma=a.head2_gamma, on={p_: 0 for p_ in a.head2_off.split(",") if p_},
-                            chrono_lo=a.head2_chrono_lo)
-    H2 = H2L is not None
+    assert H2L is not None, "3.0c's network has the item picker (head2); a new one is not built here"
+    H2 = True
     if H2:
         from teacher import head2 as head2_
         assert BEL and TRK, "the strategy head reads the brain (--belief) and its readout (--track)"
@@ -1164,7 +1155,7 @@ def main(run_path, settings_path=None):
         print("head2: its ctrl slot reads {}".format("zeros" if head2_.ctrl_src(H2L) == "none" else
                                                    "the 'in control' readout {!r} (chances - 0.5, detached)".format(head2_.ctrl_src(H2L))), flush=True)
     H2_SAVE = {"head2": H2L} if H2 else {}                   # (a checkpoint without the part is as it was)
-    H2_PG_ = [a.head2_pg, a.head2_plan_grad, 1.0]            # (--head2) its lesson's weight, the plan's gradient into it, live H2_PG's factor
+    H2_PG_ = [a.head2_pg]                                    # (--head2) its lesson's weight
     # (--legs-feat, --legs-guide; one movement network, steps 3 and 4: sim/legs_unify.py) the network's own parts, or new
     # ones at zero; a flag adds its part to a network that has none, a resume keeps what the network has
     from teacher import legs_unify as LU_
@@ -1468,8 +1459,6 @@ def main(run_path, settings_path=None):
     W24_OPT = torch.optim.Adam(list((pol.w24_mot if W24_MOTOR else pol.w24_emb).parameters()), lr=a.lr, eps=1e-5, **_fused_kw) if (W24_ON and not False) else None   # (2.4a/2.4e) weapon timing: own Adam at hands' rate
     RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5, **_fused_kw)   # (2.2e, RDRILL) the drill's vector: its own Adam at the
     #                                                          hands' rate (the main optimizer's groups and their saved state untouched; its state in policy.pt "rdr_opt")
-    if HEADL:                                                # (--head) the head in a group of its own at --head-lr-scale of the rate
-        opt.add_param_group({"params": list(pol.head.parameters()), "lr": a.lr * a.head_lr_scale, "lr_scale": a.head_lr_scale})
     if UNI_ON:                                               # (--legs-door-lr-scale) legs_door and the guide's weights in a group of their own
         opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(UNI_PFX)],
                              "lr": a.lr * a.legs_door_lr_scale, "lr_scale": a.legs_door_lr_scale})
@@ -1913,10 +1902,8 @@ def main(run_path, settings_path=None):
               wv_.n_kept(WV_L, a.steps) * N * WV_L["width"] * 2 / 1e9), flush=True)
     WV_GEN = torch.Generator().manual_seed(4048)             # (--win-value) its minibatch order: a stream of its own
     WV_T0 = float(a.win_value_start)
-    VW_ = [1, int(a.value_warm)]                             # (v0.6.1, --value-warm; live VALUE_WARM) the critic's warm-up: from update, updates
     WV_PREV = [None]                                         # (the last rollout's kept states: learnt one rollout late)
     WV_ST = [None]                                           # (the per-seat stream, made at the first rollout)
-    MS_ON, APR_ON = a.map_sense > 0, a.appraise > 0
     MS = MS_OPT = MS_L = APR = APR_OPT = APR_L = None
     MS_TAB, MS_MISS, SEAT_MAP, BR_IX = {}, [], None, None
     if (MS_CK is not None and not False) or (APR_CK is not None and not False):
@@ -1946,7 +1933,6 @@ def main(run_path, settings_path=None):
     # PPO epochs from the rollout's kept head inputs and the simulator's truth. With --ins their answers, how sure the brain is (from
     # its own readouts: no lesson) and, with --ins-ms, the map sense at each row's place are written into the candidates' rows as
     # they come from the simulators (ins_prep), and three numbers go to the head's inputs. Off: nothing is made.
-    KN_ON, SPW_ON = a.known_odds > 0, a.spawn_odds > 0
     KN = KN_OPT = KN_L = KN_GEN = SPW = SPW_OPT = SPW_L = SPW_GEN = None
     KN_LIVE, SPW_LIVE = [1.0], [1.0]                         # (live KNOWN_W, SPAWN_W: a factor on each lesson; 0 stops it)
     KQ_IX = {k_: i_ for i_, k_ in enumerate(tuple(getattr(E_, "AUX_COLS", ())))}
@@ -1986,8 +1972,8 @@ def main(run_path, settings_path=None):
     if FCR:
         print("fire key's credit (1.7, S6): the head's own term at c = {:.4f} (live H2_FPG), the hands' 1 - c".format(a.h2_fpg), flush=True)
     if KEEP:
-        print("keep choice (1.4c): z = keep(cat[head state, hands' memory (a number), {} numbers]); its share from --keep-g {} (live KEEP_G); "
-              "its weights: bias {:.3f}, on its own numbers {}".format(head2_.KEEP_F, a.keep_g, float(pol.head2.keep.bias),
+        print("keep choice (1.4c): z = keep(cat[head state, hands' memory (a number), {} numbers]); its share the network's own; "
+              "its weights: bias {:.3f}, on its own numbers {}".format(head2_.KEEP_F, float(pol.head2.keep.bias),
                                                                      [round(float(x_), 3) for x_ in pol.head2.keep.weight[0, -head2_.KEEP_F:]]), flush=True)
 
     def trz_lesson_w(mins):
@@ -1996,14 +1982,11 @@ def main(run_path, settings_path=None):
             return 0.0
         return a.track_z_w * (1.0)
     RJ_T0 = [None]     # ... the minute its warm-up counts from
-    RJ_WIN = []                                              # ... [tries, arrived] of the last updates (the fade)
     if os.path.exists(os.path.join(out, "metrics.jsonl")):     # ... carried over a restart: the last update's window
         try:
             for ln_ in open(os.path.join(out, "metrics.jsonl"), encoding="utf-8").readlines()[-50:]:
                 if '"rj_teach"' in ln_:
                     rw_ = json.loads(ln_).get("rj_teach", {})
-                    if rw_.get("window"):
-                        RJ_WIN[:] = [list(rw_["window"])]
                     if RJ_T0[0] is None and rw_.get("start") is not None:
                         RJ_T0[0] = float(rw_["start"])
         except Exception as e_:
@@ -2016,16 +1999,8 @@ def main(run_path, settings_path=None):
     IF_PMT = torch.from_numpy(IF_PM).to(dev)
     IF_OKT = torch.from_numpy(IF_OK).to(dev)
     IF_ONE = torch.nn.functional.one_hot(IF_PMT, len(IF_MAPS)).float()      # [N, maps]
-    print("item floor: {} maps, their big items {}; floor {} weight {} (live ITEM_FLOOR, ITEM_FLOOR_W)".format(
-        len(IF_MAPS), {m_: [E_.INTENTS[k_] for k_ in np.nonzero(IF_OK[j_])[0]] for j_, m_ in enumerate(IF_MAPS)}, a.item_floor, a.item_floor_w), flush=True)
-    RJC_T0 = [None]     # ... the minute its warm-up counts from
-
-    def rj_copy_w(mins):
-        """(--rj-copy) the lesson's weight at this minute: the live weight, rising over --rj-copy-warm from its start"""
-        return 0.0
-        if RJC_T0[0] is None:
-            RJC_T0[0] = float(mins)
-        return a.rj_copy_w * (min(1.0, max(0.0, mins - RJC_T0[0]) / a.rj_copy_warm))
+    print("item floor (a readout): {} maps, their big items {}".format(
+        len(IF_MAPS), {m_: [E_.INTENTS[k_] for k_ in np.nonzero(IF_OK[j_])[0]] for j_, m_ in enumerate(IF_MAPS)}), flush=True)
     AH_T0 = float(a.ahead_start)
     BTOK_T0 = float(a.btoken_start)
     BTOK_LAST = [None]                                       # (the minute of the gate's last step)
@@ -2087,34 +2062,6 @@ def main(run_path, settings_path=None):
     def norm(o):
         x = np.clip((o - obs_mean) / np.sqrt(obs_var + 1e-8), -10, 10).astype(np.float16).astype(np.float32)   # (owner, 2026-11-15) rounded to
         return x
-
-    # ---- pro demos: sequences of (inputs, what the player did), imitated alongside the self-play loss
-    import glob as _glob
-    demo_files = [f for d_ in a.demo_dir.split(",") if d_ for f in sorted(_glob.glob(os.path.join(d_, "*.npz")))]
-    demo_heads = [float(x) for x in a.demo_heads.split(",")]
-    demo_rng = np.random.default_rng(77)
-    demo_pool = []
-
-    def demo_refill():
-        demo_pool.clear()
-        demo_files[:] = [f for d_ in a.demo_dir.split(",") if d_ for f in sorted(_glob.glob(os.path.join(d_, "*.npz")))]   # new conversions join in
-        for k in demo_rng.choice(len(demo_files), min(a.demo_pool, len(demo_files)), replace=False):
-            z = np.load(demo_files[k])
-            if len(z["act"]) > a.demo_len + 1 and z["obs"].shape[1] == OBS_DIM:
-                demo_pool.append((z["obs"], z["act"], z["first"]))
-
-    def demo_batch():
-        """(T, B, obs), (T, B, 8) actions, (T, B) first-frame flags"""
-        T_, B_ = a.demo_len, a.demo_batch
-        o = np.zeros((T_, B_, OBS_DIM), np.float32)
-        ac = np.zeros((T_, B_, len(ACTION_DIMS)), np.int64)
-        fi = np.zeros((T_, B_), np.float32)
-        for b in range(B_):
-            ob, act_, first_ = demo_pool[int(demo_rng.integers(len(demo_pool)))]
-            s0 = int(demo_rng.integers(0, len(act_) - T_))
-            o[:, b], ac[:, b], fi[:, b] = norm(ob[s0:s0 + T_].astype(np.float32)), act_[s0:s0 + T_], first_[s0:s0 + T_]
-        return torch.from_numpy(o).to(dev), torch.from_numpy(ac).to(dev), torch.from_numpy(fi).to(dev)
-
 
     # what a checkpoint says of his clock (the checks' tools and the export read it): 600 when the games' time is all whole
     # games and mid-game starts (v0.2.2: one clock, one score, one memory a game), 120 otherwise (two-minute rounds)
@@ -2196,7 +2143,7 @@ def main(run_path, settings_path=None):
                         **({"readouts24": dict(layout=R24_L, model={k_: v_.detach().cpu() for k_, v_ in R24.state_dict().items()},
                                                opt=R24_OPT.state_dict())} if R24 is not None
                            else ({"readouts24": R24_CK} if R24_CK is not None else {})),             # (2.4a: silent readouts, never in "model")
-                        env_module=a.env, group=groups[0], groups=groups,
+                        group=groups[0], groups=groups,
                         **({"inputs": INPUTS_CK, "input_names": INPUT_NAMES_CK} if INPUTS_CK else {}),   # (1.8) the cleaned list it reads, by name
                         **({}),      # (1.7c) trained under the pros' weapon table: the checks play the save under it
                         react_ms=S.REACT_MS, acquire_ms=S.ACQUIRE_MS, no_walk=bool(S.NO_WALK),
@@ -2207,7 +2154,7 @@ def main(run_path, settings_path=None):
                                     AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T)),   # network's own two, in force
                         **({"move_aim": MA_.save(pol.move_aim)["config"]} if MA_ON else {}),   # (3.0d, B: its shape; its weights in "model")
                         statement=[list(x_) for x_ in __import__("teacher.inputs_30c", fromlist=["STATEMENT"]).STATEMENT],   # its inputs by name
-                        round_secs=ROUND_SECS_CK, arena_secs=float(a.arena_len),
+                        round_secs=ROUND_SECS_CK, 
                         game_secs=float(getattr(E_, "GAME_LEN", 0.0)),      # (GAME_P, LATE_P) he has played whole
                         cells=0, cell_dim=0, **AUX_SAVE,
                         **({"schedules": RUN["schedules"]} if RUN["schedules"] else {})),   # (live_settings.env: the file in force)   # (B-265) once a live.json is applied: the values in force
@@ -2233,22 +2180,6 @@ def main(run_path, settings_path=None):
     SNAP_IDX = torch.nonzero(snap_players, as_tuple=True)[0]         # (train-perf, --slice-opp) indices of the 25% league opponent seats
     SHM = None                                                       # (train-perf, --shm-rollout) packed shared-memory worker transport
 
-    WR_P = [min(1.0, max(0.0, float(a.wrule)))]                        # (live WRULE_P) the share of lives under it
-
-    def wrule_act(obs_raw):
-        """(1.7c) [N] the weapon key's action under the pros' table this frame (sim/weapon_dial.py choose()), -1 where the network's own stands:
-        a seat not under the table this life, or none of rockets, rail, lightning owned with ammunition. A seat's life is drawn at the first
-        call and again on every frame it is dead (so once a life, at its last dead frame), with chance WR_P"""
-        dead_ = obs_raw[:, WR_DEAD] > 0.5
-        if WR_FIRST[0]:
-            dead_, WR_FIRST[0] = np.ones(N, bool), False
-        if dead_.any():
-            WR_LIFE[dead_] = WR_RNG.random(int(dead_.sum())) < WR_P[0]
-        a_ = WDIAL_.choose(obs_raw, WR_STATE, WR_RNG)
-        a_ = np.where(WR_LIFE, a_, -1)
-        WR_ACC[:] = WR_ACC + np.array((N, float(WR_LIFE.sum()), float((a_ >= 0).sum())))     # (in place: the name stays the outer one)
-        return a_
-
     learn = (~snap_players).float()                                    # trained on
     snaps = []                                                         # frozen past policies (state dicts)
     SNAP_G = {}                                                        # (v0.4.1) a league file's own gate of the brain token
@@ -2270,7 +2201,6 @@ def main(run_path, settings_path=None):
     SNAP_VG = {}                                                       # (2.4b) ... and of VIA_G
     SNAP_NS = {}                                                       # (--no-switch) id(state dict) -> its switch is retired (a step-6 network)
     LG_NAME = {}                                                       # (1.4b, --pfsp) id(state dict) -> its league file's name
-    PFSP_D = [min(1.0, max(0.0, float(a.pfsp)))]                       # (live PFSP) the dial
     OPP_NAME = [None]                                                  # (--pfsp) this rollout's league file
     OPP_NS = [False]                                                   # ... the league network of this rollout's
     OPP_VG = [0.0]                                                     # (2.4b) ... and its VIA_G dial
@@ -2402,9 +2332,8 @@ def main(run_path, settings_path=None):
                                                                          a.pull_floor, PULL_GV[0])), flush=True)
     else:  # (a.plan: always)
         assert H2 and HELD and not HEADL, "--plan: with --head2 and --held 1"
-        PLAN_L = PLAN_CK["layout"] if PLAN_CK is not None else slowplan_.layout(
-            head=int(H2L["size"]), n_target=ACTION_DIMS[I_HEAD], horizons=tuple(int(x_) for x_ in a.plan_horizons.split(",") if x_.strip()),
-            every=a.plan_every)
+        assert PLAN_CK is not None, "3.0c's network has the slow plan; a new one is not built here"
+        PLAN_L = PLAN_CK["layout"]
         PLAN_L = dict(PLAN_L, every=int(a.plan_every))       # (the refresh is the command's: a setting, not a weight)
         assert int(PLAN_L["head"]) == int(H2L["size"]) and int(PLAN_L["n_target"]) == ACTION_DIMS[I_HEAD], "--plan: its widths do not fit the network"
         PLAN = slowplan_.make_module(PLAN_L).to(dev)
@@ -2552,9 +2481,6 @@ def main(run_path, settings_path=None):
     FGEN = torch.Generator(device=dev)                   # (its coins and draws: a stream of its own; his play's draws untouched)
     FGEN.manual_seed(2222)
     dl_ = FG_CK.get("dials") or {}
-    FGT_GV[0] = a.fgt_g
-    FGT_WV[0] = a.fgt_w
-    PRACT_V[0] = float(a.practice_p)
     H2_WADD_V[0] = a.h2_wadd
     FGT_GATE_V[0] = float(a.fgt_gate)
     FGT_BIAS_APPLIED[0] = FG_CK.get("applied_bias")
@@ -3300,9 +3226,9 @@ def main(run_path, settings_path=None):
                   float(pol.head2.add), H2_M[0], float(pol.head2.target.weight.abs().sum())), flush=True)
         print("head2: mix {:.4f} (his target choice: (1 - mix) x the hands' + mix x the head's own where it has a state; live H2_MIX)".format(H2_M[0]), flush=True)
         H2_T0 = float(elapsed0)
-        print("head2: gate {:.4f} now{}; lr x {}, its lesson x {}, value x {}, the plan's gradient into it x {}; ticks: u at half precision on "
+        print("head2: gate {:.4f} now{}; lr x {}, its lesson x {}, value x {}; ticks: u at half precision on "
               "the host ({:.2f} GB a rollout)".format(H2_G[0], " (held: --head2-open 0)",
-              a.head2_lr_scale, a.head2_pg, a.head2_v, a.head2_plan_grad, (a.steps // BK) * N * head2_.u_width(H2L) * 2 / 1e9), flush=True)
+              a.head2_lr_scale, a.head2_pg, a.head2_v, (a.steps // BK) * N * head2_.u_width(H2L) * 2 / 1e9), flush=True)
     HS = HS_O = RINGH = None                                 # (--head) the head's state of his seats and of the league's, its ring
     HD_K = HD_J = 0
     HD_WG = HD_WB = -1                                       # (--head) the win label's columns in info["aux"] (-1: none: never taught)
@@ -3416,10 +3342,7 @@ def main(run_path, settings_path=None):
     RS = (torch.cuda.Stream(priority=(-1))    # the rollout's own stream on the card
           if dev.type == "cuda" else None)
     STOP = threading.Event()
-    print("overlap: PPO {}{}; the rollout's stream priority {}".format(
-        a.overlap_ppo, " (clip around the learner before the update, weights pi_prox/pi_played capped at {:g}, the baseline {})".format(
-            a.overlap_is_cap, "the learner's values"),
-        a.overlap_priority), flush=True)
+    print("overlap: decoupled PPO (clip around the learner before the update, weights pi_prox/pi_played capped at {:g}, the baseline the learner's values); the rollout's stream priority -1".format(a.overlap_is_cap), flush=True)
     print("overlap (B-266): the rollout of update n+1 plays while update n learns, with the network of before update n (one update "
           "stale); the rollout's thread {}, switch interval {:g} ms; its inputs on the host ({:.2f} GB a buffer, two)".format(
               "on its own stream of the card" if RS is not None else "on the CPU", a.overlap_switch_ms,
@@ -3686,7 +3609,7 @@ def main(run_path, settings_path=None):
             STAY_ACT[0] = copy_s.deepcopy(STAY).eval()
         return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, seek_now=seek_now, vs_anchor=vs_anchor,
                     has_snaps=bool(snaps), n_snaps=len(snaps), opp_ns=bool(OPP_NS[0]), opp_vg=float(OPP_VG[0]), opp_name=OPP_NAME[0],
-                    opp_net=OPP_CUR[0], pfsp=PFSP_D[0], lg_shares=lg_sh_)
+                    opp_net=OPP_CUR[0], lg_shares=lg_sh_)
 
     TRK_BINS = ("in_view", "0-2s", "2-5s", "5-10s", "10s+", "unseen_since_spawn")   # (--track) the counters by time unseen
 
@@ -4829,7 +4752,7 @@ def main(run_path, settings_path=None):
             if b_aux is not None:                                        # (--aux; --track)
                 b_aux[t] = torch.from_numpy(aux)
             tpay_ = None
-            if TS_ is not None and (bt_ if BS_ is not None else t % a.info_every == 0):    # (--track, --info-pay) his readout scored, the pay
+            if TS_ is not None and bt_:    # (--track, --info-pay) his readout scored, the pay
                 tpay_ = trk_frame(net, aux, b_w[t], TS_, TK_, z=BS_.s if BS_ is not None else None)    # (added to the reward of this
                 #                                                          frame's action, below; --belief: on its ticks, from its state)
             an = act.cpu().numpy()
@@ -5817,7 +5740,6 @@ def main(run_path, settings_path=None):
             played_at()                                                  # (B1) launch copied the next rollout's gates and mix into ACT; pol learns at this one's
             settings30.in_force(a, RM["live_rec"])                       # (and the scheduled values: launch set the next rollout's; this one's learns)
         t_learn = time.time()
-        VW_ON = VW_[1] > 0 and VW_[0] <= update < VW_[0] + VW_[1]       # (v0.6.1, --value-warm) this update learns the value outputs only
         VL_ACC = [None, 0, None, 0]                                      # (--value-warm) the value loss summed over this update's pieces: first pass, last pass
         T_ROLL = (R["t_done"] - t_roll)   # the rollout's seconds (--overlap: its thread's own)
         if True and dev.type == "cuda":
@@ -5872,13 +5794,10 @@ def main(run_path, settings_path=None):
         wk = a.weapon_teach * max(0.0, 1.0 - (mins - fade0) / a.weapon_teach_minutes)
         wk_l = torch.zeros(())
         WR_LACC = [0.0, 0.0, 0.0]                                        # (1.7c) the copy loss this update: its frames, the loss's sum, agreements
-        lt_w = a.legs_teach * (1.0)   # (--legs-teach)
         lt_acc = torch.zeros(4, 6, dtype=torch.float64, device=dev)      # ... per output: its frames, the sum of its loss, his likeliest choice is the label's,
         #                                                                  the chance he gives the label; its frames in withheld stretches, his likeliest right there
         lt_fr = torch.zeros(3, dtype=torch.float64, device=dev)          # ... the learner's frames, of them with a label, of those in withheld stretches
-        hd_w = a.hand_teach * (1.0)   # (--hand-teach)
         rj_w, rj_fade = rj_teach_w(mins)                                 # (--rj-teach)
-        rjc_w = rj_copy_w(mins)                                          # (--rj-copy)
         rjc_acc = torch.zeros(RJC_H + 1, 4, dtype=torch.float64, device=dev)    # ... per output: the frames it counts on, the sum of his chance of the
         #                                                                  label, he chose it, the loss; the last row: labelled frames, of them with every
         #                                                                  key output read, all those agreeing, the lesson's loss
@@ -6565,7 +6484,7 @@ def main(run_path, settings_path=None):
                 if B_HOF is not None and bool(B_HO[:, chunk].any()):     # (2.2e, RDRILL; 2.3a, RACE) the hands' PPO terms above are the only ones a drill's
                     wgt = wgt * (1.0 - B_HOF[:, chunk])                  # (or a race's) frames reach: every lesson below (the item picker's, the brain's, the
                     wsum = wgt.sum().clamp(min=1.0)                      # hands' own forecasts, the teachers) counts the learner's other frames
-                if not False and I_HEAD >= 0 and (a.item_floor_w > 0 or epoch == 0):      # (--item-floor) his item intentions' mean p by map, read frames
+                if not False and I_HEAD >= 0 and epoch == 0:      # (--item-floor) his item intentions' mean p by map, read frames
                     pi_ = ds[I_HEAD].probs[..., :ACTION_DIMS[I_HEAD]]    # [T, n, intentions] (2.3c: the 17 targets', not the nearby rows')
                     mr_ = lv * wgt                                       # (his own seats, the frames his intention was read)
                     oh_ = IF_ONE[chunk]                                  # [n, maps]
@@ -6861,17 +6780,6 @@ def main(run_path, settings_path=None):
                         with torch.no_grad():
                             n_ = tm_.sum()
                             tk_acc += HC_(torch.cat([tp_ * n_, n_[None]]).double())
-                elif trk_w > 0 and not False:                     # (--track) the readout's lesson: the enemy as the truth has him
-                    ci_ = hchunk(chunk)
-                    ty_ = hsel(TRK_Y, 1, chunk, ci_).float()
-                    tm_ = hsel(TRK_M, 1, chunk, ci_).float() * wgt       # (a duel's game, both alive, the learner's frames)
-                    hx_ = (a.track_trunk * hs_all + (1.0 - a.track_trunk) * hs_all.detach())
-                    tl_, tp_ = track_.loss(pol.track(hx_.float()), ty_, TRK_PARTS, tm_)
-                    loss = loss + trk_w * tl_
-                    if epoch == 0:
-                        with torch.no_grad():
-                            n_ = tm_.sum()
-                            tk_acc += HC_(torch.cat([tp_ * n_, n_[None]]).double())
                 if kick > 0 and not False:                            # imitate the movement teacher in movement rounds
                     tl = b_teach[:, chunk]
                     tm = (tl[..., 0] >= 0).float() * wgt
@@ -6883,7 +6791,7 @@ def main(run_path, settings_path=None):
                     wm_ = (wl_ >= 0).float() * wgt
                     wk_l = -(dst[6].log_prob(wl_.clamp(min=0)) * wm_).sum() / wm_.sum().clamp(min=1.0)
                     loss = loss + wk * wk_l
-                if True and (lt_w > 0 or epoch == 0) and not False:               # (--legs-teach) his own movement outputs toward what his legs chose
+                if epoch == 0:               # (--legs-teach) his own movement outputs toward what his legs chose
                     L_ = b_lab[:, chunk].long()
                     lm_ = (L_[..., 0] >= 0).float() * wgt                # a label is there, on the learner's frames
                     lms_ = [lm_ * dc, lm_ * dc, lm_ * dc, lm_]           # the keys on the frames his hand reads them, the view's turn on every one
@@ -7392,7 +7300,7 @@ def main(run_path, settings_path=None):
                 rec["unify"] = rec_u
         if GATE_M is not None:                                           # (--gate-open) the gate of the tokens that began below zero: the
             rec["gate"] = dict(value=round(float(pol.attn.gate[GATE_M].min()), 4) if bool(GATE_M.any()) else 0.0,   # lowest now, how many
-                               tokens=int(GATE_M.sum()), over=a.gate_open,                                           # they are, the opening asked
+                               tokens=int(GATE_M.sum()),                                           # they are, the opening asked
                                start=None)                                       # for (0 minutes: none)
         rec["long"] = dict(share=round(long_c, 3), gap=round(long_gap, 4))
         if H2FZ is not None:                                             # (2.2b restart) THE FREEZE'S PROOF: every held parameter's largest
@@ -7425,11 +7333,11 @@ def main(run_path, settings_path=None):
                 bias=round(float(ha2_[4] / max(1.0, ha2_[6])), 5),                                    # the bias's centred length on read frames
                 bias_share=round(float(ha2_[4] / max(1e-9, ha2_[4] + ha2_[5])), 5),                   # ... beside the hands' own intention logits
                 hands=round(float(ha2_[5] / max(1.0, ha2_[6])), 5),                                   # the hands' own intention logits' centred length (b1.3a's tripwire, with bias)
-                sole=int(a.head2_sole), skipped=int(H2_SKIP[0]),
+                skipped=int(H2_SKIP[0]),
                 clip_share=round(float(ha2_[11] / max(1.0, ha2_[6])), 4),
                 grad=round(float(ha2_[7] / max(1.0, ha2_[8])), 5),                                    # its gradient's norm before its clip (0.5)
                 plan_in_w=round(float(pin_), 6), target_w=round(float(pol.head2.target.weight.norm()), 6),
-                pay=a.head2_pay, pay_abs=[round(x_, 6) for x_ in H2_PAYS], v=round(float(B_VH[:T].mean()), 4), ret=round(float(RET_H.mean()), 4), adv_sd=round(float(ADV_H.std()), 4),
+                pay_abs=[round(x_, 6) for x_ in H2_PAYS], v=round(float(B_VH[:T].mean()), 4), ret=round(float(RET_H.mean()), 4), adv_sd=round(float(ADV_H.std()), 4),
                 lr=opt.param_groups[-1]["lr"], opp_open=bool(snaps and RM.get("opp_net", opp).h2_open))
             rec["head2"]["lr"] = rec["head2"]["lr"]                      # Rule 13 check on head2 raw & hands_g logit abs max
             for fl_13 in rec["head2"].get("rule13_flags") or ():
@@ -7567,7 +7475,7 @@ def main(run_path, settings_path=None):
                 opp_open=bool(snaps and RM.get("opp_net", opp).head_open),                                           # the league's network has an open head
                 ring=RINGH.L if RINGH is not None else 0, secs=[round(hd_secs[0], 2), round(hd_secs[1], 2)])
         if TRK_ON:                                                       # (--track, --info-pay) the readout's lesson and its counters (the rollout's)
-            rec["track"] = dict(w=round(trk_w, 4), trunk=a.track_trunk if not BEL else 0.0, parts=TRK_PARTS, every=TRK_EVERY, rollout=R["trk"],
+            rec["track"] = dict(w=round(trk_w, 4), parts=TRK_PARTS, every=TRK_EVERY, rollout=R["trk"],
                                 **({"src": "belief", "iso": BEL_ISO if trk_w > 0 else None} if BEL else {}))
             if trk_w > 0 and float(tk_acc[-1]) > 0:
                 rec["track"]["loss"] = {p_: round(float(tk_acc[i_] / tk_acc[-1]), 4) for i_, p_ in enumerate(track_.PARTS)}
@@ -7734,9 +7642,6 @@ def main(run_path, settings_path=None):
                                                   memory_nearer=round(float(mb_s[:, 3].sum()) / max(1.0, float(mb_s[:, 0].sum())), 4))
             rec["aux"]["v022"] = v2_
         tr_n_, ov_n_ = float(np.sum(agg.get("rj_tries", 0))), float(np.sum(agg.get("rj_over", 0)))
-        RJ_WIN.append([tr_n_, ov_n_])
-        while len(RJ_WIN) > 1 and sum(x_[0] for x_ in RJ_WIN[1:]) >= a.rj_teach_window:
-            RJ_WIN.pop(0)
         ra_ = rj_acc.cpu().numpy()
         rn_ = np.zeros(7)
         if np.size(agg.get("rj_near", 0)) == 7:
@@ -7755,7 +7660,7 @@ def main(run_path, settings_path=None):
             pitch_reach=round(float(rn_[5] / max(1.0, rn_[2])), 1), pitch_edge=round(float(rn_[6] / max(1.0, rn_[1])), 1),   # frames in the
             #                                                          tries; on the floor within 120 u of the take-off, within the label's
             #                                                          reach, the launcher ready there, labelled; his mean view pitch there)
-            window=[float(sum(x_[0] for x_ in RJ_WIN)), float(sum(x_[1] for x_ in RJ_WIN))])
+            )
         if "qhand" in agg:                                               # (--hand-teach) the weapon in his hand with nobody in view for 1 s or more:
             QH_ = np.asarray(agg["qhand"], np.float64).reshape(3, 4, -1)      # the simulators' counters (his counted seats, in games), also with the lesson off
             QM_, QS_ = np.asarray(agg["qhand_meet"], np.float64), np.asarray(agg["qhand_sw"], np.float64)
@@ -7770,7 +7675,7 @@ def main(run_path, settings_path=None):
             def tv_(a_, b_):                                             # half the sum of the differences of two rows of shares (0: the same)
                 return round(float(0.5 * np.abs(a_ / a_.sum() - b_ / b_.sum()).sum()), 4) if a_.sum() > 0 and b_.sum() > 0 else None
             rec["hand_teach"] = dict(
-                w=round(hd_w, 4), trunk=a.hand_teach_trunk, on=False,
+                on=False,
                 redraw_s=float(getattr(E_, "HAND_TEACH_REDRAW", 0.0)),
                 loss=None,                    # cross-entropy against the target, a labelled reading
                 kl=None,            # ... less the target's own entropy: 0 = he chooses as the target
@@ -7895,17 +7800,13 @@ def main(run_path, settings_path=None):
                                    by_map={k_: int(np.atleast_1d(v_["run_item"])[0]) for k_, v_ in agg_map.items() if "run_item" in v_})
         ia_, ic_ = IF_ACC.cpu().numpy(), IF_CNT.cpu().numpy()
         by_ = {}
-        un_ = {}
         for j_, m_ in enumerate(IF_MAPS):
             if ic_[j_] <= 0:
                 continue
             mp_ = {E_.INTENTS[k_]: round(float(ia_[j_, k_] / ic_[j_]), 4) for k_ in np.nonzero(IF_OK[j_])[0]}
             by_[m_] = mp_
-            lo_ = {k_: v_ for k_, v_ in mp_.items() if v_ < a.item_floor}
-            if lo_:
-                un_[m_] = lo_
         ls_ = IF_LS.cpu().numpy()
-        rec["item_floor"] = dict(w=a.item_floor_w, floor=a.item_floor, under=un_, by_map=by_, term=round(float(ls_[0]), 5),
+        rec["item_floor"] = dict(by_map=by_, term=round(float(ls_[0]), 5),
                                  grad_floor=round(float(ls_[1]), 6), grad_bonus=round(float(ls_[2]), 6), grad_pg=round(float(ls_[3]), 6))
         if "overtime" in agg:                                            # (OVERTIME) games level at the limit played on, 120 s a period
             ot_ = np.atleast_1d(agg["overtime"]).astype(np.float64)      # (the simulator's OT_COLS)
@@ -7945,7 +7846,7 @@ def main(run_path, settings_path=None):
                         speed=int(k_[3] / max(1.0, k_[1])),                         # ... his mean speed on them,
                         runs=int(k_[4]), runs_2s=int(k_[5]),                        # runs of such frames begun, runs that lasted two seconds,
                         gain_2s=round(float(k_[6] / max(1.0, k_[5])), 1))           # ... the mean speed gained in their first two seconds
-        rec["legs_teach"] = dict(w=round(lt_w, 4), trunk=a.legs_teach_trunk,
+        rec["legs_teach"] = dict(
                                  loss=round(float((la_[:, 1] / np.maximum(1.0, la_[:, 0])).sum()), 4),                 # the four outputs' losses added,
                                  loss_by=[round(float(x_), 4) for x_ in la_[:, 1] / np.maximum(1.0, la_[:, 0])],       # ... and apart: forward, sideways, jump, turn
                                  labelled=round(float(lf_[1] / max(1.0, lf_[0])), 4),                                  # the share of the learner's frames with a label
@@ -7958,7 +7859,7 @@ def main(run_path, settings_path=None):
             mv_ = [float((p_ - p0_).abs().max()) for p_, p0_ in zip(pol.legs.parameters(), LEGS_W0)]
             mr_ = float(sum(float((p_ - p0_).abs().sum()) for p_, p0_ in zip(pol.legs.parameters(), LEGS_W0))
                         / max(1e-12, sum(float(p0_.abs().sum()) for p0_ in LEGS_W0)))
-        rec["legs_learn"] = dict(rate=a.legs_learn, lr=opt.param_groups[LEGS_GROUP]["lr"], lr_rest=opt.param_groups[0]["lr"], ent_w=a.legs_ent,
+        rec["legs_learn"] = dict(rate=a.legs_learn, lr=opt.param_groups[LEGS_GROUP]["lr"], lr_rest=opt.param_groups[0]["lr"],
                                  share=round(float(ll_acc[1] / max(1.0, float(ll_acc[0]))), 4),
                                  kl=round(float(ll_acc[2] / max(1.0, float(ll_acc[3]))), 6),
                                  first_err=float(ll_acc[4]), entropy=round(float(ll_acc[5] / max(1.0, float(ll_acc[1]))), 4),
@@ -8034,7 +7935,7 @@ def main(run_path, settings_path=None):
             assert rec["schedule"] == LIVE_REC, ("the learning read other scheduled values than its rollout played", rec["schedule"], LIVE_REC)
         ow_ = max(1.0, float(OV_[0])) if OV_ is not None else 1.0
         rec["overlap"] = dict(
-            ppo=a.overlap_ppo,
+            
             kl_stale=round(float(OV_[1]) / ow_, 6) if OV_ is not None else None,      # mean log p(played) - log p(learner before this update)
             clip_stale=round(float(OV_[2]) / ow_, 4) if OV_ is not None else None,    # the share of frames already outside the clip
             ratio_dev=round(float(OV_[3]) / ow_, 4) if OV_ is not None else None,     # mean |ratio - 1| before any step
@@ -8043,10 +7944,10 @@ def main(run_path, settings_path=None):
             frames=int(OV_[0]) if OV_ is not None else 0,
             wait=round(ovl_wait, 1),                                                   # the main thread's wait for this rollout
             update_s=round(t_end - t_prev, 1) if t_prev is not None else None,         # seconds from the last update's end to this one's
-            switch_ms=a.overlap_switch_ms, priority=a.overlap_priority, next_in_flight=PEND is not None)
+            switch_ms=a.overlap_switch_ms, next_in_flight=PEND is not None)
         rec["overlap"].update(                                   # cap, the largest before it, the shares above the cap and below 1/cap;
             is_mean=round(IS_[0], 4), is_max=round(IS_[1], 3), is_capped=round(IS_[2], 4), is_low=round(IS_[3], 4),
-            is_cap=a.overlap_is_cap, prox_values=bool(a.overlap_prox_values), prox_s=round(IS_[4], 1),
+            is_cap=a.overlap_is_cap, prox_s=round(IS_[4], 1),
             kl_played=round(OVK_[0] / max(1, kl_n), 5))          # KL(played || after the update) (kl is the learner's own step)
         mfr_ = float(MA_ACC[7]) if MA_ON else 0.0                        # (3.0d) the readouts (d30_record) and the part's sizes on his learner frames
         rec["d30"] = dict(d30_record(D30_R[0], [round(float(np.sqrt(float(MA_ACC[2 + i_]) / mfr_)), 6) for i_ in range(3)] if mfr_ > 0 else None),
