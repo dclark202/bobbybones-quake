@@ -929,20 +929,7 @@ INTENT_HEAD, LEGS_HEAD, LEGS_TAKES = 10, 11, (0, 1, 2, 3, 7, 8)
 LEGS_IN = True and True
 assert not (False and True), "COMBAT (1.7's order) and FIGHT (2.2b's options) share the order's points: one or the other"
 CMB_PTS = False or True                                           # (the order's points drive his way and look)
-# v0.3.2 (the owner's play test of 2026-10-16: on his legs, 54% of his time, he has "blinders": they own his view's turn and
-# know nothing of the enemy). LEGS_TURN_ADD=1 (with LEGS; a PLAY_VAR): one more output, the last (TA_HEAD: his own turn
-# correction, the TA_BINS degrees a frame, the first of them 0), drawn every frame. On the frames his legs carry him his
-# view's turn command is the legs' turn plus his correction (cut to the largest turn of TURN); the sum then goes through
-# his mouse as any turn of his does (inertia, the flick cap, hand noise, the pad, the jerk's price): the same hand limits
-# as now. On every other frame the output does nothing (the trainer counts it on the frames his legs moved him only).
-# A network without the output (an older one, a league file, the control) gives 0 there, which is no correction. The
-# converted start has the output shut (its weights 0, the bias of "0" TA_SHUT above the others: another bin is drawn
-# with the chance e^-20) and the trainer's --turn-add-open opens it on a clock (as --gate-open). With it off ACTION_DIMS
-# and everything else are as before.
-LEGS_TURN_ADD = True and False
-TA_BINS = np.array([0.0, -0.5, 0.5, -1.0, 1.0, -2.0, 2.0, -4.0, 4.0, -8.0, 8.0, -15.0, 15.0], np.float32)   # degrees a frame (0 first)
-TA_SHUT = 20.0 + float(np.log(len(TA_BINS) - 1))            # the shut start's bias of "0" over the others (weights 0): P(not 0) ~ e^-20
-# v0.3.3, one movement network step 2 (the same way as LEGS_TURN_ADD): LEGS_KEYS_ADD=1 (with LEGS; a PLAY_VAR) gives five
+# v0.3.3, one movement network step 2: LEGS_KEYS_ADD=1 (with LEGS; a PLAY_VAR) gives five
 # more outputs at the end (KA_HEAD to KA_HEAD + 4, two choices each: 0 "my legs'", 1 "mine"), one for each of the legs'
 # other outputs (KA_COLS: forward/back, sideways, jump/crouch, walk, zoom), drawn every frame. On the frames his legs carry
 # him, where the choice is 1 his own output of that column takes the place of the legs' (his own outputs are drawn on
@@ -953,14 +940,6 @@ TA_SHUT = 20.0 + float(np.log(len(TA_BINS) - 1))            # the shut start's b
 LEGS_KEYS_ADD = True and False
 KA_COLS = (0, 1, 2, 7, 8)                                   # forward/back, sideways, jump/crouch, walk, zoom
 KA_SHUT = 30.0
-
-
-def turn_sum(turn, add):
-    """(LEGS_TURN_ADD) his view's turn command: the legs' (or his own) turn plus his correction, cut to the largest turn
-    a command can ask for; where the correction is 0 the turn is left exactly as it was"""
-    t_ = np.asarray(turn, np.float32)
-    a_ = np.asarray(add, np.float32)
-    return np.where(a_ != 0.0, _clip(t_ + a_, -float(TURN[-1]), float(TURN[-1])), t_).astype(np.float32)
 
 
 N_V15 = JL.N_JUMP + 6 + 9 * N_PROJ_MORE + 3 * (2 + N_PROJ_MORE) + N_EN

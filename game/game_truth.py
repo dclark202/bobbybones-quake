@@ -305,9 +305,6 @@ class GameTruthPart:
                 out[i_, c_] = 1.0
         if died is not None:
             out[:, C["died"]] = died
-        if "win_game" in C and self._hd_live():             # (HEAD_EVENTS) the win label (labels only)
-            out[:, C["win_game"]] = self.hd_gid_ran
-            out[:, C["win_band"]] = self.hd_band
         if CONTROL_TRUTH:                                    # (CONTROL_TRUTH) no label here: step()'s _ctl_step gives it
             out[:, C["ctl_lab"]] = -1.0
             out[:, C["ctl_one"]] = -1.0

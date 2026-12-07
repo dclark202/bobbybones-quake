@@ -1001,53 +1001,10 @@ class GameTargetsPart:
         self._fg_apply(live, changed, fq_, fk_, fc_)
         return live
 
-    def _hd_live(self):
-        return False and getattr(self, "hd_ev", None) is not None
-
-    def _hd_game(self, q, kd):
-        """(HEAD_EVENTS) the seats q begin a round of game kind kd (self.game): a new game number for a whole game or a
-        mid-game start, none for the rest"""
-        if not self._hd_live():
-            return
-        q = np.asarray(q, np.int64)
-        if kd in WIN_KINDS:
-            self.hd_gid[q] = self.hd_next
-            self.hd_next += 1
-        else:
-            self.hd_gid[q] = -1
-
-    def _hd_result(self, m):
-        """(HEAD_EVENTS) the whole game or mid-game start of match m is over (before its score is cleared): the band of
-        each seat's final margin, his frags less the best of the others'"""
-        if not self._hd_live() or int(self.game[m]) not in WIN_KINDS:
-            return
-        q = self._seats(m)
-        f = self.frags_r[q].astype(np.float64)
-        for j_, i in enumerate(q):
-            d = f[j_] - np.delete(f, j_).max()
-            self.hd_band[int(i)] = int(np.digitize(d, WIN_BAND_EDGES))
-
     def head_events(self):
-        """(HEAD_EVENTS) [players, N_HEAD_EVENTS] float32: the head's events since the last call (see HEAD_EVENT_COLS;
-        en_seen as a share of the frames counted); the count starts again. Zeros with the switch off"""
-        if not self._hd_live():
-            return np.zeros((self.n, N_HEAD_EVENTS), np.float32)
-        out = self.hd_ev.copy()
-        out[:, HEAD_COL["en_seen"]] /= np.maximum(self.hd_frames, 1.0)
-        out[:, HEAD_COL["en_heard"]] = np.minimum(out[:, HEAD_COL["en_heard"]], HEAD_HEARD_CAP)
-        self.hd_ev[:] = 0.0
-        self.hd_frames[:] = 0.0
-        self.hd_clear[:] = False
-        return out
-
-    def _hd_class(self, it):
-        """(HEAD_EVENTS) item it's class, the end of its took_* and en_took_* names: mh, ra, ya, rl, rg, lg, pg, gl, small"""
-        kind, val, _, _, lab = self.item_def[it]
-        if lab in ("MH", "RA", "YA"):
-            return lab.lower()
-        if kind == "wp" and val in (RL, RG, LG, PG, GL):
-            return ("rl", "rg", "lg", "pg", "gl")[(RL, RG, LG, PG, GL).index(val)]
-        return "small"
+        """(HEAD_EVENTS, off: the events were never counted) [players, N_HEAD_EVENTS] float32 zeros: what the checks' player
+        asks for at a head's tick"""
+        return np.zeros((self.n, N_HEAD_EVENTS), np.float32)
 
     def _hold_at(self, ii, k):
         """for players ii with the intentions k: his intention is a holding place and he stands at it (TARGETS)"""

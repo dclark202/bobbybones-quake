@@ -665,10 +665,8 @@ class GamePayPart:
         return p1_ - p0_
 
     def _wb_chance(self, m, left):
-        """(WIN_W) the blend's chance for the first seat of matches m with `left` seconds to play: W(lead, left) of
-        win_chance.json, and with WIN_STACK the stack term on it (see WIN_STACK): clip(W + PHI, 0, 1), PHI = (p_next - 0.5)
-        x (W(lead + 1) - W(lead - 1)) x (1 - exp(-left / WIN_TAU)), p_next = sigmoid(WIN_PA x f(stack difference) +
-        WIN_PRL x dRL + WIN_PLG x dLG + WIN_PRG x dRG), the true stacks (health + armor) and the big weapons owned (-1 / 0 / 1)"""
+        """(WIN_W) the blend's chance for the first seat of matches m with `left` seconds to play: the judge's (WIN_JUDGE), else
+        W(lead, left) of win_chance.json"""
         m = np.atleast_1d(np.asarray(m, np.int64))
         g_ = self._others_arr().shape[1] + 1
         a_, b_ = m * g_, m * g_ + 1
@@ -683,21 +681,6 @@ class GamePayPart:
             return wj_.chance(self.wb_judge, d_, np.maximum(left, 0.0), ea_, wa_, eb_, wb_)
         W_ = self._win_p(d_, left, tab=self.wb_tab)
         return W_
-        pn_ = self._wb_pnext(a_, b_)
-        dW_ = self._win_p(d_ + 1.0, left, tab=self.wb_tab) - self._win_p(d_ - 1.0, left, tab=self.wb_tab)
-        return np.clip(W_ + (pn_ - 0.5) * dW_ * (1.0 - np.exp(-np.maximum(left, 0.0) / WIN_TAU)), 0.0, 1.0)
-
-    def _wb_pnext(self, a_, b_):
-        """(WIN_STACK, WIN_SHAPE_K) the chance that seats a_ score the next frag against seats b_: sigmoid(WIN_PA x f(stack
-        difference) + WIN_PRL x dRL + WIN_PLG x dLG + WIN_PRG x dRG), the true stacks (health + armor) and the big weapons
-        owned (-1 / 0 / 1); a dead player as his respawn will have him"""
-        dead_ = (self.hp <= 0) | (self.rsp_wait > 0)          # (a dead player as his respawn will have him: the spawn's
-        st_ = lambda i_: np.where(dead_[i_], SPAWN_HP, np.asarray(self.hp[i_], np.float64) + np.asarray(self.armor[i_], np.float64))
-        ds_ = st_(a_) - st_(b_)                               # health, no armor, no big weapon; the fit has both alive only)
-        f_ = np.tanh(ds_ / WIN_PS)
-        hv_ = lambda w_: np.where(dead_[a_], 0.0, self.has[a_, w_].astype(np.float64)) - np.where(dead_[b_], 0.0, self.has[b_, w_].astype(np.float64))
-        z_ = WIN_PA * f_ + WIN_PRL * hv_(RL) + WIN_PLG * hv_(LG) + WIN_PRG * hv_(RG)
-        return 1.0 / (1.0 + np.exp(-z_))
 
     def _wsh_start(self, m, left):
         """(WIN_SHAPE_K) a game begins in match m with `left` seconds to play: its PSI there (with the start's stacks), or

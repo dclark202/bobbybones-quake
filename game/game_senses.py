@@ -511,10 +511,6 @@ class GameSensesPart:
         near = _norm(self.state[idx, :3] - self.item_pos[k][None, :], axis=1) < HEAR_EVT
         near &= self._hear_ok(idx, pos=self.item_pos[k])
         self.resp_t[idx[near], cat] = 0.0
-        if self._hd_live():                                  # (HEAD_EVENTS) mega, red, yellow, a weapon: heard back
-            hc_ = 0 if lab == "MH" else 1 if lab == "RA" else 2 if lab == "YA" else 3 if kind == "wp" else -1
-            if hc_ >= 0:
-                self.hd_ev[idx[near], HEAD_COL["resp_mh"] + hc_] += 1.0
 
     def note_shots(self, src):
         """players src fired this frame: the opponent notes it if he has the shooter in view (after the noticing
@@ -585,8 +581,6 @@ class GameSensesPart:
             self.snd_kind[lis] = np.asarray(kind)[ok] if np.ndim(kind) else kind
         self.v02_ht[lis, self._slot(src)] = 0.0              # (N_V02: when and about where he last heard that player)
         self.v02_hp[lis, self._slot(src)] = self.snd_pos[lis, cat]
-        if self._hd_live():                                  # (HEAD_EVENTS) he heard an enemy's event sound
-            np.add.at(self.hd_ev[:, HEAD_COL["en_heard"]], lis, 1.0)
 
     def _los(self, a, b):
         """line of sight a -> b for many pairs (point traces)"""
@@ -1017,15 +1011,6 @@ class GameSensesPart:
         counted by every other player who hears it (as the pickup sound: HEAR_EVT) or has him in view. A game server's
         plugin calls it at every pickup."""
         self.v02_took[i, it] = 0.0
-        if self._hd_live():                                  # (HEAD_EVENTS) his pickup by class; another's, seen or heard
-            c_ = self._hd_class(it)
-            self.hd_ev[i, HEAD_COL["took_" + c_]] += 1.0
-            if int(self.kind[self._match_of(i)]) != MOVE:
-                a2_ = getattr(self, "acq2", None)
-                for j in self._mates(i):
-                    sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
-                    if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
-                        self.hd_ev[j, HEAD_COL["en_took_" + c_]] += 1.0
         lab = self.item_def[it][4]
         if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) != MOVE:
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack
@@ -1043,46 +1028,6 @@ class GameSensesPart:
             sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
             if sees or (_norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                 self.v02_pk[j, self._slot(i), k] += 1.0
-
-    def note_combat(self, dealt, taken, frag, died):
-        """(HEAD_EVENTS) a frame's fighting, a value a player: the damage he dealt to other players and the damage he took
-        from anything (points, health and armor together), the frags he made of another player, his deaths of anything.
-        step() calls it from its books of the frame; a game server's plugin once a frame from the game's counts"""
-        if not self._hd_live():
-            return
-        e, C = self.hd_ev, HEAD_COL
-        e[:, C["dmg_dealt"]] += np.asarray(dealt, np.float32) / 100.0
-        e[:, C["dmg_taken"]] += np.asarray(taken, np.float32) / 100.0
-        e[:, C["frag"]] += np.asarray(frag, np.float32)
-        e[:, C["died"]] += np.asarray(died, np.float32)
-
-    def note_frame(self):
-        """(HEAD_EVENTS) once a frame, after the senses (acquired, seen_t; in a group acq2, seen2), the pain sound (pain_t)
-        and the weapon in hand (weapon) are set for it, and the state is the frame's: the frame is counted, with an enemy
-        noticed in view or not; a fresh pain sound (also an event sound heard); a change of
-        the weapon in hand; take-offs and landings from a fall. A spawn or a teleport (over 200 units in a frame) counts
-        for none of the last three"""
-        if not self._hd_live():
-            return
-        e, C, n = self.hd_ev, HEAD_COL, self.n
-        self.hd_frames += 1.0
-        a2_ = getattr(self, "acq2", None)
-        acq_ = np.asarray(a2_, bool).any(1) if a2_ is not None else np.asarray(self.acquired, bool)[:n]
-        pain_ = np.asarray(self.pain_t)[:n] < 0.5 * DT
-        e[:, C["en_seen"]] += acq_
-        e[:, C["en_pain"]] += pain_
-        e[:, C["en_heard"]] += pain_
-        s = self.state
-        gr_ = s[:, 6] > 0.5
-        pos_ = s[:, :3]
-        moved_ = _norm(pos_ - self.hd_pos, axis=1) > 200.0
-        e[:, C["takeoff"]] += self.hd_gr & ~gr_ & (s[:, 5] > 100) & ~moved_
-        e[:, C["fall_land"]] += ~self.hd_gr & gr_ & (self.hd_z0 - pos_[:, 2] >= HEAD_FALL_DROP) & ~moved_
-        e[:, C["weapon_change"]] += (self.weapon != self.hd_w) & ~moved_ & (self.hp > 0)
-        self.hd_z0 = np.where(gr_ | moved_, pos_[:, 2], self.hd_z0).astype(np.float32)
-        self.hd_gr = gr_
-        self.hd_pos = pos_.astype(np.float32).copy()
-        self.hd_w = np.array(self.weapon, copy=True)
 
     def _v02_clear(self, a, b):
         """is the line a -> b clear, for many pairs, as the eye sees (the sight mask); b may lie V02_SEE_TOL deep in a wall"""

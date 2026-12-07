@@ -177,17 +177,6 @@ class GameHandPart:
         self._rf_g = g_                                      # (AIM2_SPLIT: the same share for the world's place)
         return (known + (known - eye) * g_[:, None]).astype(np.float32)
 
-    def drift_clear(self, seats=None):
-        """(DRIFT_IN) no rate until two new perceived frames: a plugin calls it where it clears opp_hist, and on a frame
-        without observe()"""
-        if getattr(self, "drift_ang", None) is None:
-            return
-        s_ = slice(None) if seats is None else seats
-        self.drift_ok[s_], self.drift_sok[s_] = False, False
-        self.drift_s[s_] = 0.0
-        for q_ in getattr(self, "drift_q", []):
-            q_[1][s_] = False
-
     @staticmethod
     def _aim_at(e, p, yaw, pit):
         """degrees from his crosshair (yaw, pit in radians) to the points p seen from the eyes e: (yaw, pitch; + = left, down)"""

@@ -151,7 +151,6 @@ class GameRoundsPart:
         self._wsh_start(m, GAME_LEN - int(self.g_tick[m]) * DT)     # (WIN_SHAPE_K) PSI at the start, with the spawned stacks
         self.stag_first[m] = False
         self.stats["games"][15] += 1
-        self._hd_game(q, 1)                                 # (HEAD_EVENTS) the win label's game number
         if MOMENTS:
             self._moment_game(m)
 
@@ -289,7 +288,6 @@ class GameRoundsPart:
         """the whole game or late round of match m is over, at the limit (level is a draw: no overtime): into the counters"""
         if WIN_END and self.wb_tab is not None:              # (WIN_END) the result, before anything is cleared
             self._wb_result(m)
-        self._hd_result(m)                                   # (HEAD_EVENTS) the win label: the band of the final margin
         self._ot_over(m)
         if MOMENTS and self.game[m] > 2:                     # (a round begun from a saved moment: its own counters)
             return self._moment_end(m)
@@ -440,7 +438,6 @@ class GameRoundsPart:
         qa = np.array(q)
         self.g_tick[m], self.round_t[m] = tick, np.float32(tick * DT)
         self.game[m] = PRO_KIND
-        self._hd_game(qa, PRO_KIND)                          # (HEAD_EVENTS) the win label's game number
         self.g_snap[m] = -1                                  # (no moment is saved from it)
         self.g_ot[m] = 0
         self.stats["games"][15] -= 1                         # (_game_start counted a whole game begun)
