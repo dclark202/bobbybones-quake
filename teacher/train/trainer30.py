@@ -746,10 +746,6 @@ def main(run_path, settings_path=None):
     out = os.path.normpath(os.path.join(ROOT, a.runs_dir, RUN["run"]["name"]))     # the run's own folder: outside git, under data/
     os.makedirs(os.path.join(out, "snapshots"), exist_ok=True)
     maps = a.map.split(",")
-    course_keys = []
-    lab_json = os.path.join(ROOT, "maps", "testlab", "rooms.json")
-    if os.path.exists(lab_json):
-        course_keys = list(json.load(open(lab_json)).get("courses", {}))
     pipes = []
     w_group = [groups[w % len(groups)] for w in range(a.workers)]             # group size of each worker
     w_match = [max(2, (2 * a.matches // g_) // 2 * 2) for g_ in w_group]       # ... and its groups: about 2 x matches players
@@ -4056,8 +4052,7 @@ def main(run_path, settings_path=None):
                 "stack_bare", "stack_big", "stack_over", "first_wp", "fire_frames", "play_frames",
                 "jump_tries", "jump_over", "jump_short", "jump_far", "jump_frames", "move_frames", "move_arrive", "move_speed", "move_fast",
                 "rj_tries", "rj_over", "rj_frames", "rj_shots",
-                "hurt_dmg", "legs", "games", "open", "moments", "overtime", "rail_start", "pro_start", "people_start", "gen_start", "run_item")
-    MAP_KEYS = MAP_KEYS + ("st_stuck", "ez_pass", "st_jump", "nr")      # (2.3c) the stuck counter, the easy items, take-offs, the rows: by map too
+                "hurt_dmg", "legs", "games", "open", "overtime", "pro_start", "run_item")
 
     ACT = RS = STOP = None
     OBS_POOL = [None, None]                                              # (--overlap) the host's two input buffers [players, steps, inputs]
@@ -8080,9 +8075,7 @@ def main(run_path, settings_path=None):
                             blind_rockets=dict(per_player_min=round(float(agg.get("blind_rl", 0) / max(1e-9, NP * T * DT_MIN)), 3),          # (BLIND_RULE)
                                                how={k_: round(float(np.atleast_1d(agg.get("blind_rl_how", np.zeros(5)))[i_] / max(1, agg.get("blind_rl", 0))), 3)
                                                     for i_, k_ in enumerate(("wasted", "jump", "near", "way", "place", "ahead")) if i_ < len(np.atleast_1d(agg.get("blind_rl_how", np.zeros(5))))}),
-                            prefire_frames=int(agg.get("prefire_frames", 0)), **({"prefire_ahead": int(agg["prefire_ahead"])} if "prefire_ahead" in agg else {}),
-                            **({"ahead_lives": round(float(np.atleast_1d(agg["ahead_lives"])[1] / max(1.0, float(np.atleast_1d(agg["ahead_lives"])[0]))), 4),
-                                "ahead_p": float(getattr(E_, "BLIND_AHEAD_P", 0.0))} if "ahead_lives" in agg else {}),     # (BLIND_AHEAD_P) his lives begun with the waiver
+                            prefire_frames=int(agg.get("prefire_frames", 0)),
                             blind_charged_frames=int(agg.get("blind_bill", 0)),
                             speed_pay_per_player_min=round(float(agg.get("speed_pay", 0.0) / max(1e-9, NP * T * DT_MIN)), 4),             # (SPEED_PAY: on his way in games)
                             speed_pay_run_per_player_min=round(float(agg.get("speed_pay_run", 0.0) / max(1e-9, NP * T * DT_MIN)), 4),     # ... in item runs
@@ -8180,18 +8173,6 @@ def main(run_path, settings_path=None):
                    vs_persona={n_: [round(float(agg["vs_persona"][0, j] / max(1.0, agg["vs_persona"][2, j]) * 2400), 2),
                                     round(float(agg["vs_persona"][1, j] / max(1.0, agg["vs_persona"][2, j]) * 2400), 2)]
                                for j, n_ in enumerate(PERSONAS)},
-                   course={key: dict(speed=int(agg["course"][k_, 5] / max(1.0, agg["course"][k_, 6])),
-                                     finishes_per_min=round(float(agg["course"][k_, 1] / max(1.0, agg["course"][k_, 6]) * 2400), 2),
-                                     falls_per_min=round(float(agg["course"][k_, 7] / max(1.0, agg["course"][k_, 6]) * 2400), 2))
-                           for k_, key in enumerate(course_keys) if agg["course"][k_, 6] > 0},
-                   arena=dict(frags_per_min=round(float(agg["arena"][0] / max(1.0, agg["arena"][1]) * 2400 * G), 2),
-                              speed=int(agg["arena"][2] / max(1.0, agg["arena"][1])),
-                              in_view=round(float(agg["arena"][3] / max(1.0, agg["arena"][1])), 3),
-                              damage_per_min=round(float(agg["arena"][4] / max(1.0, agg["arena"][1]) * 2400), 1),
-                              standing=round(float(agg["arena"][5] / max(1.0, agg["arena"][1])), 3),
-                              looking_up_or_down=round(float(agg["arena"][6] / max(1.0, agg["arena"][1])), 3),
-                              crouched=round(float(agg["arena"][7] / max(1.0, agg["arena"][1])), 3),
-                              zoomed=round(float(agg["zoom_frames"] / max(1.0, agg["arena"][1])), 3)),
                    yard=dict(mega_per_player_min=round(float(agg.get("big_taken", np.zeros(2))[0] / (G * sim_min)), 3),
                              red_armor_per_player_min=round(float(agg.get("big_taken", np.zeros(2))[1] / (G * sim_min)), 3),
                              mega_lay_s=round(float(agg.get("big_wait", np.zeros(2))[0] / max(1.0, agg.get("big_taken", np.zeros(2))[0])), 1),
@@ -8210,8 +8191,6 @@ def main(run_path, settings_path=None):
                                died=round(float(agg["intent_trips"][3] / max(1.0, agg["intent_trips"][0])), 3),
                                reach_s=round(float(agg["intent_reach"] / max(1.0, agg["intent_trips"][1])), 1),
                                seek=round(seek_now, 3)),
-                   run_and_gun=dict(damage_per_min=round(float(agg["gun"][0] / max(1.0, agg["gun"][1]) * 2400), 1),
-                                    speed=int(agg["gun"][2] / max(1.0, agg["gun"][1]))),
                    keys=dict(asked_per_s=round(float(agg["key_asked"] / max(1.0, G * sim_min * 60)), 2),
                              changes_per_s=round(float(agg["key_changes"] / max(1.0, G * sim_min * 60)), 2),
                              refused=round(float(agg["key_blocked"] / max(1.0, agg["key_blocked"] + agg["key_changes"])), 3)),
@@ -8238,10 +8217,6 @@ def main(run_path, settings_path=None):
                                     dmg_with_it=round(float(sy_[6] / max(1.0, sy_[5])), 3),
                                     frags_per_death=round(float(sy_[8] / max(1.0, sy_[9])), 2))
                           for nm_, sy_ in zip(("general", "rockets", "rail", "lightning"), agg["style"])} if "style" in agg else {},
-                   collect_fight=dict(rounds=int(agg.get("cf_rounds", 0)), stack_kills=int(agg.get("cf_stack_kills", 0)),
-                                      plain_kills=int(agg.get("cf_plain_kills", 0))),
-                   items_room=dict(mega_per_2min=round(float(agg["lab_items"][0] / max(1.0, agg["lab_items"][2]) * 4800), 2),
-                                   red_armor_per_2min=round(float(agg["lab_items"][1] / max(1.0, agg["lab_items"][2]) * 4800), 2)),
                    demo=dict(weight=round(demo_w, 3), loss=round(float(demo_l), 3), keys_right=round(demo_acc[0], 3),
                              vertical_right=round(demo_acc[1], 3), turn_within_one_bin=round(demo_acc[2], 3)),
                    crouch=round(float(agg["duck_frames"] / max(1, agg["play_frames"])), 3),
@@ -8344,16 +8319,10 @@ def main(run_path, settings_path=None):
                 K_ = head2_.CMB_KINDS                                    # p by kind (the learner's pass); the simulators' count (stats["cmb"]); the
                 NK_ = len(K_)                                            # brain's pass lesson; the pointer's sizes; the fire push and its credit
                 ca_ = CMB_ACC.cpu().numpy() if (CMB or FCR) else np.zeros(2 + 2 * NK_ + 7)
-                c_ = np.atleast_1d(agg.get("cmb", np.zeros(1 + 4 * NK_))).astype(np.float64)
-                c_ = c_ if len(c_) == 1 + 4 * NK_ else np.zeros(1 + 4 * NK_)
                 q_ = lambda x_, y_, d_=4: round(float(x_) / max(1.0, float(y_)), d_)
                 rec["cmb"] = dict(
                     g=round(CG_R, 5), g_next=round(CMB_GV[0], 5), padd=round(PADD_V[0], 5), asked=int(ca_[0]), p_order=q_(ca_[1], ca_[0]),
                     drawn={k_: q_(ca_[2 + j_], ca_[0]) for j_, k_ in enumerate(K_)}, p={k_: q_(ca_[2 + NK_ + j_], ca_[0]) for j_, k_ in enumerate(K_)},
-                    sim=dict(asked=int(c_[0]), chosen={k_: int(c_[1 + j_]) for j_, k_ in enumerate(K_)},
-                             frames={k_: int(c_[1 + NK_ + j_]) for j_, k_ in enumerate(K_)},
-                             arrived={k_: int(c_[1 + 2 * NK_ + j_]) for j_, k_ in enumerate(K_)},
-                             dealt={k_: round(float(c_[1 + 3 * NK_ + j_]), 1) for j_, k_ in enumerate(K_)}),
                     passodds=dict(w=round(a.pass_w, 4), loss=q_(ca_[10], ca_[11], 5), brier=q_(ca_[12], ca_[11], 5), base=q_(ca_[13], ca_[11]),
                                   questions=int(ca_[11])) if PASS else None,
                     w=dict(ok_s=round(float(pol.head2.ok_s.weight.norm()), 5), ok_c=round(float(pol.head2.ok_c.weight.norm()), 5),
@@ -8367,18 +8336,6 @@ def main(run_path, settings_path=None):
                                            way_add=q_(SUM_ACC[11], SUM_ACC[10])) if CMB else None),
                     fire=dict(add=round(FADD_V[0], 5), fsc=round(float(pol.head2.fsc.weight.norm()), 5), credit=round(a.h2_fpg, 4) if FCR else None,
                               frames=int(ca_[14]), pg=q_(ca_[15], ca_[14], 6), clip_share=q_(ca_[16], ca_[14])) if FIRE else None)
-            if False or False or ("ez_pass" in agg) or ("st_stuck" in agg):   # (2.3c, the card's "Reported every update") the easy items, the rows,
-                try:                                                    # the pickup pay, stuck, take-offs, the value parts (a readout: never stops the run)
-                    import near23 as near23_r
-                    rec["c23"] = near23_r.record(agg, agg_map, None, list(E_.EZ_KINDS), list(E_.EZ_VARS), list(getattr(E_, "NR_STATS", ())),
-                                                 nrs=(R.get("nrs").cpu().numpy() if R.get("nrs") is not None else None),
-                                                 nr_acc=(None), vp_ev=VP_EV, pick23=bool(getattr(E_, "PICK23", False)))
-                    rec["c23"]["near_rows_share"] = None
-                    rec["c23"]["readouts_cal"] = (O22_ST[0] or {}).get("readouts_cal")   # (fight odds, danger: by tenths [rows, predicted, observed])
-                    for ln_ in near23_r.flags(rec["c23"]):
-                        print(ln_, flush=True)
-                except Exception as e_c23:                               # noqa: BLE001
-                    rec["c23"] = dict(record_error=repr(e_c23)[:300])
             if HELD and HELD_ST[0] is not None:                          # (2.1c) the held draw of his seats this rollout: the share played, the share
                 HG_R, hc_ = HELD_ST[0]                 # of seat-frames on it, its readings a seat-second, the share that were new
                 rec["held"] = dict(g=round(HG_R, 5), g_next=round(HELD_GV[0], 5), share=round(hc_[1] / max(1.0, hc_[0]), 4),   # draws, changes mid-trip a
@@ -8440,14 +8397,6 @@ def main(run_path, settings_path=None):
                                   after_sound=int(kp_[15]), after_sound_changed=q_(kp_[14], kp_[15])),
                     pull=dict(s=q_(ka_[7], ka_[0]), hands=q_(ka_[8], ka_[0]), own=q_(ka_[9], ka_[0])),    # (1.7a) the logit's parts, mean size where it decided
                     arrived=dict(share=q_(ka_[10], ka_[0]), p=q_(ka_[11], ka_[10]), redecide_drawn=q_(ka_[12], ka_[10])))
-                k3_ = np.atleast_1d(agg.get("keep3", np.zeros(10))).astype(np.float64)    # (2.1, KEEP_ZONE) by zone: the guards' numbers
-                if len(k3_) == 10 and (k3_[0] + k3_[3]) > 0:
-                    rec["keep"]["zone"] = dict(
-                        share_zone=q_(k3_[0], k3_[0] + k3_[3]), zone_readings=int(k3_[1]), zone_changed=q_(k3_[2], k3_[1]),
-                        quiet_readings=int(k3_[4]), quiet_changed=q_(k3_[5], k3_[4]),     # (the guard: quiet re-decisions a reading)
-                        quiet_changes_a_player_min=round(float(k3_[5]) / max(1e-9, float(k3_[3]) * E_.DT / 60.0), 3),
-                        zone_layer=dict(decided=int(k3_[6]), redecide=q_(k3_[7], k3_[6])),
-                        quiet_layer=dict(decided=int(k3_[8]), redecide=q_(k3_[9], k3_[8])))
                 if KQ:                                                   # (2.1) the quiet layer: its share, its weights (the stay value, the age, the signals)
                     rec["keep"]["quiet"] = dict(g=round(KQG_R, 5), g_next=round(KEEPQ_GV[0], 5),
                                                 w=[round(float(x_), 4) for x_ in pol.head2.keepq.weight[0]], bias=round(float(pol.head2.keepq.bias), 4))
@@ -8573,10 +8522,6 @@ def main(run_path, settings_path=None):
                 head_old=(("his whole pay (the table + the win part)")),
                 head_ins=None,
                 **({}))
-        if agg.get("fol_n"):                                             # (1.9a, FOLLOW_PAY) of the seat-frames under an instruction: "doing", the pay
-            fn_ = float(agg["fol_n"])
-            rec["follow"] = dict(seat_secs=round(fn_ * float(E_.DT), 1), doing=round(float(agg.get("fol_doing", 0.0)) / fn_, 4),
-                                 pay_per_seat_min=round(float(agg.get("fol_pay", 0.0)) / fn_ / float(E_.DT) * 60.0, 5))
         if agg.get("ji_n"):                                              # (1.9a, JUDGE_ITEMS) the head's stream: its size, the judge's without the
             jn_ = float(agg["ji_n"])                                     # items, and the items' part's (a frame's |change|, the game seats)
             rec["judge_items"] = dict(head_abs=round(float(agg["ji_h"]) / jn_, 7), judge_abs=round(float(agg["ji_w"]) / jn_, 7),
@@ -8730,13 +8675,6 @@ def main(run_path, settings_path=None):
             pm_ = max(1e-9, NP * T * DT_MIN)
             rec["hop"] = dict(pay_per_player_min=round(float(agg["hop_pay"] / pm_), 4), paying_per_min=round(float(agg.get("hop_n", 0) / pm_), 2),
                               takeoffs_per_min=round(float(agg.get("hop_takeoffs", 0) / pm_), 2), chains_per_min=round(float(agg.get("hop_chains", 0) / pm_), 2))
-        if "rg_far" in agg:                                              # (RG_FAR_PRICE) the far rail's fixed price
-            rf_ = np.atleast_1d(agg["rg_far"]).astype(np.float64)
-            pm_ = max(1e-9, NP * T * DT_MIN)
-            rec["rg_far"] = dict(price=float(getattr(E_, "RG_FAR_PRICE", 0.0)), dist=float(getattr(E_, "RG_FAR_DIST", 0.0)),
-                                 rail_shots_per_player_min=round(float(rf_[0] / pm_), 3), far_share=round(float(rf_[1] / max(1.0, rf_[0])), 3),
-                                 far_price_mean=round(float(rf_[2] / max(1.0, rf_[1])), 4),          # what a far shot cost
-                                 base_price_mean=round(float(rf_[3] / max(1.0, rf_[1])), 4))         # ... and what SHOT_COST would have asked
         if "big_seq" in agg:                                             # (BIG_PICK_SEQ) the big three by order a life: pickups and pay a player-minute
             bs_ = np.atleast_1d(agg["big_seq"]).astype(np.float64)
             pm_ = max(1e-9, NP * T * DT_MIN)
@@ -8744,25 +8682,6 @@ def main(run_path, settings_path=None):
                                   pickups_per_player_min=[round(float(x_ / pm_), 4) for x_ in bs_[:3]],     # first, second, third
                                   pay_per_player_min=round(float(bs_[3:].sum() / pm_), 4),
                                   pay_by_order_per_player_min=[round(float(x_ / pm_), 4) for x_ in bs_[3:]])
-        if "hop_chain" in agg:                                           # (HOP_CHAIN) chains of hops: how many, how long, what they paid
-            hc_ = np.atleast_1d(agg["hop_chain"]).astype(np.float64)
-            C_ = {k_: i_ for i_, k_ in enumerate(E_.HC_COLS)}
-            hh_ = hc_[len(E_.HC_COLS):]                                  # ended chains by length 1 .. HC_BINS (and over)
-            ln_ = np.arange(1, len(hh_) + 1)
-            n2_ = hh_[1:].sum()                                          # (a chain: two hops or more)
-            cs_ = np.cumsum(hh_[1:]) / max(1.0, n2_)
-            ch_ = max(1.0, hc_[C_["gained"]] + hc_[C_["kept"]] + hc_[C_["lost"]])
-            pm_ = max(1e-9, NP * T * DT_MIN)
-            rec["hop_chain"] = dict(chains_per_min=round(float(n2_ / pm_), 3), mean_len=round(float((hh_[1:] * ln_[1:]).sum() / max(1.0, n2_)), 2),
-                                    p95_len=int(ln_[1:][min(len(cs_) - 1, int(np.searchsorted(cs_, 0.95)))]) if n2_ > 0 else 0,
-                                    pay_per_player_min=round(float(hc_[C_["pay"]] / pm_), 4), paid_per_min=round(float(hc_[C_["paid"]] / pm_), 2),
-                                    takeoffs_per_min=round(float(hc_[C_["takeoffs"]] / pm_), 2),
-                                    gained=round(float(hc_[C_["gained"]] / ch_), 3), kept=round(float(hc_[C_["kept"]] / ch_), 3),
-                                    lost=round(float(hc_[C_["lost"]] / ch_), 3), unpaid=round(float(hc_[C_["kept_unpaid"]] / max(1.0, hc_[C_["gained"]] + hc_[C_["kept"]])), 3),
-                                    in_view=dict(takeoffs_per_min=round(float(hc_[C_["takeoffs_view"]] / max(1e-9, hc_[C_["frames_view"]] * DT_MIN)), 2),   # (the owner, 2026-10-19:
-                                                 unseen_takeoffs_per_min=round(float(hc_[C_["takeoffs"]] / max(1e-9, (hc_[C_["frames"]] - hc_[C_["frames_view"]]) * DT_MIN)), 2),   # no jumping in fights)
-                                                 share_of_time=round(float(hc_[C_["frames_view"]] / max(1.0, hc_[C_["frames"]])), 3),
-                                                 chains_ended=int(hc_[C_["ended_view"]])))
         if "jump_every" in agg:                                          # (JUMP_EVERY) the thumb between the hand's readings and on them
             je_ = np.atleast_1d(agg["jump_every"]).astype(np.float64)
             pm_ = max(1e-9, NP * T * DT_MIN)
@@ -8804,11 +8723,6 @@ def main(run_path, settings_path=None):
                                      win_size_per_player_min=round(float(WS_[1] / wm_), 4), flat_per_player_min=round(float(WS_[2] / wm_), 4),
                                      flat_size_per_player_min=round(float(WS_[3] / wm_), 4),
                                      size_ratio_win_to_flat=round(float(WS_[1] / max(1e-9, WS_[3])), 4))
-        if "win_shape" in agg:                                           # (v0.6.1, WIN_SHAPE_K) the shaping's sizes a player-minute in games
-            WH_ = np.atleast_1d(agg["win_shape"]).astype(np.float64)     # (the simulator's WSH_COLS)
-            hm_ = max(1e-9, float(WH_[0]) * DT_MIN)
-            rec["win_shape"] = dict(minutes=round(float(WH_[0]) * DT_MIN, 1), per_player_min=round(float(WH_[1] / hm_), 4),
-                                    size=round(float(WH_[2] / hm_), 4), cut_sum=round(float(WH_[3]), 4), cuts=int(WH_[4]))
         if "win_blend" in agg:                                           # (v0.5.1, WIN_W / FADE_V) the blend's sizes a player-minute in games
             WB_ = np.atleast_1d(agg["win_blend"]).astype(np.float64)     # (the simulator's WB_COLS): for sizing WIN_GAIN, the win part at
             bm_ = max(1e-9, float(WB_[0]) * DT_MIN)                      # G = 1 against the combat pay it replaces
@@ -8837,35 +8751,6 @@ def main(run_path, settings_path=None):
                             first_big_s=round(float(o_[9] / max(1.0, o_[10])), 2),                   # seconds to the first big pickup of a life
                             lives_with_a_big_pickup=round(float(o_[10] / max(1.0, o_[0])), 4))
             rec["openings"] = dict(open_(agg["open"]), by_map={m_: open_(v_["open"]) for m_, v_ in agg_map.items() if "open" in v_})
-        if "moments" in agg:                                             # (MID_START_P, SPAWN_START_P) rounds begun from saved moments of whole games
-            mo_ = np.atleast_1d(agg["moments"]).astype(np.float64)       # (the simulator's MOMENT_COLS)
-            rec["moments"] = dict(mid_begun=int(mo_[0]), spawn_begun=int(mo_[1]), mid_ended=int(mo_[2]), spawn_ended=int(mo_[3]),
-                                  no_moment_yet=int(mo_[4]),                                           # asked for with none saved: a whole game or a drill instead
-                                  time_share=dict(mid=round(float(mo_[5] / max(1.0, T * n_groups)), 4),  # of all the groups' time
-                                                  spawn=round(float(mo_[6] / max(1.0, T * n_groups)), 4)),
-                                  saved=dict(spawn=int(mo_[7]), mid=int(mo_[8])),
-                                  respawns=int(mo_[9]), with_a_believed_enemy=round(float(mo_[10] / max(1.0, mo_[9])), 4),
-                                  league_mid=dict(games=int(mo_[11]), won=int(mo_[12]), drawn=int(mo_[13]), lost=int(mo_[14])),
-                                  by_map={k_: [int(x_) for x_ in np.atleast_1d(v_["moments"])[[0, 1, 4, 7, 8]]]     # mid begun, spawn begun, none saved, saved spawn, saved mid
-                                          for k_, v_ in agg_map.items() if "moments" in v_})
-        if "rail_start" in agg:                                          # (RAIL_START_P) rail range starts: both at long range, the rail in hand
-            rs_ = np.atleast_1d(agg["rail_start"]).astype(np.float64)    # (the simulator's RAIL_START_COLS)
-            bd_ = ("near", "mid", "far")
-
-            def rs_rec(x_):
-                return dict(begun=int(x_[0]), ended=int(x_[2]), no_moment_yet=int(x_[1]),
-                            time_share=round(float(x_[3] / max(1.0, T * n_groups)), 4),                    # of all the groups' time
-                            early_share=round(float(x_[4] / max(1.0, T * n_groups)), 4),                   # ... in a start's first 10 s
-                            shots={b_: int(x_[5 + k_]) for k_, b_ in enumerate(bd_)}, hits={b_: int(x_[8 + k_]) for k_, b_ in enumerate(bd_)},
-                            frags={b_: int(x_[11 + k_]) for k_, b_ in enumerate(bd_)},
-                            hit_rate={b_: round(float(x_[8 + k_] / max(1.0, x_[5 + k_])), 3) for k_, b_ in enumerate(bd_)},
-                            first_shot_10s=round(float(x_[15] / max(1.0, x_[14])), 3),                     # counted seats with a rail shot within 10 s,
-                            first_shot_s=round(float(x_[16] / max(1.0, x_[15])), 2),                       # ... and the seconds to it
-                            start_distance=int(x_[18] / max(1.0, x_[0])), other_pair=int(x_[17]),
-                            league=dict(games=int(x_[19]), won=int(x_[20]), drawn=int(x_[21]), lost=int(x_[22])))
-            rec["rail_start"] = dict(rs_rec(rs_), p=float(getattr(E_, "RAIL_START_P", 0.0)), secs=float(getattr(E_, "RAIL_START_LEN", 0.0)),
-                                     by_map={k_: rs_rec(np.atleast_1d(v_["rail_start"]).astype(np.float64))
-                                             for k_, v_ in agg_map.items() if "rail_start" in v_})
         if "pro_start" in agg:                                           # (PRO_START_P) pro starts: rounds begun at moments of the pros' duels
             ps_ = np.atleast_1d(agg["pro_start"]).astype(np.float64)     # (the simulator's PRO_START_COLS)
 
@@ -8882,15 +8767,6 @@ def main(run_path, settings_path=None):
             rec["pro_start"] = dict(ps_rec(ps_), p=float(getattr(E_, "PRO_START_P", 0.0)), secs=float(getattr(E_, "PRO_START_LEN", 0.0)),
                                     by_map={k_: ps_rec(np.atleast_1d(v_["pro_start"]).astype(np.float64))
                                             for k_, v_ in agg_map.items() if "pro_start" in v_})
-        if "gen_start" in agg:                                           # (GEN_START_SHARE) the generated starts
-            gs_ = np.atleast_1d(agg["gen_start"]).astype(np.float64)
-            rec["gen_start"] = dict(begun=int(gs_[0]), near=int(gs_[1]), owned_per_seat=round(float(gs_[2] / max(1.0, 2 * gs_[0])), 3),
-                                    big_in_hand=round(float(gs_[3] / max(1.0, 2 * gs_[0])), 3), bias_reads=int(gs_[4]),
-                                    share=float(getattr(E_, "GEN_START_SHARE", 0.0)))
-        if "people_start" in agg:                                        # (PEOPLE_START_SHARE, MOMENT_WEIGHTED) the pro starts from people's games
-            pp_ = np.atleast_1d(agg["people_start"]).astype(np.float64)   # (the simulator's PEOPLE_START_COLS)
-            rec["people_start"] = dict(begun=int(pp_[0]), counted_seats=int(pp_[1]), as_the_person=int(pp_[2]), weighted_draws=int(pp_[3]),
-                                       share=float(getattr(E_, "PEOPLE_START_SHARE", 0.0)), weighted=int(getattr(E_, "MOMENT_WEIGHTED", 0)))
         if "run_item" in agg:                                            # (RUN_TARGET_W) item runs to the map's weighted targets
             ri_ = np.atleast_1d(agg["run_item"]).astype(np.float64)
             rec["run_item"] = dict(begun=int(ri_[0]), weighted=int(getattr(E_, "RUN_TARGET_W", 0)),
@@ -9001,31 +8877,6 @@ def main(run_path, settings_path=None):
                                in_hand={b_: round(float(RR_[7 + k_] / max(1.0, RR_[0])), 4) for k_, b_ in enumerate(bd_)},        # share of his time: the rail in hand, the enemy at that range
                                in_hand_in_view={b_: round(float(RR_[10 + k_] / max(1.0, RR_[0])), 4) for k_, b_ in enumerate(bd_)},   # ... and in view
                                pay_got_per_min=round(float(RR_[13] / lm_), 4), pay_lost_per_min=round(float(RR_[14] / lm_), 4))
-        if True and "rdrill" in agg:                                   # (2.2e, RDRILL) the rail drill: its share, his shots by the true distance, the pay terms
-            RD_ = np.atleast_1d(agg["rdrill"]).astype(np.float64)        # on his drill frames (every term but dmg_dealt and rail must be exactly 0),
-            RB_ = np.atleast_1d(agg.get("rdr_band", np.zeros(len(E_.RDR_BANDS)))).astype(np.float64)   # who learnt from them
-            RS_ = np.asarray(agg.get("rdr_shot", np.zeros((len(E_.RDR_SB), 3))), np.float64).reshape(len(E_.RDR_SB), 3)
-            RP_t = np.asarray(agg.get("rdr_pt", np.zeros((2, len(E_.PAY_TERMS)))), np.float64).reshape(2, -1)
-            sbn_ = ["<500", "500-750", "750-1000", "1000-1250", "1250+"]
-            keep_t = ("dmg_dealt", "rail")
-            rec["rdrill"] = dict(
-                share_live=float(getattr(E_, "RDRILL_P", 0.0)),
-                learner_frames_in_drills=(round(RDR_FR[0] / max(1.0, RDR_FR[1]), 4) if RDR_FR is not None else None),
-                his_minutes=round(float(RD_[4]) * DT_MIN, 2), begun=int(RD_[0]), ended=int(RD_[1]), placements=int(RD_[2]),
-                placements_after_death=int(RD_[3]), deaths=int(RD_[7]), mean_placement_dist=round(float(RD_[6] / max(1.0, RD_[2])), 1),
-                rail_in_hand=round(float(RD_[11] / max(1.0, RD_[4])), 4), items_touched=int(RD_[12]), weapons_taken_away=int(RD_[13]),
-                target_reversals_per_min=round(float(RD_[10] / max(1e-9, float(RD_[5]) * DT_MIN)), 1),
-                shots=int(RS_[:, 0].sum()), hits=int(RS_[:, 1].sum()), hit_rate=round(float(RS_[:, 1].sum() / max(1.0, RS_[:, 0].sum())), 4),
-                shots_per_min=round(float(RS_[:, 0].sum() / max(1e-9, float(RD_[4]) * DT_MIN)), 2),
-                off_body=round(float(RS_[:, 2].sum() / max(1.0, RS_[:, 0].sum())), 4),
-                by_band={b_: dict(shots=int(RS_[k_, 0]), hit_rate=round(float(RS_[k_, 1] / max(1.0, RS_[k_, 0])), 4),
-                                  off_body=round(float(RS_[k_, 2] / max(1.0, RS_[k_, 0])), 4)) for k_, b_ in enumerate(sbn_)},
-                placements_by_band={str(d_): int(RB_[k_]) for k_, d_ in enumerate(E_.RDR_BANDS) if RB_[k_] > 0},
-                pay_terms={t_: dict(sum=float(RP_t[0, k_]), size=float(RP_t[1, k_])) for k_, t_ in enumerate(E_.PAY_TERMS) if t_ in keep_t},
-                pay_other_size=float(sum(RP_t[1, k_] for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_t)),
-                pay_other_terms_nonzero=[t_ for k_, t_ in enumerate(E_.PAY_TERMS) if t_ not in keep_t and RP_t[1, k_] != 0.0],
-                vector_norm=round(float(pol.rdr_emb.norm()), 6), vector_grad=(round(float(RDR_ACC[0]) / max(1.0, RDR_ACC[1]), 6) if RDR_ACC else None),
-                vector_steps=(int(RDR_ACC[1]) if RDR_ACC else None), nonfinite_inputs=RDR_NF or {}, pieces_skipped=int(RDR_SKIP[0]))
         if MOVE25_ON:
             rec["move25"] = dict(
                 value=VEV, frames_course=RCE_FR,
@@ -9046,37 +8897,6 @@ def main(run_path, settings_path=None):
         if "stagger" in agg:                                             # (STAGGER_START) the first whole games begun at a drawn point of the clock
             SG_ = np.atleast_1d(agg["stagger"]).astype(np.float64)
             rec["stagger"] = dict(games=int(SG_[0]), start_s_mean=round(float(SG_[1] / max(1.0, SG_[0])), 1))
-        if "jump_cost" in agg:                                           # (JUMP_COST) take-offs costed: per minute of a counted seat where it applies
-            JC_ = np.atleast_1d(agg["jump_cost"]).astype(np.float64)     # (the simulator's JC_COLS; alive, nobody in view, games and item runs)
-            jm_ = max(1e-9, float(JC_[0]) * DT_MIN)
-            rec["jump_cost"] = dict(cost=float(getattr(E_, "JUMP_COST", 0.0)), minutes=round(float(JC_[0]) * DT_MIN, 1),
-                                    takeoffs_per_player_min=round(float(JC_[1]) / jm_, 2), cost_per_player_min=round(float(JC_[2]) / jm_, 4))
-        if "watch" in agg and "watch_x" in agg:                          # (WATCH_PAY) the look-back score at a fresh sighting by the weapon in hand
-            WA_ = np.asarray(agg["watch"], np.float64).reshape(2, -1)    # (the simulator's stats["watch"]: sightings, score summed; WATCH_X_COLS)
-            WX_ = np.atleast_1d(agg["watch_x"]).astype(np.float64)
-            wn_ = [(w_, k_) for k_, w_ in enumerate(E_.WEAPONS) if w_ != "hmg"]
-            rec["watch"] = dict(pay=float(getattr(E_, "WATCH_PAY", 0.0)), n=dict({w_: int(WA_[0, k_]) for w_, k_ in wn_}, all=int(WA_[0].sum())),
-                                score=dict({w_: round(float(WA_[1, k_] / max(1.0, WA_[0, k_])), 3) for w_, k_ in wn_},
-                                           all=round(float(WA_[1].sum() / max(1.0, WA_[0].sum())), 3)),
-                                pay_sum=round(float(WX_[1]), 6), pay_counted=round(float(WX_[2]), 5), pay_abs=round(float(WX_[3]), 5))
-        if "lg_quiet" in agg:                                            # (LG_QUIET_COST) the LG carried while the enemy is away, by his own senses
-            LQ_ = np.atleast_1d(agg["lg_quiet"]).astype(np.float64)      # (the simulator's LGQ_COLS; counted seats, alive, games)
-            LW_ = np.atleast_1d(agg.get("lg_quiet_w", np.zeros(len(E_.WEAPONS)))).astype(np.float64)
-            lqm_ = max(1e-9, float(LQ_[0]) * DT_MIN)
-            ws_ = LW_ / max(1.0, float(LW_.sum()))
-            ix_ = {w_: k_ for k_, w_ in enumerate(E_.WEAPONS)}
-            rec["lg_quiet"] = dict(cost=float(getattr(E_, "LG_QUIET_COST", 0.0)), minutes=round(float(LQ_[0]) * DT_MIN, 1),
-                                   cost_per_player_min=round(float(LQ_[3]) / lqm_, 4), quiet_share=round(float(LQ_[1] / max(1.0, LQ_[0])), 4),
-                                   lg_quiet_share=round(float(LQ_[2] / max(1.0, LQ_[0])), 4),     # of his time in games: the LG in hand while quiet
-                                   in_hand_quiet=dict(lg=round(float(ws_[ix_["lg"]]), 4), rl=round(float(ws_[ix_["rl"]]), 4), rg=round(float(ws_[ix_["rg"]]), 4),
-                                                      other=round(float(1.0 - ws_[ix_["lg"]] - ws_[ix_["rl"]] - ws_[ix_["rg"]]), 4)))
-        if "lg_late" in agg and "lg_late_n" in agg:                      # (LG_QUIET_COST) weapon changes in the 2 s before a fresh sighting
-            LL_ = np.asarray(agg["lg_late"], np.float64).reshape(len(E_.WEAPONS), -1)
-            ln_ = float(np.atleast_1d(agg["lg_late_n"])[0])
-            pr_ = sorted(((float(LL_[a_, b_]), E_.WEAPONS[a_] + ">" + E_.WEAPONS[b_]) for a_ in range(LL_.shape[0]) for b_ in range(LL_.shape[1])
-                          if LL_[a_, b_] > 0), reverse=True)[:8]
-            rec.setdefault("lg_quiet", {})["late"] = dict(sightings=int(ln_), per_sighting=round(float(LL_.sum()) / max(1.0, ln_), 4),
-                                                          top={k_: int(v_) for v_, k_ in pr_})
         if UNI_GATE or UNI_RES:                                          # (v0.3.4 A, B) the parts' sizes
             with torch.no_grad():
                 rec["gate"] = {n_: round(float(sum(p_.abs().max() for p_ in getattr(pol, n_).parameters())), 6)

@@ -20,6 +20,44 @@ import cmd30c  # noqa: E402
 import patch  # noqa: E402
 
 
+def live_trainer_names(trainer_py):
+    """the trainer's own live names (its module-level LIVE_TRAINER tuples, read from its source; the rest of live.json is the simulator's)"""
+    import ast
+    names = set()
+    for node in ast.parse(open(trainer_py, encoding="utf-8").read()).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LIVE_TRAINER" for t in node.targets):
+            names |= {c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return names
+
+
+ARG_OF = {"TURN_MID_G": "--turn-mid-g", "DEAD_TOK_FADE": "--dead-tok-fade", "DMG_TAKEN_W": "--dmg-taken-w", "DMG_REWARD": "--dmg-reward"}
+
+
+def played_end(env, argv, src, trainer_py, out):
+    """(P1d) the environment and arguments at 3.0c's end values from frame 0; the record of what was set: <out>/played_end.json"""
+    live = json.load(open(os.path.join(src, "live.json"), encoding="utf-8"))
+    lt = live_trainer_names(trainer_py)
+    env, argv, rec = dict(env), list(argv), dict(env={}, args={}, trainer_cells={}, live_settings={})
+    for k, v in live.items():
+        if k in ARG_OF:
+            argv = cmd30c.set_arg(argv, ARG_OF[k], v)
+            rec["args"][ARG_OF[k]] = v
+        elif k in lt:
+            rec["trainer_cells"][k] = v                       # (no argument: the live file sets the cell before the first rollout)
+        else:
+            rec["env"][k] = [env.get(k), str(v)]
+            env[k] = str(v)
+    for ln in open(os.path.join(src, "live_settings.env"), encoding="utf-8").read().splitlines():
+        ln = ln.strip()
+        if ln and not ln.startswith("#") and "=" in ln:
+            k, v = (x.strip() for x in ln.split("=", 1))
+            rec["live_settings"][k] = [env.get(k), v]
+            env[k] = v
+    os.makedirs(out, exist_ok=True)
+    json.dump(rec, open(os.path.join(out, "played_end.json"), "w"), indent=1)
+    return env, argv
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tree", required=True)
@@ -35,6 +73,11 @@ def main():
     ap.add_argument("--seed", type=int, default=None, help="the trainer's --seed (its torch and numpy streams; the simulators are seeded as always)")
     ap.add_argument("--coverage", action="store_true")
     ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--played-end", action="store_true",
+                    help="3.0c's END values from the first frame (P1d): every simulator name of the run's final live.json and "
+                         "live_settings.env set in the environment (as the trainer's live read writes them, str(value)), and the "
+                         "trainer's own live names that are arguments (--turn-mid-g, --dead-tok-fade) given at their end values; the live "
+                         "file then changes no simulator value, and its trainer cells are set before the first rollout's first action")
     a = ap.parse_args()
     tree = os.path.abspath(a.tree)
     run = os.path.join(tree, "data", "sim_runs", a.run)
@@ -60,6 +103,8 @@ def main():
     for k, v in (("--workers", a.workers), ("--matches", a.matches), ("--minibatches", a.minibatches), ("--max-updates", a.updates),
                  ("--minutes", 100000), ("--seed", a.seed), ("--run", a.run), ("--league-table", os.path.join(tree, "data", "sim_runs", "league_table_w045.json"))):
         argv = cmd30c.set_arg(argv, k, v)
+    if a.played_end:
+        env, argv = played_end(env, argv, a.src, tp, out=os.path.abspath(a.out))
     env.update(QLBOT_ROOT=tree, PYTHONDONTWRITEBYTECODE="1")
     if a.cpu:
         env["CUDA_VISIBLE_DEVICES"] = "-1"
