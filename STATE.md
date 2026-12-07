@@ -1,17 +1,17 @@
 # State
 
 **The one current place.** Updated in the same commit as anything that changes it. Other documents point here and never restate
-it. Last updated: 2026-12-06, evening.
+it. Last updated: 2026-12-07, morning.
 
 ## Now
 
 | | |
 |---|---|
-| **Running** | 3.0c, in the first repository (`duel_gru_3_0c`, its commit `47f2017`): started 2026-12-06 14:17:52, stops after the first save at or past 06:00 on 12-07. From 2.2e's end; card `docs/runs/3.0c/CARD.md`; `WORKLOG.csv` W-029. Before it: 3.0b ended 12-06 07:59 after 120 updates, kept `keep/policy_end_30b.pt` |
+| **Running** | Nothing. 3.0c ended 2026-12-07 06:00:55 after 146 updates, exit 0; its end 177-23 against 2.2e's end in 3.0c's game, lightning 42%, but the view not smooth (1.23 / 4.27 deg/frame against 2.4i's 0.61 / 2.2). Report `docs/runs/3.0c/REPORT.md`; `WORKLOG.csv` W-029 |
 | **Next** | 3.1, the meld, which changes the network. Before it: the owner's answers to the meld page's forks; the brain, head, hands and critic pages; the server side of 3.0c for the play test (on the owner's word) |
 | **Being built** | The carry: the game brought here from the first repository at 3.0c, on branch `carry` (plan `docs/design/CARRY_PLAN.md`; `WORKLOG.csv` W-032, W-033; the branch's `docs/design/CARRY_REPORT.md`). Built and replaying identical on 20 recordings: the game in `game/` (32 files, 16,566 lines), one settings file (306 values), the interpreter pinned (Python 3.12.7, numpy 2.0.2, scipy 1.13.1), only the 907 inputs computed, every input declared by name in 44 groups, the old order only in `teacher/`, `step` and the set-up as 19 named phases each. Not merged. Open: the phases hold the old lines and local names; whole-game recordings wait; stages 5 to 7 (the teacher, the checks, names and tests) next. `main` holds rules, notes and 3.0c's run folder; no game code yet |
 | **Waiting on the owner** | The meld's page: its seven forks decided 12-06 (`docs/design/MELD.md` section 7; `WORKLOG.csv` W-036); two points open (section 8: the key budget, a pay line that reads the enemy's target). Next for him: the brain, head, hands and critic pages. No code for a part before its page is approved |
-| **Limits while 3.0c runs** | CPU work only, at most 4 cores outside the trainer's (the trainer holds mask `0xC03C3`, the run's helpers `0x3C3C`), below-normal priority. No graphics-card work until 3.0c has ended |
+| **Limits** | None from a run: nothing runs |
 
 ## The best network
 
@@ -19,7 +19,7 @@ it. Last updated: 2026-12-06, evening.
 |---|---|
 | **For play** | 3.0a's end, first repository: `data/sim_runs/duel_gru_3_0a/keep/policy_end_30a.pt`. Owner's play test 12-05: better than 2.2e and better weapon use, but the lightning aim is far too jittery |
 | **How it was judged** | 175-25 against 2.2e's end in 3.0a's game; 45-155 with each under its own hand; 31-169 in 2.2e's game. Each wins only in the game it trained in |
-| **The meld's teacher** | 3.0c's end, when it exists (owner 12-06, `WORKLOG.csv` W-031; 3.0b's end is not, for its hitscan, W-026): first repository, `data/sim_runs/duel_gru_3_0c/keep/` |
+| **The meld's teacher** | 3.0c's end (owner 12-06, `WORKLOG.csv` W-031): first repository, `data/sim_runs/duel_gru_3_0c/keep/policy_end_30c.pt`. 177-23 against 2.2e's end in 3.0c's game; not yet checked in 2.2e's game or with each seat under its own hand |
 | **The control for 3.0c** | 2.2e's end |
 | **On the public servers** | As the first repository's records have it; nothing from this repository |
 
@@ -57,7 +57,7 @@ it. Last updated: 2026-12-06, evening.
 
 | | |
 |---|---|
-| The first repository | `C:\Users\dacla\Documents\gh\BobbyBones`: kept as context and as the teacher's home. Read it; change nothing in it while 3.0c runs |
+| The first repository | `C:\Users\dacla\Documents\gh\BobbyBones`: kept as context and as the teacher's home. Read it; change nothing in it |
 | **The long-term plan for strategy** | `docs/design/STRATEGY_PLAN.md`: what strategy has to become, what the meld builds for it, what comes after, each line marked decided, proposed or open |
 | The decisions behind this repository | First repository, `docs/design/PROPOSAL_2026-12-05.md` (the status block at its top wins over its text) |
 | The research notes | `docs/research/`, carried over as written; their links to `PLAN.md`, `HISTORY.md` and run folders point into the first repository |
