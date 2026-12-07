@@ -217,9 +217,7 @@ they differ, this block wins.
    is re-read from its code when it exists.
 2. **"The enemy" leads to the enemy's believed place** in the teacher too, over the same table of ways the student's enemy row
    reads. Section 3.4's note that the teacher walks to the nearest item is gone.
-3. **The teacher has no movement network at its end** (owner 12-07, W-055: "ABSOLUTELY NOTHING should take over movement,
-   period"). Its three adds fade to zero on every frame, in a fight or out of one, over updates 0 to 25, and do not come back.
-   The teacher walks and fights by its own keys from its ways' inputs; there is no movement part to run beside the student.
+3. **The teacher's movement network adds nothing while he sees the enemy.** Its legs in a fight are its own.
 4. **The pros' holding places are out of the teacher's targets.** Its 9 targets are all rows the student has; the rows the
    teacher cannot choose are the pads only.
 5. **The teacher's hands choose body, then aim, then fire**: one body output over 27 combinations, the aim reading the body that
@@ -242,7 +240,8 @@ they differ, this block wins.
    it is pulled to the teacher's 27 odds with walk summed out, and walk to the teacher's walk key. The teacher's aim and fire
    odds are read with the student's played body and drawn steps. A locked finger: the pull is over the set of combinations
    that would play the same.
-4. **Movement keys on the enemy row** (proposed: pulled, in and out of sight, now that the teacher's way there is the way to the enemy and all its movement is its own keys' (W-055)). Replaces decided point 3 of section 7 if he agrees.
+4. **Movement keys on the enemy row** (proposed: pulled, in and out of sight, now that the teacher's way there is the way to
+   the enemy and its legs in a fight are its own). Replaces decided point 3 of section 7 if he agrees.
 5. **The hands' page**: the form of the joint choice in the new network (the owner continues that discussion here).
 6. **The gauntlet** (owner 12-07: "if what's keeping him from using it is an ammo issue it should be fixed"). Read on `carry`:
    the game does not hold him back by ammo. The weapon key needs only that he owns the weapon (`game/game_hand.py` 346-347; he
