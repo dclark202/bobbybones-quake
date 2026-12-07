@@ -220,5 +220,8 @@ sound). The owner: it goes into the model. Decided:
    with a loaded machine gun; an empty gun switches to the gauntlet last (`AUTO_ORDER`, `game_base1.py` 941); the weapon
    lesson never names it (`game/game_targets.py` 968-975; whether that lesson teaches in 3.0c is not read). Whether he ever
    holds it is not measured. Proposed: where the new network reads the weapons through shared weights, the gauntlet's ammo
-   reads as full and never falls; where it does not, the input goes (rule 7); and a fourth measurement on 3.0c's end: the
-   share of frames he holds the gauntlet, his gauntlet hits, and how often he is within 52 units of the enemy.
+   reads as full and never falls; where it does not, the input goes (rule 7).
+   **Decided 12-07** (W-042): that, and no measurement ("I do not care about the gauntlet, I just want him to not be
+   systematically locked out of it"). The rule for the new network: nothing in it or its training locks him out of a weapon he
+   owns: no mask, no lesson that leaves a weapon out, no input that reads as empty. The pull toward the teacher's weapon odds
+   fades to zero and is not a lock. A test holds it: with only the gauntlet usable, his weapon key takes it and it fires.
