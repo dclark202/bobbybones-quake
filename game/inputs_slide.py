@@ -1,7 +1,7 @@
 """(3.0d, CARD C1 and C2, DETAILS 3 inputs 1 to 7) The enemy's slide across his view, split into the enemy's part and his own; his
 sideways and closing speed against the line to the enemy; the time until he lands. Declared by name below in the form of
 game/inputs_declared.py (a new group, "slide", to be added to GROUPS when it is wired), made by pure functions of the game's state,
-and by `GameSlidePart._in_slide`, the group's function in the form every group has (a method of the game taking the frame's record).
+and by `GameSlidePart.slide_group` (to be named `_in_slide` when wired), the group's function in the form every group has (a method of the game taking the frame's record).
 
 The enemy as the `enemy` group has him (game/inputs_groups.py `_in_enemy`), the same values, not worked out again:
 - his seen place is the frame record's `known_a` (as old as his reaction time, with the aim's sight error), and the line runs from
@@ -128,9 +128,11 @@ def slide_inputs(eye, his_vel, eye_dz, enemy_place, enemy_vel, noticed, yaw, on_
 
 
 class GameSlidePart:
-    """the group's function, a method of the game (DuelEnv) as every group's is; to be added to the game's parts when wired"""
+    """the group's function, a method of the game (DuelEnv) as every group's is; to be added to the game's parts when wired. Named
+    `slide_group` until then (tests/test_inputs_declared.py holds every `_in_` method of game/ to a group of GROUPS): the wiring
+    renames it `_in_slide`, the name GROUP declares, in the same edit that adds GROUP to GROUPS"""
 
-    def _in_slide(self, F):
+    def slide_group(self, F):
         """the seven inputs from the frame's record: the enemy group's values (known_a, opp_vel, visible) and his own (eye, vel, yaw,
         ground); his eye's height kept from the last call (slide_eye_h) for its crouch speed; the floor under him by one ray down"""
         n = F.n

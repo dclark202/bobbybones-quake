@@ -99,7 +99,7 @@ def recorded(path, frames):
 
         def wrapped(F):
             out = orig(F)
-            x = S.GameSlidePart._in_slide(env, F)
+            x = S.GameSlidePart.slide_group(env, F)
             opp = np.asarray(F.opp)
             cap["now"] = dict(x=x, eye=np.array(F.eye, np.float64), vis=np.array(F.visible, bool), opp=opp,
                               tpos=np.array(env.state[opp, :3], np.float64), tvel=np.array(env.state[opp, 3:6], np.float64),
