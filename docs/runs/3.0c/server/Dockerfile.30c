@@ -1,0 +1,14 @@
+# 3.0c's play-test image (WORKLOG W-053). The 3.0b play-test image (qlbot:30b-0fea19a: the game's files, minqlx, the server files, the
+# maps, the Python packages) with the first repository's simulator, plugins and tools at the commit named in the tag copied over it and the
+# simulator's library built again, by the same line as its Dockerfile.reuse. minqlx, server/, maps/, entrypoint.sh and docs/MAPS.md are
+# unchanged since 0fea19a (git diff --stat 0fea19a <commit> on them is empty), and nothing under sim/, plugins/ or tools/ was deleted since,
+# so the result is what Dockerfile.reuse would build, without fetching the base system or packages again (built with --network none).
+# The context is the first repository's root:
+#   docker build --network none -f <this file> -t qlbot:30c-<commit> C:\Users\dacla\Documents\gh\BobbyBones
+ARG BASE=qlbot:30b-0fea19a
+FROM ${BASE}
+COPY sim /sim
+RUN cd /sim && gcc -O2 -shared -fPIC -w -DNDEBUG -fvisibility=hidden -Wl,-Bsymbolic -o libqsim.so sim_api.c q3/bg_pmove.c q3/bg_slidemove.c q3/bg_misc.c         q3/q_math.c q3/q_shared.c q3/cm_load.c q3/cm_patch.c q3/cm_polylib.c q3/cm_test.c q3/cm_trace.c -lm
+COPY plugins /ql/minqlx-plugins
+COPY tools /tools
+RUN sed -i 's/\r$//' /tools/*.sh && chmod +x /tools/watchdog.sh
