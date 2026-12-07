@@ -1,8 +1,8 @@
 # He must fight: the fault, what to do now, what to do after the meld
 
 **Status: proposed 2026-12-07, not decided.** Asked for by the owner (`WORKLOG.csv` W-049, his words there). Nothing is built.
-Where this page and `docs/runs/3.0d/AIM_PROPOSAL.md` differ, this page is the proposal: its part B (a small part beside the hands,
-with a cost on its size) is withdrawn for N3 below.
+Section 4 (now) is written out as 3.0d's card: `docs/runs/3.0d/CARD.md` with its `DETAILS.md`, `EVIDENCE.md` and `REVIEW.md`;
+where they differ, the card wins. This page keeps the fault as a whole and the plan after the meld.
 
 Read for this page: 3.0c's last training row (`data/sim_runs/duel_gru_3_0c/metrics.jsonl`, update 145, first repository); the
 carried game on branch `carry` at `01790e2` (`game/game_targets.py` 932-960 and 1008, `game/win_judge.py`'s head, `game/game_hand.py`,
@@ -59,7 +59,7 @@ because the teacher's is wrong there. A teacher that fights is worth more than a
 
 ## 4. Now: 3.0d, in the existing network
 
-Beside the fixes of W-046 and the aim's dice (`AIM_PROPOSAL.md` part A, unchanged).
+Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 
 **N1. "The enemy" leads to the enemy.** The target's way goes to where the brain believes he is (his seen place while seen). The
 game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
@@ -78,8 +78,7 @@ him to the fight and lets go when the fight starts.
 - **Fire:** the fire score also reads the body and the turn and pitch steps just drawn. New weights at zero.
 - Update 0 plays exactly as 3.0c's end. After that these are the hands' own weights, learnt at the hands' own rate.
 
-**N4. Inputs that tie body to aim** (11, all at zero weight at the start; definitions and scales of the first seven in
-`AIM_PROPOSAL.md` part C):
+**N4. Inputs that tie body to aim** (11, all at zero weight at the start; definitions and scales in `docs/runs/3.0d/DETAILS.md` 3):
 - the enemy's slide across his view, left-right and up-down, each split into the enemy's part and his own part (4);
 - his sideways and closing speed against the line to the enemy (2); the time until he lands (1);
 - **what each key would do:** the left-right slide 100 ms from now if he holds strafe left, nothing, or strafe right (3), and the
