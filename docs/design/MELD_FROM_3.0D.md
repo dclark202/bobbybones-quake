@@ -12,6 +12,13 @@ The point of the game is to fight; items matter only as they win fights. He does
 enemy" as its target 3.6% of the time, and that target walks him to an item. Nothing may steer him to items or take a fight from
 him. Movement, aim and fire are one choice inside the network, jump and crouch included. A meld from a collector gives a collector.
 
+## 1a. What the owner requires of the meld's network (12-07, W-058, his words)
+
+"This is the simple patch, the meld gets the full design. The meld network *must* be the principled one with the right
+aim+movement+fire cross references." 3.0d's movement-and-aim part is a patch bolted beside the old hands. The new network's
+hands decide movement, aim and fire together in their own outputs, each reading the others as it should, from the first update.
+The design of that is the meld session's, with the owner.
+
 ## 2. Decided, and what it does to the meld's page
 
 | Decided for 3.0d | What it means for `MELD.md` |

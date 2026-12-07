@@ -109,14 +109,8 @@ start. **The hunt does not end on sight:** `note_hunt` (carry-trainer `game/game
 enemy is in view, which ends the trip and gives the target's draw new random numbers as the fight starts. In 3.0d seeing him
 marks only the arrival; the hunt ends when he dies or nothing is believed of him.
 
-**WITHDRAWN (owner 12-07, W-057): the movement network stays exactly as in 3.0c, adding on every frame with a way; nothing switches or fades it. See `docs/runs/3.0d/CARD.md`, decision 6.** **A2 (owner 12-07, W-055: nothing takes over or pushes his movement, anywhere).** The movement network's three adds (W-047:
-into his memory's input, `legs_door`; the weighted choice, `legs_gate`; the direct layer, `legs_motor`; first repository
-`sim/train_duel_rnn.py` 3483, 3495-3506) are multiplied by one factor on the run's schedule: 1 at update 0, 0 at update 25, on
-every frame, in contact or not. From update 25 the part adds nothing and is deleted from the network that is saved at the end
-(rule 7). The earlier drafts (zero only in contact; a fade back over 2 seconds after sight is lost) are withdrawn. His ways stay
-as inputs: the `routes` group (the seconds and the first step to the big items) and the `intention` group (his goal and the way
-there), which after A1 hold the way to the enemy's believed place when that is his target. Per network, saved with it: 3.0c's
-end as the control plays with the factor at 1.
+**A2. The movement network is unchanged** (decided, W-057): it adds exactly as in 3.0c, on every frame with a way; nothing
+switches or fades it. Earlier drafts that zeroed it (in contact; everywhere) are withdrawn.
 
 **A3.** The eight holding-place targets get no odds: their scores are removed before the draw, in the hands' scores, the item
 picker's and the slow plan's alike, so the other targets keep their ratios; the slow plan's forecast is taken over the nine kept targets as well, so none of its
