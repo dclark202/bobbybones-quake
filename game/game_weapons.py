@@ -556,3 +556,325 @@ class GameWeaponsPart:
             if not how:
                 reward[i] -= BLIND_RL_DMG * self.dmg_reward
 
+    def _step_telefrags_falls_lava(self, rec):
+        """The frame's damage book begins: telefrags, fall damage, lava and slime.
+        Reads from the step's record: fall_dmg, fallers, n_seats, reward, seat_kind, state, state_before
+        Hands on: damage_book
+        Changes on the game: lava_t, stats, wet"""
+        fall, fallers, n, pkind, prev = rec.fall_dmg, rec.fallers, rec.n_seats, rec.seat_kind, rec.state_before
+        reward, s = rec.reward, rec.state
+        st = dict(dmg_taken=np.zeros(n, np.float32), dmg_enemy=np.zeros(n, np.float32), attacker=np.full(n, -1), kill_w={}, kicked=False,
+                  by={}, killer=np.full(n, -1))               # damage per (attacker, victim) this frame; who took him below zero
+        tp_ = np.nonzero((_norm(s[:, :3] - prev[:, :3], axis=1) > 200) & (self.hp > 0) & (pkind == NORMAL)
+                         & (self.run_k < 0))[0]          # (games only: in an item or jump run each player is alone)
+        for i in tp_:
+            for v in self._mates(int(i)):
+                if self.hp[v] > 0 and self.run_k[v] < 0 and not (RESPAWN_QL and self.rsp_wait[v] > 0):
+                    d_ = np.abs(s[v, :3] - s[i, :3])
+                    if d_[0] < MAXS[0] - MINS[0] and d_[1] < MAXS[1] - MINS[1] and d_[2] < MAXS[2] - MINS[2]:
+                        # his whole stack as damage, through the armor as any hit (armor takes 2/3 at most, so the
+                        # health always goes below zero)
+                        self._hit(int(i), int(v), G, float(self.hp[v] + self.armor[v]) + 1.0, np.zeros(3, np.float32), st)
+                        self.stats["telefrag"] = self.stats.get("telefrag", 0) + 1
+        for v in fallers:
+            took_f = self._damage(int(v), float(fall[v]))
+            self.stats["fall_dmg"] += float(fall[v])
+        self.lava_t = np.maximum(0.0, self.lava_t - DT).astype(np.float32)
+        live_ = np.nonzero(self.hp > 0)[0]
+        if len(live_):
+            pts_ = s[live_, None, :3] + np.array([[0, 0, MINS[2] + 1.0], [0, 0, 1.0], [0, 0, 26.0]], np.float32)[None]
+            cc_ = self.w.contents_n(pts_.reshape(-1, 3)).reshape(len(live_), 3)
+            liq_ = (cc_ & (C_LAVA | C_SLIME | C_WATER)) != 0
+            depth_ = liq_[:, 0].astype(np.int64) + (liq_[:, 0] & liq_[:, 1]) + (liq_[:, 0] & liq_[:, 1] & liq_[:, 2])
+            self.wet[:] = 0
+            self.wet[live_] = depth_
+            dmg_ = depth_ * (LAVA_DMG * ((cc_[:, 0] & C_LAVA) != 0) + SLIME_DMG * ((cc_[:, 0] & C_SLIME) != 0))
+            for k_ in np.nonzero((dmg_ > 0) & (self.lava_t[live_] <= 0))[0]:
+                v = int(live_[k_])
+                took_ = self._damage(v, float(dmg_[k_]))
+                st["dmg_taken"][v] += took_
+                self.stats["hurt_dmg"] += float(dmg_[k_])
+                self.lava_t[v] = LAVA_TICK
+
+        self._ps("course", reward)
+        rec.damage_book = st
+
+    def _step_trigger(self, rec):
+        """The trigger: reloads, an empty gun switched, the fire-toggle cost, ammo used, blind rockets, which shots leave this
+        frame (rockets and instant shots now, the others queued for the next), the shots, steps and landings heard, his belief's noise.
+        Reads from the step's record: duck_at_start, fire, n_seats, reward, seat_ids, seat_kind, state, state_before, waiting
+        Hands on: reward, shots_first_sub, shots_out, shots_weapon, target_duck, target_state
+        Changes on the game: ammo, cool, fire_cd, fire_prev, fire_q, fire_w, lgd_fire, stats, weapon"""
+        ar, fire, hs_duck0, n, out_, pkind = rec.seat_ids, rec.fire, rec.duck_at_start, rec.n_seats, rec.waiting, rec.seat_kind
+        prev, reward, s = rec.state_before, rec.reward, rec.state
+        # fire: a shot leaves one frame after the command
+        self.cool = np.maximum(0.0, self.cool - DT)
+        self.fire_cd = np.maximum(0.0, self.fire_cd - DT)
+        do_fire, do_w = self.fire_q, self.fire_w
+        ammo_ok = (self.ammo[ar, self.weapon] > 0) | (self.weapon == G)
+        shoot = fire & (self.cool <= 1e-4) & ammo_ok & self.has[ar, self.weapon]
+        self.lgd_fire = fire & (self.weapon == LG) & ammo_ok & self.has[ar, self.weapon] & (self.hp > 0)
+        dry = np.nonzero(fire & (self.cool <= 1e-4) & ~ammo_ok & (self.script == 0) & (self.hp > 0))[0]
+        if len(dry):
+            can = self.has[dry] & (self.ammo[dry] > 0)
+            can[:, G] = True
+            self.weapon[dry] = AUTO_ORDER[can[:, AUTO_ORDER].argmax(1)]
+            self.cool[dry] = np.maximum(self.cool[dry], NOAMMO_WAIT + SWITCH)
+            self.stats["auto_switch"] += len(dry)
+        self.cool = np.where(shoot, W_REFIRE[self.weapon], self.cool)
+        self.fire_cd = np.where(shoot, W_REFIRE[self.weapon], self.fire_cd)
+        if self.human_aim:                                  # nobody fires on the exact frame the reload ends
+            slow = shoot & (W_REFIRE[self.weapon] >= 0.4) & (self.script == 0)
+            jit_ = np.minimum(self.rng.exponential(RELOAD_JITTER, n), RELOAD_JITTER_MAX).astype(np.float32)   # (drawn as always: the stream is the same)
+            jit_ = jit_ * (np.asarray(self._sa("AIM3_RELOAD"), np.float64) * np.ones(n)).astype(np.float32)
+            self.cool = self.cool + slow * jit_
+        if out_ is not None:                                 # (RESPAWN_QL) a body waiting to respawn pays nothing for the trigger
+            reward -= FIRE_TOGGLE_COST * COST_FIRE_W * ((fire != self.fire_prev) & ~out_)
+        else:
+            reward -= FIRE_TOGGLE_COST * COST_FIRE_W * (fire != self.fire_prev)
+        self._ps("fire_toggle", reward)
+        self.fire_prev = fire.copy()
+        use = shoot & (self.weapon != G)                    # ammo is finite in every round kind
+        if getattr(self, "inf_ammo", False):               # test-suite aim rooms: ammo never runs out
+            use = use & False
+        self.ammo[ar[use], self.weapon[use]] -= 1
+        hum_ = (self.script == 0) & (self.hp > 0)
+        self.stats["fire_vis"] += int((fire & self.visible & hum_).sum())
+        self.stats["vis_frames_h"] += int((self.visible & hum_).sum())
+        self._ps("shot_price", reward)
+        if BLIND_RULE:
+            br_ = np.nonzero(use & (self.weapon == RL) & (self.script == 0) & (self.seen_t > 1.0) & (pkind != MOVE))[0]
+            if len(br_):
+                self._blind_rockets(br_, s, reward)
+        self._ps("blind_rocket", reward)
+        now_rl = shoot & (self.weapon == RL)
+        if now_rl.any():
+            do_fire = do_fire | now_rl
+            do_w = np.where(now_rl, RL, do_w)
+        self.fire_q, self.fire_w = shoot & ~now_rl, self.weapon.copy()
+        tg_, dk_ = s, self.duck                              # where the enemy's box is for an instant shot (FIRE_QL: the frame's start)
+        now_hs = shoot & (HS_W[self.weapon] | (self.weapon == PG) | (self.weapon == GL))
+        if now_hs.any():
+            do_fire = do_fire | now_hs
+            do_w = np.where(now_hs, self.weapon, do_w)
+        self.fire_q = self.fire_q & ~now_hs
+        hs_now = now_hs | (now_rl)   # (and with RL_QL the rocket's way too) these shots: the first substep's view
+        tg_, dk_ = prev, hs_duck0
+        self._hear(1, np.nonzero(shoot & (self.weapon != G))[0])
+        if self.rj_live:                                     # (RJ_RUN_P) rockets fired in rocket jump runs
+            self.stats["rj_shots"] += int((shoot & (self.weapon == RL) & self.rjrun & self._counted(ar)).sum())
+        foot_ = self._hf_steps(s[:, 6] > 0.5, prev[:, 6] > 0.5, s[:, 3:6], self.duck, self.hp > 0)
+        nz_ = (shoot & (self.weapon != G)) | ((prev[:, 6] > 0.5) != (s[:, 6] > 0.5))
+        self.hear(nz_ | foot_, foot=foot_ & ~nz_)
+        _nn_spd = HF_STEP_SPEED
+        self.note_noise(shoot & (self.weapon != G), (prev[:, 6] > 0.5) != (s[:, 6] > 0.5),      # (his belief of the enemy: the same events, for the one who makes them)
+                        (s[:, 6] > 0.5) & (np.hypot(s[:, 3], s[:, 4]) > _nn_spd) & ~self.duck)
+        self.note_shots(np.nonzero(shoot & (self.weapon != G))[0])
+        rec.target_duck, rec.shots_out, rec.shots_weapon, rec.shots_first_sub, rec.reward = dk_, do_fire, do_w, hs_now, reward
+        rec.target_state = tg_
+
+    def _step_shots(self, rec):
+        """The shots that leave: projectiles launched (a rocket meeting something within its first stretch explodes at once),
+        the shotgun's pellets, the instant traces (rail, lightning, machine guns, gauntlet) and their hits; then the knockback of
+        the hit players.
+        Reads from the step's record: damage_book, shots_first_sub, shots_out, shots_weapon, state, state_before, state_sub1,
+            target_duck, target_state, yaw_sub1
+        Hands on: state
+        Changes on the game: kn_hit, ra, rage, rbase, rnew, rp, rrest, rv, rw, seat_wc, state, stats"""
+        dk_, do_fire, do_w, hs_now = rec.target_duck, rec.shots_out, rec.shots_weapon, rec.shots_first_sub
+        hs_s1, hs_yaw1, prev, s, st = rec.state_sub1, rec.yaw_sub1, rec.state_before, rec.state, rec.damage_book
+        tg_ = rec.target_state
+        if do_fire.any():
+            yr, pr = np.radians(self.yaw), np.radians(self.pitch)
+            fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
+            eye = self._eye(s)
+            if True and hs_now.any():                     # (FIRE_QL) the eye and the yaw of the frame's first substep, the final pitch
+                yr = np.where(hs_now, np.radians(hs_yaw1), yr)
+                fdir[hs_now] = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)[hs_now]
+                eye[hs_now] = self._eye(hs_s1)[hs_now]
+            for i in np.nonzero(do_fire)[0]:
+                wpn = int(do_w[i])
+                hm = int(self.script[i] == 0)               # statistics count policy players only
+                kind = W_KIND[wpn]
+                name = WEAPONS[wpn]
+                vs_ = [int(x) for x in self.others[i]]
+                if kind == "proj":
+                    slot = np.nonzero(~self.ra[i])[0]
+                    if len(slot):
+                        k = slot[0]
+                        self.rp[i, k] = eye[i] + fdir[i] * 14.0
+                        self.rv[i, k] = fdir[i] * P_SPEED[wpn]
+                        self.rbase[i, k], self.rrest[i, k] = self.rp[i, k], False      # (MISSILE_POINT) its trBase
+                        if True and wpn == RL:           # (FIRE_QL) the velocity cut to whole units (SnapVector on trDelta)
+                            self.rv[i, k] = np.trunc(self.rv[i, k])
+                        if True and wpn == RL:             # (RL_QL) the muzzle at the first of the frame's three moves
+                            ahead_, eye_ = (RL_AHEAD_PT, RL_EYE_PT)
+                            o_ = prev[i, :3] + (s[i, :3] - prev[i, :3]) / 3.0
+                            mz_ = np.trunc(o_ + np.array([0.0, 0.0, eye_ - (VIEW_H - VIEW_H_DUCK) * float(self.duck[i])],
+                                                         np.float32) + fdir[i] * 14.0).astype(np.float32)
+                            a_ = mz_ + fdir[i] * (ahead_ + DT * P_SPEED[wpn])
+                            tr_ = self.w.trace(mz_, a_, mask=self.sight)
+                            span_ = ahead_ + DT * P_SPEED[wpn]
+                            near_ = mz_ + fdir[i] * min(ahead_, tr_["fraction"] * span_)
+                            opp_rl = vs_                    # (RL_QL) whom it can meet within its first stretch
+                            got_ = [q_ for q_ in opp_rl if bool(self._seg_box(mz_[None], near_[None].astype(np.float32),
+                                                                              s[q_:q_ + 1, :3],
+                                                                              np.where(self.duck[q_:q_ + 1], TOP_DUCK, TOP))[0])]
+                            if got_ or tr_["fraction"] * span_ <= ahead_:     # it meets something within its first stretch
+                                self.stats[name + "_shots"] += hm
+                                if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                                    self.seat_wc[i, WEAPONS.index(name), 0] += 1
+                                self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
+                                dv_ = min(got_, key=lambda q_: float(_norm(s[q_, :3] - mz_))) if got_ else None
+                                if True and got_:      # (MISSILE_POINT) the trace's end at the body it met
+                                    near_ = self._box_entry(mz_, near_.astype(np.float32), s[dv_, :3],
+                                                            TOP_DUCK if self.duck[dv_] else TOP)
+                                self._explode(i, wpn, near_.astype(np.float32), dv_,
+                                              fdir[i] if got_ else None, s, st, back=fdir[i])
+                                continue
+                            # at this frame's end it is ahead_ beyond the muzzle: placed so that the flight below
+                            # (one frame, this one) ends there
+                            self.ra[i, k], self.rnew[i, k], self.rw[i, k], self.rage[i, k] = True, False, wpn, 0.0
+                            self.rp[i, k] = mz_ + fdir[i] * (ahead_ - DT * P_SPEED[wpn])
+                            self.rbase[i, k] = mz_                  # (MISSILE_POINT) its trBase: the muzzle
+                            self.stats[name + "_shots"] += hm
+                            if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                                self.seat_wc[i, WEAPONS.index(name), 0] += 1
+                            self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
+                            continue
+                        if wpn == GL:                       # Quake lofts grenades a little (forward z + 0.2)
+                            d_ = fdir[i].copy()
+                            d_[2] += 0.2
+                            self.rv[i, k] = d_ / _norm(d_) * P_SPEED[wpn]
+                        if True and wpn != RL:           # (FIRE_QL) plasma and grenades as the game launches them
+                            self._fire_launch(i, k, wpn, eye[i], fdir[i], s, st)
+                            self.stats[name + "_shots"] += hm
+                            if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                                self.seat_wc[i, WEAPONS.index(name), 0] += 1
+                            self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
+                            continue
+                        # measured: rockets and grenades do not move on the frame they appear, plasma does
+                        self.ra[i, k], self.rnew[i, k], self.rw[i, k], self.rage[i, k] = True, wpn != PG, wpn, 0.0
+                        self.stats[name + "_shots"] += hm
+                        if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                            self.seat_wc[i, WEAPONS.index(name), 0] += 1
+                        self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
+                    continue
+                if kind == "pellet":                        # shotgun: 20 pellets, gaussian spread; expected hits
+                    self.stats[name + "_shots"] += hm * SG_PELLETS
+                    if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                        self.seat_wc[i, WEAPONS.index(name), 0] += SG_PELLETS
+                    self.stats[name + "_shots_vis"] += hm * SG_PELLETS * int(self.visible[i])
+                    for v in vs_:
+                        cz_, hz_ = (-4.0, 20.0) if (True and self.duck[v]) else (4.0, 28.0)
+                        tpos_ = tg_[v, :3] + np.array([0, 0, cz_], np.float32)
+                        to = tpos_ - eye[i]
+                        d = float(_norm(to)) + 1e-6
+                        if self.w.trace(eye[i], tpos_, mask=self.sight)["fraction"] < 0.999:
+                            continue
+                        hd = math.hypot(to[0], to[1]) + 1e-6
+                        ex = math.degrees(((math.atan2(to[1], to[0]) - yr[i]) + math.pi) % (2 * math.pi) - math.pi)
+                        eyv = math.degrees(-math.atan2(to[2], hd) - pr[i])
+                        wx, wy = math.degrees(math.atan2(15.0, d)), math.degrees(math.atan2(hz_, d))
+                        p = (_phi((wx - ex) / SG_SIGMA) - _phi((-wx - ex) / SG_SIGMA)) * \
+                            (_phi((wy - eyv) / SG_SIGMA) - _phi((-wy - eyv) / SG_SIGMA))
+                        hits = int(round(SG_PELLETS * min(1.0, max(0.0, p))))
+                        if hits:
+                            self.stats[name + "_hits"] += hm * hits
+                            if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                                self.seat_wc[i, WEAPONS.index(name), 1] += hits
+                            self._hit(i, v, wpn, W_DMG[wpn] * hits, fdir[i], st)
+                    continue
+                rng_ = W_RANGE[wpn]                           # instant trace: rail, lightning, machine guns, gauntlet
+                fd = fdir[i]
+                if MG_SPREAD > 0 and wpn in (MG, HMG):        # the bullet leaves somewhere inside the cone
+                    u_ = np.cross(fd, np.array([0.0, 0.0, 1.0], np.float32))
+                    u_ = u_ / (_norm(u_) + 1e-6)
+                    v_ = np.cross(fd, u_)
+                    th_ = self.rng.random() * 2 * math.pi
+                    a_, b_ = math.cos(th_) * (2.0 * self.rng.random() - 1.0), math.sin(th_) * (2.0 * self.rng.random() - 1.0)
+                    fd = fd + (u_ * a_ + v_ * b_) * math.tan(math.radians(MG_SPREAD))
+                    fd = (fd / _norm(fd)).astype(np.float32)
+                fr = self.w.rays_each(eye[i:i + 1], fd[None, None, :], rng_, mask=self.sight)[0, 0]
+                end = eye[i] + fd * rng_ * fr
+                self.stats[name + "_shots"] += hm
+                if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                    self.seat_wc[i, WEAPONS.index(name), 0] += 1
+                self.stats[name + "_shots_vis"] += hm * int(self.visible[i])
+                got = [v for v in vs_ if bool(self._seg_box(eye[i:i + 1], end[None], tg_[v:v + 1, :3],
+                                                            np.where(dk_[v:v + 1], TOP_DUCK, TOP))[0])]
+                if got:                                     # the nearest player on the line takes the shot
+                    v = min(got, key=lambda q: float(_norm(tg_[q, :3] - eye[i])))
+                    self.stats[name + "_hits"] += hm
+                    if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+                        self.seat_wc[i, WEAPONS.index(name), 1] += 1
+                    self._hit(i, v, wpn, W_DMG[wpn], fdir[i], st)
+
+        if True and self.kn_hit:                        # (KNOCK_NOW) the hit players moved again with their kicks, before the projectiles
+            self._knock_now()
+            self.state = s = self.w.state()
+        else:  # (KNOCK_NOW: always)
+            self.kn_hit = None
+        rec.state = s
+
+    def _step_projectiles(self, rec):
+        """The projectiles fly: direct hits, explosions on walls, grenades bounce and time out; the state read again after a
+        knockback.
+        Reads from the step's record: damage_book, state
+        Hands on: state
+        Changes on the game: ra, rage, rnew, rp, rv, state"""
+        s, st = rec.state, rec.damage_book
+        # projectiles fly: direct hits on the opponent, explosions on walls, grenades bounce and time out
+        fresh = self.rnew.copy()
+        self.rnew[:] = False
+        alive = np.nonzero(self.ra & ~fresh)
+        if True and len(alive[0]):
+            self._fly_point(alive, s, st)                    # (MISSILE_POINT) as Quake 3's G_RunMissile
+        elif len(alive[0]):
+            owner, slot = alive
+            wp = self.rw[owner, slot]
+            grav = np.where(wp == GL, 800.0, 0.0).astype(np.float32)
+            self.rv[owner, slot, 2] -= grav * DT
+            self.rage[owner, slot] += DT
+            p0 = self.rp[owner, slot]
+            vel = self.rv[owner, slot]
+            step_len = _norm(vel, axis=1) * DT + 1e-6
+            p1r = p0 + vel * DT
+            dirs = (p1r - p0) / step_len[:, None]
+            fr = self.w.rays_md(p0, dirs, step_len, mask=self.sight)     # per-projectile step length (speeds differ)
+            hitpt = p0 + (p1r - p0) * fr[:, None]
+            direct = np.zeros(len(owner), bool)
+            d_on = np.full(len(owner), -1, np.int64)
+            for k_ in range(self.G - 1):
+                opp = self.others[owner, k_]
+                dk = self._seg_box(p0, hitpt, s[opp, :3], np.where(self.duck[opp], TOP_DUCK, TOP)) & ~direct
+                d_on[dk] = opp[dk]
+                direct |= dk
+            fuse = np.array([P_FUSE[int(x)] for x in wp], np.float32)
+            timeout = (fuse > 0) & (self.rage[owner, slot] >= fuse)
+            wall = fr < 1
+            self.rp[owner, slot] = hitpt
+            for q in range(len(owner)):
+                i, k, wq = owner[q], slot[q], int(wp[q])
+                if direct[q]:
+                    self.ra[i, k] = False
+                    self._explode(i, wq, hitpt[q], int(d_on[q]), dirs[q], s, st, back=dirs[q])
+                elif timeout[q] or (wall[q] and wq != GL):
+                    self.ra[i, k] = False
+                    self._explode(i, wq, hitpt[q], None, None, s, st, back=dirs[q])
+                elif wall[q]:                               # grenade bounce off the surface it hit
+                    tr = self.w.trace(p0[q], p0[q] + dirs[q] * float(step_len[q]), mask=self.sight)
+                    nrm = tr["normal"]
+                    vq = self.rv[i, k]
+                    vq = (vq - 2.0 * float(vq @ nrm) * nrm) * GL_BOUNCE
+                    if nrm[2] > 0.2 and _norm(vq) < 40:
+                        vq[:] = 0.0                         # resting on the floor until the fuse runs out
+                    self.rv[i, k] = vq
+                    self.rp[i, k] = hitpt[q] + nrm * 0.5
+                    rest_ = vq * (DT * (1.0 - float(fr[q])))
+                    f2_ = self.w.trace(self.rp[i, k], self.rp[i, k] + rest_, mask=self.sight)["fraction"]
+                    self.rp[i, k] = self.rp[i, k] + rest_ * max(0.0, f2_ - 0.01)
+        if st["kicked"]:
+            self.state = s = self.w.state()                  # knockback changed velocities
+        rec.state = s
+

@@ -154,3 +154,39 @@ class GameKeysPart:
             mine_ = mine_ & ~np.asarray(lo_, bool)
         return np.where(mine_[:, None], out, full_[None, :])
 
+    def _step_take_actions(self, rec):
+        """Takes the actions: the near-miss budget refilled and the contest books begun, the keep column cut off, the scripted
+        seats' actions and the legs' network's, walk-and-jump counted, the fingers' limits.
+        Reads from the step's record: actions
+        Hands on: act, n_seats, seat_ids
+        Changes on the game: _ks_drawn, keep_in, nm_bud, nm_pay, stats"""
+        actions = rec.actions
+        a = np.array(actions, copy=True)
+        n = self.n
+        self.keep_in = None                                  # (1.4c) the keep column, if the caller sent one
+        if NEAR_MISS:                                        # (2.2b) this frame's near misses; each shooter's budget refilled (at most one a second)
+            if len(self.nm_pay) != n:
+                self.nm_pay, self.nm_bud = np.zeros(n, np.float64), np.ones(n, np.float64)
+            self.nm_pay[:] = 0.0
+            self.nm_bud = np.minimum(1.0, self.nm_bud + DT)
+        if CONTEST:                                          # (2.2c) the contest pay's books: this frame
+            self._cb_begin()
+        if a.ndim == 2 and a.shape[1] == len(ACTION_DIMS) + 1:
+            self.keep_in = a[:, -1].astype(np.int64)
+            a = a[:, :-1]
+        if KEY_SETS:                                         # (KEY_SETS) his draws as they came, for the fingers' counterfactual (_key_sets)
+            self._ks_drawn = a.copy()
+        ar = np.arange(n)
+        sc = np.nonzero(self.script > 0)[0]
+        if len(sc):
+            a[sc] = self._script_actions(sc)
+        if True and a.shape[1] > LEGS_HEAD:
+            self._legs_step(a)
+        if a.shape[1] > 7:                                   # (walk and jump both asked by a policy seat: counted; WALK_NO_JUMP lets the jump go)
+            wj_ = (a[:, 7] == 1) & (a[:, 2] == 1) & (self.script == 0)
+            self.stats["walk_jump"] += int(wj_.sum())
+            walk_no_jump(a)
+        if self.key_limits:
+            self.limit_keys(a)
+        rec.act, rec.seat_ids, rec.n_seats = a, ar, n
+

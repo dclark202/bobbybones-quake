@@ -1324,3 +1324,55 @@ class GameTargetsPart:
                 else:
                     print("COMBAT: {} was made for another walking map: no order's candidates on it".format(of_), flush=True)
 
+    def _step_target(self, rec):
+        """His target: the intention's rule (and where it keeps silent), the openings, the head's reading of the target (intend),
+        the order's points, and their counters.
+        Reads from the step's record: act, n_seats, seat_ids
+        Hands on: in_run, intent_before, intent_done_before, policy, seat_kind
+        Changes on the game: aux_take, intent_live, intent_teach, stats, way_trips"""
+        a, ar, n = rec.act, rec.seat_ids, rec.n_seats
+        human = self.script == 0                            # policy-controlled players (for the statistics)
+        self._brain_err_count()
+        prev_int, prev_done = self.intent.copy(), self.intent_done.copy()
+        prev_nc = None   # (NEAR23) the bound place before this frame
+        self.intent_teach = self.intent_rule()
+        self.intent_teach = np.where((np.repeat(self.kind, len(self.hp) // len(self.kind)) != NORMAL) & (self.run_k < 0), 0,
+                                     self.intent_teach)     # a drill or an aim round: nothing to fetch
+        self.intent_teach = np.where((self.intent_teach == 0) & human, -1, self.intent_teach)   # trainer leaves the frame out)
+        if RULE_CONTEST > 0:                                 # ... and where he believes the enemy nearer to the item it names
+            rc_ = self._rule_contested(self.intent_teach) & human
+            self.stats["rule_contest"] += (float(rc_.sum()), float(((self.intent_teach > 0) & human).sum()))
+            self.intent_teach = np.where(rc_, -1, self.intent_teach)
+        if RULE_HUNT > 0 and True and len(self.hp) == 2 * len(self.kind):   # ... and where hunting is reasonable (RULE_HUNT; duels)
+            en_ = self._others_arr()[:, 0]
+            bel_ = self.es_h[ar, self._slot(en_)] + self.es_a[ar, self._slot(en_)]
+            bel_ = self._stack_src(bel_, np.nonzero(human & (self.intent_teach > 0))[0])
+            game_ = np.repeat(self.kind, len(self.hp) // len(self.kind)) == NORMAL
+            vis_ = np.asarray(self.visible, bool)[:n] if getattr(self, "visible", None) is not None else np.zeros(n, bool)
+            rh_ = human & game_ & (self.run_k < 0) & (self.intent_teach > 0) & ~getattr(self, "rule_big", np.ones(n, bool)) \
+                & (self.has[:, [RL, RG, LG]] & (self.ammo[:, [RL, RG, LG]] > 0)).any(1) & ~vis_ & (self.hp > 0) & (self.hp + self.armor >= bel_ + RULE_HUNT)
+            self.stats["rule_hunt"] += (float(rh_.sum()), float(((self.intent_teach > 0) & human).sum()))
+            self.intent_teach = np.where(rh_, -1, self.intent_teach)
+        if OPENINGS:                                         # the first seconds of a life at a spawn point: the pros' opening
+            self._open_step(human)
+        ch_ = (a[:, 10] if a.shape[1] > 10 else np.zeros(n, np.int64)).copy()
+        in_run = self.run_k >= 0
+        ch_[in_run] = self.run_k[in_run]                    # an item run: the target is given, not chosen
+        self.way_trips = []                                 # (WAY_MEASURE: this step's trips)
+        self.aux_take = []                                  # (--aux, "who gets there first") this step's takes of the mega and the red armor
+        wy_ = None
+        self.intend(ch_, human, wy_)
+        self._cmb_points()
+        if self.ct_free is not None and len(self.ct_free) == n:   # (CONTACT_FREE) the rule's lesson, the openings' too, is silent in a free contact, from its first reading
+            self.intent_teach = np.where(self.ct_free & human, -1, self.intent_teach)
+        self.intent_live = self.intent_live & ~in_run       # (and the intention head is not trained on those frames)
+        if OPENINGS:                                         # ... how often his reading is the opening's label
+            ol_ = (self.op_lab > 0) & self.intent_live & self._counted(ar)
+            self.stats["open"][5:7] += (float(ol_.sum()), float((ol_ & (self.intent == self.op_lab)).sum()))
+        self.stats["intent_trips"][0] += int((self.intent_changed & (self.intent > 0)).sum())
+        self.stats["intent_trips"][2] += int((self.intent_changed & (prev_int > 0) & ~prev_done).sum())
+        self.stats["intent_frames"] += np.bincount(self.intent[human], minlength=len(INTENTS))
+        pkind = np.repeat(self.kind, self.G)
+        rec.policy, rec.in_run, rec.seat_kind, rec.intent_done_before = human, in_run, pkind, prev_done
+        rec.intent_before = prev_int
+

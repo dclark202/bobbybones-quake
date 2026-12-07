@@ -781,3 +781,194 @@ class GamePayPart:
         st[3 + k_] += p_
         return p_
 
+    def _step_costs_sounds_and_counters(self, rec):
+        """The pay begins (the jerk cost, the books); the sound clocks; jumps and teleports heard; the speed history; this
+        frame's fall damage worked out; the weapon-switch and blind-fire costs; the frame's counters; the movement rounds' pay.
+        Reads from the step's record: fire, jerk, n_seats, policy, seat_kind, state, state_before, switched, waiting, walk
+        Hands on: fall_dmg, fallers, pay_game, reward
+        Changes on the game: pain_t, phi, r_long, shot_t, snd_t, sp_hist, stats, trail_t, wb_cb"""
+        fire, human, jerk, n, out_, pkind = rec.fire, rec.policy, rec.jerk, rec.n_seats, rec.waiting, rec.seat_kind
+        prev, s, sw, walk = rec.state_before, rec.state, rec.switched, rec.walk
+        reward = -JERK_COST * COST_JERK_W * jerk.astype(np.float32)
+        self._pt_begin()
+        self._ps("jerk", reward)
+        wb_on_ = self._wb_on()                               # (WIN_W / FADE_V) the blend this frame (live: read once a frame)
+        self.wb_cb[:] = 0.0
+        self.r_long = r_long = np.zeros(n, np.float32)      # the game's part of this frame's pay (see r_long in __init__)
+        self.snd_t += DT
+        self.shot_t += DT
+        self.pain_t += DT
+        self.trail_t += DT
+        self._hear(2, np.nonzero((prev[:, 6] > 0.5) & (s[:, 6] < 0.5) & (s[:, 5] > 100))[0])      # jumps
+        self._hear(3, np.nonzero(_norm(s[:, :3] - prev[:, :3], axis=1) > 200)[0])       # teleports
+        self.sp_hist = np.roll(self.sp_hist, 1, 1)
+        self.sp_hist[:, 0] = np.hypot(prev[:, 3], prev[:, 4])
+        # fall damage (Quake 3 rule: from the speed of the landing)
+        land = (prev[:, 6] < 0.5) & (s[:, 6] > 0.5)
+        delta = prev[:, 5] ** 2 * 0.0001
+        delta = np.where(self.duck, delta * 2.0, delta)
+        fall = np.where(land & (prev[:, 5] < 0), np.where(delta > FALL_FAR, 10.0, np.where(delta > FALL_MED, 5.0, 0.0)), 0.0)
+        if out_ is not None:                                 # (RESPAWN_QL) a body waiting to respawn takes no fall damage
+            fall = np.where(out_, 0.0, fall)
+        fallers = np.nonzero(fall > 0)[0]
+        reward -= SWITCH_COST * COST_FIRE_W * sw
+        self.stats["w_switch"] = self.stats.get("w_switch", 0.0) + float(np.sum(np.asarray(sw) * (self.script == 0)))   # (v0.5.1: his weapon
+        #                                                    switches, counted whatever the switch cost is: FADE_V takes it to 0)
+        self._ps("weapon_switch", reward)
+        self._ps("hop", reward)
+        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE)
+        if BLIND_RULE:                                       # (rockets by where they land, below; plasma and grenades free)
+            bill = blind & np.isin(self.weapon, (MG, SG, LG, RG, HMG))
+            pf_ = np.nonzero(bill & (self.seen_t <= PREFIRE_T))[0]
+            if len(pf_):                                     # pre-fire: the crosshair on where the enemy must be by now
+                yr_, pr_ = np.radians(self.yaw[pf_]), np.radians(self.pitch[pf_])
+                fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
+                to_ = (self.known[pf_] + self.last_vel[pf_] * np.minimum(self.seen_t[pf_], 1.0)[:, None]
+                       + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_])
+                bb_ = self._blind_src(pf_) if BLIND_BRAIN else None      # (BLIND_BRAIN) a life on the brain: its place
+                if bb_ is not None:
+                    to_ = np.where(bb_[0][:, None], bb_[1] + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_], to_)
+                al_ = (to_ * fd_).sum(1)
+                near_ = (al_ > 0) & (_norm(to_ - al_[:, None] * fd_, axis=1) <= PREFIRE_R)
+                if bb_ is not None:                          # (... with no answer there: no exemption)
+                    near_ &= ~(bb_[0] & ~bb_[2])
+                bill[pf_[near_]] = False
+                self.stats["prefire_frames"] += int(near_.sum())
+            reward -= BLIND_FIRE_W * BLIND_FIRE_COST * bill     # (1.4c: BLIND_FIRE_W, 1 unset: 1.0 x the cost is the cost)
+            self.stats["blind_bill"] += int(bill.sum())
+        else:
+            reward -= BLIND_FIRE_W * BLIND_FIRE_COST * blind
+        self._ps("blind_fire", reward)
+        fight = human & (pkind != MOVE)
+        lg_, up_ = self.legs_on, human & (self.hp > 0)
+        gm_ = up_ & (pkind == NORMAL) & (self.run_k < 0)
+        sp_ = np.hypot(prev[:, 3], prev[:, 4])
+        self.stats["legs"] += np.array([lg_.sum(), (lg_ & np.asarray(self.visible, bool)).sum(), (self.legs & ~lg_ & ~self.legs_wh).sum(), up_.sum(), (lg_ & gm_).sum(),
+                                        gm_.sum(), sp_[lg_].sum(), sp_[up_ & ~lg_].sum()], np.float64)
+        if LEGS_LAB:
+            self._legs_count(sp_)
+        self.stats["switches"] += int((sw & fight).sum())
+        self.stats["hand_w"] += np.bincount(self.weapon[fight & (self.hp > 0)], minlength=NW)
+        self.stats["hand_g"] += np.bincount(self.weapon[fight & (pkind == NORMAL) & (self.hp > 0)], minlength=NW)
+        self.stats["blind_w"] += np.bincount(self.weapon[blind & fight], minlength=NW)
+        self.stats["fire_frames"] += int((fire & fight).sum())
+        self.stats["blind_frames"] += int((blind & fight).sum())
+        self.stats["play_frames"] += int(fight.sum())
+        self.stats["duck_frames"] += int((self.duck & fight).sum())
+        self.stats["walk_frames"] += int((walk & fight).sum())
+        self.stats["bot_frames"] += int((self.script >= 2).sum())
+        np.add.at(self.stats["vs_persona"][2], self.sc_persona[self.script >= 2], 1)
+        self.stats["aim_round_frames"] += int((human & (pkind == AIM)).sum())
+        # movement rounds: reward = seconds gained toward the goal (nav-graph time), like movement_env
+        mi = np.nonzero(self.goal >= 0)[0]
+        if len(mi):
+            phi, _ = self.field.potential(self.goal[mi], s[mi, :3])
+            reward[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
+            r_long[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
+            self.phi[mi] = phi
+            gp = self.field.goals[self.goal[mi]]
+            arrived = (np.hypot(gp[:, 0] - s[mi, 0], gp[:, 1] - s[mi, 1]) < 40) & (np.abs(gp[:, 2] - s[mi, 2]) < 64)
+            sp = np.hypot(s[mi, 3], s[mi, 4])
+            self.stats["move_frames"] += len(mi)
+            self.stats["move_speed"] += float(sp.sum())
+            self.stats["move_fast"] += int(((sp > 330) & (s[mi, 6] < 0.5)).sum())
+            for i, v in zip(mi[arrived], sp[arrived]):
+                reward[i] += MOVE_ARRIVE * (0.5 + min(1.5, float(v) / 320.0))   # arriving fast is worth more
+                r_long[i] += MOVE_ARRIVE * (0.5 + min(1.5, float(v) / 320.0))
+                self.stats["move_arrive"] += 1
+                self._new_goal(int(i))
+        self._ps("move_round", reward)
+        self.stats["jerk"] += float(jerk.sum())
+        rec.fall_dmg, rec.fallers, rec.pay_game, rec.reward = fall, fallers, r_long, reward
+
+    def _step_damage_pay(self, rec):
+        """Damage dealt and taken this frame: the dodge's fire marks, pain sounds heard, the damage per member of the group, the
+        damage pay, near misses, the contest, the rail and high-hit pays, flinch, the hit feedback, the keep choice's clocks.
+        Reads from the step's record: damage_book, fall_dmg, n_seats, pay_game, reward, seat_ids, shots_out, shots_weapon, state
+        Hands on: attacker, kill_weapon, reward
+        Changes on the game: dg_fire, dg_fire_lg, dg_lghit, dmg_life, dmg_on, fb, flinch, khit_t, out_qt, pain_b, pain_src, pain_t,
+            percept, slot, soak, stats, wb_cb"""
+        ar, do_fire, do_w, fall, n = rec.seat_ids, rec.shots_out, rec.shots_weapon, rec.fall_dmg, rec.n_seats
+        r_long, reward, s, st = rec.pay_game, rec.reward, rec.state, rec.damage_book
+        dmg_taken, attacker, kill_w = st["dmg_taken"], st["attacker"], st["kill_w"]
+        df_ = np.asarray(do_fire, bool)[:n]
+        dw_ = np.asarray(do_w)[:n]
+        self.dg_fire = df_ & ((dw_ == LG) | (dw_ == RG))
+        self.dg_fire_lg = df_ & (dw_ == LG)
+        self.dg_lghit = np.zeros(n, np.float32)
+        for v_ in st.get("dg_lg", ()):
+            self.dg_lghit[v_] += 1.0
+
+        # shaping (curriculum): reward damage dealt to the opponent
+        hurt = np.nonzero((dmg_taken > 0) & (self.hp > 0))[0]              # pain sounds: the others hear them within earshot
+        if len(hurt):
+            lis_ = self.others[hurt].reshape(-1)
+            hurt = np.repeat(hurt, self.G - 1)
+            near_ = _norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
+            near_ &= self._hear_ok(lis_, hurt)
+            self.pain_t[lis_[near_]] = 0.0
+            self.pain_src[lis_[near_]] = hurt[near_]
+            self.pain_b[lis_[near_]] = np.minimum(3, (self.hp[hurt[near_]] // 25).astype(np.int64))
+        dealt_to = np.zeros((n, self.G), np.float32)         # per attacker and member of the group (see _book)
+        for (i_, v_), d_ in st["by"].items():
+            dealt_to[i_, self.slot[v_]] += d_
+        dealt = dealt_to.sum(1)
+        self.dmg_on += dealt_to
+        opp_all = np.where((attacker >= 0) & (attacker != ar), attacker, self.foe)     # a hit is felt from the attacker's side
+        for (i_, v_), d_ in st["by"].items():
+            if i_ != v_ and self.hp[v_] > 0:
+                self.note_dealt(i_, v_, d_)
+        high_ = self._high(st["by"], s, n)                  # (B-160) who stood higher at each hit; with HIGH_PAY what that adds for the two
+        taken = dmg_taken + fall                            # from the opponent, own splash and falls alike
+        self.stats["soak"] += float(self.soak[self.script == 0].sum())
+        self.soak[:] = 0.0
+        if DMG_ENEMY_ONLY:                                   # (the weight on an enemy's damage; his own splash, falls and hazards at full cost)
+            taken_c = np.asarray(taken, np.float64) - (1.0 - self.dmg_taken_w) * np.asarray(st["dmg_enemy"], np.float64)
+            reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_c)).astype(np.float32)
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_c)
+            if PAY_SPLIT:
+                self._pt("dmg_dealt", ar, self.dmg_reward * dealt)
+                self._pt("dmg_taken", ar, -self.dmg_reward * taken_c)
+        else:
+            reward += self.dmg_reward * (dealt - self.dmg_taken_w * taken)   # damage taken against damage dealt
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - self.dmg_taken_w * np.asarray(taken, np.float64))   # (WIN_W: combat)
+            if PAY_SPLIT:
+                self._pt("dmg_dealt", ar, self.dmg_reward * dealt)
+                self._pt("dmg_taken", ar, -self.dmg_reward * self.dmg_taken_w * np.asarray(taken, np.float64))
+        if NEAR_MISS:                                        # (2.2b) the near misses of this frame: paid to the shooter, charged to the enemy (never in dealt)
+            reward += self.nm_pay[:len(reward)].astype(reward.dtype)
+            self._pt("near_miss", ar, self.nm_pay[:len(ar)])
+        if CONTEST:                                          # (2.2c) the contest pay's rings and marks; the pay by the second
+            self._cb_frame(s, st, reward, r_long)
+        if RAIL_WOULD:                                       # (2.2d) what a rail would have dealt against what he dealt (a log line only)
+            self._rw_frame(s, st)
+        if high_ is not None:                                # (HIGH_PAY) a hit from above is worth more to both, one from below less
+            reward += self.dmg_reward * (high_[0] - self.dmg_taken_w * high_[1])
+        self._ps("high", reward)
+        self._rail(s, st, do_fire, do_w, reward)            # (RAIL_FAR_PAY) the long rail's pay (switch on) and its counters (always)
+        self._ps("rail", reward)
+        self._ps("style", reward)
+        self.dmg_life += dealt
+        hitby = (attacker >= 0) & (attacker != ar) & (dmg_taken > 0)
+        if self.flinch_on and hitby.any():                  # a hit throws the aim off at once, and for a moment after
+            fm_ = self._sa("FLINCH_MAX")
+            add = np.minimum(fm_, self._sa("FLINCH_PER_DMG") * dmg_taken) * hitby * (self.script == 0)
+            self.flinch = np.minimum(fm_, self.flinch + add).astype(np.float32)
+            af_ = self._sa("AIM2_FLINCH")
+            if np.ndim(af_):                                 # (SEAT_AIM) the kick for the seats without AIM2_FLINCH
+                self.percept = (self.percept + (add * (af_ <= 0))[:, None] * self.rng.normal(0, 1, (n, 2))).astype(np.float32)
+            elif not af_:                                    # (AIM2_FLINCH: the sustained error only)
+                self.percept = (self.percept + add[:, None] * self.rng.normal(0, 1, (n, 2))).astype(np.float32)
+        ang = np.arctan2(s[opp_all, 1] - s[:, 1], s[opp_all, 0] - s[:, 0]) - np.radians(self.yaw)
+        self.fb = _stack([np.minimum(dealt / 100.0, 2.0), np.minimum(dmg_taken / 100.0, 2.0),
+                            np.sin(ang) * hitby, np.cos(ang) * hitby], 1).astype(np.float32)
+        un_ = hitby[:self.n] & ~np.asarray(self.visible, bool)[:self.n]                   # (1.7a, the keep choice's number) hit, the enemy out of view
+        self.khit_t = np.where(un_, 0.0, np.minimum(self.khit_t[:self.n] + DT, 99.0)).astype(np.float32)
+        de_ = np.zeros(n, bool)
+        for (i_, v_), d_ in st["by"].items():
+            if i_ != v_ and d_ > 0:
+                de_[i_] = True
+        qr_ = (de_ | hitby | np.asarray(self.visible, bool)[:n])[:self.n]
+        self.out_qt = np.where(qr_, 0.0, np.minimum(self.out_qt[:self.n] + DT, 99.0)).astype(np.float32)
+        rec.attacker, rec.kill_weapon, rec.reward = attacker, kill_w, reward
+

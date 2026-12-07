@@ -291,3 +291,67 @@ class GameHandPart:
         self.stats["jump_every"] = np.zeros(len(JE_COLS))
         self.je_rng = np.random.default_rng(seed + 7771)  # (its own stream: the simulator's own draws are as without it)
 
+    def _step_keys_mouse_and_weapon(self, rec):
+        """The hand: the movement keys (walk, crouch) and fire, nothing pressed for a body waiting to respawn; the mouse's turn
+        with its smoothing, the hand's limits and noise; the weapon key (a change waits for the reload).
+        Reads from the step's record: act, n_seats, seat_ids
+        Hands on: duck_at_start, duck_before, fire, jerk, moves, pitch_turn, state_before, switched, waiting, walk, yaw_turn
+        Changes on the game: cmd, cool, duck, mv, rev_wait, script, stats, turn_dir, weapon"""
+        a, ar, n = rec.act, rec.seat_ids, rec.n_seats
+        walk = (a[:, 7] == 1) & (not self.no_walk)
+        key = np.where(walk, WALK, 127).astype(np.int32)   # walking: slower and silent
+        fwd = (a[:, 0].astype(np.int32) - 1) * key
+        side = (a[:, 1].astype(np.int32) - 1) * key
+        jump = np.where(a[:, 2] == 1, 127, np.where(a[:, 2] == 2, -127, 0)).astype(np.int32)   # jump / crouch
+        hs_duck0 = self.duck.copy()     # (FIRE_QL) the crouch each had at the frame's start
+        was_duck = self.duck.copy()
+        self.duck = (a[:, 2] == 2) & (self.hp > 0)
+        fire = a[:, 5] == 1
+        out_ = (self.rsp_wait > 0)   # (RESPAWN_QL) waiting to respawn: nothing he presses has an effect
+        if out_ is not None and out_.any():
+            fwd, side, jump, fire = np.where(out_, 0, fwd), np.where(out_, 0, side), np.where(out_, 0, jump), fire & ~out_
+            self.stats["rsp_wait_frames"] += int(out_.sum())
+        prev = self.state.copy()
+        # mouse: the chosen turn speed is followed with a little inertia; jerky commands cost a little
+        cmd = _stack([TURN[a[:, 3]], PITCH[a[:, 4]]], 1)
+        cmd = cmd * np.where(self.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
+        if out_ is not None and out_.any():                  # (RESPAWN_QL) ... nor his mouse
+            cmd = np.where(out_[:, None], 0.0, cmd).astype(cmd.dtype)
+        jerk = np.abs(cmd - self.cmd).sum(1)
+        if out_ is not None:                                 # (RESPAWN_QL: and costs nothing)
+            jerk = np.where(out_, 0.0, jerk).astype(jerk.dtype)
+        self.cmd = cmd
+        sg_ = np.sign(cmd[:, 0])
+        ch_ = (sg_ != 0) & (self.turn_dir != 0) & (sg_ != self.turn_dir)
+        self.rev_wait = np.where(ch_, self.t_rev, np.maximum(0.0, self.rev_wait - 1.0)).astype(np.float32)
+        self.turn_dir = np.where(sg_ != 0, sg_, self.turn_dir).astype(np.float32)
+        sm = np.where(np.abs(cmd) <= 1.0, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)   # small corrections follow faster
+        sm = np.where(np.abs(cmd) <= np.where(self.zoom, ZOOM, 1.0)[:, None] + 1e-6, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)
+        self.mv = sm * self.mv + (1.0 - sm) * cmd
+        if self.human_aim:
+            zs = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
+            self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zs, TURN_CAP * zs)
+            v_ = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
+            mn_, mb_ = self._sa("MOTOR_NOISE"), self._sa("MOTOR_BASE")
+            mn_, mb_ = (mn_[:, None] if np.ndim(mn_) else mn_), (mb_[:, None] if np.ndim(mb_) else mb_)
+            jit = self.rng.normal(0, 1, self.mv.shape).astype(np.float32) * (mn_ * np.abs(v_) + mb_ * zs[:, None])
+            jit[self.script > 0] = 0.0
+            turn, dpit = v_[:, 0] + jit[:, 0], v_[:, 1] + jit[:, 1]
+            turn, dpit = self.pad_turn(turn, dpit, (a[:, 9] == 1) if a.shape[1] > 9 else np.zeros(n, bool), zs, self.script == 0)
+        else:
+            turn, dpit = self.mv[:, 0], self.mv[:, 1]
+        if out_ is not None and out_.any():                  # (RESPAWN_QL) his view stays where it was
+            turn, dpit = np.where(out_, 0.0, turn).astype(np.float32), np.where(out_, 0.0, dpit).astype(np.float32)
+        # weapon switch (only to weapons owned)
+        want = np.where(a[:, 6] == 0, self.weapon, a[:, 6].astype(np.int64) - 1)
+        want = np.where(self.has[ar, want], want, self.weapon)
+        if out_ is not None:                                 # (RESPAWN_QL) ... and his weapon key does nothing
+            want = np.where(out_, self.weapon, want)
+        sw = want != self.weapon
+        self.weapon = want
+        # as in the game: a weapon change only starts once the reload from the last shot is over
+        self.cool = np.where(sw, np.maximum(self.cool, self.fire_cd + SWITCH), self.cool)
+        moves = _stack([fwd, side, jump], 1).astype(np.int8)
+        rec.pitch_turn, rec.fire, rec.duck_at_start, rec.jerk, rec.moves, rec.waiting = dpit, fire, hs_duck0, jerk, moves, out_
+        rec.state_before, rec.switched, rec.yaw_turn, rec.walk, rec.duck_before = prev, sw, turn, walk, was_duck
+
