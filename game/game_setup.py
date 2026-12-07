@@ -117,9 +117,6 @@ class GameSetupPart:
         self.route_x, self.xpts, self.x_watch = None, None, {}
         self.run_k = np.full(len(self.sc_t), -1, np.int64)  # item run: the intention he is given (0 = none yet), -1 = not in one
         self.run_stuck = np.zeros(len(self.sc_t), np.int64) # item run: frames without getting anywhere (for the walking teacher)
-        self.collect_fight_p = S.COLLECT_FIGHT_P   # share of the item runs that end in a fight (RUN_COLLECT)
-        self.cf_t = np.full(n_matches, -1.0, np.float32)    # seconds until this match's item run turns into a fight (-1: none)
-        self.cf_side = np.zeros(len(self.sc_t), np.int64)   # in that fight: 1 = kept what he gathered, 2 = put back to a plain spawn
         self.drill_mix_p = S.DRILL_MIX_P           # share of the one-weapon drills with the machine gun too
         self.drill_mix = np.zeros(n_matches, bool)
         self.intent_gone = np.zeros(len(self.sc_t), bool)   # the chosen item is not there and will not be in time: free to choose again

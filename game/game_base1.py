@@ -689,10 +689,6 @@ AHEAD_IN = True
 # (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the
 # hands' and every learner's) is the judge WITH the items (wh_raw), not the item-blind judge (wb_raw). Off: as before, to the bit
 JUDGE_PAY = S.JUDGE_PAY
-# (2.2b, change 7) FIGHT_START_P: a share of all rounds that start just after a frag: a pro start's moment for one seat (its stack, weapons,
-# place, the score with his frag added), the other fresh at a spawn point by the measured rule (_spawn: the far half from the enemy).
-# Taken out of the pro starts' machinery (PRO_START_P's moments); its own counters stats["fight_start"]
-FIGHT_START_P = S.FIGHT_START_P
 # (12:50) A choice holds for INTENT_HOLD seconds unless the item was taken or he died ("none" can be left at any read);
 # the way to the chosen item is worth its pickup (INTENT_VALUE x env.item_reward), paid in parts as the way is gained,
 # so a whole trip never pays more than the item itself.

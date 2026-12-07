@@ -1085,8 +1085,6 @@ class GameStepPart:
             reward[v] -= 1.0
             self.wb_cb[v] -= 1.0
             self._pt("death", v, -1.0)
-            if k >= 0 and k != v and self.cf_side[k] and self.cf_side[v] and self.cf_side[k] != self.cf_side[v]:
-                self.stats["cf_stack_kills" if self.cf_side[k] == 1 else "cf_plain_kills"] += 1
             died[v] = True
             if k >= 0 and k != v:
                 reward[k] += 1.0
@@ -1155,15 +1153,10 @@ class GameStepPart:
         if GAME_ON:                                          # whole games and late rounds: their clock, and the frame's pay by the game
             self._game_step(reward)
         self._ps("win_pay", reward)
-        cf_ = np.nonzero(self.cf_t > 0)[0]
-        if len(cf_):
-            self.cf_t[cf_] -= DT
-            for m_ in cf_[self.cf_t[cf_] <= 0]:
-                self._collect_to_fight(int(m_))
         klen = np.where(self.kind == NORMAL, self.round_len, np.where(self.kind == MOVE, self.move_len, 15.0))
         ends = np.nonzero(self.round_t > klen * self.round_fac)[0]
         if GAME_ON:                                          # (a whole game ends at its limit, to the frame)
-            ends = np.nonzero(np.where(self.game > 0, self.g_tick >= (self.g_end if MOMENTS else GAME_FRAMES), self.round_t > klen * self.round_fac))[0]
+            ends = np.nonzero(np.where(self.game > 0, self.g_tick >= GAME_FRAMES, self.round_t > klen * self.round_fac))[0]
             ends = self._ot_ends(ends)
         contest_m = []
         for m in ends:
@@ -1176,8 +1169,6 @@ class GameStepPart:
             self.jrun[self._seats(int(m))] = False
             self.jrun_open[self._seats(int(m))] = False      # (JUMP_WEIGHT: a try cut by the run's end counts nothing)
             self.rjrun[self._seats(int(m))] = False
-            self.cf_side[self._seats(int(m))] = 0
-            self.cf_t[m] = -1.0
             q_ = self._item_run_start(int(m))                # an item run in a share of the rounds (RUN_LEN)
             if q_ is not None:
                 self.round_t[m] = 0.0
@@ -1194,7 +1185,7 @@ class GameStepPart:
             # the chance of starting each kind is weighted by 1 / its length
             wts = np.asarray(self.kind_p, np.float64) / np.array([self.round_len, 15.0, 15.0, self.move_len])
             if GAME_ON and self._game_ok():                  # (the whole games' and late rounds' part of the games' time was drawn above)
-                wts[0] *= max(0.0, 1.0 - GAME_P - LATE_P - MOMENT_P)
+                wts[0] *= max(0.0, 1.0 - GAME_P - MOMENT_P)
             kd = int(self.rng.choice(4, p=wts / wts.sum()))
             if self.rng.random() < self.drill_p:            # older option: share of one-weapon rounds
                 kd = DRILL
@@ -1263,15 +1254,9 @@ class GameStepPart:
             self._v02_round(done)
         for m_ in contest_m:                                 # ... but for the rounds that start as a race for a big item
             self._contest_start(m_)
-        if GAME_ON and self._late_m:                         # ... and for the late rounds: a drawn score, stacks, item clocks
-            for m_ in self._late_m:
-                self._late_start(m_)
-            self._late_m = []
         if PRO_START_P > 0 and self._pro_put:                # ... and for the pro starts: the moment of a pros' duel
             for pp_ in self._pro_put:
-                self._pro_start(pp_[0], pp_[1], pp_[2])
-                if len(pp_) > 3:                             # (2.2b, FIGHT_START_P) ... and a fight start: one seat just fragged
-                    self._fight_start(pp_[0])
+                self._pro_start(pp_[0], pp_[1])
             self._pro_put = []
         if len(dead) or len(out) or len(ends) or self._replaced:
             self.state = s = self.w.state()

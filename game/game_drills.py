@@ -110,76 +110,6 @@ class GameDrillsPart:
         self.contest_it[m], self.contest_t[m] = it, t0 + 10.0
         self.stats["contest_rounds"] += 1
 
-    def _collect_to_fight(self, m):
-        """the item run of match m becomes a fight (RUN_COLLECT): half of the seats back to a plain spawn"""
-        q = self._seats(m)
-        plain = self.rng.permutation(q)[:int(len(q) * 0.5)]
-        for i in plain:                                     # (still an item run here: the game's spawn, no stack, a spawn point)
-            self.state = self.w.state()
-            self._spawn(int(i), avoid=None)
-        self.state = self.w.state()
-        self.cf_t[m] = -1.0
-        self.cf_side[q] = 1
-        self.cf_side[plain] = 2
-        self.kind[m] = NORMAL
-        self.run_k[q] = -1
-        self.intent_new[q], self.intent_done[q] = True, True
-        self.stats["cf_rounds"] += 1
-
-    def _rail_place(self, m):
-        """(RAIL_START_P) match m, just made a saved mid moment, is put at long range: a pair of the pros' rail places (the
-        ends drawn evenly between the two seats), both with the rail in hand and ready, the pros' horizontal speed,
-        looking toward the other within RAIL_START_YAW degrees; nothing of the other is seen yet. A pair whose lines or
-        room are not clear here is passed over for another (up to RAIL_TRIES; the last one drawn stands if none is)"""
-        rng, RS = self.rng_mom, self.stats["rail_start"]
-        q = [int(x) for x in self._seats(m)]
-        P = self.rail_pairs
-        for _ in range(RAIL_TRIES):
-            r_ = P[int(rng.integers(len(P)))]
-            ends = [(r_[0:3], r_[6:8]), (r_[3:6], r_[8:10])]
-            if rng.random() < 0.5:
-                ends = ends[::-1]
-            pa, pb = ends[0][0].astype(np.float32), ends[1][0].astype(np.float32)
-            room = all(not self.w.trace(p_, p_, MINS, MAXS)["startsolid"] for p_ in (pa, pb))
-            lines = bool(self._los(_stack([pa, pb]) + np.array([0, 0, VIEW_H], np.float32),
-                                   _stack([pb, pa]) + np.array([0, 0, 8.0], np.float32)).all())
-            if room and lines:
-                break
-            RS[17] += 1
-        for j_, i in enumerate(q):
-            p_, v_ = ends[j_][0], ends[j_][1]
-            o_ = ends[1 - j_][0]
-            face = math.degrees(math.atan2(float(o_[1] - p_[1]), float(o_[0] - p_[0]))) + float(rng.uniform(-RAIL_START_YAW, RAIL_START_YAW))
-            self.w.reset(i, (float(p_[0]), float(p_[1]), float(p_[2])), (float(v_[0]), float(v_[1]), 0.0), face)
-            self.yaw[i], self.pitch[i] = face, 0.0
-            self.mv[i], self.cmd[i] = 0.0, 0.0
-            self.hb[i] = 0.0
-            self.jump_held[i] = False
-            self.walk_last[i] = False
-            self._air_land_f[i] = -1
-            self.turn_dir[i], self.rev_wait[i] = 0.0, 0.0
-            self.has[i, RG] = True
-            self.ammo[i, RG] = max(float(self.ammo[i, RG]), RAIL_START_AMMO)
-            self.weapon[i] = RG
-            self.cool[i], self.fire_cd[i] = 0.0, 0.0
-            self.fire_q[i] = False
-            self.zoom[i], self.duck[i] = False, False
-            self.ra[i] = False                               # (the moment's rockets in the air were fired from elsewhere)
-            self.vis_run[i], self.acquired[i], self.visible[i] = 0, False, False
-        qa = np.array(q)
-        for h_ in self.opp_hist:                             # (what was on its way to his eyes was of the places before)
-            h_[1][qa] = False
-        for q_ in getattr(self, "v02_q", ()):
-            q_[0][qa] = False
-            q_[1][qa] = False
-        self.state = self.w.state()
-        self.rail_m[m] = True
-        self.rail_t0[m] = int(self.g_tick[m])
-        self.rail_shot[qa] = False
-        RS[0] += 1
-        RS[14] += float(self._counted(qa).sum())
-        RS[18] += float(_norm(ends[0][0] - ends[1][0]))
-
     def _item_run_start(self, m):
         """start an item run for match m in a share of the rounds (see RUN_LEN); returns its seats, or None"""
         pj = self.jump_run_p if self.jump_tries else 0.0     # (jump runs: a share of the playing time beside the item runs')
@@ -189,15 +119,12 @@ class GameDrillsPart:
         if self.item_run_p + pj + pr <= 0 or self.route is None:
             return None
         other = 1.0 / max(1e-9, float((np.asarray(self.kind_p[:3], np.float64) / np.array([self.round_len, 15.0, 15.0])).sum()))
-        if GAME_ON and self._game_ok():                  # (whole games and late rounds are longer than a round)
-            r0_, rg_, rl_, _ = self._game_rates()
-            rm_ = float(self.kind_p[0]) * MID_START_P / MID_MEAN if MOMENTS else 0.0          # (the rounds begun from saved moments)
-            rs_ = float(self.kind_p[0]) * SPAWN_START_P / SPAWN_START_LEN if MOMENTS else 0.0
-            if MOMENTS and self.rail_pairs is not None:  # (RAIL_START_P: rail range starts)
-                rs_ += float(self.kind_p[0]) * RAIL_START_P / RAIL_MEAN
+        if GAME_ON and self._game_ok():                  # (whole games are longer than a round)
+            r0_, rg_, _ = self._game_rates()
+            other_ = r0_ + rg_
             if PRO_START_P > 0 and self._pro_ok():       # (PRO_START_P: pro starts)
-                rs_ += float(self.kind_p[0]) * (PRO_START_P + FIGHT_START_P) / self._pro_mean_now()
-            other = 1.0 / max(1e-9, r0_ + rg_ + rl_ + rm_ + rs_ + float(self.kind_p[1]) / 15.0 + float(self.kind_p[2]) / 15.0)
+                other_ += float(self.kind_p[0]) * PRO_START_P / self._pro_mean_now()
+            other = 1.0 / max(1e-9, other_ + float(self.kind_p[1]) / 15.0 + float(self.kind_p[2]) / 15.0)
         p = self.item_run_p + pj + pr
         if self.rng.random() >= (p / RUN_LEN) / (p / RUN_LEN + (1.0 - p) / other):
             return None
@@ -209,8 +136,8 @@ class GameDrillsPart:
         self.script[q], self.goal[q], self.frags_r[q], self.snd_t[q] = 0, -1, 0, 99.0
         self.item_up[m], self.item_t[m] = True, 0.0
         self.run_k[q] = 0
-        self.cf_side[q] = 0
-        self.cf_t[m] = RUN_COLLECT if (not jump and not rj and self.rng.random() < self.collect_fight_p) else -1.0
+        if not jump and not rj:                              # (the draw that made a share of the item runs a fight, COLLECT_FIGHT_P: 0 in
+            self.rng.random()                                # 3.0c and in the checks; kept so that the game's stream stays 3.0c's)
         self.jrun[q] = jump
         self.rjrun[q] = rj
         for i in q:

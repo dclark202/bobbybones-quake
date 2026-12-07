@@ -346,16 +346,6 @@ HC_COLS = ("takeoffs", "starts", "gained", "kept", "lost", "paid", "pay", "kept_
 #                 frags only). The game ends at the limit, to the frame, and only then is the round "done"; level at the
 #                 limit is a draw (no overtime; counted). The clock input is the share of the game played (in a round it
 #                 is seconds / 120, held at 2: it would stand still from 4:00 on), the "time left" input the share left.
-#   LATE_P=<share>  that share of it is late rounds: the last LATE_LEN seconds of such a game, begun at LATE_AT and
-#                 played to the limit as a whole game is. The score is drawn: his lead uniform over -LATE_LEAD..LATE_LEAD
-#                 on top of LATE_BASE frags each. The stacks go with it: each seat begins stacked with the chance
-#                 0.5 + LATE_STACK x his lead (three ahead 0.8, level 0.5, three behind 0.2), as the simulator's random
-#                 stack (stack_p: health 100 to 200, armor 0 to 150) with the big weapons the map has at 40% of full
-#                 ammunition (the holder's start, HOLD_STACK); else as he spawns. The items' clocks are drawn as in the
-#                 middle of a game: a mega or an armor is away with the chance LATE_DOWN[0], a weapon LATE_DOWN[1],
-#                 anything else LATE_DOWN[2], for a time uniform over its return time; one of the stacked seats (any
-#                 seat if none is) took it and knows when it is back, the other does not.
-#                 The shares are of playing time, as kind_p's: a new round's kind is drawn by share / length.
 #   WIN_PAY=1     in whole games and late rounds the flat pay for a frag (+1) and a death (-1) is not paid. Every frame
 #                 pays the change in his chance of winning the game since the frame before, WIN_SCALE x (p - p before),
 #                 p by his lead and the time left from sim/win_chance.json (tools/win_chance.py, the pros' games: the
@@ -370,14 +360,11 @@ HC_COLS = ("takeoffs", "starts", "gained", "kept", "lost", "paid", "pay", "kept_
 #                 else of the pay stays. Not part of r_long.
 #                 Counters: stats["games"] (GAMES_COLS); info["win_pay"] is the frame's pay by the game, per player.
 GAME_P = S.GAME_P
-LATE_P = S.LATE_P
 WIN_PAY = False
-GAME_ON = GAME_P > 0 or LATE_P > 0
-assert GAME_P >= 0 and LATE_P >= 0 and GAME_P + LATE_P <= 1.0 + 1e-9, "GAME_P and LATE_P are shares of the games' time"
-GAME_LEN, LATE_AT = 600.0, 420.0
-LATE_LEN = GAME_LEN - LATE_AT
-GAME_FRAMES, LATE_FRAME = int(round(GAME_LEN / DT)), int(round(LATE_AT / DT))
-LATE_LEAD, LATE_BASE, LATE_STACK, LATE_DOWN = 3, (2, 8), 0.1, (0.7, 0.2, 0.4)
+GAME_ON = GAME_P > 0
+assert 0 <= GAME_P <= 1.0 + 1e-9, "GAME_P is a share of the games' time"
+GAME_LEN = 600.0
+GAME_FRAMES = int(round(GAME_LEN / DT))
 GAMES_COLS = ("whole games ended", "late rounds ended", "of both: level at the limit", "the two scores of the whole games, summed",
               "ended in the second half of the matches (the trainer's league half: the first seat is his)", "of those: he won", "level", "he lost",
               "his lead at the end, summed", "what WIN_PAY paid him in them", "what the flat pay for frags and deaths would have",
@@ -628,43 +615,6 @@ OPEN_COLS = ("his lives begun in games", "of them at a spawn point with the pros
 #                                   with a believed enemy place at that frame), the frame he stands at the spawn point.
 #                   mid moments     MID_PER_GAME frames of every whole game, drawn evenly between MID_LO and MID_HI seconds.
 #                 The newest SPAWN_BANK and MID_BANK moments are kept (a simulator's own; gone with the process).
-#   MID_START_P=<share>   a mid-game start: a mid moment, played to the game's limit as a whole game is.
-#   SPAWN_START_P=<share> a spawn start: a spawn moment, played for SPAWN_START_LEN seconds (10) of that game, then the
-#                 round ends. In the second half of a simulator's matches (the trainer's league half, where the first seat
-#                 is his) only moments whose spawning player is the first seat are used.
-#                 Asked for with no moment saved yet (the first minutes of a process), a whole game begins instead or
-#                 a round of the other kinds (the drills), by their shares of the time. A process begins with every
-#                 whole game at 0:00: the mix is the one asked for only after a game's length (as with GAME_P alone).
-#                 WIN_PAY carries on in both from the chance as last paid. Counters: stats["moments"] (MOMENT_COLS).
-MID_START_P = S.MID_START_P
-SPAWN_START_P = S.SPAWN_START_P
-SPAWN_START_LEN = S.SPAWN_START_LEN
-#   RAIL_START_P=<share>   (v0.3.6, the owner's go of 2026-10-19: "let's plan to add some rail practice tonight") rail range
-#                 starts: a share of the games' time, beside MID_START_P and counted like it (a round's kind is drawn by
-#                 share / length), in rounds that begin as a mid-game start does (a saved mid moment: score, clock, stacks,
-#                 items, what each knows) with the two players put at long range instead, where the pros fired the rail:
-#                 a pair of places (the shooter's and the enemy's) of sim/rail_pairs/<map>.json (tools/rail_pairs.py: the
-#                 pros' rail shots at 600 to 1100 units in the demos, each place let down onto the floor and the lines between
-#                 them checked in this simulator), which seat stands at which end drawn evenly (zero-sum: the two seats are
-#                 alike). Both get the railgun in hand, ready to fire, with at least RAIL_START_AMMO slugs; the rest of each
-#                 one's stack is the moment's. Each keeps the pros' horizontal speed at that frame (at most 320) and looks
-#                 toward the other within RAIL_START_YAW degrees (a uniform draw; pitch level): he has to notice and aim as
-#                 ever (the reaction, acquire and surprise delays start at nothing seen; the sightings on their way are void).
-#                 Rockets in the air from the moment are gone. Then it is a normal duel with normal pay: to the game's limit
-#                 like a mid-game start (RAIL_START_LEN=0, the default; overtime as there) or for RAIL_START_LEN seconds of
-#                 that game (as a spawn start). Its frames are a mid-game start's (game kind 3; with RAIL_START_LEN a spawn
-#                 start's, kind 4) for everything that reads the kind (overtime, the head's win label), but not counted as
-#                 one (stats["moments"]), and no moment is saved from it. A map with no railgun
-#                 or no pairs (Lost World has no railgun) has none: its share goes to the other kinds by their shares.
-#                 What the first frame's inputs show is the moment's (a frame of 25 ms before the change; the next frame's
-#                 are the new places'). A training switch (a curriculum), not a PLAY_VAR: the servers need nothing.
-#                 Counters: stats["rail_start"] (RAIL_START_COLS), the counted seats as RAIL_COLS's.
-RAIL_START_P = S.RAIL_START_P
-RAIL_START_LEN = S.RAIL_START_LEN
-RAIL_START_YAW = S.RAIL_START_YAW
-RAIL_START_AMMO = S.RAIL_START_AMMO
-RAIL_EARLY = 10.0                                          # (the counters: a start's first seconds)
-RAIL_TRIES = 16                                            # pairs tried at a start before the last one drawn stands
 #   PRO_START_P=<share>   (v0.3.7, the owner's go of 2026-10-19: "this is what I thought they were. Can we do that instead?")
 #                 pro starts: rounds that begin at a moment of a pros' duel on this map (sim/pro_moments/<map>.npz of
 #                 tools/pro_moments.py: every few seconds of the demos' live games, both players in play, the items' states
@@ -693,53 +643,6 @@ RAIL_TRIES = 16                                            # pairs tried at a st
 #                 Counters: stats["pro_start"] (PRO_START_COLS).
 PRO_START_P = S.PRO_START_P
 PRO_START_LEN = S.PRO_START_LEN
-#   PEOPLE_START_SHARE=<share>   (2026-10-25, owner: "a variety of in game starts with different stack, positions and weapons in
-#                 hand ... sample them from actual moments in the games played ... so he knows that 'rail on campgrounds is
-#                 good'"): the share of the pro starts (PRO_START_P) that begin at a moment of a PERSON's duel against Bobby
-#                 instead of a pros' demo: data/people_moments/<map>.npz of tools/people_moments.py (PEOPLE_MOMENTS_DIR), the
-#                 same format and the same code (_pro_start; both players' truth: est 0). A map without the file keeps the
-#                 pros' only; a map with people's moments and no pros' has people's only (at any share above 0). The share is
-#                 of the starts' time: the starts' mean length is the two sources' mean by the share. Read at every draw (live:
-#                 the trainer's live_settings.env); the file is read at the start whenever PRO_START_P is on. 0 (the default):
-#                 not one random draw more, the simulator as before.
-#   MOMENT_WEIGHTED=1    a pro start's moment is drawn by the file's "weight" column (tools/people_moments.py: moments a few
-#                 seconds before a weapon he lacks or a big item is taken, and moments with the map's key weapon owned, count
-#                 more); a file without the column (the pros') is drawn evenly. 0: evenly, as before. Live as well.
-#   GEN_START_SHARE=<share>   (2026-10-25, owner: "a generative way of putting people in random positions, stacks, ammo, weapons
-#                 in possession, on the map some point in time in the game, with all the in game timers in a random state ... make
-#                 sure they get placed in reasonable spots, and then we can bias the sampling toward the things we want to
-#                 encourage"; "new for each round basically unlimited"; places "biased towards [the pros'] heatmaps, but tunable"):
-#                 the share of the pro starts (PRO_START_P) that begin at a GENERATED moment, drawn fresh for every start
-#                 (_gen_moment): the places from sim/gen_places/<map>.npz (tools/gen_places.py: every point of the walking map
-#                 reachable from a spawn and tried in this simulator: free box, no lava / slime / water, stood one second he
-#                 stays on the ground), drawn by the pros' heatmap there (with a uniform share); the clock uniform in
-#                 GEN_T_LO..GEN_T_HI, a score drawn for it, each seat's health, armor, weapons owned, ammunition, weapon in hand,
-#                 life and speed drawn, the enemy at least GEN_APART away, every item up or back in a random part of its
-#                 time (a big item that is back: one of the two took it and knows when). Then it is a pro start in every way
-#                 (_pro_start: both seats' truth, nothing known of the enemy). The bias: GEN_BIAS (default sim/gen_bias.json,
-#                 re-read when it changes, every GEN_RELOAD seconds at most): {"heat": exponent on the pros' heat (0: uniform
-#                 over the safe places), "uniform": share drawn uniformly, "own": the chance a weapon of the map is owned,
-#                 "maps": {map: {"own": {label: + chance}, "hand": {label: weight in hand}, "near": {label: chance the first
-#                 seat starts within GEN_NEAR of that item's spawn}}}}; near an item, it is there and not owned half the
-#                 time (the pickup), owned the other half (its use). Read at every draw (live). 0 (the default): not one
-#                 random draw more, the simulator as before. Counters: stats["gen_start"] (GEN_START_COLS).
-GEN_START_SHARE = S.GEN_START_SHARE
-GEN_BIAS = _paths.repo(S.GEN_BIAS)
-GEN_PLACES_DIR = os.path.join(_paths.SIM, "gen_places")
-GEN_T_LO, GEN_T_HI, GEN_APART, GEN_NEAR, GEN_RELOAD = 20.0, 580.0, 300.0, 320.0, 30.0
-GEN_FAR = S.GEN_FAR        # (owner, 2026-10-25 ~22:45: "make the enemy spawn farther away and out of sight"):
-#                 the enemy of a generated start at least GEN_FAR units away with no line of sight between the two (eye to eye);
-#                 of 40 draws the first that is both, else the farthest unseen one, else the farthest
-GEN_NEAR_S = S.GEN_NEAR_S    # (owner, 2026-10-25: "close needs to mean close in the sense of being able to
-#                 walk to it quickly"): "near" an item = a place his ways reach it from in GEN_NEAR_S seconds or less (the route
-#                 field's time: walking, pads, teleporters, the open jumps); an item with no way of its own: within GEN_NEAR units
-GEN_START_COLS = ("generated starts begun", "of them placed near an item by the bias", "weapons owned (both seats, the map's, summed)",
-                  "a big weapon in hand (both seats, summed)", "the bias file read")
-PEOPLE_START_SHARE = S.PEOPLE_START_SHARE
-MOMENT_WEIGHTED = int(S.MOMENT_WEIGHTED)
-PEOPLE_MOMENTS_DIR = _paths.repo(S.PEOPLE_MOMENTS_DIR)
-PEOPLE_START_COLS = ("pro starts from people's moments", "... counted seats begun", "... of them playing the person's seat",
-                     "moments drawn by weight (either source)")
 #   RUN_TARGET_W=1   (2026-10-25, owner's go: targeted practice for the items he never picks up): the item runs (ITEM_RUN_P:
 #                 alone on the map from the game's spawn, his intention the target, paid by RUN_SCALE for the way gained and
 #                 RUN_ARRIVE on taking it) draw their target by the map's weights in sim/run_targets.json ({map: {intention
@@ -758,20 +661,11 @@ PRO_START_COLS = ("pro starts begun", "pro starts ended", "frames of matches in 
                   "... of the counted seats", "pickups of any item, all seats", "the first seat's lead at the start, summed (abs)",
                   "counted seats begun", "of them with the worked-out stack (the demo's other player)", "the clock at the start, summed",
                   "his share of the frags in the ended starts (counted seats), summed", "ended starts with a frag")
-MOMENT_P = MID_START_P + SPAWN_START_P + RAIL_START_P + PRO_START_P + FIGHT_START_P
-assert FIGHT_START_P <= 0 or PRO_START_P > 0, "FIGHT_START_P takes its moments from the pro starts': PRO_START_P must be on"
-MOMENTS = MOMENT_P > 0
-assert MID_START_P >= 0 and SPAWN_START_P >= 0 and RAIL_START_P >= 0 and PRO_START_P >= 0 and GAME_P + LATE_P + MOMENT_P <= 1.0 + 1e-9, \
-    "GAME_P, LATE_P, MID_START_P, SPAWN_START_P, RAIL_START_P and PRO_START_P are shares of the games' time"
-assert MID_START_P + SPAWN_START_P + RAIL_START_P <= 0 or GAME_P > 0, \
-    "MID_START_P, SPAWN_START_P and RAIL_START_P begin from moments of whole games: GAME_P must be on"
+MOMENT_P = PRO_START_P                                    # (the rounds begun from a moment: the pro starts; the mid-game, spawn and rail
+MOMENTS = MOMENT_P > 0                                    #  starts, the late rounds, the fight, people's and generated starts: cut, shares 0)
+assert PRO_START_P >= 0 and GAME_P + MOMENT_P <= 1.0 + 1e-9, "GAME_P and PRO_START_P are shares of the games' time"
 MID_LO, MID_HI, MID_PER_GAME = 60.0, 480.0, 2
-MID_MEAN = GAME_LEN - 0.5 * (MID_LO + MID_HI)             # a mid-game start's length on average (for the shares)
-RAIL_MEAN = MID_MEAN if RAIL_START_LEN <= 0 else min(RAIL_START_LEN, GAME_LEN - MID_HI)   # a rail start's length on average
-RAIL_FRAMES = int(round(RAIL_START_LEN / DT))
-RAIL_KIND = 3 if RAIL_START_LEN <= 0 else 4               # (the game kind of its frames: a mid-game start's, or a spawn start's)
 SPAWN_BANK, MID_BANK = 256, 64
-SPAWN_FRAMES = int(round(SPAWN_START_LEN / DT))
 MOMENT_COLS = ("mid-game starts begun", "spawn starts begun", "mid-game starts ended", "spawn starts ended",
                "a start asked for with no moment saved: a whole game or another kind instead", "frames of matches in mid-game starts", "in spawn starts",
                "spawn moments saved", "mid-game moments saved", "respawns in whole games and mid-game starts", "of them with a believed enemy place",
@@ -782,11 +676,10 @@ MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_fe
                  "jump_b", "jump_lab_off", "lo", "long_dirs", "pad_dest", "pads", "persona_p", "shot_fire", "shot_scarce", "shot_way", "spam_places",
                  "spawn_yaw", "spawns", "spots", "t_bins", "t_goal", "t_route", "t_turn", "tele_in", "tele_out", "up_dirs", "v02_pf", "v02_pp",
                  "v02_ways", "v02_zs", "view_grid", "w_table", "wall_dirs", "xpts", "open_first", "open_rank", "open_kind", "rule_tn", "hand_buf",
-                 "foe", "fidx", "others", "grp", "slot", "legs_keep_who", "react_seat", "acquire_seat", "hold_seat", "wown_seat", "g_end",
+                 "foe", "fidx", "others", "grp", "slot", "legs_keep_who", "react_seat", "acquire_seat", "hold_seat", "wown_seat",
                  "intent_live", "intent_changed", "intent_teach", "key_dec", "legs_live", "legs_on", "way_live", "legs_lab", "legs_wh", "win_pay",
                  "r_long", "op_lab", "pf_node", "emg_links",
                  "hd_ev", "hd_frames", "hd_clear", "hd_gr", "hd_z0", "hd_pos", "hd_w", "hd_gid", "hd_gid_ran", "hd_band",   # (HEAD_EVENTS)
-                 "rail_m", "rail_t0", "rail_shot", "rail_pairs",    # (RAIL_START_P)
                  "pro_mm", "pro_t0", "pro_s0",                     # (PRO_START_P)
                  "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_ov_eye", "_ov_fdir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
                  "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire")   # (2.1: a force and a drill are the seat's, not the moment's)

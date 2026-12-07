@@ -764,7 +764,7 @@ class GamePayPart:
     def _wb_result(self, m):
         """(WIN_END) a game that really ended (at its limit) pays its result: scale x (result - the chance paid up to now) to
         seat a, the minus to seat b, on this frame (the blend pays wb_raw after the ends)"""
-        if self.g_tick[m] < GAME_FRAMES or (MOMENTS and int(self.g_end[m]) != GAME_FRAMES):
+        if self.g_tick[m] < GAME_FRAMES:
             return
         q = self._seats(m)
         a_, b_ = int(q[0]), int(q[1])
