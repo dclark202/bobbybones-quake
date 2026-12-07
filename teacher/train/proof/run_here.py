@@ -40,12 +40,17 @@ def main():
     ap.add_argument("--normal", action="store_true", help="normal priority (P3)")
     ap.add_argument("--probe", action="store_true", help="the probe's lines patched in (P1)")
     ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--control", default=os.path.join(REPO, "data", "runs", "start_30c_end", "control_22e.pt"), help="the checks' control")
+    ap.add_argument("--check-games", type=int, default=1, help="the proof's checks: games a map (a run's: 20)")
+    ap.add_argument("--check-minutes", type=float, default=1.0)
+    ap.add_argument("--check-maps", default="bloodrun")
+    ap.add_argument("--check-every", type=int, default=None, help="the settings' check_every for the proof (none: the file's)")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out):
         raise SystemExit("{} exists: not started (nothing overwritten)".format(out))
     tree = os.path.join(out, "tree")
-    for d in ("game", "settings", "teacher"):
+    for d in ("game", "settings", "teacher", "checks"):
         shutil.copytree(os.path.join(REPO, d), os.path.join(tree, d), ignore=shutil.ignore_patterns("__pycache__", "proof"))
     shutil.copy2(os.path.join(HERE, "probe.py"), os.path.join(tree, "teacher", "train", "probe.py"))
     if a.probe:
@@ -59,13 +64,20 @@ def main():
         shutil.copy2(os.path.join(a.src, "snapshots", f), os.path.join(run, "snapshots", f))
     st = open(os.path.join(tree, "settings", "train30.toml"), encoding="utf-8").read()
     for k, v in (("workers", a.workers), ("matches", a.matches), ("minibatches", a.minibatches), ("seed", a.seed),
-                 ("runs_dir", json.dumps(runs.replace("\\", "/")))):
+                 ("runs_dir", json.dumps(runs.replace("\\", "/")))) + ((("check_every", a.check_every),) if a.check_every else ()):
         st, n = re.subn(r"(?m)^{}(\s*)= [^#\n]*".format(k), lambda m: "{}{}= {} ".format(k, m.group(1), v), st)
         assert n == 1, (k, n)
     open(os.path.join(tree, "settings", "train30.toml"), "w", encoding="utf-8", newline="\n").write(st)
     rf = os.path.join(out, "run.toml")
     open(rf, "w", encoding="utf-8", newline="\n").write(
-        '[run]\nname = "{}"\nstart = "3.0c\'s end (policy.pt at update 146)"\nupdates = {}\nuntil = "2099-01-01 00:00"\n'.format(a.run, a.updates))
+        '[run]\nname = "{}"\nstart = "3.0c\'s end (policy.pt at update 146)"\nupdates = {}\nuntil = "2099-01-01 00:00"\n'.format(a.run, a.updates)
+        + '\n[checks]\ncontrol = {}\nlabel = "control_22e"\ngames = {}\nminutes = {}\nprocs = 1\nmaps = ["{}"]\n'.format(
+            json.dumps(os.path.abspath(a.control).replace("\\", "/")), a.check_games, a.check_minutes, a.check_maps))
+    sys.path.insert(0, os.path.join(REPO, "teacher", "train"))
+    sys.path.insert(0, REPO)
+    import settings30
+    cj = settings30.checks_json(settings30.run_file(rf, settings30.load(os.path.join(tree, "settings", "train30.toml"))), REPO)
+    json.dump(cj, open(os.path.join(run, "checks.json"), "w", encoding="utf-8"), indent=1)     # (what start30.py writes at a start)
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     if a.cpu:
         env["CUDA_VISIBLE_DEVICES"] = "-1"

@@ -675,6 +675,10 @@ def main(run_path, settings_path=None):
     if dev.type == "cpu":
         torch.set_num_threads(6)
     out = os.path.normpath(os.path.join(ROOT, a.runs_dir, RUN["run"]["name"]))     # the run's own folder: outside git, under data/
+    import checks.trainer_entry as checks_entry              # (CLAUDE.md rule 21) the checks' entry point (checks/); refused at the start,
+    cj_ = os.path.join(out, "checks.json")                   # never at the first check: the run folder's checks.json (the start writes it
+    if not os.path.isfile(cj_) or not os.path.isfile(json.load(open(cj_, encoding="utf-8")).get("control", "")):   # from the run file's
+        raise SystemExit("{}: no checks.json naming a control that exists (the run file's [checks]; start30.py writes it)".format(out))   # [checks])
     os.makedirs(os.path.join(out, "snapshots"), exist_ok=True)
     maps = a.map.split(",")
     pipes = []
@@ -2141,6 +2145,8 @@ def main(run_path, settings_path=None):
                         **({"inputs": INPUTS_CK, "input_names": INPUT_NAMES_CK} if INPUTS_CK else {}),   # (1.8) the cleaned list it reads, by name
                         **({}),      # (1.7c) trained under the pros' weapon table: the checks play the save under it
                         react_ms=S.REACT_MS, acquire_ms=S.ACQUIRE_MS, no_walk=bool(S.NO_WALK),
+                        env_vars={"NO_SWITCH": "1"},  # (--no-switch) the network's legs' switch retired: what the league's loader and
+                        #                               the teacher's check (teacher.teacher.check_config) read of a save, at a restart too
                         player={k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.")
                                 for k_ in ns_},              # (CLAUDE.md rule 10) the per-player block it trained with, whole
                         statement=[list(x_) for x_ in __import__("teacher.inputs_30c", fromlist=["STATEMENT"]).STATEMENT],   # its inputs by name
@@ -5266,15 +5272,14 @@ def main(run_path, settings_path=None):
             raise RuntimeError("the rollout's thread (update {}) failed:\n{}".format(box["upd"], box["err"]))
         return box["R"]
 
+    CHECKED = set()
+
     def run_check(upd):
-        """(CLAUDE.md rule 21) the checks of this update's save: 200 games against the control, by the checks' own entry point (checks/,
-        built by W-039); the trainer hands them the save and goes on. Without them a run does not go on: never a silent skip"""
-        try:
-            import checks.trainer_entry as checks_entry                  # (W-039's entry point; its name is that worker's to give)
-        except ImportError as e:
-            raise RuntimeError("the checks are missing: checks/trainer_entry.py (W-039, branch carry-teacher) is not in this tree, and a "
-                               "run is checked every {} updates (CLAUDE.md rule 21): stopped at update {}".format(a.check_every, upd)) from e
-        checks_entry.start(run_dir=out, save=os.path.join(out, "policy.pt"), update=upd)
+        """(CLAUDE.md rule 21) the checks of this update's save (policy.pt, saved at this update): 200 games against the control, by the
+        checks' entry point (checks/trainer_entry.py: a hidden process, returned from at once; it copies the save first); the trainer goes on"""
+        pid_ = checks_entry.start(run_dir=out, save=os.path.join(out, "policy.pt"), update=upd)
+        CHECKED.add(upd)
+        print("check of update {} started (pid {}): {}".format(upd, pid_, os.path.join(out, "checks", "u{}".format(upd))), flush=True)
 
     PEND, R, t_prev = None, None, None                                   # (--overlap) the rollout in flight; the last rollout's buffers
     upd0_ = update
@@ -7799,12 +7804,16 @@ def main(run_path, settings_path=None):
         if update % 10 == 0:
             save(os.path.join(out, "policy.pt"), mins)
         if update % a.check_every == 0:                                  # (CLAUDE.md rule 21) 200 games against the control
+            if update % 10 != 0:                                         # (the save of this update: policy.pt is written every 10)
+                save(os.path.join(out, "policy.pt"), mins)
             run_check(update)
     if PEND is not None:                                                 # (--overlap) the rollout in flight when the time is up: stopped at
         STOP.set()                                                       # its next frame and not learnt from (policy.pt and opt.pt are the
         PEND["th"].join()                                                # last update's, as without --overlap)
         print("overlap: the rollout of update {} was stopped unlearnt at the end".format(PEND["upd"]), flush=True)
     save(os.path.join(out, "policy.pt"), elapsed0 + (time.time() - t_start) / 60)
+    if update > upd0_ and update not in CHECKED:                         # (CLAUDE.md rule 21) and the run's end save
+        run_check(update)
     for p in pipes:
         p.send(("close", None))
 

@@ -151,6 +151,8 @@ def load(path=DEFAULT, names=None):
 
 SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
 RUN_KEYS = ("name", "start", "updates", "until")
+CHECK_KEYS = ("control", "label")                           # [checks]: the control the run is checked against, its name in the log
+CHECK_OPTS = ("games", "minutes", "procs", "maps")          # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8, the ten)
 
 
 def run_file(path, T):
@@ -160,9 +162,12 @@ def run_file(path, T):
     folded tests"""
     with open(path, "rb") as fh:
         doc = tomllib.load(fh)
-    unknown = set(doc) - {"run", "schedule"}
-    if unknown or "run" not in doc:
-        raise ValueError("run file {}: needs [run] and may have [[schedule]]; {} not known".format(path, sorted(unknown)))
+    unknown = set(doc) - {"run", "schedule", "checks"}
+    if unknown or "run" not in doc or "checks" not in doc:
+        raise ValueError("run file {}: needs [run] and [checks] and may have [[schedule]]; {} not known".format(path, sorted(unknown)))
+    c = doc["checks"]
+    if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS):
+        raise ValueError("run file {}: [checks] must name {} and may name {} (it names {})".format(path, CHECK_KEYS, CHECK_OPTS, sorted(c)))
     r = doc["run"]
     if set(r) != set(RUN_KEYS):
         raise ValueError("run file {}: [run] must name exactly {} (it names {})".format(path, RUN_KEYS, sorted(r)))
@@ -187,7 +192,17 @@ def run_file(path, T):
             vals = dict(T.items())
             vals[s["name"]] = value_at(s, u)
             check_folded(vals, path)
-    return dict(run=r, schedules=scheds)
+    return dict(run=r, schedules=scheds, checks=dict(c))
+
+
+def checks_json(R, root):
+    """the run folder's checks.json (checks/trainer_entry.py reads it) from the run file's [checks]: the control as an absolute path, which
+    must exist (refused here, at the start, never at the first check)"""
+    c = dict(R["checks"])
+    c["control"] = os.path.normpath(c["control"] if os.path.isabs(c["control"]) else os.path.join(root, *str(c["control"]).split("/")))
+    if not os.path.isfile(c["control"]):
+        raise ValueError("the run's control {} is missing (the run file's [checks] control)".format(c["control"]))
+    return c
 
 
 def value_at(s, update):

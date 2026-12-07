@@ -119,6 +119,7 @@ class Teacher(Policy):
         self.statement = st.statement()
         self.list_name = lst
         self._ck_record = dict(env_vars=dict(ck.get("env_vars") or {}), live=dict(ck.get("live") or {}), react_ms=ck.get("react_ms"),
+                               player=ck.get("player"),
                                acquire_ms=ck.get("acquire_ms"), no_walk=ck.get("no_walk"), dead_tok_fade=ck.get("dead_tok_fade"),
                                turn_mid30=ck.get("turn_mid30"), btoken=ck.get("btoken"), rule_fade_g=(ck.get("rule_fade") or {}).get("g"),
                                belief_fade=(ck.get("belief") or {}).get("fade"), lev=((ck.get("fight22") or {}).get("dials")),
@@ -186,6 +187,14 @@ class Teacher(Policy):
         record leaves unset: 3.0c's final value where PLAYED.md names one (3.0c's saves only), else the first repository's code default at
         3.0c's code. sources names where each value came from"""
         R = self._ck_record
+        if R.get("player") is not None:                      # (W-045) a save of the carried trainer (teacher/train/trainer30.py) holds its
+            pl = R["player"]                                 # [player] block whole (CLAUDE.md rule 10): played as it is, every name there
+            miss = [k for names in PLAYER_NAMES.values() for k in names if k not in pl]
+            if miss:
+                raise ValueError("the teacher: the save's player block lacks {}".format(miss))
+            block = {part: {k: (bool(pl[k]) if k in BOOL_NAMES else int(pl[k]) if k in INT_NAMES else float(pl[k])) for k in names}
+                     for part, names in PLAYER_NAMES.items()}
+            return block, {k: "the save's player block" for names in PLAYER_NAMES.values() for k in names}
         sim = (R["live"].get("sim") or {})
         ev = R["env_vars"]
         top = dict(REACT_MS=R["react_ms"], ACQUIRE_MS=R["acquire_ms"], NO_WALK=R["no_walk"])

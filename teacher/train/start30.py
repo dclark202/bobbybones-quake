@@ -57,11 +57,11 @@ def main():
         bad.append("the trainer imports modules this repository does not have: {} (the network's modules: W-039's, in teacher/)".format(
             ", ".join(missing)))
     if not os.path.exists(os.path.join(ROOT, "checks", "trainer_entry.py")):
-        bad.append("the checks are missing: checks/trainer_entry.py (W-039, branch carry-teacher); a run is checked every {} updates".format(
+        bad.append("the checks are missing: checks/trainer_entry.py; a run is checked every {} updates".format(
             a.check_every if a is not None else "?"))
     if R is not None:
         run_dir = os.path.normpath(os.path.join(ROOT, a.runs_dir, R["run"]["name"]))
-        start = os.path.normpath(os.path.join(ROOT, *R["run"]["start"].split("/")))
+        start = os.path.normpath(R["run"]["start"] if os.path.isabs(R["run"]["start"]) else os.path.join(ROOT, *R["run"]["start"].split("/")))
         print("the run folder: {}".format(run_dir))
         if os.path.exists(os.path.join(run_dir, "policy.pt")):
             bad.append("{} already holds a policy.pt (nothing is overwritten)".format(run_dir))
@@ -69,15 +69,24 @@ def main():
         for p in need:
             if not os.path.exists(p):
                 bad.append("the start is missing {}".format(p))
+        cj = None
+        try:                                                 # (CLAUDE.md rule 21) the control the run is checked against: named and there
+            cj = settings30.checks_json(R, ROOT)
+            print("the checks: every {} updates and at the end, {} games a map against {} ({})".format(
+                a.check_every, cj.get("games", 20), cj["label"], cj["control"]))
+        except Exception as e:                               # noqa: BLE001
+            bad.append("the checks: {}".format(e))
         if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
             bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
         if not bad:
             files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
             snaps = sorted(os.listdir(os.path.join(start, "snapshots")))
-            print("{}copy into the run folder: {} and snapshots/ ({} files: the league) from {}".format(
+            print("{}copy into the run folder: {} and snapshots/ ({} files: the league) from {}; write checks.json there".format(
                 "(dry run, not done) " if o.dry_run else "", ", ".join(files), len(snaps), start))
             if not o.dry_run:
                 os.makedirs(os.path.join(run_dir, "snapshots"))
+                import json
+                json.dump(cj, open(os.path.join(run_dir, "checks.json"), "w", encoding="utf-8"), indent=1)
                 for f in files:
                     shutil.copy2(os.path.join(start, f), os.path.join(run_dir, f))
                 for f in snaps:
