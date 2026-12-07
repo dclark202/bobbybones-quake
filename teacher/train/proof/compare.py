@@ -67,10 +67,10 @@ def main():
                     continue
                 va = [x.get(k) for x in A]
                 vb = [x.get(k) for x in B]
-                if any(v is None for v in va + vb):
-                    r[k] = "not in every step: A {} B {}".format(sum(v is not None for v in va), sum(v is not None for v in vb))
+                if [v is None for v in va] != [v is None for v in vb]:
+                    r[k] = "in different steps: A {} B {}".format(sum(v is not None for v in va), sum(v is not None for v in vb))
                     continue
-                r[k] = diff(np.array(va, np.float64), np.array(vb, np.float64))
+                r[k] = diff(np.array([v for v in va if v is not None], np.float64), np.array([v for v in vb if v is not None], np.float64))
             ga = [x.get("_grad_by", {}) for x in A]
             gb = [x.get("_grad_by", {}) for x in B]
             ws, eq = 0.0, True
