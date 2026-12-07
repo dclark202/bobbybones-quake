@@ -134,6 +134,7 @@ def build_stage1(meta):
 
 WATCH = [None, False, {}]            # --watch <out.json> [--project]: the narrowed attributes' hashes a frame (tests/replay/narrowed.py)
 STATES = [None, {}]                 # --states <out.json>: every attribute's hash a frame (run-length), to compare two games (compare_states.py)
+EVENTS = [None, None]               # --events <out.json>: what happened in the replayed game (deaths, teleports, pickups by item, shots by weapon)
 MOMENTS = [None]                    # --moments: the saved moments are compared by name (a dump a full frame), not by one hash
 
 
@@ -193,6 +194,7 @@ def replay(path, frames=None, quiet=False):
             env.fg_score = np.asarray(fsn[t], np.float32)
         env.brain_in({k: ans_v[k][t] for k in ans_k})
         env.legs_lg = lgn[t]
+        before = _events_before(env) if EVENTS[0] is not None else None
         ts = time.perf_counter()
         obs, rew, done, info = env.step(act[t])
         obs = _row(obs)
@@ -215,6 +217,8 @@ def replay(path, frames=None, quiet=False):
         _cmp_state(fail, t, names, ref_state[t], st, rep)
         _watch(env, t)
         _states(env, t, st)
+        if before is not None:
+            _events_after(E, env, before)
         if not quiet and (t + 1) % 1000 == 0:
             print("  {} frame {}: {} differences so far ({:.0f} s)".format(meta["map"], t + 1, len(diffs), time.perf_counter() - t0), flush=True)
     rep["seconds"] = time.perf_counter() - t0
@@ -228,7 +232,56 @@ def replay(path, frames=None, quiet=False):
         json.dump(WATCH[2], open(WATCH[0], "w"))
     if STATES[0] is not None:
         json.dump(STATES[1], open(STATES[0], "w"))
+    if EVENTS[0] is not None:
+        ev = EVENTS[1]
+        W = list(getattr(E, "WEAPONS", ()))
+        ev["shots"] = {w: int(env.stats.get(w + "_shots", 0)) for w in W}
+        ev["games"] = [float(x) for x in env.stats.get("games", [])]
+        ev["overtime"] = [float(x) for x in env.stats.get("overtime", [])]
+        ev["pro_start"] = [float(x) for x in env.stats.get("pro_start", [])]
+        ev["pick_drop"] = int(env.stats.get("pick_drop", 0))
+        ev["items_on_map"] = sorted(set(_item_name(E, d) for d in env.item_def))
+        ev["frames"], ev["seats"] = T, int(env.n)
+        json.dump(ev, open(EVENTS[0], "w"), indent=1)
     return rep
+
+
+def _item_name(E, d):
+    """an item's name from its definition (kind, value, respawn, cap, label)"""
+    kind, val, _, _, lab = d
+    W = list(getattr(E, "WEAPONS", ()))
+    if kind == "wp":
+        return "weapon " + W[int(val)]
+    if kind == "am":
+        return "ammo " + W[int(val)]
+    if kind == "pack":
+        return "ammo pack"
+    return "{} {}".format({"hp": "health", "ar": "armor"}.get(kind, kind), lab or int(val))
+
+
+def _events_before(env):
+    import numpy as np
+    return dict(hp=np.asarray(env.hp).copy(), pos=np.asarray(env.state)[:, :3].copy(), up=np.asarray(env.item_up).copy(),
+                life=np.asarray(env.life_t).copy())
+
+
+def _events_after(E, env, b):
+    """(--events) this frame's deaths (health from above 0 to 0 or below), teleports (a move of over 100 units in one frame while
+    alive before and after, in the same life, ending within 150 units of a teleporter's exit), pickups (an item of a match there before the frame and taken after it)"""
+    import numpy as np
+    ev = EVENTS[1]
+    hp, pos, up, life = np.asarray(env.hp), np.asarray(env.state)[:, :3], np.asarray(env.item_up), np.asarray(env.life_t)
+    ev["deaths"] = ev.get("deaths", 0) + int(((b["hp"] > 0) & (hp <= 0)).sum())
+    moved = np.linalg.norm(pos - b["pos"], axis=1)
+    jump = (moved > 100.0) & (b["hp"] > 0) & (hp > 0) & (life >= b["life"])
+    outs = np.asarray(env.tele_out, np.float64).reshape(-1, 3)
+    near_exit = (np.linalg.norm(pos[:, None, :] - outs[None, :, :], axis=2) < 150.0).any(1) if len(outs) else np.zeros(len(pos), bool)
+    ev["teleports"] = ev.get("teleports", 0) + int((jump & near_exit).sum())
+    ev["other_jumps_over_100"] = ev.get("other_jumps_over_100", 0) + int((jump & ~near_exit).sum())     # (placed by a round's start)
+    picks = ev.setdefault("pickups", {})
+    for m, k in zip(*np.nonzero(b["up"] & ~up)):
+        nm = _item_name(E, env.item_def[int(k)])
+        picks[nm] = picks.get(nm, 0) + 1
 
 
 def _states(env, t, st):
@@ -358,6 +411,8 @@ def run_each(a):
                 cmd += ["--watch", os.path.join(a.watch, os.path.basename(p) + ".watch.json")]
             if a.states:
                 cmd += ["--states", os.path.join(a.states, os.path.basename(p) + ".states.json")]
+            if a.events:
+                cmd += ["--events", os.path.join(a.events, os.path.basename(p) + ".events.json")]
             if a.project:
                 cmd += ["--project"]
             run.append((p, rp, subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=child_flags())))
@@ -396,6 +451,7 @@ def main():
     ap.add_argument("--moments", default=None, help="compare the saved moments by name: write their digests here (json; one recording)")
     ap.add_argument("--watch", default=None, help="write the narrowed attributes' hashes a frame here (json; one recording; a folder for several)")
     ap.add_argument("--states", default=None, help="write every attribute's hash a frame here (json; one recording; a folder for several)")
+    ap.add_argument("--events", default=None, help="write what happened in the game (deaths, teleports, pickups, shots) here (json; one recording; a folder for several)")
     ap.add_argument("--project", action="store_true", help="with --watch or --states: the game before the change, its narrowed attributes put through narrowed.py")
     a = ap.parse_args()
     GAME_ROOT[0] = os.path.abspath(a.game_root)
@@ -422,6 +478,8 @@ def main():
         WATCH[1] = a.project
         if a.states:
             STATES[:] = [a.states, {}]
+        if a.events:
+            EVENTS[:] = [a.events, {}]
         reps = [replay(a.recordings[0], a.frames)]
         if cov:
             cov.stop()
