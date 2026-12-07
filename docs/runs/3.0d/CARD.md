@@ -239,4 +239,27 @@ game, and each seat under its own hand.
 8. **3.0d's part is the simple patch; the meld gets the full design** (owner 12-07, W-058): "The meld network *must* be the
    principled one with the right aim+movement+fire cross references."
 
+## Corrections from the build's first stage (12-07, `WORKLOG.csv` W-059; the worker's reading, its deciding lines checked)
+
+- **F's dial has to be put back.** The carried trainer has no `H2_CPAY` dial: the carry folded it out because 3.0c ran with it
+  off (`trainer30.py` 4612 is the constant 0.0). F becomes a new trainer setting, `h2_cpay`, scheduled 0 to 1 over updates 0 to
+  10. The item picker's own value output follows the larger pay; no extra value part is added (the first repository added one).
+- **Seeing the enemy does not redraw his target's random numbers** (the card and the review said it did): the trainer's "trip
+  ended" leaves arrivals out (`trainer30.py` 135). What sight does do: it marks the hunt done, which frees his choice and forces
+  a reading at once and stops the way's pay. The fix stands as written: sight marks the arrival only.
+- **Test 1 cannot be "action for action" for turn and pitch.** At memory 0 the new draw is still a fresh roll from the same
+  odds, but it uses the random numbers differently from the old draw, and the keys are now drawn before the aim. What is proven
+  instead: on a replay fed 3.0c's recorded actions the odds of every output are equal frame for frame, and the dice's shares
+  equal the odds (`DEVIATIONS.md` row 2).
+- **Taking the slow plan's forecast over the nine kept targets changes nothing** (it adds the same number to every kept
+  target); only masking the eight holding places' scores matters. That line of A3 is dropped.
+- **The dice's memory is scheduled by the trainer** during the run and written into the save's per-player block at the end,
+  because the run's schedules move trainer settings only.
+- **The ways are made twice per map:** on the field his seats' ways come from, and on the movement network's own field, since
+  its way to the enemy needs its own graph.
+- **Checked true by reading:** the fight options are never chosen in 3.0c (nothing asserts it; an assert is added); the judge's
+  item term pays for being nearer the mega and the red armor than the enemy, and measures that on walking ways without the open
+  jumps; `h2_choice_warm` would hold the item picker for updates 0 to 10 unless 3.0c's 146-line record is in the run folder, so
+  it is set to 0; the maps have 849 to 1,827 standing points.
+
 Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.

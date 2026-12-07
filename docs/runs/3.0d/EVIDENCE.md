@@ -93,3 +93,16 @@ script is in neither repository. The owner's word stands over it (W-048).
 | The slow plan's pull is `pull_g` 2.0 x log(forecast, floor 0.01) | `settings/train30.toml` 174-175 | The setting, yes; its code path not read |
 | The judge's item term pays for being nearer the mega and red armor | not checked | Open |
 | Fight options never chosen in 3.0c; standing points 849 to 1,827 a map; crouch and walk share a finger | not checked | Open; for the build |
+
+## 8. The build's first stage (W-059; branch `d30`, commits f8dd7ce to 142d6fe; a worker's report, spot-checked)
+
+New files only, each with its test, all passing: `game/ways_between.py` (the ways equal the game's item tables to the bit on
+every goal row of all ten maps; built in 0.7 to 7.1 s a map, 80 MB on disk for both graphs), `game/aim_dice.py` (exact on a
+million even slices, worst 8.7e-7; the lean's frame-to-frame link 0.8210 at 127 ms), `game/keys_will_play.py` (equal to what
+the game played on every one of 192,000 seat-frames of four recordings; the drawn keys differ from the played ones on 5,621 to
+88,257 of 48,000 x ... seat-frames a recording, so the function is not the draw), `game/inputs_slide.py` (each input against its
+definition; on a recorded game the inputs' slide matches the delayed true slide at 0.977), `game/hearing_trend.py`,
+`teacher/train/move_aim.py` (every add exactly zero at the start; the learner's odds equal the played ones; the size cost
+reaches the part and nothing else). Run again by the design session: `tests/d30/test_move_aim.py` and `test_aim_dice.py`, 0
+failures. Checked in code by the design session: `trainer30.py` 133-135 (a trip's end leaves arrivals out), `game_senses.py`
+970-974.
