@@ -129,6 +129,11 @@ def main():
     err = float((lps(re) - lps(S_["fin"])).abs().max())
     C.check(err < 1e-6, "the learner's log-probabilities of the stored keys, turn, pitch and fire equal the played ones ({} seats x {} frames; "
             "largest difference {:.2e}; the scores themselves {:.2e})".format(N2, T, err, float((re - S_["fin"]).abs().max())))
+    import itertools
+    import keys_will_play as K
+    combos = np.array(list(itertools.product(range(3), range(3), range(3), range(2))), np.int64)
+    C.check(np.array_equal(M.eleven(torch.from_numpy(combos)).numpy(), K.eleven(combos)) and K.ELEVEN[2] == "forward",
+            "the 11 numbers: the part's (torch) and the game's (game/keys_will_play.py) agree on all {} key combinations".format(len(combos)))
     C.finish()
 
 
