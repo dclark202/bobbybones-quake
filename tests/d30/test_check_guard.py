@@ -7,7 +7,8 @@ decision: can a check, a play test or the meld's teacher silently play a 3.0d sa
 - the same save with each of the three 3.0d pieces put in (the movement-and-aim part's weights, a dice memory above 0 in the player
   block, HOLD_TARGETS false) fails exactly that one condition, and the numpy Teacher refuses it with an error that names the reason;
 - the 3.0d-shaped save stage 2a's proof d wrote (data/carry/proof/w059/d: the part, the mask, a dice memory) is refused by the Teacher;
-- (step 1) the guard is in check_config, which the torch path reads too: until the torch check is built the torch path refuses them as well."""
+- the torch path (check_config without numpy_player, as teacher.torch_policy, the trainer and start30.py call it) refuses none of the
+  three: it plays them."""
 import os
 import sys
 
@@ -28,8 +29,8 @@ def main():
     d_p = os.path.join(main_, "data", "carry", "proof", "w059", "d", "runs", "duel_gru_3_0c", "policy.pt")
     zones = os.path.join(main_, "data", "game", "repo", "sim", "zones")
     ck = torch.load(end_p, weights_only=False, map_location="cpu")
-    bad0 = [w for w, ok in T.check_config(ck) if not ok]
-    C.check(not bad0, "3.0c's end passes every condition of check_config ({} conditions; failing: {})".format(len(T.check_config(ck)), bad0))
+    bad0 = [w for w, ok in T.check_config(ck, numpy_player=True) if not ok]
+    C.check(not bad0, "3.0c's end passes every condition of check_config ({} conditions; failing: {})".format(len(T.check_config(ck, numpy_player=True)), bad0))
 
     def with_(kind):
         c = copy.copy(ck)
@@ -49,7 +50,7 @@ def main():
     try:
         for kind, why in REASONS.items():
             c = with_(kind)
-            bad = [w for w, ok in T.check_config(c) if not ok]
+            bad = [w for w, ok in T.check_config(c, numpy_player=True) if not ok]
             C.check(len(bad) == 1 and bad[0].startswith(why), "{}: check_config fails exactly one condition, '{}' (fails: {})".format(kind, why, bad))
             T._load = lambda p, c_=c: c_                     # (the Teacher reads this dict in place of a file)
             try:
@@ -63,7 +64,7 @@ def main():
         T._load = orig_load
     if os.path.exists(d_p):
         ckd = torch.load(d_p, weights_only=False, map_location="cpu")
-        badd = [w for w, ok in T.check_config(ckd) if not ok]
+        badd = [w for w, ok in T.check_config(ckd, numpy_player=True) if not ok]
         C.check(set(w.split(" (")[0].split(":")[0] for w in badd) >= {"no movement-and-aim part", "fresh aim dice"} and
                 any(w.startswith("the holding places") for w in badd),
                 "proof d's 3.0d-shaped save fails the three conditions (player block: dice {}, holding places {}): {}".format(
@@ -77,6 +78,9 @@ def main():
     else:
         C.check(False, "proof d's save is there ({})".format(d_p))
         TORCH_D = []
+    for nm, c in [("3.0c's end with all three pieces", with_all(with_, ck))] + [("proof d's save", x) for x in TORCH_D]:
+        badt = [w for w, ok in list(T.check_config(c)) + list(TP.check_torch(c)) if not ok]
+        C.check(not badt, "the torch path's checks (check_config, check_torch) pass {} (failing: {})".format(nm, badt))
     C.finish()
 
 

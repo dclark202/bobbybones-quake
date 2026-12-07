@@ -46,8 +46,10 @@ def _load(path):
     return torch.load(path, weights_only=False, map_location="cpu")
 
 
-def check_config(ck):
-    """[(what, holds)] every condition the trimmed player keeps decided; a save for which one does not hold is refused"""
+def check_config(ck, numpy_player=False):
+    """[(what, holds)] every condition the trimmed player keeps decided; a save for which one does not hold is refused. numpy_player: the
+    numpy player's load (Teacher) also refuses the 3.0d pieces it does not have; the torch path (teacher.torch_policy, the trainer, the
+    checks' torch player) plays them and does not ask"""
     sd = ck["model"]
     h2 = ck.get("head2") or {}
     lu = ck.get("legs_unify") or {}
@@ -97,7 +99,7 @@ def check_config(ck):
         ("the action dims of 3.0c's game", [int(x) for x in ck["action_dims"]] == [3, 3, 3, 61, 35, 2, 10, 2, 2, 2, 17, 2, 3]),
     ]
     pl = ck.get("player") or {}                              # (3.0d, W-059) what the numpy player (teacher/policy.py) does not have: a save that
-    out += [                                                 # carries one of these is refused, so the numpy path never plays a 3.0d save
+    out += [] if not numpy_player else [                     # carries one of these is refused by its load, so it never plays a 3.0d save
         ("no movement-and-aim part (move_aim.* weights): the numpy player has none", not any(str(k).startswith("move_aim.") for k in sd)),
         ("fresh aim dice (the player block's AIM_DICE_MEMORY_MS 0): the numpy player has no dice memory",
          not float(pl.get("AIM_DICE_MEMORY_MS", 0.0) or 0.0) > 0.0),
@@ -110,7 +112,7 @@ def check_config(ck):
 class Teacher(Policy):
     def __init__(self, path, seed, zones_dir):
         ck = _load(path)
-        bad = [w for w, ok in check_config(ck) if not ok]
+        bad = [w for w, ok in check_config(ck, numpy_player=True) if not ok]
         if bad:
             raise ValueError("the teacher: {} is outside the trimmed player's configuration: {}".format(path, "; ".join(bad)))
         lst = (ck.get("inputs") or {}).get("list")
