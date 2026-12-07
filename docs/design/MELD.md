@@ -1,6 +1,6 @@
 # The meld (3.1)
 
-**Status: proposed, for the owner's approval. Nothing here is built.** First written 2026-12-05; rewritten 2026-12-06 evening
+**Status: its seven forks decided by the owner on 2026-12-06 (section 7; `WORKLOG.csv` W-036); two points open (section 8). Nothing here is built.** First written 2026-12-05; rewritten 2026-12-06 evening
 (`WORKLOG.csv` W-035) for what was decided since: the teacher is 3.0c's end (W-026, W-031); the head weighs the rows and no target
 is drawn (W-022); the game is 3.0c's, brought here by `CARRY_PLAN.md`; the new network's inputs are named and grouped (W-034).
 Each section says what is **decided** (his word) and what is **proposed** here; the page ends with the forks that are his.
@@ -54,13 +54,18 @@ own, the hands' lesson is explained by something the student's hands never see, 
 ignore the head. Kept on the student's top row, the lesson is "carry out what your own head weighs most", for every row the head
 can put on top. That is the shape wanted: the head decides, the hands carry it out.
 
+**The teacher is given the student's frame** (decided). The seat's state is what the student's play left: its place, its hand,
+its fingers and their timers, the weapon in hand. The teacher's target is the student's top row. Only the teacher's memory and the
+inputs made from its own brain's answer are its own.
+
 **3.3 What the student is pulled to.** On each output, the divergence from the teacher's odds to the student's:
 
 | Output | Pulled |
 |---|---|
-| Forward, strafe, jump or crouch, walk | Yes (but see the enemy row, 3.4) |
+| Forward, strafe, jump or crouch, walk | Yes, over what would play (3.11); but see the enemy row, 3.4 |
 | Turn (61 steps), pitch (35 steps) | Yes, same steps (the hand is the same) |
-| Fire, weapon key, lift the mouse | Yes |
+| Fire, weapon key | Yes, over what would play (3.11) |
+| Lift the mouse | Yes |
 | The head's shares over the rows | Yes, toward the teacher's target odds computed without its random numbers, and only among the rows the teacher can choose: the student's shares on those rows are rescaled to sum to one before the comparison, so the share he gives the other rows is free |
 | The head's learnt signal to the hands | No: the teacher has none; pay alone |
 
@@ -103,6 +108,32 @@ its pull.
 **3.10 Who plays (decided).** The student acts on its own seats. Opponents: itself, its own earlier saves of this run, and the
 frozen teacher playing a seat of its own.
 
+**3.11 What 3.0c's game means for the pull** (read 12-06 from 3.0c's game on branch `carry`: `game/game_keys.py`,
+`game/game_targets.py` 155-183 and 884-1002, `settings/game.toml`; and `docs/runs/3.0c/BUILD.md`).
+
+- **A locked finger has no choice, so it takes no pull.** 3.0c's learner scores each key output by the set of values that would
+  have played the same (a locked finger: every value; the weapon in hand drawn again: the same as "none"). The pull uses the
+  same sets from the same code: the teacher's odds and the student's are each summed over the values that play alike on the
+  student's fingers, then compared. A locked finger gives one set and no pull.
+- **Turn and pitch carry no width bonus in 3.0c**, so the teacher's odds there are as sharp as hitting made them. The student's
+  learning settings are 3.0c's.
+- **The game's own target rule is the teacher's and lives in `teacher/`.** Besides the kept random numbers, the game reads a
+  target once a second and holds a choice for up to 8 s outside contact (`INTENT_EVERY` 40 frames, `INTENT_HOLD` 8.0,
+  `CONTACT_FREE` 1.0). The student has none of it. For a shadowing teacher the target is set from outside each head tick
+  (`force_intent`, `game_targets.py` 980-984, which passes the hold). How the once-a-second rule and the trainer's kept draw
+  combine has not been read; "five times a second" in section 2 is to be checked in the carry's stage 5.
+- **"The enemy" still leads to the item or holding place nearest the believed position** (`_trip_goal`, 159-182). 3.0c did not
+  change it. The enemy row's ruling (3.4) stands.
+- **The game reads the drawn target outside the target code**: the arrival marks (`game_senses.py` 982-986, 1046-1049), the
+  trip's end (`game_step.py` 770-775), the movement branch (`game_legs.py` 219), the scripted players, and **one pay line**
+  (`game_pay.py` 325: a mark for pressuring an item the enemy is headed for, by the enemy's target). All but the pay line are
+  the teacher's. Whether that pay term pays in 3.0c is not read yet; if it does, "3.0c's pay unchanged" needs a ruling, because
+  the student has no target for it to read.
+- **The key budget cannot run short.** Each of five fingers acts at most 10 times a second (a 100 ms hold), so at most 50 key
+  actions a second against a budget of 64 that refills at 64 a second; the weapon keys take nothing from it (`game_keys.py`
+  50-53, 72-82). 3.0c's build test saw it never under 60.6 of 64. It limits nothing, and its input ("the left hand's stamina")
+  barely moves. Proposed: the student has neither; both stay only as the teacher needs them and leave with it.
+
 ## 4. What is read at every check (proposed)
 
 - 200 games every 20 updates against the teacher, each seat under its own settings and hand (decided).
@@ -144,21 +175,23 @@ frozen teacher playing a seat of its own.
 **To be measured from 3.0c's end when it exists** (a side job, on the owner's word): how often it picks a holding place; how
 peaked its target odds are without the random numbers; how far its hands' odds differ between two targets on the same frames.
 
-## 7. Forks for the owner
+## 7. Decided by the owner, 12-06 (`WORKLOG.csv` W-036)
 
-1. **The teacher kept on the student's top row** (3.2). Recommended. The other way, the teacher on a target of its own, teaches
-   the hands to ignore the head.
-2. **The shares pulled to the teacher's odds without its random numbers** (3.3), with the hands given the shares as well as the
-   mix (3.5). Recommended. The other way: no pull on the shares at all, the head taught by pay alone from update 0; his early
-   games are then far from the teacher's.
-3. **The enemy row** (3.4): movement keys not pulled while it is on top; aim and fire pulled while he sees the enemy.
-   Recommended. The other way keeps the teacher's walk to the nearest item as a start, as the first version of this page had it.
-4. **Every pad a row from update 0** (3.4), the pads the teacher cannot choose free of any pull. Recommended: it is what the brief
-   says ("each item the map has"), and it makes the run itself the proof that he can learn a row the teacher never taught. The
-   other way: only the seven kinds the teacher knows in 3.1, the rest added after.
-5. **"No destination" as a row.** The teacher has it. Recommended: keep; it is not a place.
-6. **The brain trained on truth before update 0** (3.8). Recommended.
-7. **The second record** against a mid-run save of 3.0c (section 4). Recommended.
+1. **The teacher is kept on the student's top row and is given the student's frame** ("yes obviously, the teacher is given the
+   frame based on what the student does").
+2. **The shares are pulled to the teacher's odds without its random numbers; the hands are given the shares as well as the mix.**
+3. **The enemy row:** movement keys not pulled while it is on top; aim and fire pulled while he sees the enemy.
+4. **Every pad is a row from update 0**; the pads the teacher cannot choose take no pull.
+5. **"No destination" stays a row.**
+6. **The brain is trained on truth from teacher-played games before update 0.**
+7. **A second record** against a mid-run save of 3.0c he never trains against.
+8. **The three measurements on 3.0c's end** (holding places, how peaked its odds are, how far its hands depend on the target):
+   a go, once the end exists.
 
-Answered since the first version: whole games or pro starts (75 / 25, as 3.0c plays); the brain's lesson (truth only); the pros'
-jumps in the routes (kept; their paths and times dropped); the kept draw (gone, W-022).
+Answered earlier: whole games or pro starts (75 / 25, as 3.0c plays); the brain's lesson (truth only); the pros' jumps in the
+routes (kept; their paths and times dropped); the kept draw (gone, W-022).
+
+## 8. Open
+
+1. **The key budget** (section 3.11): proposed that the student has neither the budget nor its input.
+2. **The pay line that reads the enemy's target** (section 3.11): not yet read whether it pays in 3.0c.
