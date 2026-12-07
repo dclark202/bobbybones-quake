@@ -208,11 +208,42 @@ sound). The owner: it goes into the model. Decided:
 4. **Cost, stated:** if the student beats the teacher, the record cannot say how much came from hearing and how much from the
    new shape.
 
+### Changed by 3.0d (12-07; `docs/design/MELD_FROM_3.0D.md`, `docs/runs/3.0d/CARD.md`; `WORKLOG.csv` W-046 to W-052, W-054)
+
+Decided by the owner for 3.0d, and what each replaces on this page. Sections 2 and 3 above are not yet rewritten for it; where
+they differ, this block wins.
+
+1. **The teacher is 3.0d's end**, not 3.0c's. Every "3.0c's end" as teacher reads "3.0d's end". It is not built yet; section 2
+   is re-read from its code when it exists.
+2. **"The enemy" leads to the enemy's believed place** in the teacher too, over the same table of ways the student's enemy row
+   reads. Section 3.4's note that the teacher walks to the nearest item is gone.
+3. **The teacher's movement network adds nothing while he sees the enemy.** Its legs in a fight are its own.
+4. **The pros' holding places are out of the teacher's targets.** Its 9 targets are all rows the student has; the rows the
+   teacher cannot choose are the pads only.
+5. **The teacher's hands choose body, then aim, then fire**: one body output over 27 combinations, the aim reading the body that
+   will play, fire reading the body and the steps drawn. Section 3.3's table of pulled outputs changes with it (open point 3).
+6. **The aim's dice have a memory** (a per-player setting). The pull is on odds and is unchanged; the student's draw uses the
+   same function.
+7. **Hearing's "coming or going" is live for the teacher too.** Point 3 of the block above ("the teacher keeps getting 0") is
+   replaced: teacher and student read the same input. Its point 4 (the cost) goes with it.
+8. **Seven new inputs** (the enemy's slide across his view in two parts each way, his sideways and closing speed against the
+   line to the enemy, the time until he lands): the student has them by name from its first update.
+
 ## 8. Open
 
 1. **The key budget** (section 3.11): proposed that the student has neither the budget nor its input.
-2. **The pay line that reads the enemy's target** (section 3.11): not yet read whether it pays in 3.0c.
-3. **The gauntlet** (owner 12-07: "if what's keeping him from using it is an ammo issue it should be fixed"). Read on `carry`:
+2. **The pay line that reads the enemy's target** (section 3.11): read 12-07. It pays nothing: `CONTEST_W` and `CEDE_W` are 0
+   (`settings/game.toml` 179, 181 on `carry`) and the mark's amount is `min(CONTEST_W x the item's pay, ...)`
+   (`game/game_pay.py` 472). Proposed: closed; the term is deleted with the carry's clean-up (rule 7) and the student's pay
+   never reads a target.
+3. **The pull under the joint choice** (proposed): the student's body is one output over every key combination, walk included;
+   it is pulled to the teacher's 27 odds with walk summed out, and walk to the teacher's walk key. The teacher's aim and fire
+   odds are read with the student's played body and drawn steps. A locked finger: the pull is over the set of combinations
+   that would play the same.
+4. **Movement keys on the enemy row** (proposed: pulled, in and out of sight, now that the teacher's way there is the way to
+   the enemy and its legs in a fight are its own). Replaces decided point 3 of section 7 if he agrees.
+5. **The hands' page**: the form of the joint choice in the new network (the owner continues that discussion here).
+6. **The gauntlet** (owner 12-07: "if what's keeping him from using it is an ammo issue it should be fixed"). Read on `carry`:
    the game does not hold him back by ammo. The weapon key needs only that he owns the weapon (`game/game_hand.py` 346-347; he
    always owns it, `game_setup.py` 152), and the trigger lets the gauntlet fire at 0 ammo (`game/game_weapons.py` 614). The
    ammo input is the constant 0, and a constant input to the teacher's flat first layer is the same as no input, so it cannot
