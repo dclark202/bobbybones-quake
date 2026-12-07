@@ -3,7 +3,8 @@
     import settings30
     T = settings30.load()                         # every value by name: T.lr, T.gamma, ...; a missing or an unknown name is an error
     R = settings30.run_file("docs/runs/3.0d/run.toml", T)     # the run's own file: its name, its start, its schedules
-    settings30.apply_schedules(T, R, update)      # the scheduled values at that update, set on T (before the update's rollout)
+    n = settings30.run_updates_done(run_dir)      # the run's own clock: its completed updates (records minus those the start brought)
+    settings30.apply_schedules(T, R, n)           # the scheduled values at run-update n, in force for this thread's reads of T
     The run's file may also hold [settings]: the run's own values of trainer settings (name = value), set on T by run_file.
 
 The trainer reads its settings as `a.<name>` (the first repository's argument names, kept: the carry copies the trainer, it does not
@@ -12,13 +13,17 @@ name in the file the code does not read is an error (`check`: the names read as 
 
 A value that changes during a run is a schedule in the run's own file, never a value in a command: name, from value, to value, from
 update, to update, a straight line between them on the update clock; before its first update the from value, after its last the to
-value. It is a function of the update alone, so it never holds or steps back (CLAUDE.md rule 18). Only a trainer setting may be
+value. The clock is the run's own: the rollout of run-update n (n updates of this run completed, counted across restarts from the
+run folder's records minus those its start brought) plays the value at n, and that update's learning reads the same value; the first
+rollout of a run plays the from value. It is a function of the run's update alone, so it never holds or steps back (CLAUDE.md rule
+18). Only a trainer setting may be
 scheduled. A setting whose other values the carry cut (a branch the first repository's code took at 3.0c's value was kept and the
 other way deleted: folded.json) refuses a value, in the file or along a schedule, that would have taken the other way."""
 import ast
 import json
 import os
 import re
+import threading
 import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,14 +35,19 @@ _READ = re.compile(r"\ba\.([a-z_][a-z0-9_]*)\b")
 
 
 class Settings:
-    """the trainer's values by name; read only, except through apply_schedules"""
+    """the trainer's values by name; read only, except through apply_schedules / in_force. The scheduled values are held per thread
+    (the rollout of update n+1 plays in its own thread while update n learns in the main one: each reads its own update's values)"""
 
     def __init__(self, values, parts, path):
         object.__setattr__(self, "_v", dict(values))
         object.__setattr__(self, "parts", parts)
         object.__setattr__(self, "path", path)
+        object.__setattr__(self, "_tl", threading.local())
 
     def __getattr__(self, name):
+        o = getattr(object.__getattribute__(self, "_tl"), "over", None)
+        if o is not None and name in o:
+            return o[name]
         v = object.__getattribute__(self, "_v")
         if name not in v:
             raise AttributeError("train settings: {} is not in {}".format(name, object.__getattribute__(self, "path")))
@@ -154,6 +164,7 @@ SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
 RUN_KEYS = ("name", "start", "updates", "until")
 CHECK_KEYS = ("control", "label")                           # [checks]: the control the run is checked against, its name in the log
 CHECK_OPTS = ("games", "minutes", "procs", "maps")          # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8, the ten)
+CHECK_SECOND = ("control2", "label2", "every2")             # ... and a second control, played on every every2-th check: all three or none
 
 
 def run_file(path, T):
@@ -180,8 +191,16 @@ def run_file(path, T):
         for k, v in own.items():
             T._set(k, v)
     c = doc["checks"]
-    if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS):
-        raise ValueError("run file {}: [checks] must name {} and may name {} (it names {})".format(path, CHECK_KEYS, CHECK_OPTS, sorted(c)))
+    if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS) - set(CHECK_SECOND):
+        raise ValueError("run file {}: [checks] must name {} and may name {} and {} (it names {})".format(
+            path, CHECK_KEYS, CHECK_OPTS, CHECK_SECOND, sorted(c)))
+    sec = [k for k in CHECK_SECOND if k in c]
+    if sec and len(sec) != len(CHECK_SECOND):
+        raise ValueError("run file {}: [checks] a second control needs all of {} (it names {})".format(path, CHECK_SECOND, sec))
+    if sec and not (isinstance(c["every2"], int) and not isinstance(c["every2"], bool) and c["every2"] >= 1
+                    and isinstance(c["control2"], str) and isinstance(c["label2"], str) and c["label2"] != c["label"]):
+        raise ValueError("run file {}: [checks] control2 a path, label2 a name other than label, every2 a whole number 1 or more "
+                         "(the second control on every every2-th check): {}".format(path, {k: c[k] for k in CHECK_SECOND}))
     r = doc["run"]
     if set(r) != set(RUN_KEYS):
         raise ValueError("run file {}: [run] must name exactly {} (it names {})".format(path, RUN_KEYS, sorted(r)))
@@ -213,11 +232,15 @@ def run_file(path, T):
 
 def checks_json(R, root):
     """the run folder's checks.json (checks/trainer_entry.py reads it) from the run file's [checks]: the control as an absolute path, which
-    must exist (refused here, at the start, never at the first check)"""
+    must exist (refused here, at the start, never at the first check); a second control (control2, label2, every2) the same way"""
     c = dict(R["checks"])
-    c["control"] = os.path.normpath(c["control"] if os.path.isabs(c["control"]) else os.path.join(root, *str(c["control"]).split("/")))
-    if not os.path.isfile(c["control"]):
-        raise ValueError("the run's control {} is missing (the run file's [checks] control)".format(c["control"]))
+    for k in ("control", "control2"):
+        if k not in c:
+            continue
+        c[k] = os.path.normpath(c[k] if os.path.isabs(c[k]) else os.path.join(root, *str(c[k]).split("/")))
+        if not os.path.isfile(c[k]):
+            raise ValueError("the run's {} {} is missing (the run file's [checks] {})".format(
+                "control" if k == "control" else "second control", c[k], k))
     return c
 
 
@@ -233,14 +256,52 @@ def value_at(s, update):
     return a + (b - a) * (update - u0) / (u1 - u0)
 
 
-def apply_schedules(T, R, update):
-    """the scheduled values at this update, set on T; returns {name: value} (the update's record)"""
-    out = {}
-    for s in R["schedules"]:
-        v = value_at(s, update)
-        T._set(s["name"], v)
-        out[s["name"]] = v
+def schedules_at(R, run_update):
+    """{name: value} of every schedule at this run-update (the run's own count of its completed updates, from 0)"""
+    return {s["name"]: value_at(s, run_update) for s in R["schedules"]}
+
+
+def in_force(T, values):
+    """the scheduled values `values` ({name: value}) in force for the calling thread's reads of T"""
+    T._tl.over = dict(values)
+
+
+def apply_schedules(T, R, run_update):
+    """the scheduled values at this run-update, in force for the calling thread; returns {name: value} (the update's record)"""
+    out = schedules_at(R, run_update)
+    in_force(T, out)
     return out
+
+
+START_FILE = "start.json"                                    # the run folder's record of what its start brought (start30.py writes it)
+
+
+def write_start(run_dir, start, records):
+    """<run>/start.json: the start folder and the number of update records (metrics.jsonl's lines) it brought into the run folder"""
+    with open(os.path.join(run_dir, START_FILE), "w", encoding="utf-8") as fh:
+        json.dump(dict(start=start, records=int(records)), fh, indent=1)
+
+
+def count_records(path):
+    """the update records of a metrics.jsonl (its non-empty lines; 0 when there is none)"""
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as fh:
+        return sum(1 for x in fh if x.strip())
+
+
+def run_updates_done(run_dir):
+    """the run's own clock: the updates this run has completed = the run folder's records minus those its start brought
+    (<run>/start.json); an error when start.json is missing or the records are fewer than the start's"""
+    p = os.path.join(run_dir, START_FILE)
+    if not os.path.isfile(p):
+        raise ValueError("{}: no {} (the number of records the start brought; start30.py writes it): the run's own update count "
+                         "cannot be read".format(run_dir, START_FILE))
+    brought = int(json.load(open(p, encoding="utf-8"))["records"])
+    have = count_records(os.path.join(run_dir, "metrics.jsonl"))
+    if have < brought:
+        raise ValueError("{}: metrics.jsonl holds {} records, fewer than the {} its start brought".format(run_dir, have, brought))
+    return have - brought
 
 
 def minutes_to(until):

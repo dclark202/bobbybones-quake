@@ -80,6 +80,9 @@ def main():
         ck["model"].update({"move_aim." + k: v for k, v in part.state_dict().items()})
         ck["move_aim"] = part.config()
         torch.save(ck, os.path.join(run, "policy.pt"))
+    with open(os.path.join(run, "start.json"), "w", encoding="utf-8") as fh_:   # (what start30.py writes at a start: the records the
+        json.dump(dict(start=os.path.abspath(a.src), records=sum(1 for x_ in open(os.path.join(run, "metrics.jsonl"), encoding="utf-8")
+                                                                 if x_.strip())), fh_, indent=1)   # start brought, the run's clock's zero)
     st = open(os.path.join(tree, "settings", "train30.toml"), encoding="utf-8").read()
     for k, v in (("workers", a.workers), ("matches", a.matches), ("minibatches", a.minibatches), ("seed", a.seed),
                  ("runs_dir", json.dumps(runs.replace("\\", "/")))) + ((("check_every", a.check_every),) if a.check_every else ()):

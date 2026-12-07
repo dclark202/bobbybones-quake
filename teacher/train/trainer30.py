@@ -709,6 +709,12 @@ def main(run_path, settings_path=None):
     cj_ = os.path.join(out, "checks.json")                   # never at the first check: the run folder's checks.json (the start writes it
     if not os.path.isfile(cj_) or not os.path.isfile(json.load(open(cj_, encoding="utf-8")).get("control", "")):   # from the run file's
         raise SystemExit("{}: no checks.json naming a control that exists (the run file's [checks]; start30.py writes it)".format(out))   # [checks])
+    RU0 = settings30.run_updates_done(out)                   # the run's own clock: the updates this run has completed before this process
+    #                                                          (metrics.jsonl's records minus those its start brought: start.json); the rollout
+    #                                                          of this process's update u is run-update RU0 + u - 1 and plays the schedules there
+    print("the run's own clock: run-update {} at this process's first rollout ({} updates of the run completed before it; the run's length "
+          "{}); in force there: {}".format(RU0, RU0, RUN_UPDATES, ", ".join("{} = {!r}".format(k_, v_) for k_, v_ in
+                                                                           settings30.schedules_at(RUN, RU0).items()) or "no schedule"), flush=True)
     os.makedirs(os.path.join(out, "snapshots"), exist_ok=True)
     maps = a.map.split(",")
     pipes = []
@@ -3534,8 +3540,8 @@ def main(run_path, settings_path=None):
         nonlocal snaps, last_snap, vs_anchor
         update = upd
         mins = elapsed0 + (time.time() - t_start) / 60
-        LIVE_REC = None
-        LIVE_REC = settings30.apply_schedules(a, RUN, update) or None   # (the run's schedules at this update; 3.0c's live.json in the first repository)
+        LIVE_REC = settings30.apply_schedules(a, RUN, RU0 + update - 1)   # the run's schedules at this rollout's run-update, in force for this
+        #                                                                  thread (the rollout's thread and the learning of this update: the same)
         if TRK_ON:                                                       # (--info-pay) the pay's k of this rollout (live.json's INFO_PAY, the delay, the ramp)
             TRK_K[0] = trk_pay_k(mins)
         if BTOK_ON:                                                      # (v0.4.1) the brain token's gate of this rollout: played and learnt at it
@@ -5464,6 +5470,7 @@ def main(run_path, settings_path=None):
         box = dict(meta=RM_, R=None, err=None, upd=upd)
 
         def run_():
+            settings30.in_force(a, RM_["live_rec"])                      # (the rollout's thread reads its own run-update's scheduled values)
             try:
                 if RS is not None:
                     with torch.cuda.stream(RS):
@@ -5497,7 +5504,7 @@ def main(run_path, settings_path=None):
 
     PEND, R, t_prev = None, None, None                                   # (--overlap) the rollout in flight; the last rollout's buffers
     upd0_ = update
-    while time.time() - t_start < RUN_MINUTES * 60 and not (update - upd0_ >= RUN_UPDATES):
+    while time.time() - t_start < RUN_MINUTES * 60 and not (RU0 + update >= RUN_UPDATES):   # (the run's length: its own updates, across restarts)
         update += 1
         if H2FZ is not None:                                             # (2.2b restart) the item picker held in this update's learning?
             H2FZ.set_update(update)
@@ -5508,6 +5515,7 @@ def main(run_path, settings_path=None):
         R_new = join(PEND)
         ovl_wait = time.time() - t_w                                 # the main thread's wait for the rollout
         RM, PEND = PEND["meta"], None
+        settings30.in_force(a, RM["live_rec"])                           # (this update's scheduled values: the ones its rollout played)
         if dev.type == "cuda":
             torch.cuda.synchronize()                                 # (the last learning step is over before its buffers go)
         R = None
@@ -5804,9 +5812,10 @@ def main(run_path, settings_path=None):
                 np.save(a.obs_dump, np.concatenate(dump))
                 print("wrote {} rows of raw inputs to {}".format(sum(len(d_) for d_ in dump), a.obs_dump), flush=True)
                 dump = []
-        if True and time.time() - t_start < RUN_MINUTES * 60 and not (update - upd0_ >= RUN_UPDATES):   # (--overlap) the next rollout plays while this update learns
+        if True and time.time() - t_start < RUN_MINUTES * 60 and not (RU0 + update >= RUN_UPDATES):   # (--overlap) the next rollout plays while this update learns
             PEND = launch(update + 1)
             played_at()                                                  # (B1) launch copied the next rollout's gates and mix into ACT; pol learns at this one's
+            settings30.in_force(a, RM["live_rec"])                       # (and the scheduled values: launch set the next rollout's; this one's learns)
         t_learn = time.time()
         VW_ON = VW_[1] > 0 and VW_[0] <= update < VW_[0] + VW_[1]       # (v0.6.1, --value-warm) this update learns the value outputs only
         VL_ACC = [None, 0, None, 0]                                      # (--value-warm) the value loss summed over this update's pieces: first pass, last pass
@@ -8019,8 +8028,10 @@ def main(run_path, settings_path=None):
             rec["mvadd"] = dict(mva_, flags=[k_ for k_, v_ in mva_.items() if v_ is not None and v_ > 40.0])
             for k_ in rec["mvadd"]["flags"]:
                 print("FLAG (rule 13): the movement network's add, {} = {:.2f}, is over 40.0".format(k_, mva_[k_]), flush=True)
-        if LIVE_REC is not None:                                         # (B-265) live.json applied or refused before this rollout
-            rec["live"] = LIVE_REC
+        rec["run_update"] = RU0 + update - 1                             # the run's own update this record is (0: its first), across restarts
+        if RUN["schedules"]:                                             # every scheduled name's value in force in this update: read here, in
+            rec["schedule"] = {k_: getattr(a, k_) for k_ in LIVE_REC}    # the learning's thread (its rollout's: the values RM carried there)
+            assert rec["schedule"] == LIVE_REC, ("the learning read other scheduled values than its rollout played", rec["schedule"], LIVE_REC)
         ow_ = max(1.0, float(OV_[0])) if OV_ is not None else 1.0
         rec["overlap"] = dict(
             ppo=a.overlap_ppo,
@@ -8045,11 +8056,13 @@ def main(run_path, settings_path=None):
         t_prev = t_end
         log.write(json.dumps(rec) + "\n")
         log.flush()
+        print("update {} done: run-update {}{}".format(update, rec["run_update"], "".join(
+            ", {} = {!r}".format(k_, v_) for k_, v_ in (LIVE_REC or {}).items())), flush=True)
         if update % 5 == 1:
             print(" ".join("{}={}".format(k, v) for k, v in rec.items()), flush=True)
         if update % 10 == 0:
             save(os.path.join(out, "policy.pt"), mins)
-        if update % a.check_every == 0:                                  # (CLAUDE.md rule 21) 200 games against the control
+        if (RU0 + update) % a.check_every == 0:                          # (CLAUDE.md rule 21) 200 games against the control, every check_every of the run's own updates
             if update % 10 != 0:                                         # (the save of this update: policy.pt is written every 10)
                 save(os.path.join(out, "policy.pt"), mins)
             run_check(update)
