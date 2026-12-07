@@ -31,7 +31,8 @@ The first repository is kept as context only; this one knows the current design 
 3. **A part is described to him only from its code path, read for that purpose.** Not from comments, docs, memory or a worker's
    summary. Claims come with the numbers they rest on. A claim about why he plays a certain way shows the network's own numbers that decide it (logits, gate weights, shares of frames); games won are the judge.
 4. **A student is built for what he must become, not as a copy of its teacher.** What is known to be wanted later must be addable
-   without another meld.
+   without another meld. Everything the new network touches is built to the right design. A shape kept from the old code
+   survives only inside `teacher/` and leaves with it.
 5. **When an approach has failed more than once, the structure changes, not the variant.** The assumption every failed attempt
    shared is named and removed. A design question is answered with an idea, not with "run a test first". Changes he proposes as a unit open together, big enough to change behaviour; they are never staggered one at a time.
 
