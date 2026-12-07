@@ -52,7 +52,7 @@ because the teacher's is wrong there. A teacher that fights is worth more than a
 
 ## 3. The rules proposed for every design from here
 
-- **R1. Only his own network moves him, always** (owner 12-07, W-053: "ABSOLUTELY NOTHING should take over movement, period").
+- **R1. Only his own network moves him, always** (owner 12-07, W-055: "ABSOLUTELY NOTHING should take over movement, period").
   Nothing beside it adds to his keys, mouse or fire, in a fight or out of one. Ways reach him as inputs only.
 - **R2. The enemy is a real destination and a real object of his inputs,** always. No place stands in for him.
 - **R3. Body, aim and fire are one choice,** made by the network's own outputs.
@@ -66,7 +66,7 @@ Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
 same and takes it from here. The fight options' points and the pros' spots no longer stand in for his place.
 
-**N2. The movement network adds nothing, anywhere** (R1; decided W-053). Its three adds go from full at update 0 to nothing at
+**N2. The movement network adds nothing, anywhere** (R1; decided W-055). Its three adds go from full at update 0 to nothing at
 update 25 on every frame, and the part is then gone. He walks by his own keys from his ways' inputs.
 
 **N3. Body, then aim, then fire: one choice in the hands' own output layer.** Not a part beside it and no cost on its size.
