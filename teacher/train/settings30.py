@@ -1,0 +1,209 @@
+"""The trainer's settings for 3.0c's network (settings/train30.toml) and a run's own file (its schedules), read and checked.
+
+    import settings30
+    T = settings30.load()                         # every value by name: T.lr, T.gamma, ...; a missing or an unknown name is an error
+    R = settings30.run_file("docs/runs/3.0d/run.toml", T)     # the run's own file: its name, its start, its schedules
+    settings30.apply_schedules(T, R, update)      # the scheduled values at that update, set on T (before the update's rollout)
+
+The trainer reads its settings as `a.<name>` (the first repository's argument names, kept: the carry copies the trainer, it does not
+rename it). The file holds exactly the names the trainer's code reads: a name the code reads and the file lacks is an error, and a
+name in the file the code does not read is an error (`check`: the names read as a.<name> in teacher/train/'s source).
+
+A value that changes during a run is a schedule in the run's own file, never a value in a command: name, from value, to value, from
+update, to update, a straight line between them on the update clock; before its first update the from value, after its last the to
+value. It is a function of the update alone, so it never holds or steps back (CLAUDE.md rule 18). Only a trainer setting may be
+scheduled. A setting whose other values the carry cut (a branch the first repository's code took at 3.0c's value was kept and the
+other way deleted: folded.json) refuses a value, in the file or along a schedule, that would have taken the other way."""
+import ast
+import json
+import os
+import re
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+DEFAULT = os.path.join(ROOT, "settings", "train30.toml")
+FOLDED = os.path.join(HERE, "folded.json")
+_READ = re.compile(r"\ba\.([a-z_][a-z0-9_]*)\b")
+
+
+class Settings:
+    """the trainer's values by name; read only, except through apply_schedules"""
+
+    def __init__(self, values, parts, path):
+        object.__setattr__(self, "_v", dict(values))
+        object.__setattr__(self, "parts", parts)
+        object.__setattr__(self, "path", path)
+
+    def __getattr__(self, name):
+        v = object.__getattribute__(self, "_v")
+        if name not in v:
+            raise AttributeError("train settings: {} is not in {}".format(name, object.__getattribute__(self, "path")))
+        return v[name]
+
+    def __setattr__(self, name, value):
+        raise AttributeError("train settings are read only (a value is changed in the settings file, or by a schedule in the run's file)")
+
+    def __contains__(self, name):
+        return name in object.__getattribute__(self, "_v")
+
+    def items(self):
+        return object.__getattribute__(self, "_v").items()
+
+    def _set(self, name, value):
+        object.__getattribute__(self, "_v")[name] = value
+
+
+def read_names(folder=HERE):
+    """{name: [file:line, ...]} of every a.<name> the trainer's source reads (the proof's tools excluded)"""
+    out = {}
+    for d, sub, fs in os.walk(folder):
+        sub[:] = [s for s in sub if s not in ("proof", "__pycache__")]
+        for f in sorted(fs):
+            if f.endswith(".py") and f != os.path.basename(__file__):
+                p = os.path.join(d, f)
+                for i, ln in enumerate(open(p, encoding="utf-8"), 1):
+                    code = ln.split("#", 1)[0]
+                    for m in _READ.finditer(code):
+                        out.setdefault(m.group(1), []).append("{}:{}".format(os.path.relpath(p, ROOT), i))
+    return out
+
+
+def _flatten(doc, path):
+    values, parts = {}, {}
+
+    def walk(d, part):
+        for k, v in d.items():
+            if isinstance(v, dict):
+                walk(v, part + "." + k if part else k)
+                continue
+            if k in values:
+                raise ValueError("train settings: {} is named twice in {}".format(k, path))
+            values[k] = v
+            parts.setdefault(part, []).append(k)
+    walk(doc, "")
+    return values, parts
+
+
+def check(values, path=DEFAULT, names=None):
+    used = read_names() if names is None else names
+    missing = sorted(set(used) - set(values))
+    unknown = sorted(set(values) - set(used))
+    if missing or unknown:
+        raise ValueError("train settings {}: {}{}".format(
+            path, "missing (the trainer reads them): {} ".format(", ".join("{} ({})".format(k, used[k][0]) for k in missing)) if missing else "",
+            "unknown (the trainer does not read them): {}".format(", ".join(unknown)) if unknown else ""))
+
+
+def folded():
+    """{name: [(test, outcome, other names' values)]}: the branches the carry folded at 3.0c's values of each setting"""
+    if not os.path.exists(FOLDED):
+        return {}
+    return json.load(open(FOLDED, encoding="utf-8"))["by_setting"]
+
+
+def _ev(expr, values):
+    """a folded test's truth with the settings' values (a.<name>) and the other names it read at their 3.0c values"""
+    t = ast.parse(expr, mode="eval").body
+
+    class A:
+        pass
+    a = A()
+    for k, v in values.items():
+        setattr(a, k, v)
+    return bool(eval(compile(ast.Expression(t), "<folded test>", "eval"), {"__builtins__": {"bool": bool, "int": int, "float": float,
+                                                                                            "len": len, "abs": abs, "min": min, "max": max,
+                                                                                            "str": str, "tuple": tuple}}, {"a": a}))
+
+
+def check_folded(values, path):
+    """refuse a value that would take a branch the carry deleted"""
+    bad = []
+    for name, tests in folded().items():
+        if name not in values:
+            continue
+        for expr, outcome, others in tests:
+            vals = dict(others)
+            vals.update({k: v for k, v in values.items()})
+            try:
+                got = _ev(expr, vals)
+            except Exception as e:                           # noqa: BLE001
+                bad.append("{}: the test {} cannot be read ({})".format(name, expr, e))
+                continue
+            if got != outcome:
+                bad.append("{} = {!r}: the test `{}` would be {} (the carry kept only its {} way; the other was deleted with its code)".format(
+                    name, values[name], expr, got, outcome))
+    if bad:
+        raise ValueError("train settings {}: {}".format(path, "; ".join(bad)))
+
+
+def load(path=DEFAULT, names=None):
+    with open(path, "rb") as fh:
+        doc = tomllib.load(fh)
+    values, parts = _flatten(doc, path)
+    check(values, path, names)
+    check_folded(values, path)
+    return Settings(values, parts, os.path.abspath(path))
+
+
+SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
+RUN_KEYS = ("name", "start", "updates", "until")
+
+
+def run_file(path, T):
+    """a run's own file: [run] name (its folder's name under the runs folder), start (the save it starts from, a path under the data
+    folder), updates (the most it trains), until (the local time it stops at, "YYYY-MM-DD HH:MM"); [[schedule]] entries. Every key
+    named, none more; each schedule's name a trainer setting; from update below to update; along the line every value passes the
+    folded tests"""
+    with open(path, "rb") as fh:
+        doc = tomllib.load(fh)
+    unknown = set(doc) - {"run", "schedule"}
+    if unknown or "run" not in doc:
+        raise ValueError("run file {}: needs [run] and may have [[schedule]]; {} not known".format(path, sorted(unknown)))
+    r = doc["run"]
+    if set(r) != set(RUN_KEYS):
+        raise ValueError("run file {}: [run] must name exactly {} (it names {})".format(path, RUN_KEYS, sorted(r)))
+    scheds = doc.get("schedule", [])
+    seen = set()
+    for s in scheds:
+        if set(s) != set(SCHED_KEYS):
+            raise ValueError("run file {}: a schedule must name exactly {} (it names {})".format(path, SCHED_KEYS, sorted(s)))
+        if s["name"] not in T:
+            raise ValueError("run file {}: {} is not a trainer setting ({}); a game setting changes only in settings/game.toml".format(
+                path, s["name"], T.path))
+        if s["name"] in seen:
+            raise ValueError("run file {}: {} is scheduled twice".format(path, s["name"]))
+        seen.add(s["name"])
+        if not (isinstance(s["from_update"], int) and isinstance(s["to_update"], int) and 0 <= s["from_update"] < s["to_update"]):
+            raise ValueError("run file {}: {}: from update {} must be below to update {} (whole updates, 0 or more)".format(
+                path, s["name"], s["from_update"], s["to_update"]))
+        for v in (s["from_value"], s["to_value"]):
+            if type(v) is not type(getattr(T, s["name"])) and not (isinstance(v, (int, float)) and isinstance(getattr(T, s["name"]), (int, float))):
+                raise ValueError("run file {}: {}: {!r} is not of the setting's kind ({!r})".format(path, s["name"], v, getattr(T, s["name"])))
+        for u in range(s["from_update"], s["to_update"] + 1):
+            vals = dict(T.items())
+            vals[s["name"]] = value_at(s, u)
+            check_folded(vals, path)
+    return dict(run=r, schedules=scheds)
+
+
+def value_at(s, update):
+    """a schedule's value at an update: the from value up to its from update, the to value from its to update, a straight line between"""
+    a, b, u0, u1 = s["from_value"], s["to_value"], s["from_update"], s["to_update"]
+    if update <= u0:
+        return a
+    if update >= u1:
+        return b
+    if isinstance(a, bool) or not isinstance(a, (int, float)):
+        raise ValueError("{}: only a number moves on a straight line".format(s["name"]))
+    return a + (b - a) * (update - u0) / (u1 - u0)
+
+
+def apply_schedules(T, R, update):
+    """the scheduled values at this update, set on T; returns {name: value} (the update's record)"""
+    out = {}
+    for s in R["schedules"]:
+        v = value_at(s, update)
+        T._set(s["name"], v)
+        out[s["name"]] = v
+    return out
