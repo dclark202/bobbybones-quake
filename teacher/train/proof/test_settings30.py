@@ -103,13 +103,15 @@ def main():
     assert fj["by_setting"], "folded.json holds no setting"
     n_ok = 0
     for name, tests in sorted(fj["by_setting"].items()):
-        v0 = getattr(T, name)
-        assert not [t for t in tests if settings30._ev(t[0], dict(t[2], **dict(T.items()))) != t[1]], (name, "the settings file's own value fails")
+        assert not [t for t in tests if settings30._ev(t[0], dict(T.items()), t[2]) != t[1]], (name, "the settings file's own value fails")
+        if name not in fj["refuse_example"]:
+            continue
         bad = fj["refuse_example"][name]
         e = refused(settings30.run_file, rf("fold_{}.toml".format(name), run_text(ctl, settings="[settings]\n{} = {}\n".format(
             name, json.dumps(bad)))), settings30.load(), has=(name,))
+        assert "fixed at {!r}".format(fj["fixed"][name]) in e, e
         n_ok += 1
-    print("ok folded: {} settings, each refuses a value off its kept branch (e.g. {})".format(n_ok, e[:200]))
+    print("ok folded: {} settings refuse a value off their kept branch, naming the value they are fixed at (e.g. {})".format(n_ok, e[:300]))
     T3 = settings30.load()
     R3 = settings30.run_file(RUN_3_0D, T3)
     print("ok 3.0d's run file passes: settings {}, schedules {}".format(R3["settings"], [s["name"] for s in R3["schedules"]]))

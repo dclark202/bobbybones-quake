@@ -110,14 +110,15 @@ def check(values, path=DEFAULT, names=None):
 
 
 def folded():
-    """{name: [(test, outcome, other names' values)]}: the branches the carry folded at 3.0c's values of each setting"""
+    """folded.json: by_setting {name: [(test, outcome, other names' values)]}: the branches the carry folded at 3.0c's values of each
+    setting; fixed {name: the value the fold kept it at}; an error when the file is missing (the loader never runs unchecked)"""
     if not os.path.exists(FOLDED):
-        return {}
-    return json.load(open(FOLDED, encoding="utf-8"))["by_setting"]
+        raise ValueError("{} is missing (teacher/train/proof/make_folded.py writes it): a setting's value cannot be checked".format(FOLDED))
+    return json.load(open(FOLDED, encoding="utf-8"))
 
 
-def _ev(expr, values):
-    """a folded test's truth with the settings' values (a.<name>) and the other names it read at their 3.0c values"""
+def _ev(expr, values, others=None):
+    """a folded test's truth with the settings' values (a.<name>) and the other names it read (plain names) at their 3.0c values"""
     t = ast.parse(expr, mode="eval").body
 
     class A:
@@ -127,26 +128,26 @@ def _ev(expr, values):
         setattr(a, k, v)
     return bool(eval(compile(ast.Expression(t), "<folded test>", "eval"), {"__builtins__": {"bool": bool, "int": int, "float": float,
                                                                                             "len": len, "abs": abs, "min": min, "max": max,
-                                                                                            "str": str, "tuple": tuple}}, {"a": a}))
+                                                                                            "str": str, "tuple": tuple}},
+                     dict(others or {}, a=a)))
 
 
 def check_folded(values, path):
-    """refuse a value that would take a branch the carry deleted"""
+    """refuse a value that would take a branch the carry deleted (the setting named, and the value its test was folded at)"""
     bad = []
-    for name, tests in folded().items():
+    F = folded()
+    for name, tests in F["by_setting"].items():
         if name not in values:
             continue
         for expr, outcome, others in tests:
-            vals = dict(others)
-            vals.update({k: v for k, v in values.items()})
             try:
-                got = _ev(expr, vals)
+                got = _ev(expr, values, others)
             except Exception as e:                           # noqa: BLE001
                 bad.append("{}: the test {} cannot be read ({})".format(name, expr, e))
                 continue
             if got != outcome:
-                bad.append("{} = {!r}: the test `{}` would be {} (the carry kept only its {} way; the other was deleted with its code)".format(
-                    name, values[name], expr, got, outcome))
+                bad.append("{} = {!r} refused: it is fixed at {!r} (the test `{}` would be {}; the carry kept only its {} way, the other "
+                           "was deleted with its code)".format(name, values[name], F["fixed"].get(name), expr, got, outcome))
     if bad:
         raise ValueError("train settings {}: {}".format(path, "; ".join(bad)))
 
