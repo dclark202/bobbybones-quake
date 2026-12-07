@@ -249,3 +249,49 @@ class GameLegsPart:
                 self.stats["legs_c2"] = c2s_
         return self.legs_x
 
+    def _setup_movement_network(self, su):
+        """The movement goals' field and his legs' network (the movement teacher): its weights, its inputs' code on this world,
+        its field, and its goals and turn bins mapped to the game's.
+        Reads from the set-up's record: nav, teacher
+        Sets on the game: field, t_bins, t_field, t_field_j, t_goal, t_mid, t_nav, t_rev, t_turn, t_w0, teacher, teacher_w"""
+        nav, teacher = su.nav, su.teacher
+        if nav and os.path.exists(nav):                 # movement goals: mega, red and yellow armor
+            goals = [self.item_pos[k] for k, d in enumerate(self.item_def) if d[4] in ("MH", "RA", "YA")]
+            if goals:
+                from movement_env import NavField
+                self.field = NavField(nav, goals, world=self.w)
+            if True and not teacher:                         # (his legs' network where no teacher is passed: checks, servers)
+                teacher = _paths.repo(S.LEGS_NET)
+            if goals and teacher and os.path.exists(teacher):
+                import movement_env as M
+                ck = np.load(teacher)                           # sim/export_policy.py output (no torch in workers)
+                self.teacher_w = tuple(ck[k] for k in ("w0", "b0", "w1", "b1", "wp", "bp", "obs_mean", "obs_var"))
+                # the teacher's observation code, on this world (a second World would resize shared buffers)
+                T = self.teacher = M.MoveEnv.__new__(M.MoveEnv)
+                T.w, T.obs_noise, T.rng = self.w, 0.0, self.rng
+                T.v14 = bool(ck["v14"]) if "v14" in ck.files else False      # trained with lava and the game's step height (movement_env)
+                tg = [e["origin"] for e in self.w.entities
+                      if e.get("classname", "").startswith(M.GOAL_CLASSES) and "origin" in e
+                      and not (T.v14 and e["classname"] == "item_quad")]
+                T.field = (M.NavField(nav, tg + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns, drop=M.shut_teleports(self.w, nav), tele=M.teleports(self.w))
+                           if T.v14 else M.NavField(nav, tg + self.hold_tg + self.nr_tg, world=self.w))     # (TARGETS: the holding places after its own goals; 2.4a: nr_tg)
+                T.goal_pos = T.field.goals
+                T.jump_obs = bool(ck["jumps"]) if "jumps" in ck.files else False   # trained with the five inputs of a jump ahead
+                T.hand = bool(ck["hand"]) if "hand" in ck.files else False         # ... under his finger limits, with the five inputs of the hand
+                T.mouse = bool(ck["mouse"]) if "mouse" in ck.files else False      # ... with his mouse, and its three inputs
+                T.mouse_rev = self.t_rev = float(ck["mouse_rev"]) if "mouse_rev" in ck.files else 8.0
+                T.c2 = int(ck["c2"]) if "c2" in ck.files else 0     # ... with the inputs of a look direction and "stand at the goal" (stage C part 2)
+                t_tail_ = T.c2 + (2 if self.teacher_w[0].shape[1] >= 66 else 0)
+                self.t_w0 = ((np.ascontiguousarray(self.teacher_w[0][:, :-t_tail_]), np.ascontiguousarray(self.teacher_w[0][:, -t_tail_:]))
+                             if T.c2 else None)                 # (its first layer for the old inputs, and for those: _move_labels)
+                self.t_bins = M.TURN_BINS
+                self.t_mid = int(np.argmin(np.abs(M.TURN_BINS)))   # its choice "no turn"
+                self.t_field, self.t_field_j, self.t_nav = T.field, None, (nav, tg)   # (its field with the pros' jumps: _move_teach)
+                ta = np.linspace(0, 2 * np.pi, M.N_WALL, endpoint=False)
+                T.wall_dirs = _stack([np.cos(ta), np.sin(ta), np.zeros_like(ta)], 1).astype(np.float32)
+                tf = np.linspace(0, 2 * np.pi, M.N_FLOOR, endpoint=False)
+                T.floor_off = _stack([np.cos(tf), np.sin(tf)], 1).astype(np.float32) * 96.0
+                d = _norm(self.teacher.goal_pos[None, :, :] - self.field.goals[:, None, :], axis=2)
+                self.t_goal = d.argmin(1).astype(np.int32)        # our goal index -> the teacher's goal index
+                self.t_turn = np.abs(TURN[None, :] - M.TURN_BINS[:, None]).argmin(1)   # teacher turn bin -> ours
+

@@ -244,3 +244,50 @@ class GameHandPart:
         self.hand_fr, self.hand_ever, self.hand_hf, self.hand_wp = fr, ever, hf, w.copy()
         self.hand_state, self.hand_band, self.hand_quiet = state, band, quiet
 
+    def _setup_hand_and_hops(self, su):
+        """The weapon in his hand with nobody in view (the pros' table and its state), the hop pay's state, the jump-every
+        counters and their random stream.
+        Reads from the set-up's record: bsp, seats, seed
+        Sets on the game: hand_a0, hand_band, hand_bp, hand_buf, hand_ever, hand_fr, hand_hf, hand_lab, hand_p0, hand_quiet, hand_state,
+            hand_tab, hand_wp, hc_best, hc_gnd, hc_len, hc_sp, hop_best, hop_gnd, hop_k, hop_sp, hop_sum, je_rng, key_jump, stats"""
+        bsp, n, seed = su.bsp, su.seats, su.seed
+        # (HAND_TEACH) the weapon in his hand with nobody in view: the pros' table for this map, what is kept a player, the counters
+        self.hand_tab = None                                # [state, band, weapon] the pros' shares (None: no sim/pro_hand.json)
+        hnd_f = os.path.join(_paths.SIM, "pro_hand.json")
+        if os.path.exists(hnd_f):
+            with open(hnd_f, encoding="utf-8") as hnd_h:
+                hnd_t = json.load(hnd_h)
+            hnd_m = hnd_t["maps"].get(os.path.splitext(os.path.basename(bsp))[0].lower()) or hnd_t["maps"]["all"]
+            self.hand_tab = np.zeros((2, 4, NW), np.float32)
+            self.hand_tab[:, :, [WEAPONS.index(w_) for w_ in hnd_t["weapons"]]] = np.array(hnd_m["share"], np.float32)
+        assert not False or self.hand_tab is not None, "HAND_TEACH=1 needs sim/pro_hand.json (tools/pro_hand.py)"
+        self.hand_fr = np.zeros(n, np.int64)                # frames since an enemy was last in his view (in a new round: since it began)
+        self.hand_ever = np.zeros(n, bool)                  # an enemy has been in his view in this round
+        self.hand_p0 = np.zeros((n, 3), np.float32)         # where his standing stretch began, and its frames (a hold from HAND_HOLD_F on)
+        self.hand_hf = np.zeros(n, np.int64)
+        self.hand_a0 = np.zeros(n, bool)                    # ... he could hold on the stretch's first frame (it is the hold's first then)
+        self.hand_buf = np.full((HAND_HOLD_F + 1, n), -1, np.int64)   # the last frames' places in qhand, until it is known whether they
+        self.hand_bp = 0                                    # were in a hold (-1: a frame that is not counted); where the oldest is
+        self.hand_wp = np.full(n, -1, np.int64)             # the weapon in his hand a frame ago
+        self.hand_state = np.full(n, 2, np.int64)           # this frame: 0 travelling, 1 holding, 2 neither; the band; nobody in view
+        self.hand_band = np.full(n, 3, np.int64)            # for 1 s or more in a game on a network's seat (for the checks)
+        self.hand_quiet = np.zeros(n, bool)
+        self.hand_lab = np.zeros((n, 1 + NW), np.float32)   # the target of his next reading of the weapon key (zeros: no label)
+        self.stats["qhand"], self.stats["qhand_meet"], self.stats["qhand_sw"] = np.zeros((3, 4, NW)), np.zeros(NW), np.zeros(2)
+        self.stats["qhand_on"], self.stats["qhand_pro"] = np.zeros((2, 4, NW)), np.zeros((2, 4, NW))
+        # HOP_PAY: what it paid, take-offs that paid, his take-offs with nobody in view, chains begun
+        self.stats["hop_pay"], self.stats["hop_n"], self.stats["hop_takeoffs"], self.stats["hop_chains"] = 0.0, 0, 0, 0
+        self.hop_best = np.zeros(n, np.float32)             # ... the best take-off speed of his chain of hops (0: no take-off yet)
+        self.hop_sum = np.zeros(n, np.float32)              # ... what the chain has paid him
+        self.hop_gnd = np.zeros(n, np.int64)                # ... his frames on the ground since he landed
+        self.hop_k = np.zeros(n, np.int64)                  # ... the chain's take-offs so far that could be paid
+        self.hop_sp = np.zeros(n, np.float32)               # ... his speed over the ground a frame ago
+        self.hc_len = np.zeros(n, np.int64)                 # (HOP_CHAIN) the hops of his chain so far (0: none)
+        self.hc_best = np.zeros(n, np.float32)              # ... its best take-off speed over the ground
+        self.hc_gnd = np.zeros(n, np.int64)                 # ... his frames on the ground since he landed
+        self.hc_sp = np.zeros(n, np.float32)                # ... his speed over the ground a frame ago
+        self.key_jump = np.zeros(n, bool)                   # (JUMP_EVERY) this frame his jump was read between the hand's readings
+        self.je_rng = None
+        self.stats["jump_every"] = np.zeros(len(JE_COLS))
+        self.je_rng = np.random.default_rng(seed + 7771)  # (its own stream: the simulator's own draws are as without it)
+

@@ -1036,3 +1036,82 @@ class GameSensesPart:
         self.intent_arr = self.intent_arr | at                # (1.7a) arrived, not ended: the keep choice may hold the place
         return at, new
 
+    def _setup_sight_rays_and_cells(self, su):
+        """The directions of his sight rays (the view grids, the rays above him, the long level rays), the map's bounds and its
+        cells' table (the map reader), the clocks of the item-respawn sounds.
+        Reads from the set-up's record: bsp, nav
+        Sets on the game: cell_n, cell_table, cell_zmid, hi, lo, long_dirs, resp_t, up_dirs, view_grid, view_grid_24h"""
+        bsp, nav = su.bsp, su.nav
+        va, vp = np.radians([-40, -20, 0, 20, 40]), np.radians([-25, 0, 25])
+        self.view_grid = np.array([(y, q) for q in vp for y in va], np.float32)        # yaw, pitch offsets
+        va24 = [-40, -28, -20, -9, 0, 9, 20, 28, 40]
+        vp24 = [-25, -11, 0, 11, 25]
+        self.view_grid_24h = np.radians([(y, q) for q in vp24 for y in va24
+                                         if not (q in (-25, 0, 25) and y in (-40, -20, 0, 20, 40))]).astype(np.float32)
+        self.up_dirs = np.array([[0, 0, 1.0]] + [[math.cos(t) * 0.7071, math.sin(t) * 0.7071, 0.7071]
+                                                 for t in np.radians([0])], np.float32)     # straight up; up and ahead
+        la = np.linspace(0, 2 * np.pi, 8, endpoint=False)[[0, 1, 7]]     # the long rays in his field of view: ahead, 45 deg each side
+        self.long_dirs = _stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
+        self.lo, self.hi = [np.asarray(v, np.float32) for v in self.w.bounds()]
+        self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (the group "map reader")
+        self.cell_zmid = float(self.lo[2] + self.hi[2]) / 2.0
+        self.cell_table = None                              # the map reader's 16 numbers per cell (the group "map reader")
+        if nav:
+            ct_ = os.path.join(os.path.dirname(nav), "cells_{}.npy".format(os.path.splitext(os.path.basename(bsp))[0]))
+            if os.path.exists(ct_):
+                self.cell_table = np.load(ct_).astype(np.float32)
+        self.resp_t = np.full(self.n, 99.0, np.float32)[:, None].repeat(4, 1)   # seconds since an item respawn was heard: mega, red, weapon, small
+
+    def _setup_senses_and_memory(self, su):
+        """The error on his sight of the enemy and his flinch; what he knows of the items and of the enemy (taken, deaths); his
+        life's clocks; the mouse pad; his hearing's state; the share of random stacks and spawns near a big item.
+        Reads from the set-up's record: group, n_matches
+        Hands on: seats2
+        Sets on the game: _air_land_f, bearing, bearing_ok, bel_prev, bel_t, bel_tick, big_got, e_got, e_life, ear, ear_hum, ear_t,
+            first_wp, flinch, hf_cnt, hf_ev, hf_foot, hf_hum, it_t, item_up_t, jrun_dmin, jump_held, last_vel, lgd_fire, lgq_t, life_t,
+            m25_phi, near_item_p, pad, pad_lift, pad_on, percept, percept_sigma, race_n, run_chain_left, self_debt, stack_p, walk_last,
+            wr_"""
+        group, n_matches = su.group, su.n_matches
+        nn2 = group * n_matches
+        self.percept = np.zeros((self.n, 2), np.float32)  # error on the seen direction to the enemy (yaw, pitch), degrees
+        self.percept_sigma = PERCEPT_SIGMA
+        self.bearing = np.zeros((self.n, 2), np.float32)    # the true direction to the enemy last frame (yaw, pitch; for PERCEPT_SPEED)
+        self.bearing_ok = np.zeros(self.n, bool)
+        self.flinch = np.zeros(self.n, np.float32)        # extra error on that direction after being hit, degrees
+        ng_ = len(self._mates(0)) + 1                       # players per group
+        self.it_t = np.full((self.n, 2), 99.0, np.float32)  # seconds since mega / red armor were last known taken (99 = not known)
+        self.race_n = np.zeros((self.n, 2), np.int64)       # (1.9a, the item race: the truth) how many megas / red armors each player has taken
+        self.bel_t = np.full((self.n, len(ROUTE_ITEMS)), 99.0, np.float32)   # the same for every route goal (ITEM_BELIEF)
+        self.bel_prev = None                                # the goals' true state at the last look (to notice a pickup)
+        self.bel_tick = 0
+        self.e_got = np.zeros((self.n, ng_, 11), np.float32)    # per other player: what he is known to have (the group "memory")
+        self.e_life = np.full((self.n, ng_), 99.0, np.float32)  # per other player: seconds since his last known death
+        self.life_t = np.zeros(self.n, np.float32)          # seconds since this player's own respawn
+        self.first_wp = np.zeros(self.n, bool)              # has picked a weapon up in this life (statistics)
+        self.big_got = np.zeros((self.n, 3), bool)         # (BIG_PICK) rocket launcher, lightning gun, railgun paid this life
+        self.self_debt = np.zeros(self.n, np.float32)       # (SELF_DEBT) health and armor he took off himself, not yet refilled
+        self.item_up_t = None                               # per item: seconds it has been lying there
+        self.last_vel = np.zeros((self.n, 3), np.float32)   # the enemy's speed and heading when last seen
+        self.walk_last = np.zeros(self.n, bool)             # the walk key as the little finger has it
+        self.jump_held = np.zeros(self.n, bool)             # (2.5a) whether PMF_JUMP_HELD is active (AUTO_HOP=0)
+        self.m25_phi = np.zeros(self.n, np.float32)         # (2.5a) phase-space potential Phi(x, v) on MOVE25 courses
+        self.run_chain_left = np.zeros(self.n, np.int64)    # (2.5a) items remaining in chained 3-item lap
+        self.jrun_dmin = np.zeros(self.n, np.float32)       # (2.5a) minimum horizontal distance to landing B_ in gap try
+        self._air_land_f = np.full(self.n, -1, np.int64)    # (2.5a) frames since landing (-1: airborne)
+        self.pad = np.zeros(self.n, np.float32)             # the hand on the mouse pad, degrees from the middle
+        self.pad_lift = np.zeros(self.n, np.int64)          # frames the mouse is still in the air
+        self.pad_on = True
+        self.ear = np.zeros((self.n, 4), np.float32)        # last sound heard: direction (world, radians), height, loudness, closing
+        self.ear_t = np.full(self.n, 99.0, np.float32)      # seconds since
+        self.ear_hum = np.full(self.n, -1, np.int64)        # the humming weapon heard with it (RG, LG) or -1
+        self.hf_cnt = np.full(self.n, -1, np.int64)         # (HEAR_FIX) frames since his last footstep (-1: not running)
+        self.hf_ev = np.zeros(self.n, bool)                 # (HEAR_FIX) he made a footstep or a jump this frame
+        self.hf_foot = np.zeros(self.n, bool)               # (HEAR_FIX) ... a footstep (LG_DEAF muffles these)
+        self.lgd_fire = np.zeros(self.n, bool)              # (LG_DEAF) he is firing the lightning gun (step() and the plugins set it)
+        self.lgq_t = None                                   # (LG_QUIET_COST) seconds since he last had the enemy acquired: made when on
+        self.wr_ = None                                     # (WATCH_PAY, LG_QUIET_COST) the ring of the last 2 s: made when on
+        self.hf_hum = np.zeros(self.n, np.float32)          # (HEAR_FIX) the drifting direction error on a hum (degrees)
+        self.stack_p = 0.0                                  # v9: share of spawns with a random stack (health 100-200, armor 0-150)
+        self.near_item_p = 0.0                              # v9: share of spawns within 2 s of the mega or the red armor
+        su.seats2 = nn2
+

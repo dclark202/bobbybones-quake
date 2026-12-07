@@ -420,3 +420,289 @@ class GameJumpsPart:
         if self._counted(i):
             self.stats["rj_tries"][min(k, 63)] += 1
 
+    def _setup_runs_and_legs(self, su):
+        """The jump runs' state and the run targets' weights by intention, the blind-shot places, the legs' switch and its labels'
+        state, the open jumps of this map (JUMP_OPEN).
+        Reads from the set-up's record: bsp, seed
+        Hands on: open_jumps
+        Sets on the game: _all_jlinks, _replaced, count_even, jfield_land, jfields, jrun, jrun_edge, jrun_f, jrun_far, jrun_it, jrun_k,
+            jrun_lift, jrun_new, jrun_open, jrun_over, jrun_paid, jrun_past, jrun_t, jump_a, jump_b, jump_far, jump_lab_off, jump_open,
+            jump_run_p, jump_tries, jumps, jw_n, jw_s, legs, legs_held, legs_keep_who, legs_lab, legs_live, legs_no, legs_on, legs_run,
+            legs_sp0, legs_tick, legs_was, legs_wh, rng_keep, route_all, route_j, route_o, run_tw, solo_now, spam_places, teach_runs"""
+        bsp, seed = su.bsp, su.seed
+        self.jumps, self.route_j, self.jump_tries = [], None, {}     # JUMPS: the pros' jumps, his ways with them, jump -> [(goal, start points, ways)]
+        self.jfields = []                                   # ... the sets of ways of a jump run's players (0: route_j; JUMP_ALL: one more a jump)
+        self.jrun_f = np.zeros(self.n, np.int64)            # ... which of them his try has
+        self.jrun_past = np.zeros(self.n, bool)             # ... he has landed at the jump's landing (over it or not): the item is the goal
+        self.jump_lab_off = np.zeros(0, bool)               # ... per jump: no teacher's labels before its landing (sim/jump_labels.json)
+        self.jump_run_p = S.JUMP_RUN_P  # share of the playing time in jump runs
+        self.run_tw = None                                  # ... the map's weights by intention (None: no row for this map)
+        try:
+            with open(RUN_TARGETS, encoding="utf-8") as fh_:
+                rt_ = json.load(fh_).get(os.path.splitext(os.path.basename(bsp))[0].lower())
+            if isinstance(rt_, dict) and rt_:
+                self.run_tw = {INTENTS.index(k_): float(v_) for k_, v_ in rt_.items() if k_ in INTENTS and float(v_) > 0}
+                self.run_tw = self.run_tw or None
+        except (OSError, ValueError):
+            pass
+        self.jrun = np.zeros(self.n, bool)                  # in a jump run
+        self.jrun_k = np.zeros(self.n, np.int64)            # ... the jump his try is for
+        self.jrun_t = np.zeros(self.n, np.float32)          # ... the seconds the try has left
+        self.jrun_edge = np.zeros(self.n, bool)             # ... he has been at its take-off
+        self.jrun_over = np.zeros(self.n, bool)             # ... he is over it
+        self.jrun_lift = np.zeros((self.n, 3), np.float32)  # ... (JUMP_OVER_ANY) where he last touched the floor
+        self.jrun_new = np.zeros(self.n, bool)              # ... the try began this frame
+        self.jrun_it = np.full(self.n, -1, np.int64)        # ... the item that is its target
+        self.jrun_paid = np.zeros(self.n, np.float32)       # ... what its way has paid so far (given back if it ends without the item)
+        self.jrun_far = np.zeros(self.n, bool)              # ... (JUMP_FAR_P) it began far back, moving
+        self.jrun_open = np.zeros(self.n, bool)             # ... (JUMP_WEIGHT) its outcome is not in his success yet
+        self.jw_s = np.full(64, 0.5)     # (JUMP_WEIGHT) per jump of this map: his success, his tries counted
+        self.jw_n = np.zeros(64)
+        self.jfield_land = set()                            # the sets of ways (jfields) whose goal row leads to a jump's landing first
+        self.jump_far = {}                                  # (JUMP_FAR_P) (jump, its entry in jump_tries) -> the far starting spots
+        self._replaced = False                              # a try began inside this step: the state is read again at its end
+        self.count_even = False                             # the jump counters count the even seats only (the trainer: those are always his)
+        self.spam_places = np.zeros((0, 3), np.float32)     # BLIND_PLACES: where the pros' blind shots land on this map
+        if BLIND_PLACES > 0:
+            f_ = os.path.join(_paths.SIM, "pro_places", os.path.splitext(os.path.basename(bsp))[0] + ".json")
+            if os.path.exists(f_):
+                import json as json_
+                self.spam_places = np.array([p_["pos"] for p_ in json_.load(open(f_))["places"]], np.float32).reshape(-1, 3)
+        self.legs = np.zeros(self.n, bool)                  # LEGS: his switch as it stands (his legs, not his own movement),
+        self.legs_on = np.zeros(self.n, bool)               # ... the movement network moved him this frame,
+        self.legs_live = np.zeros(self.n, bool)             # ... the switch was read this frame
+        self.solo_now = np.zeros(self.n, bool)              # SOLO_SELF: in a run this frame (his legs' choices not taken)
+        self.legs_tick = 0
+        self.legs_no = np.zeros(self.n, np.int64)           # ... readings of "my own movement" in a row (LEGS_OFF)
+        self.legs_lab = np.full((self.n, 4), -1, np.int8)   # LEGS_LABEL: the movement network's four choices of this frame (-1: no label)
+        self.legs_wh = np.zeros(self.n, bool)               # LEGS_KEEP: this frame a withheld stretch has a label (his own outputs moved him),
+        self.legs_held = np.zeros(self.n, bool)             # ... the stretch he is in is withheld,
+        self.legs_was = np.zeros(self.n, bool)              # ... his switch a frame ago (a stretch begins where it turns on),
+        self.legs_keep_who = np.ones(self.n, bool)          # ... the seats stretches are withheld from, and the counters are of,
+        self.rng_keep = np.random.default_rng([abs(int(seed)), 0xC1])    # ... the draws' own random stream,
+        self.legs_run = np.zeros(self.n, np.int64)          # ... his frames with a label in a row (the counters' run),
+        self.legs_sp0 = np.zeros(self.n, np.float32)        # ... his speed over the ground as that run began
+        self.teach_runs = "all"                             # the key labels of this map's runs (the trainer's --teacher-skip): "all";
+        #   "jump": none in item runs, the movement teacher's in jump runs; "none": none (a map its pupil fails on)
+        self.jump_a = self.jump_b = np.zeros((0, 3), np.float32)
+        self.route_o = None                                  # JUMP_OPEN: his ways outside jump runs, with the jumps that are open
+        self.route_all = None                                # (2.5a) route graph with all pro_gaps links
+        self._all_jlinks = None
+        open_ = {}
+        for part_ in JUMP_OPEN.split(";"):
+            if ":" in part_:
+                open_[part_.split(":")[0].strip()] = {int(x_) for x_ in part_.split(":")[1].split(",") if x_.strip()}
+        open_ = self.jump_open = open_.get(os.path.splitext(os.path.basename(bsp))[0], set())
+        su.open_jumps = open_
+
+    def _setup_jump_ways(self, su):
+        """The pros' jumps of this map: his ways with them (the open ones, the practised ones), the tries a jump run can start
+        from, and their start spots (the pros' run-ups, the stuck spots, the run-up lines, the jumps left out of practice).
+        Reads from the set-up's record: bsp, open_jumps
+        Sets on the game: _all_jlinks, jdrop_ok, jfields, jfocus, jrunup, jrunup_line, jstart, jump_a, jump_b, jump_far, jump_lab_off,
+            jump_tries, jumps, n_real_jumps, route_j, route_o, stuck_names"""
+        bsp, open_ = su.bsp, su.open_jumps
+        if (JUMPS or open_ or False) and self.route is not None:
+            self.jumps = JL.load(os.path.splitext(os.path.basename(bsp))[0], also=open_)
+            if self.jumps:
+                R_ = self.route
+                lk_ = self._all_jlinks = JL.links(self.jumps, R_.nodes, R_.locate, ok=~R_.dead)
+                if open_:
+                    O_ = self.route_o = R_.linked([l_ for l_ in lk_ if self.jumps[l_[3]]["id"] in open_], self.jumps)
+                    O_.walk, O_.T_walk = O_.next, R_.T_walk
+            if self.jumps and JUMPS:
+                J_ = self.route_j = R_.linked(lk_, self.jumps)
+                J_.walk, J_.T_walk = J_.next, R_.T_walk
+                self.jump_a = np.array([j_["a"] for j_ in self.jumps], np.float32).reshape(-1, 3)
+                self.jump_b = np.array([j_["b"] for j_ in self.jumps], np.float32).reshape(-1, 3)
+                for g_, lab_ in enumerate(self.route_goal):
+                    same_ = self.intent_more.get(INTENTS.index(lab_), np.array([g_], np.int64))
+                    best_ = J_.T[g_] <= J_.T[same_].min(0) + 1e-6       # (the item of its kind his way leads to from there)
+                    for k_ in range(len(self.jumps)):
+                        st_ = np.nonzero((J_.ji[g_] == k_) & (J_.jd[g_] > JL.run_up(self.jumps[k_]["need"])) & (J_.jd[g_] < 1300.0)
+                                         & ~R_.dead & best_)[0]
+                        if len(st_):
+                            self.jump_tries.setdefault(k_, []).append((g_, st_, 0))
+                self.jfields = [J_]
+                self.jump_lab_off = np.zeros(len(self.jumps), bool)
+                mp_ = os.path.splitext(os.path.basename(bsp))[0]
+                self.jstart = {}                             # (PRO_JSTART_P) jump index -> the pros' run-up states
+                self.stuck_names = []                        # (STUCK_STARTS) [(index into the jump lists, its name)]
+                ps_ = os.path.join(_paths.SIM, "pro_jump_starts", mp_ + ".npz")
+                if PRO_JSTART_P > 0 and os.path.exists(ps_):
+                    S_ = np.load(ps_)
+                    for k_, j_ in enumerate(self.jumps):
+                        m_ = (S_["jump_id"] == j_["id"]) & (S_["lead"] <= PRO_JSTART_MAXLEAD)
+                        if m_.any():
+                            self.jstart[k_] = (S_["pos"][m_], S_["vel"][m_], S_["yaw"][m_])
+                self.jfocus = np.array([JUMP_FOCUS_W if j_["id"] in JUMP_FOCUS.get(mp_, ()) else 1.0 for j_ in self.jumps])
+                self.jdrop_ok = np.array([j_["id"] in self.jump_open for j_ in self.jumps], bool)   # (JUMP_KEEP_CLOSED)
+                jl_ = os.path.join(_paths.SIM, "jump_labels.json")
+                if os.path.exists(jl_):
+                    off_ = set(json.load(open(jl_)).get("off", {}).get(os.path.splitext(os.path.basename(bsp))[0], []))
+                    self.jump_lab_off = np.array([j_["id"] in off_ for j_ in self.jumps], bool)
+                for k_ in (range(len(self.jumps)) if JUMP_ALL else ()):      # (see JUMP_ALL: the jump made free on the way to an item)
+                    if k_ in self.jump_tries or not any(l_[3] == k_ for l_ in lk_):
+                        continue
+                    X_ = R_.linked([(a_, b_, 0.1 if q_ == k_ else t_, q_) for a_, b_, t_, q_ in lk_], self.jumps)
+                    X_.walk, X_.T_walk = X_.next, R_.T_walk
+                    nb_ = int(R_.locate(self.jump_b[k_][None])[0])
+                    found_ = []
+                    for g_, lab_ in enumerate(self.route_goal):
+                        same_ = self.intent_more.get(INTENTS.index(lab_), np.array([g_], np.int64))
+                        best_ = X_.T[g_] <= X_.T[same_].min(0) + 1e-6
+                        st_ = np.nonzero((X_.ji[g_] == k_) & (X_.jd[g_] > JL.run_up(self.jumps[k_]["need"])) & (X_.jd[g_] < 1300.0)
+                                         & ~R_.dead & best_)[0]
+                        if len(st_) and X_.T[g_, nb_] < 1e8:
+                            found_.append((float(X_.T[g_, nb_]), g_, st_))
+                    for _, g_, st_ in sorted(found_, key=lambda f_: f_[0])[:2]:     # (the two items nearest behind the landing)
+                        self.jump_tries.setdefault(k_, []).append((g_, st_, len(self.jfields)))
+                    if k_ in self.jump_tries:
+                        self.jfields.append(X_)
+                for k_ in (range(len(self.jumps)) if JUMP_ALL else ()):      # (... and the jumps that still have none: to the landing first)
+                    if k_ in self.jump_tries or not any(l_[3] == k_ for l_ in lk_):
+                        continue
+                    nb_ = int(R_.locate(self.jump_b[k_][None])[0])
+                    one_ = [g_ for g_, lab_ in enumerate(self.route_goal)
+                            if INTENTS.index(lab_) not in self.intent_more and J_.T[g_, nb_] < 1e8]
+                    if not one_:
+                        continue
+                    g_ = min(one_, key=lambda q_: float(J_.T[q_, nb_]))      # the item nearest behind the landing
+                    import copy as copy_
+                    Rk_ = copy_.copy(R_)
+                    Rk_.goals = np.array(R_.goals, np.float32).copy()
+                    Rk_.goals[g_] = self.jump_b[k_]                          # (that item's row: the way to the landing)
+                    X_ = Rk_.linked(lk_, self.jumps)
+                    X_.walk, X_.T_walk, X_.goals = X_.next, R_.T_walk, R_.goals
+                    ok_ = (X_.ji[g_] == k_) & (X_.jd[g_] < 1300.0) & ~R_.dead & (X_.T[g_] < 1e8)
+                    far_ = float(X_.jd[g_][ok_].max()) if ok_.any() else 0.0
+                    if not ok_.any():
+                        continue
+                    need_ = JL.run_up(self.jumps[k_]["need"])
+                    st_ = np.nonzero(ok_ & (X_.jd[g_] >= (need_ if far_ > need_ else 0.6 * far_)))[0]
+                    if not len(st_):
+                        continue
+                    X_.T[g_] = np.where(X_.T[g_] < 1e8, X_.T[g_] + J_.T[g_, nb_], X_.T[g_]).astype(X_.T.dtype)   # (... and the rest from there)
+                    self.jump_tries[k_] = [(g_, st_, len(self.jfields))]
+                    self.jfield_land.add(len(self.jfields))
+                    self.jfields.append(X_)
+                if JUMP_FAR_P > 0:
+                    self._jump_far_spots()
+                self.n_real_jumps = len(self.jumps)
+                if STUCK_STARTS:                             # (STUCK_STARTS) the spots he gets stuck at, as tries after the jumps
+                    for sp_ in [x_ for x_ in json.load(open(STUCK_FILE)) if x_["map"] == mp_]:
+                        if sp_["goal"] not in self.route_goal:
+                            continue
+                        g_ = int(np.argmin([float(J_.T[q_, int(R_.locate(np.array([sp_["start"]], np.float32))[0])]) if lab_ == sp_["goal"]
+                                            else 1e9 for q_, lab_ in enumerate(self.route_goal)]))
+                        a_ = np.array(sp_["start"], np.float32)
+                        n0_ = int(R_.locate(a_[None])[0])
+                        if float(J_.T[g_, n0_]) >= 1e8:
+                            continue
+                        nd_, b_ = n0_, None                  # the escape: the first spot on his way at STUCK_ESC units from the start
+                        for _ in range(400):
+                            nx_ = int(J_.next[g_, nd_])
+                            if nx_ < 0:
+                                break
+                            nd_ = nx_
+                            if math.hypot(*(R_.nodes[nd_][:2] - a_[:2])) >= STUCK_ESC or abs(float(R_.nodes[nd_][2] - a_[2])) >= 48.0:
+                                b_ = np.array(R_.nodes[nd_], np.float32)
+                                break
+                        if b_ is None:
+                            b_ = np.array(R_.goals[g_], np.float32)
+                        k_ = len(self.jump_a)
+                        self.jump_a = np.concatenate([self.jump_a, a_[None]])
+                        self.jump_b = np.concatenate([self.jump_b, b_[None]])
+                        self.jump_lab_off = np.append(self.jump_lab_off, True)
+                        self.jfocus = np.append(self.jfocus, 1.0)
+                        self.jdrop_ok = np.append(self.jdrop_ok, True)
+                        self.jump_tries[k_] = [(g_, np.array([n0_]), 0)]
+                        jt_, rs_ = float(sp_.get("jitter", 24.0)), np.random.default_rng(7 + k_)    # (its own draws: the run's stream untouched)
+                        P_ = a_[None] + np.c_[rs_.uniform(-jt_, jt_, (64, 2)), np.zeros(64)].astype(np.float32)
+                        self.jstart[k_] = (P_, np.zeros((64, 3), np.float32),
+                                           (float(sp_["yaw"]) + rs_.uniform(-30, 30, 64)).astype(np.float32))
+                        self.stuck_names.append((k_, sp_["name"]))
+                if JUMP_SOLID_FIX:                           # (JUMP_SOLID_FIX) no start spot inside something solid
+                    self._jump_solid_fix()
+                self.jrunup = {}                             # (JUMP_RUNUP) (jump, entry) -> run-up start spots
+                self.jrunup_line = set()
+                if JUMP_RUNUP > 0:
+                    self._jump_runup()
+                    self._jump_runup_drop()
+                sk_ = JUMP_SKIP.get(mp_, set())                  # (JUMP_SKIP) the jumps the owner left out of practice
+                for k_ in [k_ for k_ in list(self.jump_tries) if k_ < self.n_real_jumps and int(self.jumps[k_]["id"]) in sk_]:
+                    del self.jump_tries[k_]
+                    self.jump_far = {kk_: v_ for kk_, v_ in self.jump_far.items() if kk_[0] != k_}
+                    self.jrunup = {kk_: v_ for kk_, v_ in self.jrunup.items() if kk_[0] != k_}
+                    self.jrunup_line = {kk_ for kk_ in self.jrunup_line if kk_[0] != k_}
+                    self.jstart.pop(k_, None)
+
+    def _setup_rocket_jumps(self, su):
+        """The rocket jump runs' state and the map's rocket jumps (a try's ways, its goal row and start spots); with RJ_OPEN, his
+        ways in games with the open rocket jumps.
+        Reads from the set-up's record: bsp
+        Sets on the game: rj_a, rj_b, rj_fields, rj_g, rj_open_field, rj_run_p, rj_start, rjrun, rjrun_air, rjrun_edge, rjrun_from,
+            rjrun_k, rjrun_new, rjrun_t, rjs"""
+        bsp = su.bsp
+        self.rjs, self.rj_fields, self.rj_g, self.rj_start = [], [], [], []     # RJ_RUN_P: the map's rocket jumps, a try's ways,
+        self.rj_open_field = None                           # ... the goal row that is the landing, the starting spots; RJ_OPEN
+        self.rj_run_p = RJ_RUN_P
+        self.rjrun = np.zeros(self.n, bool)                 # in a rocket jump run
+        self.rjrun_k = np.zeros(self.n, np.int64)           # ... the rocket jump his try is for (into rjs)
+        self.rjrun_t = np.zeros(self.n, np.float32)         # ... the seconds the try has left
+        self.rjrun_edge = np.zeros(self.n, bool)            # ... he has been at its take-off
+        self.rjrun_new = np.zeros(self.n, bool)             # ... the try began this frame
+        self.rjrun_air = np.zeros(self.n, np.int64)         # ... frames in the air since he last touched the floor
+        self.rjrun_from = np.zeros(self.n, bool)            # ... he has been at the take-off since he last touched the floor
+        mapn_ = os.path.splitext(os.path.basename(bsp))[0]
+        rj_open_ = {}
+        for part_ in RJ_OPEN.split(";"):
+            if ":" in part_:
+                rj_open_[part_.split(":")[0].strip()] = part_.split(":")[1].strip()
+        rj_runs_ = (RJ_RUN_P > 0 or RJ_ONLY_MAP) and (not RJ_ONLY_MAP or mapn_ in RJ_ONLY_MAP)   # (RJ_ONLY: the runs on its maps only)
+        if (rj_runs_ or mapn_ in rj_open_) and self.route is not None:
+            RJ_ = RJM
+            R_ = self.route
+            rjs_ = RJ_.load(mapn_, only=RJ_.cleared(mapn_))
+            lk_ = RJ_.links(rjs_, R_.nodes, R_.locate, ok=~R_.dead)
+            items_ = [g_ for g_, lab_ in enumerate(self.route_goal) if INTENTS.index(lab_) not in self.intent_more
+                      and 0 < INTENTS.index(lab_) < HOLD_INTENT]       # (a row of an item the map has once: its intention names it alone)
+            keep_ = sorted({l_[3] for l_ in lk_})
+            if RJ_ONLY_MAP:                                  # (RJ_ONLY) the runs' rocket jumps: its numbers only
+                keep_ = [k_ for k_ in keep_ if rjs_[k_]["id"] in RJ_ONLY_MAP.get(mapn_, ())]
+            if rj_runs_ and items_ and keep_:
+                self.rjs = [rjs_[k_] for k_ in keep_]
+                if RJ_LOOK_CLEAR:                            # (RJ_LOOK_CLEAR) the look-down of the execution that cleared it
+                    fc_ = json.load(open(os.path.join(_paths.SIM, "rj_clear.json"))).get("first", {}).get(mapn_, {})
+                    for r_ in self.rjs:
+                        if str(r_["id"]) in fc_ and fc_[str(r_["id"])].get("pitch") is not None:
+                            r_["look"] = float(fc_[str(r_["id"])]["pitch"])
+                new_ = {k_: j_ for j_, k_ in enumerate(keep_)}
+                lk2_ = [(a_, b_, t_, new_[k_]) for a_, b_, t_, k_ in lk_ if k_ in new_]   # (RJ_ONLY: its links only)
+                for j_, r_ in enumerate(self.rjs):
+                    g_ = min(items_, key=lambda q_: float(_norm(np.asarray(R_.goals[q_]) - r_["b"])))   # (the item nearest the landing: its row)
+                    X_ = RJ_.field(R_, g_, [l_ for l_ in lk2_ if l_[3] == j_], self.rjs, goal=r_["b"])
+                    d_ = np.hypot(R_.nodes[:, 0] - r_["a"][0], R_.nodes[:, 1] - r_["a"][1])
+                    st_ = np.nonzero((X_.ji[g_] == j_) & (X_.jd[g_] >= RJ_BACK[0]) & (X_.jd[g_] <= RJ_BACK[1]) & ~R_.dead)[0]   # (RJ_BACK units of way before it)
+                    if not len(st_):
+                        side_ = ((R_.nodes[:, :2] - r_["a"][:2]) * (r_["b"][:2] - r_["a"][:2])).sum(1) <= 0.0
+                        st_ = (d_ > 30.0) & (d_ < 90.0) & (np.abs(R_.nodes[:, 2] - r_["a"][2]) < 30.0) & ~R_.dead & (X_.T[g_] < 1e8)
+                        st_ = np.nonzero(st_ & side_)[0] if (st_ & side_).any() else np.nonzero(st_)[0]
+                    if not len(st_):
+                        st_ = np.nonzero((d_ < 44.0) & (np.abs(R_.nodes[:, 2] - r_["a"][2]) < 30.0) & ~R_.dead)[0]
+                    self.rj_fields.append(X_)
+                    self.rj_g.append(int(g_))
+                    self.rj_start.append(st_)
+                self.rj_a = np.array([r_["a"] for r_ in self.rjs], np.float32).reshape(-1, 3)
+                self.rj_b = np.array([r_["b"] for r_ in self.rjs], np.float32).reshape(-1, 3)
+            if mapn_ in rj_open_:                            # (RJ_OPEN) his ways in games with the open rocket jumps
+                ids_ = None if rj_open_[mapn_] == "all" else {int(x_) for x_ in rj_open_[mapn_].split(",") if x_.strip()}
+                lo_ = [l_ for l_ in lk_ if ids_ is None or rjs_[l_[3]]["id"] in ids_]
+                if lo_:
+                    js_, lj_ = [], []
+                    if self.route_o is not None:             # (JUMP_OPEN too: its open jumps first, then the rocket jumps)
+                        js_ = list(self.jumps)
+                        lj_ = [l_ for l_ in JL.links(self.jumps, R_.nodes, R_.locate, ok=~R_.dead) if self.jumps[l_[3]]["id"] in self.jump_open]
+                    self.rj_open_field = RJ_.linked_all(R_, lj_ + [(a_, b_, t_, k_ + len(js_)) for a_, b_, t_, k_ in lo_], js_ + rjs_,
+                                                        RJ_OPEN_COST, n_plain=len(js_))
+

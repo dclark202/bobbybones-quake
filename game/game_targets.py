@@ -1150,3 +1150,177 @@ class GameTargetsPart:
         if OPEN_SILENT:                                      # (the avoid rule left none: nothing is taught on this frame)
             self.intent_teach = np.where(s1 & plain.any(1) & ~free.any(1), -1, self.intent_teach)
 
+    def _setup_targets_and_instructions(self, su):
+        """The head's target (the intention, its trip and its pay), the keep choice and its signals, the order's kinds and
+        candidates, the fight options, the near-miss budget, the instructions, their candidates and their drills.
+        Reads from the set-up's record: n_matches, seed
+        Sets on the game: arr_t, cmb_c, cmb_citem, cmb_clk, cmb_cok, cmb_crt, cmb_fitem, cmb_flk, cmb_frt, cmb_k, cmb_live, cmb_lk,
+            cmb_lok, cmb_ok, cmb_over, cmb_rt, contest_it, contest_t, fg_F, fg_score, fgt_c, fgt_k, fgt_live, fgt_pass, force_instr,
+            force_quiet, ins_b0, ins_b0k, ins_bind_a, ins_bind_n, ins_chunk_t, ins_co, ins_cog, ins_cok, ins_cp, ins_cpk, ins_cspawn,
+            ins_ctg, ins_cur, ins_cwh, ins_dead_t, ins_drill, ins_drill_arm, ins_drill_t, ins_drill_w, ins_dtick, ins_dw, ins_gap,
+            ins_heard_t, ins_in, ins_noise, ins_norow, ins_o, ins_ook, ins_p, ins_pain_p, ins_pok, ins_q, ins_rng, ins_rt, ins_rt_ok,
+            ins_s0, ins_s00, ins_sok, ins_spfire, ins_spk, ins_spn, ins_st, ins_t, ins_tg, ins_unseen, ins_v, ins_vis_t, ins_w,
+            ins_wake_f, ins_when, ins_when0, int_tick, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
+            intent_live, intent_new, intent_paid, intent_phi, intent_phi0, intent_seek, intent_t, intent_teach, item_loss, item_seek,
+            keep_in, keep_live, khit_t, kown, kqown, ks_b0, ks_b0k, ks_out, ks_s0, ks_s0k, ks_tick, last_spawn, nm_bud, nm_pay, out_qt,
+            route_item, seek_phi"""
+        n_matches, seed = su.n_matches, su.seed
+        self.intent_paid = np.zeros(self.n, np.float32)     # what the current trip has paid (taken back if abandoned)
+        self.intent_teach = np.zeros(self.n, np.int64)      # what a simple rule would go for (the intention head's teacher)
+        self.item_seek = 0.0                                # reward per second of travel gained toward the nearest big item
+        self.seek_phi = np.full(self.n, 15.0, np.float32)   # he could use and that is lying there (see step)
+        self.route_item = []
+        self.intent = np.zeros(self.n, np.int64)            # the intention (see INTENTS)
+        self.intent_t = np.zeros(self.n, np.float32)        # seconds since chosen
+        self.intent_phi = np.zeros(self.n, np.float32)      # seconds of the way left, last frame
+        self.intent_best = np.zeros(self.n, np.float32)     # ... and the least it has been on this trip (only new ground pays)
+        self.contest_it = np.full(n_matches, -1, np.int64)  # CONTEST_P: the item this round began as a race for, and the seconds
+        self.contest_t = np.full(n_matches, -1.0, np.float32)   # left in which taking it is counted (statistics only)
+        self.intent_phi0 = np.ones(self.n, np.float32)      # ... and when the choice was made (the whole way)
+        self.intent_live = np.zeros(self.n, bool)           # the head was read this frame
+        self.intent_changed = np.zeros(self.n, bool)
+        self.intent_new = np.ones(self.n, bool)             # just spawned: read the head at once
+        self.intent_done = np.zeros(self.n, bool)           # the chosen item was taken since the choice
+        self.keep_in = None                                 # (1.4c) the keep column of this frame (None: the lock rule)
+        self.keep_live = np.zeros(self.n, bool)             # (1.4c) the readings his keep choice decided
+        self.kown = np.zeros(self.n, bool)                  # (1.7a) this second of his readings is the keep choice's (the coin at his last lock reading)
+        self.kqown = np.zeros(self.n, bool)                 # (2.1, KEEP_ZONE) ... and its quiet readings the quiet layer's (the quiet coin there)
+        self.ks_b0 = np.zeros((self.n, 3), np.float32)      # (2.1, KEEP_SIG) his belief of the enemy's place when the target was chosen,
+        self.ks_b0k = np.zeros(self.n, bool)                # whether he had one, his believed stack of the enemy then and whether he had one,
+        self.ks_s0 = np.zeros(self.n, np.float32)           # the signals made at the last head's tick (held between ticks)
+        self.ks_s0k = np.zeros(self.n, bool)
+        self.ks_out = np.zeros((self.n, KSIG), np.float32)
+        self.ks_tick = 0
+        self.intent_arr = np.zeros(self.n, bool)            # (1.7a) his target is arrived, not ended: the enemy hunted in view, the holding place stood at
+        self.arr_t = np.zeros(self.n, np.float32)           # (1.7a) seconds since the arrival
+        self.khit_t = np.full(self.n, 99.0, np.float32)     # (1.7a) seconds since he was hit with the enemy out of his view
+        self.out_qt = np.zeros(self.n, np.float32)          # (1.7b, OUT_LIVE) seconds since he saw the enemy or damage went between them
+        self.cmb_k = np.zeros(self.n, np.int64)             # (1.7, COMBAT) the kind of order he follows (0: the target as chosen)
+        self.cmb_c = np.zeros(self.n, np.int64)             # ... its candidate
+        self.cmb_live = np.zeros(self.n, bool)              # ... the readings the order was asked at and counted
+        self.cmb_over = np.zeros(self.n, bool)              # ... and those where an order of a new kind took the drawn target's place
+        self.cmb_crt = np.zeros((self.n, CMB_NEW, 3), np.float32)   # ... the new kinds' candidates of the last order_feat(): where to go,
+        self.cmb_clk = np.zeros((self.n, CMB_NEW, 3), np.float32)   # where to look, valid, an item
+        self.cmb_cok = np.zeros((self.n, CMB_NEW), bool)
+        self.cmb_citem = np.zeros((self.n, CMB_NEW), bool)
+        self.cmb_frt = np.zeros((self.n, 3), np.float32)    # ... the order's kept points (spam, break off)
+        self.cmb_flk = np.zeros((self.n, 3), np.float32)
+        self.cmb_fitem = np.zeros(self.n, bool)
+        self.cmb_rt = np.zeros((self.n, 3), np.float32)     # ... its point for his way, and whether there is one
+        self.cmb_ok = np.zeros(self.n, bool)
+        self.cmb_lk = np.zeros((self.n, 3), np.float32)     # ... its point for his look, and whether it gives one
+        self.cmb_lok = np.zeros(self.n, bool)
+        self.fgt_k = np.zeros(self.n, np.int64)             # (2.2b, FIGHT) the fight option he is on: 0 none, 1 at him, 2 cut off, 3 an angle, 4 back off
+        self.fgt_c = np.zeros(self.n, np.int64)             # ... its candidate
+        self.fgt_pass = np.zeros(self.n, bool)              # ... the enemy (the truth) passed its place since the trip began (cut off, an angle)
+        self.fgt_live = np.zeros(self.n, bool)              # ... the readings a fight option was asked at and applied
+        self.fg_F = None                                    # ... the last fight_feat(): the candidates' places for the readings
+        self.fg_score = np.zeros((self.n, 4), np.float32)   # ... the fight network's four scores (the trainer's, a plugin's), for the hands' inputs
+        self.nm_pay = np.zeros(self.n, np.float64)          # (2.2b, NEAR_MISS) this frame's near-miss pay
+        self.nm_bud = np.ones(self.n, np.float64)           # ... each shooter's budget (one full near miss a second)
+        # ... counters stats["near_miss"] (his counted seats as shooters): bursts near an enemy that dealt him nothing, near misses paid, their f
+        #     summed, the pay summed, f lost to the cap, his projectiles burst
+        self.ins_v = np.zeros(self.n, np.int64)             # (2.1, INSTR) the verb of the instruction he is under (0: none)
+        self.ins_tg = np.full(self.n, -1, np.int64)         # ... its place as a target of INTENTS (-1: a point only, or none)
+        self.ins_p = np.zeros((self.n, 3), np.float32)      # ... its place as a point of the map, and whether one is given
+        self.ins_pok = np.zeros(self.n, bool)
+        self.ins_o = np.zeros((self.n, 3), np.float32)      # ... its point to watch or shoot, and whether one is given
+        self.ins_ook = np.zeros(self.n, bool)
+        self.ins_w = np.full(self.n, -1, np.int64)          # ... the weapon asked for (-1: none)
+        self.ins_when = np.full(self.n, -1.0, np.float32)   # ... seconds until the enemy is expected at the point (under 0: not known), counted down
+        self.ins_when0 = np.full(self.n, -1.0, np.float32)  # ... the same as it was given first
+        self.ins_t = np.zeros(self.n, np.float32)           # ... seconds he has been on it
+        self.ins_st = np.zeros(self.n, np.int64)            # ... its state (INS_ON_WAY ...)
+        self.ins_in = np.zeros(self.n, bool)                # ... he has been in place since it was given
+        self.ins_cur = np.full(self.n, -1, np.int64)        # ... the candidates' row it was chosen as (-1: none, or given without a row)
+        self.ins_b0 = np.zeros((self.n, 3), np.float32)     # ... where he believed the enemy when it was given, and whether he believed a place
+        self.ins_b0k = np.zeros(self.n, bool)
+        self.ins_cok = np.zeros((self.n, INS_C), bool)      # the candidates of the last instr_feat(): valid,
+        self.ins_ctg = np.full((self.n, INS_C), -1, np.int64)       # the target of INTENTS (-1: none),
+        self.ins_cp = np.zeros((self.n, INS_C, 3), np.float32)      # the place and whether there is one,
+        self.ins_cpk = np.zeros((self.n, INS_C), bool)
+        self.ins_co = np.zeros((self.n, INS_C, 3), np.float32)      # the point and whether there is one,
+        self.ins_cog = np.zeros((self.n, INS_C), bool)
+        self.ins_cwh = np.full((self.n, INS_C), -1.0, np.float32)   # the seconds until the enemy is expected at the point (under 0: not known)
+        self.force_instr = np.full((self.n, 2), -1, np.int64)       # (row, weapon) a seat is held to (-1: not forced): a frozen moment's branch, a drill
+        self.force_quiet = np.full(self.n, -1, np.int64)    # ... and the quiet field it is held to (-1: not forced)
+        self.ins_q = np.zeros(self.n, np.int64)             # (2.1) the instruction asks quiet
+        self.ins_cspawn = np.full((self.n, INS_C), -1, np.int64)    # the candidates' spawn point (env.spawns' number; -1: the row is not about one)
+        self.ins_spk = np.full(self.n, -1, np.int64)        # the spawn point of the instruction he is under (-1: none)
+        self.ins_dead_t = np.full(self.n, 99.0, np.float32) # seconds since his enemy last died (99: not yet, or long ago)
+        self.ins_dw = np.zeros(self.n, bool)                # ... the enemy was waiting to respawn at the last frame
+        self.ins_heard_t = np.full(self.n, 99.0, np.float32)        # seconds since HE last heard the enemy (not seen: placed by a sound)
+        self.ins_noise = np.full(self.n, 99.0, np.float32)  # seconds since he last made a footstep or a jump (HEAR_FIX's events; a readout)
+        self.ins_s0 = np.zeros(self.n, np.float32)          # (third pass, the wake) the most he has believed the enemy's stack to be since the last wake (or since the instruction was given)
+        self.ins_s00 = np.zeros(self.n, np.float32)         # ... his belief of it when the instruction was given
+        self.ins_sok = np.zeros(self.n, bool)               # ... he has had a belief of it since then
+        self.ins_wake_f = np.full(self.n, 9999, np.int64)   # ... frames since the last wake
+        self.ins_norow = np.zeros(3, np.float64)            # (INS_NO_NONE) the readings counted: living network seats, with no valid real row, on a map without tables
+        self.ins_bind_a = np.full(self.n, -1, np.int64)     # (INS_BIND) the weapon key's action the instruction set this frame (-1: his own)
+        self.ins_bind_n = np.zeros(4, np.float64)           # ... this frame's counts (stats["ins_bind"])
+        self.intent_ins = np.zeros(self.n, bool)            # (INSTR) his target was set by an instruction at the last intend()
+        self.ins_pain_p = np.full(self.n, 99.0, np.float32) # ... the pain sound's clock at the last frame (a clock that went back: a pain sound heard)
+        self.ins_chunk_t = np.full(self.n, 99.0, np.float32)        # (the pattern's moments) seconds since his last chunk hit on the living enemy
+        self.ins_vis_t = np.zeros(self.n, np.float32)       # ... seconds the enemy has been in his view without a break (0: not in it)
+        self.ins_gap = np.zeros(self.n, np.float32)         # ... the seconds he was out of it before that
+        self.ins_unseen = np.zeros(self.n, np.float32)      # ... seconds the enemy has been out of his view
+        self.last_spawn = np.full(self.n, -1, np.int64)     # the spawn point (env.spawns' number) he last started from
+        self.ins_spn = None                                 # the spawn points' walking points, and from which points each is seen within reach
+        self.ins_spfire = None
+        self.ins_drill = np.zeros(self.n, bool)             # (DRILL_INS_P) the seat is in a drill: its instruction is the script's, not the head's
+        self.ins_drill_t = np.zeros(self.n, np.float32)     # ... seconds of it left
+        self.ins_drill_arm = np.zeros(self.n, bool)         # ... drawn for one, waiting for a verb it can be given
+        self.ins_drill_w = np.zeros(self.n, np.float32)     # ... seconds it still waits
+        self.ins_rt = np.zeros(self.M, np.float32)          # ... each match's clock at the last frame (a clock that went back: a start)
+        self.ins_rt_ok = False
+        self.ins_dtick = 0
+        self.ins_rng = np.random.default_rng(int(seed) + 772101)    # the drills' own stream
+        self.int_tick = 0
+        self.intent_seek = 0.0                              # reward per second of the chosen way gained
+        self.item_loss = 0.5                                # an enemy's mega or red costs this share of its pickup reward
+
+    def _setup_holding_places(self, su):
+        """The map's holding places (the pros' file) as targets and route goals, and the map's numbers for the order (the order
+        maps' file).
+        Reads from the set-up's record: bsp
+        Sets on the game: bsp_path, hold_feat, hold_g0, hold_n, hold_node, hold_pos, hold_tg, intent_gi, nr_tg, om"""
+        bsp = su.bsp
+        # the map's holding places (sim/pro_holds/<map>.json, tools/pro_holds.py), in the file's order: the holding places' group, TARGETS
+        self.hold_pos = np.zeros((0, 3), np.float32)        # where: a point of the walking map
+        self.hold_feat = np.zeros((0, 2), np.float32)       # ... the pros' share of holds there / 10, how a pro standing there fares / 0.3
+        self.hold_node = np.zeros(0, np.int64)              # ... its point of the walking map (the way to it, as an input)
+        self.hold_n, self.hold_g0, self.hold_tg = 0, -1, [] # TARGETS: how many are targets, their first row among the route goals, and as goals of his legs' network
+        hf_ = os.path.join(_paths.SIM, "pro_holds", os.path.splitext(os.path.basename(bsp))[0].lower() + ".json")
+        if os.path.exists(hf_):
+            with open(hf_, encoding="utf-8") as fh_:
+                hl_ = (json.load(fh_).get("places") or [])[:HOLD_SLOTS]
+            if hl_:
+                self.hold_pos = np.array([p_["pos"] for p_ in hl_], np.float32).reshape(-1, 3)
+                self.hold_feat = np.array([[min(1.0, max(0.0, float(p_.get("share") or 0.0) / 10.0)),
+                                            min(1.0, max(-1.0, float(p_.get("outcome_over_expected") or 0.0) / 0.3))] for p_ in hl_], np.float32)
+                if self.route is not None:
+                    self.hold_node = np.asarray(self.route.locate(self.hold_pos), np.int64)
+                    self.hold_g0 = self.route.add_goals(self.hold_pos)
+                    assert self.hold_g0 == len(self.route_item)
+                    self.hold_n = len(self.hold_pos)
+                    for j_ in range(self.hold_n):
+                        self.intent_gi[HOLD_INTENT + j_] = self.hold_g0 + j_
+                    self.hold_tg = [[float(x_) for x_ in p_] for p_ in self.hold_pos]
+        self.nr_tg = []                                     # (2.4a/2.4b, NEAR_FIX24/VIA24) the nearby candidates' places as goals of his legs' network
+        self.bsp_path = bsp                                 # (1.9a: item_race finds the map's walking table by it)
+        self.om = None                                      # (1.7, COMBAT) the map's numbers for the order (tools/order_maps.py)
+        if (False or False or False or True) and self.route is not None:     # (2.1, INSTR: the seconds of walking to the instruction's place; 2.2a: DESC_OX; 2.2b: FIGHT)
+            of_ = os.path.join(_paths.SIM, "order_maps", os.path.splitext(os.path.basename(bsp))[0].lower() + ".npz")
+            if os.path.exists(of_):
+                z_ = np.load(of_)
+                nn_ = len(self.route.nodes)
+                if len(z_["nodes"]) == nn_ and np.allclose(z_["nodes"], self.route.nodes):
+                    self.om = dict(vis=np.unpackbits(z_["vis"], axis=1)[:, :nn_].astype(bool), walk=z_["walk_t"].astype(np.float32),
+                                   spam_pos=z_["spam_pos"], spam_node=z_["spam_node"], spam_kind=z_["spam_kind"], spam_corr=z_["spam_corridor"],
+                                   spam_width=z_["spam_width"], spam_pro=z_["spam_pro_w"],
+                                   spam_fire=np.unpackbits(z_["spam_fire"], axis=1)[:, :nn_].astype(bool),
+                                   out_pos=z_["out_pos"], out_node=z_["out_node"], out_kind=z_["out_kind"],
+                                   tele_in=z_["tele_in_node"], tele_out=z_["tele_out_node"])
+                else:
+                    print("COMBAT: {} was made for another walking map: no order's candidates on it".format(of_), flush=True)
+
