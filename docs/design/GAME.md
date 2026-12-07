@@ -5,6 +5,19 @@
 `game_switches_30b.csv`, `inputs_30a_by_group.csv`). The inventory was made by workers; where a line below rests on a worker's
 finding that the planning session has not read in code itself, it says "(worker)".
 
+**Superseded in part, 2026-12-06 (`WORKLOG.csv` W-035). Where the text below differs, this wins.**
+
+- **The game is 3.0c's, not 3.0b's** (`docs/runs/3.0c/CARD.md`): the hand is `aim_1.0`, the fire finger holds 100 ms, he has
+  the finger inputs, the two truth repairs are made, the brain's lesson is truth only. Sections 3.3 and 3.4 read accordingly.
+- **How it is carried over** is `CARRY_PLAN.md` (branch `carry`, W-032, W-033); section 4 below is history.
+- **The student's inputs** (3.7) are named and grouped, declared once, and designed on the network's pages (W-034). The group
+  table in 3.7 stands as the list of what the teacher has.
+- **Forks answered by the owner:** 1, rounds are 75% whole games and 25% pro starts (W-026; rule 13 now allows a round to start
+  from a recorded moment). 2, the fire finger is 100 ms. 3, the pay is left as it is until the one change after 3.1. 5, the
+  jumps stay, the pros' paths and times are dropped. 6, the two absent maps stay out. 7, the map-cell code is kept ("this is
+  map knowledge, a crucial part of the game").
+- **Still open:** fork 4 (weapon keys outside the 64-a-second budget; recommended: leave).
+
 ## 1. What is decided
 
 - 3.1 plays the teacher's game: 3.0b's physics, senses, hand, keys, maps and pay, as they stand after its ramp (update 25 on).

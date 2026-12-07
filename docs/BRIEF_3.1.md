@@ -29,14 +29,8 @@ words, no odds. Do what he asks and no more; a question is not a go.
 
 ## Where things stand
 
-- **This repository exists and holds its rules and notes only.** No code yet. Local only: no GitHub repository and no push
-  without the owner's word.
-- **3.0b is training in the first repository** (`duel_gru_3_0b`, started 2026-12-05 18:48; it stops at 120 updates or 14 hours,
-  about 08:48 on 12-06). A separate session monitors it. **You never touch it**: no stop, no restart, no change to its files, its
-  live file, or the first repository's `sim/`, `tools/` or `plugins/` while it runs. Its end (`keep/policy_end_30b.pt`) is the
-  meld's teacher.
-- **What you may use while it runs** is in `STATE.md`: CPU only, at most 4 cores outside the trainer's, below-normal priority, no
-  graphics card. If a job needs more, ask the owner first, naming its cores and its length.
+`STATE.md` holds what runs, what is built and the limits while a run is going; it is not restated here. On 12-06 the plan
+changed in four places: see "Changed on 12-06" below, which wins over everything else in this brief.
 
 ## What was decided (the owner, 12-05)
 
@@ -92,6 +86,18 @@ output. No style input (the owner, 12-05: "this can go"). Later, not now: the br
   decides whether its end is the teacher. The 2.5 meld "was horribly done" and is no evidence about melding.
 - **The first repository is reference only.** "Design according to what is laid out in THIS repo"; anything there from before
   2.1d cannot be fully trusted. What does not make sense is brought to him.
+
+**Changed on 12-06 (the owner; `WORKLOG.csv` W-022, W-026, W-031, W-034). Where anything in this brief differs, this wins.**
+
+- **The teacher is 3.0c's end, not 3.0b's** ("We're starting the repo with 3.0c - that's the baseline and melding it to get the
+  first real new model"). The game and the pay 3.1 keeps are 3.0c's (`docs/runs/3.0c/CARD.md`): `aim_1.0`, the 100 ms fire
+  finger, the finger inputs, the two sense repairs, rounds 75% whole games and 25% pro starts, the brain on truth only.
+- **The head weighs the rows; no target is drawn** (`docs/design/STRATEGY_PLAN.md`, top). Every "pick" and "picking by
+  pointing" in this brief reads as shares over the rows; "a second pick" as a second weighing. The hands get the rows' facts
+  mixed by the shares, and each row carries its own route. How the teacher teaches this is `docs/design/MELD.md`.
+- **The game comes over by `docs/design/CARRY_PLAN.md`**, on branch `carry`. It replaces step 2 of "The order of work" below.
+- **The new network's inputs are named and grouped** and it is built right everywhere; the old column order lives only in
+  `teacher/` ("we only need to keep the old order for the teacher").
 
 **The game he plays** is 3.0b's, with the old stack's known faults put right here: "the enemy" as a goal leads to the enemy's
 believed position; the pros' holding places and every input made from the pros' choices are dropped; each saved network carries
