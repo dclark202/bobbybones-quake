@@ -43,6 +43,8 @@ def main():
         R = settings30.run_file(o.run_file, a)
         print("the run's file: {}: run {}, start {}, at most {} updates, until {}; {} schedules".format(
             o.run_file, R["run"]["name"], R["run"]["start"], R["run"]["updates"], R["run"]["until"], len(R["schedules"])))
+        for k, v in R.get("settings", {}).items():
+            print("  the run's own setting: {} = {!r}".format(k, v))
         for s in R["schedules"]:
             print("  schedule: {name} {from_value} -> {to_value} over updates {from_update} to {to_update}".format(**s))
         if settings30.minutes_to(R["run"]["until"]) < 60:

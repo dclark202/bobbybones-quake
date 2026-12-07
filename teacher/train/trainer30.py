@@ -4011,7 +4011,7 @@ def main(run_path, settings_path=None):
         vy_ = syy_ / n_ - (sy_ / n_) ** 2 if n_ > 1 else 0.0
         out_ = dict(turn_sd=f_(d_[1], d_[0]), two_sided=f_(d_[2], d_[0]), fastest=f_(d_[3], d_[0]), frames=int(d_[0]),
                     turn_sd_view=f_(d_[5], d_[4]), two_sided_view=f_(d_[6], d_[4]), fastest_view=f_(d_[7], d_[4]), frames_view=int(d_[4]),
-                    lean_link=round(cov_ / np.sqrt(vx_ * vy_), 4) if vx_ > 0 and vy_ > 0 else None, lean_pairs=int(n_),
+                    lean_link=round(float(cov_ / np.sqrt(vx_ * vy_)), 4) if vx_ > 0 and vy_ > 0 else None, lean_pairs=int(n_),
                     en_share=f_(d_[14], d_[0]), en_share_contact=f_(d_[16], d_[15]), hold_share=f_(d_[17], d_[0]),
                     en_item_picker=f_(d_[19], d_[18]), en_lever=f_(d_[20], d_[18]), en_pull=f_(d_[21], d_[18]), readings=int(d_[18]))
         if ma_sizes is not None:

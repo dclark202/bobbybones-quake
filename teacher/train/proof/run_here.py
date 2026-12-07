@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--check-maps", default="bloodrun")
     ap.add_argument("--check-every", type=int, default=None, help="the settings' check_every for the proof (none: the file's)")
     ap.add_argument("--feed", default=None, help="(3.0d) a reference probe folder: its recorded turn and pitch steps replace the dice's")
+    ap.add_argument("--part-random", type=float, default=0.0, help="(3.0d) the copied save's movement-and-aim part with its last layers drawn "
+                    "at this spread (0: the save as it is)")
     ap.add_argument("--run-settings", default=None, help="(3.0d) a TOML fragment: the run file's [settings] and [[schedule]] entries")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -64,6 +66,20 @@ def main():
         shutil.copy2(os.path.join(a.src, f), os.path.join(run, f))
     for f in sorted(os.listdir(os.path.join(a.src, "snapshots"))):
         shutil.copy2(os.path.join(a.src, "snapshots", f), os.path.join(run, "snapshots", f))
+    if a.part_random:                                         # (3.0d) the copied save given the movement-and-aim part with non-zero weights
+        sys.path.insert(0, REPO)
+        import torch
+        from teacher.train import move_aim as MA
+        ck = torch.load(os.path.join(run, "policy.pt"), weights_only=False, map_location="cpu")
+        part = MA.MoveAim()
+        g = torch.Generator().manual_seed(59)
+        with torch.no_grad():
+            for hd in (part.keys, part.aim, part.fire):
+                hd[2].weight.copy_(torch.randn(hd[2].weight.shape, generator=g) * a.part_random)
+                hd[2].bias.copy_(torch.randn(hd[2].bias.shape, generator=g) * a.part_random)
+        ck["model"].update({"move_aim." + k: v for k, v in part.state_dict().items()})
+        ck["move_aim"] = part.config()
+        torch.save(ck, os.path.join(run, "policy.pt"))
     st = open(os.path.join(tree, "settings", "train30.toml"), encoding="utf-8").read()
     for k, v in (("workers", a.workers), ("matches", a.matches), ("minibatches", a.minibatches), ("seed", a.seed),
                  ("runs_dir", json.dumps(runs.replace("\\", "/")))) + ((("check_every", a.check_every),) if a.check_every else ()):

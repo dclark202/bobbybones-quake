@@ -22,6 +22,10 @@ ANCHORS = (
     # (3.0d, W-059) the reference's recorded turn and pitch steps in place of the dice's (QLBOT2_FEED: the reference's probe folder; unset:
     # the dice's own): the replay follows the reference's game, so every other quantity can be compared (DEVIATIONS.md row 2)
     ('act[:, 3], act[:, 4] = t_i_, p_i_', 't_i_, p_i_ = _W45.feed(upd, t, t_i_, p_i_); act[:, 3], act[:, 4] = t_i_, p_i_'),
+    # (3.0d, W-059) the played log-probabilities of every output, the leans and their resets, kept by the probe: the learner's odds
+    # against the played ones, the lean's frame-to-frame link
+    ('b_logp[t] = sum(lp_ if m_ is None else lp_ * m_ for lp_, m_ in zip(lps, head_masks(',
+     '_W45.lps(upd, t, lps, DZ_, DRES_, b_w[t]); b_logp[t] = sum(lp_ if m_ is None else lp_ * m_ for lp_, m_ in zip(lps, head_masks('),
 )
 
 
