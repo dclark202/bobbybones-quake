@@ -217,8 +217,9 @@ class GameTargetsPart:
         bt = self.bel_t[:, gi]
         return bt >= resp, np.maximum(0.0, resp - bt)
 
-    def _routes(self, pos, rot):
+    def _routes(self, F):
         """the inputs of N_ROUTE"""
+        pos, rot = F.pos, F.rot
         out = np.zeros((self.n, N_ROUTE), np.float32)
         R = self.route
         if R is None:
@@ -245,8 +246,9 @@ class GameTargetsPart:
         idx = 1 + layer * int(self.cell_n[0] * self.cell_n[1]) + c[:, 1] * int(self.cell_n[0]) + c[:, 0]
         return np.where(ok, np.minimum(idx, MAX_CELLS - 1), 0).astype(np.float32)
 
-    def _intent(self, pos, rot, known, seen_t):
+    def _intent(self, F):
         """the inputs of N_INTENT"""
+        pos, rot, known, seen_t = F.pos, F.rot, F.known, F.seen_t
         n = self.n
         out = np.zeros((n, N_INTENT), np.float32)
         R = self.route
@@ -293,8 +295,9 @@ class GameTargetsPart:
             out[:, 29:45] = self.cell_table[self._cell(known, seen_t < 5.0).astype(np.int64)] * (seen_t < 5.0)[:, None]
         return out
 
-    def _v9(self, pos, rot):
+    def _v9(self, F):
         """the inputs of N_V9: item respawns heard, the four nearest spawn points"""
+        pos, rot = F.pos, F.rot
         n = self.n
         out = np.zeros((n, N_V9), np.float32)
         out[:, :4] = np.exp(-self.resp_t)

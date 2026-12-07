@@ -3,11 +3,35 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 import input_layout as _LAYOUT  # noqa: E402  (the inputs list 30c reads, in its order)
 
 
+class Frame:
+    """the frame's shared values, made once per observe() call and read by every block of inputs (a row per seat)"""
+    __slots__ = ("n", "pos", "vel", "ground", "yaw", "pit", "c", "si", "rot", "eye", "fdir", "opp", "known", "known_a", "visible",
+                 "seen_t", "opp_vel", "rf", "pick", "up")
+
+    def __init__(self, **kw):
+        for k, v in kw.items():
+            setattr(self, k, v)
+# n        seats
+# pos      his place (feet), units                         vel      his velocity, units a second
+# ground   on the ground (1) or not (0)                    yaw, pit his view's yaw and pitch, radians
+# c, si    cosine and sine of his yaw                       rot      a function: a world vector into his view's frame (forward, left, up)
+# eye      his eye's place, units                          fdir     his view's direction (unit vector)
+# opp      each seat's enemy (the seat's number)
+# known    the enemy's place in his picture of the world: as old as his reaction time, with his error of sight
+# known_a  the enemy's place his aim reads (the aim's own error of sight)
+# visible  he sees the enemy (as old as his reaction time)  seen_t  seconds since he last saw or heard him (as old)
+# opp_vel  the enemy's velocity as he reads it (older still: the velocity delay, then the reading's error)
+# rf       his reaction delay, frames (one number, or one a seat)
+# pick     with focus on: each seat's delay into the sightings' history, frames ago; else None
+# up       per seat, each item of his match is there (True) or taken
+
+
 class GameInputsPart:
     """the inputs: observe() and the groups it is built from"""
 
-    def _more(self, pos, rot, c, si, visible, opp_vel, seen_t):
+    def _more(self, F):
         """the inputs of N_MORE"""
+        pos, rot, c, si, visible, opp_vel, seen_t = F.pos, F.rot, F.c, F.si, F.visible, F.opp_vel, F.seen_t
         n = self.n
         ar = np.arange(n)
         haz = np.zeros((n, 16), np.float32)                  # lava or slime at 8 bearings, 96 and then 224 units out
@@ -50,8 +74,9 @@ class GameInputsPart:
         return np.concatenate([haz, lv, pd, own], 1).astype(np.float32)
 
 
-    def _pad_ear(self, yaw):
+    def _pad_ear(self, F):
         """the inputs of N_PAD and N_EAR"""
+        yaw = F.yaw
         rel = self.ear[:, 0] - yaw
         on = (self.ear_t < 3.0).astype(np.float32)
         ear_ = self._evd("ear", _stack([(self.ear_t < 0.06).astype(np.float32), np.exp(-2.0 * self.ear_t),     # from his view now)
@@ -68,9 +93,9 @@ class GameInputsPart:
                          ((self.ear_hum == RG) & (self.ear_t < 0.5)).astype(np.float32),
                          ((self.ear_hum == LG) & (self.ear_t < 0.5)).astype(np.float32)], 1).astype(np.float32)
 
-    def _fight(self, pos, eye, rot, visible):
+    def _fight(self, F):
         """the inputs added on 2026-10-05 (see N_FIGHT)"""
-        n = self.n
+        eye, rot, visible = F.eye, F.rot, F.visible
         opp = self.foe
         t = self.shot_t
         known = (t < 5.0).astype(np.float32)
@@ -97,11 +122,12 @@ class GameInputsPart:
         trail = np.concatenate([_clip(rot(tw_[:, :3] - eye) / 500.0, -4, 4) * tw_[:, 4:5], tw_[:, 3:4]], 1)
         return np.concatenate([shots, trail, body, hand, mouse, pain], 1).astype(np.float32)
 
-    def _item_blocks(self, slots, pos, eye, fdir, up, rot, exists):
+    def _item_blocks(self, F, slots, exists):
         """(the frame budget, 2026-10-29) _item_block for many (ids, rank) at once, side by side: the same numbers, with one
         distance table, one sight cone and one call of traces (rays_md: the same trace as rays_each, ray by ray).
         exists: per slot, whether its "the map has it" column is made (5 or 6 columns a slot: where (3), [exists], up in view,
         taken in view)"""
+        pos, eye, fdir, up, rot = F.pos, F.eye, F.fdir, F.up, F.rot
         n = self.n
         w_ = [6 if e_ else 5 for e_ in exists]
         o0_ = np.concatenate([[0], np.cumsum(w_)]).astype(np.int64)
@@ -322,12 +348,14 @@ class GameInputsPart:
             rk[:, 9 * j + 6] = ok & (kind == RL)
             rk[:, 9 * j + 7] = ok & (kind == GL)
             rk[:, 9 * j + 8] = ok & (kind == PG)
+        F = Frame(n=n, pos=pos, vel=vel, ground=ground, yaw=yaw, pit=pit, c=c, si=si, rot=rot, eye=eye, fdir=fdir, opp=opp,
+                  known=known, known_a=known_a, visible=visible, seen_t=seen_t, opp_vel=opp_vel, rf=rf_,
+                  pick=pick if self.focus_on else None, up=np.repeat(self.item_up, self.G, axis=0))
         self._pm = None                                      # (N_V15's part of the projectiles, for _v15)
-        rk, self._pm = self._proj(pos, eye, fdir, rot, vel)
+        rk, self._pm = self._proj(F)
         # items: where the nearest one of each big kind is (map knowledge), and whether it is up, but only
         # while looking at it from within 1500 units (no timers given: remembering them is the player's job)
-        up = np.repeat(self.item_up, self.G, axis=0)                          # per player (its match)
-        items = self._item_blocks([(ids, 0) for ids in self.slot_items], pos, eye, fdir, up, rot, SLOT_EXISTS)
+        items = self._item_blocks(F, [(ids, 0) for ids in self.slot_items], SLOT_EXISTS)
         own = _stack([self.hp / 200.0, self.armor / 200.0, np.minimum(self.cool, 1.5) / 1.5, self.pitch / 90.0,
                         (self.hp <= 0).astype(np.float32)], 1)
         # (carry, part B) the blocks list 30c reads, in their order (game/input_layout.py); the ones it reads nothing of (the
@@ -336,28 +364,28 @@ class GameInputsPart:
         parts = [("motion", rot(vel) / 400.0), ("ground", ground[:, None]), ("own", own), ("mv", (self.mv) / 30.0), ("walls", walls),
                  ("floors", floors), ("opp_feat", opp_feat), ("rk", rk), ("weapon_in_hand", _EYE_NW[self.weapon][:, OBS_W]),
                  ("has", self.has[:, OBS_W].astype(np.float32)), ("ammo", (self.ammo / AMMO_MAX)[:, OBS_W]), ("items", items)]
-        parts.append(("extra", self._extra(pos, vel, eye, fdir, up, rot, c, si, yaw, pit, visible)))
-        parts.append(("fight", self._fight(pos, eye, rot, visible)))
-        parts.append(("mem", self._mem(opp)))
-        parts.append(("routes", self._routes(pos, rot)))
-        parts.append(("pad_ear", self._pad_ear(yaw)))
-        parts.append(("more", self._more(pos, rot, c, si, visible, opp_vel, seen_t)))
-        parts.append(("v9", self._v9(pos, rot)))
-        parts.append(("intent", self._intent(pos, rot, known, seen_t)))
-        parts.append(("drops", self._drops(pos, eye, rot, fdir)))
-        parts.append(("v14", self._v14(vel, yaw, pit, eye, known, opp_vel, visible, opp)))
-        parts.append(("v15", self._v15(pos, yaw, pit, eye, known, seen_t, visible)))
-        parts.append(("v02", self._v02(pos, eye, rot, c, si, known, opp)))
-        parts.append(("b2", self._b2(pos, c, si)))
-        parts.append(("b3", self._b3(pos)))
-        parts.append(("es", self._es(opp)))
-        parts.append(("raim", self._raim(eye, yaw, pit, fdir, known, opp_vel, visible, opp, known_a)))
-        parts.append(("sm", self._sm(pos, rot)))
+        parts.append(("extra", self._extra(F)))
+        parts.append(("fight", self._fight(F)))
+        parts.append(("mem", self._mem(F)))
+        parts.append(("routes", self._routes(F)))
+        parts.append(("pad_ear", self._pad_ear(F)))
+        parts.append(("more", self._more(F)))
+        parts.append(("v9", self._v9(F)))
+        parts.append(("intent", self._intent(F)))
+        parts.append(("drops", self._drops(F)))
+        parts.append(("v14", self._v14(F)))
+        parts.append(("v15", self._v15(F)))
+        parts.append(("v02", self._v02(F)))
+        parts.append(("b2", self._b2(F)))
+        parts.append(("b3", self._b3(F)))
+        parts.append(("es", self._es(F)))
+        parts.append(("raim", self._raim(F)))
+        parts.append(("sm", self._sm(F)))
         parts.append(("yt", self._yt()))
-        parts.append(("dodge", self._dodge(pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick if self.focus_on else None)))
-        parts.append(("fgo", self._fgo(pos, eye, yaw, pit)))
-        parts.append(("ahi", self._ahi(eye, yaw)))
-        parts.append(("b24h", self._b24h(pos, eye, yaw, pit, c, si, known, visible)))
+        parts.append(("dodge", self._dodge(F)))
+        parts.append(("fgo", self._fgo(F)))
+        parts.append(("ahi", self._ahi(F)))
+        parts.append(("b24h", self._b24h(F)))
         parts.append(("b30c", self._b30c()))
         return _LAYOUT.assemble(parts).astype(np.float32)
 
@@ -379,9 +407,10 @@ class GameInputsPart:
 
 
 
-    def _b24h(self, pos, eye, yaw, pit, c, si, known, visible):
+    def _b24h(self, F):
         """(2.4h) 54 columns: 30 foveal+mid-field 3D sight rays (0..29), 16 360-deg close-range <=256 u wall rays (30..45),
         4 causal step_to_cover cols (46..49), and 4 unseen corner/lip rocket splash cols (50..53)."""
+        eye, yaw, pit, c, si, known, visible = F.eye, F.yaw, F.pit, F.c, F.si, F.known, F.visible
         n = self.n
         out = np.zeros((n, N_24H), np.float32)
         sg_ = float(SIGHT24_G)
@@ -417,9 +446,10 @@ class GameInputsPart:
         out[:, 50:54] = self._raim_lip[:n]
         return out
 
-    def _ahi(self, eye, yaw):
+    def _ahi(self, F):
         """(2.2c, AHEAD_IN) the inputs of N_AH (see AHEAD_IN): for 1, 2 and 4 s the brain's place of the enemy from his eye (forward, left, up in
         his yaw; its distance; thousands of units), then that there is an answer. Reads only; keeps nothing."""
+        eye, yaw = F.eye, F.yaw
         n = self.n
         out = np.zeros((n, N_AH), np.float32)
         fut = getattr(self, "brain_fut", None)
@@ -438,8 +468,9 @@ class GameInputsPart:
         out[:, 12] = ok
         return out
 
-    def _fgo(self, pos, eye, yaw, pit):
+    def _fgo(self, F):
         """(2.2b, FIGHT) the inputs of N_FG (see there). Reads only; keeps nothing."""
+        pos, eye, yaw, pit = F.pos, F.eye, F.yaw, F.pit
         n = self.n
         out = np.zeros((n, N_FG), np.float32)
         k = self.fgt_k[:n]
@@ -505,8 +536,9 @@ class GameInputsPart:
 
 
 
-    def _b2(self, pos, c, si):
+    def _b2(self, F):
         """the inputs of N_B2 (see there): the map's holding places, slot by slot"""
+        pos, c, si = F.pos, F.c, F.si
         n = len(pos)
         H = len(self.hold_pos)
         blk = np.zeros((n, HOLD_SLOTS, B2_F), np.float32)
@@ -529,10 +561,11 @@ class GameInputsPart:
             blk[:, :H, 6] = (self.intent[:n, None] - HOLD_INTENT) == np.arange(H)[None, :]
         return blk.reshape(n, -1)
 
-    def _b3(self, pos):
+    def _b3(self, F):
         """the inputs of N_B3 (see WAYS): his way now; for his target, how much longer the second and the third way are
         than the shortest from where he stands, and whether each differs from it from here. After _intent() (it leaves
         the target's row, his point and the shortest's seconds)."""
+        pos = F.pos
         n = len(pos)
         out = np.zeros((n, N_B3), np.float32)
         return out
@@ -545,8 +578,9 @@ class GameInputsPart:
                 out[:, 2 * N_WAYS - 1 + k] = X.wdiff[k, g, node] * ok
         return out
 
-    def _extra(self, pos, vel, eye, fdir, up, rot, c, si, yaw, pit, visible):
+    def _extra(self, F):
         """the inputs added after duel_gru_v3 (see N_EXTRA)"""
+        pos, eye, rot, c, si, yaw, pit, visible = F.pos, F.eye, F.rot, F.c, F.si, F.yaw, F.pit, F.visible
         n = self.n
         ar = np.arange(n)
         opp = self.foe
@@ -574,7 +608,7 @@ class GameInputsPart:
                 best_ = (self.frags_r[oth_] + adj_[:, 1:]).max(1)
                 clock[:, 5], clock[:, 6] = np.minimum(own_ / 10.0, 2.0), np.minimum(best_ / 10.0, 2.0)
                 clock[:, 7] = _clip((own_ - best_) / 5.0, -2, 2)
-        xitems = self._item_blocks(self.xslots, pos, eye, fdir, up, rot, (False,) * N_XITEMS)
+        xitems = self._item_blocks(F, self.xslots, (False,) * N_XITEMS)
         # sounds: how long ago and roughly where, per category; which pickup it was
         fresh = self.snd_t < 5.0
         rel = _stack([rot(self.snd_pos[:, j] - pos) / 1000.0 for j in range(4)], 1) * fresh[:, :, None]

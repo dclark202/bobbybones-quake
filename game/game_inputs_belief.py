@@ -5,9 +5,10 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 class GameInputsBeliefPart:
     """the inputs made from his belief of the enemy: places, rocket aim, pre-fire, emergence, the rule-made groups"""
 
-    def _v15(self, pos, yaw, pit, eye, known, seen_t, visible):
+    def _v15(self, F):
         """the inputs of N_V15: the jump ahead on his way in a jump run (see JUMPS), and with the grenade launcher in his
         hand how far his view is from the one that lands a grenade where he believes the enemy is"""
+        pos, yaw, pit, eye, known, seen_t, visible = F.pos, F.yaw, F.pit, F.eye, F.known, F.seen_t, F.visible
         out = np.zeros((len(pos), N_V15), np.float32)
         for m_, J in self._alt():
             ii = np.nonzero(m_)[0]
@@ -35,9 +36,10 @@ class GameInputsBeliefPart:
         out[:, N_V15 - 1] = self.intent == EN_INTENT
         return out
 
-    def _raim(self, eye, yaw, pit, fdir, known, opp_vel, visible, opp, known_a=None):
+    def _raim(self, F):
         """the inputs of N_RAIM (see RL_AIM): with the rocket launcher in his hand, the backstop; with the enemy in view
         too, the floor aim point and the nearest wall by it. Reads only; keeps nothing."""
+        eye, yaw, pit, fdir, known, opp_vel, visible, known_a = F.eye, F.yaw, F.pit, F.fdir, F.known, F.opp_vel, F.visible, F.known_a
         n = self.n
         out = np.zeros((n, N_RAIM), np.float32)
         self._raim_lip = np.zeros((n, 4), np.float32)
@@ -177,10 +179,11 @@ class GameInputsBeliefPart:
 
 
 
-    def _v02(self, pos, eye, rot, c, si, known, opp):
+    def _v02(self, F):
         """the inputs of N_V02 (see there). known: the enemy's last known place as the other inputs have it (as old as his
         reaction time, with his error of sight). Their clocks are kept here, so a game server's plugin, which does not
         call step(), has them too."""
+        pos, eye, rot, c, si, known, opp = F.pos, F.eye, F.rot, F.c, F.si, F.known, F.opp
         n = self.n
         ar = np.arange(n)
         ar2 = ar[:, None]
@@ -306,9 +309,10 @@ class GameInputsBeliefPart:
         self.v02_loud = (self.v02_loud * (1.0 - DT / V02_LOUD_T)).astype(np.float32)
         return out
 
-    def _v14(self, vel, yaw, pit, eye, known, opp_vel, visible, opp):
+    def _v14(self, F):
         """the inputs of N_V14: his own movement read out for strafe jumping (4), and where a rocket or a plasma ball fired
         now would meet the enemy he sees (6)"""
+        vel, yaw, pit, eye, known, opp_vel, visible = F.vel, F.yaw, F.pit, F.eye, F.known, F.opp_vel, F.visible
         sp = np.hypot(vel[:, 0], vel[:, 1])
         moving = sp > 50.0
         dv = np.arctan2(vel[:, 1], vel[:, 0]) - yaw

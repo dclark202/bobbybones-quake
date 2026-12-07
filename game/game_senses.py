@@ -343,8 +343,9 @@ class GameSensesPart:
             bt = self.sm_bel[sees, g]
             self.sm_bel[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
 
-    def _sm(self, pos, rot):
+    def _sm(self, F):
         """the inputs of N_ITEMS (see SM_ITEMS); zeros with it off"""
+        pos, rot = F.pos, F.rot
         n = self.n
         out = np.zeros((n, N_ITEMS), np.float32)
         ids, P = self.sm_ids, self.sm_places
@@ -486,8 +487,9 @@ class GameSensesPart:
         add = min(FLINCH_MAX, FLINCH_PER_DMG * float(dmg))
         self.flinch[v] = min(FLINCH_MAX, float(self.flinch[v]) + add)
 
-    def _mem(self, opp):
+    def _mem(self, F):
         """the inputs of N_MEM"""
+        opp = F.opp
         n = self.n
         ar = np.arange(n)
         known = (self.it_t < 90.0).astype(np.float32)
@@ -616,10 +618,11 @@ class GameSensesPart:
         tmin, tmax = tn.max(-1), tf.min(-1)
         return (tmax >= np.maximum(tmin, 0)) & (tmin <= 1)
 
-    def _dodge(self, pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick):
+    def _dodge(self, F):
         """(2.0d, DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside
         opp_hist and as long, as sm_hist), the crossing of the last DG_BACK seconds and the fading sums; a random stream of its
         own (the simulator's is not touched). Called once a frame by observe()"""
+        pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick = F.pos, F.vel, F.known, F.opp_vel, F.visible, F.seen_t, F.opp, F.rf, F.pick
         n = self.n
         out = np.zeros((n, N_DG), np.float32)
         g = self.dg_st
@@ -721,10 +724,11 @@ class GameSensesPart:
         H = [_hist_pick(self.sm_hist, k_, pk, o_) for k_ in range(5)]     # (each entry read where it is: _hist_pick)
         self._sm_e = dict(yaw=H[0] + self.sm_face, duck=H[1], air=H[2], weapon=H[3], pos=H[4])
 
-    def _proj(self, pos, eye, fdir, rot, vel):
+    def _proj(self, F):
         """the enemy projectiles he sees (PROJ_SEE): inside his view cone, within PROJ_FAR, the line from his eyes clear.
         -> the old inputs for the nearest two (place, speed, kind), and N_V15's part: the same for the next four, then
         for all six a grenade's fuse left, the seconds to its closest pass, that distance in splash radii"""
+        pos, eye, fdir, rot, vel = F.pos, F.eye, F.fdir, F.rot, F.vel
         n, S6 = len(pos), N_PROJ + N_PROJ_MORE
         oth = self._others_arr()
         P, V = self.rp[oth].reshape(n, -1, 3), self.rv[oth].reshape(n, -1, 3)
@@ -962,8 +966,9 @@ class GameSensesPart:
         self.es_va = (self.es_va + 2.0 * k_ * (ES_SD_A ** 2 - self.es_va)).astype(np.float32)
         self.es_pin = np.minimum(self.es_pin + DT, 99.0).astype(np.float32)
 
-    def _es(self, opp):
+    def _es(self, F):
         """the inputs of N_ES (see EN_STACK), about the enemy opp of each player (in a group: the one he attends to)"""
+        opp = F.opp
         n = self.n
         out = np.zeros((n, N_ES), np.float32)
         self._es_update()
