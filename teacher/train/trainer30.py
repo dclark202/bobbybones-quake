@@ -971,7 +971,7 @@ def main(run_path, settings_path=None):
     BEL_LR = float(a.belief_lr_scale)
     TRK_L = TRK_CK if TRK_CK is not None else (track_.layout(weights=TRK_PARTS))
     TRK = TRK_L is not None                                  # the readout's layers are in the network (kept as they are while off)
-    TRK_ON = TRK and (a.track > 0 or a.info_pay > 0)         # the truth is read from the simulators (TRACK_TRUTH=1)
+    TRK_ON = TRK and (a.track > 0)         # the truth is read from the simulators (TRACK_TRUTH=1)
     if TRK:
         TRK_L = dict(TRK_L, weights=TRK_PARTS)
     if BEL:                                                  # (the layout says what the readout reads: tools and checks can tell)
@@ -1160,10 +1160,9 @@ def main(run_path, settings_path=None):
                       trz_.MAX_Z, TRZ_PARTS, a.track_z_warm, TRZ_LR), flush=True)
         if aux is None:
             aux = np.concatenate([f[2] for f in first])
-        print("track (v0.3.11): the belief readout {} ({} -> {} -> {}); lesson {} (memory share {}, warm {} min), parts {}; info pay {} "
-              "every {} frames (after {} min, rising over {} min){}".format(
+        print("track (v0.3.11): the belief readout {} ({} -> {} -> {}); lesson {} (memory share {}, warm {} min), parts {}{}".format(
                   "from the network" if TRK_CK is not None else "new (its last layer at zero)", TRK_IN, TRK_L["hid"], TRK_L["d"], a.track,
-                  a.track_trunk if not BEL else "none (--belief)", a.track_warm, TRK_PARTS, a.info_pay, a.info_every, a.info_delay, a.info_warm,
+                  a.track_trunk if not BEL else "none (--belief)", a.track_warm, TRK_PARTS,
                   ""), flush=True)
         if BEL:
             print("track (v0.4.0 A): the readout reads the belief memory's state ({}); lesson and counters on its ticks (every {} frames); "
@@ -2072,8 +2071,7 @@ def main(run_path, settings_path=None):
     LEGS_SOFT_FLOOR_G = [min(1.0, max(0.0, float(a.legs_soft_floor)))] # (2.5a, live LEGS_SOFT_FLOOR)
     LEGS_G_ = [1.0]   # (live LEGS_G) the add on his logits
     DOOR_G_ = [1.0]   # (live DOOR_G) legs_door's add into his fast GRU
-    assert False or not (a.meld_ref or "--legs-g" in sys.argv or "--door-g" in sys.argv or "--hold-w" in sys.argv or "--hold-w2" in sys.argv), \
-        "--meld-ref, --legs-g, --door-g, --hold-w, --hold-w2: with --meld-body 1"
+    assert not a.meld_ref, "--meld-ref: with --meld-body 1"
     pol.legs_g, pol.door_g = LEGS_G_[0], DOOR_G_[0]
     pol.legs_yaw_g = LEGS_YAW_G[0]
     pol.legs_yaw_gate = LEGS_YAW_GATE_G[0]
@@ -2085,48 +2083,51 @@ def main(run_path, settings_path=None):
     pol.unmap_fade = UNMAP_FADE_G[0]
     pol.legs_pos_yaw = LEGS_POS_YAW_G[0]
     pol.legs_soft_floor = LEGS_SOFT_FLOOR_G[0]
+    SAVE_DIAL_NAMES = ("turn_mid_g", "legs_smooth_m", "dead_tok_fade", "mid_bias_level", "unmap_fade", "legs_pos_yaw", "legs_soft_floor",
+                       "legs_yaw", "legs_yaw_gate", "legs_look_fade")   # (W-045) the dials a save of this line may hold; SAVE_DIALS: (name, the save's key, value)
+    SAVE_DIALS = []
     elapsed0 = 0.0
     if os.path.exists(os.path.join(out, "policy.pt")):
         ck = torch.load(os.path.join(out, "policy.pt"), weights_only=False, map_location=dev)
         load_net(pol, ck["model"])
-        if True and "--turn-mid-g" not in sys.argv:          # (3.0a) the opening's g from the file (nothing baked into the bias)
-            assert "turn_mid30" in ck, "--turn-mid30 1: a checkpoint made by tools/init_30a.py convert (or saved by this mode)"
-            TURN_MID_G[0] = min(1.0, max(0.0, float(dict(ck["turn_mid30"]).get("g", 0.0))))
-            pol.turn_mid_g = TURN_MID_G[0]
+        # (W-045) the network's own blend dials a save holds: the save's value plays; the settings file must name the same value (the
+        # first repository let a command's argument win and the save win otherwise; here neither overrides the other in silence)
+        assert "turn_mid30" in ck, "a save of 3.0c's line holds turn_mid30 (tools/init_30a.py convert, or saved by this trainer)"
+        TURN_MID_G[0] = min(1.0, max(0.0, float(dict(ck["turn_mid30"]).get("g", 0.0))))   # (3.0a) the opening's g from the file
+        SAVE_DIALS.append(("turn_mid_g", "turn_mid30.g", TURN_MID_G[0]))
         if MID_IDX_T is not None and "turn_mid_g" in ck:
             saved_tmg_ = min(1.0, max(0.0, float(ck["turn_mid_g"])))
             if saved_tmg_ < 1.0:
                 with torch.no_grad():
                     pol.pi.bias[MID_IDX_T] -= float(np.log(max(saved_tmg_, 1e-13)))
-            if "--turn-mid-g" not in sys.argv:
-                TURN_MID_G[0] = saved_tmg_
-                pol.turn_mid_g = TURN_MID_G[0]
-        if "--legs-smooth-m" not in sys.argv and "legs_smooth_m" in ck:
-            LEGS_SMOOTH_M[0] = min(1.0, max(0.0, float(ck["legs_smooth_m"])))
-            pol.legs_smooth_m = LEGS_SMOOTH_M[0]
-        if "--dead-tok-fade" not in sys.argv and "dead_tok_fade" in ck:
-            DEAD_TOK_FADE_G[0] = min(1.0, max(0.0, float(ck["dead_tok_fade"])))
-        if "--mid-bias-level" not in sys.argv and "mid_bias_level" in ck:
-            MID_BIAS_LEVEL_G[0] = min(1.0, max(0.0, float(ck["mid_bias_level"])))
-            pol.mid_bias_level = MID_BIAS_LEVEL_G[0]
-        if "--unmap-fade" not in sys.argv and "unmap_fade" in ck:
-            UNMAP_FADE_G[0] = min(1.0, max(0.0, float(ck["unmap_fade"])))
-            pol.unmap_fade = UNMAP_FADE_G[0]
-        if "--legs-pos-yaw" not in sys.argv and "legs_pos_yaw" in ck:
-            LEGS_POS_YAW_G[0] = min(1.0, max(0.0, float(ck["legs_pos_yaw"])))
-            pol.legs_pos_yaw = LEGS_POS_YAW_G[0]
-        if "--legs-soft-floor" not in sys.argv and "legs_soft_floor" in ck:
-            LEGS_SOFT_FLOOR_G[0] = min(1.0, max(0.0, float(ck["legs_soft_floor"])))
-            pol.legs_soft_floor = LEGS_SOFT_FLOOR_G[0]
-        if "--legs-yaw" not in sys.argv and "legs_yaw_g" in ck:
-            LEGS_YAW_G[0] = min(1.0, max(0.0, float(ck["legs_yaw_g"])))
-            pol.legs_yaw_g = LEGS_YAW_G[0]
-        if "--legs-yaw-gate" not in sys.argv and "legs_yaw_gate" in ck:
-            LEGS_YAW_GATE_G[0] = min(1.0, max(0.0, float(ck["legs_yaw_gate"])))
-            pol.legs_yaw_gate = LEGS_YAW_GATE_G[0]
-        if "--legs-look-fade" not in sys.argv and "legs_look_fade" in ck:
-            LEGS_LOOK_FADE_G[0] = min(1.0, max(0.0, float(ck["legs_look_fade"])))
-            pol.legs_look_fade = LEGS_LOOK_FADE_G[0]
+            TURN_MID_G[0] = saved_tmg_
+            SAVE_DIALS[-1] = ("turn_mid_g", "turn_mid_g", TURN_MID_G[0])
+        pol.turn_mid_g = TURN_MID_G[0]
+        for n_, k_, cell_, attr_ in (("legs_smooth_m", "legs_smooth_m", LEGS_SMOOTH_M, "legs_smooth_m"),
+                                     ("dead_tok_fade", "dead_tok_fade", DEAD_TOK_FADE_G, None),
+                                     ("mid_bias_level", "mid_bias_level", MID_BIAS_LEVEL_G, "mid_bias_level"),
+                                     ("unmap_fade", "unmap_fade", UNMAP_FADE_G, "unmap_fade"),
+                                     ("legs_pos_yaw", "legs_pos_yaw", LEGS_POS_YAW_G, "legs_pos_yaw"),
+                                     ("legs_soft_floor", "legs_soft_floor", LEGS_SOFT_FLOOR_G, "legs_soft_floor"),
+                                     ("legs_yaw", "legs_yaw_g", LEGS_YAW_G, "legs_yaw_g"),
+                                     ("legs_yaw_gate", "legs_yaw_gate", LEGS_YAW_GATE_G, "legs_yaw_gate"),
+                                     ("legs_look_fade", "legs_look_fade", LEGS_LOOK_FADE_G, "legs_look_fade")):
+            if k_ in ck:
+                cell_[0] = min(1.0, max(0.0, float(ck[k_])))
+                if attr_ is not None:
+                    setattr(pol, attr_, cell_[0])
+                SAVE_DIALS.append((n_, k_, cell_[0]))
+        for n_, k_, v_ in SAVE_DIALS:
+            s_ = min(1.0, max(0.0, float(getattr(a, n_))))
+            print("dial {}: {} from the save ({}); the settings file {} ({})".format(
+                n_, v_, k_, getattr(a, n_), "the same" if s_ == v_ else "DIFFERENT"), flush=True)
+        bad_ = [(n_, v_, getattr(a, n_)) for n_, k_, v_ in SAVE_DIALS if min(1.0, max(0.0, float(getattr(a, n_)))) != v_]
+        if bad_:
+            raise SystemExit("REFUSED: the save {} holds dials the settings file {} names with other values: {}. The save's value plays; "
+                             "set the settings file to it (a change of a dial is a schedule in the run's file, from the save's value)".format(
+                                 os.path.join(out, "policy.pt"), a.path, ", ".join("{} save {} file {}".format(*b_) for b_ in bad_)))
+        print("dials from the settings file (the save holds none of them): {}".format(", ".join(sorted(
+            set(SAVE_DIAL_NAMES) - {n_ for n_, k_, v_ in SAVE_DIALS})) or "none"), flush=True)
         d_ = max(float((pol.state_dict()[k_].cpu() - torch.from_numpy(np.asarray(v_))).abs().max()) for k_, v_ in LEGS_SD.items())
         print("legs inside: the branch {} the movement network's file (largest difference {:.3g})".format(
             "is" if d_ == 0 else "differs from", d_), flush=True)
@@ -2335,8 +2336,8 @@ def main(run_path, settings_path=None):
     ORD_REF = None
     if ORD_REF_CK is not None and H2 and head2_.has_cmb(pol.head2):
         ORD_REF = {k_: torch.as_tensor(np.asarray(v_, np.float32)).to(dev) for k_, v_ in ORD_REF_CK.items()}
-        print("order KL (1.7b): the reference is the start's order ({}); weight {} (live ORD_KL); the order's share of the head's term {} "
-              "(live H2_OPG)".format(", ".join(sorted(ORD_REF)), a.ord_kl, a.h2_opg), flush=True)
+        print("order KL (1.7b): the reference is the start's order ({}) (measured; not in the loss); the order's share of the head's term {} "
+              "(live H2_OPG)".format(", ".join(sorted(ORD_REF)), a.h2_opg), flush=True)
     ORDKL_ACC = torch.zeros(6, dtype=torch.float64, device=dev)   # (1.7b) frames, KL summed, the KL's and the term's gradients on the kinds, pieces
     import win_value as wv_                                  # (v0.4.3, --win-value) the shadow win value (sim/win_value.py)
     WV = WV_ACT = WV_OPT = WV_L = None
@@ -2436,8 +2437,6 @@ def main(run_path, settings_path=None):
               "|wsc| {:.4g} |winp| {:.4g}".format(HAND_D, float(pol.head2.wadd), int(H2L["widths"].get("wobs", 0)),
                                                   float(pol.head2.wsc.weight.norm()), float(pol.head2.winp.weight.norm())), flush=True)
         assert int(H2L["weapon"]) == HAND_D, "the head's weapon part has {} scores, the weapon key {}".format(H2L["weapon"], HAND_D)
-    if WCR:
-        print("weapon key's credit (1.5a, part B): the head's own term at c = {:.4f} (live H2_WPG), the hands' 1 - c".format(a.h2_wpg), flush=True)
     if FCR:
         print("fire key's credit (1.7, S6): the head's own term at c = {:.4f} (live H2_FPG), the hands' 1 - c".format(a.h2_fpg), flush=True)
     if KEEP:
@@ -2468,14 +2467,6 @@ def main(run_path, settings_path=None):
         """(--rj-teach) the lesson's weight at this minute: the live weight, rising over --rj-teach-warm from its start, times
         the fade by his share of tries that arrive (full at --rj-teach-done less --rj-teach-band, nothing at --rj-teach-done)"""
         return 0.0, 1.0
-        if RJ_T0[0] is None:
-            RJ_T0[0] = float(mins)
-        w_ = a.rj_teach_w * (min(1.0, max(0.0, mins - RJ_T0[0]) / a.rj_teach_warm))
-        tr_, ov_ = (sum(x_[0] for x_ in RJ_WIN), sum(x_[1] for x_ in RJ_WIN))
-        f_ = 1.0
-        if tr_ >= 40 and a.rj_teach_band > 0:
-            f_ = float(np.clip((a.rj_teach_done - ov_ / tr_) / a.rj_teach_band, 0.0, 1.0))
-        return w_ * f_, f_
     IF_PMT = torch.from_numpy(IF_PM).to(dev)
     IF_OKT = torch.from_numpy(IF_OK).to(dev)
     IF_ONE = torch.nn.functional.one_hot(IF_PMT, len(IF_MAPS)).float()      # [N, maps]
@@ -2513,26 +2504,15 @@ def main(run_path, settings_path=None):
     H2_SKIP = [0]                                            # (--head2-sole) pieces of an update left out: their loss was not finite
     TRK_T0 = float(elapsed0)    # (--track) the minute its lesson and pay count from
 
-    BEL_PAYNOTE = [False]
 
     def trk_pay_k(mins):
         """(--info-pay) k at this minute: nothing until --info-delay minutes after the lesson's start, then rising over --info-warm"""
         return 0.0
-        if BEL:                                                  # (--belief: not built; a live INFO_PAY is not taken)
-            if not BEL_PAYNOTE[0]:
-                print("track: INFO_PAY {} with --belief is not built: the pay stays 0".format(a.info_pay), flush=True)
-                BEL_PAYNOTE[0] = True
-            return 0.0
-        x_ = mins - TRK_T0 - a.info_delay
-        if x_ <= 0:
-            return 0.0
-        return float(a.info_pay) * (min(1.0, x_ / a.info_warm))
 
 
     def bh_lesson_w(mins):
         """(--brain-human) the people's lesson's weight at this minute: the live factor, rising from 0 over --brain-human-open"""
         return 0.0
-        return a.brain_human_w * (1.0)
 
     def trk_lesson_w(mins):
         """(--track) the lesson's weight at this minute: rising from nothing over --track-warm from the lesson's start"""
@@ -2851,6 +2831,7 @@ def main(run_path, settings_path=None):
         if PLAN_OPT_CK is not None:
             PLAN_OPT.load_state_dict(PLAN_OPT_CK)
         PLAN_GEN = slowplan_.generator()
+        print("dial pull_g: {} from the settings file (the save's network held {})".format(a.pull_g, float(pol.head2.pull_g)), flush=True)
         with torch.no_grad():
             pol.head2.pull_g.fill_(min(5.0, float(a.pull_g)))
             pol.head2.pull_h.fill_(float(a.pull_h))
@@ -3871,6 +3852,8 @@ def main(run_path, settings_path=None):
         if KEEP:                                             # (1.4c) the keep choice's draws: a stream of their own (his play's untouched)
             KGEN = torch.Generator(device=dev)
             KGEN.manual_seed(1414)
+        print("dial head2_gate: {} from the settings file, never above head2_cap {} (the save's network held {})".format(
+            a.head2_gate, a.head2_cap, float(pol.head2.gate)), flush=True)
         H2_G[0] = float(a.head2_gate)
         with torch.no_grad():
             pol.head2.gate.fill_(min(H2_G[0], a.head2_cap))
@@ -3879,6 +3862,7 @@ def main(run_path, settings_path=None):
             pass
         H2_M[0] = float(pol.head2.mix)
         if HELD:                                             # (2.1c) the held draw's share: the file's own unless set; live HELD_G; its own stream
+            print("dial held_g: {} from the settings file (the save's network held {})".format(a.held_g, float(pol.head2.held_g)), flush=True)
             with torch.no_grad():
                 pol.head2.held_g.fill_(min(1.0, float(a.held_g)))
             HELD_GV[0] = float(pol.head2.held_g)
@@ -6599,13 +6583,6 @@ def main(run_path, settings_path=None):
         WP_H = (b_w > 0).cpu()                       # host, once an update (gru_layout, the advantages' frames)
         kick = a.teach * max(0.0, 1.0 - (mins - fade0) / a.teach_minutes)
         kick_l = torch.zeros(())
-        ik = a.intent_teach * max(0.0, 1.0 - (mins - fade0) / a.intent_teach_minutes)
-        ik = max(a.intent_teach_floor, ik)
-        ik = ik * a.intent_teach_w
-        if True and ik > 0:                                  # (2.1d) the item rule's lesson on his target is not wired with the pull (a rule's
-            raise RuntimeError("--pull 1 with the item rule's lesson on (weight {:.4f}: live INTENT_TEACH_W {}): refused, not built "   # lesson;
-                               "(the pull is not in what it reads)".format(ik, a.intent_teach_w))                                             # rule 13)
-        ik_l = torch.zeros(())
         wk = a.weapon_teach * max(0.0, 1.0 - (mins - fade0) / a.weapon_teach_minutes)
         wk_l = torch.zeros(())
         WR_LACC = [0.0, 0.0, 0.0]                                        # (1.7c) the copy loss this update: its frames, the loss's sum, agreements
@@ -6779,7 +6756,7 @@ def main(run_path, settings_path=None):
             xs_ = hsel(b_obs, 0, chunk).float().transpose(0, 1).contiguous()
             if xs_over is not None:
                 xs_ = xs_over.float()
-            if BEL or False or a.cgaz_seed_w > 0.0:
+            if BEL:
                 XS_[0] = xs_                                             # (--belief / 2.5b CGaz) the same inputs, unfaded on dev
             with _amp_ctx():
                 xs_ = pol.hx(xs_)                                        # (--rule-fade) the hands' inputs
@@ -7217,7 +7194,7 @@ def main(run_path, settings_path=None):
                             m_ = (1.0 if hmu_[o_] is None else hmu_[o_]) * UG_[2] * b_w[:, chunk]
                             ug_acc[i_] += HC_(torch.stack([m_.sum(), ((mp_.argmax(-1) == b_act[:, chunk, o_]).float() * m_).sum(),
                                                        ((ds[o_].probs * mp_.exp()).sum(-1) * m_).sum()]).double())
-                if a.teach_trunk < 1.0 and (kick > 0 or wk > 0 or ik > 0):
+                if a.teach_trunk < 1.0 and (kick > 0 or wk > 0):
                     hs_ = hs_all                                         # the same outputs, the shared layers held back
                     dst = (LazyDists)(pi_t(a.teach_trunk * hs_ + (1.0 - a.teach_trunk) * hs_.detach()))
                 dstm = dst                                               # ... and what the movement teacher's loss reads (--teach-trunk-move)
@@ -7235,10 +7212,6 @@ def main(run_path, settings_path=None):
                     c_ = min(1.0, max(0.0, H2_PG_[0] * a.h2_pg))
                     lt_ = ds[I_HEAD].log_prob(A[..., I_HEAD]) * (1.0 if hm[I_HEAD] is None else hm[I_HEAD])
                     lp = lp - c_ * (lt_ - lt_.detach())
-                cw_ = min(1.0, max(0.0, a.h2_wpg)) if (WCR and not False and not False) else 0.0      # (2.1a, --freeze-choice: off)
-                if WCR and cw_ > 0:                                      # (1.5a, B) the weapon key's share of this term's gradient: 1 - cw (its value as it is)
-                    lw_ = ds[HAND_HEAD].log_prob(A[..., HAND_HEAD]) * (1.0 if hm[HAND_HEAD] is None else hm[HAND_HEAD])
-                    lp = lp - cw_ * (lw_ - lw_.detach())
                 wmw_ = 0.0
                 cf_ = min(1.0, max(0.0, a.h2_fpg)) if (FCR and not False) else 0.0
                 if FCR and cf_ > 0:                                      # (1.7, S6) the fire key's share of this term's gradient: 1 - cf
@@ -7419,28 +7392,6 @@ def main(run_path, settings_path=None):
                                 h2_acc[19] += ((hc2_ * rc2_).sum(-1) / (hn2_ * rn2_).clamp(min=1e-9) * mv2_).sum()
                                 h2_acc[20] += mv2_.sum()
                                 h2_acc[21] += ((hc2_ + rc2_).norm(dim=-1) * m2_).sum()
-                    if WCR and cw_ > 0:                                  # (1.5a, B) the weapon key on the head's clock: its own clipped term with the
-                        mw_ = (1.0 if hm[HAND_HEAD] is None else hm[HAND_HEAD]) * wgt   # head's advantage, on the frames his hand read the key
-                        msw_ = mw_.sum().clamp(min=1.0)
-                        lw2_ = ds[HAND_HEAD].log_prob(A[..., HAND_HEAD])
-                        rw_ = (lw2_ - (LPW_PX)[:, chunk]).clamp(max=30.0).exp()
-                        aw_ = ADV_H[:, chunk]
-                        muw_ = (aw_ * mw_).sum() / msw_
-                        aw_ = (aw_ - muw_) / (((aw_ - muw_).pow(2) * mw_).sum() / msw_).sqrt().clamp(min=1e-8)
-                        pgwt_ = torch.min(rw_ * aw_, rw_.clamp(1 - clip, 1 + clip) * aw_)
-                        pgwt_ = torch.where(aw_ < 0, torch.max(pgwt_, 3.0 * aw_), pgwt_)     # (the second clip, as the target's)
-                        pgw_ = -((ISWW[:, chunk]) * pgwt_ * mw_).sum() / msw_
-                        loss = loss + cw_ * pgw_ * (0.0 if (True and UPD_DONE0 + update <= a.h2_choice_warm) else 1.0)   # (2.2b: its first updates: off;
-                        #                                                  the restart: counted from the run's start, metrics.jsonl's lines)
-                        if epoch == 0:
-                            with torch.no_grad():
-                                WP_ACC[0] += msw_.double()
-                                WP_ACC[1] += pgw_.detach().double() * msw_
-                                WP_ACC[2] += ((((rw_ - 1.0).abs() > clip).float()) * mw_).sum().double()
-                        if epoch == 2:
-                            with torch.no_grad():
-                                WP_ACC[3] += (((LPW_PX)[:, chunk] - lw2_) * mw_).sum().double()
-                                WP_ACC[4] += mw_.sum().double()
                     if FCR and cf_ > 0:                                  # (1.7, S6) the fire key on the head's clock: its own clipped term with the
                         mf_ = (1.0 if hm[5] is None else hm[5]) * wgt     # head's advantage (a lob pays 1 to 3 s after it leaves), as the weapon key's
                         msf_ = mf_.sum().clamp(min=1.0)
@@ -7735,17 +7686,6 @@ def main(run_path, settings_path=None):
                     wm_ = (wl_ >= 0).float() * wgt
                     wk_l = -(dst[6].log_prob(wl_.clamp(min=0)) * wm_).sum() / wm_.sum().clamp(min=1.0)
                     loss = loss + wk * wk_l
-                if ik > 0 and not False:                              # the intention head leans on the item rule at first
-                    it_ = b_iteach[:, chunk]
-                    im_ = b_live[:, chunk] * wgt * (it_ >= 0).float()    # (TARGETS: a negative label: the rule names no item, the lesson is silent)
-                    lpi_ = dst[I_HEAD].log_prob(it_.clamp(min=0))
-                    out_ = dst[I_HEAD].probs[..., EN_I]       # the enemy as a target is not the item rule's to judge,
-                    pl_ = dst[I_HEAD].probs[..., TG_I[0]:TG_I[1]].sum(-1)
-                    out_ = pl_ if out_ is None else out_ + pl_
-                    if out_ is not None:
-                        lpi_ = lpi_ - torch.log1p(-out_.clamp(max=0.999))
-                    ik_l = -(lpi_ * im_).sum() / im_.sum().clamp(min=1.0)
-                    loss = loss + ik * ik_l
                 if True and (lt_w > 0 or epoch == 0) and not False:               # (--legs-teach) his own movement outputs toward what his legs chose
                     L_ = b_lab[:, chunk].long()
                     lm_ = (L_[..., 0] >= 0).float() * wgt                # a label is there, on the learner's frames
@@ -8195,7 +8135,6 @@ def main(run_path, settings_path=None):
                              changes_per_s=round(float(agg["key_changes"] / max(1.0, G * sim_min * 60)), 2),
                              refused=round(float(agg["key_blocked"] / max(1.0, agg["key_blocked"] + agg["key_changes"])), 3)),
                    teach=[round(kick, 3), round(float(kick_l), 3)],
-                   intent_teach=[round(ik, 3), round(float(ik_l), 3)],
                    intent_rule_agree=[round(IR_AGREE[0] / max(1.0, IR_AGREE[1]), 4), int(IR_AGREE[1])],   # (v0.6.1) agreement with the item rule, frames
                    rule_contest=round(float(np.atleast_1d(agg.get("rule_contest", np.zeros(2)))[0]) / max(1.0, float(np.atleast_1d(agg.get("rule_contest", np.zeros(2)))[-1])), 4),
                    rule_hunt=round(float(np.atleast_1d(agg.get("rule_hunt", np.zeros(2)))[0]) / max(1.0, float(np.atleast_1d(agg.get("rule_hunt", np.zeros(2)))[-1])), 4),      # (RULE_HUNT) the share of the rule's item frames silenced where hunting is reasonable
@@ -8411,7 +8350,7 @@ def main(run_path, settings_path=None):
                 wa_ = WP_ACC.cpu().numpy()
                 q_ = lambda x_, y_, d_=4: round(float(x_) / max(1.0, float(y_)), d_)
                 rec["weapon"] = dict(
-                    credit=round(a.h2_wpg, 4) if WCR else None, frames=int(wa_[0]), pg=q_(wa_[1], wa_[0], 6), clip_share=q_(wa_[2], wa_[0]),
+                    frames=int(wa_[0]), pg=q_(wa_[1], wa_[0], 6), clip_share=q_(wa_[2], wa_[0]),
                     kl=q_(wa_[3], wa_[4], 6),
                     **(dict(wadd=round(float(pol.head2.wadd), 3), hands=q_(wa_[6], wa_[5]), head=q_(wa_[7], wa_[5]), cos=q_(wa_[8], wa_[9]),
                             head_top_his=q_(wa_[10], wa_[9]), his_top_his=q_(wa_[11], wa_[5]),
@@ -8528,7 +8467,7 @@ def main(run_path, settings_path=None):
                                       items_abs=round(float(agg["ji_d"]) / jn_, 7))
         if CMB:                                                          # (1.7b) the order's share of the head's term, its KL to the start's
             oa_ = ORDKL_ACC.cpu().numpy()
-            rec["ordkl"] = dict(opg=round(a.h2_opg, 5), w=round(a.ord_kl, 5), ref=ORD_REF is not None, frames=int(oa_[0]),
+            rec["ordkl"] = dict(opg=round(a.h2_opg, 5), ref=ORD_REF is not None, frames=int(oa_[0]),
                                 kl=round(float(oa_[1] / max(1.0, oa_[0])), 6), g_kl=round(float(oa_[2] / max(1.0, oa_[4])), 6),
                                 g_pg=round(float(oa_[3] / max(1.0, oa_[4])), 6))
             ORDKL_ACC.zero_()
@@ -8621,8 +8560,8 @@ def main(run_path, settings_path=None):
         if np.size(agg.get("rj_near", 0)) == 7:
             rn_ = np.asarray(agg["rj_near"], np.float64)
         rec["rj_teach"] = dict(
-            w=round(float(rj_w), 5), live=a.rj_teach_w, fade=round(float(rj_fade), 3), trunk=a.rj_teach_trunk,
-            start=None if RJ_T0[0] is None else round(RJ_T0[0], 2), warm=a.rj_teach_warm,
+            w=round(float(rj_w), 5), fade=round(float(rj_fade), 3), trunk=a.rj_teach_trunk,
+            start=None if RJ_T0[0] is None else round(RJ_T0[0], 2),
             labelled=int(ra_[0]),                                                                       # the learner's labelled frames (first pass)
             jump=dict(read=int(ra_[1]), p=round(float(ra_[2] / max(1.0, ra_[1])), 4), chose=round(float(ra_[3] / max(1.0, ra_[1])), 4),
                       loss=round(float(ra_[4] / max(1.0, ra_[1])), 4)),                                   # his chance of the jump there, his choices
