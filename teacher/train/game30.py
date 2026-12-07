@@ -1,0 +1,33 @@
+"""The game as 3.0c's trainer reads it (its `E_`): this repository's game (game/duel_env_ffa.py) and list 30c's 907 inputs taken by
+name (teacher/inputs_30c.py), in the place of the first repository's sim/duel_env_ffa30c.py.
+
+The trainer reads the game's constants (the outputs' sizes, the weapons, the targets' names, ...) as E_.NAME; those are the game's own.
+The inputs are list 30c's: OBS_DIM 907, their names as list 30c gave them (INPUT_NAMES, col()), N_BRAIN and N_HANDS. A game is built
+by the game's own new_game() from the settings file; its named groups are flattened into the 907 columns by the teacher's statement."""
+import os
+import sys
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+for _p in (os.path.join(_ROOT, "game"), _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import duel_env_ffa as _B  # noqa: E402
+from duel_env_ffa import *  # noqa: E402,F401,F403
+from teacher import inputs_30c as _I  # noqa: E402
+
+OBS_DIM = _I.OBS_DIM
+N_BRAIN, N_HANDS = _I.N_BRAIN, _I.N_HANDS
+INPUT_NAMES = [tuple(x) for x in _I.TEACHER_NAMES]
+INPUT_LIST = dict(name="30c", full=OBS_DIM, names=[list(x) for x in INPUT_NAMES], n_brain=N_BRAIN, n_hands=N_HANDS)
+new_game = _B.new_game
+flatten = _I.flatten
+
+
+def col(group, name):
+    """list 30c's column of an input by its name (list 30c's own words)"""
+    return INPUT_NAMES.index((group, name))
+
+
+def __getattr__(name):                                       # everything else is the game's
+    return getattr(_B, name)
