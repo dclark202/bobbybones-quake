@@ -29,7 +29,7 @@ import sys
 import textwrap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 
 SEGMENTS = [(2446, 2448), (2471, 2473), (3163, 3170), (3237, 3562), (3577, 3602), (3604, 3628), (3641, 3707)]
 CMD_DEFAULTS = {"LEARN": "--overlap 1 --learn-nosync 1", "RF_START": "18411.038983547685", "CTL_START": "19593.9",

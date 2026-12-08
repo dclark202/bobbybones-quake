@@ -1,7 +1,7 @@
 """Compare two checks map by map, number by number: this repository's (checks/run.py's chk_<map>.json) and the first repository's
 (tools/duel_eval.py's json: its "maps"[map]). Every key both hold is compared; a key one side lacks is listed.
 
-    python -m checks.proof.compare_checks <here folder> <ref folder or file pattern with {map}> [--maps a,b]
+    python -m tools.carry_proofs.checks.compare_checks <here folder> <ref folder or file pattern with {map}> [--maps a,b]
 """
 import argparse
 import json
@@ -39,9 +39,11 @@ def main():
     a = ap.parse_args()
     tot = dict(n=0, diff=[], only=[])
     for mp in a.maps.split(","):
-        h = json.load(open(os.path.join(a.here, "chk_{}.json".format(mp))))
+        with open(os.path.join(a.here, "chk_{}.json".format(mp))) as fh:
+            h = json.load(fh)
         rp = a.ref.format(map=mp) if "{map}" in a.ref else os.path.join(a.ref, "chk_{}.json".format(mp))
-        r = json.load(open(rp))["maps"][mp]
+        with open(rp) as fh:
+            r = json.load(fh)["maps"][mp]
         out = dict(n=0, diff=[], only=[])
         walk(h, r, mp, out)
         print("{}: {} numbers compared, {} differ, {} keys on one side only".format(mp, out["n"], len(out["diff"]), len(out["only"])))

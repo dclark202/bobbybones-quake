@@ -20,6 +20,9 @@ import os
 import sys
 
 import numpy as np
+import torch
+
+torch.distributions.Distribution.set_default_validate_args(False)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -153,7 +156,7 @@ def play(job):
     drv.start(env)                                           # (each side's lives at its own fade; the sides' streams and memories: the
     #                                                          check set the fade before its first step and the streams after it, and the
     #                                                          step reads neither stream nor memory)
-    groups, _, _, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, prev_done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     env.round_len = env.arena_len = 1e9                      # one game, no restarts
     env.round_t[:] = 0.0
     big = [E.RL, E.RG, E.LG]
@@ -192,139 +195,181 @@ def play(job):
     ot_n, reg_ = 0, None
     fw_ = np.zeros((2, len(E.WEAPONS)))
     VR_ = VR_m.ViewRec(E, env)
-    vr_keys = None
+    match_done = np.zeros(games, dtype=bool)
+    score_final = np.zeros((games, 2), dtype=np.float64)
+    kills_final = np.zeros((games, 2), dtype=np.float64)
+    swc_final = np.zeros((n, len(E.WEAPONS), 2), dtype=np.float64)
+    vr_keys_final = np.zeros((n, 2), dtype=np.float64)
+    live_ = np.zeros(games, dtype=bool)
     t = -1
     while t + 1 < end_:
         t += 1
+        seat_active = np.repeat(live_ if final is not None else ~match_done, 2)
+        if final is None:
+            drv.watch.active = seat_active
         sty_hold = {}
 
         def clock_():
             sty_hold["sty0"] = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
             sc_.before()
-        a = drv.frame(env, groups, clock=clock_)
-        VR_.add_turn(ev, pol.last_logits, pol.dims, E.TURN)
-        VR_.add_turn(od, opp_pol.last_logits, opp_pol.dims, E.TURN)
+        a = drv.frame(env, groups, clock=clock_, done=prev_done)
+        if final is None:
+            m_ev, m_od = seat_active[ev], seat_active[od]
+            VR_.add_turn(ev[m_ev], pol.last_logits[m_ev], pol.dims, E.TURN)
+            VR_.add_turn(od[m_od], opp_pol.last_logits[m_od], opp_pol.dims, E.TURN)
         sty0 = sty_hold["sty0"]
-        groups, r, done, info = env.step(a)
+        groups, r, prev_done, info = env.step(a)
         if final is None:
             drv.watch.after(env, info["events"])
-        c["restarts"][0] += int(done.any())
+        c["restarts"][0] += int(prev_done[seat_active].any())
         died = np.zeros(n, bool)
         for e in info["events"]:
             v, k = int(e["victim"]), int(e["killer"])
+            if not seat_active[v]:
+                continue
             died[v] = True
             sty["deaths"][side[v], sty0[v]] += 1
             if k >= 0 and k != v:
                 score[k] += 1
                 kills[k] += 1
-                if int(e.get("weapon", -1)) >= 0:
+                if final is None and int(e.get("weapon", -1)) >= 0:
                     fw_[side[k], int(e["weapon"])] += 1
-                sty["frags"][side[k], sty0[k]] += 1
+                if final is None:
+                    sty["frags"][side[k], sty0[k]] += 1
             else:
                 score[v] -= 1
-                c["own_deaths"][side[v]] += 1
-        alive = env.hp > 0
-        nbig = env.has[:, big].sum(1)
-        new = (alive & ~was) | died
-        life = np.where(new, 0.0, life + E.DT)
-        got &= ~new
-        hit = alive & ~got & (nbig > 0)
-        for s_ in (0, 1):
-            first[s_] += life[hit & (side == s_)].tolist()
-        got |= hit
-        same = alive & was & ~died
-        gain_w = (env.has[:, big] & ~has0).sum(1) * same
-        dh, da = (env.hp - hp0) * same, (env.armor - ar0) * same
-        vis = env.visible & alive
-        sty1 = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
-        np.add.at(sty["lives"], (side[new], sty1[new]), 1)
-        np.add.at(sty["alive"], (side[alive], sty1[alive]), 1)
-        np.add.at(sty["vis"], (side[vis], sty1[vis]), 1)
-        for j_, w_ in enumerate(big):
-            m_ = vis & (env.weapon == w_)
-            np.add.at(sty["hand"], (side[m_], sty1[m_], j_), 1)
-        spd = np.hypot(env.state[:, 3], env.state[:, 4])
-        still = np.where(alive & (spd < 50.0) & ~died, still + E.DT, 0.0)
-        other = np.arange(len(alive)) ^ 1
-        both = alive & alive[other]
-        up = env.state[:, 2] - env.state[other, 2]
-        for s_ in (0, 1):
-            m = side == s_
-            c["both"][s_] += both[m].sum()
-            c["lower"][s_] += (both & (up < -48.0))[m].sum()
-            c["higher"][s_] += (both & (up > 48.0))[m].sum()
-            c["vis_lower"][s_] += (vis & both & (up < -48.0))[m].sum()
-            c["vis_higher"][s_] += (vis & both & (up > 48.0))[m].sum()
-            c["alive"][s_] += alive[m].sum()
-            c["bare"][s_] += (alive & (nbig == 0))[m].sum()
-            c["over150"][s_] += (alive & (env.hp + env.armor >= 150))[m].sum()
-            c["vis"][s_] += vis[m].sum()
-            c["fire"][s_] += (env.fire_last & alive)[m].sum()
-            c["fire_vis"][s_] += (env.fire_last & vis)[m].sum()
-            dry = alive & (env.weapon != E.G) & (env.ammo[np.arange(len(alive)), env.weapon] <= 0)
-            c["empty"][s_] += dry[m].sum()
-            c["empty_fire"][s_] += (dry & env.fire_last)[m].sum()
-            c["speed"][s_] += spd[alive & m].sum()
-            c["legs"][s_] += (getattr(env, "legs_on", np.zeros(len(alive), bool)) & alive)[m].sum()
-            c["at400"][s_] += (alive & (spd >= 400.0))[m].sum()
-            ka_ = (np.asarray(env.key_hold)[:len(alive)] == 0).sum(1) + (np.asarray(env.wkey_hold)[:len(alive)] == 0)
-            c["keyact"][s_] += (ka_ * alive)[m].sum()
-            c["zoomed"][s_] += (np.asarray(env.zoom, bool)[:len(alive)] & alive)[m].sum()
-            c["crouch"][s_] += (np.asarray(env.duck, bool)[:len(alive)] & alive)[m].sum()
-            c["walk"][s_] += (np.asarray(env.walk_last, bool)[:len(alive)] & alive)[m].sum()
-            hit_ = same & ((dh + da) <= -10.0) & ~vis[other] & alive[other]
-            c["unseen_hits"][s_] += hit_[m].sum()
-            c["unseen_dmg"][s_] += -(dh + da)[hit_ & m].sum()
-            c["exposed"][s_] += (alive & ~vis & vis[other])[m].sum()
-            c["watching"][s_] += (vis & alive[other] & ~vis[other])[m].sum()
-            oov_ = alive & ~vis
-            c["out"][s_] += oov_[m].sum()
-            for w_, k_ in zip(big, ("out_rl", "out_rg", "out_lg")):
-                c[k_][s_] += (oov_ & (env.weapon == w_))[m].sum()
-            for w_, k_ in zip(big, ("own_rl", "own_rg", "own_lg")):
-                c[k_][s_] += (alive & env.has[:, w_])[m].sum()
-            c["standing"][s_] += (alive & (spd < 50.0))[m].sum()
-            c["stuck"][s_] += (still > 3.0)[m].sum()
-            c["wp"][s_] += gain_w[m].sum()
-            c["mega"][s_] += (dh >= 60)[m].sum()
-            c["red"][s_] += (da >= 75)[m].sum()
-            c["yellow"][s_] += ((da >= 40) & (da < 75))[m].sum()
-            c["lives"][s_] += new[m].sum()
-        was = alive.copy()
-        hp0, ar0, has0 = env.hp.copy(), env.armor.copy(), env.has[:, big].copy()
+                if final is None:
+                    c["own_deaths"][side[v]] += 1
         if final is None:
-            VR_.add(env, died)
-            if t + 1 == end_:
-                vr_keys = np.asarray(env.seat_keys, np.float64).copy()
+            alive = env.hp > 0
+            nbig = env.has[:, big].sum(1)
+            new = (alive & ~was) | died
+            life = np.where(new, 0.0, life + E.DT)
+            got &= ~new
+            hit = alive & ~got & (nbig > 0)
+            for s_ in (0, 1):
+                first[s_] += life[hit & (side == s_) & seat_active].tolist()
+            got |= hit
+            same = alive & was & ~died
+            gain_w = (env.has[:, big] & ~has0).sum(1) * same
+            dh, da = (env.hp - hp0) * same, (env.armor - ar0) * same
+            vis = env.visible & alive
+            sty1 = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
+            na_, aa_, va_ = new & seat_active, alive & seat_active, vis & seat_active
+            np.add.at(sty["lives"], (side[na_], sty1[na_]), 1)
+            np.add.at(sty["alive"], (side[aa_], sty1[aa_]), 1)
+            np.add.at(sty["vis"], (side[va_], sty1[va_]), 1)
+            for j_, w_ in enumerate(big):
+                m_ = va_ & (env.weapon == w_)
+                np.add.at(sty["hand"], (side[m_], sty1[m_], j_), 1)
+            spd = np.hypot(env.state[:, 3], env.state[:, 4])
+            still = np.where(alive & (spd < 50.0) & ~died, still + E.DT, 0.0)
+            other = np.arange(len(alive)) ^ 1
+            both = alive & alive[other]
+            up = env.state[:, 2] - env.state[other, 2]
+            for s_ in (0, 1):
+                m = (side == s_) & seat_active
+                c["both"][s_] += both[m].sum()
+                c["lower"][s_] += (both & (up < -48.0))[m].sum()
+                c["higher"][s_] += (both & (up > 48.0))[m].sum()
+                c["vis_lower"][s_] += (vis & both & (up < -48.0))[m].sum()
+                c["vis_higher"][s_] += (vis & both & (up > 48.0))[m].sum()
+                c["alive"][s_] += alive[m].sum()
+                c["bare"][s_] += (alive & (nbig == 0))[m].sum()
+                c["over150"][s_] += (alive & (env.hp + env.armor >= 150))[m].sum()
+                c["vis"][s_] += vis[m].sum()
+                c["fire"][s_] += (env.fire_last & alive)[m].sum()
+                c["fire_vis"][s_] += (env.fire_last & vis)[m].sum()
+                dry = alive & (env.weapon != E.G) & (env.ammo[np.arange(len(alive)), env.weapon] <= 0)
+                c["empty"][s_] += dry[m].sum()
+                c["empty_fire"][s_] += (dry & env.fire_last)[m].sum()
+                c["speed"][s_] += spd[alive & m].sum()
+                c["legs"][s_] += (getattr(env, "legs_on", np.zeros(len(alive), bool)) & alive)[m].sum()
+                c["at400"][s_] += (alive & (spd >= 400.0))[m].sum()
+                ka_ = (np.asarray(env.key_hold)[:len(alive)] == 0).sum(1) + (np.asarray(env.wkey_hold)[:len(alive)] == 0)
+                c["keyact"][s_] += (ka_ * alive)[m].sum()
+                c["zoomed"][s_] += (np.asarray(env.zoom, bool)[:len(alive)] & alive)[m].sum()
+                c["crouch"][s_] += (np.asarray(env.duck, bool)[:len(alive)] & alive)[m].sum()
+                c["walk"][s_] += (np.asarray(env.walk_last, bool)[:len(alive)] & alive)[m].sum()
+                hit_ = same & ((dh + da) <= -10.0) & ~vis[other] & alive[other]
+                c["unseen_hits"][s_] += hit_[m].sum()
+                c["unseen_dmg"][s_] += -(dh + da)[hit_ & m].sum()
+                c["exposed"][s_] += (alive & ~vis & vis[other])[m].sum()
+                c["watching"][s_] += (vis & alive[other] & ~vis[other])[m].sum()
+                oov_ = alive & ~vis
+                c["out"][s_] += oov_[m].sum()
+                for w_, k_ in zip(big, ("out_rl", "out_rg", "out_lg")):
+                    c[k_][s_] += (oov_ & (env.weapon == w_))[m].sum()
+                for w_, k_ in zip(big, ("own_rl", "own_rg", "own_lg")):
+                    c[k_][s_] += (alive & env.has[:, w_])[m].sum()
+                c["standing"][s_] += (alive & (spd < 50.0))[m].sum()
+                c["stuck"][s_] += (still > 3.0)[m].sum()
+                c["wp"][s_] += gain_w[m].sum()
+                c["mega"][s_] += (dh >= 60)[m].sum()
+                c["red"][s_] += (da >= 75)[m].sum()
+                c["yellow"][s_] += ((da >= 40) & (da < 75))[m].sum()
+                c["lives"][s_] += new[m].sum()
+            was = alive.copy()
+            hp0, ar0, has0 = env.hp.copy(), env.armor.copy(), env.has[:, big].copy()
+            VR_.add(env, died, active=seat_active)
         sc_.after(t, info["events"])
+        done_m = prev_done.reshape(games, 2).any(1)
+        if final is None and t + 1 < frames:
+            newly_done = (~match_done) & done_m
+            if newly_done.any():
+                score_final[newly_done] = score.reshape(games, 2)[newly_done]
+                kills_final[newly_done] = kills.reshape(games, 2)[newly_done]
+                sm_ = np.repeat(newly_done, 2)
+                swc_final[sm_] = np.asarray(env.seat_wc, np.float64)[sm_]
+                vr_keys_final[sm_] = np.asarray(env.seat_keys, np.float64)[sm_]
+                match_done |= newly_done
+                if match_done.all():
+                    import copy as _cp
+                    reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first],
+                            {k: np.array(env.stats[k], np.float64).copy() for k in SK})
+                    final = score_final.copy()
+                    break
         if t + 1 == end_:
-            sp_ = score.reshape(-1, 2)
+            sp_ = score.reshape(games, 2)
             if final is None:
-                final = sp_.copy()
+                rem = ~match_done
+                score_final[rem] = sp_[rem]
+                kills_final[rem] = kills.reshape(games, 2)[rem]
+                sm_ = np.repeat(rem, 2)
+                swc_final[sm_] = np.asarray(env.seat_wc, np.float64)[sm_]
+                vr_keys_final[sm_] = np.asarray(env.seat_keys, np.float64)[sm_]
+                final = score_final.copy()
                 import copy as _cp
-                reg_ = (kills.copy(), _cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first],
+                reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first],
                         {k: np.array(env.stats[k], np.float64).copy() for k in SK})
-                live_ = final[:, 0] == final[:, 1]
+                live_ = rem & (final[:, 0] == final[:, 1])
             else:
                 final[live_] = sp_[live_]
                 live_ = live_ & (sp_[:, 0] == sp_[:, 1])
             if OT_ and live_.any() and ot_n < int(E.OT_CAP):
                 ot_n += 1
                 end_ += int(round(float(E.OT_LEN) / E.DT))
-    kills, c, sty, first, st_reg = reg_
-    score = final.reshape(-1)
+        elif final is not None:
+            ot_done = live_ & done_m
+            if ot_done.any():
+                final[ot_done] = score.reshape(games, 2)[ot_done]
+                live_[ot_done] = False
+                if not live_.any():
+                    break
+    c, sty, first, st_reg = reg_
     flip = slice(None, None, -1) if swap else slice(None)
-    return dict(score=score.reshape(-1, 2)[:, flip].tolist(), kills=kills.reshape(-1, 2)[:, flip].tolist(), c={k: v.tolist() for k, v in c.items()},
+    return dict(score=final[:, flip].tolist(), kills=kills_final[:, flip].tolist(), c={k: v.tolist() for k, v in c.items()},
                 overtime_periods=ot_n, first=first, minutes=minutes, games=games, weapons=list(E.WEAPONS), clock=sc_.told(),
                 sty={k: v.tolist() for k, v in sty.items()}, styles=SN_, delays=set_, fw=fw_.tolist(),
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
-                swc=[np.asarray(env.seat_wc)[side == s_].sum(0).tolist() for s_ in (0, 1)],
-                view=VR_.result(side, vr_keys),
+                swc=[swc_final[side == s_].sum(0).tolist() for s_ in (0, 1)],
+                view=VR_.result(side, vr_keys_final),
                 device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 
 
 def main():
-    job = json.load(open(sys.argv[1]))
+    with open(sys.argv[1]) as fh:
+        job = json.load(fh)
     if job.get("pin"):
         from checks.run import lower_priority
         lower_priority()

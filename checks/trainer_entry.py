@@ -37,7 +37,8 @@ def start(run_dir, save, update):
     cfg_p = os.path.join(run_dir, "checks.json")
     if not os.path.exists(cfg_p):
         raise FileNotFoundError("checks: {} names no control (checks.json is missing)".format(run_dir))
-    cfg = json.load(open(cfg_p, encoding="utf-8"))
+    with open(cfg_p, encoding="utf-8") as fh:
+        cfg = json.load(fh)
     if not os.path.exists(cfg["control"]):
         raise FileNotFoundError("checks: the control {} is missing".format(cfg["control"]))
     out = os.path.join(run_dir, "checks", "u{}".format(int(update)))
@@ -46,11 +47,13 @@ def start(run_dir, save, update):
     shutil.copyfile(save, he)
     q = os.path.join(run_dir, "checks", "queue")
     os.makedirs(q, exist_ok=True)
-    open(os.path.join(q, "u{:08d}.wait".format(int(update))), "w").close()
-    p = subprocess.Popen([_quiet_python(), "-m", "checks.trainer_entry", run_dir, he, str(int(update))], cwd=HERE,
-                         creationflags=NO_WINDOW | BELOW_NORMAL, stdin=subprocess.DEVNULL, stdout=open(os.path.join(out, "start.log"), "w"),
-                         stderr=subprocess.STDOUT, close_fds=True,
-                         env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))   # (the games on the CPU)
+    with open(os.path.join(q, "u{:08d}.wait".format(int(update))), "w"):
+        pass
+    with open(os.path.join(out, "start.log"), "w") as out_fh:
+        p = subprocess.Popen([_quiet_python(), "-m", "checks.trainer_entry", run_dir, he, str(int(update))], cwd=HERE,
+                             creationflags=NO_WINDOW | BELOW_NORMAL, stdin=subprocess.DEVNULL, stdout=out_fh,
+                             stderr=subprocess.STDOUT, close_fds=True,
+                             env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))   # (the games on the CPU)
     with open(os.path.join(q, "u{:08d}.wait".format(int(update))), "w") as fh:   # (its process, so a later check knows when it is gone)
         fh.write(str(p.pid))
     return p.pid
@@ -60,7 +63,8 @@ def _gone(q, f):
     """an earlier check that has not written its .done is over all the same when its process no longer runs (stopped from outside: a
     reaper's grace over, a kill), so it never holds the next for the wait limit. Its .wait holds its process id (none written: running)"""
     try:
-        pid = int(open(os.path.join(q, f), encoding="utf-8").read().strip() or 0)
+        with open(os.path.join(q, f), encoding="utf-8") as fh:
+            pid = int(fh.read().strip() or 0)
     except (OSError, ValueError):
         return False
     if not pid:
@@ -97,7 +101,8 @@ def _cores_beside():
 
 def _run(run_dir, he, update):
     from checks import run as R
-    cfg = json.load(open(os.path.join(run_dir, "checks.json"), encoding="utf-8"))
+    with open(os.path.join(run_dir, "checks.json"), encoding="utf-8") as fh:
+        cfg = json.load(fh)
     q = os.path.join(run_dir, "checks", "queue")
     out = os.path.dirname(he)
     wlog = os.path.join(run_dir, "checks", "watch.log")
@@ -111,7 +116,8 @@ def _run(run_dir, he, update):
         _wait_turn(q, update)
         _one(R, cfg, run_dir, he, update, cfg["control"], cfg.get("label") or os.path.basename(cfg["control"]), out, say)
     finally:
-        open(os.path.join(q, "u{:08d}.done".format(update)), "w").close()
+        with open(os.path.join(q, "u{:08d}.done".format(update)), "w"):
+            pass
 
 
 def _mask(cores):

@@ -1,5 +1,6 @@
 """his hand and eyes: the mouse, the pad, the sight error, the flinch, the perceived speed and range: methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+from game_seats import SEAT_OWN  # noqa: E402  (the hand's, the keys' and 3.0d's names: their own table)
 
 
 class GameHandPart:
@@ -79,7 +80,6 @@ class GameHandPart:
         simulator's own percept_sigma), so nothing changes. To seat the old model beside AIM2 the module runs with AIM2,
         AIM2_SPLIT and AIM2_FOCUS on and the old seats get AIM2_W 0, AIM2_SPLIT_W 0, AIM2_FOCUS_GAIN 2, AIM2_FOCUS_SIG 1,
         AIM2_FLINCH 0 (the blend's start: the old model exactly, section 7 of docs/v0.5.2/AIM_MODEL.md)"""
-        from game_seats import SEAT_OWN                       # (the hand's, the keys' and 3.0d's names: their own table, game_seats.py)
         if name in SEAT_OWN:
             return self.seat(name)
         sa = getattr(self, "seat_aim", None)

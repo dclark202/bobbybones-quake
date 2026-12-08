@@ -28,6 +28,8 @@ The 3.0d readouts the check adds (checks/d30_readouts.py) read each frame throug
 import numpy as np
 import torch
 
+torch.distributions.Distribution.set_default_validate_args(False)
+
 from teacher import belief as belief_
 from teacher import btoken
 from teacher import fight22
@@ -92,6 +94,7 @@ class TorchSide:
         self.dims = [int(x) for x in ck["action_dims"]]
         assert tuple(self.dims) == tuple(TP.ACTION_DIMS)
         self.mean, self.var = np.asarray(ck["obs_mean"]), np.asarray(ck["obs_var"])
+        self.inv_std = 1.0 / np.sqrt(self.var + 1e-8)
         self.H2L, self.BEL_L = TP.H2L, TP.BEL_L
         self.TRK_L = self.H2L["trk22"]
         self.btokL = ck["btoken"]
@@ -119,7 +122,7 @@ class TorchSide:
         self.no_switch = str((ck.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
         self.hgen = torch.Generator(device=self.dev).manual_seed(self.seed + 2121)   # (the held draw's numbers and coins: its own stream)
         self.round_secs = float(ck.get("round_secs") or 120.0)
-        self.last_logits = self.last_target_logits = None
+        self.last_logits = self.last_target_logits = self.last_legs_add = None
         self.n = 0
 
     # ---- the driver's calls
@@ -159,10 +162,11 @@ class TorchSide:
         self.pl_cnt = torch.zeros(n, dtype=torch.long, device=dev)
         self.fg_lev = torch.zeros(n, device=dev)
         self.fut = None
+        self.last_legs_add = None
 
     def norm(self, obs):
         """the trainer's norm(): (obs - mean) / sqrt(var + 1e-8), clipped to +-10, rounded to half precision"""
-        return np.clip((obs - self.mean) / np.sqrt(self.var + 1e-8), -10, 10).astype(np.float16).astype(np.float32)
+        return np.clip((obs - self.mean) * self.inv_std, -10, 10).astype(np.float16).astype(np.float32)
 
     def pre(self, obs, xl, pose, zmap, kf):
         """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512])"""
@@ -173,8 +177,19 @@ class TorchSide:
         bt = T_(self.TOK.features(np.asarray(pose, np.float32), np.asarray(zmap))).float()
         kft = T_(np.asarray(kf, np.float32))
         with torch.no_grad():
-            lg, _, h = net.step(x, self.h, xl=T_(np.asarray(xl, np.float32)), bt=bt, g2=self.H2S.adds(net.head2))
-            zl = net.zl
+            xl_t = T_(np.asarray(xl, np.float32))
+            dadd, gfn = net.uni_parts(xl_t)
+            g2 = self.H2S.adds(net.head2)
+            xf = net.hx(x)
+            e = net.enc(xf) + net.attn(xf, bt=bt)
+            ein = (e if dadd is None else e + dadd) + g2[0]
+            h = net.gru(ein, self.h)
+            net.zl = zl = h
+            lg_ = head2_.mix_in(net.pi(h), g2, TP.HD_I0)
+            if len(g2) > 5 and g2[5] is not None:
+                lg_ = TP.wkey_add(lg_, g2[5])
+            self.last_legs_add = gfn(h) if gfn is not None else None
+            lg = net.out_(lg_, h, (lambda _: self.last_legs_add) if self.last_legs_add is not None else None)
             s_keep = self.H2S.s
             if bool(self.k_r.any()):                          # the lever at a keep reading (the frame after the item picker's tick), as the
                 r_ = torch.nonzero(self.k_r).squeeze(1)        # rollout: the brain's state of its tick, the tracker's readouts, his inputs,
@@ -188,6 +203,7 @@ class TorchSide:
             self.gv += 1                                      # the brain's frame; at its tick the token's answer and the places ahead
             tick = self.gv % int(self.BEL_L["every"]) == 0
             self.BS.frame(net.belief, x, tick)
+            o1 = o2 = ah = None
             if tick:
                 sb = self.BS.s
                 o1, o2, ah = net.track(sb), net.trackz(sb), net.ahead(sb)
@@ -224,7 +240,7 @@ class TorchSide:
                 sb = self.BS.s
                 u2 = head2_.feats(self.H2L, hands=h, ctrl=head2_.control_t(net, sb, h, head2_.ctrl_src(self.H2L)),
                                   fight=head2_.fight_t(net, sb, h, self.H2L), wv=None, goal=head2_.goal_u(self.H2L, k7, hon_prev),
-                                  brain=sb, trk=net.track(sb), trz=net.trackz(sb), ahead=net.ahead(sb), obs=x)
+                                  brain=sb, trk=o1, trz=o2, ahead=ah, obs=x)
                 self.H2S.tick(net.head2, u2)
                 self.k_r = torch.ones_like(self.k_r)
         self.h = h
@@ -285,7 +301,7 @@ class TorchSeats:
         self.lean = torch.zeros(n, 2, dtype=torch.float64, device=self.dev)
         self.first = True
 
-    def frame(self, env, groups, clock=None):
+    def frame(self, env, groups, clock=None, done=None):
         from teacher.train import draw30 as D
         n = env.n
         a = np.zeros((n, N_ACTIONS + 1), np.int64)
@@ -295,7 +311,12 @@ class TorchSeats:
             fight22.reader_fx(env)                            # (as the numpy driver: the game's fight_feat() at a keep reading; the lever reads none of it)
         xlu_ = env.legs_prep()
         pz_, zz_ = btoken.pose_from_env(env, self.mp)
-        reset = torch.from_numpy(np.asarray(env.hp[:n]) <= 0).to(self.dev) | bool(self.first)   # (a new life: the lean starts fresh)
+        reset_np = np.asarray(env.hp[:n]) <= 0
+        if done is not None:
+            reset_np = reset_np | (np.asarray(done[:n]) > 0)
+        if self.first:
+            reset_np = np.ones(n, dtype=bool)
+        reset = torch.from_numpy(reset_np).to(self.dev)       # (a new life or round: the lean starts fresh)
         self.first = False
         grp = []
         for i, (seats, pol, _) in enumerate(self.sides):

@@ -56,12 +56,14 @@ class Watch:
         self.yaw0 = None
         self.stance = np.zeros(n, np.int64)
         self.wc0 = np.asarray(env.seat_wc, np.float64).copy()
+        self.active = np.ones(n, dtype=bool)
         W = list(E.WEAPONS)
         self.LG, self.RL = W.index("lg"), W.index("rl")
 
     def _add(self, key, mask):
+        m = np.asarray(mask, np.float64)
         for s in (0, 1):
-            self.S[s][key] += float(np.asarray(mask, np.float64)[self.side == s].sum())
+            self.S[s][key] += float(m[(self.side == s) & self.active].sum())
 
     def frame(self, env, drv, out, kf):
         import torch
@@ -69,7 +71,7 @@ class Watch:
         n = env.n
         o = np.arange(n) ^ 1
         hp, ar = np.asarray(env.hp[:n], np.float64), np.asarray(env.armor[:n], np.float64)
-        al = hp > 0
+        al = (hp > 0) & self.active
         st = hp + ar
         both = al & al[o]
         tg = np.asarray(kf[:, 2]).astype(np.int64)
@@ -127,21 +129,30 @@ class Watch:
             cs = contact[seats]
             if cs.any():
                 with torch.no_grad():
-                    xl = torch.from_numpy(np.ascontiguousarray(np.asarray(drv.last[i]["xl"], np.float32))).to(g.z.device)
-                    _, gfn = pol.net.uni_parts(xl)
-                    la = gfn(g.z).float().cpu().numpy()
+                    la_t = getattr(pol, "last_legs_add", None)
+                    if la_t is None:
+                        xl = torch.from_numpy(np.ascontiguousarray(np.asarray(drv.last[i]["xl"], np.float32))).to(g.z.device)
+                        _, gfn = pol.net.uni_parts(xl)
+                        la_t = gfn(g.z)
+                    la = la_t.float().cpu().numpy()
                     sz = np.sqrt((la ** 2).sum(1))
                     self._add_seats(seats, "legs_n", cs)
                     self._add_seats(seats, "legs_size", np.where(cs, sz, 0.0))
-                    if pol.part is not None:
-                        from teacher.train import move_aim as MA
-                        p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
-                        act = out["act"][g.rows]
-                        adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11),
-                                pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]]))
-                        self._add_seats(seats, "part_n", cs)
-                        for nm, ad in zip(("keys", "aim", "fire"), adds):
-                            self._add_seats(seats, "part_{}2".format(nm), np.where(cs, (ad.float().cpu().numpy() ** 2).mean(1), 0.0))
+            a_ = al[seats]
+            if pol.part is not None and a_.any():
+                from teacher.train import move_aim as MA
+                with torch.no_grad():
+                    p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
+                    act = out["act"][g.rows]
+                    adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11),
+                            pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]]))
+                if cs.any():
+                    self._add_seats(seats, "part_n", cs)
+                    for nm, ad in zip(("keys", "aim", "fire"), adds):
+                        self._add_seats(seats, "part_{}2".format(nm), np.where(cs, (ad.float().cpu().numpy() ** 2).mean(1), 0.0))
+                self._add_seats(seats, "part_frames", a_)
+                for nm, ad in zip(("keys", "aim", "fire"), adds):
+                    self._add_seats(seats, "part_nz_" + nm, a_ & (ad != 0).any(1).cpu().numpy())
         self.ring = np.concatenate([self.ring[:, 1:], sd[:, None]], 1)
         z = out["lean"][:, 0].double().cpu().numpy()            # the turn's lean: its link from frame to frame within a life
         if getattr(self, "z0", None) is not None:
@@ -150,19 +161,6 @@ class Watch:
                          ("lean_yy", ok * z ** 2)):
                 self._add(k, v)
         self.z0 = z
-        for i, (seats, pol, _) in enumerate(drv.sides):          # the part's adds on every frame alive: the frames where each is not zero
-            if pol.part is not None:
-                import torch
-                from teacher.train import move_aim as MA
-                g = out["groups"][i]
-                with torch.no_grad():
-                    p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
-                    act = out["act"][g.rows]
-                    adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11), pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]]))
-                a_ = al[seats]
-                self._add_seats(seats, "part_frames", a_)
-                for nm, ad in zip(("keys", "aim", "fire"), adds):
-                    self._add_seats(seats, "part_nz_" + nm, a_ & (ad != 0).any(1).cpu().numpy())
 
     def _add_seats(self, seats, key, vals):
         v = np.zeros(len(self.side))
@@ -173,7 +171,7 @@ class Watch:
         n = env.n
         for e in events:
             k, v = int(e["killer"]), int(e["victim"])
-            if 0 <= k < n and k != v:
+            if 0 <= k < n and k != v and self.active[k] and (not (0 <= v < n) or self.active[v]):
                 s = int(self.side[k])
                 self.S[s]["frags"] += 1
                 if self.c_en[k] and self.t - self.c_start[k] <= int(AFTER_S / 0.025):

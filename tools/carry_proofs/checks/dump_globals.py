@@ -1,9 +1,9 @@
 """Dump the game module's upper-case globals (simple values) to a pickle, for comparing the game the first repository's checks played
 with this repository's game under a settings file (one game module a process).
 
-    python -m checks.proof.dump_globals ref <ref_src> <check set json> <out.pkl>     the first repository's sim/duel_env_ffa under the
-                                                                                    check's environment (the json's "set" block)
-    python -m checks.proof.dump_globals here <settings.toml> <out.pkl>               this repository's game under that settings file
+    python -m tools.carry_proofs.checks.dump_globals ref <ref_src> <check set json> <out.pkl>     the first repository's sim/duel_env_ffa under the
+                                                                                                check's environment (the json's "set" block)
+    python -m tools.carry_proofs.checks.dump_globals here <settings.toml> <out.pkl>               this repository's game under that settings file
 """
 import json
 import os
@@ -35,7 +35,8 @@ def dump(mod, out):
 def main():
     if sys.argv[1] == "ref":
         ref, setj, out = sys.argv[2:5]
-        env = json.load(open(setj))
+        with open(setj) as fh:
+            env = json.load(fh)
         os.environ.update({k: str(v) for k, v in env.items()})
         sys.path.insert(0, os.path.join(ref, "sim"))
         os.chdir(ref)
@@ -44,7 +45,7 @@ def main():
         dump(E, out)
     else:
         toml, out = sys.argv[2:4]
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         sys.path.insert(0, root)
         import settings
         settings.use(toml)

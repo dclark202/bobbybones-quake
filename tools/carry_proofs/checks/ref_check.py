@@ -2,7 +2,7 @@
 (tools/run/watch.py games(): --minutes 10 --procs 2 --swap, the delays 100 / 175 ms both sides, --round 600 --opp-round 600, the check's
 environment as its json's "set" block, each side's hold, contact and weapon choice), for the carry's proofs; it writes only under --out.
 
-    python -m checks.proof.ref_check --ref <ref_src> --set-json <a check's json> --he <save> --opp <save> --out <folder>
+    python -m tools.carry_proofs.checks.ref_check --ref <ref_src> --set-json <a check's json> --he <save> --opp <save> --out <folder>
                                      [--maps a,b] [--games 20] [--minutes 10] [--seed 100] [--procs 8]
 """
 import argparse
@@ -31,7 +31,8 @@ def main():
     ap.add_argument("--procs", type=int, default=8)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    s = json.load(open(a.set_json))
+    with open(a.set_json) as fh:
+        s = json.load(fh)
     s = s.get("set", s)
     seat = {k: s[k] for k in s if k.startswith("SEAT_")}
     sets = ["{}={}".format(k, v) for k, v in s.items() if not k.startswith("SEAT_")]
@@ -52,8 +53,10 @@ def main():
                    "--games", str(a.games), "--minutes", str(a.minutes), "--procs", "2", "--swap", "--seed", str(a.seed), "--json", js,
                    "--react-ms", "100", "--acquire-ms", "175", "--opp-react-ms", "100", "--opp-acquire-ms", "175", "--round", "600", "--opp-round", "600"]
             cmd += [x for s_ in sets for x in ("--set", s_)] + hold
-            live.append((mp, subprocess.Popen(cmd, cwd=a.ref, env=env, creationflags=NO_WINDOW | BELOW_NORMAL, stdout=open(js + ".log", "w"),
-                                              stderr=subprocess.STDOUT)))
+            with open(js + ".log", "w") as log_fh:
+                p = subprocess.Popen(cmd, cwd=a.ref, env=env, creationflags=NO_WINDOW | BELOW_NORMAL, stdout=log_fh,
+                                     stderr=subprocess.STDOUT)
+            live.append((mp, p))
         time.sleep(2.0)
         for mp, p in list(live):
             if p.poll() is not None:

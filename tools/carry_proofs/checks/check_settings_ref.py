@@ -1,5 +1,5 @@
 """The settings file of the game the first repository's checks played (for the proofs that compare this repository's checks with
-them: stages 5 and 6 of the carry), made from settings/game.toml and two dumps of the game module's globals (checks/proof/dump_globals.py):
+them: stages 5 and 6 of the carry), made from settings/game.toml and two dumps of the game module's globals (tools/carry_proofs/checks/dump_globals.py):
 the first repository's game under its check's environment, and this game under game.toml.
 
 The first repository's checks played every name training set except its TRAINING_ONLY list, which they left at the code's default
@@ -8,7 +8,7 @@ So for every name of the settings file whose module value differs between the tw
 form (an on/off as true / false, a number in the file's type, a text the code parses as "" where the check's value is empty). The result
 is checked by dumping this game's globals under it: every name of the file must then equal the first repository's.
 
-    python -m checks.proof.check_settings_ref <ref.pkl> <here.pkl> <out.toml>
+    python -m tools.carry_proofs.checks.check_settings_ref <ref.pkl> <here.pkl> <out.toml>
 """
 import os
 import pickle
@@ -17,7 +17,7 @@ import sys
 
 import numpy as np
 
-HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 def eq(a, b):
@@ -51,9 +51,12 @@ def literal(old_lit, ref):
 def main():
     sys.path.insert(0, os.path.join(HERE, "game"))           # (the pickles name the game's own types)
     ref_p, here_p, out = sys.argv[1:4]
-    r = pickle.load(open(ref_p, "rb"))
-    h = pickle.load(open(here_p, "rb"))
-    text = open(os.path.join(HERE, "settings", "game.toml"), encoding="utf-8").read()
+    with open(ref_p, "rb") as fh:
+        r = pickle.load(fh)
+    with open(here_p, "rb") as fh:
+        h = pickle.load(fh)
+    with open(os.path.join(HERE, "settings", "game.toml"), encoding="utf-8") as fh:
+        text = fh.read()
     lines = text.split("\n")
     names = {m.group(1): i for i, ln in enumerate(lines) for m in [re.match(r"^([A-Z][A-Z0-9_]*) = ", ln)] if m}
     changed = []
@@ -66,7 +69,7 @@ def main():
             new = literal(m.group(2), r[k])
             lines[i] = "{} = {}{}".format(k, new, m.group(3))
             changed.append((k, m.group(2), new))
-    head = ("# THE FIRST REPOSITORY'S CHECK'S GAME (made by checks/proof/check_settings_ref.py for the carry's proofs; not the game of this\n"
+    head = ("# THE FIRST REPOSITORY'S CHECK'S GAME (made by tools/carry_proofs/checks/check_settings_ref.py for the carry's proofs; not the game of this\n"
             "# repository): settings/game.toml with these {} names at the value 3.0c's checks played: {}\n").format(
                 len(changed), ", ".join(k for k, _, _ in changed))
     with open(out, "w", encoding="utf-8") as fh:

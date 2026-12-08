@@ -235,7 +235,7 @@ class ViewRec:
         self.cs = float(getattr(E, "CONTACT_S", 2.0))
         n = env.n
         self.n = n
-        self.R = {k: [] for k in ("yaw", "pitch", "pos", "duck", "hp", "rsp", "died", "w", "ammo", "vis")}
+        self.R = {k: [] for k in ("yaw", "pitch", "pos", "duck", "hp", "rsp", "died", "w", "ammo", "vis", "active")}
         self.tg = np.zeros((n, 4))                           # target changes in contact, frames alive in contact, changes out, frames out
         self.int0 = np.asarray(env.intent[:n], np.int64).copy()
         self.alive0 = np.asarray(env.hp[:n]) > 0
@@ -257,9 +257,10 @@ class ViewRec:
         self.tpend[rows, 0] = np.abs(np.asarray(TURN, np.float64)[p.argmax(1)]) >= TURN_FAST
         self.tpend[rows, 1] = np.sqrt(np.maximum(p @ tv ** 2 - mu ** 2, 0.0))
 
-    def add(self, env, died):
+    def add(self, env, died, active=None):
         n = self.n
         R = self.R
+        act_ = np.asarray(active[:n], bool).copy() if active is not None else np.ones(n, bool)
         R["yaw"].append(np.asarray(env.yaw[:n], np.float32).copy())
         R["pitch"].append(np.asarray(env.pitch[:n], np.float32).copy())
         R["pos"].append(np.asarray(env.state[:n, :3], np.float32).copy())
@@ -271,10 +272,11 @@ class ViewRec:
         R["w"].append(np.asarray(env.weapon[:n], np.int16).copy())
         R["ammo"].append(np.asarray(env.ammo[:n, self.LG], np.float32).copy())
         R["vis"].append(np.asarray(env.visible[:n], bool).copy())
-        R["tfast"].append(self.tpend[:, 0].copy())
-        R["tsd"].append(self.tpend[:, 1].copy())
+        R["active"].append(act_)
+        R["tfast"].append(np.where(act_, self.tpend[:, 0], np.nan))
+        R["tsd"].append(np.where(act_, self.tpend[:, 1], np.nan))
         self.tpend[:] = np.nan
-        alive = (np.asarray(env.hp[:n]) > 0) & ~np.asarray(died[:n], bool)
+        alive = (np.asarray(env.hp[:n]) > 0) & ~np.asarray(died[:n], bool) & act_
         it = np.asarray(env.intent[:n], np.int64)
         con = np.asarray(env.seen_t[:n], np.float64) < self.cs   # (in contact: the simulator's own CONTACT_S, seen within 2 s)
         chg = alive & self.alive0 & (it != self.int0) & (self.int0 > 0)   # (a target given up or changed in one life; one taken from
@@ -293,7 +295,7 @@ class ViewRec:
             o = i ^ 1
             pos = z["pos"][:, i].astype(np.float64)
             jump = np.concatenate([[True], np.linalg.norm(np.diff(pos, axis=0), axis=1) > 60])
-            alive = (z["hp"][:, i] > 0) & ~z["died"][:, i] & (z["rsp"][:, i] <= 0)
+            alive = (z["hp"][:, i] > 0) & ~z["died"][:, i] & (z["rsp"][:, i] <= 0) & z["active"][:, i]
             ok = alive & np.concatenate([[False], alive[:-1]]) & ~jump
             lg = z["w"][:, i] == self.LG
             am = z["ammo"][:, i]

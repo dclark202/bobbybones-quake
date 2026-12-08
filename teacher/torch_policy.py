@@ -98,12 +98,17 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from runtime.fast_dist import FastCat
 from teacher import ahead as ahead_
 from teacher import attn as attn_
 from teacher import belief as belief_
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
+from teacher.policy_check import (
+    MOVE_AIM_PFX, _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
+    layouts_of, load, load_net, player_settings, set_layouts, ugm_for, zero_move_aim,
+)
 from teacher import track as track_
 from teacher import track_z as trz_
 from teacher import win_value as win_value_
@@ -142,134 +147,10 @@ assert sum(ACTION_DIMS[:6]) == HAND_O and ACTION_DIMS[6] == HAND_D and sum(ACTIO
 assert sum(ACTION_DIMS[:8]) == ZM_O
 
 
-def layouts_of(ck):
-    """the layouts main() makes from the save (2652-3131): {name: layout}"""
-    lay = dict(ATT=dict(ck["attn"], btok=int(ck["btoken"]["dim"])),
-               TRK_L=dict(ck["track"], weights=dict(pos=1.0, vel=0.0, band=0.5, hand=0.25, own=0.25), src="belief", inp=int(ck["belief"]["hid"])),
-               BEL_L=ck["belief"], TRZ_L=dict(ck["track_z"], weights=dict(zone=0.5, spd=0.25, dir=0.25)),
-               AH_L=dict(ck["ahead"]), CTL_L=ck["control"], H2L=dict(ck["head2"], ctrl_src="belief"),
-               RF_L=dict(ck["rule_fade"], readers=True, blind=True), UNI=LU_.as_layout(ck["legs_unify"]), INPUTS_CK=ck["inputs"])
-    return lay
-
-
-def set_layouts(ck):
-    """the module's layouts from a save; a second save must have the same (one configuration a process)"""
-    global ATT, TRK_L, BEL_L, TRZ_L, AH_L, CTL_L, H2L, RF_L, UNI, INPUTS_CK, UGM
-    lay = layouts_of(ck)
-    if ATT is not None:
-        same = all(_eq(globals()[k], v) for k, v in lay.items())
-        if not same:
-            raise ValueError("torch_policy: a save with other layouts than the one this process loaded first")
-        return
-    ATT, TRK_L, BEL_L, TRZ_L, AH_L = lay["ATT"], lay["TRK_L"], lay["BEL_L"], lay["TRZ_L"], lay["AH_L"]
-    CTL_L, H2L, RF_L, UNI, INPUTS_CK = lay["CTL_L"], lay["H2L"], lay["RF_L"], lay["UNI"], lay["INPUTS_CK"]
-    UGM = {}
-
-
-def ugm_for(dev):
-    """[3855] the guide's maps (LU_.GuideMaps(UNI, dev)) on the device the branch's inputs are on: made once a device (the trainer made
-    them once, on its device)"""
-    k = str(dev)
-    if k not in UGM:
-        UGM[k] = LU_.GuideMaps(UNI, dev)
-    return UGM[k]
-
-
-def _eq(a, b):
-    import json
-    return json.dumps(a, sort_keys=True, default=str) == json.dumps(b, sort_keys=True, default=str)
-
-
-def check_torch(ck):
-    """[(what, holds)] the conditions the trims here keep decided beyond teacher/train/save30.py check_config"""
-    lu = ck.get("legs_unify") or {}
-    rf = ck.get("rule_fade") or {}
-    live = (ck.get("live") or {}).get("trainer") or {}
-    sd = ck["model"]
-    return [
-        ("the rule fade at g 1 (RULE_FADE_G), its second group at 0", float(rf.get("g", 0.0)) == RULE_FADE_G and float((rf.get("more") or {}).get("g", 0.0)) == 0.0
-         and not (rf.get("clean") or {}).get("cols")),
-        ("the turn's opening at g 1 (TURN_MID_G): the save's turn_mid30 and its live file", float(dict(ck["turn_mid30"]).get("g", 0.0)) == TURN_MID_G
-         and float(live.get("TURN_MID_G", TURN_MID_G)) == TURN_MID_G),
-        ("the legs' smoothing at 0", float(ck.get("legs_smooth_m") or 0.0) == LEGS_SMOOTH_M),
-        ("no guide, no residual, the gate and the door", int(lu.get("guide", 0)) == 0 and int(lu.get("residual", 0)) == 0 and bool(lu.get("gate"))
-         and bool(lu.get("feat"))),
-        ("the hands' memory 512, the movement network 66 wide", int(sd["gru.weight_hh"].shape[1]) == H and int(sd["legs.0.weight"].shape[1]) == LEGS_D),
-        ("no head, slow memory, order, map cells, passr/fight/space, near/via/value parts, w24", ck.get("head") is None and ck.get("slow") is None
-         and not ck.get("ordered") and not any(k.startswith(("cell.", "passr.", "fight.", "space.", "near.", "via.", "vpi.", "vpw.", "h2vw.",
-                                                              "h2vc.", "vr.", "vwm.", "w24_emb.", "w24_mot.", "head.", "slow.", "order."))
-                                               for k in sd)),
-        ("the drill's vector (RDRILL) and the aux heads place/appear/fight/items/near", "rdr_emb" in sd and all("aux.{}.weight".format(k) in sd
-                                                                                                    for k in ("place", "appear", "fight", "items", "near"))
-         and not any("aux.{}.weight".format(k) in sd for k in ("target", "strength", "first"))),
-        ("the item picker's weapon part, no fire part, no combat order", "head2.winp.weight" in sd and "head2.fsc.weight" not in sd
-         and "head2.op_v.weight" not in sd),
-        ("the brain's token 69 wide, its gate at 1 (BTOK_GATE)", int((ck.get("btoken") or {}).get("dim", 0)) == 69
-         and float((ck.get("btoken") or {}).get("gate", 0.0)) == BTOK_GATE and float(live.get("BTOK_GATE_CAP", BTOK_GATE)) == BTOK_GATE),
-    ]
-
-
-def load(src, device="cpu"):
-    """(net, wv, ck): the save at path src (or a checkpoint dict), checked, its network and its win value, every weight strict"""
-    ck = torch.load(src, weights_only=False, map_location="cpu") if not isinstance(src, dict) else src
-    from teacher.train.save30 import check_config
-    bad = [w for w, ok in list(check_config(ck)) + list(check_torch(ck)) if not ok]
-    if bad:
-        raise ValueError("torch_policy: the save is outside 3.0c's configuration: {}".format("; ".join(bad)))
-    set_layouts(ck)
-    net = Policy()
-    if has_move_aim(ck["model"]):                            # (3.0d) a save with the movement-and-aim part: the part made, then loaded strict
-        add_move_aim(net, ck["move_aim"])
-    net.hold_targets = player_settings(ck)["hold_targets"]
-    load_net(net, ck["model"])
-    net.load_state_dict(ck["model"], strict=True)
-    net = net.to(device)
-    wv = win_value_.make_module(ck["win_value"]["layout"])
-    wv.load_state_dict(ck["win_value"]["model"], strict=True)
-    return net, wv.to(device), ck
-
-
-MOVE_AIM_PFX = "move_aim."
-
-
-def has_move_aim(sd):
-    """(3.0d) does a state dict hold the movement-and-aim part's weights"""
-    return any(str(k).startswith(MOVE_AIM_PFX) for k in sd)
-
-
-def add_move_aim(net, cfg=None):
-    """(3.0d, card B) the movement-and-aim part on the network (teacher/train/move_aim.py): its shape from a save's "move_aim" entry
-    (config), else the part's own; its last layers at zero (every add exactly 0 until it learns). Returns the part"""
-    from teacher.train import move_aim as MA
-    c = dict(cfg or {})
-    net.move_aim = MA.MoveAim(memory=c.get("memory", H), hidden=c.get("hidden", (64, 64, 32)), dims=c.get("dims", ACTION_DIMS[:6]))
-    assert tuple(net.move_aim.dims) == tuple(ACTION_DIMS[:6]) and int(net.move_aim.memory) == H, "the part does not fit 3.0c's network"
-    return net.move_aim
-
-
-def player_settings(ck):
-    """(3.0d, CLAUDE.md rule 10) the per-network settings a save plays with, from its player block: HOLD_TARGETS (the pros' eight holding
-    places among his targets; none: true, as every save before 3.0d) and AIM_DICE_MEMORY_MS (the aim's dice memory; none: 0, fresh dice)"""
-    pl = ck.get("player") or {}
-    return dict(hold_targets=bool(pl.get("HOLD_TARGETS", True)), aim_dice_memory_ms=float(pl.get("AIM_DICE_MEMORY_MS", 0.0)))
-
-
-def hold_bound(pull_g, floor):
-    """(3.0d, A3) why a masked holding place cannot come back after out_: the adds made after it are finite and bounded. The pull is
-    pull_g x log(max(odds, floor)): between pull_g x log(floor) and 0, so it can only lower a score. The lever adds to "the enemy" only
-    (not a holding place). The held draw adds Gumbel numbers of at most -log(-log(1 - 1e-7)) = 16.1 (the trainer clamps its uniforms
-    there) and at least -log(-log(1e-12)) = -3.3. -> (the largest score a masked target can reach with its Gumbel number, the smallest
-    margin a kept target needs: its score with its Gumbel number above the first). A kept target's score is never near -1e4"""
-    import math
-    g_hi, g_lo = -math.log(-math.log(1.0 - 1e-7)), -math.log(-math.log(1e-12))
-    return HOLD_OUT + 0.0 + g_hi, g_lo + float(pull_g) * math.log(float(floor))
-
-
 def gru_layout(done_h, dev):
     """(--learn-nosync) gru_seq's cut of the stretches worked out on the host from the done flags done_h [T, B] (a CPU
     tensor): the same integers gru_seq works out on the card, sent over without waiting for it -> dict(reset, S, L, flat,
     nz, h0rows) (flat, nz, h0rows on dev)"""
-    import torch
     T, B = done_h.shape
     dn = done_h > 0.5
     st = torch.ones(T, B, dtype=torch.bool)
@@ -308,7 +189,6 @@ def gru_seq(cell, e, h0, done, lay=None):
     zeros (after a reset), so the cut is exact. The stretches are laid side by side, padded at their ends to the
     longest; a GRU only looks back, so the padding changes nothing that is read out (and gets no gradient).
       lay   (--learn-nosync) gru_layout()'s cut of these players, made on the host: the same integers, no waits for the card"""
-    import torch
     T, B = done.shape
     if h0.dtype != e.dtype:
         h0 = h0.to(e.dtype)
@@ -477,17 +357,18 @@ class Policy(nn.Module):                                     # [3246-3562]
         return self.out_(lg_, h, gadd), self.v(h).squeeze(-1), h
 
 
-class JumpCat(torch.distributions.Categorical):              # [3592-3602]
+class JumpCat(FastCat):                                      # [3592-3602]
     """(JUMP_EVERY) the vertical key's distribution (none, jump, crouch) with two more values to score: 3 = "not jump"
     (none or crouch), his choice on a frame where only its jump bit was read; 4 = nothing of it was read (log 1).
     Sampling and entropy are the plain three. (3.0c, --key-sets) and KS_CODE + a set's bits, as KeyCat."""
 
     def log_prob(self, value):
+        lg = self.log_probs
         v_ = value.long()
-        lp_ = self.logits.gather(-1, v_.clamp(0, 2).unsqueeze(-1)).squeeze(-1)
-        lp_ = torch.where(v_ == 3, torch.logsumexp(self.logits[..., [0, 2]], -1), lp_)
+        lp_ = lg.gather(-1, v_.clamp(0, 2).unsqueeze(-1)).squeeze(-1)
+        lp_ = torch.where(v_ == 3, torch.logsumexp(lg[..., [0, 2]], -1), lp_)
         lp_ = torch.where(v_ == 4, torch.zeros_like(lp_), lp_)
-        return ks_lp(self.logits, v_, lp_) if KS_ON else lp_
+        return ks_lp(lg, v_, lp_) if KS_ON else lp_
 
 
 KS_CODE = 64                                                 # (3.0c, --key-sets) a stored key choice of KS_CODE + bits: the set of values that
@@ -511,13 +392,14 @@ def ks_has(v_, j_):
     return torch.where(v_ >= KS_CODE, (((v_ - KS_CODE).clamp(min=0) >> j_) & 1) == 1, v_ == j_)
 
 
-class KeyCat(torch.distributions.Categorical):
+class KeyCat(FastCat):
     """(3.0c, --key-sets) a key output's distribution: a value KS_CODE + bits scores the set (ks_lp); sampling and entropy the plain"""
 
     def log_prob(self, value):
+        lg = self.log_probs
         v_ = value.long()
-        lp_ = self.logits.gather(-1, v_.clamp(0, self.logits.shape[-1] - 1).unsqueeze(-1)).squeeze(-1)
-        return ks_lp(self.logits, v_, lp_)
+        lp_ = lg.gather(-1, v_.clamp(0, lg.shape[-1] - 1).unsqueeze(-1)).squeeze(-1)
+        return ks_lp(lg, v_, lp_)
 
 
 def cat_of(j_):                                              # [3641-3707]
@@ -526,7 +408,7 @@ def cat_of(j_):                                              # [3641-3707]
         return JumpCat
     if KS_ON and j_ in KS_HEADS:
         return KeyCat
-    return torch.distributions.Categorical
+    return FastCat
 
 
 def dists(logits):
@@ -553,30 +435,6 @@ def legs_lp(lg, raw, dc, lo):
     his hand read them (dc), as his own keys. -> (the sum [...], the four distributions, the four masks)"""
     on = lo * (raw[..., 0] >= 0).float()
     ms = [on * dc if k_ else on for k_ in LEGS_KEYS]         # (JUMP_EVERY: its jump between the hand's readings is not counted)
-    ds = [torch.distributions.Categorical(logits=l_) for l_ in lg.float().split(LEGS_DIMS, -1)]
+    ds = [FastCat(logits=l_) for l_ in lg.float().split(LEGS_DIMS, -1)]
     rl = raw.long().clamp(min=0)
     return sum(d_.log_prob(rl[..., j_]) * ms[j_] for j_, d_ in enumerate(ds)), ds, ms
-
-
-def load_net(net, sd):
-    """a network's weights. Only the layers of --aux may be missing (they stay as they are: fresh in the learner) or
-    left over (the lesson is off and they are not in this network)"""
-    own_ = net.state_dict()                                  # (v0.4.0: a league file's readout of another shape, e.g. v0.3.11's on his
-    if any(k_.startswith(BRAIN_PFX) and k_ in own_ and tuple(v_.shape) != tuple(own_[k_].shape) for k_, v_ in sd.items()):
-        sd = {k_: v_ for k_, v_ in sd.items() if not k_.startswith(BRAIN_PFX)}   # memory beside one on the belief: left out;
-    bad = net.load_state_dict(sd, strict=False)              # the learner's own readout reads every seat)
-    odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith("aux.") and not k_.startswith("head.aux.")
-           and not k_.startswith(BRAIN_PFX) and not k_.startswith("attn.btok_")      # (v0.4.1: a file without the brain's token plays it shut)
-           and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias") and not k_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
-           and not k_.startswith(MOVE_AIM_PFX)]                    # (3.0d: a file without the movement-and-aim part; the caller zeroes its adds)
-    assert not odd, "the network does not fit: {}".format(odd)
-    if getattr(net, "move_aim", None) is not None and not has_move_aim(sd):   # (3.0d) a file without the part plays without it: its last
-        zero_move_aim(net.move_aim)                                           # layers at zero, every add exactly 0
-
-
-def zero_move_aim(part):
-    """(3.0d) the part's adds made exactly zero (its three heads' last layers), as a network without the part plays"""
-    with torch.no_grad():
-        for hd_ in (part.keys, part.aim, part.fire):
-            hd_[2].weight.zero_()
-            hd_[2].bias.zero_()

@@ -51,10 +51,16 @@ def main():
             bad.append("under 60 minutes to the run's stop time {}".format(R["run"]["until"]))
     except Exception as e:                                   # noqa: BLE001
         bad.append("the trainer's settings or the run's file: {}".format(e))
-    src = open(os.path.join(HERE, "trainer30.py"), encoding="utf-8").read()
-    mods = sorted(set(re.findall(r"(?m)^\s*import ([a-z_0-9]+)(?: as |$)", src)) | set(re.findall(r"(?m)^\s*from ([a-z_0-9]+) import", src)))
+    mods = set()
+    for fn in sorted(os.listdir(HERE)):
+        if fn.endswith(".py"):
+            src = open(os.path.join(HERE, fn), encoding="utf-8").read()
+            mods |= set(re.findall(r"(?m)^\s*import ([a-z_0-9]+)(?: as |$)", src))
+            mods |= {m.split(".")[0] for m in re.findall(r"(?m)^\s*from ([a-z_0-9.]+) import", src)}
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
     sys.path.insert(0, os.path.join(ROOT, "game"))
-    missing = [m for m in mods if importlib.util.find_spec(m) is None]
+    missing = [m for m in sorted(mods) if importlib.util.find_spec(m) is None]
     if missing:
         bad.append("the trainer imports modules this repository does not have: {} (the network's modules: W-039's, in teacher/)".format(
             ", ".join(missing)))

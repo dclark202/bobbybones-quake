@@ -27,6 +27,7 @@ uniforms when a part is in the frame), as the rollout's DGEN."""
 import numpy as np
 import torch
 
+from runtime.fast_dist import FastCat
 from teacher import torch_policy as TP
 from teacher.train import move_aim as MA
 
@@ -63,6 +64,8 @@ def fire_couple(f0, p0, p1, u):
 def sample(d, gen=None):
     """one draw from a distribution: d.sample() (torch's global stream) when gen is None, else the same draw (torch.multinomial with
     replacement, one sample, as Categorical.sample makes it) from the generator gen"""
+    if isinstance(d, FastCat):
+        return d.sample(gen)
     if gen is None:
         return d.sample()
     K = d.probs.shape[-1]

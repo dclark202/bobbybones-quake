@@ -19,8 +19,10 @@ import numpy as np
 
 try:                                                         # (the declarations' own form; inputs_declared is the game's module)
     from input_kinds import Input, Group
+    from game_base1 import VIEW_H, VIEW_H_DUCK
 except ImportError:                                          # pragma: no cover
     from game.input_kinds import Input, Group
+    from game.game_base1 import VIEW_H, VIEW_H_DUCK
 
 DT = 0.025                                                   # a frame [s]
 GRAVITY = 800.0                                              # the game's gravity [units/s^2] (a fall's speed grows by 20 a frame)
@@ -134,13 +136,16 @@ class GameSlidePart:
         """the seven inputs from the frame's record: the enemy group's values (known_for_aim, enemy_vel, visible) and his own (eye, vel, yaw,
         ground); his eye's height kept from the last call (slide_eye_h) for its crouch speed; the floor under him by one ray down"""
         n = F.seats
-        from game_base1 import VIEW_H, VIEW_H_DUCK
         eh = np.where(np.asarray(self.duck[:n], bool), VIEW_H_DUCK, VIEW_H).astype(np.float64)
         was = getattr(self, "slide_eye_h", None)
         was = eh if (was is None or len(was) != n) else was
         dz = (eh - was) / DT
         self.slide_eye_h = eh.copy()
-        pos = np.asarray(F.pos, np.float32)
-        fr = self.w.rays(np.ascontiguousarray(pos), np.array([[0, 0, -1.0]], np.float32), FLOOR_LOOK)[:, 0]
-        feet = np.where(fr < 1.0, fr * FLOOR_LOOK + FEET, np.nan)
+        vis = np.asarray(F.visible, bool)
+        feet = np.full(n, np.nan, np.float64)
+        if vis.any():
+            idx = np.nonzero(vis)[0]
+            pos = np.asarray(F.pos, np.float32)
+            fr = self.w.rays(np.ascontiguousarray(pos[idx]), np.array([[0, 0, -1.0]], np.float32), FLOOR_LOOK)[:, 0]
+            feet[idx] = np.where(fr < 1.0, fr * FLOOR_LOOK + FEET, np.nan)
         return slide_inputs(F.eye, F.vel, dz, F.known_for_aim, F.enemy_vel, F.visible, F.yaw, np.asarray(F.ground) > 0.5, feet)

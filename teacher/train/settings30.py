@@ -214,8 +214,10 @@ def run_file(path, T):
             raise ValueError("run file {}: {}: from update {} must be below to update {} (whole updates, 0 or more)".format(
                 path, s["name"], s["from_update"], s["to_update"]))
         for v in (s["from_value"], s["to_value"]):
-            if type(v) is not type(getattr(T, s["name"])) and not (isinstance(v, (int, float)) and isinstance(getattr(T, s["name"]), (int, float))):
-                raise ValueError("run file {}: {}: {!r} is not of the setting's kind ({!r})".format(path, s["name"], v, getattr(T, s["name"])))
+            cur = getattr(T, s["name"])
+            if type(v) is not type(cur) and not (isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                  and isinstance(cur, (int, float)) and not isinstance(cur, bool)):
+                raise ValueError("run file {}: {}: {!r} is not of the setting's kind ({!r})".format(path, s["name"], v, cur))
         for u in range(s["from_update"], s["to_update"] + 1):
             vals = dict(T.items())
             vals[s["name"]] = value_at(s, u)

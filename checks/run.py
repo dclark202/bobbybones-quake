@@ -254,8 +254,32 @@ def summary_lines(s, label):
     return L
 
 
+def _read_seat_aim():
+    """read DuelEnv.SEAT_AIM from game/duel_env_ffa.py via AST without importing game/"""
+    import ast
+    path = os.path.join(HERE, "game", "duel_env_ffa.py")
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), filename=path)
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == "DuelEnv":
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SEAT_AIM" for t in stmt.targets):
+                    return ast.literal_eval(stmt.value)
+    raise RuntimeError("DuelEnv.SEAT_AIM not found in {}".format(path))
+
+
+def _load_json(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _dump_json(path, obj, **kw):
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, **kw)
+
+
 def build_jobs(a, work):
-    """the jobs (one game a process) and what the check plays"""
+    """the jobs (batched matches per process sharing (map, swap)) and what the check plays"""
     sys.path.insert(0, HERE)
     sys.path.insert(0, os.path.join(HERE, "game"))
     import settings
@@ -268,22 +292,24 @@ def build_jobs(a, work):
     ss = dict(he=seat_settings(he_t, S), opp=seat_settings(op_t, S))
     base = {k: v for part in (player or {}).values() for k, v in part.items()} if player else \
         {k: v for part in S.parts if part.startswith("player.") for k in S.parts[part] for v in [getattr(S, k)]}
-    import ast                                               # (rule 10: each side's whole block on its seats, game/game_seats.py set_seat_block;
-    src = open(os.path.join(HERE, "game", "duel_env_ffa.py"), encoding="utf-8").read()   # the names the game takes a seat: DuelEnv.SEAT_AIM)
-    seat_names = ast.literal_eval(src.split("SEAT_AIM = ", 1)[1].split(")", 1)[0] + ")")
+    seat_names = _read_seat_aim()
     blocks = dict(he={k: v for part in he_blk.values() for k, v in part.items()}, opp={k: v for part in op_blk.values() for k, v in part.items()})
     not_played = {side: {k: [base.get(k), v] for k, v in blocks[side].items() if base.get(k) != v and k not in seat_names
                          and k not in ("REACT_MS", "ACQUIRE_MS")} for side in ("he", "opp")}
+    bs = max(1, int(getattr(a, "batch", 10)))
     jobs = []
     for mp in a.maps.split(","):
         per = [a.games // 2 + (1 if k < a.games % 2 else 0) for k in range(2)]
         for k, g in enumerate(per):
             if g <= 0:
                 continue
-            jobs.append(dict(settings=os.path.abspath(a.settings), player=player, map=mp, games=g, minutes=a.minutes, seed=a.seed + 17 * k,
-                             swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp), seat_settings=ss, blocks=blocks,
-                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True,
-                             _out=os.path.join(work, "job_{}_{}.json".format(mp, k))))
+            batches = [min(bs, g - off) for off in range(0, g, bs)]
+            for bi, bg in enumerate(batches):
+                tag = "{}_{}".format(mp, k) if len(batches) == 1 else "{}_{}_{}".format(mp, k, bi)
+                jobs.append(dict(settings=os.path.abspath(a.settings), player=player, map=mp, games=bg, minutes=a.minutes,
+                                 seed=a.seed + 17 * k + 1000 * bi, swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp),
+                                 seat_settings=ss, blocks=blocks, rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True,
+                                 _out=os.path.join(work, "job_{}.json".format(tag))))
     told = dict(settings=os.path.abspath(a.settings), player="his save's block" if player else "the file's", seat_settings=ss,
                 seat_blocks="each side's own, whole (set_seat_block)", block_not_played=not_played,
                 player_code="torch (checks/torch_seats.py, teacher/train/draw30.py)",
@@ -297,13 +323,14 @@ def run_jobs(jobs, procs, log):
         while pend and len(live) < procs:
             j = pend.pop(0)
             jf = j["_out"][:-5] + "_in.json"
-            json.dump({k: v for k, v in j.items() if k != "_out"}, open(jf, "w"))
+            _dump_json(jf, {k: v for k, v in j.items() if k != "_out"})
             env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",
                         CUDA_VISIBLE_DEVICES="-1")           # (one thread a game, no card: checks/torch_seats.py device())
-            p = subprocess.Popen([sys.executable, "-m", "checks.arena", jf, j["_out"]], cwd=HERE, creationflags=NO_WINDOW | BELOW_NORMAL,
-                                 stdout=open(j["_out"] + ".log", "w"), stderr=subprocess.STDOUT, env=env_)
+            with open(j["_out"] + ".log", "w") as log_fh:
+                p = subprocess.Popen([sys.executable, "-m", "checks.arena", jf, j["_out"]], cwd=HERE, creationflags=NO_WINDOW | BELOW_NORMAL,
+                                     stdout=log_fh, stderr=subprocess.STDOUT, env=env_)
             live.append((j, p))
-        time.sleep(2.0)
+        time.sleep(0.25)
         for j, p in list(live):
             if p.poll() is not None:
                 live.remove((j, p))
@@ -320,6 +347,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--maps", default=",".join(MAPS))
     ap.add_argument("--games", type=int, default=20)
+    ap.add_argument("--batch", type=int, default=10, help="matches per DuelEnv process sharing (map, swap) (1 = single-match mode)")
     ap.add_argument("--minutes", type=float, default=10.0)
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--settings", default=os.path.join(HERE, "settings", "game.toml"))
@@ -332,37 +360,36 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     work = os.path.join(a.out, "jobs")
     os.makedirs(work, exist_ok=True)
-    logf = open(os.path.join(a.out, "check.log"), "a", encoding="utf-8")
-
-    def log(*x):
-        line = time.strftime("%m-%d %H:%M:%S ") + " ".join(str(v) for v in x)
-        logf.write(line + "\n")
-        logf.flush()
-    jobs, told = build_jobs(a, work)
-    log("check: {} against {}, {} games of {:g} min on {} maps, seed {}; {}".format(a.he, a.opp, a.games, a.minutes, len(a.maps.split(",")), a.seed,
-                                                                                   json.dumps(told)))
-    todo = [j for j in jobs if not (a.resume and os.path.exists(j["_out"]))]
-    if len(todo) < len(jobs):
-        log("resumed: {} of {} jobs already have their result and are not played again".format(len(jobs) - len(todo), len(jobs)))
-    run_jobs(todo, a.procs, log)
-    maps = {}
-    for mp in a.maps.split(","):
-        res = [json.load(open(j["_out"])) for j in jobs if j["map"] == mp and os.path.exists(j["_out"])]
-        if len(res) != sum(1 for j in jobs if j["map"] == mp):
-            log("map {}: a job gave no result; the map is left out".format(mp))
-            continue
-        o = aggregate(mp, res, a.minutes)
-        o["delays_ms"] = res[0].get("delays")
-        maps[mp] = o
-        json.dump(o, open(os.path.join(a.out, "chk_{}.json".format(mp)), "w"), indent=1)
-        for ln in map_lines(mp, o, os.path.basename(a.he), os.path.basename(a.opp)):
-            log(ln)
-    s = summary(maps) if maps else None
-    if s:
-        for ln in summary_lines(s, a.label or os.path.basename(a.opp)):
-            log(ln)
-    json.dump(dict(he=a.he, opp=a.opp, played=told, maps=maps, summary=s), open(os.path.join(a.out, "check.json"), "w"), indent=1)
-    return s
+    with open(os.path.join(a.out, "check.log"), "a", encoding="utf-8") as logf:
+        def log(*x):
+            line = time.strftime("%m-%d %H:%M:%S ") + " ".join(str(v) for v in x)
+            logf.write(line + "\n")
+            logf.flush()
+        jobs, told = build_jobs(a, work)
+        log("check: {} against {}, {} games of {:g} min on {} maps, seed {}; {}".format(a.he, a.opp, a.games, a.minutes, len(a.maps.split(",")), a.seed,
+                                                                                       json.dumps(told)))
+        todo = [j for j in jobs if not (a.resume and os.path.exists(j["_out"]))]
+        if len(todo) < len(jobs):
+            log("resumed: {} of {} jobs already have their result and are not played again".format(len(jobs) - len(todo), len(jobs)))
+        run_jobs(todo, a.procs, log)
+        maps = {}
+        for mp in a.maps.split(","):
+            res = [_load_json(j["_out"]) for j in jobs if j["map"] == mp and os.path.exists(j["_out"])]
+            if len(res) != sum(1 for j in jobs if j["map"] == mp):
+                log("map {}: a job gave no result; the map is left out".format(mp))
+                continue
+            o = aggregate(mp, res, a.minutes)
+            o["delays_ms"] = res[0].get("delays")
+            maps[mp] = o
+            _dump_json(os.path.join(a.out, "chk_{}.json".format(mp)), o, indent=1)
+            for ln in map_lines(mp, o, os.path.basename(a.he), os.path.basename(a.opp)):
+                log(ln)
+        s = summary(maps) if maps else None
+        if s:
+            for ln in summary_lines(s, a.label or os.path.basename(a.opp)):
+                log(ln)
+        _dump_json(os.path.join(a.out, "check.json"), dict(he=a.he, opp=a.opp, played=told, maps=maps, summary=s), indent=1)
+        return s
 
 
 if __name__ == "__main__":
