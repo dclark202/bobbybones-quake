@@ -223,6 +223,17 @@ def main():
     C.check(env.seat("AIM_DICE_MEMORY_MS")[1] == 127.0 and not env.seat("HOLD_TARGETS")[1] and env.seat("ENEMY_WAY")[1],
             "a 3.0d block's own values: AIM_DICE_MEMORY_MS {}, HOLD_TARGETS {}, ENEMY_WAY {}".format(
                 env.seat("AIM_DICE_MEMORY_MS").tolist(), env.seat("HOLD_TARGETS").tolist(), env.seat("ENEMY_WAY").tolist()))
+    # (W-073) the retired per-player names (game/settings_30c.py RETIRED, read by nothing): a block that still holds them (3.0c's end, the
+    # control, the league files) is taken, the names dropped; a name neither the file's nor retired is refused
+    from settings_30c import RETIRED
+    rest = env.set_seat_block([1], {"eyes": dict({k: 0.0 for k in RETIRED}, PERCEPT_SIGMA=0.64), "hand": {"PAD_DEG": 600.0}})
+    C.check(not (set(rest) & set(RETIRED)) and all(k not in G.S for k in RETIRED),
+            "a block with the retired names {}: taken, the names dropped (not in the settings file, not handed back)".format(list(RETIRED)))
+    try:
+        env.set_seat_block([1], {"eyes": {"NO_SUCH_NAME": 1.0}})
+        C.check(False, "a block with an unknown name is refused")
+    except ValueError as e:
+        C.check("NO_SUCH_NAME" in str(e), "a block with an unknown name is refused: {}".format(str(e)[:90]))
     C.finish()
 
 

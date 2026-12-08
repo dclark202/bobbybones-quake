@@ -13,6 +13,11 @@ BEFORE_30D = dict(
 )
 
 
+# (W-073) the per-player names the game no longer has, read by nothing when they were deleted (3.0d): a save made before holds them in
+# its block; they are dropped by this list, by name (game/game_seats.py set_seat_block), and any other unknown name is refused
+RETIRED = ("SURPRISE_MS", "AIM2_SMOOTH_K", "VEL_MIN")
+
+
 def block_30c(file_block):
     """the settings file's [player] block (nested by part, as tomllib reads it) with every 3.0d name at its 3.0c value"""
     out = {}

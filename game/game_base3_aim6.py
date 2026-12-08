@@ -169,8 +169,8 @@ HF_STEP_FRAMES = max(1, int(round(HF_STEP_DT / DT)))
 #   VEL_FIX=1        the enemy's velocity as a person reads it, wherever his inputs use it (the velocity inputs, his speed when
 #                    last seen, the believed place v02_bel that is made of it, the lead of a rocket or a plasma ball, the
 #                    rocket's floor aim point): VEL_DELAY_MS old (200: the same as before, now a setting), times a scale error
-#                    that drifts (VEL_WEBER, a share of the speed, 0.2; VEL_TAU seconds, 0.3), and below VEL_MIN units a
-#                    second (30) read as standing still.
+#                    that drifts (VEL_WEBER, a share of the speed, 0.2; VEL_TAU seconds, 0.3). (Its floor, a speed below
+#                    which he read standing still, was read by nothing and is gone: 3.0d.)
 #   RANGE_FIX=1      the distance to an enemy in view judged by eye: his place (as the sight error leaves it) moved along
 #                    the line from the eyes by a share of the distance that drifts (RANGE_WEBER, 0.15; RANGE_TAU seconds,
 #                    0.5; at most half the distance); every input built on that place takes it (his place, his apparent
@@ -180,7 +180,6 @@ VEL_FIX = True
 VEL_DELAY_MS = S.VEL_DELAY_MS
 VEL_WEBER = S.VEL_WEBER
 VEL_TAU = S.VEL_TAU
-VEL_MIN = S.VEL_MIN
 RANGE_WEBER = S.RANGE_WEBER
 RANGE_TAU = S.RANGE_TAU
 #   PROJ_FIX=1       (with PROJ_SEE) an enemy projectile as a person sees it: noticed only after PROJ_NOTICE_MS (100) in his
@@ -223,7 +222,7 @@ HB_BETA = S.HB_BETA                                  # (HB_CODIR: a per-player s
 # ---- 3.0a (docs/runs/3.0/3.0a/CARD.md, owner 2026-12-04). Every switch off by default: the simulator before, bit for bit.
 #   HAND6=g        (live, 0..1, 0 by default; with HAND6_ON) aim6's hand: one smooth second-order low-pass on the turn command
 #                  (yaw and pitch), two equal first-order stages, each k = 1 - exp(-2 pi HAND6_FC DT), HAND6_FC (live, 8 Hz).
-#                  It replaces the old chain (MOUSE_SMOOTH inertia x AIM2_SMOOTH_K, the flick cap, HAND_BAND's speed-dependent
+#                  It replaces the old chain (MOUSE_SMOOTH inertia, the flick cap, HAND_BAND's speed-dependent
 #                  band) through a blend: the view's velocity = (1 - g) x the old chain's + g x the new filter's, both filters
 #                  advanced every frame from the same command (policy players; scripted players keep the old chain). The flick
 #                  cap (TURN_CAP) is applied to the new filter's input (yaw), so its output never exceeds it (two convex stages);

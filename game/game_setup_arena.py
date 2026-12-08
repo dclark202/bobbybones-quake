@@ -11,7 +11,7 @@ class GameSetupArenaPart:
         sound he last noted.
         Reads from the set-up's record: group, n_matches
         Hands on: group_size
-        Sets on the game: G, M, acq2, acq_extra2, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
+        Sets on the game: G, M, acq2, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
             vis_run2"""
         self.M = su.n_matches
         self.G = su.group_size = int(su.group)                         # players per group: all of a group fight each other
@@ -28,7 +28,6 @@ class GameSetupArenaPart:
         self.vis2 = np.zeros((self.n, su.group_size - 1), bool)     # per other player: in view / frames in view / noticed /
         self.vis_run2 = np.zeros((self.n, su.group_size - 1), np.int64)     # last known position / seconds since seen or heard
         self.acq2 = np.zeros((self.n, su.group_size - 1), bool)
-        self.acq_extra2 = np.zeros((self.n, su.group_size - 1), np.int64)   # frames more before he is noticed, by surprise
         self.known2 = np.zeros((self.n, su.group_size - 1, 3), np.float32)
         self.seen2 = np.full((self.n, su.group_size - 1), 9.0, np.float32)
         self.dmg_on = np.zeros((self.n, su.group_size), np.float32)  # damage dealt to each member during his current life
@@ -63,7 +62,7 @@ class GameSetupArenaPart:
         """The random streams; the constructor's settings; the reaction and noticing delays; the round kinds, their shares and
         the spawn weapons; the scripted players' state; the movement teacher's labels.
         Reads from the set-up's record: close_p, dmg_reward, drill_weapons, group, loadout, n_matches, seed, substeps
-        Sets on the game: _level, acq_extra, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, brain_seed, close_p,
+        Sets on the game: _level, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, brain_seed, close_p,
             contact_seat, ct_free, ct_in, ct_rng, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, fire_prev, hold_ahead,
             hold_seat, human_aim, hunt_t, intent_gone, item_reward, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
             mode, move_len, persona_force, persona_p, react_frames, react_seat, rng, route_x, run_k, run_stuck, runner_p, sc_dir,
@@ -87,7 +86,6 @@ class GameSetupArenaPart:
         self.ct_rng = np.random.default_rng(int(su.seed) + 771235)     # (its draw: a stream of its own)
         self.vis_run = np.zeros(su.group * su.n_matches, np.int64)       # frames the opponent has been in view without a break
         self.acquired = np.zeros(su.group * su.n_matches, bool)          # in view long enough to have been noticed
-        self.acq_extra = np.zeros(su.group * su.n_matches, np.int64)     # frames more this time, by surprise (surprise_frames)
         self.fire_prev = np.zeros(su.group * su.n_matches, bool)
         self.human_aim = True                           # flick cap, hand noise and reload jitter for policy players
         # spawn weapons in normal rounds: share of rounds with 1-2 random weapons each / the real duel spawn

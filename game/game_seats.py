@@ -39,7 +39,7 @@ SEAT_OWN = {
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name)
-from settings_30c import BEFORE_30D  # noqa: E402
+from settings_30c import BEFORE_30D, RETIRED  # noqa: E402
 
 
 def check_values(v):
@@ -119,6 +119,12 @@ class GameSeatsPart:
                 flat.update(v)
             else:
                 flat[k] = v
+        known = {k for p, names in S.parts.items() if p == "player" or p.startswith("player.") for k in names}
+        unknown = sorted(k for k in flat if k not in known and k not in RETIRED)
+        if unknown:
+            raise ValueError("a network's player block names {}: neither a per-player name of the settings file nor a retired one "
+                             "(game/settings_30c.py RETIRED)".format(unknown))
+        flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before W-073 holds them; nothing reads them)
         full = dict({k: v for k, v in BEFORE_30D.items() if k not in flat}, **flat)
         return self.set_seat_values(seats, full)
 

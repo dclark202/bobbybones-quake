@@ -279,13 +279,6 @@ PERCEPT_SPEED_MAX_LG = S.PERCEPT_SPEED_MAX_LG
 # degrees per point of damage (at most FLINCH_MAX at a time), and the error stays larger while the flinch fades
 # (FLINCH_TAU seconds). First values; to be set from players in the reflex test (calm half against the half under fire).
 FLINCH_PER_DMG, FLINCH_MAX, FLINCH_TAU = S.FLINCH_PER_DMG, S.FLINCH_MAX, S.FLINCH_TAU   # (0.12, 3.0, 0.3 until v12)
-SURPRISE_MS = S.SURPRISE_MS
-
-
-def surprise_frames(ecc, seen_t, ms=None):
-    """frames more before an enemy who comes into view is noticed: by how far off the crosshair he is (degrees) and by
-    whether he was seen or heard in the last two seconds (see the aim ability above)"""
-    return np.rint((SURPRISE_MS if ms is None else ms) * _clip((ecc - 10.0) / 30.0, 0.0, 1.0) * np.where(seen_t < 2.0, 0.5, 1.0) / 25.0).astype(np.int64)
 # (2026-10-05, B-93) The tracking delay is an average, not a floor: with an enemy in view he is sharper for a short
 # spell (FOCUS_GAIN frames quicker) while his focus lasts, then slower than the average (FOCUS_LOSS frames) until
 # it has come back. Focus runs down at one second a second with an enemy in view and comes back at FOCUS_REFILL.
@@ -308,8 +301,6 @@ FOCUS_SECS, FOCUS_REFILL, FOCUS_GAIN, FOCUS_LOSS = 2.0, 0.25, 2, 1
 #   AIM2_FOCUS=1    focus no longer cuts the read delay by FOCUS_GAIN frames: the cut is AIM2_FOCUS_GAIN (live, 0 by
 #                   default; 2 = the old cut) and while focus lasts the base sight error is x AIM2_FOCUS_SIG (live, 0.75).
 #   AIM2_FLINCH=1   a hit grows the flinch's sustained error only (FLINCH_TAU), no instantaneous kick to the error itself.
-#   AIM2_SMOOTH_K   (live, 1 by default = as before) the view inertia MOUSE_SMOOTH / _FINE times this factor (0: none; the
-#                   hand's bandwidth HAND_BAND then is the only filter between his command and his view).
 AIM2 = True
 AIM2_FLINCH = True
 
@@ -320,7 +311,6 @@ def _aim2_values():
              AIM2_CAP_SLIP=S.AIM2_CAP_SLIP, AIM2_C_ECC=S.AIM2_C_ECC, AIM2_E0=S.AIM2_E0,
              AIM2_CAP_ECC=S.AIM2_CAP_ECC, AIM2_SPLIT_W=S.AIM2_SPLIT_W,
              AIM2_FOCUS_GAIN=S.AIM2_FOCUS_GAIN, AIM2_FOCUS_SIG=S.AIM2_FOCUS_SIG,
-             AIM2_SMOOTH_K=S.AIM2_SMOOTH_K,
              AIM3_W=S.AIM3_W, AIM3_PURSUIT_TAU=S.AIM3_PURSUIT_TAU, AIM3_PURSUIT_GAIN=S.AIM3_PURSUIT_GAIN,
              AIM3_FIX_TAU=S.AIM3_FIX_TAU, AIM3_SIZE_A=S.AIM3_SIZE_A, AIM3_SIZE_B=S.AIM3_SIZE_B,
              AIM3_LEAD=S.AIM3_LEAD, AIM3_RELOAD=S.AIM3_RELOAD, AIM5_LEAD=S.AIM5_LEAD)
@@ -334,7 +324,7 @@ def _aim2_values():
         raise ValueError("AIM3_W and AIM3_PURSUIT_GAIN must be within 0 .. 1")
     if not (0.01 <= v["AIM3_PURSUIT_TAU"] <= 10.0 and 0.01 <= v["AIM3_FIX_TAU"] <= 10.0):
         raise ValueError("AIM3_PURSUIT_TAU and AIM3_FIX_TAU must be within 0.01 .. 10 (seconds)")
-    for k_ in ("AIM2_W", "AIM2_SPLIT_W", "AIM2_FOCUS_SIG", "AIM2_SMOOTH_K"):
+    for k_ in ("AIM2_W", "AIM2_SPLIT_W", "AIM2_FOCUS_SIG"):
         if not 0.0 <= v[k_] <= 1.0:
             raise ValueError(k_ + " must be within 0 .. 1")
     for k_ in ("AIM2_C_SLIP", "AIM2_S0", "AIM2_CAP_SLIP", "AIM2_C_ECC", "AIM2_E0", "AIM2_CAP_ECC"):
@@ -351,17 +341,14 @@ globals().update(_aim2_values())
 
 
 def _aim6_values():
-    """(3.0a) the live numbers of aim6: HAND6, HAND6_FC, and VEL_WEBER, VEL_MIN, RANGE_WEBER, PAD_DEG made live (their import defaults;
+    """(3.0a) the live numbers of aim6: HAND6, HAND6_FC, and VEL_WEBER, RANGE_WEBER, PAD_DEG made live (their import defaults;
     PAD_DEG: the mouse pad's width, read where it is used: the pad's edge and his pad input)"""
-    v = dict(VEL_WEBER=S.VEL_WEBER, VEL_MIN=S.VEL_MIN,
-             RANGE_WEBER=S.RANGE_WEBER, PAD_DEG=S.PAD_DEG)
+    v = dict(VEL_WEBER=S.VEL_WEBER, RANGE_WEBER=S.RANGE_WEBER, PAD_DEG=S.PAD_DEG)
     for k_ in ("VEL_WEBER", "RANGE_WEBER"):
         if not 0.0 <= v[k_] <= 1.0:
             raise ValueError(k_ + " must be within 0 .. 1")
     if not 60.0 <= v["PAD_DEG"] <= 2000.0:
         raise ValueError("PAD_DEG must be within 60 .. 2000 (degrees)")
-    if not 0.0 <= v["VEL_MIN"] <= 400.0:
-        raise ValueError("VEL_MIN must be within 0 .. 400")
     return v
 
 

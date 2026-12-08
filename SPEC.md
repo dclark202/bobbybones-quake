@@ -1535,7 +1535,6 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | AIM2_FOCUS_GAIN | 0.0 | frames his focus takes off the read delay (0: none) [frames] |
 | AIM2_FOCUS_SIG | 1.0 | the base sight error's factor while his focus lasts [factor]; ramped by 3.0c over updates 0 to 25 (0.7 -> 1): held here at its end |
 | AIM2_S0 | 5.0 | retinal slip below which it adds no error [degrees/s] |
-| AIM2_SMOOTH_K | 1.0 | factor on the view's inertia (MOUSE_SMOOTH, MOUSE_SMOOTH_FINE); 1: as measured [factor] |
 | AIM2_SPLIT_W | 1.0 | share of the sight error kept out of his world picture (map memory, belief, lead geometry) [share, 0 to 1] |
 | AIM2_W | 1.0 | blend of the slip and off-centre terms against the old speed term (1: the new terms only) [share, 0 to 1] |
 | AIM3_FIX_TAU | 0.05 | how fast the off-centre term fades once he has noticed the enemy [s]; from 3.0c's live file at its end (live_checks.json) |
@@ -1561,9 +1560,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | RANGE_TAU | 0.5 | how slowly the distance error drifts [s] |
 | RANGE_WEBER | 0.0 | error in his read of the enemy's distance, a share of the distance (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.17 -> 0): held here at its end |
 | REACT_MS | 100.0 | reaction delay: what he reads of an enemy already in view is this old [ms] |
-| SURPRISE_MS | 0.0 | extra notice delay for an enemy who turns up far off the crosshair, unexpected (0: none) [ms] |
 | VEL_DELAY_MS | 100.0 | how old his read of the enemy's speed is [ms] |
-| VEL_MIN | 0.0 | the speed error's floor [game units/s]; ramped by 3.0c over updates 0 to 25 (30 -> 0): held here at its end |
 | VEL_TAU | 0.3 | how slowly the speed error drifts [s] |
 | VEL_WEBER | 0.0 | error in his read of the enemy's speed, a share of the speed (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.15 -> 0): held here at its end |
 

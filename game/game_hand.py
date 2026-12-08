@@ -64,8 +64,8 @@ class GameHandPart:
         return FOV_H * z, FOV_V * z, np.cos(np.radians(55.0) * z)
 
     def _vel_percept(self, v):
-        """(VEL_FIX) the enemy's velocity as he reads it: times a drifting scale error (VEL_WEBER, VEL_TAU), a speed below
-        VEL_MIN read as none. Keeps the error (vf_w); called once a frame by observe()"""
+        """(VEL_FIX) the enemy's velocity as he reads it: times a drifting scale error (VEL_WEBER, VEL_TAU). Keeps the error (vf_w);
+        called once a frame by observe()"""
         n = len(v)
         if getattr(self, "vf_w", None) is None or len(self.vf_w) != n:
             self.vf_w = np.zeros(n, np.float32)

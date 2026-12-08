@@ -120,7 +120,7 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
             heard &= dist < self._lgd_hear_reach(rec.seat_ids, other)
             self.vis2[:, other_col] = sees
             self.vis_run2[:, other_col] = np.where(sees, self.vis_run2[:, other_col] + 1, 0)
-            noticed = sees & (self.vis_run2[:, other_col] >= self._acq_need() + self.acq_extra2[:, other_col])
+            noticed = sees & (self.vis_run2[:, other_col] >= self._acq_need())
             self.acq2[:, other_col] = noticed
             self.known2[noticed, other_col] = rec.state[other[noticed], :3]
             if heard.any():                              # (HEAR_FIX) placed by the sound: its direction and loudness
