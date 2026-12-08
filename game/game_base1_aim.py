@@ -151,14 +151,11 @@ assert INTENTS[HOLD_INTENT] == "H1" and len(INTENTS) == HOLD_INTENT + HOLD_SLOTS
 # games) are kept as 16 points along the path (env.way_trips: this step's, [from, to, 48 numbers]) for the trainer's
 # measure "of his trips between the same two places, the share on the commonest way" (the pros 43%, v0.1 57%).
 # Changes nothing he does.
-#   The last N_B3 inputs (zeros with the switch off): his way now (N_WAYS flags), how much longer the second and the
-# third way to his target are than the shortest from where he stands (seconds / B3_LONGER, capped at 1), and whether each
-# differs from the shortest from here (more than a quarter of its seconds farther than 128 units from the shortest way).
+#   (The seven inputs of his way now and the longer ways, always 0 with the switch off, are deleted from the game: 3.0d, CARD E.)
 #   A game server's plugin: intend(choice, who, way) with the network's thirteenth output; nothing else (step() is not
 # needed for the inputs: _intent() and _b3() read the sets directly).
 WAYS = False
 WAY_HEAD, N_WAYS = 12, 3
-N_B3, B3_LONGER = N_WAYS + 2 * (N_WAYS - 1), 5.0
 WT_EVERY, WT_MAX, WT_MIN_S, WT_MAX_S = 4, 202, 1.0, 20.0   # a trip's path: a point every WT_EVERY frames, at most WT_MAX; the trips that count
 INTENT_EVERY = 40
 INTENT_SWITCH = S.INTENT_SWITCH     # (1.4b, owner 2026-11-03: the switch cost "can just go") a change of target's cost; unset: 0.02

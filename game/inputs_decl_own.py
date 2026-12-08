@@ -163,7 +163,7 @@ GROUPS_OWN = (
         Input('sixth nearest enemy projectile: seconds until it passes closest to him', 'the sixth nearest enemy projectile he sees (inside his 55 deg view cone, within 1,500 units, a clear line from his eyes, in sight 100 ms on end), its numbers read 100 ms late (game_senses._proj, _proj_fix): seconds until it passes closest to him if both kept their velocities (his own velocity now; bounces not foreseen), capped at 2, / 2; 0 with none', 'seconds / 2', '0 to 1', 'sight', False, 0, 0.0634309),
         Input('sixth nearest enemy projectile: how close it passes', 'the sixth nearest enemy projectile he sees (inside his 55 deg view cone, within 1,500 units, a clear line from his eyes, in sight 100 ms on end), its numbers read 100 ms late (game_senses._proj, _proj_fix): how close it passes him then, in its splash radii (rocket 120, grenade 150, plasma 20 units), capped at 3, / 3 (under 1/3: inside its blast); 0 with none', 'radii / 3', '0 to 1', 'sight', False, 0, 0.124811),
     )),
-    Group('weapons', 'the weapon in his hand, the weapons he owns, their ammunition', '_in_weapons', False, (
+    Group('weapons', 'the weapon in his hand, the weapons he owns, their ammunition (the gauntlet has none)', '_in_weapons', False, (
         Input('holding rocket launcher', '1 when the weapon in his hand is the rocket launcher', 'flag', '0 or 1', 'own state', False, 0.236478, 0.424919),
         Input('holding railgun', '1 when the weapon in his hand is the railgun', 'flag', '0 or 1', 'own state', False, 0.0136683, 0.123291),
         Input('holding lightning gun', '1 when the weapon in his hand is the lightning gun', 'flag', '0 or 1', 'own state', False, 0.599941, 0.48991),
@@ -190,7 +190,6 @@ GROUPS_OWN = (
         Input('ammo: grenade launcher', 'his ammo for the grenade launcher / its maximum (25)', 'share of the maximum', '0 to 1', 'own state', False, 0.0698424, 0.192914),
         Input('ammo: plasma gun', 'his ammo for the plasma gun / its maximum (150)', 'share of the maximum', '0 to 1', 'own state', False, 0.0174758, 0.0771429),
         Input('ammo: heavy machine gun', 'his ammo for the heavy machine gun / its maximum (150)', 'share of the maximum', '0 to 1', 'own state', False, 0, 0.109141),
-        Input('ammo: gauntlet', "his gauntlet's ammo / 1: no spawn, pickup, pack or drop gives the gauntlet any, so it is 0 in every round the code makes", 'ammo / 1', '0', 'own state', False, 0, 1),
     )),
     Group('items', 'the nearest big items of each kind: where, and up or taken while in view', '_in_items', False, (
         Input('nearest mega health: forward', 'where the mega health nearest him (by straight distance) is, forward component from his origin, turned to his facing; from the map, not from sight; 0 when the map has none (game_inputs._item_blocks)', 'thousands of units', 'about -4 to 4 (not clipped)', 'map knowledge', False, 0.157154, 0.653627),

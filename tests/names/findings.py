@@ -25,8 +25,8 @@ FINDINGS = {
     "way output does nothing": (
         "outputs", "his way (action column 12, N_WAYS 3)",
         "his way to his target: the shortest, the second, the third",
-        "nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0 (the "
-        "seven 'ways' inputs that would show it are constant 0 too). An output switched off and kept (rule 7)"),
+        "nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0. An output "
+        "switched off and kept (rule 7)"),
     "the brain's places are not turned to his facing": (
         "where the brain expects the enemy", "the brain's enemy in 1 / 2 / 4 s: forward, left (6 inputs)",
         "forward (left) in his yaw, from his eyes now",

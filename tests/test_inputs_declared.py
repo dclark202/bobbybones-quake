@@ -5,8 +5,9 @@
 - every declared input is in exactly one group (no group and no input within a group declared twice);
 - every group has exactly one function (a method `_in_...` defined once in game/), and every such method is a declared group's;
 - every input of a "teacher only" group is made in game/inputs_teacher_only.py, and that module makes nothing else;
-- every name in the teacher's statement (teacher/inputs_30c.py) is declared, none twice, 907 in all; the declared inputs the
-  statement does not name are listed (there should be none)."""
+- the game declares exactly the 907 inputs list 30d reads (teacher/train/inputs_30d.py), none twice; 3.0c's list (teacher/inputs_30c.py,
+  under the game's names now: OLD_NOW) is 907, its eight inputs 3.0d deleted (the seven 'ways', the gauntlet's ammo) are not declared
+  any more, the rest are."""
 import ast
 import glob
 import os
@@ -52,15 +53,16 @@ st = [tuple(x) for x in T30D.OLD_NOW]                       # (list 30c under th
 check(len(st) == 907, "the teacher's statement names 907 inputs ({})".format(len(st)))
 check(len(set(st)) == len(st), "the teacher's statement names no input twice")
 undeclared = [x for x in st if x not in set(pairs)]
-check(not undeclared, "every name in the teacher's statement is declared" + (": " + repr(undeclared[:5]) if undeclared else ""))
+check(sorted(undeclared) == sorted(T30D.DELETED), "every name of 3.0c's list is declared but the eight 3.0d deleted, which are not"
+      + (": " + repr([x for x in undeclared if x not in T30D.DELETED][:5]) if sorted(undeclared) != sorted(T30D.DELETED) else ""))
 check(len(T.TEACHER_NAMES) == len(st), "list 30c's own names beside every statement name")
 check(all(x in set(tuple(y) for y in T.STATEMENT) and x not in set(pairs) for x in T30D.RENAMED)
       and all(v in set(pairs) for v in T30D.RENAMED.values()), "the three renamed inputs: the old names gone from the game, the new declared")
 unnamed = [x for x in pairs if x not in set(st)]
 print("declared inputs the teacher's statement does not name: {}".format(len(unnamed)) + ("".join("\n      " + repr(x) for x in unnamed)))
 st30d = [tuple(x) for x in T30D.STATEMENT]                  # (3.0d, W-059 stage 2b: 3.0d's statement, teacher/train/inputs_30d.py)
-check(len(st30d) == 907 and len(set(st30d)) == 907 and all(x in set(pairs) for x in st30d),
-      "3.0d's statement names 907 declared inputs, none twice")
+check(len(st30d) == 907 and len(set(st30d)) == 907 and set(st30d) == set(pairs) and len(pairs) == 907,
+      "the game declares exactly list 30d's 907 inputs ({} declared), none twice".format(len(pairs)))
 check(sorted(unnamed) == sorted(T30D.NEW), "no declared input outside the teacher's statement but 3.0d's eight new ones")
 try:
     T.Statement([st[0], ("no such group", "no such input")])

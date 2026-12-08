@@ -19,15 +19,6 @@ from inputs_decl_own import GROUPS_OWN  # noqa: E402
 from inputs_decl_world import GROUPS_WORLD  # noqa: E402
 
 GROUPS = GROUPS_OWN + GROUPS_WORLD + (
-    Group('ways', 'his way now and the longer ways to his target (always 0: the block returns before computing)', '_in_ways', False, (
-        Input('his way: the shortest', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('his way: the second', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('his way: the third', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('the second way: longer', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('the third way: longer', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('the second way: differs', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-        Input('the third way: differs', "always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them)", 'none', '0', 'own state', False, 0, 1),
-    )),
     Group('enemy stack', "the seconds since his belief of the enemy's stack was pinned", '_in_enemy_stack', False, (
         Input('seconds since his stack was pinned', "seconds since his belief of the enemy's health and armor was last pinned: a known spawn (any death of the enemy, or the round's start) or a heard pain sound of the three low bands (health under 75), capped at 30, / 30; 0 in movement rounds; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) (game_senses._es, _es_update)", 'seconds / 30', '0 to 1', 'memory', False, 0.506654, 0.369069),
     )),

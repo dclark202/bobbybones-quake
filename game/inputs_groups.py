@@ -32,7 +32,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
 
     def _in_weapons(self, F):
         return np.concatenate([_EYE_NW[self.weapon][:, OBS_W], self.has[:, OBS_W].astype(np.float32),
-                               (self.ammo / AMMO_MAX)[:, OBS_W]], 1)
+                               (self.ammo / AMMO_MAX)[:, OBS_AMMO]], 1)
 
     def _in_own_hands(self, F):
         hand = np.concatenate([(self.key_last - np.array([1, 1, 0]))[:, :2].astype(np.float32),

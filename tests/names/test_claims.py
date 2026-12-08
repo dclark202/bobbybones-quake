@@ -1,13 +1,9 @@
 """Claims about inputs whose names or descriptions were doubted (stage 7's brief, claims a to d; e is test_claim_enemy_has_item.py),
 each settled on a constructed state of Aerowalk. The numbers each test measures are printed (pytest -s) and asserted. Feeds:
-whether those inputs' declarations are corrected (a finding) or stand."""
-import inspect
-import math
-
+whether those inputs' declarations are corrected (a finding) or stand. (Claims b and c (2), the seven 'ways' inputs and the gauntlet's
+ammo constant 0: true; those eight inputs are deleted from the game for 3.0d, CARD E.)"""
 import numpy as np
-import pytest
 
-from tests.names import findings as F
 from tests.names import game as T
 
 G = T.E()
@@ -69,21 +65,6 @@ def test_claim_a_damage_dealt_excludes_own_splash(env):
     assert all(r["pay_dealt"] == 0.0 for r in rows)
 
 
-def test_claim_b_ways_constant_zero(env):
-    """Claim b: the seven 'ways' inputs are constant 0: TRUE. Their function returns zeros (the dead code that followed its return went
-    with the rename, W-038; 3.0d's list deletes them), whatever his way and target"""
-    src = inspect.getsource(type(env)._in_ways)
-    body = src.split('"""')[2]
-    assert body.strip().endswith("return out") and "out[" not in body, "the function makes nothing but zeros"
-    a, b = T.open_pair(env, 300, 900)
-    T.place(env, 0, a)
-    for way, intent in ((0, 1), (1, 2), (2, 3)):
-        env.way[0] = way
-        env.intent[0] = intent
-        o = T.step(env, 2)[0]
-        assert np.all(o["ways"] == 0.0)
-
-
 def test_claim_c_coming_or_going(env):
     """Claim c (1): 'hearing: coming or going' is constant 0: TRUE. The enemy runs at him from behind (heard, not seen): the sound
     is heard ('sound just heard' 1 on some frames) and 'coming or going' reads 0 on every frame"""
@@ -104,26 +85,6 @@ def test_claim_c_coming_or_going(env):
     print("claim c: frames heard {} of 40; coming or going: min {} max {}".format(int(sum(heard)), min(cg), max(cg)))
     assert sum(heard) >= 1
     assert all(x == 0.0 for x in cg)
-
-
-def test_claim_c_gauntlet_ammo(env):
-    """Claim c (2): 'ammo: gauntlet' is constant 0: TRUE. Through respawns (his health set to 0: the game respawns him) and a
-    pickup of every item on the map (he is placed on each), his gauntlet's ammo stays 0 on every frame"""
-    seen = []
-    for it in range(env.nI):
-        env.item_up[:, it] = True
-        T.place(env, 0, env.item_pos[it] + [0, 0, 24])
-        o = T.step(env, 3)[0]
-        seen.append(float(env.ammo[0, G.G]))
-        seen.append(T.v(o, "weapons", "ammo: gauntlet"))
-    for _ in range(3):
-        env.hp[0] = 0.0
-        for _ in range(60):
-            o = T.step(env)[0]
-            seen.append(float(env.ammo[0, G.G]))
-            seen.append(T.v(o, "weapons", "ammo: gauntlet"))
-    print("claim c: gauntlet ammo over {} readings: max {}".format(len(seen), max(seen)))
-    assert max(seen) == 0.0 and min(seen) == 0.0
 
 
 def test_claim_d_noise_near_believed_enemy(env):

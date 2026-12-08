@@ -11,19 +11,10 @@ FAULTS = {
         does="the goal 'EN' (the enemy) leads to the route goal nearest in seconds to where he believes the enemy is: an item's "
              "place or a holding place, not the enemy (the route field has no row for an arbitrary point)",
         test="tests/names/test_outputs.py::test_intention_enemy_leads_to_him (expected failure)"),
-    "ways constant 0": dict(
-        where="game/game_inputs.py, _in_ways",
-        does="returns zeros: the seven 'ways' inputs are 0 on every frame (the old game returned before computing his way as a "
-             "one-hot, the second and third ways' extra seconds / 5 and whether each differs; that unreachable code is gone)",
-        test="tests/names/test_claims.py::test_claim_b_ways_constant_zero"),
     "coming or going constant 0": dict(
         where="game/game_senses_hearing.py, hear, for a seat whose HEAR_TREND is off (3.0c's value; live per seat in 3.0d)",
         does="a closing speed of 0 for every sound: 'hearing: coming or going' is 0 on every frame",
         test="tests/names/test_claims.py::test_claim_c_coming_or_going"),
-    "gauntlet ammo constant 0": dict(
-        where="game/inputs_groups.py, _in_weapons (AMMO_MAX for the gauntlet 1); no spawn, pickup, pack or drop gives it ammo",
-        does="'ammo: gauntlet' is 0 on every frame",
-        test="tests/names/test_claims.py::test_claim_c_gauntlet_ammo"),
     "the line is rail and lightning only": dict(
         where="game/game_senses_hearing.py, note_shots (the trail)",
         does="the enemy's shot line is recorded for the railgun and the lightning gun only, not for bullets (renamed at step 2 "

@@ -172,6 +172,7 @@ W_RULE_RG_OK = 300.0   # owner (2026-10-07): lightning and rail overlap by a lot
 # widening, as before. The shotgun, grenade launcher and plasma gun stay (owner, 12:50: he must know the game's main
 # weapons on every map, whether this map has them or not).
 OBS_W = np.arange(9)                                       # the weapons the inputs cover: all nine (HMG back for v9: 29 of the 62 maps have one)
+OBS_AMMO = OBS_W[np.asarray(WEAPONS)[OBS_W] != "g"]       # (3.0d, CARD E) the weapons whose ammo is an input: all but the gauntlet, which has none
 N_XITEMS = 4
 MAP_IDS = ("bloodrun", "aerowalk", "lostworld")       # third slot was campgrounds until 2026-10-04
 HEAR_EVT = 1200.0                                      # item pickups, weapon fire, jumps, teleports are heard this far

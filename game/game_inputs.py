@@ -382,11 +382,3 @@ class GameInputsPart:
             out[:, 2 * slot] = known
             out[:, 2 * slot + 1] = np.minimum(np.maximum(since_taken_s, 0.0) / 25.0, 2.0) * known
         return out
-
-    def _in_ways(self, F):
-        """the inputs of N_B3, meant to hold his way now and, for his target, how much longer the second and the third way
-        are than the shortest from where he stands and whether each differs from it: the function returns zeros (the old
-        game returned before computing them; the teacher trained with zeros here)."""
-        n_seats = len(F.pos)
-        out = np.zeros((n_seats, N_B3), np.float32)
-        return out

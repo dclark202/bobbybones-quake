@@ -418,14 +418,6 @@ def test_weapons_ammo(env, spot, w):
     env.ammo[0] = old
 
 
-def test_weapons_ammo_gauntlet(env, spot):
-    """'ammo: gauntlet': his gauntlet's ammo / 1 (the claim that it is 0 in every round is tests/names/test_claims.py's)"""
-    env.ammo[0, G.G] = 1.0
-    assert T.v(obs(env), "weapons", "ammo: gauntlet") == 1.0
-    env.ammo[0, G.G] = 0.0
-    assert T.v(obs(env), "weapons", "ammo: gauntlet") == 0.0
-
-
 def test_weapons_key_switches(env, spot):
     """the weapon in hand the inputs show is the one his weapon key chose (once the switch is made)"""
     T.place(env, 0, spot)
