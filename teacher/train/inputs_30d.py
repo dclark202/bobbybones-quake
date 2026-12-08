@@ -97,8 +97,16 @@ def flatten_30c_kept(groups):
 #   the weight goes into the reader's bias (the token's mark), so the sums are the same to the half precision the row is rounded to.
 # - The eight new columns (NEW) are read by the encoders only, at weight 0 (enc.0; belief.inp for "trend known"); their averages and
 #   spreads are the measured ones.
+# - A column made live in 3.0d that 3.0c held (STARTS_AT_ZERO) keeps its place and its readers but every weight on it is set to 0 (its
+#   average and spread the measured ones), as the new ones.
 
 REMEASURED = (("hearing", "coming or going"),) + OLD_NOW[840:894]
+# (CARD C: "All start at zero weight") the inputs 3.0d makes live that 3.0c's list already held: their column was 0 on every frame in
+# 3.0c's game (tests/known_faults.py "coming or going constant 0"), so 3.0c's weights on it were never learnt from it. The conversion
+# sets every reader's weights on such a column to 0 (the hands' encoder, the brain, an attention token; the item picker, its tracker
+# and the fight lever do not read it, asserted), as the eight NEW columns; its average and spread are the measured ones.
+STARTS_AT_ZERO = (("hearing", "coming or going"),)
+CARD_C = NEW + STARTS_AT_ZERO                                # (every input of the card's C: the columns a built start holds at 0)
 # (made live in 3.0d: its 0.0 and 0.68 in 3.0c's save were not of a live input; and the 54 3.0a added, held at 0 and 1 in 3.0c's save:
 # its inputs "b24h", 840 to 893: the sight rays, close walls and cover, and the splash places)
 
@@ -159,9 +167,12 @@ def start_from_30c(ck, measured, deleted_values, keep=()):
             b[c] = (m_new[M[c]] - m_old[c]) / s_old[c]
         else:
             d[c] = float(deleted_values[old_names[c]])
+    for x in STARTS_AT_ZERO:                                 # (CARD C) an input made live: its old weights were never learnt; every
+        c = old_names.index(x)                               # reader's weights on it start at 0 (scale 0, nothing into a bias)
+        a[c], b[c] = 0.0, 0.0
     rep = dict(kept=[tuple(y) for y in keep], rescaled=[old_names[c] for c in range(907) if M[c] >= 0 and (a[c] != 1.0 or b[c] != 0.0)
-],
-               deleted=[old_names[c] for c in range(907) if M[c] < 0], new=list(NEW), moved=[])
+                                                         and old_names[c] not in STARTS_AT_ZERO],
+               deleted=[old_names[c] for c in range(907) if M[c] < 0], new=list(NEW), zeroed=list(STARTS_AT_ZERO), moved=[])
 
     def T(x_):
         return torch.as_tensor(x_, dtype=torch.float64)
@@ -284,6 +295,7 @@ def start_from_30c(ck, measured, deleted_values, keep=()):
                 z = np.float32(np.clip((np.float32(d[c]) - np.float32(mean_f[f])) / np.float32(sd_f[f]), -_FN.IN_CLIP, _FN.IN_CLIP))
                 B = B + W[:, f] * float(np.float16(z))
             else:                                                # (x_old = a x' + b: its norm's mean and spread follow)
+                assert a[c] != 0.0, "the fight lever reads an input that starts at zero weight: {}".format(old_names[c])
                 mean_f[f] = (mean_f[f] - b[c]) / a[c]
                 sd_f[f] = sd_f[f] / a[c]
         keepf = [f for f in range(W.shape[1]) if not (off <= f < off + len(oc) and M[oc[f - off]] < 0)]
