@@ -77,12 +77,11 @@ def test_claim_a_as_named(env):
 
 
 def test_claim_b_ways_constant_zero(env):
-    """Claim b: the seven 'ways' inputs are constant 0: TRUE. Their function returns its zeros before computing (the source has
-    statements after its first return), whatever his way and target"""
+    """Claim b: the seven 'ways' inputs are constant 0: TRUE. Their function returns zeros (the dead code that followed its return went
+    with the rename, W-038; 3.0d's list deletes them), whatever his way and target"""
     src = inspect.getsource(type(env)._in_ways)
     body = src.split('"""')[2]
-    first = body.index("return out")
-    assert "out[" in body[first:], "the dead code after the return"
+    assert body.strip().endswith("return out") and "out[" not in body, "the function makes nothing but zeros"
     a, b = T.open_pair(env, 300, 900)
     T.place(env, 0, a)
     for way, intent in ((0, 1), (1, 2), (2, 3)):

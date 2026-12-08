@@ -247,12 +247,16 @@ def choose(env, k, frames=60):
     return o
 
 
-def way_end(env, k):
+def way_end(env, k, own=False):
     """the route goal his goal k means from where he stands (game_targets._trip_goal) and the walking graph followed from his node
-    by its next steps: -> (the goal's place, the last node's place, the seconds to go along the chain)"""
+    by its next steps: -> (the goal's place, the last node's place, the seconds to go along the chain). own: on the field his ways
+    come from (the map's open jumps where it has them: game_targets._alt), else the walking map's"""
     R = env.route
+    if own:
+        R = next((ways for on, ways in env._alt() if on[0]), env.route)
     node = int(R.locate(env.state[:1, :3])[0])
-    g = int(env._trip_goal(np.array([k] + [0] * (env.n - 1)), np.array([node] * env.n))[0])
+    g = int(env._trip_goal(np.array([k] + [0] * (env.n - 1)), np.array([node] * env.n), None if R is env.route else R,
+                           who=np.arange(env.n))[0])
     assert g >= 0
     R = env._ways_rows(R)                                    # (3.0d, ENEMY_WAY: a hunting seat's goal is a row added for the frame)
     chain, t = [node], [float(R.T[g, node])]
@@ -316,7 +320,8 @@ def enemy_seen_away_from_goals(env):
 
 def test_intention_enemy_leads_to_a_goal_row(env, spot):
     """what the goal 'EN' does (the known fault's own test): its way ends at an item's or a holding place's goal, the one nearest
-    in seconds to where he believes the enemy is"""
+    in seconds to where he believes the enemy is; his ENEMY_WAY off (3.0c's value)"""
+    env.set_seat_values([0], {"ENEMY_WAY": False})
     a, b = enemy_seen_away_from_goals(env)
     k = G.INTENTS.index("EN")
     env.intent[0] = 0
@@ -326,18 +331,26 @@ def test_intention_enemy_leads_to_a_goal_row(env, spot):
     end, last, t = way_end(env, k)
     goals = np.concatenate([np.asarray(env.item_pos, np.float64), np.asarray(env.hold_pos, np.float64).reshape(-1, 3)])
     assert np.linalg.norm(goals[:, :2] - end[:2], axis=1).min() < 32.0
+    env.set_seat_values([0], {"ENEMY_WAY": True})
 
 
 def test_intention_enemy_leads_to_him(env, spot):
-    """the goal 'EN' (the enemy), his ENEMY_WAY on (3.0d, the settings file's): its way leads to where he believes the enemy is (within
-    200 units), the enemy standing 300 units or more from every item and holding place"""
+    """the goal 'EN' (the enemy), his ENEMY_WAY on (3.0d, the settings file's): its goal is where he believes the enemy is (within 200
+    units), the enemy standing 300 units or more from every item and holding place, and the walking graph's next steps end at the
+    standing point nearest that place among those his ways reach (game/enemy_way.py; the ways' table, game/ways_between.py)"""
     env.set_seat_values([0], {"ENEMY_WAY": True})
     a, b = enemy_seen_away_from_goals(env)
     env.intent[0] = 0
     env.intent_done[0] = True
     choose(env, G.INTENTS.index("EN"))
-    end, last, t = way_end(env, G.INTENTS.index("EN"))
-    assert np.linalg.norm(end - b) < 200.0
+    end, last, t = way_end(env, G.INTENTS.index("EN"), own=True)
+    R = next((ways for on, ways in env._alt() if on[0]), env.route)
+    W, _ = env._en_tables(R)
+    here = int(np.asarray(W.nearest_point(env.state[:1, :3]))[0])
+    reach = W.T[:, here] < 1e8
+    nodes = np.asarray(R.nodes, np.float64)
+    want = nodes[int(np.argmin(np.where(reach, (((nodes - end) * np.array([1.0, 1.0, 2.0])) ** 2).sum(1), np.inf)))]
+    assert np.linalg.norm(end - b) < 200.0 and np.linalg.norm(last - want) < 1e-3 and np.all(np.diff(t) < 0)
 
 
 @pytest.mark.xfail(strict=True, reason=K.text("the enemy goal leads to an item"))

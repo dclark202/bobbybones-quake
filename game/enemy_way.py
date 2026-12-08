@@ -1,5 +1,6 @@
 """(3.0d, CARD A1; W-059 stage 2b edit 1) "The enemy" leads to the enemy: for a seat whose per-player setting ENEMY_WAY is on and
-whose target is "the enemy", the way leads to the standing point nearest the place he believes the enemy at (his seen place while
+whose target is "the enemy", the way leads to the standing point nearest the place he believes the enemy at (the nearest his ways
+reach from where he stands: a ledge they cannot reach gives the nearest point they can) (his seen place while
 seen: the hunt reader's believed place, _bel_src("hunt")), over the ways between any two standing points (game/ways_between.py), on
 the field his ways come from and, for his legs, on the movement network's own field. Methods of the game (DuelEnv).
 
@@ -81,7 +82,7 @@ class GameEnemyWayPart:
         """this frame's slot of a hunting seat (ENEMY_WAY, his target the enemy) with the place he believes the enemy at -> k"""
         ew = getattr(self, "_en_way", None)
         if ew is None:
-            ew = self._en_way = dict(slot={}, place=[], ext={})
+            ew = self._en_way = dict(slot={}, place=[], seat=[], ext={})
         seat = int(seat)
         place = np.asarray(place, np.float32).reshape(3)
         if seat in ew["slot"]:
@@ -92,6 +93,7 @@ class GameEnemyWayPart:
             return k
         k = ew["slot"][seat] = len(ew["place"])
         ew["place"].append(place)
+        ew["seat"].append(seat)
         ew["ext"] = {}
         return k
 
@@ -108,12 +110,23 @@ class GameEnemyWayPart:
             got = tab[id(field)] = (field, WB.Ways(field, name), _LinkTable(field))
         return got[1], got[2]
 
-    def _en_rows(self, field, places):
-        """the rows of field for goals at places [k, 3]: dict of T, next, via, move, jlink, kind [k, n] (kind: the movement network's
-        next_kind), jd, ji (the first jump ahead, where the field has jumps), goals [k, 3], and the standing points b [k]"""
+    def _en_rows(self, field, places, seats):
+        """the rows of field for goals at places [k, 3] of the seats `seats` [k]: dict of T, next, via, move, jlink, kind [k, n] (kind:
+        the movement network's next_kind), jd, ji (the first jump ahead, where the field has jumps), goals [k, 3], and the standing
+        points b [k]: for each, the standing point nearest the place (as the field locates a place: height counting double) among
+        those his way on this field reaches from the point he stands at (the nearest of all where he can reach it; a ledge his ways
+        cannot reach gives the nearest one they can)"""
         W, L = self._en_tables(field)
         places = np.asarray(places, np.float32).reshape(-1, 3)
+        nodes = np.asarray(field.nodes, np.float64)
+        here = np.asarray(W.nearest_point(np.asarray(self.state[np.asarray(seats, np.int64), :3], np.float32)), np.int64).reshape(-1)
         b = np.asarray(W.nearest_point(places), np.int64).reshape(-1)
+        for r in range(len(b)):
+            if W.T[b[r], here[r]] >= 1e8:
+                reach = W.T[:, here[r]] < 1e8
+                if reach.any():
+                    dd = (((nodes - places[r]) * np.array([1.0, 1.0, 2.0])) ** 2).sum(1)
+                    b[r] = int(np.argmin(np.where(reach, dd, np.inf)))
         n = len(field.nodes)
         T = W.T[b].astype(np.float32)
         nxt = W.step[b].astype(np.int32)
@@ -136,7 +149,7 @@ class GameEnemyWayPart:
         got = ew["ext"].get(id(field))
         if got is not None and got[0] is field:
             return got[1]
-        R = self._en_rows(field, np.stack(ew["place"]))
+        R = self._en_rows(field, np.stack(ew["place"]), ew["seat"])
         X = copy.copy(field)
         X.T = np.concatenate([field.T, R["T"]])
         X.next = np.concatenate([field.next, R["next"]])
