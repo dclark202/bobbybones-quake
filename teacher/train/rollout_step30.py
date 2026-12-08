@@ -104,6 +104,9 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
         rs.h2s0 = ctx.H2S.snap()
     NI_H = ctx.ACTION_DIMS[ctx.I_HEAD]
     rs.NI_H = NI_H
+    rs.KEPT_H = torch.ones(NI_H, dtype=torch.bool, device=dev)   # (the item picker's targets his network can play; the readout
+    if not ctx.HOLD_T:                                           # fight.lever.sizes.items reads only these: the holding places,
+        rs.KEPT_H[int(E_.HOLD_INTENT):int(E_.HOLD_INTENT) + int(E_.HOLD_SLOTS)] = False   # held at HOLD_OUT, are left out)
     rs.HD_ = C.get("hd")
     if rs.HD_ is None:
         rs.HD_ = dict(
@@ -361,7 +364,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
             sm_ = rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
             if bool(sm_.any()):
                 cz_ = lambda z_: (z_.float() - z_.float().mean(-1, keepdim=True)).norm(dim=-1)[sm_].sum().double()
-                rs.FSZ_ += torch.stack([cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H]), lva_[sm_].abs().sum().double(),
+                rs.FSZ_ += torch.stack([cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H][:, rs.KEPT_H]),lva_[sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), torch.zeros((), dtype=torch.float64, device=dev),
                                         sm_.sum().double(), rs.FG_["lev"][sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), rs.FG_["lev"][sm_].sum().double()])
