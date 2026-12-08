@@ -348,6 +348,7 @@ def main(argv=None):
     ap.add_argument("--label", default="")
     ap.add_argument("--device", default=None, choices=("cuda", "cpu"), help="the torch check's device (none: the card when free, as the rollout)")
     ap.add_argument("--numpy", action="store_true", help="the numpy player (teacher/policy.py) in place of the torch one: the proof against it only")
+    ap.add_argument("--resume", action="store_true", help="play only the jobs of --out that have no result yet (a job that failed)")
     a = ap.parse_args(argv)
     lower_priority()
     os.makedirs(a.out, exist_ok=True)
@@ -362,7 +363,10 @@ def main(argv=None):
     jobs, told = build_jobs(a, work)
     log("check: {} against {}, {} games of {:g} min on {} maps, seed {}; {}".format(a.he, a.opp, a.games, a.minutes, len(a.maps.split(",")), a.seed,
                                                                                    json.dumps(told)))
-    run_jobs(jobs, a.procs, log)
+    todo = [j for j in jobs if not (a.resume and os.path.exists(j["_out"]))]
+    if len(todo) < len(jobs):
+        log("resumed: {} of {} jobs already have their result and are not played again".format(len(jobs) - len(todo), len(jobs)))
+    run_jobs(todo, a.procs, log)
     maps = {}
     for mp in a.maps.split(","):
         res = [json.load(open(j["_out"])) for j in jobs if j["map"] == mp and os.path.exists(j["_out"])]
