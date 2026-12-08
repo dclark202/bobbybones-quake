@@ -84,7 +84,6 @@ def _build_delta(env, E_, fight22_w, last, info, want_, G):
     if want_:
         delta["fgf"] = [fight22_w.pack(env)]
     delta["way_trips"] = list(getattr(env, "way_trips", ()))
-    delta["rdr"] = [np.zeros(env.n, np.int8)]
     ev = info["events"]
     delta["kills_even"] = sum(1 for e in ev if e["killer"] >= 0 and e["killer"] != e["victim"] and e["killer"] % G % 2 == 0)
     delta["kills_odd"] = sum(1 for e in ev if e["killer"] >= 0 and e["killer"] != e["victim"] and e["killer"] % G % 2 == 1)

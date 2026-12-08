@@ -40,12 +40,12 @@ def fkey_add(lg, f, fire_o):
     return torch.cat([lg[..., :fire_o], lg[..., fire_o:fire_o + 2] + f, lg[..., fire_o + 2:]], -1)
 
 
-def head_masks(ctx, dc, lv, lo, act=None, ent=False, rd=None):
+def head_masks(ctx, dc, lv, lo, act=None, ent=False):
     """Per output, the mask of the frames where his choice counts (in the log-probability; ent=True: in the entropy bonus), None for
     every frame. The key outputs count on the frames his hand read them (dc; the vertical key's log-probability is its own JumpCat's,
     every frame, its entropy on dc); his target on the frames a choice was live (lv); the legs switch and the way outputs never (3.0d
     plays neither: they stay in the network's shape and are never scored); the outputs his movement network takes over (L_TAKES) not on
-    the frames it moved him (lo); the target and the weapon key not on a drill's frames (rd, or None: no drill); in the entropy, an output
+    the frames it moved him (lo); in the entropy, an output
     of a key set not where the whole set was open (its width bonus)."""
     out = []
     for j in range(len(ctx.ACTION_DIMS)):
@@ -57,8 +57,6 @@ def head_masks(ctx, dc, lv, lo, act=None, ent=False, rd=None):
             m = None
         if j in ctx.L_TAKES:
             m = (1.0 - lo) if m is None else m * (1.0 - lo)
-        if rd is not None and j in (ctx.I_HEAD, ctx.HAND_HEAD):
-            m = (1.0 - rd) if m is None else m * (1.0 - rd)
         if ent and j in ctx.KS_HEADS:
             fr_ = (act[..., j] != TP.KS_CODE + (1 << ctx.ACTION_DIMS[j]) - 1).to(dc.dtype)
             m = fr_ if m is None else m * fr_
@@ -107,13 +105,7 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     w_group = [groups[w % len(groups)] for w in range(a.workers)]
     w_match = [max(2, (2 * a.matches // g_) // 2 * 2) for g_ in w_group]
     w_map = [maps[w % len(maps)] for w in range(a.workers)]
-    move_maps = [m_ for m_ in a.move_maps.split(",") if m_]
-    w_group += [2] * len(move_maps)
-    w_match += [max(2, (a.move_matches or a.matches // 2) // 2 * 2)] * len(move_maps)
-    w_map += move_maps
-    ctx.move_maps = move_maps
     ctx.w_group, ctx.w_match, ctx.w_map = w_group, w_match, w_map
-    ctx.w_move = [w >= a.workers for w in range(len(w_map))]
     pipes, procs = [], []
     for w in range(len(w_map)):
         p_main, p_work = mp.Pipe()
@@ -159,7 +151,9 @@ def _inspect_ck0(ctx):
     require(ck0_.get("head") is None and ck0_.get("slow") is None, "the save has a v0.4 head or slow halves: 3.0c's network has neither")
     ctx.UNI_CK = ck0_.get("legs_unify")
     ctx.AUX_SAVE = dict(aux_heads=ck0_.get("aux_heads")) if any(k_.startswith("aux.") for k_ in ck0_["model"]) else {}
-    ctx.AUX_CK = tuple(h_ for h_ in ("target", "strength", "first", "near") if "aux.{}.weight".format(h_) in ck0_["model"])
+    require(not any("aux.{}.weight".format(h_) in ck0_["model"] for h_ in ("target", "strength", "first")),
+            "NOT STARTED: the save has the aux questions target, strength or first: 3.0c's network has none")
+    ctx.AUX_CK = ("near",) if "aux.near.weight" in ck0_["model"] else ()
     ctx.TRK_CK = ck0_.get("track") if any(k_.startswith("track.") for k_ in ck0_["model"]) else None
     ctx.BEL_CK = ck0_.get("belief") if any(k_.startswith("belief.") for k_ in ck0_["model"]) else None
     ctx.TRZ_CK = ck0_.get("track_z") if any(k_.startswith("trackz.") for k_ in ck0_["model"]) else None
@@ -186,12 +180,10 @@ def _setup_aux(ctx, a, E_):
         print("attention: " + attn_.describe(ctx.ATT), flush=True)
     ctx.AUX_W = float(a.aux)
     ctx.AUX_HEADS = tuple(x_ for x_ in a.aux_heads.split(",") if x_)
-    assert all(x_ in ("place", "appear", "fight", "items", "target", "strength", "first", "near") for x_ in ctx.AUX_HEADS), a.aux_heads
-    ctx.AUX_Q = tuple(h_ for h_ in ("target", "strength", "first", "near") if ctx.AUX_W > 0 and h_ in ctx.AUX_HEADS)
-    ctx.AUX_NEW = tuple(h_ for h_ in ("target", "strength", "first", "near") if h_ in ctx.AUX_Q or h_ in ctx.AUX_CK)
-    ctx.AUX_NN = dict(target=len(getattr(E_, "INTENTS", ())), strength=4 + len(E_.WEAPONS), first=6, near=2 * len(getattr(E_, "INTENTS", ())))
-    ctx.AUX_KO = (("target", 0, ctx.AUX_NN["target"]), ("strength", 0, 4), ("strength", 4, ctx.AUX_NN["strength"]), ("first", 0, 3), ("first", 3, 6))
-    ctx.AUX_KN = tuple(hi_ - lo_ for _, lo_, hi_ in ctx.AUX_KO) + (ctx.AUX_NN["target"],)
+    assert all(x_ in ("place", "appear", "fight", "items", "near") for x_ in ctx.AUX_HEADS), a.aux_heads
+    ctx.AUX_NEAR = ctx.AUX_W > 0 and "near" in ctx.AUX_HEADS  # (the nearby-target question: learnt when named)
+    ctx.AUX_NEW = ("near",) if (ctx.AUX_NEAR or ctx.AUX_CK) else ()
+    ctx.AUX_NN = dict(target=len(getattr(E_, "INTENTS", ())), near=2 * len(getattr(E_, "INTENTS", ())))
     ctx.AUX_COLS = getattr(E_, "AUX_COLS", None)
     assert ctx.AUX_COLS is not None, "the game names no aux columns (AUX_COLS)"
     ctx.AUX_IX = {k_: i_ for i_, k_ in enumerate(ctx.AUX_COLS)}
@@ -203,18 +195,14 @@ def _setup_aux(ctx, a, E_):
     ctx.AUX_MI = torch.tensor([0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5], device=ctx.dev)
     if ctx.AUX_NEW:
         ctx.AUX_SAVE["aux_heads"].update({h_: ctx.AUX_NN[h_] for h_ in ctx.AUX_NEW})
-    if ctx.AUX_Q:
-        ctx.AUX_FW = a.steps - a.steps // 4
-        ctx.AUX_SAVE["aux_heads"].update(target_classes=tuple(E_.INTENTS), band_edges=tuple(getattr(E_, "AUX_BANDS", ())),
-                                         weapon_classes=tuple(E_.WEAPONS), first_classes=("nobody", "he", "another"), first_frames=ctx.AUX_FW)
-    if "near" in ctx.AUX_Q:
+    if ctx.AUX_NEAR:
         ctx.AUX_NW = max(1, min(int(a.aux_near_frames), a.steps - a.steps // 4))
         ctx.AUX_SAVE["aux_heads"].update(near_classes=tuple(E_.INTENTS), near_frames=ctx.AUX_NW)
     ctx.AUX_FRESH = float(a.aux_fresh)
     ctx.AUX_TW, ctx.AUX_TAILD, ctx.AUX_LIFE, ctx.AX2_ST = 0, None, None, {}
     assert 0.0 <= ctx.AUX_FRESH <= AL_.AUX_BEL_AGE
     ctx.AUX_TW = max(([ctx.AUX_FR[0]] if "appear" in ctx.AUX_HEADS else []) + ([ctx.AUX_FR[1], ctx.AUX_FR[2]] if "fight" in ctx.AUX_HEADS else [])
-                     + ([ctx.AUX_FW] if "first" in ctx.AUX_Q else []) + ([ctx.AUX_NW] if "near" in ctx.AUX_Q else []) + [0])
+                     + ([ctx.AUX_NW] if ctx.AUX_NEAR else []) + [0])
     ctx.BEL_IX = np.array([E_.col("v02 believed", n_) for n_ in (
         "a place is believed", "believed place: forward", "believed place: left", "believed place: up", "how far he can have got since")], np.int64)
     ctx.BEL_SEEN = [0]
@@ -280,7 +268,6 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.TRK_IX = {k_: i_ for i_, k_ in enumerate(cols_)} if ctx.TRK_ON else None
     ctx.TRK_TC = [ctx.TRK_IX[c_] for c_ in track_.COLS] if ctx.TRK_ON else None
     ctx.TRZ_TC = [ctx.TRK_IX[c_] for c_ in trz_.COLS] if ctx.TRZ_ON else None
-    ctx.TRK_K = [0.0, 0.0]
     ctx.TRZ_PRIOR = np.zeros((len(zonemap_.MAPS), trz_.MAX_Z))
     ctx.H2L, ctx.H2 = ctx.H2_CK, True
     assert ctx.H2L is not None

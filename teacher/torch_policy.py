@@ -13,13 +13,12 @@ THE API
         the save's network (Policy, every weight by load_state_dict(strict=True)) and its shadow win value (win_value's module, the save's
         top-level "win_value", strict); refuses a save outside 3.0c's configuration (teacher/train/save30.py check_config and check_torch here);
         the layouts (ATT, TRK_L, ...) are the save's own (set_layouts). ck: the checkpoint dict.
-    net.step(x, h, xl=None, bt=None, g2=None, rd=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
+    net.step(x, h, xl=None, bt=None, g2=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
         x   [n, 907] the normalised inputs (the trainer's norm(): rounded to half precision); the rule fade is applied inside (hx)
         h   [n, 512] the fast memory before the frame
         xl  [n, 66] the movement network's inputs (the game's legs_prep())
         bt  [n, 69] the brain's token (btoken.Token.features, as the rollout makes it)
         g2  head2.State.adds(net.head2): the item picker's adds
-        rd  [n] 0/1: a rail drill's frame (rdr_emb), None: none
       logits: every add in (the item picker's mix and add, the weapon key's add, the legs' gate and motor layer, the turn's opening, the
       zoom mask); not in: the pull and the lever (the rollout adds them after, head2.add_bias)
     net.v2(h), head2.value(net.head2, s, h), net.track(sb), net.trackz(sb), net.ahead(sb), net.control["belief"](sb), net.belief
@@ -282,7 +281,8 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.rfg = RULE_FADE_G                               # (--rule-fade) the gate: a plain number, not a weight; the mask made for it
         self.rf_m = None
         self.head2 = head2_.make_module(H2L)                 # (--head2) sim/head2.py
-        self.rdr_emb = nn.Parameter(torch.zeros(256))        # (2.2e, RDRILL) the hands told "a drill": zeros
+        self.rdr_emb = nn.Parameter(torch.zeros(256))        # (2.2e, RDRILL) the hands told "a drill": kept in the saves; nothing adds it
+        #                                                      since W-073 (no drill runs: the workers never had one in 3.0d)
         self.turn_mid_g = TURN_MID_G
         self.hold_targets = True                             # (3.0d, A3) the network's own HOLD_TARGETS (its save's player block; none: true, as 3.0c)
         self.move_aim = None                                 # (3.0d, B) the movement-and-aim part when the network has one (add_move_aim)
@@ -330,7 +330,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         assert uni_["gate"]
         return dadd, gfn
 
-    def step(self, x, h, xl=None, bt=None, g2=None, rd=None, value=True):
+    def step(self, x, h, xl=None, bt=None, g2=None, value=True):
         """one frame of his hands, the one code path of the trainer's rollout and the checks' seats: (his logits, his value [n] or None
         when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
         and motor added to his logits, or None) for the readers of the frame."""
@@ -341,8 +341,6 @@ class Policy(nn.Module):                                     # [3246-3562]
         ein_ = e if dadd is None else e + dadd               # (--legs-feat: only his fast GRU reads the legs' features)
         if g2 is not None:                                   # (--head2) the strategy head's plan into his fast GRU's input
             ein_ = ein_ + g2[0]
-        if rd is not None:                                   # (2.2e, RDRILL) a drill's frame, told (rd [n] 0/1; None: none)
-            ein_ = ein_ + self.rdr_emb.to(ein_.dtype) * rd.to(ein_.dtype)[:, None]
         h = self.gru(ein_, h)
         self.zl = h                                          # (what the outputs read: his memory)
         lg_ = self.pi(h)

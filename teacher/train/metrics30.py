@@ -68,10 +68,8 @@ def post_epoch_learners(ctx, u):
         u.tz_acc = u.tz_acc.cpu()
     u.ax_s, u.ax_n, u.ax_w = u.ax_s.cpu(), u.ax_n.cpu(), float(u.ax_w)
     u.mb_s = u.mb_s.cpu()
-    if ctx.AUX_Q:
-        u.gx_s, u.gx_n, u.gx_h = u.gx_s.cpu(), u.gx_n.cpu(), [x_.cpu() for x_ in u.gx_h]
-        if "near" in ctx.AUX_Q:
-            u.nx_s, u.nx_n, u.nx_h = u.nx_s.cpu(), u.nx_n.cpu(), [x_.cpu() for x_ in u.nx_h]
+    if ctx.AUX_NEAR:
+        u.nx_s, u.nx_n, u.nx_h = u.nx_s.cpu(), u.nx_n.cpu(), [x_.cpu() for x_ in u.nx_h]
     u.CTL_REC = None
     if ctx.CTL_ON:
         t_ctl = time.time()

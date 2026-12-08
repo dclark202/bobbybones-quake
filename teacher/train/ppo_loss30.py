@@ -44,25 +44,14 @@ def aux_loss(ctx, u, chunk, hs_all, wgt, epoch):
         fight=(ce_ * wm_[..., 2]).sum() / wn_[2] + (e_dm.pow(2) * wm_[..., 3]).sum() / wn_[3],
         items=(e_it[..., 0].pow(2) * wm_[..., 4]).sum() / wn_[4] + (e_it[..., 1].pow(2) * wm_[..., 5]).sum() / wn_[5],
     )
-    if ctx.AUX_Q:
-        ak_ = ctx30.hsel(ctx, u.AUX_K, 1, chunk, ci_).long()
-        wk_ = ctx30.hsel(ctx, u.AUX_KM, 1, chunk, ci_).float() * wa_[..., None]
-        wkn_ = wk_.sum((0, 1)).clamp(min=1.0)
-        og_ = {h_: aux_o(ctx, h_, hx_) for h_ in ctx.AUX_Q}
-        cg_ = {}
-        for j_, (h_, lo_, hi_) in enumerate(ctx.AUX_KO):
-            if h_ in og_:
-                o_, y_ = og_[h_][..., lo_:hi_], ak_[..., j_].clamp(max=hi_ - lo_ - 1)
-                cg_[j_] = (o_, nn.functional.cross_entropy(o_.reshape(-1, hi_ - lo_), y_.reshape(-1), reduction="none").view(y_.shape), y_)
-        for h_ in ctx.AUX_Q:
-            al_[h_] = sum((cg_[j_][1] * wk_[..., j_]).sum() / wkn_[j_] for j_ in range(5) if ctx.AUX_KO[j_][0] == h_)
-        if "near" in ctx.AUX_Q:
-            an_ = ctx30.hsel(ctx, u.AUX_N, 1, chunk, ci_).long().clamp(max=ctx.AUX_NN["target"] - 1)
-            wr_ = ctx30.hsel(ctx, u.AUX_NM, 1, chunk, ci_).float() * wa_[..., None]
-            wrn_ = wr_.sum((0, 1)).clamp(min=1.0)
-            on_ = og_["near"].view(og_["near"].shape[0], og_["near"].shape[1], 2, ctx.AUX_NN["target"])
-            cn_ = nn.functional.cross_entropy(on_.reshape(-1, ctx.AUX_NN["target"]), an_.reshape(-1), reduction="none").view(an_.shape)
-            al_["near"] = (cn_[..., 0] * wr_[..., 0]).sum() / wrn_[0] + (cn_[..., 1] * wr_[..., 1]).sum() / wrn_[1]
+    if ctx.AUX_NEAR:
+        an_ = ctx30.hsel(ctx, u.AUX_N, 1, chunk, ci_).long().clamp(max=ctx.AUX_NN["target"] - 1)
+        wr_ = ctx30.hsel(ctx, u.AUX_NM, 1, chunk, ci_).float() * wa_[..., None]
+        wrn_ = wr_.sum((0, 1)).clamp(min=1.0)
+        og_ = aux_o(ctx, "near", hx_)
+        on_ = og_.view(og_.shape[0], og_.shape[1], 2, ctx.AUX_NN["target"])
+        cn_ = nn.functional.cross_entropy(on_.reshape(-1, ctx.AUX_NN["target"]), an_.reshape(-1), reduction="none").view(an_.shape)
+        al_["near"] = (cn_[..., 0] * wr_[..., 0]).sum() / wrn_[0] + (cn_[..., 1] * wr_[..., 1]).sum() / wrn_[1]
     if epoch == 0:
         with torch.no_grad():
             mv_ = torch.stack([
@@ -90,24 +79,14 @@ def aux_loss(ctx, u, chunk, hs_all, wgt, epoch):
             for b_ in range(4):
                 w_ = wp_ * (bd_ == b_).float()
                 u.mb_s[b_] += ctx30.HC_(torch.stack([w_.sum(), (hd_ * w_).sum(), (be_ * w_).sum(), ((hd_ < be_).float() * w_).sum()]).double())
-            if ctx.AUX_Q:
-                for j_, (o_, c_, y_) in cg_.items():
-                    r_ = (o_.argmax(-1) == y_).float()
-                    u.gx_s[j_] += ctx30.FV_((c_ * wk_[..., j_]).sum())
-                    u.gx_s[5 + j_] += ctx30.FV_((r_ * wk_[..., j_]).sum())
-                    u.gx_h[j_] += ctx30.BC_(y_.reshape(-1), wk_[..., j_].reshape(-1).double(), ctx.AUX_KN[j_])
-                    if j_ == 0:
-                        u.gx_s[10] += ctx30.FV_((r_ * wk_[..., 5]).sum())
-                        u.gx_h[5] += ctx30.BC_(y_.reshape(-1), wk_[..., 5].reshape(-1).double(), ctx.AUX_KN[5])
-                u.gx_n += ctx30.HC_(wk_.sum((0, 1)).double())
-                if "near" in ctx.AUX_Q:
-                    rn_ = (on_.argmax(-1) == an_).float()
-                    for j_ in range(4):
-                        u.nx_s[2 + j_] += ctx30.FV_((rn_[..., j_ % 2] * wr_[..., j_]).sum())
-                        u.nx_h[j_] += ctx30.BC_(an_[..., j_ % 2].reshape(-1), wr_[..., j_].reshape(-1).double(), ctx.AUX_NN["target"])
-                    u.nx_s[0] += ctx30.FV_((cn_[..., 0] * wr_[..., 0]).sum())
-                    u.nx_s[1] += ctx30.FV_((cn_[..., 1] * wr_[..., 1]).sum())
-                    u.nx_n += ctx30.HC_(wr_.sum((0, 1)).double())
+            if ctx.AUX_NEAR:
+                rn_ = (on_.argmax(-1) == an_).float()
+                for j_ in range(4):
+                    u.nx_s[2 + j_] += ctx30.FV_((rn_[..., j_ % 2] * wr_[..., j_]).sum())
+                    u.nx_h[j_] += ctx30.BC_(an_[..., j_ % 2].reshape(-1), wr_[..., j_].reshape(-1).double(), ctx.AUX_NN["target"])
+                u.nx_s[0] += ctx30.FV_((cn_[..., 0] * wr_[..., 0]).sum())
+                u.nx_s[1] += ctx30.FV_((cn_[..., 1] * wr_[..., 1]).sum())
+                u.nx_n += ctx30.HC_(wr_.sum((0, 1)).double())
     return u.aux_w * sum(al_[k_] for k_ in ctx.AUX_HEADS)
 
 

@@ -1,5 +1,5 @@
 """The item picker's tracker: its rows from the rings (o22_tracker_rows) and its lesson; the brain readouts' per-frame
-stats and pay (trk_frame); 3.0d's per-frame readouts (d30_frame). Reads ctx and the rollout's buffers."""
+stats (trk_frame); 3.0d's per-frame readouts (d30_frame). Reads ctx and the rollout's buffers."""
 import sys
 import time
 
@@ -178,7 +178,7 @@ def trk_stats_new(ctx):
     nb_ = len(TRK_BINS)
     return dict(err=[[] for _ in range(nb_)], bel=[[] for _ in range(nb_)], n=np.zeros(nb_), ll=np.zeros((nb_, len(track_.PARTS))),
                 band=np.zeros(nb_), hand=np.zeros(nb_), own=np.zeros(nb_), sd=np.zeros(nb_), bel_ok=np.zeros(nb_), score=np.zeros(nb_),
-                pay_sum=0.0, pay_abs=0.0, pay_hidden=0.0, pay_mine=0.0, scorings=0, seats=0, pairs_on=0,
+                scorings=0, seats=0, pairs_on=0,
                 z=trz_stats_new(nb_) if ctx.TRZ_ON else None)
 
 
@@ -310,15 +310,13 @@ def trz_stats_end(Z_):
     return out_
 
 
-def trk_frame(ctx, net, aux_np, w_t, TS, k, z=None):
+def trk_frame(ctx, net, aux_np, w_t, TS, z=None):
     with torch.no_grad():
         o_ = net.track((net.zl if z is None else z).float()).float()
         y_ = torch.from_numpy(np.ascontiguousarray(aux_np[:, ctx.TRK_TC], dtype=np.float32)).to(o_.device)
         on_np = aux_np[:, ctx.TRK_IX["trk_on"]] > 0.5
-        on_ = torch.from_numpy(on_np).to(o_.device)
         ll_ = track_.loglik(o_, y_, floor=True)
         sc_ = (ll_ * track_.wvec(ctx.TRK_PARTS, o_)).sum(-1)
-        pay_ = track_.pair_pay(sc_, on_, k) if k > 0 else None
         llp_ = track_.loglik(o_, y_, floor=False).cpu().numpy()
         mu_, sd_, bd_, hd_, ow_ = (x_.cpu().numpy() for x_ in track_.readable(o_))
     sc_, en_ = sc_.cpu().numpy(), np.arange(len(on_np)) ^ 1
@@ -327,15 +325,8 @@ def trk_frame(ctx, net, aux_np, w_t, TS, k, z=None):
     TS["scorings"] += 1
     TS["pairs_on"] += int(both_.sum()) // 2
     TS["seats"] += int(me_.sum())
-    if pay_ is not None:
-        pn_ = pay_.cpu().numpy()
-        hid_ = (aux_np[:, ctx.TRK_IX["en_in_view"]] < 0.5) & (aux_np[en_, ctx.TRK_IX["en_in_view"]] < 0.5)
-        TS["pay_sum"] += float(pn_[both_].sum())
-        TS["pay_abs"] += float(np.abs(pn_[me_]).sum())
-        TS["pay_hidden"] += float(np.abs(pn_[me_ & hid_]).sum())
-        TS["pay_mine"] += float(pn_[me_].sum())
     if not me_.any():
-        return pay_
+        return
     ix_ = np.nonzero(me_)[0]
     A_ = aux_np[ix_]
     us_ = A_[:, ctx.TRK_IX["unseen_s"]]
@@ -363,14 +354,13 @@ def trk_frame(ctx, net, aux_np, w_t, TS, k, z=None):
         TS["score"][j_] += sc_[ix_][m_].sum()
     if TS.get("z") is not None and z is not None:
         trz_frame(ctx, TS, net, z, aux_np, ix_, b_, mu_[ix_], er_)
-    return pay_
 
 
-def trk_stats_end(ctx, TS, k):
+def trk_stats_end(ctx, TS):
     if TS is None:
         return None
     mins_ = TS["seats"] * ctx.TRK_EVERY * ctx.E_.DT / 60.0
-    out_ = dict(k=round(k, 5), scorings=TS["scorings"], seat_minutes=round(mins_, 1), by=dict())
+    out_ = dict(scorings=TS["scorings"], seat_minutes=round(mins_, 1), by=dict())
     for j_, nm_ in enumerate(TRK_BINS):
         n_ = TS["n"][j_]
         if n_ <= 0:
@@ -386,9 +376,6 @@ def trk_stats_end(ctx, TS, k):
         )
     if TS.get("z") is not None:
         out_["z"] = trz_stats_end(TS["z"])
-    if mins_ > 0:
-        out_["pay"] = dict(abs_per_player_min=round(TS["pay_abs"] / mins_, 4), net_per_player_min=round(TS["pay_mine"] / mins_, 4),
-                           hidden_share=round(TS["pay_hidden"] / max(1e-9, TS["pay_abs"]), 4), pairs_sum=float(TS["pay_sum"]))
     return out_
 
 

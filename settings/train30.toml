@@ -45,8 +45,6 @@ control_w                    = 1.0                      # factor on the control 
 control_warm                 = 60.0                     # the control lesson's factor rises 0 -> 1 over this many minutes after control_start [minutes of training (mins clock, summed across restarts)]
 
 
-[fgt]
-
 [fight]
 fight_epochs                 = 2                        # epochs of the lever (fight network) lesson over each rollout's readings [count of passes]
 fight_pass_every             = 4                        # which of his seats' fight readings join the pass lesson: seat index mod k == reading index mod k [count (every k-th seat)]
@@ -82,11 +80,6 @@ lr_end                       = 1.0                      # the rate decays linear
 lr_minutes                   = 1440.0                   # length of the linear lr decay on the mins clock from 0 (mins is already past it, so the end value holds) [minutes of training (mins clock, summed across restarts)]
 lr_warm                      = 60.0                     # lr warm-up: the factor rises 0.1 -> 1 over this many minutes after lr_warm_start [minutes of training (mins clock, summed across restarts)]
 lr_warm_start                = 27088.03                 # the minute the lr warm-up counts from (before it the factor is 0.1) [minute on the training clock (mins: minutes of training summed across restarts, policy.pt's 'minutes')]
-
-[obs]
-obs_dump                     = ""                       # if set, the raw inputs of updates obs_dump_from..obs_dump_to are saved to this .npy file [path (empty = off)]
-obs_dump_from                = 8                        # first update whose raw inputs are dumped (only with obs_dump) [updates (this process's count)]
-obs_dump_to                  = 20                       # last update dumped; the file is written at it (only with obs_dump) [updates (this process's count)]
 
 [overlap]
 overlap_is_cap               = 2.0                      # importance weights pi_prox/pi_played on each frame are clamped at this (decoupled PPO) [ratio cap]
@@ -166,8 +159,6 @@ long_gamma                   = 0.9998                   # discount of the second
 map = "bloodrun,aerowalk,lostworld,sinister,furiousheights,battleforged,campgrounds,hektik,toxicity,cure"   # maps given to the workers round-robin (worker w plays map w mod the list's length) [comma list of map names]
 matches                      = 168                      # duels each worker runs at once (players = 2 x matches per worker) [count of games per worker]
 minibatches                  = 360                      # players split into this many pieces per PPO epoch (3 epochs); also the pull proof's stride [count of pieces]
-move_maps                    = ""                       # one extra movement-only worker per map listed; empty = none [comma list of map names]
-move_matches                 = 0                        # games per extra movement worker (0 = matches / 2); unused with no move_maps [count of games]
 norm_sum_l2                  = 0                        # 1 = the lever net's L2 decay on all layers; 0 = its first and last layers only [on/off]
 out22_lr                     = 0.001                    # Adam rate of head2's tracker (trk), set again at each lesson [learning rate (Adam)]
 runs_dir                     = "data/runs"              # the folder the run's own folder is made in [path (from the repository root)]

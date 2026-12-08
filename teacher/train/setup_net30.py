@@ -9,6 +9,7 @@ import torch
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import torch_policy as TP
+from teacher.train import ctx30
 from teacher.train.ctx30 import require
 
 
@@ -135,10 +136,6 @@ def _setup_opt_groups(ctx):
 
 def _resume_checkpoint(ctx):
     a, pol, opt, dev, out = ctx.a, ctx.pol, ctx.opt, ctx.dev, ctx.out
-    ctx.obs_mean, ctx.obs_var, ctx.obs_count = np.zeros(ctx.OBS_DIM), np.ones(ctx.OBS_DIM), 1e-4
-    ctx.elapsed0 = 0.0
-    if not os.path.exists(os.path.join(out, "policy.pt")):
-        return
     ck = torch.load(os.path.join(out, "policy.pt"), weights_only=False, map_location=dev)
     ctx.load_net(pol, ck["model"])
     assert "turn_mid30" in ck
@@ -148,10 +145,11 @@ def _resume_checkpoint(ctx):
         raise SystemExit("REFUSED: the save {} holds turn_mid30.g {} and the settings file {} names turn_mid_g {}".format(
             os.path.join(out, "policy.pt"), ctx.TURN_MID_G[0], a.path, a.turn_mid_g))
     ctx.obs_mean, ctx.obs_var, ctx.obs_count = ck["obs_mean"], ck["obs_var"], ck["obs_count"]
+    require(float(ctx.obs_count) >= ctx30.OBS_FREEZE, "NOT STARTED: the save's input statistics count {:.4g} frames, under {:.4g}: this "
+            "trainer holds them frozen (it no longer measures them)".format(float(ctx.obs_count), ctx30.OBS_FREEZE))
     ctx.elapsed0 = ck.get("minutes", 0.0)
-    if ctx.RDR_OPT is not None and ck.get("rdr_opt") is not None:
-        ctx.RDR_OPT.load_state_dict(ck["rdr_opt"])
-        print("rail drill: the drill vector's Adam loaded from policy.pt (|vector| {:.4g})".format(float(pol.rdr_emb.norm())), flush=True)
+    ctx.RDR_OPT_CK = ck.get("rdr_opt")                      # (the rail drill's vector never plays or learns: no drill runs; its weights
+    #                                                          and its optimiser's state are kept in the saves as they are, W-073)
     op_ = os.path.join(out, "opt.pt")
     if os.path.exists(op_):
         os_ = torch.load(op_, weights_only=False, map_location=dev)
@@ -224,7 +222,7 @@ def setup_net(ctx):
         and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "vwm."))
         and not n_.startswith(TP.MOVE_AIM_PFX)
     ], lr=a.lr, eps=1e-5)
-    ctx.RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5)
+    ctx.RDR_OPT_CK = None
     ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],
                              "lr": a.lr * a.legs_door_lr_scale, "lr_scale": a.legs_door_lr_scale})
     if dev.type == "cuda":

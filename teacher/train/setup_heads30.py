@@ -148,7 +148,6 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.ent_heads += [1.0] * (len(ctx.ACTION_DIMS) - len(ctx.ent_heads))
     ctx.t_start, ctx.total, ctx.update = time.time(), 0, 0
     ctx.RUN_MINUTES = settings30.minutes_to(ctx.RUN["run"]["until"])
-    ctx.dump = []
     ctx.UPD_DONE0 = settings30.start_records(out) + ctx.RU0  # (the network's updates in all, its start's and this run's: the save's clock)
     ctx.H2FZ = h2frz_.Freeze(pol.head2, window=a.h2_choice_warm, done0=ctx.UPD_DONE0, freeze=bool(a.h2_freeze),
                              wfreeze=True, seed=4057)        # (the head's weapon scores held for good: their add, head2.wadd, is 0)

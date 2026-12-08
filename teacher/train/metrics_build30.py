@@ -85,8 +85,7 @@ def build_base_rec(ctx, u, t_end):
             runs_by_map={m_: dict(items_per_min=round(float(v_.get("move_arrive", 0) / max(1, v_.get("move_frames", 0)) * 2400), 2),
                                   speed=int(round(float(v_.get("move_speed", 0)) / max(1, v_.get("move_frames", 0)))),
                                   fast_air=round(float(v_.get("move_fast", 0) / max(1, v_.get("move_frames", 0))), 3),
-                                  lava_per_min=round(float(v_.get("hurt_dmg", 0.0) / max(1, v_.get("players", 0)) * 2400), 1),
-                                  move_only=m_ in ctx.move_maps)
+                                  lava_per_min=round(float(v_.get("hurt_dmg", 0.0) / max(1, v_.get("players", 0)) * 2400), 1))
                          for m_, v_ in agg_map.items() if v_.get("move_frames", 0) > 0},
             start_gun_per_player_min=round(float(agg.get("start_gun", 0) / max(1e-9, NP * T * DT_MIN)), 3),
             start_gun_by={w_: int(np.atleast_1d(agg.get("start_gun_w", np.zeros(len(WEAPONS))))[i_])
@@ -380,44 +379,18 @@ def add_aux_and_track_rec(ctx, u, rec):
             labelled={k_: round(float(u.ax_n[i_] / u.ax_w), 4) for i_, k_ in enumerate(("place", "appear", "fight", "damage", "mega", "red"))},
             label_s=round(u.aux_secs, 2),
         )
-        if ctx.AUX_Q:
+        if ctx.AUX_NEAR:
             ra_ = rec["aux"]
-            g_ = lambda i_, j_, d_=4: round(float(u.gx_s[i_] / max(1.0, float(u.gx_n[j_]))), d_)
-            z_ = lambda j_: round(float(u.gx_h[j_].max() / max(1.0, float(u.gx_h[j_].sum()))), 4)
-            sh_ = lambda j_: [round(float(x_), 4) for x_ in (u.gx_h[j_] / max(1.0, float(u.gx_h[j_].sum()))).tolist()]
-            if "target" in ctx.AUX_Q:
-                ra_["loss"]["target"] = g_(0, 0)
-                ra_["target_right"], ra_["target_unseen_right"] = g_(5, 0), g_(10, 5)
-                ra_["zero"].update(target_right=z_(0), target_unseen_right=z_(5))
-                ra_["target_share"] = sh_(0)
-            if "strength" in ctx.AUX_Q:
-                ra_["loss"]["strength"] = round(g_(1, 1, 6) + g_(2, 2, 6), 4)
-                ra_["parts"].update(band=g_(1, 1), weapon=g_(2, 2))
-                ra_["band_right"], ra_["weapon_right"] = g_(6, 1), g_(7, 2)
-                ra_["zero"].update(band_right=z_(1), weapon_right=z_(2))
-                ra_["band_share"], ra_["weapon_share"] = sh_(1), sh_(2)
-            if "first" in ctx.AUX_Q:
-                ra_["loss"]["first"] = round(g_(3, 3, 6) + g_(4, 4, 6), 4)
-                ra_["parts"].update(first_mega=g_(3, 3), first_red=g_(4, 4))
-                ra_["first_right"] = [g_(8, 3), g_(9, 4)]
-                ra_["zero"]["first_right"] = [z_(3), z_(4)]
-                ra_["first_share"] = [sh_(3), sh_(4)]
-                ra_["first_frames"] = ctx.AUX_FW
-            ra_["labelled"].update({k_: round(float(u.gx_n[j_] / u.ax_w), 4)
-                                    for j_, (k_, h_) in enumerate((("target", "target"), ("band", "strength"), ("weapon", "strength"),
-                                                                   ("first_mega", "first"), ("first_red", "first"), ("target_unseen", "target")))
-                                    if h_ in ctx.AUX_Q})
-            if "near" in ctx.AUX_Q:
-                n_ = lambda i_, j_, d_=4: round(float(u.nx_s[i_] / max(1.0, float(u.nx_n[j_]))), d_)
-                nz_ = lambda j_: round(float(u.nx_h[j_].max() / max(1.0, float(u.nx_h[j_].sum()))), 4)
-                ra_["loss"]["near"] = round(n_(0, 0, 6) + n_(1, 1, 6), 4)
-                ra_["parts"].update(near_now=n_(0, 0), near_later=n_(1, 1))
-                ra_["near_right"], ra_["near_unseen_right"] = [n_(2, 0), n_(3, 1)], [n_(4, 2), n_(5, 3)]
-                ra_["zero"].update(near_right=[nz_(0), nz_(1)], near_unseen_right=[nz_(2), nz_(3)])
-                ra_["near_share"] = [round(float(x_), 4) for x_ in (u.nx_h[0] / max(1.0, float(u.nx_h[0].sum()))).tolist()]
-                ra_["near_frames"] = ctx.AUX_NW
-                ra_["labelled"].update({k_: round(float(u.nx_n[j_] / u.ax_w), 4)
-                                        for j_, k_ in enumerate(("near_now", "near_later", "near_now_unseen", "near_later_unseen"))})
+            n_ = lambda i_, j_, d_=4: round(float(u.nx_s[i_] / max(1.0, float(u.nx_n[j_]))), d_)
+            nz_ = lambda j_: round(float(u.nx_h[j_].max() / max(1.0, float(u.nx_h[j_].sum()))), 4)
+            ra_["loss"]["near"] = round(n_(0, 0, 6) + n_(1, 1, 6), 4)
+            ra_["parts"].update(near_now=n_(0, 0), near_later=n_(1, 1))
+            ra_["near_right"], ra_["near_unseen_right"] = [n_(2, 0), n_(3, 1)], [n_(4, 2), n_(5, 3)]
+            ra_["zero"].update(near_right=[nz_(0), nz_(1)], near_unseen_right=[nz_(2), nz_(3)])
+            ra_["near_share"] = [round(float(x_), 4) for x_ in (u.nx_h[0] / max(1.0, float(u.nx_h[0].sum()))).tolist()]
+            ra_["near_frames"] = ctx.AUX_NW
+            ra_["labelled"].update({k_: round(float(u.nx_n[j_] / u.ax_w), 4)
+                                    for j_, k_ in enumerate(("near_now", "near_later", "near_now_unseen", "near_later_unseen"))})
             ra_["guess_s"] = round(u.aux_secs, 2)
         v2_ = dict(tail=True, tail_frames=u.AUX_TWN, fresh=ctx.AUX_FRESH, unseen=True)
         v2_.update(ctx.AX2_ST)

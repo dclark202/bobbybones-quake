@@ -43,9 +43,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.obs, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
         C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
-    rs.rdr_np = C.get("rdr") if C.get("rdr") is not None else np.zeros(N, np.int8)
-    rs.b_rdr = torch.zeros(T, N, dtype=torch.bool, device=dev)
-    rs.b_rdx = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
     if rs.b_obs is None:
@@ -82,7 +79,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_iteach = torch.zeros(T, N, dtype=torch.long, device=dev)
     rs.b_aux = torch.zeros(T + 1, N, len(ctx.AUX_COLS), dtype=torch.float16)
     rs.TS_ = AT_.trk_stats_new(ctx) if ctx.TRK_ON else None
-    rs.TK_ = float(ctx.TRK_K[0]) if ctx.TRK_ON else 0.0
     rs.b_ht = torch.zeros(ctx.AUX_TW, N, ctx.H, dtype=torch.float16) if ctx.AUX_TW else None
     rs.b_bel = torch.zeros(T + 1, N, 5)
     rs.h0 = rs.h.clone()
@@ -158,7 +154,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.FV_ = torch.zeros(rs.J_F + 1, rs.NM_F, 2, device=dev)
     rs.FPAY_ = torch.zeros(T, rs.NM_F, 3, device=dev)
     rs.FDN_ = torch.zeros(T, rs.NM_F, device=dev)
-    rs.FRD_ = torch.zeros(rs.J_F, rs.NM_F, dtype=torch.bool)
     rs.FEV_ = []
     rs.FPS_ = dict(t=[], i=[], tin=[], G=[], pts=[], ok=[])
     rs.b_fpr = torch.zeros(T, N, dtype=torch.bool, device=dev)
@@ -203,7 +198,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.bs0 = rs.BS_.s.clone() if rs.BS_ is not None else None
     if rs.BS_ is not None:
         assert float(rs.BS_.cnt.abs().max()) == 0.0, "the belief's rollout must start on a tick's boundary"
-    rs.raw, rs.agg, rs.agg_map, rs.trips, rs.lk = [], {}, {}, [], [0, 0]
+    rs.agg, rs.agg_map, rs.trips, rs.lk = {}, {}, [], [0, 0]
     rs.RP_ = dict(net=0.0, legs_net=0.0, send=0.0, wait=0.0, gather=0.0)
     rs.FING_, rs.DZ_, rs.DRES_ = C["fing"], C["dice_z"], C["dice_reset"]
     rs.DMEM_ = (float(a.aim_dice_memory_ms), float(ctx.OPP_DICE[0]) if has_snaps else 0.0)
@@ -218,18 +213,12 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     return rs
 
 
-def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_ns):
+def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     """Run learner/opponent networks, tracker/lever, frame draw, and held-draw selection for frame `t`."""
     a, dev, N, BK, E_ = ctx.a, ctx.dev, ctx.N, ctx.BK, ctx.E_
     SNAP_IDX = ctx.SNAP_IDX
-    if keep_raw:
-        rs.raw.append(rs.obs if ctx.obs_count < 2e9 else rs.obs[np.random.rand(len(rs.obs)) < 0.005].copy())
     xc_ = torch.from_numpy(PR_.norm(ctx, rs.obs))
     x = xc_.to(dev)
-    rdh_ = np.asarray(rs.rdr_np) == 1
-    rs.b_rdx[t] = torch.from_numpy(np.asarray(rs.rdr_np) > 0).to(dev)
-    rs.b_rdr[t] = torch.from_numpy(rdh_).to(dev)
-    rd_t = rs.b_rdr[t].float() if bool(rdh_.any()) else None
     bt_t = None
     if rs.TOK_ is not None:
         from teacher import btoken as btoken_
@@ -241,7 +230,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
     xlu_ = torch.from_numpy(rs.legs_x).to(dev)
     O22_FR = rs.O22_NOW
     with torch.no_grad():
-        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, rd=rd_t)
+        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None)
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
             rs.b_vh[t] = head2_.value(net.head2, ctx.H2S.s, rs.h)
@@ -254,8 +243,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
                     al_ = torch.from_numpy(np.asarray(rs.aux[:, rs.O22_IX["en_alive"]], np.float32))
                     tr_ = torch.stack([o_f_[rs.FOE_, 0] / 100.0, o_f_[rs.FOE_, 1] / 100.0, o_f_[:, 2] / 100.0,
                                        o_f_[:, 3] / 100.0, o_f_[:, 4], al_[rs.FOE_], al_], 1)
-                    if bool(rs.b_rdx[t].any()):
-                        tr_[rs.b_rdx[t].cpu(), 5:7] = 0.0
                     ctx.TRK_RING[0].push(ctx.TRK_G0[upd] + t, torch.cat([tracker_.inp(ctx.TRK_L, rs.BS_.s, x).cpu(), tr_], 1))
                 if ctx.TRKC_RING[0].kept(ctx.TRK_G0[upd] + t):
                     ctx.TRKC_RING[0].push(ctx.TRK_G0[upd] + t, x[:, torch.as_tensor(ctx.TRK_L["obs_cols"], dtype=torch.long, device=dev)])
@@ -323,9 +310,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
             rs.FX_[j_f] = xn_f[rs.MI_F].half().cpu()
             rs.FV_[j_f] = V_f[rs.MI_F].float()
             pe_f = rs.MI_F[(torch.arange(rs.NM_F, device=dev) % max(1, int(a.fight_pass_every))) == (j_f % max(1, int(a.fight_pass_every)))]
-            rs.FRD_[j_f] = rs.b_rdx[t][rs.MI_F].cpu()
-            if bool(rs.b_rdx[t].any()):
-                pe_f = pe_f[~rs.b_rdx[t][pe_f]]
             if len(pe_f):
                 rs.FPS_["t"].append(torch.full((len(pe_f),), t, dtype=torch.int16))
                 rs.FPS_["i"].append(pe_f.int().cpu())
@@ -428,7 +412,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
                         j_p = t // BK
                         lsm_p = torch.log_softmax(rs.TL0_ if ctx.PIH else logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float(), -1)
                         rs.b_ps[j_p], rs.b_pf[j_p] = s_keep_.float(), lsm_p.exp()
-                        rs.b_prow[j_p] = mine_p & rs.PREF_ & ~rs.b_rdx[t]
+                        rs.b_prow[j_p] = mine_p & rs.PREF_
                         rs.PREF_ = torch.zeros_like(rs.PREF_)
                         on_p = rs.HD_["on"] & mine_p
                         lpl_p = torch.log(rs.PL_[:, 0].clamp(min=1e-6))
@@ -455,8 +439,9 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
     rs.b_w[t] = ctx.learn * (1.0 - rs.scr)
     rs.b_rj[t] = torch.from_numpy(rs.rjl).to(dev)
     rs.b_aux[t] = torch.from_numpy(rs.aux)
-    tpay_ = AT_.trk_frame(ctx, net, rs.aux, rs.b_w[t], rs.TS_, rs.TK_, z=rs.BS_.s if rs.BS_ is not None else None) if (rs.TS_ is not None and bt_) else None
+    if rs.TS_ is not None and bt_:
+        AT_.trk_frame(ctx, net, rs.aux, rs.b_w[t], rs.TS_, z=rs.BS_.s if rs.BS_ is not None else None)
     an = act.cpu().numpy()
     if ctx.HELD:
         an = np.concatenate([an, kcol_.cpu().numpy()[:, None].astype(an.dtype)], 1)
-    return act, ds, lps, tpay_, an, bt_
+    return act, ds, lps, an, bt_

@@ -71,41 +71,6 @@ def aux_labels(A, dn, ix, frames):
     return Y, M, C
 
 
-def aux_guess(A, dn, ix, window):
-    """(--aux-heads target, strength, first) hindsight labels for enemy target, band/weapon, first item take."""
-    import torch
-    T, n = A.shape[0] - 1, A.shape[1]
-    W = int(window)
-    dev_ = A.device
-    S, E = A[:T], A[1:]
-    BIG = 1 << 30
-    t0 = torch.arange(T, device=dev_)[:, None]
-
-    def nxt(flag):
-        c_ = torch.where(flag, t0.expand(flag.shape), torch.full(flag.shape, BIG, dtype=torch.long, device=dev_))
-        return torch.flip(torch.cummin(torch.flip(c_, (0,)), 0).values, (0,))
-
-    alive = S[..., ix["en_alive"]] > 0.5
-    seen = S[..., ix["en_in_view"]] > 0.5
-    K = torch.zeros(T, n, 5, dtype=torch.long, device=dev_)
-    M = torch.zeros(T, n, 6, dtype=torch.bool, device=dev_)
-    tg = S[..., ix["en_target"]].round().long()
-    K[..., 0] = tg.clamp(min=0)
-    M[..., 0] = alive & (tg >= 0)
-    M[..., 5] = M[..., 0] & ~seen
-    K[..., 1] = S[..., ix["en_band"]].round().long().clamp(0, 3)
-    M[..., 1] = alive
-    K[..., 2] = S[..., ix["en_weapon"]].round().long().clamp(min=0)
-    M[..., 2] = alive & ~seen
-    lim = torch.minimum(t0 + (W - 1), nxt(dn > 0.5))
-    for k_, (it_, tk_) in enumerate((("mega_s", "mega_take"), ("red_s", "red_take"))):
-        who = E[..., ix[tk_]].round().long()
-        nt = nxt(who > 0)
-        K[..., 3 + k_] = torch.where(nt <= lim, torch.gather(who, 0, nt.clamp(max=T - 1)), torch.zeros_like(who))
-        M[..., 3 + k_] = (S[..., ix[it_]] < 39.99) & alive & (t0 + W <= T)
-    return K, M
-
-
 def aux_near(A, dn, ix, window):
     """(--aux-heads near) landmark nearest the enemy now and `window` frames later."""
     import torch
@@ -154,7 +119,7 @@ def aux_known(bel, life, secs, dt=0.025):
     return (ls >= secs) | (bt <= ls + 1e-3)
 
 
-def aux2_labels(A, dn, bel, ix, fr, fw, nw, guess, near, fresh, unseen, tw, tail=None, life0=None, chunk=4096):
+def aux2_labels(A, dn, bel, ix, fr, nw, near, fresh, unseen, tw, tail=None, life0=None, chunk=4096):
     """(v0.2.2) combined aux labels with tail stitching, freshness filter, and unseen mask."""
     import torch
     T, n = A.shape[0] - 1, A.shape[1]
@@ -162,17 +127,13 @@ def aux2_labels(A, dn, bel, ix, fr, fw, nw, guess, near, fresh, unseen, tw, tail
     TW = 0 if tail is None else int(tail["a"].shape[0])
     Ae = A if not TW else torch.cat([tail["a"], A])
     De = dn if not TW else torch.cat([tail["dn"], dn])
-    out = {k_: [] for k_ in ("Y", "M", "C", "K", "KM", "N", "NM")}
+    out = {k_: [] for k_ in ("Y", "M", "C", "N", "NM")}
     for c0_ in range(0, n, chunk):
         a_, d_ = Ae[:, c0_:c0_ + chunk].float(), De[:, c0_:c0_ + chunk]
         y_, m_, c_ = aux_labels(a_, d_, ix, fr)
         out["Y"].append(y_.half())
         out["M"].append(m_)
         out["C"].append(c_.to(torch.uint8))
-        if guess:
-            k_, m_ = aux_guess(a_, d_, ix, fw)
-            out["K"].append(k_.to(torch.uint8))
-            out["KM"].append(m_)
         if near:
             k_, m_ = aux_near(a_, d_, ix, nw)
             out["N"].append(k_.to(torch.uint8))
@@ -197,7 +158,7 @@ def aux2_labels(A, dn, bel, ix, fr, fw, nw, guess, near, fresh, unseen, tw, tail
         R["NM"][..., 1] = R["NM"][..., 3].clone()
     if TW:
         add_ = {}
-        for q_, k_ in (("M", "m"), ("KM", "km"), ("NM", "nm")):
+        for q_, k_ in (("M", "m"), ("NM", "nm")):
             if R[q_] is not None:
                 R[q_][:TW] &= ~tail[k_]
                 add_[q_] = [round(float(x_) / max(1.0, float(y_)), 4) for x_, y_ in zip(R[q_][:TW].sum((0, 1)).tolist(), R[q_][TW:].sum((0, 1)).tolist())]
@@ -206,7 +167,7 @@ def aux2_labels(A, dn, bel, ix, fr, fw, nw, guess, near, fresh, unseen, tw, tail
     if tw > 0:
         s_ = slice(TW + T - tw, TW + T)
         R["tail"] = dict(a=A[T - tw:T].clone(), dn=dn[T - tw:].clone(), keep=None if keep is None else keep[T - tw:T].clone(),
-                         m=R["M"][s_].clone(), km=None if R["KM"] is None else R["KM"][s_].clone(), nm=None if R["NM"] is None else R["NM"][s_].clone())
+                         m=R["M"][s_].clone(), nm=None if R["NM"] is None else R["NM"][s_].clone())
     return R
 
 

@@ -7,7 +7,7 @@ import torch.nn as nn
 from teacher import torch_policy as TP
 from teacher.train import ctx30
 from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
-from teacher.train.ppo_prep30 import rd_of, seq_pass
+from teacher.train.ppo_prep30 import seq_pass
 from teacher.train.setup_layout30 import head_masks
 from teacher.train.setup_net30 import group_lr
 
@@ -55,11 +55,6 @@ def _clip_and_step(ctx, u):
         for p_, g_ in zip(pol.head2.parameters(), H2GR_):
             p_.grad = g_
     ctx.opt.step()
-    if ctx.RDR_OPT is not None and pol.rdr_emb.grad is not None:
-        for g_ in ctx.RDR_OPT.param_groups:
-            g_["lr"] = ctx.opt.param_groups[0]["lr"]
-        ctx.RDR_OPT.step()
-        pol.rdr_emb.grad = None
     if u.H2ADD and a.h2_l2 > 0:
         with torch.no_grad():
             n2_ = int(ctx.H2L["n_target"])
@@ -86,13 +81,13 @@ def run_ppo_epochs(ctx, u):
             lg, v, hs_all, v2_all = seq_pass(ctx, u, chunk, u.h0[chunk])
             ds = TP.dists(lg)
             A, lv, dc = u.b_act[:, chunk], u.b_live[:, chunk], u.b_dec[:, chunk]
-            hm = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, rd=rd_of(u, chunk))
+            hm = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A)
             lp = sum(dd.log_prob(A[..., j]) * (1.0 if hm[j] is None else hm[j]) for j, dd in enumerate(ds))
             if u.H2ADD:
                 c_ = min(1.0, max(0.0, ctx.H2_PG_[0] * a.h2_pg))
                 lt_ = ds[ctx.I_HEAD].log_prob(A[..., ctx.I_HEAD]) * (1.0 if hm[ctx.I_HEAD] is None else hm[ctx.I_HEAD])
                 lp = lp - c_ * (lt_ - lt_.detach())
-            hme = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, ent=True, rd=rd_of(u, chunk))
+            hme = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, ent=True)
             ent = sum(w_ * dd.entropy() * (1.0 if hme[j] is None else hme[j]) for j, (w_, dd) in enumerate(zip(ctx.ent_heads, ds)))
             wgt = u.b_w[:, chunk]
             lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
@@ -139,13 +134,9 @@ def run_ppo_epochs(ctx, u):
             loss = pg + 0.5 * vl - ctx.ent_coef * u.en
             if epoch == 2:
                 u.loss_acc += torch.stack([pg.detach(), vl.detach(), u.en.detach(), torch.ones((), device=dev)]).double()
-            wgt = wgt * (1.0 - u.B_HOF[:, chunk])            # (the other terms: not on a drill's frames)
-            wsum = wgt.sum().clamp(min=1.0)
             loss = loss + head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch)
             loss = loss + aux_loss(ctx, u, chunk, hs_all, wgt, epoch)
             loss = belief_track_loss(ctx, u, chunk, wgt, loss, epoch)
             ctx.opt.zero_grad()
-            if ctx.RDR_OPT is not None:
-                pol.rdr_emb.grad = None
             loss.backward()
             _clip_and_step(ctx, u)

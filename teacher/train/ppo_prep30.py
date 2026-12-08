@@ -3,11 +3,10 @@ played weights (its log-probabilities and values: the importance weights), the a
 picker's own), the aux and brain-readout labels. seq_pass is the one sequence forward pass of the learning (the proximal pass and every
 PPO minibatch).
 
-Reads ctx and R; writes u (and ctx's obs statistics, the way store, the learning rates)."""
+Reads ctx and R; writes u (and ctx's way store and learning rates; the input statistics are the save's, frozen)."""
 import time
 from types import SimpleNamespace
 
-import numpy as np
 import torch
 
 from teacher import ahead as ahead_
@@ -21,11 +20,6 @@ from teacher.train import ctx30, settings30
 from teacher.train import move_aim as MA_
 from teacher.train.pre_rollout30 import launch, trz_lesson_w, ah_lesson_w, trk_lesson_w
 from teacher.train.setup_layout30 import head_masks
-
-
-def rd_of(u, chunk_):
-    """the drill frames of these players [T, n] as 0/1 (head_masks' rd)"""
-    return u.B_RDRF[:, chunk_]
 
 
 def played_at(ctx, u):
@@ -79,14 +73,12 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         if u.HO_[2]:
             with torch.no_grad():
                 ho2_["gin_share"] = ho2_["gin"].float().norm(dim=-1).mean() / (eg_.float().norm(dim=-1).mean() + 1e-8)
-        eg_ = eg_ + torch.where(u.B_HO[:, chunk][..., None], ho2_["gin"].detach(), ho2_["gin"])   # (not through a drill's frames)
+        eg_ = eg_ + ho2_["gin"]
         ho2_["pull"] = u.B_PULL[:, chunk].float() if u.B_PULL is not None else None
         ho2_["fw"] = None
         ho2_["out"] = None
         ho2_["lev"] = fightnet_.lever_vec(u.B_LEV[:, chunk].float(), ctx.ACTION_DIMS[ctx.I_HEAD], torch) if u.B_LEV is not None else None
         u.HO2_[0] = ho2_
-    if bool(u.B_RDR_H[:, ctx30.hchunk(ctx, chunk)].any()):   # (the drill vector only where a drill played: its Adam steps only then)
-        eg_ = eg_ + pol.rdr_emb.to(eg_.dtype) * u.B_RDR[:, chunk][..., None].float().to(eg_.dtype)
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
     lg_in_ = h2pi_(ctx, u, hs_a)
     u.UG_[0] = gadd_(hs_a)
@@ -154,11 +146,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u = SimpleNamespace(update=update, R=R, RM=RM, t_prev=t_prev, ovl_wait=ovl_wait)
     for k_ in ("b_obs", "b_rl", "b_val2", "b_act", "b_logp", "b_val", "b_rew", "b_done", "b_w", "b_live",
                "b_dec", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_aux",
-               "b_ht", "b_bel", "h0", "raw", "agg", "agg_map", "lk", "keep_raw", "t_roll"):
+               "b_ht", "b_bel", "h0", "agg", "agg_map", "lk", "t_roll"):
         setattr(u, k_, R[k_])
-    u.B_RDR = R["b_rdr"]                                     # (the drill frames: held out of the target's and the weapon key's terms)
-    u.B_RDRF = u.B_RDR.float()
-    u.B_HO, u.B_HOF, u.B_RDR_H = u.B_RDR, u.B_RDRF, u.B_RDR.cpu()
     with torch.no_grad():
         ir_m_ = (u.b_iteach >= 0) & (u.b_live > 0) & (u.b_w > 0)
         u.IR_AGREE = [float(((u.b_act[..., ctx.I_HEAD] == u.b_iteach) & ir_m_).sum()), float(ir_m_.sum())]
@@ -186,19 +175,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         del l_[:-ctx.WAY_KEEP]
     u.mins, u.LIVE_REC, u.close_p, u.seek_now = RM["mins"], RM["live_rec"], RM["close_p"], RM["seek_now"]
     u.R_VA, u.R_SN, u.R_NS = RM["vs_anchor"], RM["has_snaps"], RM["n_snaps"]
-    if ctx.obs_count < ctx30.OBS_FREEZE:
-        flat = np.concatenate(u.raw)
-        bm, bv, bc = flat.mean(0), flat.var(0), len(flat)
-        delta, tot = bm - ctx.obs_mean, ctx.obs_count + bc
-        ctx.obs_mean = ctx.obs_mean + delta * bc / tot
-        ctx.obs_var = (ctx.obs_var * ctx.obs_count + bv * bc + delta ** 2 * ctx.obs_count * bc / tot) / tot
-        ctx.obs_count = tot
-    elif u.keep_raw:
-        ctx.dump.append(np.concatenate(u.raw).astype(np.float32))
-        if update == a.obs_dump_to:
-            np.save(a.obs_dump, np.concatenate(ctx.dump))
-            print("wrote {} rows of raw inputs to {}".format(sum(len(d_) for d_ in ctx.dump), a.obs_dump), flush=True)
-            ctx.dump = []
     u.PEND = None
     if time.time() - ctx.t_start < ctx.RUN_MINUTES * 60 and not (ctx.RU0 + update >= ctx.RUN_UPDATES):
         u.PEND = launch(ctx, update + 1)
@@ -233,7 +209,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         for chunk, ch_h in zip(torch.arange(N, device=dev).chunk(_px_merges), torch.arange(N).chunk(_px_merges)):
             ctx.CHK_[:] = [ch_h, chunk]
             lg_, v_, _, v2_ = seq_pass(ctx, u, chunk, u.h0[chunk])
-            hm_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk], rd=rd_of(u, chunk))
+            hm_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk])
             lp_ = 0
             for j, dd in enumerate(TP.dists(lg_)):
                 l_ = dd.log_prob(u.b_act[:, chunk, j])
@@ -260,13 +236,13 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         u.b_val[:T], u.b_val2[:T] = V_PX, V2_PX
     u.adv, u.ret, u.ret2, u.long_c, u.long_gap = _gae(ctx, u)
     with torch.no_grad():
-        lw_, rx_, RDR_NF = u.b_w > 0, u.B_RDR if u.B_RDR is not None else torch.zeros_like(u.b_w > 0), {}
+        lw_, NF_ = u.b_w > 0, {}
         for nm_x, x_ in (("logp", u.b_logp), ("logp_prox", u.LP_PX), ("adv", u.adv), ("ret", u.ret), ("rew", u.b_rew), ("val", u.b_val[:T])):
             bad_x = ~torch.isfinite(x_) & lw_
             if bool(bad_x.any()):
-                RDR_NF[nm_x] = [int((bad_x & rx_).sum()), int((bad_x & ~rx_).sum())]
-        if RDR_NF:
-            print("MAJOR PROBLEM: non-finite numbers in the learning's inputs (drill frames, other frames): {}".format(RDR_NF), flush=True)
+                NF_[nm_x] = int(bad_x.sum())
+        if NF_:
+            print("MAJOR PROBLEM: non-finite numbers in the learning's inputs (frames): {}".format(NF_), flush=True)
     u.B_HR = R.get("b_hr") if R.get("b_hr") is not None else u.b_rew
     u.H2_PAYS = [float(u.B_HR.abs().mean()), float(u.b_rew.abs().mean())]
     u.ADV_H, u.RET_H = head2_.gae(u.B_HR, u.B_VH, u.b_done, float(ctx.H2L["gamma"]), a.head2_lam)
@@ -336,24 +312,18 @@ def _prepare_aux_and_track(ctx, u):
     u.aux_w = ctx.AUX_W
     t_aux = time.time()
     dn_ = u.b_done.cpu()
-    AX2_ = AL_.aux2_labels(u.b_aux, dn_, u.b_bel, ctx.AUX_IX, ctx.AUX_FR, ctx.AUX_FW if ctx.AUX_Q else 0,
-                           ctx.AUX_NW if "near" in ctx.AUX_Q else 0, bool(ctx.AUX_Q), "near" in ctx.AUX_Q,
+    AX2_ = AL_.aux2_labels(u.b_aux, dn_, u.b_bel, ctx.AUX_IX, ctx.AUX_FR, ctx.AUX_NW if ctx.AUX_NEAR else 0, ctx.AUX_NEAR,
                            ctx.AUX_FRESH, True, ctx.AUX_TW, ctx.AUX_TAILD, ctx.AUX_LIFE)
     u.AUX_Y, u.AUX_M, u.AUX_C = AX2_["Y"], AX2_["M"], AX2_["C"]
-    if ctx.AUX_Q:
-        u.AUX_K, u.AUX_KM = AX2_["K"], AX2_["KM"]
-    if "near" in ctx.AUX_Q:
+    if ctx.AUX_NEAR:
         u.AUX_N, u.AUX_NM = AX2_["N"], AX2_["NM"]
         u.nx_s, u.nx_n = torch.zeros(6, dtype=torch.float64, device=ADEV), torch.zeros(4, dtype=torch.float64, device=ADEV)
         u.nx_h = [torch.zeros(ctx.AUX_NN["target"], dtype=torch.float64, device=ADEV) for _ in range(4)]
-    if ctx.AUX_Q:
-        u.gx_s, u.gx_n = torch.zeros(11, dtype=torch.float64, device=ADEV), torch.zeros(6, dtype=torch.float64, device=ADEV)
-        u.gx_h = [torch.zeros(n_, dtype=torch.float64, device=ADEV) for n_ in ctx.AUX_KN]
     u.AUX_TWN = AX2_["tw"]
     u.AUX_TH, u.AUX_TWG = (ctx.AUX_TAILD["h"], ctx.AUX_TAILD["w"]) if u.AUX_TWN else (None, None)
     ctx.AUX_LIFE, ctx.AX2_ST, ctx.AUX_TAILD = AX2_["life"], AX2_["stats"], AX2_["tail"]
     if ctx.AUX_TAILD is not None:
-        ctx.AUX_TAILD.update(h=u.b_ht, w=(u.b_w[T - ctx.AUX_TW:] * (1.0 - u.B_HOF[T - ctx.AUX_TW:]) if u.B_HOF is not None else u.b_w[T - ctx.AUX_TW:]).cpu())
+        ctx.AUX_TAILD.update(h=u.b_ht, w=u.b_w[T - ctx.AUX_TW:].cpu())
     u.aux_secs = time.time() - t_aux
     u.ax_s, u.ax_n, u.ax_w = torch.zeros(len(ctx.AUX_MI), dtype=torch.float64, device=ADEV), torch.zeros(6, dtype=torch.float64, device=ADEV), 0.0
     u.mb_s = torch.zeros(4, 4, dtype=torch.float64, device=ADEV)

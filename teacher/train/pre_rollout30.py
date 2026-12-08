@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from teacher import btoken as btoken_
-from teacher.train import ctx30, settings30
+from teacher.train import settings30
 from teacher.train.setup_league30 import export_sd, learner_block, save_checkpoint
 
 
@@ -21,10 +21,6 @@ def ah_lesson_w(ctx, mins):
     if not ctx.AH_ON:
         return 0.0
     return ctx.a.ahead_w * min(1.0, max(0.0, mins - ctx.AH_T0) / ctx.a.ahead_warm)
-
-
-def trk_pay_k(mins):
-    return 0.0
 
 
 def trk_lesson_w(ctx, mins):
@@ -50,8 +46,6 @@ def pre_rollout(ctx, upd):
     a, pol, S = ctx.a, ctx.pol, ctx.S
     mins = ctx.elapsed0 + (time.time() - ctx.t_start) / 60
     LIVE_REC = settings30.apply_schedules(a, ctx.RUN, ctx.RU0 + upd - 1)
-    if ctx.TRK_ON:
-        ctx.TRK_K[0] = trk_pay_k(mins)
     if ctx.BTOK_ON:
         ctx.BTOK_G[0] = btoken_.gate_step(ctx.BTOK_G[0], mins, ctx.BTOK_LAST[0], ctx.BTOK_T0, a.btoken_delay, a.btoken_open, a.btoken_cap)
         ctx.BTOK_LAST[0] = mins
@@ -145,7 +139,6 @@ def launch(ctx, upd):
     from teacher.train.rollout30 import rollout
     a, pol = ctx.a, ctx.pol
     RM_ = pre_rollout(ctx, upd)
-    kr_ = ctx.obs_count < ctx30.OBS_FREEZE or (bool(a.obs_dump) and a.obs_dump_from <= upd <= a.obs_dump_to)
     with torch.no_grad():
         sp_ = pol.state_dict()
         for k_, v_ in ctx.ACT.state_dict().items():
@@ -167,10 +160,10 @@ def launch(ctx, upd):
         try:
             if ctx.RS is not None:
                 with torch.cuda.stream(ctx.RS):
-                    box["R"] = rollout(ctx, ctx.ACT, RM_.get("opp_net", ctx.opp), ctx.CARRY, upd, kr_, RM_["has_snaps"], RM_["opp_ns"], ctx.STOP)
+                    box["R"] = rollout(ctx, ctx.ACT, RM_.get("opp_net", ctx.opp), ctx.CARRY, upd, RM_["has_snaps"], RM_["opp_ns"], ctx.STOP)
                     ctx.RS.synchronize()
             else:
-                box["R"] = rollout(ctx, ctx.ACT, RM_.get("opp_net", ctx.opp), ctx.CARRY, upd, kr_, RM_["has_snaps"], RM_["opp_ns"], ctx.STOP)
+                box["R"] = rollout(ctx, ctx.ACT, RM_.get("opp_net", ctx.opp), ctx.CARRY, upd, RM_["has_snaps"], RM_["opp_ns"], ctx.STOP)
         except BaseException:  # noqa: BLE001
             import traceback
             box["err"] = traceback.format_exc()

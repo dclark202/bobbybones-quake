@@ -60,7 +60,7 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
            else ({"win_value": ctx.WV_CK} if ctx.WV_CK is not None else {})),
         **({"fight22": fg_save(ctx), "trk22_opt": trk22_save(ctx)}),
         **({"plan_opt": ctx.plan_save()}),
-        **({"rdr_opt": ctx.RDR_OPT.state_dict()} if ctx.RDR_OPT is not None else {}),
+        **({"rdr_opt": ctx.RDR_OPT_CK} if ctx.RDR_OPT_CK is not None else {}),
         turn_mid_g=float(ctx.TURN_MID_G[0]), turn_mid30=dict(g=float(ctx.TURN_MID_G[0]), fixed=False),
         group=ctx.groups[0], groups=ctx.groups,
         **({"inputs": ctx.INPUTS_CK, "input_names": ctx.INPUT_NAMES_CK} if ctx.INPUTS_CK else {}),

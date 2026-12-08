@@ -1,4 +1,4 @@
-"""(qlbot2 teacher/) Copied whole, as it was, from the first repository's sim/track.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a). Its own notes follow."""
+"""(qlbot2 teacher/) Copied from the first repository's sim/track.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a), as it was but for one cut (W-073): the info pay below (pair_pay and its score), which 3.0c's trainer paid at k 0 (no pay); the floored log-likelihood stays (the trainer's per-frame stats read it). Its own notes follow."""
 """v0.3.11: his belief of the enemy, read out of his memory, and how it is scored (docs/v0.3.11/INFO_PAY.md).
 
 The readout is a small part of the network (the trainer's --track; not an action, never an input): from what his outputs
@@ -123,11 +123,6 @@ def wvec(weights, like):
     return torch.tensor([float(weights.get(k, 0.0)) for k in PARTS], dtype=torch.float32, device=like.device)
 
 
-def score(o, y, weights):
-    """the pay's score: the weighted sum of the floored log-likelihoods [...] (nats)"""
-    return (loglik(o, y, floor=True) * wvec(weights, o)).sum(-1)
-
-
 def loss(o, y, weights, mask):
     """the lesson: the weighted negative plain log-likelihood, averaged over the mask; and the parts' means [5]"""
     m = mask.float()
@@ -135,14 +130,6 @@ def loss(o, y, weights, mask):
     ll = loglik(o, y, floor=False)
     parts = -(ll * m[..., None]).sum(tuple(range(ll.dim() - 1))) / n
     return (parts * wvec(weights, o)).sum(), parts.detach()
-
-
-def pair_pay(sc, on, k):
-    """the zero-sum pay of seats in pairs (seat i's enemy is i ^ 1): k * (sc[i] - sc[i ^ 1]) where both seats are on (the
-    game, both alive), else 0. sc, on [N] (N even) -> [N]; sums to zero over every pair"""
-    e = torch.arange(len(sc), device=sc.device) ^ 1
-    both = on & on[e]
-    return torch.where(both, k * (sc - sc[e]), torch.zeros_like(sc))
 
 
 def readable(o):

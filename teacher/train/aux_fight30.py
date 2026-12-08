@@ -79,16 +79,10 @@ def fg_learn_lever(ctx, FGR, update):
             g_["lr"] = float(a.fight22_lr)
         Xf_ = X.reshape(J_ * NMf, -1)
         Rdf_, Rwf_ = Rd_.reshape(-1), Rw_.reshape(-1)
-        rk_ = None
-        if FGR.get("rdr") is not None and bool(FGR["rdr"].any()):
-            rk_ = ~FGR["rdr"][:J_].reshape(-1)
-            rec_["drill_rows_out"] = int((~rk_).sum())
         for _ in range(max(1, int(a.fight_epochs))):
             pm_ = torch.randperm(J_ * NMf, generator=ctx.TRK_GEN)
             nb_ = max(1, (J_ * NMf) // 16384)
             eb_ = torch.randperm(NE_, generator=ctx.TRK_GEN).chunk(nb_) if NE_ else [None] * nb_
-            if rk_ is not None:
-                pm_ = pm_[rk_[pm_]]
             for b_, rr_ in enumerate(pm_.chunk(nb_)):
                 if rr_.numel() == 0:
                     continue

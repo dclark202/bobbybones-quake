@@ -27,7 +27,7 @@ from teacher.train.worker30 import Fingers
 SHM_FIELDS = ("obs", "legs_x", "rew", "done", "aux")       # (each worker's large arrays: in its shared-memory slot)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
                 "rj_lab", "win_pack", "keep_feat")                    # (each worker's small arrays: in its pipe reply, worker30.worker)
-DELTA_FIELDS = ("rdr", "fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
+DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
 
 def _gather(ctx, res):
@@ -95,7 +95,7 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
                                       lambda s_: chgk_.plan_top(rs.PL_[s_, 0], None, 0.0, 0.0))
             except Exception:
                 ctx.ck_fail()
-    ev_f = rs.b_hon[t] & (live > 0) & dec_h & rs.MINE_F & ~rs.b_rdx[t]
+    ev_f = rs.b_hon[t] & (live > 0) & dec_h & rs.MINE_F
     if bool(ev_f.any()):
         em_ = torch.nonzero(ev_f, as_tuple=True)[0]
         la_e = rs.FG_["levadd"][em_]
@@ -131,7 +131,7 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
         rs.KS_N[c_] += torch.stack([(lm_ & one_).sum(), (lm_ & (ks_[:, c_] == (1 << ctx.ACTION_DIMS[j_]) - 1)).sum(), lm_.sum()]).double()
     rs.b_logp[t] = sum(
         lp_ if m_ is None else lp_ * m_
-        for lp_, m_ in zip(lps, head_masks(ctx, dec, live, lo, act, rd=rs.b_rdr[t].float()))
+        for lp_, m_ in zip(lps, head_masks(ctx, dec, live, lo, act))
     )
     rs.b_lr[t] = torch.from_numpy(g["legs_raw"]).to(dev)
     with torch.no_grad():
@@ -139,7 +139,7 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
     rs.b_logp[t] = rs.b_logp[t] + rs.b_llp[t]
 
 
-def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_vg=0.0):
+def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     """Run one T-frame rollout, mutating `C` carry in place and returning rollout buffers/metrics."""
     dev, pipes, T, BK, E_ = ctx.dev, ctx.pipes, ctx.T, ctx.BK, ctx.E_
     SNAP_IDX = ctx.SNAP_IDX
@@ -149,7 +149,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         if stop is not None and stop.is_set():
             return None
         tp0_ = time.perf_counter()
-        act, ds, lps, tpay_, an, bt_ = run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_ns)
+        act, ds, lps, an, bt_ = run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns)
         tp1_ = time.perf_counter()
         rs.RP_["net"] += tp1_ - tp0_
         fsn_ = torch.nn.functional.pad(rs.FG_["levadd"].clamp(-5.0, 5.0)[:, None], (0, 3)).cpu().numpy() if t % BK == 0 else None
@@ -175,7 +175,6 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         rs.RP_["wait"] += tp4_ - tp3_
         g = _gather(ctx, res)
         rs.obs, rs.legs_x, rs.aux = g["obs"], g["legs_x"], g["aux"]
-        rs.rdr_np = g["rdr"].astype(np.int8)
         rs.b_rew[t] = torch.from_numpy(g["rew"]).to(dev)
         rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
         pay4_ = torch.from_numpy(g["pay4"]).to(dev)
@@ -187,8 +186,6 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         fd_ = torch.from_numpy(g["done"].astype(np.float32)).to(dev)
         rs.FDN_[t] = fd_[rs.MI_F]
         _item_picker_pay(ctx, rs, pay4_, t)
-        if tpay_ is not None:
-            rs.b_rew[t] += tpay_
         rs.b_rl[t] = torch.from_numpy(g["r_long"]).to(dev)
         d = fd_
         rs.b_done[t] = d
@@ -227,8 +224,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
             for k, v in r["delta"].items():
                 if isinstance(v, list):
                     continue
-                if not ctx.w_move[w_]:
-                    rs.agg[k] = rs.agg.get(k, 0) + v
+                rs.agg[k] = rs.agg.get(k, 0) + v
                 if k in ctx.MAP_KEYS:
                     am_ = rs.agg_map.setdefault(ctx.w_map[w_], {})
                     am_[k] = am_.get(k, 0) + v
@@ -287,7 +283,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
     C.update(obs=rs.obs, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
-             rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_, rdr=rs.rdr_np)
+             rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_)
     HELD_R = (rs.HG_PLAY, [float(x_) for x_ in rs.HD_CNT.cpu()]) if ctx.HELD else None
     if ctx.HELD:
         C["hd"] = rs.HD_
@@ -333,7 +329,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
     FGR_ = dict(
         X=rs.FX_, V=rs.FV_.cpu(), pay=rs.FPAY_.cpu(), done=rs.FDN_.cpu(),
         ev=({k_: (torch.cat([torch.full((len(e_["i"]),), e_["t"], dtype=torch.long) for e_ in rs.FEV_]) if k_ == "t" else torch.cat([e_[k_] for e_ in rs.FEV_]).cpu()) for k_ in rs.FEV_[0]} | {"seat": rs.SI_F[torch.cat([e_["i"] for e_ in rs.FEV_])].cpu()}) if rs.FEV_ else {},
-        mine=rs.MI_F.cpu(), nm=rs.NM_F, lever=True, rdr=rs.FRD_,
+        mine=rs.MI_F.cpu(), nm=rs.NM_F, lever=True,
         pas={k_: (torch.cat(v_) if v_ else None) for k_, v_ in rs.FPS_.items()}, nonfinite=int(rs.FC_[46]), sz=rs.FSZ_.cpu().numpy(),
         lvc=rs.LVC_.cpu().numpy(), lvf=rs.LVF_.cpu().numpy(), lvmax=float(rs.LVMAX_),
         dials=dict(LEV_G=rs.LV_G, league_fight=bool(rs.FGO_), league_lev_g=float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0), b_lev=rs.b_lev,
@@ -341,10 +337,10 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
     return dict(
         b_hr=rs.b_hr, b_obs=rs.b_obs, b_rl=rs.b_rl, b_val2=rs.b_val2, b_act=rs.b_act, b_logp=rs.b_logp,
         b_val=rs.b_val, b_rew=rs.b_rew, b_done=rs.b_done, b_w=rs.b_w, b_live=rs.b_live, b_dec=rs.b_dec,
-        b_lo=rs.b_lo, b_lx=rs.b_lx, b_lr=rs.b_lr, b_rdr=rs.b_rdr,
+        b_lo=rs.b_lo, b_lx=rs.b_lx, b_lr=rs.b_lr,
         b_llp=rs.b_llp, b_lab=rs.b_lab, b_iteach=rs.b_iteach, b_aux=rs.b_aux, b_ht=rs.b_ht,
-        b_bel=rs.b_bel, b_rj=rs.b_rj, ctl_b=ctl_b, h0=rs.h0, raw=rs.raw, agg=rs.agg, agg_map=rs.agg_map, lk=rs.lk, trips=rs.trips,
-        keep_raw=keep_raw, t_roll=t_roll, t_done=t_done, RP=RP_, trk=AT_.trk_stats_end(ctx, rs.TS_, rs.TK_),
+        b_bel=rs.b_bel, b_rj=rs.b_rj, ctl_b=ctl_b, h0=rs.h0, agg=rs.agg, agg_map=rs.agg_map, lk=rs.lk, trips=rs.trips,
+        t_roll=t_roll, t_done=t_done, RP=RP_, trk=AT_.trk_stats_end(ctx, rs.TS_),
         bs0=rs.bs0, b_btok=rs.b_btok, btg=rs.btg_, rfg=rs.rfg_,
         b_u2=rs.b_u2, b_vh=rs.b_vh, b_lpi=rs.b_lpi, h2s0=rs.h2s0,
         wv=ctx.WV_ST[0].take(),
