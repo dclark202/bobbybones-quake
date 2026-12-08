@@ -269,4 +269,15 @@ game, and each seat under its own hand.
 - **3.0c's end is copied into this repository as 3.0d's start save** ("yes"): the save, its optimiser, its record and its
   opponents, under `data/runs/`. The first repository is not changed.
 
+## The fault tests' verdicts (12-07, W-039's tests on branch `carry-teacher`, commit cfcf23e; the carry session's report, not re-run here)
+
+- **"Made a noise near a believed enemy": a true fault.** It tests against the enemy's true place of the frame before (25 ms
+  old), not the place as old as his reaction time. Fixed in 3.0d: the delayed place.
+- **"Enemy has the mega / red armor": a true fault.** Set by hearing only: a pickup seen beyond earshot leaves it 0 while the
+  count of his pickups already counts it. Fixed in 3.0d: seen or heard.
+- **The seven "ways" inputs, hearing's "coming or going", the gauntlet's ammo: constant 0, confirmed.** As decided: the ways and
+  the gauntlet deleted, coming or going made live.
+- **"Damage he dealt includes his own splash": false.** Only three input names were wrong; they are renamed. No game fix.
+- The carried teacher against 2.2e's end gives 3.0c's last check exactly (177-23, every one of 28,616 numbers equal).
+
 Not built. The build waits for the carried trainer's proof (W-045) and the owner's word.
