@@ -24,7 +24,7 @@ THE API
     net.v2(h), head2.value(net.head2, s, h), net.track(sb), net.trackz(sb), net.ahead(sb), net.control["belief"](sb), net.belief
       (belief.State / belief.seq), net.head2 (head2.State / head2.seq / head2.feats), net.legs
     dists(logits) -> 13 distributions (JumpCat for the vertical key, KeyCat for the key outputs, Categorical else); d.log_prob(v),
-      d.entropy(); jump_only(act_v, code); ks_lp, ks_has, KS_CODE; legs_fwd(net, xl) -> [n, 17]; legs_lp(lg, raw, dc, lo);
+      d.entropy(); jump_only(act_v, code); ks_lp, KS_CODE; legs_fwd(net, xl) -> [n, 17]; legs_lp(lg, raw, dc, lo);
       wkey_add(lg, w); mid30_off(g, dev, dtype); gru_seq(cell, e, h0, done, lay=None); gru_layout(done_h, dev); load_net(net, sd)
     On the graphics card the numbers are not the CPU's, as in the first repository: the attention part runs in bfloat16 there
     (teacher/attn.py make_module, ATTN_AMP, on unless ATTN_AMP=0) and cuDNN's GRU (gru_seq, belief.seq with gru_fn) may use TF32
@@ -47,8 +47,8 @@ THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and wh
     ATT the save's "attn" with btok 69   2652, 2853 (the save's own; btok = btoken dim 69)
     ATT_MEM False               2688 no "mem" in ATT, no --attn-mem-query
     SLOW None                   2697 no "slow" in the save                        (trimmed: slow, slowmem_)
-    LONG True                   2709 --long-gamma 0.9998 > 0
-    AUX True                    2711 --aux 0.2
+    LONG True                   2709 --long-gamma 0.9998 > 0 (no name here since W-073: v2 is always made)
+    AUX True                    2711 --aux 0.2 (no name here since W-073: the aux layers are always made)
     AUX_NEW ("near",)           2715 --aux-heads place,near and the save's aux.near
     AUX_NN near 34              2716 2 x len(E_.INTENTS) (17)
     BEL True, BEL_L the save's "belief"   2794-2797 (--brain-fade 0: no fade entry)
@@ -123,10 +123,8 @@ I_HEAD = 10
 LEGS_DIMS = (3, 3, 2, 9)
 LEGS_KEYS = (True, True, True, False)
 HAND_O, HAND_D = 107, 10
-LONG = True
-AUX = True
 AUX_NEW = ("near",)
-AUX_NN = dict(target=17, strength=13, first=6, near=34)
+AUX_NN = dict(near=34)
 TRK_IN = 256
 NO_SW = True
 HD_I0, HD_W0 = 123, 142
@@ -380,12 +378,6 @@ def ks_lp(lg, v_, lp_):                                      # would have played
     lse_ = torch.logsumexp(lg.masked_fill(~on_, float("-inf")), -1)
     full_ = bits_ == (1 << K_) - 1
     return torch.where(code_, torch.where(full_, torch.zeros_like(lse_), lse_), lp_)
-
-
-def ks_has(v_, j_):
-    """(--key-sets) is value j_ his stored choice v_: v_ itself, or (a set: KS_CODE + bits) one of the set's"""
-    v_, j_ = v_.long(), j_.long()
-    return torch.where(v_ >= KS_CODE, (((v_ - KS_CODE).clamp(min=0) >> j_) & 1) == 1, v_ == j_)
 
 
 class KeyCat(FastCat):

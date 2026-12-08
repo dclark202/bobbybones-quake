@@ -23,9 +23,9 @@ that is off by default, each starting exactly where the network was.
 The layout ("legs_unify" in a checkpoint, as text in policy.npz) carries the mapping, so the numpy side needs nothing
 of the simulator. Numpy only at the top (the plugins import this file on a game server); torch inside the t_ functions.
 
-Copied for the teacher (qlbot2 teacher/); trimmed: the torch side, the layout's making, the 2.4i mid lifts, the turn maps, describe, np_residual; in np_branch the narrower and wider branch
-(legs_prep's width is the branch's); in np_guide_add the soft floor, the unmap fade, the positive-only yaw (each 0 in both saves); in
-np_gate_add the yaw gate (0); in mid30_offsets the other-table case."""
+Copied for the teacher (qlbot2 teacher/); trimmed: the layout's making, the turn maps, describe, np_residual; in mid30_offsets the
+other-table case. Cut W-073 (no caller here; the checks play the torch network): the numpy side (np_way, np_branch, np_door,
+np_guide_add, np_place, np_gate_add) and the 2.4i mid lifts (_mid_lift_vec, dense_mid_lifts)."""
 
 import numpy as np
 _T23 = [0.03, 0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30, 60]
@@ -69,105 +69,7 @@ def mid30_offsets(action_dims, g):
     return off
 
 
-def np_way(xl):
-    """[B] float32: 1 where the branch has a way (its inputs are not all zero)"""
-    return (np.abs(np.asarray(xl)).max(-1) > 0).astype(np.float32)
-
-
-def np_branch(W6, xl):
-    """the branch on its inputs: (the second hidden layer [B, 256], the logits [B, 17]). W6: w0, b0, w1, b1, wp, bp"""
-    w0, b0, w1, b1, wp, bp = W6
-    x = np.asarray(xl, np.float32)
-    h2 = np.tanh(np.tanh(x @ w0.T + b0) @ w1.T + b1)
-    return h2, h2 @ wp.T + bp
-
-
-def np_door(Wd, bd, h2, ok):
-    """what legs_door adds to his fast GRU's input [B, 256]"""
-    return (h2 @ Wd.T + bd) * ok[:, None]
-
-
-def np_guide_add(lay, w, lgl, ok, total, unmap_fade=None, pos_yaw=None, soft_floor=None):
-    """what the guide adds to his logits [B, total]. w: [6] (the static guide) or [B, 6] (the gate g(h), v0.3.4 A)"""
-    uf_ = float(lay.get("unmap_fade", 0.0) if unmap_fade is None else unmap_fade)
-    py_ = float(lay.get("pos_yaw", 0.0) if pos_yaw is None else pos_yaw)
-    sf_ = float(lay.get("soft_floor", 0.0) if soft_floor is None else soft_floor)
-    floor_ = lay["floor"]
-    eps_ = float(np.exp(floor_) * (1.0 - sf_) + 0.05 * sf_) if sf_ > 0.0 else 0.0
-    off = np.concatenate([[0], np.cumsum(lay["action_dims"])]).astype(int)
-    bo = np.concatenate([[0], np.cumsum(lay["bdims"])]).astype(int)
-    add = np.zeros((len(lgl), total), np.float32)
-    for i, (o, s) in enumerate(zip(lay["outs"], lay["src"])):
-        M = np.asarray(lay["M"][i], np.float32)
-        if s < 0:
-            q = np.broadcast_to(M[:, 0], (len(lgl), M.shape[0]))
-        else:
-            l_ = lgl[:, bo[s]:bo[s + 1]].astype(np.float32)
-            e_ = np.exp(l_ - l_.max(-1, keepdims=True))     # (softmax as torch works it out)
-            q = (e_ / e_.sum(-1, keepdims=True)) @ M.T
-        lq = np.log(np.maximum(q, np.exp(floor_)))
-        wi = w[:, i:i + 1] if np.ndim(w) > 1 else w[i]
-        add[:, off[o]:off[o + 1]] = wi * lq * ok[:, None]
-    return add
-
-
-def np_place(lay, v, total):
-    """(v0.3.4 A) the motor layer's numbers [B, motor] in their outputs' places in his logits [B, total], zeros elsewhere"""
-    off = np.concatenate([[0], np.cumsum(lay["action_dims"])]).astype(int)
-    add = np.zeros((len(v), total), np.float32)
-    j = 0
-    for o in lay["outs"]:
-        d = int(off[o + 1] - off[o])
-        add[:, off[o]:off[o + 1]] = v[:, j:j + d]
-        j += d
-    return add
-
-
-def np_gate_add(lay, Wg, bg, Wm, bm, z, h2, lgl, ok, total, yaw_gate=0.0, unmap_fade=None, pos_yaw=None, mot_bias_add=None, soft_floor=None):
-    """(v0.3.4 A, --legs-gate) what the gate and the motor layer add to his logits [B, total]: g(z) times the legs' choice
-    mapped onto his bins, plus the motor layer of the legs' 256 numbers"""
-    g = z @ Wg.T + bg
-    bm_ = bm if mot_bias_add is None else (bm + mot_bias_add)
-    mv = (h2 @ Wm.T + bm_) * ok[:, None]
-    yg_ = float(yaw_gate)
-    return np_guide_add(lay, g, lgl, ok, total, unmap_fade=unmap_fade, pos_yaw=pos_yaw, soft_floor=soft_floor) + np_place(lay, mv, total)
-
-
 # ---- the torch part (proof 6a), copied from the first repository's sim/legs_unify.py at 47f2017: _mid_lift_vec (40-53), dense_mid_lifts (56-71), t_way (300-301), t_branch (304-314), GuideMaps (317-401)
-
-
-def _mid_lift_vec(old_pos, new_pos):
-    """(2.4i) exact +ln(n_sub) inverse of tools/init_24h.py._interp_plan's -ln(n_sub) on midpoint bins"""
-    old_vals = np.array([-v for v in reversed(old_pos)] + [0] + list(old_pos), np.float32)
-    new_vals = np.array([-v for v in reversed(new_pos)] + [0] + list(new_pos), np.float32)
-    old_map = {float(v): i for i, v in enumerate(old_vals)}
-    exact_to_new = {old_map[float(v)]: j for j, v in enumerate(new_vals) if float(v) in old_map}
-    lift = np.zeros(len(new_vals), np.float32)
-    for j, v in enumerate(new_vals):
-        fv = float(v)
-        if fv not in old_map:
-            kl = max(0, min(len(old_vals) - 2, int(np.searchsorted(old_vals, fv, side="right")) - 1))
-            n_sub = exact_to_new[kl + 1] - exact_to_new[kl]
-            lift[j] = np.float32(np.log(n_sub))
-    return lift
-
-
-def dense_mid_lifts(action_dims):
-    """(2.4i) -> (pi_lift [sum(action_dims)], mot_lift [74]) float32 arrays restoring +ln(n_sub) on 61/35 midpoints"""
-    ad = [int(d) for d in action_dims]
-    pi_lift = np.zeros(sum(ad), np.float32)
-    motor_n = sum(ad[o] for o in OUTS if o < len(ad))
-    mot_lift = np.zeros(motor_n, np.float32)
-    if len(ad) >= 5 and ad[3] == 61 and ad[4] == 35:
-        yaw_lift = _mid_lift_vec(_T23, _T61)
-        pit_lift = _mid_lift_vec(_P15, _P35)
-        off3 = sum(ad[:3])
-        off4 = off3 + 61
-        pi_lift[off3:off3 + 61] = yaw_lift
-        pi_lift[off4:off4 + 35] = pit_lift
-        if motor_n == 74:
-            mot_lift[9:70] = yaw_lift
-    return pi_lift, mot_lift
 
 
 def t_way(xl):

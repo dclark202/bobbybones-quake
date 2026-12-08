@@ -25,36 +25,12 @@ arrives 90 s after the row: the split of a near row's scores is counted when its
 
 Numpy at the top level (the game server imports this file); torch inside the torch functions.
 
-Copied for the teacher (qlbot2 teacher/); trimmed: everything but the numpy trunk and readouts the lever reads (the torch side, the labels, the rings, the counters); in np_params and
-np_pass_params the 'absent' return."""
+Copied for the teacher (qlbot2 teacher/). Cut W-073 (no caller here; the trainer and the checks read the torch tracker): the numpy
+trunk and readouts (np_inp, np_params, np_trunk, np_pass_params, np_readable) and the unread constants FO, NEAR_B, WIN_F, EXTRA,
+PASS_TARGETS, PASS_HID."""
 
 import numpy as np
 NB = 12                                                       # the binary outputs: the first twelve
-
-
-def np_inp(L, brain, obs):
-    return np.concatenate([np.asarray(brain, np.float32), np.asarray(obs, np.float32)[:, np.asarray(L["obs_cols"], np.int64)]],
-                          1).astype(np.float16).astype(np.float32)
-
-
-def np_params(W, prefix="trk."):
-    ks = ("l1.weight", "l1.bias", "l2.weight", "l2.bias", "l3.weight", "l3.bias")
-    return tuple(np.asarray(W[prefix + k_], np.float32) for k_ in ks)
-
-
-def np_trunk(PW, x):
-    h = np.maximum(np.asarray(x, np.float32) @ PW[0].T + PW[1], 0.0)
-    return np.maximum(h @ PW[2].T + PW[3], 0.0)
-
-
-def np_pass_params(W, prefix="trk."):
-    ks = ("p1.weight", "p1.bias", "p2.weight", "p2.bias")
-    return tuple(np.asarray(W[prefix + k_], np.float32) for k_ in ks)
-
-
-def np_readable(o):
-    o = np.asarray(o, np.float32)
-    return np.concatenate([1.0 / (1.0 + np.exp(-o[:, :NB])), o[:, NB:]], 1).astype(np.float32)
 
 
 # ---- the torch part (proof 6a), copied from the first repository's sim/tracker.py at 47f2017: make_module (88-126)
@@ -107,25 +83,13 @@ OUTS = ("ctl_two", "ctl_one", "ctl_mh", "ctl_ra", "fo_win", "fo_lose", "idie5", 
         "enh_q10", "enh_q50", "enh_q90", "ena_q10", "ena_q50", "ena_q90")
 QS = (0.1, 0.5, 0.9)
 CTL = slice(0, 4)
-FO = slice(4, 6)
-NEAR_B = slice(6, 12)
 ENH = slice(12, 15)
 ENA = slice(15, 18)
-WIN_F = dict(idie5=200, idie10=400, hedie5=200, hedie10=400, con2=80, con5=200)   # frames (DT 0.025 s)
 # the counters he has, by name (group | input), beside the head's own columns: what he saw and heard of the enemy, what he dealt him since
 # his last respawn, the items he saw or heard him take, how long ago the enemy last died as he knows it, his own respawn
-EXTRA = (("enemy", "noticed in view"), ("enemy", "seen or heard recently"), ("enemy", "damage dealt to the enemy this life"),
-         ("memory", "enemy has the mega health"), ("memory", "enemy has the red armor"),
-         ("memory", "enemy seen with rocket launcher"), ("memory", "enemy seen with railgun"), ("memory", "enemy seen with lightning gun"),
-         ("memory", "enemy seen with machine gun"), ("memory", "enemy seen with shotgun"), ("memory", "enemy seen with grenade launcher"),
-         ("memory", "enemy seen with plasma gun"), ("memory", "enemy seen with heavy machine gun"), ("memory", "enemy seen with gauntlet"),
-         ("memory", "time since his own respawn"), ("memory", "enemy's last death known"), ("memory", "time since the enemy's last death"),
-         ("v02 believed", "seconds since he last heard him"))
 PASS_HORIZ = (1.0, 2.0, 4.0)                                  # (2.2a, the owner's go of 11-16: the odds the enemy passes each target's place)
 PASS_FR = tuple(int(round(h_ / 0.025)) for h_ in PASS_HORIZ)
 PASS_R_XY, PASS_R_Z = 192.0, 128.0                            # ("passes": sim/passodds.py's rule, within this across and up or down)
-PASS_TARGETS = tuple(range(1, 8)) + tuple(range(9, 17))       # (the targets that are a place: the items and the holding places)
-PASS_HID = 64
 SEEN_BINS = (1.0, 3.0, 10.0)                                  # (the range's width by seconds since he last saw or heard the enemy)
 O22 = ("hp", "armor", "es_h", "es_a", "seen_t", "reach", "win_b", "win_it")   # (the simulators' per-seat numbers after each step: sim/train_duel_rnn.py)
 

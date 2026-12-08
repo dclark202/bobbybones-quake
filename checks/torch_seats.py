@@ -226,9 +226,8 @@ class TorchSide:
             self.k_r = torch.zeros_like(self.k_r)             # the item picker's tick with the brain's: the next frame is a keep reading
             if tick:
                 sb = self.BS.s
-                u2 = head2_.feats(self.H2L, hands=h, ctrl=head2_.control_t(net, sb, h, head2_.ctrl_src(self.H2L)),
-                                  fight=head2_.fight_t(net, sb, h, self.H2L), wv=None, goal=head2_.goal_u(self.H2L, k7, hon_prev),
-                                  brain=sb, trk=o1, trz=o2, ahead=ah, obs=x)
+                u2 = head2_.feats(self.H2L, hands=h, ctrl=head2_.control_t(net, sb, head2_.ctrl_src(self.H2L)),
+                                  goal=head2_.goal_u(self.H2L, k7, hon_prev), brain=sb, trk=o1, trz=o2, ahead=ah, obs=x)
                 self.H2S.tick(net.head2, u2)
                 self.k_r = torch.ones_like(self.k_r)
         self.h = h

@@ -12,11 +12,7 @@ import torch
 from runtime.shm_pool import ShmArraySpec, ShmPool
 from teacher import ahead as ahead_
 from teacher import attn as attn_
-from teacher import belief as belief_
-from teacher import btoken as btoken_
-from teacher import control as control_
 from teacher import legs_unify as LU_
-from teacher import rule_fade as rfade_
 from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
@@ -34,10 +30,6 @@ def TP_input_list(ck_, path_, E_):
     _, lst_ = save30_.statement_of(ck_, path_)
     if lst_ != E_.INPUT_LIST["name"]:
         raise SystemExit("{} reads input list {}; the run's game gives list {}".format(path_, lst_, E_.INPUT_LIST["name"]))
-
-
-def fkey_add(lg, f, fire_o):
-    return torch.cat([lg[..., :fire_o], lg[..., fire_o:fire_o + 2] + f, lg[..., fire_o + 2:]], -1)
 
 
 def head_masks(ctx, dc, lv, lo, act=None, ent=False):
@@ -211,58 +203,51 @@ def _setup_aux(ctx, a, E_):
 
 def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.TRK_PARTS = track_.parse_weights(a.track_parts)
-    ctx.BEL_L = ctx.BEL_CK if ctx.BEL_CK is not None else (belief_.layout(ctx.OBS_DIM, hid=a.belief, every=a.belief_every) if a.belief > 0 else None)
-    ctx.BEL = ctx.BEL_L is not None
-    assert ctx.BEL
+    absent_ = [n_ for n_, c_ in (("belief", ctx.BEL_CK), ("track", ctx.TRK_CK), ("track_z", ctx.TRZ_CK), ("btoken", ctx.BTOK_CK),
+                                 ("rule_fade", ctx.RF_CK), ("ahead", ctx.AH_CK), ("control", ctx.CTL_CK), ("win_value", ctx.WV_CK)) if c_ is None]
+    require(not absent_, "NOT STARTED: the save lacks {} (this trainer trains 3.0c's network, every part of it in the save; it makes "
+            "none)".format(", ".join(absent_)))
+    require(int(ctx.CTL_CK.get("version", 1)) == 2, "NOT STARTED: the save lacks the control readouts' layout version 2")
+    ctx.BEL_L, ctx.BEL = ctx.BEL_CK, True                    # (the parts below are the save's; their flags say so)
     ctx.BK = int(ctx.BEL_L["every"])
     assert a.belief <= 0 or (int(a.belief) == int(ctx.BEL_L["hid"]) and int(a.belief_every) == ctx.BK)
     assert a.steps % ctx.BK == 0
     ctx.BEL_SAVE = {"belief": ctx.BEL_L}
     ctx.BEL_LR = float(a.belief_lr_scale)
-    ctx.TRK_L = dict(ctx.TRK_CK if ctx.TRK_CK is not None else track_.layout(weights=ctx.TRK_PARTS),
-                     weights=ctx.TRK_PARTS, src="belief", inp=int(ctx.BEL_L["hid"]))
+    ctx.TRK_L = dict(ctx.TRK_CK, weights=ctx.TRK_PARTS, src="belief", inp=int(ctx.BEL_L["hid"]))
     ctx.TRK, ctx.TRK_ON = True, (a.track > 0)
     ctx.TRK_EVERY = ctx.BK
     ctx.TRK_SAVE = {"track": ctx.TRK_L}
     ctx.TRZ_PARTS = trz_.parse_weights(a.track_z)
-    ctx.TRZ_L = ctx.TRZ_CK if ctx.TRZ_CK is not None else (trz_.layout(weights=ctx.TRZ_PARTS, inp=int(ctx.BEL_L["hid"])) if a.track_z else None)
-    ctx.TRZ = ctx.TRZ_L is not None
-    if ctx.TRZ and ctx.TRZ_PARTS is None:
+    ctx.TRZ_L, ctx.TRZ = ctx.TRZ_CK, True
+    if ctx.TRZ_PARTS is None:
         ctx.TRZ_PARTS = dict(ctx.TRZ_L["weights"])
-    ctx.TRZ_ON = ctx.TRZ and ctx.TRK_ON and bool(a.track_z)
-    if ctx.TRZ:
-        ctx.TRZ_L = dict(ctx.TRZ_L, weights=ctx.TRZ_PARTS)
-        ctx.TRK_SAVE["track_z"] = ctx.TRZ_L
+    ctx.TRZ_ON = ctx.TRK_ON and bool(a.track_z)
+    ctx.TRZ_L = dict(ctx.TRZ_L, weights=ctx.TRZ_PARTS)
+    ctx.TRK_SAVE["track_z"] = ctx.TRZ_L
     ctx.TRZ_LR = float(a.track_lr_scale)
-    ctx.BTOK_L = ctx.BTOK_CK if ctx.BTOK_CK is not None else (btoken_.layout(ctx.TRK_L, ctx.TRZ_L, ctx.BK, btoken_.seen_col(ctx._gset.repo("docs/INPUTS.csv"))) if a.btoken else None)
-    ctx.BTOK = ctx.BTOK_L is not None
-    ctx.BTOK_ON = ctx.BTOK and bool(a.btoken)
+    ctx.BTOK_L, ctx.BTOK = ctx.BTOK_CK, True
+    ctx.BTOK_ON = bool(a.btoken)
     ctx.ATT = dict(ctx.ATT, btok=int(ctx.BTOK_L["dim"]))
     ctx.BTOK_G = [float(ctx.BTOK_L.get("gate", 0.0)) if ctx.BTOK_ON else 0.0]
-    ctx.RF_L = ctx.RF_CK if ctx.RF_CK is not None else (rfade_.layout(ctx._gset.repo("docs/INPUTS.csv"), readers=True, blind=bool(getattr(E_, "BLIND_BRAIN", False))) if a.rule_fade else None)
-    ctx.RF, ctx.RF_ON = ctx.RF_L is not None, bool(ctx.RF_L is not None and a.rule_fade)
+    ctx.RF_L = ctx.RF_CK
+    ctx.RF, ctx.RF_ON = True, bool(a.rule_fade)
     ctx.RF_L = dict(ctx.RF_L, readers=True, blind=bool(getattr(E_, "BLIND_BRAIN", False)))
     ctx.RF_G = [float(ctx.RF_L.get("g", 0.0)) if ctx.RF_ON else 0.0]
     assert ctx.RF_ON and ctx.BTOK_ON
     ctx.AH_PARTS = ahead_.parse_weights(a.ahead)
-    ctx.AH_L = ctx.AH_CK if ctx.AH_CK is not None else (ahead_.layout(ctx.ACTION_DIMS[ctx.I_HEAD], inp=int(ctx.BEL_L["hid"]), weights=ctx.AH_PARTS,
-                                                                      race="race_me_mh" in tuple(getattr(E_, "AUX_COLS", ()))) if a.ahead else None)
-    ctx.AH = ctx.AH_L is not None
-    if ctx.AH and ctx.AH_PARTS is None:
+    ctx.AH_L, ctx.AH = ctx.AH_CK, True
+    if ctx.AH_PARTS is None:
         ctx.AH_PARTS = dict(ctx.AH_L["weights"])
-    ctx.AH_ON = ctx.AH and ctx.TRK_ON and bool(a.ahead)
+    ctx.AH_ON = ctx.TRK_ON and bool(a.ahead)
     ctx.AH_LR = float(a.track_lr_scale)
     ctx.AH_L = dict(ctx.AH_L, weights=ctx.AH_PARTS)
     ctx.TRK_SAVE["ahead"] = ctx.AH_L
-    if ctx.CTL_CK is not None and int(ctx.CTL_CK.get("version", 1)) != 2:
-        ctx.CTL_CK = None
-    ctx.CTL_L = ctx.CTL_CK if ctx.CTL_CK is not None else (control_.layout(srcs=a.control_src, bel=int(ctx.BEL_L["hid"]), mem=ctx.H, hid=a.control_hid,
-                                                                           every=a.control_every, horizon_frames=int(E_.CONTROL_D), tick=int(ctx.BEL_L["every"])) if a.control > 0 else None)
-    ctx.CTL, ctx.CTL_ON = ctx.CTL_L is not None, (ctx.CTL_L is not None and a.control > 0)
+    ctx.CTL_L = ctx.CTL_CK
+    ctx.CTL, ctx.CTL_ON = True, a.control > 0
     if ctx.ORD_REF_CK is not None:
         ctx.TRK_SAVE["order_ref"] = ctx.ORD_REF_CK
-    if ctx.CTL:
-        ctx.TRK_SAVE["control"] = ctx.CTL_L
+    ctx.TRK_SAVE["control"] = ctx.CTL_L
     ctx.BA_SEND = True
     cols_ = tuple(getattr(E_, "AUX_COLS", ()))
     ctx.TRK_IX = {k_: i_ for i_, k_ in enumerate(cols_)} if ctx.TRK_ON else None

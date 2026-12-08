@@ -17,6 +17,9 @@ def _make_load_net(ctx):
     base_load = TP.load_net
 
     def load_net(net, sd):
+        """a league file (or the save) into net: the parts the league's older anchors lack made as a network without them plays
+        (their last layers at zero): the slow plan (anchors b11, b12d, v060_end), the tracker (13b to 21d), the whole item picker
+        (b11, b12d, v060_end), its weapon part (13b and those three); 22a90's outlook and desc parts left out"""
         if head2_.has_plan(getattr(net, "head2", None)) and "head2.plan.l3.weight" not in sd:
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
@@ -25,32 +28,17 @@ def _make_load_net(ctx):
         if getattr(getattr(net, "head2", None), "trk", None) is not None and "head2.trk.l3.weight" not in sd:
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
-                if k_.startswith(("trk.", "dsc.", "vw.")) or k_ == "out_src":
-                    last_ = k_.startswith("trk.l3.") or (k_.startswith("dsc.") and ".l3." in k_) or k_.startswith("vw.l2.") or k_ == "out_src"
-                    sd["head2." + k_] = torch.zeros_like(v_) if last_ else v_
+                if k_.startswith("trk."):
+                    sd["head2." + k_] = torch.zeros_like(v_) if k_.startswith("trk.l3.") else v_
         if getattr(net, "head2", None) is not None and "head2.gate" not in sd:
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
                 sd["head2." + k_] = torch.zeros_like(v_) if k_.startswith(("plan_in.", "target.", "gate")) else v_
-        for has_, key_, pfx_ in ((head2_.has_cmb, "head2.op_v.weight", ("ok_", "op_", "cmb_g", "padd")),
-                                 (head2_.has_fire, "head2.fsc.weight", ("fsc.", "fadd"))):
-            if has_(getattr(net, "head2", None)) and key_ not in sd:
-                sd = dict(sd)
-                for k_, v_ in net.head2.state_dict().items():
-                    if k_.startswith(pfx_):
-                        sd["head2." + k_] = torch.zeros_like(v_)
         if head2_.has_weapon(getattr(net, "head2", None)) and "head2.wsc.weight" not in sd:
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
                 if k_.startswith(("winp.", "wsc.", "wadd")):
                     sd["head2." + k_] = torch.zeros_like(v_)
-        if getattr(net, "legs", None) is not None and "legs.0.weight" not in sd:
-            sd = dict(sd)
-            sd.update({k_: torch.from_numpy(np.asarray(v_)) for k_, v_ in ctx.LEGS_SD.items()})
-        if getattr(net, "legs", None) is not None and "legs.0.weight" in sd and sd["legs.0.weight"].shape[1] < ctx.LEGS_D:
-            sd = dict(sd)
-            w_ = sd["legs.0.weight"]
-            sd["legs.0.weight"] = torch.cat([w_, w_.new_zeros(w_.shape[0], ctx.LEGS_D - w_.shape[1])], 1)
         h2n_ = getattr(net, "head2", None)
         if h2n_ is not None and getattr(h2n_, "out", None) is None and any(str(k_).startswith("head2.out.") for k_ in sd):
             sd = {k_: v_ for k_, v_ in sd.items() if not (str(k_).startswith(("head2.out.", "head2.dsc.", "head2.vw."))
@@ -78,8 +66,6 @@ def _setup_opt_groups(ctx):
     ctx.TRK_GROUP, ctx.TRZ_GROUP, ctx.V41_GROUP = [False], [False], [False]
     ctx.H2_GROUP, ctx.WPN_GROUP, ctx.MA_GROUP = [False], [False], [False]
     ctx.N_V41 = int(ctx.BTOK) + int(ctx.AH)
-    require(not head2_.has_cmb(pol.head2) and not head2_.has_fire(pol.head2),
-            "the save's head has the combat order or the fire push: 3.0c's network has neither")
     ctx.WPN = ctx.H2 and head2_.has_weapon(pol.head2)
 
     def trk_group():
@@ -111,8 +97,7 @@ def _setup_opt_groups(ctx):
     def h2_group():
         if ctx.H2 and not ctx.H2_GROUP[0]:
             opt.add_param_group({"params": [p_ for n_, p_ in pol.head2.named_parameters()
-                                            if not n_.startswith(("keep.", "keepq.", "winp.", "wsc.", "ok_", "op_", "fsc.", "ins_",
-                                                                  "plan.", "slow.", "out.", "trk.", "dsc.", "vw."))],
+                                            if not n_.startswith(("winp.", "wsc.", "plan.", "trk."))],   # (their own groups or Adams)
                                  "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             ctx.GROUP_NAMES.append("h2")
             ctx.H2_GROUP[0] = True
@@ -218,9 +203,7 @@ def setup_net(ctx):
         if not n_.startswith("legs.")
         and not n_.startswith(ctx.UNI_PFX) and not n_.startswith(ctx.BRAIN_PFX)
         and not n_.startswith("attn.btok_") and not (ctx.H2 and n_.startswith("head2."))
-        and n_ != "rdr_emb" and not n_.startswith("vr.")
-        and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "vwm."))
-        and not n_.startswith(TP.MOVE_AIM_PFX)
+        and n_ != "rdr_emb" and not n_.startswith(TP.MOVE_AIM_PFX)
     ], lr=a.lr, eps=1e-5)
     ctx.RDR_OPT_CK = None
     ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],

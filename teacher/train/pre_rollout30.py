@@ -33,14 +33,6 @@ def norm(ctx, o):
     return np.clip((o - ctx.obs_mean) / np.sqrt(ctx.obs_var + 1e-8), -10, 10).astype(np.float16).astype(np.float32)
 
 
-def hands_logits(net_, z_, gfn_):
-    return net_.out_(net_.pi(z_), z_, gfn_)
-
-
-def hold_lsm(lg_, sl_):
-    return torch.cat([torch.log_softmax(lg_[..., o0_:o1_].float(), -1) for _, o0_, o1_ in sl_], -1)
-
-
 def pre_rollout(ctx, upd):
     """Apply run-update schedules, step gates, send curriculum, snapshot & select opponent."""
     a, pol, S = ctx.a, ctx.pol, ctx.S

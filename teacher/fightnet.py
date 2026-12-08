@@ -31,19 +31,12 @@ and where he is headed (his target one-hot, the seconds he has been headed there
 layer starts at zero: the lever is 0 and he plays as without it, to the bit. A layout of VERSION (1) is 2.2b's and plays as before.
 
 Copied for the teacher (qlbot2 teacher/); trimmed: the 2.2b four options' network (layout, raw, options, pass_in, np_forward, reading), the torch side, the counters; in raw_lever, lever_add
-and norm_in the torch forms; in reading_lever the 'no norm yet' answer (both saves' lever has its norm)."""
+and norm_in the torch forms. Cut W-073 (no caller here; the checks play the torch lever): the numpy player (NpFight, np_params,
+np_forward_lever) and shut_mask."""
 import numpy as np
 VERSION_LEVER = 2
 IN_CLIP = 10.0
 EN_INTENT, HOLD_INTENT = 8, 9                                 # (sim/duel_env.py's: "the enemy", the first holding place; the trainer checks them)
-
-
-def shut_mask(n_target):
-    """the item picker's targets shut where the fight options are in his list: "the enemy" and the places"""
-    m_ = np.zeros(int(n_target), bool)
-    m_[EN_INTENT] = True
-    m_[HOLD_INTENT:] = True
-    return m_
 
 
 def is_lever(L):
@@ -86,51 +79,6 @@ def norm_in(L, x, xp=np):
     d_ = x.device
     z_ = (x.float() - torch.as_tensor(N_["mean"], dtype=torch.float32, device=d_)) / torch.as_tensor(N_["sd"], dtype=torch.float32, device=d_)
     return z_.clamp(-IN_CLIP, IN_CLIP).half().float()
-
-
-def np_params(sd):
-    """the weights of a state dict (torch tensors or arrays; the prefix "fight." or none) as numpy arrays"""
-    g_ = lambda k_: np.asarray(sd[k_].detach().cpu().numpy() if hasattr(sd[k_], "detach") else sd[k_], np.float32)   # noqa: E731
-    pre_ = "fight." if "fight.l1.weight" in sd else ""
-    return {k_: g_(pre_ + k_) for k_ in ("l1.weight", "l1.bias", "l2.weight", "l2.bias", "l3.weight", "l3.bias", "sbias") if (pre_ + k_) in sd}
-
-
-def np_forward_lever(P, x):
-    """(2.2c) the lever's forward() in numpy -> (lever [B], values [B, 2])"""
-    h_ = np.maximum(np.asarray(x, np.float32) @ P["l1.weight"].T + P["l1.bias"], 0.0)
-    h_ = np.maximum(h_ @ P["l2.weight"].T + P["l2.bias"], 0.0)
-    o_ = h_ @ P["l3.weight"].T + P["l3.bias"]
-    return o_[:, 0].astype(np.float32), o_[:, 1:3].astype(np.float32)
-
-
-class NpFight:
-    """(the readers: sim/test_suite.py, the build's tests) the fight network in numpy as the trainer plays it at a keep reading. fck: the
-    checkpoint's "fight22" (layout, model); h2W: the head's weights (prefix "head2." stripped: the tracker's trk.*); h2L: the head's layout"""
-
-    def __init__(self, fck, h2W, h2L):
-        from teacher import tracker as tracker_
-        self.L = fck["layout"]
-        self.P = np_params(fck["model"])
-        self.TL = h2L["trk22"]
-        self.trkW = tracker_.np_params(h2W)
-        self.passW = tracker_.np_pass_params(h2W)
-        self.lever = is_lever(self.L)
-        assert self.trkW is not None and (self.lever or self.passW is not None), "the fight network reads the tracker and its pass odds: the head has none"
-
-    def reading_lever(self, brain, xn, items, head, hands, tgt, secs):
-        """(2.2c) the lever at a keep reading, as the trainer plays it: brain [B, 256] the brain's state; xn [B, his list] his normalised inputs;
-        items [B, n_target] his target logits before the pull; head [B, S] the head's state the frame's outputs read; hands [B, H] his memory
-        after the frame; tgt, secs: his target and seconds on it (the simulator's, after the frame before) -> dict(lev [B], V [B, 2], x, trk)"""
-        from teacher import tracker as tracker_
-        h_ = tracker_.np_trunk(self.trkW, tracker_.np_inp(self.TL, brain, xn))
-        trk_ = tracker_.np_readable(h_ @ self.trkW[4].T + self.trkW[5])
-        z_ = np.asarray(items, np.float32)
-        z_ = z_ - z_.max(1, keepdims=True)
-        lsm_ = z_ - np.log(np.exp(z_).sum(1, keepdims=True))
-        xr_ = raw_lever(self.L, brain, trk_, xn, lsm_, head, hands, tgt, secs)
-        x_ = norm_in(self.L, xr_)
-        lev_, V_ = np_forward_lever(self.P, x_)
-        return dict(lev=lev_, V=V_, x=x_, trk=trk_)
 
 
 # ---- the torch part (proof 6a), copied from the first repository's sim/fightnet.py at 47f2017: lever_vec (121-130)

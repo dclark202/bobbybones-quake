@@ -1,4 +1,4 @@
-"""(qlbot2 teacher/) Copied whole, as it was, from the first repository's sim/win_value.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a). Its own notes follow."""
+"""(qlbot2 teacher/) Copied from the first repository's sim/win_value.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a), as it was but for n_kept (no caller; cut W-073). Its own notes follow."""
 """v0.4.3: the shadow win value (the trainer's --win-value; owner's go, 2026-10-24). A shadow only: it never feeds the pay,
 the advantages, the policy's inputs or his play; nothing of it reaches the policy, the brain or the main value.
 
@@ -36,7 +36,6 @@ tools, test_suite.Policy and the league's and anchors' loading read "model" and 
 """
 import math
 
-import numpy as np
 import torch
 
 VERSION = 1
@@ -63,10 +62,6 @@ def kept(L, t):
     """frame t of a rollout (T a whole number of ticks) is a tick the value keeps"""
     K = int(L["tick"])
     return t % K == K - 1 and (t // K) % int(L["every"]) == 0
-
-
-def n_kept(L, T):
-    return sum(1 for t in range(T) if kept(L, t))
 
 
 class Stream:

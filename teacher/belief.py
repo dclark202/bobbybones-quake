@@ -1,4 +1,4 @@
-"""(qlbot2 teacher/) Copied from the first repository's sim/belief.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a), as it was but for one cut (W-073): the brain fade (v0.6.1b, a "fade" entry in the layout) is gone; no save 3.0d plays holds one with g above 0 (teacher/train/save30.py check_config refuses it). Its own notes follow."""
+"""(qlbot2 teacher/) Copied from the first repository's sim/belief.py at 47f2017 (3.0c's code) for the torch network of 3.0c (teacher/torch_policy.py; proof 6a), as it was but for two cuts (W-073): the brain fade (v0.6.1b, a "fade" entry in the layout; no save 3.0d plays holds one with g above 0, teacher/train/save30.py check_config refuses it) and tick_frames (no caller). Its own notes follow."""
 """v0.4.0 stage A: his belief of the enemy in a memory of its own (the owner, 2026-10-22: "these two need to be separate
 networks"). A small network beside the policy that tracks the enemy; v0.3.11's readout (sim/track.py) reads its state in
 place of the policy's memory. Nothing of the policy reads it yet: the policy answers exactly as without it.
@@ -151,6 +151,3 @@ def seq(mod, x, done, s0, K, gru_fn=None):
     return torch.stack(out)
 
 
-def tick_frames(T, K):
-    """the frames of a rollout the belief ticks on (and its readout is graded on)"""
-    return list(range(K - 1, T, K))

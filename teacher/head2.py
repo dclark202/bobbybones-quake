@@ -88,11 +88,11 @@ head has a state; learnt by the hands' term on the head's state as a number (s d
 
 Numpy only at the top level (the game server imports this file); torch inside the torch functions.
 
-Copied for the teacher (qlbot2 teacher/); trimmed: every torch function, the layouts' making, the keep choice, the order, the instructions, the outlook, the slow halves, desc, np_clear and
-np_due; in np_open the weapon, pointer and fire parts and the gate's own test (the add decides for both saves); in np_mix_in the no-mix
-return; np_wv_params, np_wv, np_wadd, np_fadd, np_fight keep only their 'part absent' return; in mlp_of the Linear and absent forms; in
-np_ctrl the 'none' return and the hands' columns (the readout reads the brain only); in np_feats the zero-filled and resized parts; in
-np_tick the read-back's columns (no slowback part) and the plain inp form (the weapon part winp is in both)."""
+Copied for the teacher (qlbot2 teacher/): the torch part (head2_torch.py), the trainer's helpers (head2_train.py) and the layout helpers
+(head2_np.py). Not carried: the layouts' making, the keep choice, the instructions, the outlook, the slow halves, desc. Cut W-073 (in no
+save 3.0d plays; a layout holding one is refused): the combat order and the fire push described above, the fight odds, shadow win value,
+instruction and read-back inputs, and the numpy player (np_tick, np_feats, np_adds, ...: no caller here; the checks play the torch
+network)."""
 
 
 if __package__:

@@ -6,7 +6,7 @@ forecast's loss: nothing held its outputs, its weapon scores grew (3.1 -> 5.5) a
 
   --h2-freeze 1      through the run's first `window` updates (--h2-choice-warm, counted from the run's start by metrics.jsonl's lines:
                      a resume does not start the window again) every parameter of head2 is frozen except its forecast's last layer
-                     (FORECAST: `v.`, and `ins_vv.` where the head has it): no gradient (set to None before the clip and the step, so Adam
+                     (FORECAST: `v.`): no gradient (set to None before the clip and the step, so Adam
                      neither steps it nor moves its moments), no decoupled decay (the trainer's decays are gated on `frozen()`), no lesson
                      of the parts with their own Adam inside it (the slow plan `plan.`, the tracker `trk.`: the trainer skips their steps).
   --h2-wsc-freeze 1  the same for the weapon scores (`wsc.`, `winp.`) for the whole run.
@@ -16,10 +16,11 @@ its value at this process's start, by name (exactly 0 is the pass), the forecast
 on a fixed batch of inputs (its goal scores `target`, its weapon scores `wsc`, the plan it hands down `plan_out`) against the start's,
 bit for bit. A held parameter found moved is put back (`restored`) and the ramp writes a MAJOR line.
 Carried whole for the trainer of 3.0c (W-045, qlbot2 teacher/) from the first repository's sim/h2freeze.py at 47f2017: every function runs in
-the trainer for 3.0c's network. The one change: its import of head2 is teacher's."""
+the trainer for 3.0c's network. The changes: its import of head2 is teacher's; the instruction's forecast (ins_vv., in no save 3.0d plays) left
+out of FORECAST (W-073)."""
 import torch
 
-FORECAST = ("v.", "ins_vv.")
+FORECAST = ("v.",)
 WEAPON = ("wsc.", "winp.")
 OWN_ADAM = ("plan.", "trk.")
 

@@ -27,8 +27,9 @@ The numbers the hands see are rounded to half precision before use, so the train
 played (it stores them so).
 
 Copied for the teacher (qlbot2 teacher/); trimmed: the layout's making, the trainer's pose (pose_from_aux), answer_fut, answer_rows, reset, state/load, gate_step, packed_clear, describe,
-seen_col; the allocating branch of Token and NpBrain (the player only unpacks); in features the velocity part (not in either save's token),
-in answer_of the places ahead (never made on a Token here), in numpy_brain the brain's fade (g 0 in both)."""
+seen_col; in features the velocity part (not in either save's token), in answer_of the places ahead (never made on a Token here). Cut
+W-073 (no caller here; the checks play the torch brain): the brain in numpy (NpBrain, numpy_brain, np_gru, np_mlp) and the packed seat
+state (pack, unpack, packed_width, TOK_F)."""
 import math
 
 import numpy as np
@@ -103,28 +104,27 @@ def _unturn(yaw_deg, x, y):
 class Token:
     """the token's state for n seats: the last tick's answer in map coordinates, its age, the time since the enemy was noticed"""
 
-    def __init__(self, n, L, _alloc=True):
+    def __init__(self, n, L):
         self.L, self.n = L, n
         self.f = list(L["feats"])
         self.ix = {k: i for i, k in enumerate(self.f)}
         self.K = int(L["every"])
         self.col = int(L["seen_col"])
         self.fut = None                                # (v0.4.3, BLIND_AHEAD) the readout ahead's places in 1, 2, 4 s (map) [n, 3, 3]
-        if _alloc:
-            self.valid = np.zeros(n, bool)
-            self.age = np.zeros(n, np.float32)
-            self.unseen = np.full(n, UNSEEN_CAP, np.float32)
-            self.P = np.zeros((n, 3), np.float64)          # the believed place (map)
-            self.ls = np.zeros((n, 2), np.float32)
-            self.V = np.zeros((n, 2), np.float64)          # the believed velocity (map; units a second)
-            self.lsv = np.zeros(n, np.float32)
-            self.band = np.zeros((n, 4), np.float32)
-            self.hand = np.zeros((n, 9), np.float32)
-            self.own = np.zeros((n, 6), np.float32)
-            self.zone = np.zeros((n, Z_MAX), np.float32)
-            self.zmap = np.full(n, -1, np.int64)
-            self.spd = np.zeros((n, 2), np.float32)
-            self.eta = np.zeros((n, 2), np.float64)        # the direction's natural parameters, turned to the map
+        self.valid = np.zeros(n, bool)
+        self.age = np.zeros(n, np.float32)
+        self.unseen = np.full(n, UNSEEN_CAP, np.float32)
+        self.P = np.zeros((n, 3), np.float64)          # the believed place (map)
+        self.ls = np.zeros((n, 2), np.float32)
+        self.V = np.zeros((n, 2), np.float64)          # the believed velocity (map; units a second)
+        self.lsv = np.zeros(n, np.float32)
+        self.band = np.zeros((n, 4), np.float32)
+        self.hand = np.zeros((n, 9), np.float32)
+        self.own = np.zeros((n, 6), np.float32)
+        self.zone = np.zeros((n, Z_MAX), np.float32)
+        self.zmap = np.full(n, -1, np.int64)
+        self.spd = np.zeros((n, 2), np.float32)
+        self.eta = np.zeros((n, 2), np.float64)        # the direction's natural parameters, turned to the map
 
     def state(self):
         return {k: getattr(self, k).copy() for k in ("valid", "age", "unseen", "P", "ls", "V", "lsv", "band", "hand", "own", "zone",
@@ -263,140 +263,6 @@ def answer_of(tk, rows=slice(None)):
     if getattr(tk, "fut", None) is not None:          # (v0.4.3, BLIND_AHEAD) the places ahead [m, 3, 3], only once answer_fut made them
         d["fut"] = tk.fut[rows].copy()
     return d
-
-
-def numpy_brain(sd, bel_L, trk_L, trz_L):
-    """(the checks) the brain and its readouts in numpy from a state dict of numpy arrays -> a dict of the weights"""
-    g = lambda k: np.asarray(sd[k], np.float32)
-    B = dict(inp_w=g("belief.inp.weight"), inp_b=g("belief.inp.bias"), wih=g("belief.gru.weight_ih"), whh=g("belief.gru.weight_hh"),
-             bih=g("belief.gru.bias_ih"), bhh=g("belief.gru.bias_hh"), H=int(bel_L["hid"]), K=int(bel_L["every"]))
-    fd_ = bel_L.get("fade") or {}                            # (v0.6.1b, --brain-fade; sim/belief.py) the faded columns' weights
-    if trk_L is not None and "track.0.weight" in sd:
-        B["trk"] = tuple(g("track.{}.{}".format(i, w)) for i in (0, 2) for w in ("weight", "bias"))
-    if trz_L is not None and "trackz.0.weight" in sd:
-        B["trz"] = tuple(g("trackz.{}.{}".format(i, w)) for i in (0, 2) for w in ("weight", "bias"))
-    return B
-
-
-def np_mlp(P, s):
-    w0, b0, w1, b1 = P
-    return np.maximum(s @ w0.T + b0, 0.0) @ w1.T + b1
-
-
-def np_gru(B, x, h):
-    H = B["H"]
-    gi = x @ B["wih"].T + B["bih"]
-    gh = h @ B["whh"].T + B["bhh"]
-    r = 1.0 / (1.0 + np.exp(-(gi[:, :H] + gh[:, :H])))
-    z = 1.0 / (1.0 + np.exp(-(gi[:, H:2 * H] + gh[:, H:2 * H])))
-    n = np.tanh(gi[:, 2 * H:] + r * gh[:, 2 * H:])
-    return ((1 - z) * n + z * h).astype(np.float32)
-
-
-class NpBrain:
-    """(the checks) the brain stepped in numpy as the trainer's belief.State: frame() every frame on the normalised inputs
-    (rounded to half precision where the trainer stores them so), a tick every K frames of its own clock"""
-    FLOOR = -2.0
-
-    def __init__(self, B, n, half=True, _alloc=True):
-        self.B, self.n, self.half = B, n, half
-
-    def frame(self, x):
-        """-> [n] bool: the seats that ticked on this frame"""
-        if self.half:
-            x = np.asarray(x, np.float32).astype(np.float16).astype(np.float32)
-        u = np.tanh(x[..., :self.B["inp_w"].shape[1]] @ self.B["inp_w"].T + self.B["inp_b"])     # (b1.2c: the inputs it was made with)
-        self.sum = self.sum + u
-        self.mx = np.maximum(self.mx, u)
-        self.cnt = self.cnt + 1.0
-        self.gv = self.gv + 1
-        tk = self.gv % self.B["K"] == 0
-        if tk.any():
-            s2 = np_gru(self.B, np.concatenate([self.sum[tk] / self.cnt[tk, None], self.mx[tk]], 1).astype(np.float32), self.s[tk])
-            self.s = self.s.copy()
-            self.s[tk] = s2
-            self.sum[tk] = 0.0
-            self.mx[tk] = self.FLOOR
-            self.cnt[tk] = 0.0
-        return tk
-
-    def readouts(self, rows=None):
-        s = self.s if rows is None else self.s[rows]
-        o1 = np_mlp(self.B["trk"], s) if "trk" in self.B else None
-        o2 = np_mlp(self.B["trz"], s) if "trz" in self.B else None
-        return o1, o2
-
-# ---- (the checks) the brain's and the token's state packed into a seat's memory array: each seat carries its own, so a
-# network that plays both sides of a check (one Policy object) keeps two separate states, and clearing a seat clears its own.
-# Layout: [s H | sum H | max - FLOOR H | count 1 | frames 1 | the token's TOKW]; zeros are the start state (no answer, the
-# time unseen at its cap, the max at its floor)
-TOK_F = (("valid", 1), ("age", 1), ("unseen_left", 1), ("P", 3), ("ls", 2), ("V", 2), ("lsv", 1), ("band", 4), ("hand", 9),
-         ("own", 6), ("zone", Z_MAX), ("zmap1", 1), ("spd", 2), ("eta", 2))
-TOKW = sum(w for _, w in TOK_F)
-
-
-def packed_width(H):
-    return 3 * int(H) + 2 + TOKW
-
-_TOK_DTYPES = {"P": np.float64, "ls": np.float32, "V": np.float64, "band": np.float32,
-               "hand": np.float32, "own": np.float32, "zone": np.float32, "spd": np.float32, "eta": np.float64}
-
-
-def unpack(B, L, arr):
-    """a packed state [n, packed_width] -> (NpBrain, Token) over those rows"""
-    H = B["H"]
-    n = len(arr)
-    br = NpBrain(B, n, _alloc=False)
-    br.s = arr[:, :H].astype(np.float32, copy=True)
-    br.sum = arr[:, H:2 * H].astype(np.float32, copy=True)
-    br.mx = (arr[:, 2 * H:3 * H] + NpBrain.FLOOR).astype(np.float32)
-    br.cnt = arr[:, 3 * H].astype(np.float32, copy=True)
-    br.gv = arr[:, 3 * H + 1].astype(np.int64)
-    tk = Token(n, L, _alloc=False)
-    o = 3 * H + 2
-    for k, w in TOK_F:
-        v = arr[:, o:o + w]
-        if k == "valid":
-            tk.valid = v[:, 0] > 0.5
-        elif k == "unseen_left":
-            tk.unseen = (UNSEEN_CAP - v[:, 0]).astype(np.float32)
-        elif k == "zmap1":
-            tk.zmap = np.round(v[:, 0]).astype(np.int64) - 1
-        elif k == "age":
-            tk.age = v[:, 0].astype(np.float32, copy=True)
-        elif k == "lsv":
-            tk.lsv = v[:, 0].astype(np.float32, copy=True)
-        else:
-            setattr(tk, k, v.astype(_TOK_DTYPES[k], copy=True))
-        o += w
-    return br, tk
-
-
-def pack(br, tk):
-    H = br.B["H"]
-    n = len(br.s)
-    out = np.empty((n, 3 * H + 2 + TOKW), dtype=np.float64)
-    out[:, :H] = br.s
-    out[:, H:2 * H] = br.sum
-    out[:, 2 * H:3 * H] = br.mx - NpBrain.FLOOR
-    out[:, 3 * H] = br.cnt
-    out[:, 3 * H + 1] = br.gv.astype(np.float32)
-    o = 3 * H + 2
-    for k, w in TOK_F:
-        if k == "valid":
-            out[:, o] = tk.valid
-        elif k == "unseen_left":
-            out[:, o] = UNSEEN_CAP - tk.unseen
-        elif k == "zmap1":
-            out[:, o] = tk.zmap + 1
-        elif k == "age":
-            out[:, o] = tk.age
-        elif k == "lsv":
-            out[:, o] = tk.lsv
-        else:
-            out[:, o:o + w] = getattr(tk, k)
-        o += w
-    return out
 
 
 # ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/btoken.py at 3.0c (47f2017), the

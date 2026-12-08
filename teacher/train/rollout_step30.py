@@ -255,17 +255,12 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rd_ = dict(brain=sb_, trk=net.track(sb_), trz=net.trackz(sb_) if ctx.TRZ else None,
                        ahead=net.ahead(sb_) if ctx.AH else None, obs=x)
             GU_ = head2_.goal_u(ctx.H2L, rs.HD_["kf"], rs.HD_["on"]) if (ctx.HELD and head2_.has_goal(ctx.H2L)) else None
-            u2_ = head2_.feats(ctx.H2L, hands=rs.h, ctrl=head2_.control_t(net, sb_, rs.h, head2_.ctrl_src(ctx.H2L)),
-                               fight=head2_.fight_t(net, sb_, rs.h, ctx.H2L), ins=None,
-                               wv=head2_.wv_t(ctx.WV_ACT if ctx.WV_ACT is not None else ctx.WV, sb_, rs.h, ctx.H2L),
-                               goal=GU_, slowback=None, **rd_)
+            u2_ = head2_.feats(ctx.H2L, hands=rs.h, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)), goal=GU_, **rd_)
             rs.b_u2[t // BK] = u2_.half().cpu()
             ctx.H2S.tick(net.head2, u2_)
             if has_snaps and onet.h2_open:
-                ctx.H2O.tick(onet.head2, head2_.feats(ctx.H2L, hands=rs.h_opp,
-                                                      ctrl=head2_.control_t(net, sb_, rs.h_opp, head2_.ctrl_src(ctx.H2L)),
-                                                      fight=head2_.fight_t(onet, sb_, rs.h_opp, ctx.H2L),
-                                                      goal=GU_, slowback=None, **rd_))
+                ctx.H2O.tick(onet.head2, head2_.feats(ctx.H2L, hands=rs.h_opp, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)),
+                                                      goal=GU_, **rd_))
         if bt_ and rs.TOK_ is not None:
             rs.TOK_.answer(None, net.track(rs.BS_.s).float().cpu().numpy(),
                            net.trackz(rs.BS_.s).float().cpu().numpy() if ctx.TRZ else None, pose_, zm_)

@@ -6,7 +6,7 @@ import torch
 from teacher import legs_unify as LU_
 from teacher import win_value as win_value_
 
-from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M, MOVE_AIM_PFX,
+from teacher.policy_shape import (ACTION_DIMS, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M, MOVE_AIM_PFX,
                                     RULE_FADE_G, TURN_MID_G)
 
 
@@ -119,16 +119,11 @@ def zero_move_aim(part):
 
 
 def load_net(net, sd):
-    """a network's weights. Only the layers of --aux may be missing (they stay as they are: fresh in the learner) or
-    left over (the lesson is off and they are not in this network)"""
-    own_ = net.state_dict()
-    if any(k_.startswith(BRAIN_PFX) and k_ in own_ and tuple(v_.shape) != tuple(own_[k_].shape) for k_, v_ in sd.items()):
-        sd = {k_: v_ for k_, v_ in sd.items() if not k_.startswith(BRAIN_PFX)}
+    """a network's weights. Only the rail drill's vector (rdr_emb: ten of the league's anchors predate it; it plays nowhere) and the
+    movement-and-aim part (3.0d's: no league file has it; it stays as it is, its adds zeroed when the file lacks it) may be missing;
+    nothing may be left over (W-073: the other tolerances fitted no save 3.0d plays)"""
     bad = net.load_state_dict(sd, strict=False)
-    odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith("aux.") and not k_.startswith("head.aux.")
-           and not k_.startswith(BRAIN_PFX) and not k_.startswith("attn.btok_")
-           and k_ != "rdr_emb" and k_ not in ("vr.weight", "vr.bias") and not k_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
-           and not k_.startswith(MOVE_AIM_PFX)]
+    odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if k_ != "rdr_emb" and not k_.startswith(MOVE_AIM_PFX)]
     assert not odd, "the network does not fit: {}".format(odd)
     if getattr(net, "move_aim", None) is not None and not has_move_aim(sd):
         zero_move_aim(net.move_aim)

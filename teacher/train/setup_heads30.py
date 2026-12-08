@@ -30,12 +30,11 @@ def _setup_win_value_and_rings(ctx):
     require(ctx.BEL and set(ctx.groups) == {2}, "the win value reads the brain's state, in duels only (group 2)")
     require(a.steps % (ctx.BK * a.win_value_every) == 0, "steps {} is not a whole number of the win value's kept ticks ({} x {})".format(
         a.steps, ctx.BK, a.win_value_every))
-    ctx.WV_L = (ctx.WV_CK["layout"] if ctx.WV_CK is not None
-                else wv_.layout(bel=int(ctx.BEL_L["hid"]), mem=ctx.H, hid=a.win_value_hid, every=a.win_value_every,
-                                tick=ctx.BK, gamma=a.win_value_gamma, lam=a.win_value_lam, cal_every=a.win_value_cal_every))
+    ctx.WV_L = ctx.WV_CK["layout"]                          # (the save's: setup_layout30 refuses a save without it)
+    require(int(ctx.WV_L["every"]) == int(a.win_value_every), "NOT STARTED: the save's win value keeps a tick every {}, the settings say {}".format(
+        ctx.WV_L["every"], a.win_value_every))
     ctx.WV = wv_.make_module(ctx.WV_L).to(dev)
-    if ctx.WV_CK is not None:
-        ctx.WV.load_state_dict(ctx.WV_CK["model"])
+    ctx.WV.load_state_dict(ctx.WV_CK["model"])
     ctx.WV_ACT = copy.deepcopy(ctx.WV)
     ctx.WV_OPT = torch.optim.Adam(ctx.WV.parameters(), lr=a.win_value_lr)
     ctx.WV_GEN = torch.Generator().manual_seed(4048)

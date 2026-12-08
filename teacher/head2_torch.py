@@ -1,14 +1,10 @@
 """PyTorch modules and sequence helpers for the strategy head (teacher/head2.py)."""
 if __package__:
-    from .head2_np import (
-        CLIP, CMB_NEW, CMB_NK, CMB_T, CMB_W, GOAL_AGE, GOAL_X, PARTS, ctrl_src,
-    )
+    from .head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS
 else:
-    from head2_np import (
-        CLIP, CMB_NEW, CMB_NK, CMB_T, CMB_W, GOAL_AGE, GOAL_X, PARTS, ctrl_src,
-    )
+    from head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS
 
-# ---- the torch part (proof 6a), copied from the first repository's sim/head2.py at 47f2017: goal_u (197-206), slowplan_layout (239-243), _offs (473-478), u_width (422-423), u0_width (426-428), make_module (482-634), feats (637-663), has_weapon (666-668), pre (671-686), outs (689-693), value (696-698), control_t (707-722), fight_t (725-739), State (775-864), seq (867-925), has_fire (1006-1008), has_cmb (1001-1003), add_bias (1097-1101), mix_in (1104-1115)
+# ---- the torch part (proof 6a), copied from the first repository's sim/head2.py at 47f2017: goal_u (197-206), slowplan_layout (239-243), u_width (422-423), u0_width (426-428), make_module (482-634), feats (637-663), has_weapon (666-668), pre (671-686), outs (689-693), value (696-698), control_t (707-722), State (775-864), seq (867-925), add_bias (1097-1101), mix_in (1104-1115). Cut W-073 (in no save 3.0d plays; a layout holding one is refused): the fight odds, shadow win value, instruction and read-back inputs (fight_t, the slow halves' sb_at), the combat order and the fire push (State's order and fire parts, has_cmb, has_fire), control_t's "none" and "both" readouts, _offs (no caller)
 import math
 
 
@@ -29,14 +25,6 @@ def slowplan_layout(L):
     from teacher import slowplan as slowplan_
     P = L["slowplan"]
     return slowplan_.layout(head=int(L["size"]), n_target=int(L["n_target"]), hid=int(P["hid"]), horizons=tuple(P["horizons"]), every=int(P["every"]))
-
-
-def _offs(L):
-    o, out = 0, {}
-    for p in PARTS:
-        out[p] = (o, o + int(L["widths"].get(p, 0)))
-        o += int(L["widths"].get(p, 0))
-    return out
 
 
 def u_width(L):
@@ -117,13 +105,15 @@ def make_module(L, seed=4044):
         return Head2()
 
 
-def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, hands=None, fight=None, ins=None, wv=None, goal=None, slowback=None):
+def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, hands=None, goal=None):
     """u [B, u_width] (float32 holding half-precision numbers) from the parts (a part None or off: zeros). obs: his
-    normalised inputs [B, all inputs] (the columns are taken here). (2.1) ins: the instruction he is on (ins_u; before wobs: what
-    inp reads; a layout without the part: 0 wide)"""
+    normalised inputs [B, all inputs] (the columns are taken here). A layout with a part not in PARTS (the fight odds, the shadow
+    win value, the instruction, the slow halves' read-back: cut W-073, no save 3.0d plays has one) is refused"""
     import torch
-    src = dict(brain=brain, trk=trk, trz=trz, ahead=ahead, ctrl=ctrl, obs=obs, hands=hands, wobs=obs, fight=fight, ins=ins, wv=wv, goal=goal,
-               slowback=slowback)                            # (2.1e: the read-back, slow_back x the picked half's state; None: zeros)
+    odd_ = [p for p, w in L["widths"].items() if int(w) and p not in PARTS]
+    if odd_:
+        raise ValueError("the item picker's layout has inputs 3.0c's network does not read: {}".format(odd_))
+    src = dict(brain=brain, trk=trk, trz=trz, ahead=ahead, ctrl=ctrl, obs=obs, hands=hands, wobs=obs, goal=goal)
     ref = next(v for v in src.values() if v is not None)
     B = ref.shape[0]
     cols = []
@@ -140,7 +130,7 @@ def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, ha
             v = v[:, torch.as_tensor(L[p + "_cols"], dtype=torch.long, device=v.device)]
         if v.shape[1] != w:                                  # (ctrl: the readout's first columns, zeros past its end)
             v = v[:, :w] if v.shape[1] > w else torch.cat([v, v.new_zeros(B, w - v.shape[1])], 1)
-        if p in ("trk", "trz", "ahead", "ctrl", "fight", "ins", "wv", "goal"):
+        if p in ("trk", "trz", "ahead", "ctrl", "goal"):
             v = v.clamp(-CLIP, CLIP)
         cols.append(v)
     return torch.cat(cols, 1).half().float()
@@ -154,15 +144,6 @@ def has_weapon(mod):
 def pre(mod, u):
     """the GRU's input from u: tanh(inp(u)); (1.5a) with the weapon part tanh(inp(u before wobs) + winp(wobs))"""
     import torch
-    sb = getattr(mod, "sb_at", None)
-    if sb is not None:                                       # (2.1e) the read-back's columns as a term of their own: the other columns' product is
-        F_ = torch.nn.functional                             # the sum it was before the widening, and the read-back's term is exactly 0 at back 0
-        a_, b_ = sb                                          # or with its weights at zero: the head answers to the bit as before
-        W_ = mod.inp.weight
-        z_ = F_.linear(u[..., :a_].contiguous(), W_[:, :a_].contiguous(), mod.inp.bias) + F_.linear(u[..., a_:b_].contiguous(), W_[:, a_:b_].contiguous())
-        if has_weapon(mod):
-            z_ = z_ + mod.winp(u[..., int(mod.inp.in_features):].contiguous())
-        return torch.tanh(z_)
     if not has_weapon(mod):
         return torch.tanh(mod.inp(u))
     n0 = int(mod.inp.in_features)
@@ -181,39 +162,15 @@ def value(mod, s, h):
     return mod.v(torch.cat([s, h], -1)).squeeze(-1)
 
 
-def control_t(net, s_brain, hands=None, src="none"):
-    """(the ctrl slot) the "in control" readout src ("belief": on the brain's state; "both": on the brain's state and the
-    hands' memory) of the network's ModuleDict `control` -> [B, 4] its chances minus 0.5, a number (no_grad, detached);
-    None (zeros in the slot) for "none" or a network without that readout"""
+def control_t(net, s_brain, src="belief"):
+    """(the ctrl slot) the "in control" readout "belief" (on the brain's state; the layout's ctrl_src, the only one 3.0c's network
+    reads: "none" and "both" were cut W-073 and are refused) of the network's ModuleDict `control` -> [B, 4] its chances minus 0.5,
+    a number (no_grad, detached)"""
     import torch
-    if src in (None, "none"):
-        return None
-    c = getattr(net, "control", None)
-    if c is None or not hasattr(c, "keys") or src not in c.keys():
-        return None
+    if src != "belief":
+        raise ValueError("the item picker reads the control readout {!r}: 3.0c's network reads 'belief' only".format(src))
     with torch.no_grad():
-        x = s_brain.detach().float()
-        if src == "both":
-            m = int(c[src][0].in_features) - x.shape[1]
-            x = torch.cat([x, hands.detach()[:, :m].float()], 1)
-        return (torch.sigmoid(c[src](x.half().float()).float()) - 0.5).detach()
-
-
-def fight_t(net, s_brain, hands, L=None):
-    """(1.7b, the part fight) the network's fight odds readout (sim/fightodds.py; a ModuleDict `fight`, "both": the brain's state and the
-    hands' memory) -> [B, 2] its chances minus 0.5, a number (no_grad, detached); None (zeros in the part) for a layout without the
-    part or a network without the readout"""
-    import torch
-    if L is not None and not int(L["widths"].get("fight", 0)):
-        return None
-    f = getattr(net, "fight", None)
-    if f is None or not hasattr(f, "keys") or "both" not in f.keys():
-        return None
-    with torch.no_grad():
-        x = s_brain.detach().float()
-        m = int(f["both"][0].in_features) - x.shape[1]
-        x = torch.cat([x, hands.detach()[:, :m].float()], 1)
-        return (torch.sigmoid(f["both"](x.half().float()).float()) - 0.5).detach()
+        return (torch.sigmoid(net.control["belief"](s_brain.detach().float().half().float()).float()) - 0.5).detach()
 
 
 class State:
@@ -229,12 +186,8 @@ class State:
         self.bias = torch.zeros(n, int(L["n_target"]), device=dev)
         self.raw = torch.zeros(n, int(L["n_target"]), device=dev)     # (b1.4a) its own target choice, held as the bias is
         self.wraw = torch.zeros(n, int(L["weapon"]), device=dev) if L.get("weapon") else None   # (1.5a) its weapon scores, held so
-        cm_ = L.get("cmb")                                  # (1.7) the order's held numbers: the kind's logits, the new candidates'
-        self.okl = torch.zeros(n, CMB_NK, device=dev) if cm_ else None    # scores (invalid: -inf), the targets' and the ways' adds
-        self.ops = torch.zeros(n, CMB_NEW, device=dev) if cm_ else None
-        self.tadd = torch.zeros(n, CMB_T, device=dev) if cm_ else None
-        self.yadd = torch.zeros(n, CMB_W, device=dev) if cm_ else None
-        self.fraw = torch.zeros(n, 2, device=dev) if L.get("fire") else None      # (1.7) its fire scores, held so
+        if L.get("cmb") or L.get("fire"):                    # (the combat order and the fire push: cut W-073, in no save 3.0d plays)
+            raise ValueError("the item picker's layout has the combat order or the fire push: 3.0c's network has neither")
 
     def refresh(self, mod):
         """before a rollout: the held outputs made again from the state with the weights and gate it is played at (the
@@ -246,19 +199,13 @@ class State:
             self.raw = mod.target(self.s) * self.valid[:, None]
             if self.wraw is not None and has_weapon(mod):
                 self.wraw = mod.wsc(self.s) * self.valid[:, None]
-            if self.fraw is not None and has_fire(mod):
-                self.fraw = mod.fsc(self.s) * self.valid[:, None]
 
     def adds(self, mod):
         """(what the hands' fast GRU input gets, what the intention's logits get, the mix k [n, 1], the head's own choice, the
-        add [n, 1], (1.5a) what the weapon key's logits get [n, weapon] or None, (1.7) what the fire key's logits get [n, 2] or None)
-        on this frame"""
+        add [n, 1], (1.5a) what the weapon key's logits get [n, weapon] or None) on this frame"""
         return (mod.gate * mod.plan_in(self.plan) * self.valid[:, None], self.bias, mod.mix * self.valid[:, None], self.raw,
                 mod.add * self.valid[:, None],
-                mod.wadd * self.valid[:, None] * self.wraw if (self.wraw is not None and has_weapon(mod)) else None,
-                mod.fadd * self.valid[:, None] * self.fraw if (self.fraw is not None and has_fire(mod)) else None,
-                mod.padd * self.tadd if (self.tadd is not None and has_cmb(mod)) else None,
-                mod.padd * self.yadd if (self.yadd is not None and has_cmb(mod)) else None)
+                mod.wadd * self.valid[:, None] * self.wraw if (self.wraw is not None and has_weapon(mod)) else None)
 
     def tick(self, mod, u):
         import torch
@@ -268,8 +215,6 @@ class State:
         self.raw = mod.target(self.s)
         if self.wraw is not None and has_weapon(mod):
             self.wraw = mod.wsc(self.s)
-        if self.fraw is not None and has_fire(mod):
-            self.fraw = mod.fsc(self.s)
 
     def reset(self, d):
         k = 1.0 - d
@@ -280,11 +225,6 @@ class State:
         self.raw = self.raw * k[:, None]
         if self.wraw is not None:
             self.wraw = self.wraw * k[:, None]
-        if self.tadd is not None:                            # (1.7: a reset clears the order's adds; its kind and scores wait for the next reading)
-            self.tadd = self.tadd * k[:, None]
-            self.yadd = self.yadd * k[:, None]
-        if self.fraw is not None:
-            self.fraw = self.fraw * k[:, None]
 
     def snap(self):
         return self.s.clone(), self.valid.clone()
@@ -298,9 +238,7 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
     -> dict gin [T, B, enc] (into the fast GRU's input), bias [T, B, n_target], s_held [T, B, size] (the state each frame's
     outputs read; zeros after a reset), alive [T, B], s [J, B, size], plan [J + 1, B, plan] (the held plans: the rollout's
     own first), raw [T, B, n_target] (b1.4a: its own target choice), k [T, B, 1] (the mix where it has a state), a [T, B, 1]
-    (1.3b: the add where it has a state), w [T, B, weapon] (1.5a: wadd x its weapon scores where it has a state; None without),
-    f [T, B, 2] (1.7: fadd x its fire scores on the state as a number). (1.7) The order's numbers per frame come from
-    order_seq() with the stored candidates."""
+    (1.3b: the add where it has a state), w [T, B, weapon] (1.5a: wadd x its weapon scores where it has a state; None without)."""
     import torch
     T, B = dn.shape
     K = int(L["every"])
@@ -347,18 +285,7 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
     gin = mod.gate * mod.plan_in(Pf) * am
     Sh = St[idx] * am
     return dict(gin=gin, bias=Bi[idx] * am, s_held=Sh, alive=alive, s=St[1:], plan=P, raw=mod.target(Sh) * am, k=mod.mix * am,
-                a=mod.add * am, w=(mod.wadd * am * mod.wsc(Sh)) if has_weapon(mod) else None,
-                f=(mod.fadd * am * mod.fsc(Sh.detach())) if has_fire(mod) else None)
-
-
-def has_fire(mod):
-    """(1.7) the module has the fire push"""
-    return mod is not None and hasattr(mod, "fsc")
-
-
-def has_cmb(mod):
-    """(1.7) the module has the combat order"""
-    return mod is not None and hasattr(mod, "op_v")
+                a=mod.add * am, w=(mod.wadd * am * mod.wsc(Sh)) if has_weapon(mod) else None)
 
 
 def add_bias(lg, bias, i0):
