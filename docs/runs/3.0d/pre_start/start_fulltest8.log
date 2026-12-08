@@ -1,0 +1,66 @@
+12-08 16:13:43 3.0c's trainer, run 3.0d_fulltest8: START (python = "3.12.7")
+12-08 16:13:45 start30: the game's settings: %USERPROFILE%\Documents\gh\qlbot2\settings\game.toml (314 names)
+12-08 16:13:45 start30: the trainer's settings: %USERPROFILE%\Documents\gh\qlbot2\settings\train30.toml (140 names)
+12-08 16:13:45 start30: the run's file: %USERPROFILE%\Documents\gh\qlbot2\docs\runs\3.0d_fulltest8\run.toml: run duel_gru_3_0d_fulltest8, start data/runs/start_30d_from_30c, at most 8 updates, until 2026-12-09 18:00; 2 schedules
+12-08 16:13:45 start30:   the run's own setting: move_aim = True
+12-08 16:13:45 start30:   the run's own setting: move_aim_cost = 0.01
+12-08 16:13:45 start30:   the run's own setting: h2_choice_warm = 0
+12-08 16:13:45 start30:   the run's own setting: check_every = 4
+12-08 16:13:45 start30:   schedule: aim_dice_memory_ms 0.0 -> 127.0 over updates 0 to 25
+12-08 16:13:45 start30:   schedule: h2_cpay 0.0 -> 1.0 over updates 0 to 10
+12-08 16:13:45 start30: SPEC.md: what the code and the settings give
+12-08 16:13:45 start30: the run folder: %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8
+12-08 16:13:45 start30: the checks: every 4 updates and at the end, 20 games a map against control_30c_end (%USERPROFILE%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\control_30c_end.pt)
+12-08 16:13:45 start30: the start's save: %USERPROFILE%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\policy.pt (3.0c's network)
+12-08 16:13:45 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-08 16:13:45 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-08 16:13:45 start30: dial legs_smooth_m: the save 0.0 (legs_smooth_m), the settings file 0.0
+12-08 16:13:45 start30: dial dead_tok_fade: the save 1.0 (dead_tok_fade), the settings file 1.0
+12-08 16:13:45 start30: dial mid_bias_level: the save 0.0 (mid_bias_level), the settings file 0.0
+12-08 16:13:45 start30: dial unmap_fade: the save 0.0 (unmap_fade), the settings file 0.0
+12-08 16:13:45 start30: dial legs_pos_yaw: the save 0.0 (legs_pos_yaw), the settings file 0.0
+12-08 16:13:45 start30: dial legs_soft_floor: the save 0.0 (legs_soft_floor), the settings file 0.0
+12-08 16:13:45 start30: dial legs_yaw: the save 1.0 (legs_yaw_g), the settings file 1.0
+12-08 16:13:45 start30: dial legs_yaw_gate: the save 0.0 (legs_yaw_gate), the settings file 0.0
+12-08 16:13:45 start30: dial legs_look_fade: the save 0.0 (legs_look_fade), the settings file 0.0
+12-08 16:13:45 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (47 files: the league) from %USERPROFILE%\Documents\gh\qlbot2\data\runs\start_30d_from_30c; write checks.json there, and start.json (the start brings 145 update records: the run's own clock is at run-update 0 before its first rollout)
+12-08 16:13:45 start30:   at run-update 0 (the first rollout): aim_dice_memory_ms = 0.0
+12-08 16:13:45 start30:   at run-update 0 (the first rollout): h2_cpay = 0.0
+12-08 16:13:45 start30: LOG %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\trainer.log
+12-08 16:13:45 start30: MASK C03C3
+12-08 16:13:45 start30: COMMAND %USERPROFILE%\anaconda3\python.exe %USERPROFILE%\Documents\gh\qlbot2\teacher\train\trainer30.py %USERPROFILE%\Documents\gh\qlbot2\docs\runs\3.0d_fulltest8\run.toml
+12-08 16:13:46 trainer started: cmd 27840 (hidden), cores C03C3, log %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\trainer.log
+12-08 16:13:47 reaper started: 29492 (pythonw, hidden), watching trainer 28684; its log %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\watch\reaper.log
+12-08 16:48:48 3.0c's trainer, run 3.0d_fulltest8: START (RESUME) (python = "3.12.7")
+12-08 16:48:51 start30: the game's settings: %USERPROFILE%\Documents\gh\qlbot2\settings\game.toml (314 names)
+12-08 16:48:51 start30: the trainer's settings: %USERPROFILE%\Documents\gh\qlbot2\settings\train30.toml (140 names)
+12-08 16:48:51 start30: the run's file: %USERPROFILE%\Documents\gh\qlbot2\docs\runs\3.0d_fulltest8\run.toml: run duel_gru_3_0d_fulltest8, start data/runs/start_30d_from_30c, at most 8 updates, until 2026-12-09 18:00; 2 schedules
+12-08 16:48:51 start30:   the run's own setting: move_aim = True
+12-08 16:48:51 start30:   the run's own setting: move_aim_cost = 0.01
+12-08 16:48:51 start30:   the run's own setting: h2_choice_warm = 0
+12-08 16:48:51 start30:   the run's own setting: check_every = 4
+12-08 16:48:51 start30:   schedule: aim_dice_memory_ms 0.0 -> 127.0 over updates 0 to 25
+12-08 16:48:51 start30:   schedule: h2_cpay 0.0 -> 1.0 over updates 0 to 10
+12-08 16:48:51 start30: SPEC.md: what the code and the settings give
+12-08 16:48:51 start30: the run folder: %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8
+12-08 16:48:51 start30: the checks: every 4 updates and at the end, 20 games a map against control_30c_end (%USERPROFILE%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\control_30c_end.pt)
+12-08 16:48:51 start30: the run folder's save: %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\policy.pt (3.0c's network)
+12-08 16:48:51 start30: resume: the run folder's save has learnt 5 run-updates; the trainer continues at run-update 5
+12-08 16:48:51 start30:   at run-update 5 (the next rollout): aim_dice_memory_ms = 25.4
+12-08 16:48:51 start30:   at run-update 5 (the next rollout): h2_cpay = 0.5
+12-08 16:48:51 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-08 16:48:51 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-08 16:48:51 start30: dial legs_smooth_m: the save 0.0 (legs_smooth_m), the settings file 0.0
+12-08 16:48:51 start30: dial dead_tok_fade: the save 1.0 (dead_tok_fade), the settings file 1.0
+12-08 16:48:51 start30: dial mid_bias_level: the save 0.0 (mid_bias_level), the settings file 0.0
+12-08 16:48:51 start30: dial unmap_fade: the save 0.0 (unmap_fade), the settings file 0.0
+12-08 16:48:51 start30: dial legs_pos_yaw: the save 0.0 (legs_pos_yaw), the settings file 0.0
+12-08 16:48:51 start30: dial legs_soft_floor: the save 0.0 (legs_soft_floor), the settings file 0.0
+12-08 16:48:51 start30: dial legs_yaw: the save 1.0 (legs_yaw_g), the settings file 1.0
+12-08 16:48:51 start30: dial legs_yaw_gate: the save 0.0 (legs_yaw_gate), the settings file 0.0
+12-08 16:48:51 start30: dial legs_look_fade: the save 0.0 (legs_look_fade), the settings file 0.0
+12-08 16:48:51 start30: LOG %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\trainer.log
+12-08 16:48:51 start30: MASK C03C3
+12-08 16:48:51 start30: COMMAND %USERPROFILE%\anaconda3\python.exe %USERPROFILE%\Documents\gh\qlbot2\teacher\train\trainer30.py %USERPROFILE%\Documents\gh\qlbot2\docs\runs\3.0d_fulltest8\run.toml
+12-08 16:48:51 trainer started: cmd 15756 (hidden), cores C03C3, log %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\trainer.log
+12-08 16:48:52 reaper started: 3016 (pythonw, hidden), watching trainer 20816; its log %USERPROFILE%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_fulltest8\watch\reaper.log

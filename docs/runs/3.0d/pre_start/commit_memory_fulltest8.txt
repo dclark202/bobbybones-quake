@@ -1,0 +1,159 @@
+12-08 16:13:25 commit 18.9 limit 103.4 trainer 0.00 workers 0.00 (0) checks 1.56 | check 22288 1.56 GB (1 children)
+12-08 16:13:55 commit 42.0 limit 103.4 trainer 1.82 workers 21.25 (30) checks 1.57 | check 22288 1.57 GB (1 children)
+12-08 16:14:25 commit 63.7 limit 103.4 trainer 21.44 workers 23.27 (30) checks 1.57 | check 22288 1.57 GB (1 children)
+12-08 16:14:55 commit 64.0 limit 103.4 trainer 21.48 workers 23.45 (30) checks 1.58 | check 22288 1.58 GB (1 children)
+12-08 16:15:26 commit 64.4 limit 103.4 trainer 21.56 workers 23.64 (30) checks 1.58 | check 22288 1.58 GB (1 children)
+12-08 16:15:56 commit 64.2 limit 103.4 trainer 21.62 workers 23.69 (30) checks 1.58 | check 22288 1.58 GB (1 children)
+12-08 16:16:26 commit 64.5 limit 103.4 trainer 21.70 workers 23.80 (30) checks 1.58 | check 22288 1.58 GB (1 children)
+12-08 16:16:56 commit 64.5 limit 103.4 trainer 21.74 workers 23.86 (30) checks 1.59 | check 22288 1.59 GB (1 children)
+12-08 16:17:26 commit 64.7 limit 103.4 trainer 21.81 workers 23.91 (30) checks 1.59 | check 22288 1.59 GB (1 children)
+12-08 16:17:56 commit 63.3 limit 103.4 trainer 21.87 workers 23.97 (30) checks 0.00 | 
+12-08 16:18:27 commit 79.2 limit 103.4 trainer 37.91 workers 24.00 (30) checks 0.00 | 
+12-08 16:18:57 commit 79.5 limit 103.4 trainer 38.24 workers 24.04 (30) checks 0.00 | 
+12-08 16:19:27 commit 83.0 limit 103.4 trainer 41.68 workers 24.06 (30) checks 0.00 | 
+12-08 16:19:57 commit 83.1 limit 103.4 trainer 41.76 workers 24.13 (30) checks 0.00 | 
+12-08 16:20:27 commit 83.1 limit 103.4 trainer 41.95 workers 24.11 (30) checks 0.00 | 
+12-08 16:20:57 commit 83.1 limit 103.4 trainer 41.87 workers 24.13 (30) checks 0.00 | 
+12-08 16:21:27 commit 83.4 limit 103.4 trainer 41.95 workers 24.34 (30) checks 0.00 | 
+12-08 16:21:58 commit 83.4 limit 103.4 trainer 42.07 workers 24.14 (30) checks 0.00 | 
+12-08 16:22:28 commit 83.4 limit 103.4 trainer 42.07 workers 24.13 (30) checks 0.00 | 
+12-08 16:22:58 commit 84.3 limit 103.4 trainer 42.97 workers 24.20 (30) checks 0.00 | 
+12-08 16:23:28 commit 84.3 limit 103.4 trainer 42.97 workers 24.20 (30) checks 0.00 | 
+12-08 16:23:58 commit 84.3 limit 103.4 trainer 42.97 workers 24.20 (30) checks 0.00 | 
+12-08 16:24:28 commit 81.0 limit 103.4 trainer 39.68 workers 24.11 (30) checks 0.00 | 
+12-08 16:24:58 commit 81.2 limit 103.4 trainer 39.80 workers 24.20 (30) checks 0.00 | 
+12-08 16:25:28 commit 84.5 limit 103.4 trainer 43.28 workers 24.14 (30) checks 0.00 | 
+12-08 16:25:59 commit 84.6 limit 103.4 trainer 43.32 workers 24.11 (30) checks 0.00 | 
+12-08 16:26:29 commit 84.9 limit 103.4 trainer 43.42 workers 24.52 (30) checks 0.00 | 
+12-08 16:26:59 commit 84.6 limit 103.4 trainer 43.43 workers 24.12 (30) checks 0.00 | 
+12-08 16:27:29 commit 84.8 limit 103.4 trainer 43.48 workers 24.12 (30) checks 0.00 | 
+12-08 16:27:59 commit 84.8 limit 103.4 trainer 43.60 workers 24.13 (30) checks 0.00 | 
+12-08 16:28:29 commit 84.9 limit 103.4 trainer 43.64 workers 24.15 (30) checks 0.00 | 
+12-08 16:28:59 commit 85.9 limit 103.4 trainer 44.52 workers 24.21 (30) checks 0.00 | 
+12-08 16:29:30 commit 85.9 limit 103.4 trainer 44.52 workers 24.21 (30) checks 0.00 | 
+12-08 16:30:00 commit 85.9 limit 103.4 trainer 44.52 workers 24.21 (30) checks 0.00 | 
+12-08 16:30:31 commit 81.2 limit 103.4 trainer 39.78 workers 24.21 (30) checks 0.00 | 
+12-08 16:31:01 commit 81.3 limit 103.4 trainer 40.03 workers 24.11 (30) checks 0.00 | 
+12-08 16:31:31 commit 84.5 limit 103.4 trainer 43.30 workers 24.13 (30) checks 0.00 | 
+12-08 16:32:01 commit 84.5 limit 103.4 trainer 43.34 workers 24.11 (30) checks 0.00 | 
+12-08 16:32:31 commit 84.5 limit 103.4 trainer 43.39 workers 24.10 (30) checks 0.00 | 
+12-08 16:33:01 commit 84.5 limit 103.4 trainer 43.45 workers 24.10 (30) checks 0.00 | 
+12-08 16:33:31 commit 84.6 limit 103.4 trainer 43.54 workers 24.10 (30) checks 0.00 | 
+12-08 16:34:01 commit 84.6 limit 103.4 trainer 43.58 workers 24.10 (30) checks 0.00 | 
+12-08 16:34:32 commit 84.8 limit 103.4 trainer 43.69 workers 24.13 (30) checks 0.00 | 
+12-08 16:35:02 commit 85.7 limit 103.4 trainer 44.60 workers 24.20 (30) checks 0.00 | 
+12-08 16:35:32 commit 85.8 limit 103.4 trainer 44.60 workers 24.20 (30) checks 0.00 | 
+12-08 16:36:02 commit 85.8 limit 103.4 trainer 44.60 workers 24.20 (30) checks 0.00 | 
+12-08 16:36:32 commit 81.6 limit 103.4 trainer 39.80 workers 24.67 (30) checks 0.00 | 
+12-08 16:37:02 commit 81.0 limit 103.4 trainer 39.87 workers 24.10 (30) checks 0.00 | 
+12-08 16:37:32 commit 84.5 limit 103.4 trainer 43.38 workers 24.11 (30) checks 0.00 | 
+12-08 16:38:03 commit 85.0 limit 103.4 trainer 43.40 workers 24.65 (30) checks 0.00 | 
+12-08 16:38:33 commit 84.6 limit 103.4 trainer 43.44 workers 24.12 (30) checks 0.00 | 
+12-08 16:39:03 commit 84.6 limit 103.4 trainer 43.49 workers 24.10 (30) checks 0.00 | 
+12-08 16:39:33 commit 84.7 limit 103.4 trainer 43.55 workers 24.11 (30) checks 0.00 | 
+12-08 16:40:03 commit 84.8 limit 103.4 trainer 43.61 workers 24.12 (30) checks 0.00 | 
+12-08 16:40:33 commit 85.0 limit 103.4 trainer 43.72 workers 24.09 (30) checks 0.00 | 
+12-08 16:41:03 commit 85.9 limit 103.4 trainer 44.65 workers 24.20 (30) checks 0.00 | 
+12-08 16:41:33 commit 85.9 limit 103.4 trainer 44.65 workers 24.20 (30) checks 0.00 | 
+12-08 16:42:04 commit 85.9 limit 103.4 trainer 44.65 workers 24.20 (30) checks 0.00 | 
+12-08 16:42:34 commit 88.5 limit 103.4 trainer 39.85 workers 24.82 (31) checks 7.53 | check 7732 7.53 GB (8 children)
+12-08 16:43:04 commit 89.1 limit 103.4 trainer 39.89 workers 24.89 (31) checks 7.71 | check 7732 7.71 GB (8 children)
+12-08 16:43:34 commit 92.2 limit 103.4 trainer 43.35 workers 24.81 (31) checks 7.81 | check 7732 7.81 GB (8 children)
+12-08 16:44:04 commit 92.4 limit 103.4 trainer 43.37 workers 24.84 (31) checks 7.85 | check 7732 7.85 GB (8 children)
+12-08 16:44:35 commit 92.3 limit 103.4 trainer 43.44 workers 24.81 (31) checks 7.88 | check 7732 7.88 GB (8 children)
+12-08 16:45:05 commit 92.5 limit 103.4 trainer 43.52 workers 24.81 (31) checks 7.91 | check 7732 7.91 GB (8 children)
+12-08 16:45:36 commit 92.5 limit 103.4 trainer 43.56 workers 24.79 (31) checks 7.94 | check 7732 7.94 GB (8 children)
+12-08 16:46:06 commit 92.6 limit 103.4 trainer 43.63 workers 24.79 (31) checks 7.97 | check 7732 7.97 GB (8 children)
+12-08 16:46:36 commit 92.9 limit 103.4 trainer 43.77 workers 24.90 (31) checks 8.00 | check 7732 8.00 GB (8 children)
+12-08 16:47:06 commit 93.8 limit 103.4 trainer 44.71 workers 24.90 (31) checks 8.03 | check 7732 8.03 GB (8 children)
+12-08 16:47:37 commit 93.8 limit 103.4 trainer 44.71 workers 24.90 (31) checks 8.06 | check 7732 8.06 GB (8 children)
+12-08 16:48:07 commit 93.8 limit 103.4 trainer 44.71 workers 24.90 (31) checks 8.09 | check 7732 8.09 GB (8 children)
+12-08 16:48:37 commit 89.0 limit 103.4 trainer 39.88 workers 24.81 (31) checks 8.10 | check 7732 8.10 GB (8 children)
+12-08 16:49:07 commit 68.4 limit 103.4 trainer 21.21 workers 22.03 (30) checks 8.12 | check 7732 8.12 GB (8 children)
+12-08 16:49:37 commit 69.8 limit 103.4 trainer 21.43 workers 23.36 (30) checks 8.13 | check 7732 8.13 GB (8 children)
+12-08 16:50:08 commit 70.0 limit 103.4 trainer 21.49 workers 23.49 (30) checks 8.15 | check 7732 8.15 GB (8 children)
+12-08 16:50:38 commit 70.3 limit 103.4 trainer 21.56 workers 23.61 (30) checks 8.17 | check 7732 8.17 GB (8 children)
+12-08 16:51:08 commit 70.8 limit 103.4 trainer 21.65 workers 23.77 (30) checks 8.18 | check 7732 8.18 GB (8 children)
+12-08 16:51:38 commit 70.6 limit 103.4 trainer 21.71 workers 23.79 (30) checks 8.20 | check 7732 8.20 GB (8 children)
+12-08 16:52:08 commit 70.7 limit 103.4 trainer 21.77 workers 23.88 (30) checks 8.22 | check 7732 8.22 GB (8 children)
+12-08 16:52:39 commit 70.9 limit 103.4 trainer 21.83 workers 23.96 (30) checks 8.24 | check 7732 8.24 GB (8 children)
+12-08 16:53:09 commit 71.3 limit 103.4 trainer 21.94 workers 24.05 (30) checks 8.25 | check 7732 8.25 GB (8 children)
+12-08 16:53:39 commit 87.4 limit 103.4 trainer 38.17 workers 24.03 (30) checks 8.27 | check 7732 8.27 GB (8 children)
+12-08 16:54:09 commit 87.6 limit 103.4 trainer 38.23 workers 24.04 (30) checks 8.29 | check 7732 8.29 GB (8 children)
+12-08 16:54:39 commit 91.3 limit 103.4 trainer 41.71 workers 24.48 (30) checks 8.30 | check 7732 8.30 GB (8 children)
+12-08 16:55:10 commit 91.1 limit 103.4 trainer 41.73 workers 24.11 (30) checks 8.32 | check 7732 8.32 GB (8 children)
+12-08 16:55:40 commit 91.2 limit 103.4 trainer 41.81 workers 24.09 (30) checks 8.33 | check 7732 8.33 GB (8 children)
+12-08 16:56:10 commit 91.3 limit 103.4 trainer 41.90 workers 24.10 (30) checks 8.34 | check 7732 8.34 GB (8 children)
+12-08 16:56:40 commit 91.5 limit 103.4 trainer 41.98 workers 24.10 (30) checks 8.37 | check 7732 8.37 GB (8 children)
+12-08 16:57:10 commit 91.4 limit 103.4 trainer 41.95 workers 24.10 (30) checks 8.38 | check 7732 8.38 GB (8 children)
+12-08 16:57:41 commit 91.6 limit 103.4 trainer 42.03 workers 24.09 (30) checks 8.40 | check 7732 8.40 GB (8 children)
+12-08 16:58:11 commit 92.4 limit 103.4 trainer 42.90 workers 24.18 (30) checks 8.41 | check 7732 8.41 GB (8 children)
+12-08 16:58:41 commit 92.4 limit 103.4 trainer 42.90 workers 24.18 (30) checks 8.43 | check 7732 8.43 GB (8 children)
+12-08 16:59:11 commit 92.5 limit 103.4 trainer 42.90 workers 24.19 (30) checks 8.45 | check 7732 8.45 GB (8 children)
+12-08 16:59:41 commit 25.6 limit 103.4 trainer 0.00 workers 0.00 (0) checks 7.52 | check 7732 7.52 GB (8 children)
+12-08 17:00:11 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.39 | check 7732 8.39 GB (8 children)
+12-08 17:00:42 commit 25.0 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.13 | check 7732 8.13 GB (8 children)
+12-08 17:01:12 commit 25.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.19 | check 7732 8.19 GB (8 children)
+12-08 17:01:43 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.22 | check 7732 8.22 GB (8 children)
+12-08 17:02:13 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.25 | check 7732 8.25 GB (8 children)
+12-08 17:02:43 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.28 | check 7732 8.28 GB (8 children)
+12-08 17:03:13 commit 24.9 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.00 | check 7732 8.00 GB (8 children)
+12-08 17:03:43 commit 25.0 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.10 | check 7732 8.10 GB (8 children)
+12-08 17:04:13 commit 25.7 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.15 | check 7732 8.15 GB (8 children)
+12-08 17:04:43 commit 25.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.18 | check 7732 8.18 GB (8 children)
+12-08 17:05:13 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.20 | check 7732 8.20 GB (8 children)
+12-08 17:05:44 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.22 | check 7732 8.22 GB (8 children)
+12-08 17:06:14 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.24 | check 7732 8.24 GB (8 children)
+12-08 17:06:44 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.26 | check 7732 8.26 GB (8 children)
+12-08 17:07:14 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.27 | check 7732 8.27 GB (8 children)
+12-08 17:07:44 commit 25.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.29 | check 7732 8.29 GB (8 children)
+12-08 17:08:14 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.31 | check 7732 8.31 GB (8 children)
+12-08 17:08:44 commit 25.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.33 | check 7732 8.33 GB (8 children)
+12-08 17:09:14 commit 26.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.34 | check 7732 8.34 GB (8 children)
+12-08 17:09:45 commit 25.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.36 | check 7732 8.36 GB (8 children)
+12-08 17:10:15 commit 25.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.37 | check 7732 8.37 GB (8 children)
+12-08 17:10:45 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.39 | check 7732 8.39 GB (8 children)
+12-08 17:11:15 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.41 | check 7732 8.41 GB (8 children)
+12-08 17:11:45 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.42 | check 7732 8.42 GB (8 children)
+12-08 17:12:15 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.44 | check 7732 8.44 GB (8 children)
+12-08 17:12:45 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.45 | check 7732 8.45 GB (8 children)
+12-08 17:13:16 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.47 | check 7732 8.47 GB (8 children)
+12-08 17:13:46 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.49 | check 7732 8.49 GB (8 children)
+12-08 17:14:16 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.50 | check 7732 8.50 GB (8 children)
+12-08 17:14:46 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.52 | check 7732 8.52 GB (8 children)
+12-08 17:15:16 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.53 | check 7732 8.53 GB (8 children)
+12-08 17:15:46 commit 25.5 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.55 | check 7732 8.55 GB (8 children)
+12-08 17:16:16 commit 25.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.57 | check 7732 8.57 GB (8 children)
+12-08 17:16:46 commit 25.5 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.58 | check 7732 8.58 GB (8 children)
+12-08 17:17:17 commit 25.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.41 | check 7732 8.41 GB (8 children)
+12-08 17:17:47 commit 24.9 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.13 | check 7732 8.13 GB (8 children)
+12-08 17:18:18 commit 25.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.21 | check 7732 8.21 GB (8 children)
+12-08 17:18:48 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.23 | check 7732 8.23 GB (8 children)
+12-08 17:19:18 commit 25.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.26 | check 7732 8.26 GB (8 children)
+12-08 17:19:48 commit 25.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.28 | check 7732 8.28 GB (8 children)
+12-08 17:20:18 commit 25.0 limit 103.4 trainer 0.00 workers 0.00 (0) checks 8.19 | check 7732 8.19 GB (8 children)
+12-08 17:20:48 commit 23.9 limit 103.4 trainer 0.00 workers 0.00 (0) checks 7.06 | check 7732 7.06 GB (7 children)
+12-08 17:21:18 commit 23.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 6.26 | check 7732 6.26 GB (6 children)
+12-08 17:21:48 commit 23.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 6.27 | check 7732 6.27 GB (6 children)
+12-08 17:22:19 commit 23.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 6.28 | check 7732 6.28 GB (6 children)
+12-08 17:22:49 commit 23.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 6.29 | check 7732 6.29 GB (6 children)
+12-08 17:23:19 commit 22.1 limit 103.4 trainer 0.00 workers 0.00 (0) checks 5.29 | check 7732 5.29 GB (5 children)
+12-08 17:23:49 commit 22.2 limit 103.4 trainer 0.00 workers 0.00 (0) checks 5.30 | check 7732 5.30 GB (5 children)
+12-08 17:24:19 commit 21.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.36 | check 7732 4.36 GB (4 children)
+12-08 17:24:49 commit 21.3 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.37 | check 7732 4.37 GB (4 children)
+12-08 17:25:19 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.38 | check 7732 4.38 GB (4 children)
+12-08 17:25:49 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.39 | check 7732 4.39 GB (4 children)
+12-08 17:26:19 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.39 | check 7732 4.39 GB (4 children)
+12-08 17:26:49 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.40 | check 7732 4.40 GB (4 children)
+12-08 17:27:20 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.41 | check 7732 4.41 GB (4 children)
+12-08 17:27:50 commit 21.5 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.42 | check 7732 4.42 GB (4 children)
+12-08 17:28:20 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.43 | check 7732 4.43 GB (4 children)
+12-08 17:28:50 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.44 | check 7732 4.44 GB (4 children)
+12-08 17:29:20 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.44 | check 7732 4.44 GB (4 children)
+12-08 17:29:50 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.45 | check 7732 4.45 GB (4 children)
+12-08 17:30:20 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.46 | check 7732 4.46 GB (4 children)
+12-08 17:30:50 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.47 | check 7732 4.47 GB (4 children)
+12-08 17:31:20 commit 21.5 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.48 | check 7732 4.48 GB (4 children)
+12-08 17:31:51 commit 21.5 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.48 | check 7732 4.48 GB (4 children)
+12-08 17:32:21 commit 21.4 limit 103.4 trainer 0.00 workers 0.00 (0) checks 4.49 | check 7732 4.49 GB (4 children)
+12-08 17:32:51 ended
