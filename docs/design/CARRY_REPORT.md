@@ -454,3 +454,437 @@ longest functions: `_order_feat` 219, `_step_items` 173, `_step_shots` 143, `_se
 **Folders outside git:** `data/carry/tree_8bbdfc3/` (the game before), `data/carry/proof/phases/`; and, by a fault in a script of
 this worker's, `data/carry/proof/phases${T}.json` and `data/carry/proof/phases${T}_work/` (a first try's reports, written under a
 name with an unexpanded variable; left, not deleted).
+
+## W-038: whole-game recordings, and the game's functions in plain names (2026-12-07)
+
+### Part 1: whole-game reference recordings
+
+Ten recordings, one a map (`data/carry/rec_whole/w_<map>.npz`), made by the first repository's own trainer worker at `47f2017`
+(the reference game, 3.0c's round mix) with 3.0c's end network (update 145) in all 16 seats (the checks' numpy player, on the
+CPU). Each one is 40,000 frames (1,000 s), 8 matches and 16 seats, so 640,000 seat-frames a map and 6,400,000 in all. Seeds 101 to
+110 in the order bloodrun, aerowalk, lostworld, sinister, furiousheights, battleforged, campgrounds, hektik, toxicity, cure.
+
+**Replayed on the game before (01790e2)** (logs `data/carry/proof/w038/part1a.log` to `part1f2.log`): on all ten maps, the 907
+inputs, the pay, the done flags and the movement network's inputs are identical on every frame (largest difference 0.0). Every
+state attribute the reference also holds hashes alike on 9 of the 10 maps. On Hektik, in 2 of 14 replays of the same code, one
+attribute, `pvs`, hashed differently on its six hashed frames 17,099 to 17,599 and alike again from 17,699; the other 12 replays
+(with and without coverage and events, to 17,100, 17,200 and 17,700 frames) were identical. The cause is a fault of the old game,
+not of the carry. `_hear_ok`'s once-a-frame cache key holds `id(self.state)`. When Python reuses the old state array's memory for
+the new one, and every position and crouch is unchanged, the clusters are not asked for again. So the PVS's leaf memo (`pvs._memo`,
+a pure cache of point -> leaf, cleared at 4,096 entries) fills a different number of times and clears at another frame. What it
+returns is the same either way: no input, pay or other attribute differs. This is the same reason `_pvs_key` is already left out
+of the comparison. The proof was not changed for it. Probes: `pvsprobe*`, `leaves_*.txt`, `rehek_*`, `p3_*` in the same folder.
+
+**What happened in them** (from `--events`; the final game's events are equal to these on all ten maps). "Whole games ended" and
+"begun" are the game's own counters, `stats["games"][0]` and `[15]`; the last one counts whole games and late rounds begun.
+
+| map | deaths | teleports | pickups | most taken | shots rl / lg / rg / sg / gl / pg / mg | whole games ended | late rounds ended | begun | overtime |
+|---|---|---|---|---|---|---|---|---|---|
+| aerowalk | 600 | 1,086 | 3,429 | rl 699, lg 542, rg 469 | 698 / 42,486 / 41 / 180 / 4 / 0 / 2,830 | 10 | 0 | 16 | 2 |
+| battleforged | 339 | 622 | 2,289 | lg 506, health 5 497, rl 266 | 377 / 31,071 / 24 / 0 / 1 / 119 / 857 | 8 | 0 | 13 | 0 |
+| bloodrun | 383 | 619 | 2,584 | armor 5 486, lg 436, YA 389 | 787 / 34,803 / 16 / 0 / 3 / 1,085 / 1,372 | 8 | 0 | 12 | 1 |
+| campgrounds | 421 | 0 | 2,029 | lg 613, RA 197, YA 174 | 227 / 35,298 / 3 / 140 / 0 / 303 / 2,056 | 7 | 0 | 12 | 0 |
+| cure | 349 | 721 | 2,970 | armor 5 720, lg 424, health 5 418 | 651 / 30,430 / 1 / 40 / 0 / 45 / 905 | 10 | 0 | 17 | 1 |
+| furiousheights | 306 | 802 | 1,819 | YA 396, rl 291, lg 280 | 711 / 26,010 / 4 / 100 / 1 / 2,517 / 1,905 | 8 | 0 | 13 | 2 |
+| hektik | 465 | 1,029 | 2,975 | lg 575, armor 5 451, rl 330 | 798 / 41,334 / 43 / 160 / 5 / 34 / 2,265 | 12 | 0 | 18 | 1 |
+| lostworld | 257 | 361 | 1,642 | YA 428, lg 375, RA 197 | 162 / 27,578 / 0 / 60 / 1 / 60 / 1,753 | 9 | 0 | 13 | 2 |
+| sinister | 301 | 687 | 1,834 | lg 466, YA 366, rl 206 | 333 / 33,330 / 13 / 60 / 0 / 4 / 1,790 | 10 | 0 | 16 | 0 |
+| toxicity | 362 | 916 | 2,708 | lg 575, YA 474, rl 445 | 470 / 43,585 / 4 / 0 / 0 / 138 / 1,026 | 9 | 0 | 15 | 2 |
+
+(Pickups are taken from `item_up` going from up to down. Teleports are a move of over 100 units in one frame within one life that
+ends within 150 units of a teleporter's exit. Campgrounds has no teleporter.)
+
+**Coverage** of the final game by the 10 whole-game recordings and the 20 old ones together: 10,945 of 13,196 executable lines,
+82.9%. The game before reaches 10,415 of 12,519 lines, 83.2%, on the same recordings. Per file (the final game):
+
+| file | lines run | of | share |
+|---|---|---|---|
+| duel_env_ffa.py | 59 | 60 | 98.3% |
+| fastnp.py | 18 | 21 | 85.7% |
+| game_base1.py | 375 | 405 | 92.6% |
+| game_base2.py | 242 | 252 | 96.0% |
+| game_base3.py | 483 | 559 | 86.4% |
+| game_drills.py | 39 | 172 | 22.7% |
+| game_hand.py | 283 | 294 | 96.3% |
+| game_inputs.py | 275 | 299 | 92.0% |
+| game_inputs_belief.py | 140 | 158 | 88.6% |
+| game_jumps.py | 484 | 840 | 57.6% |
+| game_keys.py | 155 | 163 | 95.1% |
+| game_legs.py | 184 | 268 | 68.7% |
+| game_pay.py | 789 | 954 | 82.7% |
+| game_rounds.py | 534 | 729 | 73.3% |
+| game_scripted.py | 44 | 306 | 14.4% |
+| game_senses.py | 999 | 1,037 | 96.3% |
+| game_setup.py | 629 | 674 | 93.3% |
+| game_step.py | 269 | 286 | 94.1% |
+| game_targets.py | 1,202 | 1,394 | 86.2% |
+| game_truth.py | 437 | 449 | 97.3% |
+| game_weapons.py | 752 | 777 | 96.8% |
+| inputs_declared.py | 970 | 971 | 99.9% |
+| inputs_groups.py | 630 | 696 | 90.5% |
+| inputs_teacher_only.py | 54 | 56 | 96.4% |
+| jump_links.py | 72 | 75 | 96.0% |
+| movement_env.py | 269 | 685 | 39.3% |
+| paths.py | 6 | 8 | 75.0% |
+| pvs.py | 63 | 66 | 95.5% |
+| qsim.py | 255 | 277 | 92.1% |
+| rocket_jumps.py | 95 | 107 | 88.8% |
+| win_judge.py | 108 | 126 | 85.7% |
+| zonemap.py | 31 | 32 | 96.9% |
+
+No recording reaches the drills, the scripted players, the jump runs, the movement-only rounds (`movement_env.py`) or the
+non-game rounds' start. The lines never run, 367 ranges in 246 functions, are listed at the end of this section.
+
+### Part 2: plain names inside the functions
+
+**What changed** (commit `31277ee`). About 2,900 local names were renamed by a tool that refuses unless the function's syntax tree
+equals the old one with the names replaced. Records' fields are read in place: `rec.x`, `su.x`, `F.x`. Functions were split where
+they have parts: `_order_feat` into `OrderTable` and `_order_targets`, `_order_cut_off`, `_order_spam`, `_order_break_off`,
+`_order_ways`, `_order_situation`; `_step_items` into `_items_respawn` and `_items_pickups`; `_step_shots` into
+`_shot_projectile`, `_shot_pellets` and `_shot_instant`; `_setup_jump_ways` into `_jump_ways_for_free_jumps` and
+`_stuck_start_tries`; `_jump_place` gained `_jump_draw`; `_step_run_pay` gained `_jump_run_step`; `_in_rocket_aim` was split into
+`_rocket_aim_believed` and `_rocket_aim_in_view`; `observe` gained `_sight_error`; `_step_round_ends` gained `_round_begin`;
+`_cb_frame` gained `_cb_pay_by_second`; `_fresh` gained `_fresh_weapons`. Leftovers were removed: `if True` and `(not False or
+False)`, dead stores, never-read locals. Code that no setting reaches was removed:
+- the `COMBAT & False` chain in `intend`;
+- the loop over ways 2 and 3 in `_order_ways` (`Xw` is always None);
+- the START_GUN block in `_fresh` (`gun_ = []`);
+- the `elif heard.any()` in `_step_sight_and_hearing`, whose `if` had the same test, so its `rng.normal` never ran;
+- the LEGS_KEYS_ADD block in `_legs_step` (`own_ = None`);
+- the old projectile flight after `if True and len(alive[0])` in `_step_projectiles`;
+- the `rs_ is not None` branch in `_rail` (it named an undefined `RS`);
+- the lines after `return out` in `_in_ways`.
+
+15 private attributes and 14 fields of the inputs' `Frame` were renamed (`tests/replay/renamed.py`: `_pm` ->
+`_projectiles_beyond_two`, `_sm_e` -> `_enemy_as_seen`, `_a2_dang` -> `_aim_vs_world_deg`, ...). No old name is left anywhere in
+the repository, no new name collides with an existing one, and no function reads a global that a static check cannot find, beyond the ones the old game read
+already: `_wb_blend`, `_wb_on` and `_wsh_cut` read `WIN_*` and `FADE_V`, which no file assigns by name: they are put in the module's
+names from the settings file when it loads (settings/game.toml holds `WIN_W = 0.0`), and `_wb_on`'s line that reads them runs in
+the replays without error. `_rail`'s `RS`, read on a
+dead branch, is gone.
+
+**Proof.** The worker that built it snapshotted three intermediate trees: `data/carry/tree_gA` (game_targets, game_step,
+game_keys, game_hand), `tree_gB` (+ game_setup, game_pay, game_drills, game_scripted) and `tree_gCDE` (+ the rest). They were taken
+before the attribute rename. Each tree was replayed on the 20 old recordings with `--states` and compared by attribute with the
+one before. All 20 were identical to the recordings: 960,000 seat-frames each time, largest difference 0.0 in the inputs, the pay
+and the movement network's inputs, and the done flags equal.
+
+| step | attribute-frames compared | differing | gone or added | log |
+|---|---|---|---|---|
+| 01790e2 -> gA | 43,602,996 | 0 | none | cmp_base_gA.log |
+| gA -> gB | 43,602,996 | 0 | none | cmp_gA_gB.log |
+| gB -> gCDE | 43,602,996 | 0 | none | cmp_gB_gCDE.log |
+| gCDE -> final | 43,602,996 | 0 | none | cmp_gCDE_final.log |
+| 01790e2 -> final | 43,602,996 | 0 | none | cmp_base_final.log |
+
+The final game was also replayed on all ten whole-game recordings (`fW_work`, `fW3.log`): all IDENTICAL, 6,400,000 seat-frames,
+largest difference 0.0. Every state attribute the reference holds hashes alike, under its old name for the renamed ones. Their
+events are equal to the game before's on all ten maps. The intermediate trees were not replayed on the whole-game recordings (see
+"Not as asked"). The declarations test (`tests/test_inputs_declared.py`) passes on the final game: "INPUTS DECLARED: ALL CHECKS
+PASS".
+
+The gCDE -> final step (the attribute and Frame renames and the notes) was also checked without the game. A syntax-tree comparison
+that reads the renamed attributes under their old names finds every function equal. The only other change is the text of two
+declared inputs' descriptions, which named `_sm_e` and `_raim_lip`.
+
+**Repairs: none.** No replay differed and no reading found a changed computation.
+
+**Hand edits no recording reaches, read side by side.** Every function was compared old against new with a syntax-tree tool
+(scratchpad `astcmp.py`). Docstrings were dropped, record fields were read as names, and the local names were matched. Changes that
+are not renames, and that sit on lines the replays did not run in either game, were read line by line against the old code. Each
+of the following does the same computation as the old code:
+
+| file | function (new lines) | what changed | verdict |
+|---|---|---|---|
+| game_inputs.py | `_sight_error` 242-259, 274 (PERCEPT_SPEED, the `known_world` default) | moved out of `observe`; dead store `cap_ = PERCEPT_SPEED_MAX` dropped; `(True and self.focus_on)` -> `self.focus_on` | same |
+| game_inputs.py | `_in_ways` 378-384 | the 8 lines after `return out` dropped | same (zeros) |
+| game_inputs_belief.py | `_rocket_aim_in_view` 120-138 (AIM5_LEAD) | moved; names | same |
+| game_jumps.py | `_jump_draw` 114-137 | the jump's draw moved out of `_jump_place`, one `rng.choice` or `rng.integers` as before | same |
+| game_jumps.py | `_jump_run_step` 925-1000 | the jump runs' block moved out of `_step_run_pay`; `reward`, `r_long`, `s`, `prev` read as the record's fields; the same in-place arrays | same |
+| game_jumps.py | `_jump_ways_for_free_jumps` 684, 695, 701; `_stuck_start_tries` 719, 735 | loop `continue`s in moved loops | same |
+| game_jumps.py | `_setup_rocket_jumps` 854 | module alias `RJ_` -> `RJM`, locals | same |
+| game_pay.py | `_cb_pay_by_second` 369-401 | the contest's pay by the second moved out of `_cb_frame` | same |
+| game_pay.py | `_step_costs_sounds_and_counters` 895-896, 932-933, 944-945 | `reward`, `r_long` -> `rec.reward`, `rec.pay_game` (the same arrays, changed in place) | same |
+| game_rounds.py | `_round_begin` 771-843 | a non-game round's start moved out of `_step_round_ends`; `done` passed as `rec.done` (changed in place); the CONTEST_P append from its `True` return | same |
+| game_rounds.py | `_step_respawns_and_deaths` 681-695 | `out` -> `rec.fell_out`, `died`, `events` as the record's fields | same |
+| game_setup.py | `_fresh_weapons` 155-165, 184-194 | moved out of `_fresh`; the START_GUN block (`gun_ = []`) dropped | same |
+| game_step.py | `_items_pickups` 210-342 (unreached branches) | moved out of `_step_items`; `(not False or False)` dropped | same |
+| game_weapons.py | `_shot_projectile` 761 (`return` where no slot is free), 796, 822, 833; `_shot_pellets` 844, 864; `_shot_instant` 891, 909 | moved out of `_step_shots`; the old `if len(slot):` body then `continue` becomes `return` before it | same |
+| game_hand.py | `_step_keys_mouse_and_weapon` 353-356 | `out_ is not None and out_.any()` -> `rec.waiting.any()` (`out_` is always an array) | same |
+| game_keys.py | `_step_take_actions` 177-178, 191-195; `_fingers.act` 61-63 | `a` -> `rec.act`; `True and` dropped; names | same |
+| game_drills.py | `_run_teach` 69, 71 | `True & ~np.isnan(...)` -> `~np.isnan(...)`; `if True and STACK_TEACH` | same |
+| game_base3.py | `RouteField._grid` 956, 986 | names | same |
+| game_legs.py | `_legs_step` (old 202, 208-213) | the LEGS_KEYS_ADD block dropped (`own_ = None`) | same |
+| game_senses.py | `_step_sight_and_hearing` (old 1157-1158) | the `elif` with the `if`'s test dropped | same |
+| game_weapons.py | `_rail` (old 137, 142-145); `_step_projectiles` (old 833-876) | dead branches dropped | same |
+| game_targets.py | `intend` 922, 925 (old 852-856) | the COMBAT chain's stores dropped | same |
+| inputs_groups.py | `_in_enemy` 74-106; `_in_lead` 209-221; `_in_his_place_on_the_map` 588 | names (`known_a_hs` -> `hitscan_aim`, `ov_v` -> `enemy_vel_led`); `* visible` -> `* F.visible.astype(np.float32)` (the same product: a bool is 1.0 or 0.0) | same |
+
+None was restored.
+
+**Speed on one core** (`tests.replay.speed`, Blood Run, network recording, 1,500 frames, 16 seats; another worker's trainer was
+running on the machine; `speed.log`): before 67.6 and 61.2 frames a second, after 64.2 and 63.9. That is no change beyond the
+spread from run to run.
+
+**Size.** game/*.py: 17,717 lines (16,566 before: +1,151, the new functions' docstrings and the formatter's broken lines); 468
+functions (445). The ten longest now: `_items_pickups` 159, `RouteField.__init__` 138, `_aware_log` 129, `observe` 128,
+`_setup_targets_and_instructions` 127, `intend` 121, `MoveEnv.__init__` 120, `_step_costs_sounds_and_counters` 120,
+`MoveEnv.step` 113, `_script_actions` 108. Before: `_order_feat` 219, `_step_items` 173, `_step_shots` 143, `_setup_jump_ways` 141,
+`_in_rocket_aim` 137, `observe` 137.
+
+**Names.** Over every function, locals that are one or two letters (other than i, j and k), end in `_`, or hold a digit: 3,268 of
+5,331 before, 1,231 of 5,178 now. The most left: `_aim2_err` 23, `win_judge.items_term` 19, `_cmb_arrive` 19, `_teach_update` 17,
+`_near_miss` 16, `_fg_rows` 16. In a sample of 20 functions of 25 lines or more, read for this: 12 have no short or cryptic local;
+the record parameters `rec`, `su` and `F` stand for the step's record, the set-up's record and the inputs' frame. Untouched or
+nearly untouched: `_cmb_arrive` (`arr_`, `cnt_`, `dxy_`, `oa_`, `spa_`), `_open_init` (`c_`, `it_`, `q_`, `v_`) and
+`movement_env.arrive_points` (`fh`, `fr`, `hf`, `p_`, `st`). Before -> after: `known_a_hs` -> `hitscan_aim`, `ld5_` ->
+`aim5_lead_share`, `tin` / `tout` -> `tele_entrances` / `tele_exits`, `d` (the Dijkstra seconds) -> `secs`, `kd` -> `kind` (the
+round's kind). Worse or coined: `aim2_err_deg` and `aim2_w` keep the setting's run-era name AIM2; `aim5_lead_s` the same for
+AIM5; `_projectiles_beyond_two` says where the slots sit, not what they hold (the projectiles past the two nearest);
+`enemy_vel_led` is a coined short form for "the enemy's velocity with the lead applied".
+
+### Not as asked
+
+- The recordings are a fixed 40,000 frames (1,000 s), not each match played to its game's own end. Whole games ended inside them,
+  by the game's counter: 7 to 12 a map, 91 in all, against 12 to 18 whole games and late rounds begun a map (145). The games under
+  way at frame 40,000 are cut.
+- The intermediate trees (gA, gB, gCDE) were proven on the 20 old recordings, by attribute, but not replayed on the ten whole-game
+  recordings. The final game was replayed on all ten, and the tree-by-tree replays would only have located a fault that the
+  final's replay did not show.
+- One commit (`31277ee`), not four: the attribute rename touched files of every group, so the intermediate states are not the
+  worktree's files. Each was proven as its tree (above).
+- On the whole-game recordings the state is compared with the recording's. The 101 attributes the carry removed and the six
+  narrowed ones (`_ld_ang`, `_ud_ang`, `evd_hist`, `long_dirs`, `stats`, `up_dirs`) are not compared there. They are compared,
+  together with the carry's own attributes, only against the game before on the 20 old recordings. `stats`' shots, pickups, games
+  and overtime counters are compared through the events, which are equal.
+- The notes that end StepRecord's and SetUp's fields with the old local's name in brackets are still there.
+
+### Found in the old game (nothing changed)
+
+- `_hear_ok`'s cache key holds `id(self.state)`, so the PVS leaf memo (`pvs._memo`) fills depending on memory reuse. It is a pure
+  cache, but its hash is not reproducible from run to run (Part 1, Hektik).
+- `_in_ways` returns zeros: the old code returned before computing its inputs, and the teacher trained with zeros there (its
+  docstring now says so).
+
+### Lines no recording runs (the final game; `data/carry/proof/w038/never_visited.txt`)
+
+```
+fastnp.py norm: 14, 16
+game_base1.py <module>: 39-40
+game_base1.py fin_rate_parse: 117, 120-121, 123
+game_base1.py surprise_frames: 288
+game_base1.py _aim2_values: 328, 330, 332, 334, 336, 339, 342, 344
+game_base1.py _aim6_values: 360, 362, 364
+game_base1.py style_mix: 750-760
+game_base2.py <module>: 136
+game_base2.py walk_no_jump: 243
+game_base2.py _win_live: 495, 497, 499, 501, 503, 505, 507
+game_base3.py <module>: 294
+game_base3.py _load_nav_json: 669-670
+game_base3.py RouteField.add_goals: 854-855, 861-864
+game_base3.py RouteField._grid: 955-990
+game_base3.py RouteField.locate: 996-997
+game_base3.py RouteField.ways: 1042-1070
+game_drills.py GameDrillsPart._run_teach: 16, 44-110
+game_drills.py GameDrillsPart._contest_start: 114-136
+game_drills.py GameDrillsPart._item_run_start: 143, 147-181
+game_drills.py GameDrillsPart._run_pick: 185-196
+game_hand.py GameHandPart.pad_turn: 38
+game_hand.py GameHandPart._sa: 82
+game_hand.py GameHandPart.aim2_clear: 120-125
+game_hand.py GameHandPart._aim2_err: 137
+game_hand.py GameHandPart._step_keys_mouse_and_weapon: 353
+game_inputs.py GameInputsPart._item_blocks: 54
+game_inputs.py GameInputsPart.observe: 138-139
+game_inputs.py GameInputsPart._sight_error: 242-259, 274
+game_inputs.py GameInputsPart._in_yellow_armor_timers: 365, 371
+game_inputs_belief.py GameInputsBeliefPart._rocket_aim_in_view: 120-138
+game_jumps.py GameJumpsPart._jump_place: 11-106
+game_jumps.py GameJumpsPart._jump_draw: 114-137
+game_jumps.py GameJumpsPart._jump_solid_fix: 185-186, 200-202
+game_jumps.py GameJumpsPart._jump_runup: 283-284
+game_jumps.py GameJumpsPart._jump_runup_drop: 296, 298, 301, 303, 310
+game_jumps.py GameJumpsPart._jump_line_spots: 337
+game_jumps.py GameJumpsPart._jump_learn: 344-347
+game_jumps.py GameJumpsPart._jump_far_spots: 375
+game_jumps.py GameJumpsPart._rj_step: 388-408
+game_jumps.py GameJumpsPart.rj_teach_label: 417-448
+game_jumps.py GameJumpsPart._rj_place: 454-491
+game_jumps.py GameJumpsPart._setup_runs_and_legs: 519-520
+game_jumps.py GameJumpsPart._jump_ways_for_free_jumps: 684, 695, 701
+game_jumps.py GameJumpsPart._stuck_start_tries: 719, 735
+game_jumps.py GameJumpsPart._setup_rocket_jumps: 787, 822-830, 832, 839-860
+game_jumps.py GameJumpsPart._step_run_pay: 874-911
+game_jumps.py GameJumpsPart._jump_run_step: 925-1000
+game_keys.py GameKeysPart.limit_keys: 31
+game_keys.py GameKeysPart._fingers.act: 62-63
+game_keys.py GameKeysPart._fingers: 90-91
+game_keys.py GameKeysPart._step_take_actions: 178, 191
+game_legs.py GameLegsPart._legs_vis_delayed: 32-35
+game_legs.py GameLegsPart._move_labels: 46, 54, 61, 72-74, 92-145
+game_legs.py GameLegsPart._legs_pre: 156
+game_legs.py GameLegsPart._legs_step: 184, 208, 216-235
+game_legs.py GameLegsPart.legs_prep: 260
+game_legs.py GameLegsPart._setup_movement_network: 286, 315, 330
+game_pay.py GamePayPart._high: 17, 22-26
+game_pay.py GamePayPart._preaim: 34, 92
+game_pay.py GamePayPart._cb_value: 162-174
+game_pay.py GamePayPart._cb_burst: 187
+game_pay.py GamePayPart._cb_frame: 260
+game_pay.py GamePayPart._cb_pay_by_second: 369, 377-401
+game_pay.py GamePayPart._cb_pick: 413, 424-432, 434-439, 476-488
+game_pay.py GamePayPart._rc_line: 497-518
+game_pay.py GamePayPart._rc_pick: 527-537
+game_pay.py GamePayPart._rw_frame: 578
+game_pay.py GamePayPart._pt_begin: 624
+game_pay.py GamePayPart._ps: 635
+game_pay.py GamePayPart._pt: 644
+game_pay.py GamePayPart._pt_end: 653
+game_pay.py GamePayPart._wb_on: 666, 668
+game_pay.py GamePayPart.item_race: 687
+game_pay.py GamePayPart._wb_chance: 728-729
+game_pay.py GamePayPart._wb_blend: 768-769
+game_pay.py GamePayPart._wb_result: 797
+game_pay.py GamePayPart._step_costs_sounds_and_counters: 895, 931-947
+game_pay.py GamePayPart._step_damage_pay: 998-1002, 1011, 1025-1026, 1029
+game_pay.py GamePayPart._step_item_decay_and_seek: 1082-1099
+game_rounds.py GameRoundsPart._pro_hop: 10-13
+game_rounds.py GameRoundsPart._game_init: 44-45, 47, 51, 53, 85-86, 88, 92
+game_rounds.py GameRoundsPart._game_draw: 128, 131-138
+game_rounds.py GameRoundsPart._game_start: 165
+game_rounds.py GameRoundsPart._game_step: 245-258
+game_rounds.py GameRoundsPart._moments_load: 370, 373, 387-388
+game_rounds.py GameRoundsPart._pro_start: 485
+game_rounds.py GameRoundsPart._moment_draw: 523, 526
+game_rounds.py GameRoundsPart._moment_names: 534-541
+game_rounds.py GameRoundsPart._moment_take: 545-551
+game_rounds.py GameRoundsPart._moment_set: 556-580
+game_rounds.py GameRoundsPart._step_respawns_and_deaths: 654-655, 657, 659-663, 670-671, 673-674, 677-679, 684-705
+game_rounds.py GameRoundsPart._step_round_ends: 739-741, 745-746, 754
+game_rounds.py GameRoundsPart._round_begin: 771-843
+game_scripted.py GameScriptedPart._new_goal: 10-22
+game_scripted.py GameScriptedPart._enter: 29-38
+game_scripted.py GameScriptedPart._script_actions: 47-148
+game_scripted.py GameScriptedPart._runner_keys: 158-177
+game_scripted.py GameScriptedPart._walk_keys: 181-214
+game_scripted.py GameScriptedPart._lob: 221-282
+game_scripted.py GameScriptedPart._trick_goals: 327-364
+game_senses.py GameSensesPart.brain_in: 46
+game_senses.py GameSensesPart._bel_src: 78-80
+game_senses.py GameSensesPart._bel_base: 87
+game_senses.py GameSensesPart._blind_src: 112
+game_senses.py GameSensesPart._hf_place: 229-230
+game_senses.py GameSensesPart._hear_ok: 269
+game_senses.py GameSensesPart._wait_on: 291
+game_senses.py GameSensesPart._death_seen: 300
+game_senses.py GameSensesPart._sm_update: 321
+game_senses.py GameSensesPart._in_small_items: 365, 380
+game_senses.py GameSensesPart._belief_update: 434
+game_senses.py GameSensesPart.note_hit: 501-502
+game_senses.py GameSensesPart._hear: 571
+game_senses.py GameSensesPart._los: 592-594, 600
+game_senses.py GameSensesPart._in_dodge: 642, 658, 662
+game_senses.py GameSensesPart._sm_note: 742
+game_senses.py GameSensesPart._proj: 769
+game_senses.py GameSensesPart.proj_clear: 834-839
+game_senses.py GameSensesPart._v02_others: 921
+game_senses.py GameSensesPart._es_update: 1000
+game_senses.py GameSensesPart._v02_clear: 1106-1107
+game_setup.py GameSetupPart.level: 43
+game_setup.py GameSetupPart._acq_need: 79-80
+game_setup.py GameSetupPart._fresh: 129-130
+game_setup.py GameSetupPart._fresh_weapons: 155, 157-165, 184, 186-190, 192-194
+game_setup.py GameSetupPart._spawn: 199-208
+game_setup.py GameSetupPart._spawn_at: 236-239
+game_setup.py GameSetupPart._clock_seats: 251-255
+game_setup.py GameSetupPart._setup_items: 501
+game_step.py GameStepPart._items_pickups: 210, 212, 236-238, 281-284, 286, 307-310, 341-342
+game_targets.py GameTargetsPart._teach_update: 56, 59, 63-84
+game_targets.py GameTargetsPart._teacher_hand: 92
+game_targets.py GameTargetsPart._move_teach: 105-107, 109, 119-143, 155-156
+game_targets.py GameTargetsPart._move_ways: 166-180
+game_targets.py GameTargetsPart._teach_drop: 185-203
+game_targets.py GameTargetsPart._trip_goal: 227
+game_targets.py GameTargetsPart._alt: 240-244, 247-250, 254, 258-259
+game_targets.py GameTargetsPart._in_routes: 276
+game_targets.py GameTargetsPart._rule_contested: 305
+game_targets.py GameTargetsPart.intent_rule: 326, 405-415
+game_targets.py GameTargetsPart._cmb_ahead: 430
+game_targets.py GameTargetsPart._cmb_points: 444-460
+game_targets.py GameTargetsPart._cmb_arrive: 471-498
+game_targets.py GameTargetsPart._fg_apply: 521-526
+game_targets.py GameTargetsPart._fg_note: 540-544
+game_targets.py GameTargetsPart.fg_state: 549-551
+game_targets.py GameTargetsPart.fight_feat: 568
+game_targets.py GameTargetsPart._fight_feat: 620
+game_targets.py GameTargetsPart._order_feat: 670
+game_targets.py GameTargetsPart.keep_feat: 892-896
+game_targets.py GameTargetsPart.intend: 922-924, 926, 998-1000
+game_targets.py GameTargetsPart.head_events: 1023
+game_targets.py GameTargetsPart._hold_at: 1029
+game_targets.py GameTargetsPart._open_init: 1087
+game_targets.py GameTargetsPart._open_step: 1145
+game_targets.py GameTargetsPart._setup_holding_places: 1430
+game_truth.py GameTruthPart._aware_log: 37, 78
+game_truth.py GameTruthPart._trk_on: 142
+game_truth.py GameTruthPart._trk_step: 154
+game_truth.py GameTruthPart._race_cols: 189, 195
+game_truth.py GameTruthPart._trk_cols: 224, 229
+game_truth.py GameTruthPart.aux: 259, 273
+game_truth.py GameTruthPart._ctl_step: 434
+game_weapons.py GameWeaponsPart._drop_weapon: 15
+game_weapons.py GameWeaponsPart._drops_step: 72-81
+game_weapons.py GameWeaponsPart._explode: 460, 462
+game_weapons.py GameWeaponsPart._explode_ql: 530
+game_weapons.py GameWeaponsPart._step_trigger: 666, 671
+game_weapons.py GameWeaponsPart._shot_projectile: 761, 796, 822, 833
+game_weapons.py GameWeaponsPart._shot_pellets: 844, 864
+game_weapons.py GameWeaponsPart._shot_instant: 891, 909
+inputs_groups.py GameInputGroupsPart._in_enemy: 74-106
+inputs_groups.py GameInputGroupsPart._in_lead: 209-221
+inputs_groups.py GameInputGroupsPart._in_projectiles: 307
+inputs_groups.py GameInputGroupsPart._in_clock_and_score: 432-443
+inputs_groups.py GameInputGroupsPart._in_game_left_and_his_noise: 560, 570-575
+inputs_groups.py GameInputGroupsPart._in_his_place_on_the_map: 588
+inputs_groups.py GameInputGroupsPart._v02_update: 663-664
+inputs_teacher_only.py GameInputsTeacherOnlyPart._in_holding_places: 51
+jump_links.py load: 35
+jump_links.py inputs: 98
+movement_env.py arrive_points: 126-150
+movement_env.py MoveEnv.__init__: 276-390
+movement_env.py MoveEnv._reset: 393-435
+movement_env.py MoveEnv.place: 439-449
+movement_env.py MoveEnv.observe: 465, 484-494, 511, 540-549, 553
+movement_env.py MoveEnv._floor_rays: 563-566
+movement_env.py MoveEnv._c2_clear: 576-577
+movement_env.py MoveEnv._way: 587-595
+movement_env.py MoveEnv._look_draw: 602-615
+movement_env.py MoveEnv._c2_pay: 621-651
+movement_env.py MoveEnv._c2_ep: 658-665
+movement_env.py MoveEnv.limit_keys: 669-678, 686-698
+movement_env.py MoveEnv.limit_keys.act: 680-685
+movement_env.py MoveEnv.mouse_turn: 703-711
+movement_env.py MoveEnv.step: 714-825
+paths.py <module>: 8
+pvs.py Vis.__init__: 46
+pvs.py Vis.sees: 87
+qsim.py _init_locate: 108-109
+qsim.py locate_grid: 119, 121, 125-128
+qsim.py World.__init__: 165
+qsim.py World.trigger_spots: 200
+qsim.py World.set_params3: 221-222
+qsim.py World.set_params4: 229-230
+qsim.py World.set_snap: 237-238
+qsim.py World.add_solids: 250
+qsim.py World.items: 260
+qsim.py World.set: 266-267
+qsim.py World.rays_md: 308-309
+rocket_jumps.py load: 47, 50
+rocket_jumps.py stack: 67-72
+rocket_jumps.py linked_all: 145-147
+win_judge.py init: 46-57
+win_judge.py save: 115-116
+win_judge.py race_p: 157
+win_judge.py items_load: 170
+win_judge.py items_term: 196
+```
