@@ -54,9 +54,8 @@ class GameSetupArenaPart:
         from qsim import QL_PARAMS
         self.w.set_params(**dict(QL_PARAMS, auto_hop=0))
         self.lava_t = np.zeros(self.n, np.float32)          # seconds until lava or slime hurts him again
-        self.pvs = None                                      # the map's visibility data (for hearing)
         import pvs
-        self.pvs = pvs.Vis(su.bsp)
+        self.pvs = pvs.Vis(su.bsp)                           # the map's visibility data (for hearing)
         self.rsp_wait = np.zeros(self.n, np.int64)          # (RESPAWN_QL) frames until he is back; 0: in play
         self.rsp_born = np.zeros(self.n, bool)              # (RESPAWN_QL) back at a spawn point on this frame
 
@@ -367,7 +366,7 @@ class GameSetupArenaPart:
         Reads from the set-up's record: bsp, n_matches, seats2
         Sets on the game: dmg_taken_w, fire_last, flinch_on, focus, focus_on, fov_sight, items_len, key_dec, key_hold, key_last,
             key_limits, key_req, key_tick, key_tok, mouse_hold, no_walk, pain_b, pain_t, pro_air, rj_lab, rj_live, rjc_ammo0, rjc_go,
-            rjc_hp0, rjc_lab, rjc_live, rjc_up, round_fac, shot_scarce, shot_seen, shot_t, shot_w, shot_way, soak, t_ways, trail_p,
+            rjc_hp0, rjc_lab, rjc_live, rjc_up, round_fac, shot_scarce, shot_seen, shot_t, shot_w, shot_way, soak, trail_p,
             trail_t, vel_frames, way, way_field, way_live, way_map, way_phi0, way_plan, way_report, way_trips, way_was, wt_from, wt_n,
             wt_pts, wt_t, wt_tick, zoom"""
         self.rj_live = len(self.rjs) > 0
@@ -383,7 +382,6 @@ class GameSetupArenaPart:
         self.way_live = np.zeros(self.n, bool)              # ... it was read this frame (with the intention),
         self.way_phi0 = np.ones((self.n, N_WAYS), np.float32)   # ... the whole way by each set when the target was chosen (the pay's scales)
         self.way_field, self.way_plan, self.way_report = None, None, None    # ... the set of ways that has the others beside it; sim/ways.py's plan
-        self.t_ways = {}                                    # ... the movement network's own second and third fields (made when first needed)
         self.way_map = os.path.splitext(os.path.basename(su.bsp))[0].lower()
         self.way_trips = []                                 # the trips between two places that ended in this step (measured),
         self.wt_from = np.full(self.n, -1, np.int64)        # ... the route goal he took last in this life (-1: none yet),
@@ -402,8 +400,7 @@ class GameSetupArenaPart:
         self.flinch_on = True
         self.focus = np.full(self.n, FOCUS_SECS, np.float32)   # seconds of sharp tracking left
         self.focus_on = True
-        self.vel_frames = VEL_REACT_FRAMES              # delay on the enemy's velocity (see observe); set twice, the second stands
-        self.vel_frames = max(0, int(round(VEL_DELAY_MS / 1000.0 / DT)))
+        self.vel_frames = max(0, int(round(VEL_DELAY_MS / 1000.0 / DT)))   # delay on the enemy's velocity (see observe)
         self.dmg_taken_w = DMG_TAKEN_W                  # weight of damage taken against damage dealt
         self.key_limits = True                          # finger limits on the movement keys (KEY_RATE)
         self.fov_sight = True                           # geometry only inside the field of view

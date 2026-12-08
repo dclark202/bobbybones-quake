@@ -385,7 +385,6 @@ NR_STATS = ("readings on a row", "choices of a row (a new place)", "trips taken"
 VIA_SLOTS, VIA_F = 4, 24                                   # (2.4b, VIA24) up to 4 corridor candidates; 13 kind + 11 features
 VIA_HI_MAX, VIA_DET_MAX, VIA_BOUND_HI, VIA_TIMEOUT = 1.5, 0.75, 2.2, 1.5
 VIA_13_MAP = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, 11, 12], np.int64)   # map EZ_KINDS (14) -> 13-way one-hot
-assert not False or len(EZ_KINDS) == 14, "NEAR23: the rows' kind columns are EASY_LOG's"
 # v15 (2026-10-10), both off by default:
 #   JUMPS=1       the pros' jumps that a walker cannot make (tools/pro_gaps.py -> sim/pro_gaps/<map>.json) are links of a
 #                 second set of ways (route_j), which are his in a jump run: a share of the playing time (JUMP_RUN_P, beside

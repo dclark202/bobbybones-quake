@@ -114,9 +114,6 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
                 sees[candidates] = self._los(eye[candidates], rec.state[other[candidates], :3] + np.array([0, 0, 8.0], np.float32))
             sees &= seat_kind != MOVE                        # movement: no other player
             sees &= self.rsp_wait[other] <= 0
-            # (two rules for "heard": the first, by the other's speed over 250, is overwritten by the next line's, by his
-            # footsteps and jumps; both kept as the game was)
-            heard = (~sees) & (dist < HEAR) & (np.hypot(rec.state[other, 3], rec.state[other, 4]) > 250) & (seat_kind != MOVE)
             heard = (~sees) & (dist < HEAR) & self.hf_ev[other] & (seat_kind != MOVE)
             heard &= self.rsp_wait[other] <= 0
             heard &= self._hear_ok(rec.seat_ids, other)

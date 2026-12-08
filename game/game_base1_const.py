@@ -207,7 +207,6 @@ ZOOM = 0.4
 # 100 x 75 degrees around where he is looking, pitch included). Outside it they read UNSEEN.
 FOV_H, FOV_V = math.radians(50.0), math.radians(37.5)
 UNSEEN = -1.0
-VEL_REACT_FRAMES = 8                                   # the enemy's velocity is known 200 ms late
 FALL_MED, FALL_FAR = 40.0, 60.0                        # Quake 3 fall damage: 5 above "medium", 10 above "far"
 # scripted fighter styles, good and bad. Columns: turn gain, aim noise (deg), backs off below this distance,
 # advances above this distance, fixed weapon (-1 = rockets close / lightning mid / rail far, -2 = random)

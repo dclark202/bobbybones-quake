@@ -113,28 +113,10 @@ class GameTargetsRoutePart:
             self._move_ways(ri, self.route, k, into)
 
     def _move_ways(self, ri, R, k, into):
-        """_move_labels() for players ri whose ways are R's, each by the way he is on (WAYS): the movement network's own
-        field for the shortest, its second and third fields (sim/ways.py's nav_alts: the same plan of the pros' ways,
-        searched on its own walking map) for the others. Its field is put back as it was."""
-        w = None     # (in a run: the shortest)
-        if w is None or not (w > 0).any():
-            self._move_labels(ri, R, k=k, into=into)
-            return
-        T = self.teacher
-        F = T.field
-        alts = self.t_ways.get(id(F))
-        if alts is None:
-            import ways as WY_
-            alts = self.t_ways[id(F)] = WY_.nav_alts(F, {int(self.t_route[g_]): self.way_plan[g_] for g_ in range(len(self.way_plan))
-                                                         if g_ < len(self.t_route) and self.t_route[g_] >= 0})
-        try:
-            for j in range(N_WAYS):
-                rj = ri[w == j]
-                if len(rj):
-                    T.field = F if j == 0 else alts[j - 1]
-                    self._move_labels(rj, R, k=k, into=into)
-        finally:
-            T.field = F
+        """_move_labels() for players ri whose ways are R's, every one on the shortest way (the second and third ways' fields
+        were never built in a run: their branch, after an early return and importing a module the game does not have, was cut
+        2026-12-08)"""
+        self._move_labels(ri, R, k=k, into=into)
 
     def _teach_drop(self, ri, pos, tp):
         """the walking teacher: a big weapon he lacks that a dead player left in plain sight within DROP_TEACH units is
