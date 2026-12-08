@@ -578,8 +578,8 @@ def main(run_path, settings_path=None):
     import game30 as E_                                      # the game as the trainer reads it, list 30c's inputs taken by name
     ACTION_DIMS, OBS_DIM, PERSONAS, WEAPONS = E_.ACTION_DIMS, E_.OBS_DIM, E_.PERSONAS, E_.WEAPONS
     import aim_dice as AD_                                   # (3.0d, D) the aim's draw with a memory (game/aim_dice.py: one draw for training, checks, server)
-    import keys_will_play as KWP_                            # (3.0d, B2) the keys that will play (game/keys_will_play.py: the game's own finger rule)
     from teacher.train import move_aim as MA_                # (3.0d, B) the movement-and-aim part
+    from teacher.train import draw30 as DRAW30_              # (3.0d) the frame's draw: one body for the rollout and the checks
     MA_ON, HOLD_T = bool(a.move_aim), bool(a.hold_targets)   # (3.0d) the part beside the hands; the holding places among his targets
     assert int(E_.HOLD_INTENT) == TP.HOLD_I0 and int(E_.HOLD_SLOTS) == TP.HOLD_N, "the network's holding places are not the game's"
     print("3.0d: movement-and-aim part {}; holding places {}; aim dice memory {} ms at the start (scheduled: {}); item picker's fight pay "
@@ -3832,14 +3832,6 @@ def main(run_path, settings_path=None):
     DICE_IN_FORCE = [float(a.aim_dice_memory_ms)]                       # (3.0d) the dice memory of the rollout the network last learnt from
     OPP_DICE = [0.0]                                                     # (3.0d) the league file of this rollout: its own dice memory (its player block)
 
-    def fire_couple(f0, p0, p1, u):
-        """(3.0d, B3) fire drawn from its final odds p1 given the draw f0 made from its odds before the part's add p0 (the maximal coupling:
-        f0 is kept wherever it can be; where the odds rose a "hold" becomes "fire" with chance (p1 - p0) / (1 - p0), where they fell a "fire"
-        becomes "hold" with chance (p0 - p1) / p0; u a uniform per seat). An exact draw from p1; f0 itself wherever p1 equals p0"""
-        up_ = (f0 == 0) & (p1 > p0) & (u < (p1 - p0) / (1.0 - p0).clamp(min=1e-300))
-        dn_ = (f0 == 1) & (p1 < p0) & (u < (p0 - p1) / p0.clamp(min=1e-300))
-        return torch.where(up_, torch.ones_like(f0), torch.where(dn_, torch.zeros_like(f0), f0))
-
     def turn_mean(lg):
         """[N] the average of his turn odds (degrees a frame, the steps clipped at the cap)"""
         return torch.softmax(lg[:, OFFS[3]:OFFS[4]].double(), -1) @ TURN_CL
@@ -4304,6 +4296,8 @@ def main(run_path, settings_path=None):
         b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if MA_ON else None   # (B2) the keys that played, each frame
         D30_ = torch.zeros(24, dtype=torch.float64, device=dev)         # (3.0d) this rollout's readouts' sums (d30_record)
         TMU_ = None                                                      # ... his turn odds' average of the frame before, and its lean
+        ALLN_ = torch.arange(N, device=dev)                              # (3.0d, the frame's draw) both networks on every seat, in order
+        ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
         for t in range(T):
             if stop is not None and stop.is_set():                       # (--overlap) the run is over: the rollout is let go
                 return None
@@ -4525,27 +4519,12 @@ def main(run_path, settings_path=None):
                                              FG_["lev"][sm_].sum().double()])
                         LVMAX_ = torch.maximum(LVMAX_, FG_["lev"][sm_].abs().max().double())
                 b_val2[t] = net.v2(net.zl)
-                if ORDER:                                                # (--ordered-heads) drawn in order
-                    act, ds = draw(net, logits)
-                else:
-                    NRH_[0] = None   # (2.3c) the intention's distribution over the 17 and the rows (at share 0
-                    #                                                      the 17's alone: a draw from the list with the rows at -inf is not the same
-                    #                                                      draw under one seed, near_ident.py; the log-probabilities are, to the bit)
-                    if MA_ON:                                            # (3.0d, B1) the part's add to the three keys' scores, read from his memory
-                        logits = net.move_aim.with_keys(logits, net.zl)
-                    ds = dists(logits)
-                    act = torch.stack([d.sample() for d in ds], -1)      # (every output as before, one draw each in their order: the keys and walk
-                act_his_ = act.clone()                                   # played; turn and pitch replaced by the dice below, fire by its final odds)
-                ozl_s_ = None
-                if has_snaps and HEADL:                                      # (--head) the league's network with its own head, if open
-                    lo, _, h_opp = onet.step(x, h_opp, hd=HS_O if onet.head_open else None, ev=ev_, xl=xlu_o_)
-                    act_o = draw(onet, lo)[0] if ORDER else torch.stack([d.sample() for d in dists(lo)], -1)
-                    act = torch.where(snap_players[:, None], act_o, act)
-                elif has_snaps:
-                    ozl_s_ = None
+                NRH_[0] = None   # (2.3c) the intention's distribution over the 17 and the rows (at share 0
+                #                                                      the 17's alone: a draw from the list with the rows at -inf is not the same
+                #                                                      draw under one seed, near_ident.py; the log-probabilities are, to the bit)
+                assert not ORDER and not HEADL, "the frame's draw (teacher/train/draw30.py) is 3.0c's network's: no ordered outputs, no v0.4 head"
+                if has_snaps:                                            # the league file's network on every seat (it plays the league's seats)
                     lo, _, h_opp = onet.step(x, h_opp, xl=xlu_o_, bt=bt_t, g2=H2O.adds(onet.head2) if (H2 and onet.h2_open) else None)
-                    if MA_ON:                                            # (3.0d, B1) the league file's own part (a file without one: zero adds)
-                        lo = onet.move_aim.with_keys(lo, onet.zl)
                     if PIH_PLAY and PO_ON:                               # (2.1d) a league network's own pull on its seats' target logits
                         lo = head2_.add_bias(lo, PVO_, HD_I0)
                     nm_l = ~MINE_F                                  # keep reading, on its own target scores (before its pull), head and memory,
@@ -4564,48 +4543,21 @@ def main(run_path, settings_path=None):
                         FG_["lev"] = torch.where(nm_l, torch.zeros_like(FG_["lev"]), FG_["lev"])
                     FG_["levadd"] = torch.where(nm_l, fightnet_.lever_add(FG_["lev"], float(FN_OPP_D[0]) if FGO_ else 0.0, torch), FG_["levadd"])
                     lo = head2_.add_bias(lo, fightnet_.lever_vec(FG_["levadd"] * nm_l.float(), ACTION_DIMS[I_HEAD], torch), HD_I0)
-                    if ozl_s_ is not None and not ORDER:
-                        act_o_s_ = torch.stack([d.sample() for d in dists(lo.index_select(0, SNAP_IDX))], -1)
-                        act.index_copy_(0, SNAP_IDX, act_o_s_)
-                    else:
-                        act_o = draw(onet, lo)[0] if ORDER else torch.stack([d.sample() for d in dists(lo)], -1)
-                        act = torch.where(snap_players[:, None], act_o, act)
-                # (3.0d, DETAILS 2 steps 3 to 5) the keys that will play; the part's add to turn and pitch; turn and pitch through the dice with
-                # a memory (game/aim_dice.py, his seats at the schedule's memory, a league file's at its own); the part's add to fire and fire
-                # drawn from its final odds; every log-probability from the final odds
-                lo_ = lo if has_snaps else None
+                # (3.0d, DETAILS 2 steps 2 to 5: teacher/train/draw30.py, the one draw of the rollout and the checks) each network's part adds to
+                # its keys' scores, every output drawn (his network on every seat, then the league file's), the keys that will play, the part's
+                # add to turn and pitch, turn and pitch through the dice with a memory (his seats at the schedule's memory, a league file's at its
+                # own), the part's add to fire and fire from its final odds; his log-probabilities of his own draws under his final odds (on a
+                # league seat his own draws, as before: weightless there)
+                G30_ = [DRAW30_.Group(logits, net.zl, net.move_aim if MA_ON else None, ALLN_, ~snap_players if has_snaps else ALLT_, DR_[0])]
+                if has_snaps:
+                    G30_.append(DRAW30_.Group(lo, onet.zl, onet.move_aim if MA_ON else None, ALLN_, snap_players, DR_[1]))
+                D30O_ = DRAW30_.frame(G30_, FING_, np.asarray(FING_.script) == 0, DZ_, DRES_, DGEN, TURN_T, PITCH_T)
+                act, DZ_ = D30O_["act"], D30O_["lean"]
                 if MA_ON:
-                    kp_ = KWP_.keys_will_play(FING_, act.cpu().numpy(), who=np.asarray(FING_.script) == 0)   # [N, 4]: what limit_keys will play
-                    b_kp[t] = torch.from_numpy(kp_).to(device=dev, dtype=torch.int8)
-                    p11_ = MA_.eleven(torch.from_numpy(kp_)).to(dev)
-                    logits = net.move_aim.with_aim(logits, net.zl, p11_)
-                    if lo_ is not None:
-                        lo_ = onet.move_aim.with_aim(lo_, onet.zl, p11_)
-                lga_ = logits if lo_ is None else torch.where(snap_players[:, None], lo_, logits)
-                fresh_ = torch.randn((N, 2), generator=DGEN, dtype=torch.float64).to(dev)
-                rs_ = DRES_[:, None].expand(-1, 2)
-                zn_ = AD_.lean_step(DZ_, fresh_, DR_[0], rs_)
-                if lo_ is not None:
-                    zn_ = torch.where(snap_players[:, None], AD_.lean_step(DZ_, fresh_, DR_[1], rs_), zn_)
-                DZ_ = zn_
-                t_i_ = AD_.draw(lga_[:, OFFS[3]:OFFS[4]], DZ_[:, 0])
-                p_i_ = AD_.draw(lga_[:, OFFS[4]:OFFS[5]], DZ_[:, 1])
-                act = act.clone()
-                act[:, 3], act[:, 4] = t_i_, p_i_
-                if MA_ON:                                                # the fire: its odds after the part's add, drawn by the exact coupling with the
-                    pf0_ = torch.softmax(lga_[:, OFFS[5]:OFFS[6]].double(), -1)[:, 1]   # draw made above (the same fire where the odds did not move)
-                    td_, pd_ = TURN_T[t_i_], PITCH_T[p_i_]
-                    logits = net.move_aim.with_fire(logits, net.zl, p11_, td_, pd_)
-                    if lo_ is not None:
-                        lo_ = onet.move_aim.with_fire(lo_, onet.zl, p11_, td_, pd_)
-                    lgf_ = logits if lo_ is None else torch.where(snap_players[:, None], lo_, logits)
-                    pf1_ = torch.softmax(lgf_[:, OFFS[5]:OFFS[6]].double(), -1)[:, 1]
-                    act[:, 5] = fire_couple(act[:, 5], pf0_, pf1_, torch.rand(N, generator=DGEN, dtype=torch.float64).to(dev))
-                if lo_ is not None:
-                    lo = lo_
-                ds = dists(logits)
-                act_his_ = torch.where(snap_players[:, None], act_his_, act) if has_snaps else act   # (his draws on his seats as played; on a league
-                lps = [d.log_prob(act_his_[:, i]) for i, d in enumerate(ds)]   # seat his own draws, as before: weightless there)
+                    b_kp[t] = torch.from_numpy(D30O_["keys"]).to(device=dev, dtype=torch.int8)
+                logits, ds, lps = G30_[0].logits, G30_[0].ds, G30_[0].lps
+                if has_snaps:
+                    lo = G30_[1].logits
                 if H2:                                                   # (--head2) the intention as played, for its own ratio
                     b_lpi[t] = lps[I_HEAD]
                 if WCR or False:                                          # (1.5a, B / 2.4a WMED) the weapon key as played, for the head's own ratio
