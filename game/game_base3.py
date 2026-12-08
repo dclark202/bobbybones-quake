@@ -219,8 +219,7 @@ SM_ITEM_SD = S.SM_ITEM_SD
 #                    is reset with mv. Scripted players are not filtered. The plugins call the same _hand_band.
 HAND_BAND = True
 HB_FC = S.HB_FC
-HB_BETA = S.HB_BETA
-HB_CODIR = S.HB_CODIR
+HB_BETA = S.HB_BETA                                  # (HB_CODIR: a per-player setting, a value a seat: game/game_seats.py)
 # ---- 3.0a (docs/runs/3.0/3.0a/CARD.md, owner 2026-12-04). Every switch off by default: the simulator before, bit for bit.
 #   HAND6=g        (live, 0..1, 0 by default; with HAND6_ON) aim6's hand: one smooth second-order low-pass on the turn command
 #                  (yaw and pitch), two equal first-order stages, each k = 1 - exp(-2 pi HAND6_FC DT), HAND6_FC (live, 8 Hz).

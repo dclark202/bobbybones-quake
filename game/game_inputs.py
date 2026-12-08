@@ -283,7 +283,7 @@ class GameInputsPart:
         out = np.zeros((n_seats, N_30C), np.float32)
         wait_left = lambda hold, since: np.clip(np.maximum(0, hold - 1 - np.asarray(since, np.int64)) / 4.0, 0.0, 2.0)   # noqa: E731
         out[:, 0:5] = wait_left(FINGER_HOLD[None, :], self.key_hold[:n_seats])
-        out[:, 5] = wait_left(MOUSE_HOLD[0], self.mouse_hold[:n_seats, 0])
+        out[:, 5] = wait_left(self.seat("FIRE_HOLD")[:n_seats], self.mouse_hold[:n_seats, 0])     # (each seat's fire hold)
         wkey_hold = getattr(self, "wkey_hold", None)
         out[:, 6] = wait_left(
             4, wkey_hold[:n_seats] if (wkey_hold is not None and len(wkey_hold) >= n_seats) else np.full(n_seats, 4, np.int64)

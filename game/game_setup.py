@@ -51,6 +51,7 @@ class GameSetupPart:
         su.bsp, su.n_matches, su.seed, su.substeps, su.dmg_reward, su.nav = bsp, n_matches, seed, substeps, dmg_reward, nav
         su.close_p, su.loadout, su.drill_weapons, su.teacher, su.group = close_p, loadout, drill_weapons, teacher, group
         self._setup_seats(su)
+        self._setup_seat_settings(su)
         self._setup_engine(su)
         self._setup_rounds_and_scripts(su)
         self._setup_map_tables(su)
@@ -95,7 +96,7 @@ class GameSetupPart:
         self.hp[i], self.armor[i], self.cool[i] = SPAWN_HP, 0.0, 0.0
         self.fire_cd[i] = 0.0
         self.duck[i] = False
-        self.key_last[i], self.key_hold[i], self.key_tok[i] = (1, 1, 0), 99, KEY_BURST
+        self.key_last[i], self.key_hold[i], self.key_tok[i] = (1, 1, 0), 99, self.seat("KEY_BURST")[i]
         self.key_req[i] = (1, 1, 0, 0)
         mates = self.others[i]
         noted_him = mates[(self.shot_src[mates] == i) | (self.G == 2)]
@@ -677,7 +678,7 @@ class GameSetupPart:
         self.fov_sight = True                           # geometry only inside the field of view
         self.key_last = np.tile(np.array([1, 1, 0], np.int64), (su.seats2, 1))    # the key states in effect
         self.key_hold = np.full((su.seats2, 5), 99, np.int64)                    # frames since each finger last acted
-        self.key_tok = np.full(su.seats2, KEY_BURST, np.float32)                 # budget of key changes
+        self.key_tok = self.seat("KEY_BURST").astype(np.float32)               # budget of key changes (each seat's KEY_BURST)
         self.key_req = np.tile(np.array([1, 1, 0, 0], np.int64), (su.seats2, 1)) # the left hand's standing decision: keys, weapon
         self.key_tick = 0
         self.key_dec = np.ones(su.seats2, bool)                   # this frame the left hand's outputs were read (see limit_keys)

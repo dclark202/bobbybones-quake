@@ -10,7 +10,8 @@ class GameHandPart:
         low-pass whose cutoff is HB_FC + HB_BETA x |hb| Hz (|hb| in degrees a frame), per axis. -> hb (all players).
         step() and the plugins' drive() call it after the flick cap, before the hand noise"""
         same_ = (self.hb * self.mv) >= 0.0
-        eff_ = np.where(same_, np.abs(self.hb), (1.0 - HB_CODIR) * np.abs(self.hb))
+        codir_off = (1.0 - self.seat("HB_CODIR")).astype(np.float32)[:, None]    # (each seat's HB_CODIR; float32 as the one number was)
+        eff_ = np.where(same_, np.abs(self.hb), codir_off * np.abs(self.hb))
         fc = HB_FC + HB_BETA * eff_
         k = (1.0 - np.exp(-2.0 * np.pi * fc * DT)).astype(np.float32)
         new = self.hb + k * (self.mv - self.hb)
@@ -36,7 +37,8 @@ class GameHandPart:
         players it applies to"""
         if not self.pad_on:
             return turn, dpit
-        half = PAD_DEG / 2.0
+        half = self.seat("PAD_DEG") / 2.0                    # (each seat's pad, float64 as the one number was against the turn (float64);
+        lift_at = (0.15 * half).astype(np.float32)           #  float32 against the pad's place (float32), as the one number took)
         air = (self.pad_lift > 0) & who
         self.pad_lift = np.where(air, self.pad_lift - 1, self.pad_lift)
         self.pad = np.where(air & (self.pad_lift == 0), 0.0, self.pad).astype(np.float32)    # set down in the middle
@@ -46,7 +48,7 @@ class GameHandPart:
         new = _clip(new, -half, half)
         moved = np.where(who & ~air, (new - self.pad) * zs, np.where(who, 0.0, turn))
         self.pad = np.where(who, new, self.pad).astype(np.float32)
-        start = who & ~air & (over | (lift & (np.abs(self.pad) > 0.15 * half)))
+        start = who & ~air & (over | (lift & (np.abs(self.pad) > lift_at)))
         self.pad_lift = np.where(start, PAD_LIFT, self.pad_lift)
         return moved.astype(np.float32), np.where(air, 0.0, dpit).astype(np.float32)
 
@@ -77,6 +79,9 @@ class GameHandPart:
         simulator's own percept_sigma), so nothing changes. To seat the old model beside AIM2 the module runs with AIM2,
         AIM2_SPLIT and AIM2_FOCUS on and the old seats get AIM2_W 0, AIM2_SPLIT_W 0, AIM2_FOCUS_GAIN 2, AIM2_FOCUS_SIG 1,
         AIM2_FLINCH 0 (the blend's start: the old model exactly, section 7 of docs/v0.5.2/AIM_MODEL.md)"""
+        from game_seats import SEAT_OWN                       # (the hand's, the keys' and 3.0d's names: their own table, game_seats.py)
+        if name in SEAT_OWN:
+            return self.seat(name)
         sa = getattr(self, "seat_aim", None)
         if sa is not None and name in sa:
             return np.asarray(sa[name], np.float64)[:self.n]
@@ -341,9 +346,10 @@ class GameHandPart:
             zoom_scale = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
             self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zoom_scale, TURN_CAP * zoom_scale)
             hand_turn = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
-            motor_noise, motor_base = self._sa("MOTOR_NOISE"), self._sa("MOTOR_BASE")
-            motor_noise = motor_noise[:, None] if np.ndim(motor_noise) else motor_noise
-            motor_base = motor_base[:, None] if np.ndim(motor_base) else motor_base
+            # (each seat's; in the type the one number took against each operand: float64 against the view's movement (float64),
+            # float32 against the zoom's scale (float32))
+            motor_noise = self.seat("MOTOR_NOISE").astype(np.float64)[:, None]
+            motor_base = self.seat("MOTOR_BASE").astype(np.float32)[:, None]
             jitter = self.rng.normal(0, 1, self.mv.shape).astype(np.float32) * (motor_noise * np.abs(hand_turn) + motor_base * zoom_scale[:, None])
             jitter[self.script > 0] = 0.0
             rec.yaw_turn, rec.pitch_turn = hand_turn[:, 0] + jitter[:, 0], hand_turn[:, 1] + jitter[:, 1]

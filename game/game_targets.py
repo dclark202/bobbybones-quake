@@ -94,8 +94,8 @@ class GameTargetsPart:
         T.key_last = _stack([kl[:, 0], kl[:, 1], (kl[:, 2] == 1).astype(np.int64)], 1)
         T.key_tok = self.key_tok[ii]
         import movement_env as M_
-        T.key_tok = (self.key_tok[ii] / KEY_BURST * M_.KEY_BURST).astype(np.float32)
-        T.key_wait = ((-(self.key_tick + 1 + np.asarray(ii))) % KEY_EVERY).astype(np.float32)
+        T.key_tok = (self.key_tok[ii] / self.seat("KEY_BURST").astype(np.float32)[ii] * M_.KEY_BURST).astype(np.float32)   # (each seat's)
+        T.key_wait = ((-(self.key_tick + 1 + np.asarray(ii))) % self.seat("KEY_EVERY")[ii]).astype(np.float32)
 
     def _move_teach(self, ri=None, k=None, into=None):
         """item runs: what the strafe-jumping movement network would do toward his target (keys, jump and view), sampled

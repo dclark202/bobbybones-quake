@@ -37,11 +37,12 @@ class GameInputGroupsPart:
     def _in_own_hands(self, F):
         hand = np.concatenate([(self.key_last - np.array([1, 1, 0]))[:, :2].astype(np.float32),
                                (self.key_last[:, 2:3] == 1).astype(np.float32) - (self.key_last[:, 2:3] == 2).astype(np.float32),
-                               (self.key_tok / KEY_BURST)[:, None],
+                               (self.key_tok / self.seat("KEY_BURST").astype(np.float32))[:, None],     # (each seat's own budget)
                                (self.key_hold >= FINGER_HOLD[None, :]).astype(np.float32)], 1)
+        mouse_holds = np.stack([self.seat("FIRE_HOLD"), np.full(self.n, ZOOM_HOLD, np.int64)], 1)    # (each seat's fire hold)
         mouse = np.concatenate([self.zoom.astype(np.float32)[:, None],
-                                (self.mouse_hold >= MOUSE_HOLD[None, :]).astype(np.float32)], 1)
-        pad = _stack([self.pad / (PAD_DEG / 2.0), (self.pad_lift > 0).astype(np.float32)], 1)
+                                (self.mouse_hold >= mouse_holds).astype(np.float32)], 1)
+        pad = _stack([self.pad / (self.seat("PAD_DEG") / 2.0).astype(np.float32), (self.pad_lift > 0).astype(np.float32)], 1)
         return np.concatenate([hand, mouse, pad], 1).astype(np.float32)
 
     def _in_his_movement(self, F):

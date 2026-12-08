@@ -10,16 +10,18 @@ is done here in the same order: the walk key lets the jump go (WALK_NO_JUMP), zo
   (one finger: walk cannot change on a frame crouch did); every finger a hold of FINGER_HOLD frames after it acts, and the hand a
   budget of KEY_BURST actions refilled at KEY_RATE a second;
 - left and right both down cancel ("none"); jump beats crouch;
-- KEY_EVERY is 1 (settings/game.toml): the left hand is read every frame, so the jump read between readings (JUMP_EVERY's) never
-  happens. Asserted.
+- each seat's own KEY_EVERY must be 1 (the per-player block, game/game_seats.py): the left hand is read every frame, so the jump
+  read between readings (JUMP_EVERY's) never happens. The function is asked only for the seats a network with the movement-and-aim
+  part plays; for a seat of his (`who`) whose KEY_EVERY is not 1 it refuses (ValueError), since the game would read that seat's
+  keys only every KEY_EVERY frames and draw the jump between readings from a random stream this function does not touch.
+- each seat's own KEY_BURST, KEY_RATE and FIRE_HOLD (the copy of the fingers' state carries them: _KeyState.NAMES).
 
 The answer for a seat that is not his own (a scripted seat, `who` False) is the drawn keys (the game plays the script's there)."""
 import numpy as np
 
-from game_base3 import DT, KEY_BURST, KEY_EVERY, KEY_RATE, walk_no_jump, _KeyState  # noqa: F401
+from game_base3 import walk_no_jump, _KeyState  # noqa: F401
 from game_keys import GameKeysPart
-
-assert int(KEY_EVERY) == 1, "the keys that will play are worked out for KEY_EVERY 1 (a reading of the left hand every frame)"
+from game_seats import refill_keys
 
 PLAYED = ("forward/back", "strafe", "jump/crouch", "walk")     # the four keys answered, as the outputs' values: forward/back 0 back,
 #                                                               1 none, 2 forward; strafe 0 left, 1 none, 2 right; jump/crouch 0 none,
@@ -35,7 +37,7 @@ def fingers_before(game):
     """a copy of the fingers' state as limit_keys hands it to _fingers this frame: the budget refilled, the left hand's holds counted
     on by one frame, the weapon keys' hold as limit_keys makes it. Reads the game; changes nothing"""
     S = _KeyState(game, 1, None)
-    S.key_tok = np.minimum(KEY_BURST, S.key_tok + KEY_RATE * DT).astype(np.float32)
+    S.key_tok = refill_keys(S.key_burst, S.key_rate, S.key_tok)
     S.key_hold = S.key_hold + 1
     n = len(S.key_last)
     if S.wkey_hold is None or len(S.wkey_hold) != n:
@@ -51,11 +53,16 @@ def keys_will_play(game, drawn, who=None):
     if who is None:
         who = np.asarray(game.script) == 0
     who = np.asarray(who, bool)
+    S = fingers_before(game)
+    other = who & (np.asarray(S.key_every) != 1)
+    if other.any():
+        raise ValueError("the keys that will play are worked out for KEY_EVERY 1 only: seats {} have {}".format(
+            np.nonzero(other)[0][:8].tolist(), np.asarray(S.key_every)[other][:8].tolist()))
     walk_no_jump(a)
     if a.shape[1] > 8:
         a[:, 8] = np.where(who, 0, a[:, 8])
     dec = np.ones(len(a), bool)                               # (KEY_EVERY 1: every seat's left hand read this frame)
-    GameKeysPart._fingers(_NoBook(), fingers_before(game), a, who, dec, False)
+    GameKeysPart._fingers(_NoBook(), S, a, who, dec, False)
     return np.stack([a[:, 0], a[:, 1], a[:, 2], a[:, 7]], 1).astype(np.int64)
 
 

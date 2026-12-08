@@ -45,15 +45,19 @@ from inputs_teacher_only import GameInputsTeacherOnlyPart  # noqa: E402
 from game_jumps import GameJumpsPart  # noqa: E402
 from game_keys import GameKeysPart  # noqa: E402
 from game_step import GameStepPart  # noqa: E402
+from game_seats import GameSeatsPart  # noqa: E402
 
 
-class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart):
+class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart):
     MOVE = MOVE
+    # the per-player names a seat may hold a value of its own of (checks/run.py reads this tuple from the source: no comment inside it):
+    # the eyes' (read through _sa) and, from 3.0d's stage 2b on, the hand's and the keys' and 3.0d's own (game/game_seats.py SEAT_OWN)
     SEAT_AIM = ("PERCEPT_SIGMA", "PERCEPT_SPEED", "FLINCH_PER_DMG", "FLINCH_MAX", "FLINCH_TAU", "MOTOR_NOISE", "MOTOR_BASE",
                 "SURPRISE_MS", "AIM2_W", "AIM2_C_SLIP", "AIM2_S0", "AIM2_CAP_SLIP", "AIM2_C_ECC", "AIM2_E0", "AIM2_CAP_ECC",
                 "AIM2_SPLIT_W", "AIM2_FOCUS_GAIN", "AIM2_FOCUS_SIG", "AIM2_FLINCH", "AIM2_SMOOTH_K",
                 "AIM3_W", "AIM3_PURSUIT_TAU", "AIM3_PURSUIT_GAIN", "AIM3_FIX_TAU", "AIM3_SIZE_A", "AIM3_SIZE_B", "AIM3_LEAD", "AIM3_RELOAD",
-                "AIM5_LEAD")
+                "AIM5_LEAD",
+                "PAD_DEG", "HB_CODIR", "FIRE_HOLD", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS")
 
 
 # the inputs the game gives: by group, as game/inputs_declared.py declares them; observe() and step() return {group: [seats, inputs]}.

@@ -256,15 +256,16 @@ def walk_no_jump(a):
 #                as drawing "none" does). A finger that cannot act: every value plays the same, the whole mask (no
 #                choice was his: the trainer scores it log 1 and gives it no width bonus); a free finger: his own value alone (as
 #                before). Needs KEY_EVERY 1 (every frame a reading of the left hand: the trainer's JUMP_EVERY codes are then 1 always).
-KEY_SETS = S.KEY_SETS
+#                (3.0d stage 2b) KEY_SETS is a per-player setting, a value a seat (game/game_seats.py; a seat with it off gets
+#                his drawn value alone, every draw a choice); its condition on KEY_EVERY is checked a seat there.
 KEY_SET_OUTS = (0, 1, 2, 5, 6, 7)
-assert not KEY_SETS or int(S.KEY_EVERY) == 1, "KEY_SETS needs KEY_EVERY=1 (a reading of the left hand every frame)"
 
 
 class _KeyState:
     """(KEY_SETS) a copy of the fingers' state as limit_keys hands it to _fingers (after the budget's refill and the left hand's
     holds counted on), tiled for the counterfactual draws"""
-    NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon")
+    NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon",
+             "fire_hold", "key_burst", "key_rate", "key_every")     # (the last four: each seat's own, game_seats.py's properties)
 
     def __init__(self, env, k, who):
         for nm_ in self.NAMES:

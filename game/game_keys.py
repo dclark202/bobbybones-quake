@@ -1,5 +1,6 @@
 """His keys: the fingers' limits, what a locked finger allows: methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+from game_seats import refill_keys  # noqa: E402
 
 
 class GameKeysPart:
@@ -13,7 +14,7 @@ class GameKeysPart:
         self.key_tick += 1                                  # the left hand decides every KEY_EVERY frames (staggered by player): ten times a second at the default 4; every frame (40 a second) with KEY_EVERY=1
         if a.shape[1] > 8:                                  # his zoom choice is always "off"
             a[:, 8] = np.where(who, 0, a[:, 8])
-        reads_keys = ((self.key_tick + np.arange(len(a))) % KEY_EVERY == 0) | ~who
+        reads_keys = ((self.key_tick + np.arange(len(a))) % self.seat("KEY_EVERY") == 0) | ~who     # (each seat's KEY_EVERY)
         self.key_dec = reads_keys.copy()                           # (the trainer credits the keys and the weapon key on these frames only)
         key_cols = [0, 1, 2, 6]
         self.stats["key_asked"] += int(((a[:, :3] != self.key_last) & who[:, None] & reads_keys[:, None]).sum())
@@ -29,12 +30,13 @@ class GameKeysPart:
             a[:, 2] = np.where(who, vertical_key, a[:, 2])
         else:
             a[:, key_cols] = np.where(who[:, None], self.key_req, a[:, key_cols])
-        self.key_tok = np.minimum(KEY_BURST, self.key_tok + KEY_RATE * DT).astype(np.float32)
+        self.key_tok = refill_keys(self.key_burst, self.key_rate, self.key_tok)    # (each seat's KEY_BURST and KEY_RATE)
         self.key_hold += 1
         if getattr(self, "wkey_hold", None) is None or len(self.wkey_hold) != len(a):
             self.wkey_hold = np.full(len(a), 4, np.int64)
         fingers_before = None
-        if KEY_SETS and getattr(self, "_ks_drawn", None) is not None and len(self._ks_drawn) == len(a):   # (KEY_SETS) the fingers' state
+        key_sets_on = self.seat("KEY_SETS")
+        if key_sets_on.any() and getattr(self, "_ks_drawn", None) is not None and len(self._ks_drawn) == len(a):   # (KEY_SETS) the fingers' state
             fingers_before = _KeyState(self, len(KEY_SET_OUTS), who)    # before they act, for the counterfactual draws (_key_sets)
         self._fingers(self, a, who, reads_keys, True)
         if fingers_before is not None:
@@ -110,13 +112,13 @@ class GameKeysPart:
         # the right hand: fire (index finger) and zoom (middle finger); no shared budget, only the hold per finger
         S.mouse_hold += 1
         fire_wanted = a[:, 5] == 1
-        fire_changed = who & (fire_wanted != S.fire_last) & (S.mouse_hold[:, 0] >= MOUSE_HOLD[0])
+        fire_changed = who & (fire_wanted != S.fire_last) & (S.mouse_hold[:, 0] >= S.fire_hold)    # (each seat's FIRE_HOLD)
         S.mouse_hold[fire_changed, 0] = 0
         S.fire_last = np.where(who, np.where(fire_changed, fire_wanted, S.fire_last), fire_wanted)
         a[:, 5] = S.fire_last
         if a.shape[1] > 8:
             zoom_wanted = a[:, 8] == 1
-            zoom_changed = who & (zoom_wanted != S.zoom) & (S.mouse_hold[:, 1] >= MOUSE_HOLD[1])
+            zoom_changed = who & (zoom_wanted != S.zoom) & (S.mouse_hold[:, 1] >= ZOOM_HOLD)
             S.mouse_hold[zoom_changed, 1] = 0
             S.zoom = np.where(who, np.where(zoom_changed, zoom_wanted, S.zoom), False)
             a[:, 8] = S.zoom
@@ -158,6 +160,8 @@ class GameKeysPart:
         for t_, (j_, v_) in enumerate(tags):
             out[:, KEY_SET_OUTS.index(j_)] |= (key_(A[t_], j_) == key_(played, j_)).astype(np.int64) << v_
         full_ = np.array([(1 << ACTION_DIMS[j_]) - 1 for j_ in KEY_SET_OUTS], np.int64)
+        drawn_ = np.stack([np.left_shift(np.int64(1), base[:, j_]) for j_ in KEY_SET_OUTS], 1)
+        out = np.where(self.seat("KEY_SETS")[:n, None], out, drawn_)    # (a seat with KEY_SETS off: his drawn value alone, every draw a choice)
         mine_ = np.asarray(who, bool)
         lo_ = getattr(self, "legs_on", None)                 # (a seat his legs moved this frame: the keys were theirs, not his draws)
         if lo_ is not None and len(lo_) == n:
@@ -183,7 +187,7 @@ class GameKeysPart:
         if rec.act.ndim == 2 and rec.act.shape[1] == len(ACTION_DIMS) + 1:
             self.keep_in = rec.act[:, -1].astype(np.int64)
             rec.act = rec.act[:, :-1]
-        if KEY_SETS:                                         # (KEY_SETS) his draws as they came, for the fingers' counterfactual (_key_sets)
+        if self.seat("KEY_SETS").any():                      # (KEY_SETS) his draws as they came, for the fingers' counterfactual (_key_sets)
             self._ks_drawn = rec.act.copy()
         rec.seat_ids = np.arange(rec.n_seats)
         scripted = np.nonzero(self.script > 0)[0]
