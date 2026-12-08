@@ -5,7 +5,7 @@ Inputs, outputs, goals, pay, the hand's and the senses' limits, and the names kn
 
 ## Inputs
 
-45 groups, 915 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
+44 groups, 907 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
 
 ### self
 
@@ -89,7 +89,7 @@ the enemy as he sees or last saw him: where, how fast, where his aim is from him
 | 26 | enemy holds gauntlet | 1 when the weapon in the enemy's hand at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent), is the gauntlet; only while noticed in view (game_inputs._extra; game_senses._sm_note) | flag | 0 or 1 | sight |  |
 | 27 | enemy facing: sin | sine of the angle between the enemy's facing (his yaw at the sighting plus a drifting error of sd 15 deg) and the direction from the enemy's seen place to him; cosine 1 = facing him; only while noticed in view | sine | -1 to 1 | sight |  |
 | 28 | enemy facing: cos | cosine of the angle between the enemy's facing (his yaw at the sighting plus a drifting error of sd 15 deg) and the direction from the enemy's seen place to him; cosine 1 = facing him; only while noticed in view | cosine | -1 to 1 | sight |  |
-| 29 | damage he dealt since the enemy's spawn, own splash included | points he dealt since the enemy last spawned / 200, capped at 2, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); the count adds every point of his hits, his own splash on himself included (game_step.step: dmg_life += dealt) | points / 200 | 0 to 2 | memory |  |
+| 29 | damage he dealt the enemy since the enemy's spawn | points he dealt the enemy since the enemy last spawned / 200, capped at 2, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); the count adds every point of his hits on the enemy, his own splash on himself not counted (game_weapons: _book never books a hit of his on himself; game_step.step: dmg_life += dealt) | points / 200 | 0 to 2 | memory |  |
 | 30 | enemy crouched | 1 when the enemy was crouched at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _enemy_as_seen) | flag | 0 or 1 | sight |  |
 | 31 | enemy in the air | 1 when the enemy was in the air at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _enemy_as_seen) | flag | 0 or 1 | sight |  |
 | 32 | last known speed: forward | the enemy's velocity as last read while noticed in view (100 ms old), held after he leaves view, forward component turned to his facing now; 0 once 5 s have passed since he last noticed or heard him (game_inputs._more: last_vel) | 1/400 of units per second | about -3 to 3 (not clipped) | memory |  |
@@ -195,7 +195,7 @@ the projectiles in the air he sees: the enemy's and his own, where, how fast, wh
 
 ### weapons
 
-the weapon in his hand, the weapons he owns, their ammunition Made by `_in_weapons`.
+the weapon in his hand, the weapons he owns, their ammunition (the gauntlet has none) Made by `_in_weapons`.
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
@@ -225,7 +225,6 @@ the weapon in his hand, the weapons he owns, their ammunition Made by `_in_weapo
 | 23 | ammo: grenade launcher | his ammo for the grenade launcher / its maximum (25) | share of the maximum | 0 to 1 | own state |  |
 | 24 | ammo: plasma gun | his ammo for the plasma gun / its maximum (150) | share of the maximum | 0 to 1 | own state |  |
 | 25 | ammo: heavy machine gun | his ammo for the heavy machine gun / its maximum (150) | share of the maximum | 0 to 1 | own state |  |
-| 26 | ammo: gauntlet | his gauntlet's ammo / 1: no spawn, pickup, pack or drop gives the gauntlet any, so it is 0 in every round the code makes | ammo / 1 | 0 | own state |  |
 
 ### items
 
@@ -425,7 +424,7 @@ the hits he dealt and took, as the game's hit sounds tell him Made by `_in_hits`
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | damage dealt this frame, own splash included | the points of damage his hits did on the frame as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent), his own splash on himself included, / 100, capped at 2 (game_step: fb) | points / 100 | 0 to 2 | own state |  |
+| 0 | damage he dealt the enemy this frame | the points of damage his hits did to the enemy on the frame as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent), his own splash on himself not counted, / 100, capped at 2 (game_step: fb) | points / 100 | 0 to 2 | own state |  |
 | 1 | damage taken this frame | the points of damage he took from hits on the frame as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) (any hit, his own splash included; not falls), / 100, capped at 2 | points / 100 | 0 to 2 | own state |  |
 | 2 | hit came from: sin | sine of the angle from his facing to the attacker's place at the hit (left +), when another player hit him on the frame as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); else 0 | sine | -1 to 1 | own state |  |
 | 3 | hit came from: cos | cosine of the angle from his facing to the attacker's place at the hit (left +), when another player hit him on the frame as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); else 0 | cosine | -1 to 1 | own state |  |
@@ -730,7 +729,7 @@ where he believes the enemy is and how old that is, where he last heard him, dam
 | 2 | where he last heard him: left | the place the last sound of the enemy put him at (from its direction, height and loudness, with their errors), left component from his origin, turned to his facing now, / 1,500, clipped; 0 if never; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | 1/1500 of units | -2 to 2 | hearing |  |
 | 3 | where he last heard him: up | the place the last sound of the enemy put him at (from its direction, height and loudness, with their errors), up component from his origin, turned to his facing now, / 1,500, clipped; 0 if never; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | 1/1500 of units | -2 to 2 | hearing |  |
 | 4 | how far he can have got since | 400 units for every second since he last noticed or heard the enemy, / 3,000, capped at 1; 1 when nothing is believed | units / 3000 | 0 to 1 | memory |  |
-| 5 | damage he dealt since the enemy's spawn, own splash included (second copy) | the same number as the enemy group's damage input (position 218): points he dealt since the enemy last spawned, his own splash on himself included, / 200, capped at 2; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | points / 200 | 0 to 2 | memory |  |
+| 5 | damage he dealt the enemy since the enemy's spawn (second copy) | the same number as the enemy group's 'damage he dealt the enemy since the enemy's spawn': points he dealt the enemy since the enemy last spawned, his own splash on himself not counted, / 200, capped at 2; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | points / 200 | 0 to 2 | memory |  |
 | 6 | seconds since his life began | seconds since the enemy's last death (with none, since the round began) / 60, capped at 1; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | seconds / 60 | 0 to 1 | memory |  |
 | 7 | his last death is known | 1 once the enemy has died this round; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | memory |  |
 | 8 | times he took the mega health this life | how many times he noticed (in view) or heard (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)) the enemy take the mega health since the enemy's last spawn, / 2, capped at 1; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | count / 2 | 0 to 1 | memory |  |
@@ -905,20 +904,6 @@ the pros' holding places of the map, slot by slot: where, the way there, the pro
 | 53 | hold 8: share of the pros' holds | the pros' share of the map's holds in its cell, per cent / 10, capped at 1; holding place 8 of the map's list (sim/pro_holds/<map>.json, in the file's order: where the pros hold longest and fare best; it is the intention 'place 8'); 0 on a map without the file or past its places (game_inputs._b2) | per cent / 10 | 0 to 1 | map knowledge | yes |
 | 54 | hold 8: outcome over expected standing there | the pros' outcome over expected standing in its cell / 0.3, clipped; holding place 8 of the map's list (sim/pro_holds/<map>.json, in the file's order: where the pros hold longest and fare best; it is the intention 'place 8'); 0 on a map without the file or past its places (game_inputs._b2) | outcome / 0.3 | -1 to 1 | map knowledge | yes |
 | 55 | hold 8: his target | 1 when his intention is this holding place; holding place 8 of the map's list (sim/pro_holds/<map>.json, in the file's order: where the pros hold longest and fare best; it is the intention 'place 8'); 0 on a map without the file or past its places (game_inputs._b2) | flag | 0 or 1 | own state | yes |
-
-### ways
-
-his way now and the longer ways to his target (always 0: the block returns before computing) Made by `_in_ways`.
-
-| # | Name | Holds | Unit | Range | Sense | Pros' data |
-|---|---|---|---|---|---|---|
-| 0 | his way: the shortest | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 1 | his way: the second | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 2 | his way: the third | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 3 | the second way: longer | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 4 | the third way: longer | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 5 | the second way: differs | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
-| 6 | the third way: differs | always 0: the function returns its zeros before computing anything (game_inputs._b3: 'return out' right after making them) | none | 0 | own state |  |
 
 ### enemy stack
 
@@ -1441,14 +1426,14 @@ The intention's choices (INTENTS), read once every 40 frames per seat (staggered
 | 6 | YA | the yellow armor |
 | 7 | YA2 | the second yellow armor |
 | 8 | EN | the enemy: for a seat whose ENEMY_WAY is on (3.0d), the way leads to the standing point nearest the place he believes the enemy at (game/enemy_way.py), and seeing him marks the arrival only; for a seat whose ENEMY_WAY is off (3.0c), to the item's or holding place's goal nearest in seconds to that place (tests/known_faults.py) |
-| 9 | H1 | holding place 1 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 10 | H2 | holding place 2 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 11 | H3 | holding place 3 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 12 | H4 | holding place 4 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 13 | H5 | holding place 5 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 14 | H6 | holding place 6 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 15 | H7 | holding place 7 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
-| 16 | H8 | holding place 8 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
+| 9 | H1 | holding place 1 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 10 | H2 | holding place 2 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 11 | H3 | holding place 3 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 12 | H4 | holding place 4 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 13 | H5 | holding place 5 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 14 | H6 | holding place 6 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 15 | H7 | holding place 7 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
+| 16 | H8 | holding place 8 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his targets when his HOLD_TARGETS is false (see 3.0d below) |
 
 ## Pay
 
@@ -1646,15 +1631,964 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | view cone | 55 deg each side (22 zoomed): game_hand.fov |
 | field of view | FOV_H 50 x FOV_V 37.5 deg |
 
+## 3.0d: what the network reads, how it draws, what pays its item picker
+
+From the code (teacher/train/inputs_30d.py, teacher/train/move_aim.py, teacher/train/draw30.py, game/aim_dice.py, teacher/fight22.py, teacher/train/rollout30.py, teacher/torch_policy.py) and the run's values (settings/train30.toml, `docs/runs/3.0d/run.toml`).
+
+### The inputs the network reads (list 30d)
+
+907 inputs a seat, by name, in this order: the brain reads the first 684, the hands' encoder the first 903, the last 4 no first layer reads (what he knows of the enemy's place: the trainer's guessing lesson). The game declares exactly these 907 (above, by group). Against 3.0c's list: 8 deleted (weapons / ammo: gauntlet; ways / his way: the shortest; ways / his way: the second; ways / his way: the third; ways / the second way: longer; ways / the third way: longer; ways / the second way: differs; ways / the third way: differs), 8 new (hearing / trend known; slide / slide left-right: the enemy's part; slide / slide left-right: his own part; slide / slide up-down: the enemy's part; slide / slide up-down: his own part; slide / his sideways speed to the line; slide / his closing speed; slide / time until he lands), 3 renamed ('damage he dealt since the enemy's spawn, own splash included' now 'damage he dealt the enemy since the enemy's spawn'; 'damage dealt this frame, own splash included' now 'damage he dealt the enemy this frame'; 'damage he dealt since the enemy's spawn, own splash included (second copy)' now 'damage he dealt the enemy since the enemy's spawn (second copy)'); new and made-live inputs start at weight 0 in 3.0d's start (hearing / trend known; slide / slide left-right: the enemy's part; slide / slide left-right: his own part; slide / slide up-down: the enemy's part; slide / slide up-down: his own part; slide / his sideways speed to the line; slide / his closing speed; slide / time until he lands; hearing / coming or going).
+
+| Column | Group | Input |
+|---|---|---|
+| 0 | self | velocity: forward |
+| 1 | self | velocity: left |
+| 2 | self | velocity: up |
+| 3 | self | on the ground |
+| 4 | self | health |
+| 5 | self | armor |
+| 6 | self | weapon not ready |
+| 7 | self | view pitch |
+| 8 | self | dead |
+| 9 | self | mouse speed: turn |
+| 10 | self | mouse speed: pitch |
+| 11 | walls | wall distance at 0.0 deg |
+| 12 | walls | wall distance at 22.5 deg |
+| 13 | walls | wall distance at 45.0 deg |
+| 14 | walls | wall distance at 315.0 deg |
+| 15 | walls | wall distance at 337.5 deg |
+| 16 | floor | drop at 0 deg |
+| 17 | floor | drop at 45 deg |
+| 18 | floor | drop at 90 deg |
+| 19 | floor | drop at 135 deg |
+| 20 | floor | drop at 180 deg |
+| 21 | floor | drop at 225 deg |
+| 22 | floor | drop at 270 deg |
+| 23 | floor | drop at 315 deg |
+| 24 | enemy | noticed in view |
+| 25 | enemy | seen or heard recently |
+| 26 | enemy | last known position: forward |
+| 27 | enemy | last known position: left |
+| 28 | enemy | last known position: up |
+| 29 | enemy | velocity: forward |
+| 30 | enemy | velocity: left |
+| 31 | enemy | velocity: up |
+| 32 | enemy | direction: sin |
+| 33 | enemy | direction: cos |
+| 34 | enemy | direction up-down: cos |
+| 35 | enemy | direction up-down: sin |
+| 36 | enemy | crosshair error left-right, coarse |
+| 37 | enemy | crosshair error left-right, fine |
+| 38 | enemy | crosshair error up-down, coarse |
+| 39 | enemy | crosshair error up-down, fine |
+| 40 | enemy | crosshair on him |
+| 41 | enemy | apparent size |
+| 42 | projectiles | nearest enemy projectile: position forward |
+| 43 | projectiles | nearest enemy projectile: position left |
+| 44 | projectiles | nearest enemy projectile: position up |
+| 45 | projectiles | nearest enemy projectile: velocity forward |
+| 46 | projectiles | nearest enemy projectile: velocity left |
+| 47 | projectiles | nearest enemy projectile: velocity up |
+| 48 | projectiles | nearest enemy projectile: is a rocket |
+| 49 | projectiles | nearest enemy projectile: is a grenade |
+| 50 | projectiles | nearest enemy projectile: is a plasma |
+| 51 | projectiles | second nearest enemy projectile: position forward |
+| 52 | projectiles | second nearest enemy projectile: position left |
+| 53 | projectiles | second nearest enemy projectile: position up |
+| 54 | projectiles | second nearest enemy projectile: velocity forward |
+| 55 | projectiles | second nearest enemy projectile: velocity left |
+| 56 | projectiles | second nearest enemy projectile: velocity up |
+| 57 | projectiles | second nearest enemy projectile: is a rocket |
+| 58 | projectiles | second nearest enemy projectile: is a grenade |
+| 59 | projectiles | second nearest enemy projectile: is a plasma |
+| 60 | weapons | holding rocket launcher |
+| 61 | weapons | holding railgun |
+| 62 | weapons | holding lightning gun |
+| 63 | weapons | holding machine gun |
+| 64 | weapons | holding shotgun |
+| 65 | weapons | holding grenade launcher |
+| 66 | weapons | holding plasma gun |
+| 67 | weapons | holding heavy machine gun |
+| 68 | weapons | holding gauntlet |
+| 69 | weapons | owns rocket launcher |
+| 70 | weapons | owns railgun |
+| 71 | weapons | owns lightning gun |
+| 72 | weapons | owns machine gun |
+| 73 | weapons | owns shotgun |
+| 74 | weapons | owns grenade launcher |
+| 75 | weapons | owns plasma gun |
+| 76 | weapons | owns heavy machine gun |
+| 77 | weapons | owns gauntlet |
+| 78 | weapons | ammo: rocket launcher |
+| 79 | weapons | ammo: railgun |
+| 80 | weapons | ammo: lightning gun |
+| 81 | weapons | ammo: machine gun |
+| 82 | weapons | ammo: shotgun |
+| 83 | weapons | ammo: grenade launcher |
+| 84 | weapons | ammo: plasma gun |
+| 85 | weapons | ammo: heavy machine gun |
+| 86 | items | nearest mega health: forward |
+| 87 | items | nearest mega health: left |
+| 88 | items | nearest mega health: up |
+| 89 | items | nearest mega health: seen up |
+| 90 | items | nearest mega health: seen gone |
+| 91 | items | nearest red armor: forward |
+| 92 | items | nearest red armor: left |
+| 93 | items | nearest red armor: up |
+| 94 | items | nearest red armor: seen up |
+| 95 | items | nearest red armor: seen gone |
+| 96 | items | nearest rocket launcher: forward |
+| 97 | items | nearest rocket launcher: left |
+| 98 | items | nearest rocket launcher: up |
+| 99 | items | nearest rocket launcher: seen up |
+| 100 | items | nearest rocket launcher: seen gone |
+| 101 | items | nearest railgun: forward |
+| 102 | items | nearest railgun: left |
+| 103 | items | nearest railgun: up |
+| 104 | items | nearest railgun: exists |
+| 105 | items | nearest railgun: seen up |
+| 106 | items | nearest railgun: seen gone |
+| 107 | items | nearest lightning gun: forward |
+| 108 | items | nearest lightning gun: left |
+| 109 | items | nearest lightning gun: up |
+| 110 | items | nearest lightning gun: seen up |
+| 111 | items | nearest lightning gun: seen gone |
+| 112 | items | nearest shotgun: forward |
+| 113 | items | nearest shotgun: left |
+| 114 | items | nearest shotgun: up |
+| 115 | items | nearest shotgun: exists |
+| 116 | items | nearest shotgun: seen up |
+| 117 | items | nearest shotgun: seen gone |
+| 118 | items | nearest grenade launcher: forward |
+| 119 | items | nearest grenade launcher: left |
+| 120 | items | nearest grenade launcher: up |
+| 121 | items | nearest grenade launcher: seen up |
+| 122 | items | nearest grenade launcher: seen gone |
+| 123 | items | nearest plasma gun: forward |
+| 124 | items | nearest plasma gun: left |
+| 125 | items | nearest plasma gun: up |
+| 126 | items | nearest plasma gun: exists |
+| 127 | items | nearest plasma gun: seen up |
+| 128 | items | nearest plasma gun: seen gone |
+| 129 | items | nearest heavy machine gun: forward |
+| 130 | items | nearest heavy machine gun: left |
+| 131 | items | nearest heavy machine gun: up |
+| 132 | items | nearest heavy machine gun: exists |
+| 133 | items | nearest heavy machine gun: seen up |
+| 134 | items | nearest heavy machine gun: seen gone |
+| 135 | clock and score | time played |
+| 136 | clock and score | clock: sin, 25 s cycle |
+| 137 | clock and score | clock: cos, 25 s cycle |
+| 138 | clock and score | clock: sin, 35 s cycle |
+| 139 | clock and score | clock: cos, 35 s cycle |
+| 140 | clock and score | his frags this round |
+| 141 | clock and score | enemy frags this round |
+| 142 | clock and score | score difference |
+| 143 | more items | nearest health (25 or 50): forward |
+| 144 | more items | nearest health (25 or 50): left |
+| 145 | more items | nearest health (25 or 50): up |
+| 146 | more items | nearest health (25 or 50): seen up |
+| 147 | more items | nearest health (25 or 50): seen gone |
+| 148 | more items | second nearest health: forward |
+| 149 | more items | second nearest health: left |
+| 150 | more items | second nearest health: up |
+| 151 | more items | second nearest health: seen up |
+| 152 | more items | second nearest health: seen gone |
+| 153 | more items | nearest health bubble or armor shard: forward |
+| 154 | more items | nearest health bubble or armor shard: left |
+| 155 | more items | nearest health bubble or armor shard: up |
+| 156 | more items | nearest health bubble or armor shard: seen up |
+| 157 | more items | nearest health bubble or armor shard: seen gone |
+| 158 | more items | second nearest bubble or shard: forward |
+| 159 | more items | second nearest bubble or shard: left |
+| 160 | more items | second nearest bubble or shard: up |
+| 161 | more items | second nearest bubble or shard: seen up |
+| 162 | more items | second nearest bubble or shard: seen gone |
+| 163 | sounds | heard: item pickup |
+| 164 | sounds | heard: weapon fire |
+| 165 | sounds | heard: jump |
+| 166 | sounds | heard: teleport |
+| 167 | sounds | item pickup sound: position forward |
+| 168 | sounds | item pickup sound: position left |
+| 169 | sounds | item pickup sound: position up |
+| 170 | sounds | weapon fire sound: position forward |
+| 171 | sounds | weapon fire sound: position left |
+| 172 | sounds | weapon fire sound: position up |
+| 173 | sounds | jump sound: position forward |
+| 174 | sounds | jump sound: position left |
+| 175 | sounds | jump sound: position up |
+| 176 | sounds | teleport sound: position forward |
+| 177 | sounds | teleport sound: position left |
+| 178 | sounds | teleport sound: position up |
+| 179 | sounds | pickup heard was mega health |
+| 180 | sounds | pickup heard was red armor |
+| 181 | sounds | pickup heard was other armor |
+| 182 | sounds | pickup heard was a weapon |
+| 183 | place | position on the map: x |
+| 184 | place | position on the map: y |
+| 185 | place | position on the map: z |
+| 186 | sight | view distance: 40 deg right, 25 deg up |
+| 187 | sight | view distance: 20 deg right, 25 deg up |
+| 188 | sight | view distance: 0 deg ahead, 25 deg up |
+| 189 | sight | view distance: 20 deg left, 25 deg up |
+| 190 | sight | view distance: 40 deg left, 25 deg up |
+| 191 | sight | view distance: 40 deg right, 0 deg level |
+| 192 | sight | view distance: 20 deg right, 0 deg level |
+| 193 | sight | view distance: 0 deg ahead, 0 deg level |
+| 194 | sight | view distance: 20 deg left, 0 deg level |
+| 195 | sight | view distance: 40 deg left, 0 deg level |
+| 196 | sight | view distance: 40 deg right, 25 deg down |
+| 197 | sight | view distance: 20 deg right, 25 deg down |
+| 198 | sight | view distance: 0 deg ahead, 25 deg down |
+| 199 | sight | view distance: 20 deg left, 25 deg down |
+| 200 | sight | view distance: 40 deg left, 25 deg down |
+| 201 | sight | ceiling: straight up |
+| 202 | sight | ceiling: up and ahead |
+| 203 | sight | long distance at 0 deg |
+| 204 | sight | long distance at 45 deg |
+| 205 | sight | long distance at 315 deg |
+| 206 | enemy | enemy holds rocket launcher |
+| 207 | enemy | enemy holds railgun |
+| 208 | enemy | enemy holds lightning gun |
+| 209 | enemy | enemy holds machine gun |
+| 210 | enemy | enemy holds shotgun |
+| 211 | enemy | enemy holds grenade launcher |
+| 212 | enemy | enemy holds plasma gun |
+| 213 | enemy | enemy holds heavy machine gun |
+| 214 | enemy | enemy holds gauntlet |
+| 215 | enemy | enemy facing: sin |
+| 216 | enemy | enemy facing: cos |
+| 217 | enemy | damage he dealt the enemy since the enemy's spawn |
+| 218 | hits | damage he dealt the enemy this frame |
+| 219 | hits | damage taken this frame |
+| 220 | hits | hit came from: sin |
+| 221 | hits | hit came from: cos |
+| 222 | place | nearest teleporter entrance: forward |
+| 223 | place | nearest teleporter entrance: left |
+| 224 | place | nearest teleporter entrance: up |
+| 225 | place | nearest teleporter's exit: forward |
+| 226 | place | nearest teleporter's exit: left |
+| 227 | place | nearest teleporter's exit: up |
+| 228 | place | map has a teleporter |
+| 229 | place | nearest jump pad: forward |
+| 230 | place | nearest jump pad: left |
+| 231 | place | nearest jump pad: up |
+| 232 | place | map has a jump pad |
+| 233 | self | crouched |
+| 234 | enemy shots | enemy firing now |
+| 235 | enemy shots | enemy shot recently |
+| 236 | enemy shots | time since the enemy's last shot |
+| 237 | enemy shots | last shot was a rocket launcher |
+| 238 | enemy shots | last shot was a railgun |
+| 239 | enemy shots | last shot was a lightning gun |
+| 240 | enemy shots | last shot was a machine gun |
+| 241 | enemy shots | last shot was a shotgun |
+| 242 | enemy shots | last shot was a grenade launcher |
+| 243 | enemy shots | last shot was a plasma gun |
+| 244 | enemy shots | last shot was a heavy machine gun |
+| 245 | enemy shots | last shot was a gauntlet |
+| 246 | enemy shots | enemy reloading |
+| 247 | enemy shots | the shot was seen |
+| 248 | enemy shots | rail or lightning line: nearest point forward |
+| 249 | enemy shots | rail or lightning line: nearest point left |
+| 250 | enemy shots | rail or lightning line: nearest point up |
+| 251 | enemy shots | line just appeared |
+| 252 | enemy | enemy crouched |
+| 253 | enemy | enemy in the air |
+| 254 | own hands | forward / back key held |
+| 255 | own hands | strafe key held |
+| 256 | own hands | jump / crouch held |
+| 257 | own hands | left-hand stamina |
+| 258 | own hands | ring finger (strafe left) free |
+| 259 | own hands | middle finger (forward / back) free |
+| 260 | own hands | index finger (strafe right, weapon keys) free |
+| 261 | own hands | thumb (jump) free |
+| 262 | own hands | little finger (crouch) free |
+| 263 | own hands | zoomed in |
+| 264 | own hands | fire finger free |
+| 265 | own hands | zoom finger free |
+| 266 | enemy pain | pain sound: enemy health under 25 |
+| 267 | enemy pain | pain sound: enemy health 25 to 49 |
+| 268 | enemy pain | pain sound: enemy health 50 to 74 |
+| 269 | enemy pain | pain sound: enemy health 75 or more |
+| 270 | enemy pain | pain sound just heard |
+| 271 | memory | mega health: known to be taken |
+| 272 | memory | mega health: how long ago |
+| 273 | memory | red armor: known to be taken |
+| 274 | memory | red armor: how long ago |
+| 275 | memory | enemy has the mega health |
+| 276 | memory | enemy has the red armor |
+| 277 | memory | enemy seen with rocket launcher |
+| 278 | memory | enemy seen with railgun |
+| 279 | memory | enemy seen with lightning gun |
+| 280 | memory | enemy seen with machine gun |
+| 281 | memory | enemy seen with shotgun |
+| 282 | memory | enemy seen with grenade launcher |
+| 283 | memory | enemy seen with plasma gun |
+| 284 | memory | enemy seen with heavy machine gun |
+| 285 | memory | enemy seen with gauntlet |
+| 286 | memory | time since his own respawn |
+| 287 | memory | enemy's last death known |
+| 288 | memory | time since the enemy's last death |
+| 289 | self | focus left |
+| 290 | routes | mega health: travel time |
+| 291 | routes | red armor: travel time |
+| 292 | routes | rocket launcher: travel time |
+| 293 | routes | railgun: travel time |
+| 294 | routes | lightning gun: travel time |
+| 295 | routes | yellow armor: travel time |
+| 296 | routes | second yellow armor: travel time |
+| 297 | own hands | hand on the mouse pad |
+| 298 | own hands | mouse in the air |
+| 299 | hearing | sound just heard |
+| 300 | hearing | sound heard recently |
+| 301 | hearing | direction of the sound: sin |
+| 302 | hearing | direction of the sound: cos |
+| 303 | hearing | above or below |
+| 304 | hearing | loudness |
+| 305 | hearing | coming or going |
+| 306 | hearing | railgun hum |
+| 307 | hearing | lightning gun hum |
+| 308 | hazards | lava or slime at 0 deg, 96 units |
+| 309 | hazards | lava or slime at 45 deg, 96 units |
+| 310 | hazards | lava or slime at 90 deg, 96 units |
+| 311 | hazards | lava or slime at 135 deg, 96 units |
+| 312 | hazards | lava or slime at 180 deg, 96 units |
+| 313 | hazards | lava or slime at 225 deg, 96 units |
+| 314 | hazards | lava or slime at 270 deg, 96 units |
+| 315 | hazards | lava or slime at 315 deg, 96 units |
+| 316 | hazards | lava or slime at 0 deg, 224 units |
+| 317 | hazards | lava or slime at 45 deg, 224 units |
+| 318 | hazards | lava or slime at 90 deg, 224 units |
+| 319 | hazards | lava or slime at 135 deg, 224 units |
+| 320 | hazards | lava or slime at 180 deg, 224 units |
+| 321 | hazards | lava or slime at 225 deg, 224 units |
+| 322 | hazards | lava or slime at 270 deg, 224 units |
+| 323 | hazards | lava or slime at 315 deg, 224 units |
+| 324 | enemy | last known speed: forward |
+| 325 | enemy | last known speed: left |
+| 326 | enemy | last known speed: up |
+| 327 | place | where the nearest jump pad lands: forward |
+| 328 | place | where the nearest jump pad lands: left |
+| 329 | place | where the nearest jump pad lands: up |
+| 330 | projectiles | his own nearest projectile: position forward |
+| 331 | projectiles | his own nearest projectile: position left |
+| 332 | projectiles | his own nearest projectile: position up |
+| 333 | projectiles | his own nearest projectile: velocity forward |
+| 334 | projectiles | his own nearest projectile: velocity left |
+| 335 | projectiles | his own nearest projectile: velocity up |
+| 336 | projectiles | his own nearest projectile: is a rocket |
+| 337 | projectiles | his own nearest projectile: is a grenade |
+| 338 | projectiles | his own nearest projectile: is a plasma |
+| 339 | projectiles | his own second nearest projectile: position forward |
+| 340 | projectiles | his own second nearest projectile: position left |
+| 341 | projectiles | his own second nearest projectile: position up |
+| 342 | projectiles | his own second nearest projectile: velocity forward |
+| 343 | projectiles | his own second nearest projectile: velocity left |
+| 344 | projectiles | his own second nearest projectile: velocity up |
+| 345 | projectiles | his own second nearest projectile: is a rocket |
+| 346 | projectiles | his own second nearest projectile: is a grenade |
+| 347 | projectiles | his own second nearest projectile: is a plasma |
+| 348 | sounds | the mega health came back |
+| 349 | sounds | the red armor came back |
+| 350 | sounds | a weapon came back |
+| 351 | sounds | another item came back |
+| 352 | place | spawn point 1: forward |
+| 353 | place | spawn point 1: left |
+| 354 | place | spawn point 1: up |
+| 355 | place | spawn point 2: forward |
+| 356 | place | spawn point 2: left |
+| 357 | place | spawn point 2: up |
+| 358 | place | spawn point 3: forward |
+| 359 | place | spawn point 3: left |
+| 360 | place | spawn point 3: up |
+| 361 | place | spawn point 4: forward |
+| 362 | place | spawn point 4: left |
+| 363 | place | spawn point 4: up |
+| 364 | intention | chosen way: travel time |
+| 365 | intention | chosen way: next step forward |
+| 366 | intention | chosen way: next step left |
+| 367 | intention | chosen way: next step up |
+| 368 | intention | chosen item is up |
+| 369 | intention | chosen item comes back in |
+| 370 | intention | going for none |
+| 371 | intention | going for the mega health |
+| 372 | intention | going for the red armor |
+| 373 | intention | going for the rocket launcher |
+| 374 | intention | going for the railgun |
+| 375 | intention | going for the lightning gun |
+| 376 | intention | seconds since chosen |
+| 377 | map reader | his own cell: reading 0 |
+| 378 | map reader | his own cell: reading 1 |
+| 379 | map reader | his own cell: reading 2 |
+| 380 | map reader | his own cell: reading 3 |
+| 381 | map reader | his own cell: reading 4 |
+| 382 | map reader | his own cell: reading 5 |
+| 383 | map reader | his own cell: reading 6 |
+| 384 | map reader | his own cell: reading 7 |
+| 385 | map reader | his own cell: reading 8 |
+| 386 | map reader | his own cell: reading 9 |
+| 387 | map reader | his own cell: reading 10 |
+| 388 | map reader | his own cell: reading 11 |
+| 389 | map reader | his own cell: reading 12 |
+| 390 | map reader | his own cell: reading 13 |
+| 391 | map reader | his own cell: reading 14 |
+| 392 | map reader | his own cell: reading 15 |
+| 393 | map reader | the enemy's last known cell: reading 0 |
+| 394 | map reader | the enemy's last known cell: reading 1 |
+| 395 | map reader | the enemy's last known cell: reading 2 |
+| 396 | map reader | the enemy's last known cell: reading 3 |
+| 397 | map reader | the enemy's last known cell: reading 4 |
+| 398 | map reader | the enemy's last known cell: reading 5 |
+| 399 | map reader | the enemy's last known cell: reading 6 |
+| 400 | map reader | the enemy's last known cell: reading 7 |
+| 401 | map reader | the enemy's last known cell: reading 8 |
+| 402 | map reader | the enemy's last known cell: reading 9 |
+| 403 | map reader | the enemy's last known cell: reading 10 |
+| 404 | map reader | the enemy's last known cell: reading 11 |
+| 405 | map reader | the enemy's last known cell: reading 12 |
+| 406 | map reader | the enemy's last known cell: reading 13 |
+| 407 | map reader | the enemy's last known cell: reading 14 |
+| 408 | map reader | the enemy's last known cell: reading 15 |
+| 409 | intention | going for the yellow armor |
+| 410 | intention | going for the second yellow armor |
+| 411 | dropped weapon | nearest dropped weapon in view: forward |
+| 412 | dropped weapon | nearest dropped weapon in view: left |
+| 413 | dropped weapon | nearest dropped weapon in view: up |
+| 414 | dropped weapon | a dropped weapon is in view |
+| 415 | dropped weapon | the dropped weapon is a rocket launcher |
+| 416 | dropped weapon | the dropped weapon is a lightning gun |
+| 417 | dropped weapon | the dropped weapon is a railgun |
+| 418 | dropped weapon | the dropped weapon's time left |
+| 419 | his movement | his speed over the ground |
+| 420 | his movement | the way he moves against his view: sin |
+| 421 | his movement | the way he moves against his view: cos |
+| 422 | his movement | speed gained in the last 100 ms |
+| 423 | lead | meeting point: crosshair error left-right, coarse |
+| 424 | lead | meeting point: crosshair error left-right, fine |
+| 425 | lead | meeting point: crosshair error up-down, coarse |
+| 426 | lead | meeting point: crosshair error up-down, fine |
+| 427 | lead | the shot's flight time |
+| 428 | lead | the floor under the meeting point lies below it by |
+| 429 | jump ahead | a jump is ahead on his way |
+| 430 | jump ahead | the speed the jump needs |
+| 431 | jump ahead | the way to the jump's take-off |
+| 432 | jump ahead | the jump's length |
+| 433 | jump ahead | the jump's rise |
+| 434 | grenade arc | grenade arc: view error left-right, coarse |
+| 435 | grenade arc | grenade arc: view error left-right, fine |
+| 436 | grenade arc | grenade arc: view error up-down, coarse |
+| 437 | grenade arc | grenade arc: view error up-down, fine |
+| 438 | grenade arc | the grenade's flight time |
+| 439 | grenade arc | the grenade reaches |
+| 440 | projectiles | third nearest enemy projectile: position forward |
+| 441 | projectiles | third nearest enemy projectile: position left |
+| 442 | projectiles | third nearest enemy projectile: position up |
+| 443 | projectiles | third nearest enemy projectile: velocity forward |
+| 444 | projectiles | third nearest enemy projectile: velocity left |
+| 445 | projectiles | third nearest enemy projectile: velocity up |
+| 446 | projectiles | third nearest enemy projectile: is a rocket |
+| 447 | projectiles | third nearest enemy projectile: is a grenade |
+| 448 | projectiles | third nearest enemy projectile: is a plasma |
+| 449 | projectiles | fourth nearest enemy projectile: position forward |
+| 450 | projectiles | fourth nearest enemy projectile: position left |
+| 451 | projectiles | fourth nearest enemy projectile: position up |
+| 452 | projectiles | fourth nearest enemy projectile: velocity forward |
+| 453 | projectiles | fourth nearest enemy projectile: velocity left |
+| 454 | projectiles | fourth nearest enemy projectile: velocity up |
+| 455 | projectiles | fourth nearest enemy projectile: is a rocket |
+| 456 | projectiles | fourth nearest enemy projectile: is a grenade |
+| 457 | projectiles | fourth nearest enemy projectile: is a plasma |
+| 458 | projectiles | fifth nearest enemy projectile: position forward |
+| 459 | projectiles | fifth nearest enemy projectile: position left |
+| 460 | projectiles | fifth nearest enemy projectile: position up |
+| 461 | projectiles | fifth nearest enemy projectile: velocity forward |
+| 462 | projectiles | fifth nearest enemy projectile: velocity left |
+| 463 | projectiles | fifth nearest enemy projectile: velocity up |
+| 464 | projectiles | fifth nearest enemy projectile: is a rocket |
+| 465 | projectiles | fifth nearest enemy projectile: is a grenade |
+| 466 | projectiles | fifth nearest enemy projectile: is a plasma |
+| 467 | projectiles | sixth nearest enemy projectile: position forward |
+| 468 | projectiles | sixth nearest enemy projectile: position left |
+| 469 | projectiles | sixth nearest enemy projectile: position up |
+| 470 | projectiles | sixth nearest enemy projectile: velocity forward |
+| 471 | projectiles | sixth nearest enemy projectile: velocity left |
+| 472 | projectiles | sixth nearest enemy projectile: velocity up |
+| 473 | projectiles | sixth nearest enemy projectile: is a rocket |
+| 474 | projectiles | sixth nearest enemy projectile: is a grenade |
+| 475 | projectiles | sixth nearest enemy projectile: is a plasma |
+| 476 | projectiles | nearest enemy projectile: a grenade's fuse left |
+| 477 | projectiles | nearest enemy projectile: seconds until it passes closest to him |
+| 478 | projectiles | nearest enemy projectile: how close it passes |
+| 479 | projectiles | second nearest enemy projectile: a grenade's fuse left |
+| 480 | projectiles | second nearest enemy projectile: seconds until it passes closest to him |
+| 481 | projectiles | second nearest enemy projectile: how close it passes |
+| 482 | projectiles | third nearest enemy projectile: a grenade's fuse left |
+| 483 | projectiles | third nearest enemy projectile: seconds until it passes closest to him |
+| 484 | projectiles | third nearest enemy projectile: how close it passes |
+| 485 | projectiles | fourth nearest enemy projectile: a grenade's fuse left |
+| 486 | projectiles | fourth nearest enemy projectile: seconds until it passes closest to him |
+| 487 | projectiles | fourth nearest enemy projectile: how close it passes |
+| 488 | projectiles | fifth nearest enemy projectile: a grenade's fuse left |
+| 489 | projectiles | fifth nearest enemy projectile: seconds until it passes closest to him |
+| 490 | projectiles | fifth nearest enemy projectile: how close it passes |
+| 491 | projectiles | sixth nearest enemy projectile: a grenade's fuse left |
+| 492 | projectiles | sixth nearest enemy projectile: seconds until it passes closest to him |
+| 493 | projectiles | sixth nearest enemy projectile: how close it passes |
+| 494 | intention | his intention is the enemy |
+| 495 | game left and his noise | share of the time left |
+| 496 | game left and his noise | how loud he has been |
+| 497 | game left and his noise | made a noise near a believed enemy |
+| 498 | his place on the map | height among the map's standing places |
+| 499 | his place on the map | pros in this cell: outcome over expected |
+| 500 | his place on the map | pros in this cell: sightings |
+| 501 | his place on the map | pros in this cell: rockets in hand |
+| 502 | his place on the map | pros in this cell: rail in hand |
+| 503 | his place on the map | pros in this cell: lightning in hand |
+| 504 | his place on the map | pros in this cell: push share |
+| 505 | his place on the map | this cell has numbers |
+| 506 | his place on the map | blind-shot places with a clear line |
+| 507 | what he knows of the enemy | seconds since he last heard him |
+| 508 | what he knows of the enemy | where he last heard him: forward |
+| 509 | what he knows of the enemy | where he last heard him: left |
+| 510 | what he knows of the enemy | where he last heard him: up |
+| 511 | what he knows of the enemy | how far he can have got since |
+| 512 | what he knows of the enemy | damage he dealt the enemy since the enemy's spawn (second copy) |
+| 513 | what he knows of the enemy | seconds since his life began |
+| 514 | what he knows of the enemy | his last death is known |
+| 515 | what he knows of the enemy | times he took the mega health this life |
+| 516 | what he knows of the enemy | times he took the red armor this life |
+| 517 | what he knows of the enemy | times he took a yellow or green armor this life |
+| 518 | what he knows of the enemy | seen with rockets this life |
+| 519 | what he knows of the enemy | seen with rail this life |
+| 520 | what he knows of the enemy | seen with lightning this life |
+| 521 | since he took each item | since he took: nearest mega health |
+| 522 | since he took each item | since he took: nearest red armor |
+| 523 | since he took each item | since he took: nearest rocket launcher |
+| 524 | since he took each item | since he took: nearest railgun |
+| 525 | since he took each item | since he took: nearest lightning gun |
+| 526 | since he took each item | since he took: nearest shotgun |
+| 527 | since he took each item | since he took: nearest grenade launcher |
+| 528 | since he took each item | since he took: nearest plasma gun |
+| 529 | since he took each item | since he took: nearest heavy machine gun |
+| 530 | since he took each item | since he took: nearest health (25 or 50) |
+| 531 | since he took each item | since he took: second nearest health |
+| 532 | since he took each item | since he took: nearest health bubble or armor shard |
+| 533 | since he took each item | since he took: second nearest bubble or shard |
+| 534 | blind-shot places | place 1: forward |
+| 535 | blind-shot places | place 1: left |
+| 536 | blind-shot places | place 1: up |
+| 537 | blind-shot places | place 1: distance |
+| 538 | blind-shot places | place 1: clear line |
+| 539 | blind-shot places | place 1: share of the pros' blind shots |
+| 540 | blind-shot places | place 1: pros meet the enemy there |
+| 541 | blind-shot places | place 1: pros hit the enemy there |
+| 542 | blind-shot places | place 1: outcome over expected standing there |
+| 543 | blind-shot places | place 2: forward |
+| 544 | blind-shot places | place 2: left |
+| 545 | blind-shot places | place 2: up |
+| 546 | blind-shot places | place 2: distance |
+| 547 | blind-shot places | place 2: clear line |
+| 548 | blind-shot places | place 2: share of the pros' blind shots |
+| 549 | blind-shot places | place 2: pros meet the enemy there |
+| 550 | blind-shot places | place 2: pros hit the enemy there |
+| 551 | blind-shot places | place 2: outcome over expected standing there |
+| 552 | blind-shot places | place 3: forward |
+| 553 | blind-shot places | place 3: left |
+| 554 | blind-shot places | place 3: up |
+| 555 | blind-shot places | place 3: distance |
+| 556 | blind-shot places | place 3: clear line |
+| 557 | blind-shot places | place 3: share of the pros' blind shots |
+| 558 | blind-shot places | place 3: pros meet the enemy there |
+| 559 | blind-shot places | place 3: pros hit the enemy there |
+| 560 | blind-shot places | place 3: outcome over expected standing there |
+| 561 | blind-shot places | place 4: forward |
+| 562 | blind-shot places | place 4: left |
+| 563 | blind-shot places | place 4: up |
+| 564 | blind-shot places | place 4: distance |
+| 565 | blind-shot places | place 4: clear line |
+| 566 | blind-shot places | place 4: share of the pros' blind shots |
+| 567 | blind-shot places | place 4: pros meet the enemy there |
+| 568 | blind-shot places | place 4: pros hit the enemy there |
+| 569 | blind-shot places | place 4: outcome over expected standing there |
+| 570 | blind-shot places | place 5: forward |
+| 571 | blind-shot places | place 5: left |
+| 572 | blind-shot places | place 5: up |
+| 573 | blind-shot places | place 5: distance |
+| 574 | blind-shot places | place 5: clear line |
+| 575 | blind-shot places | place 5: share of the pros' blind shots |
+| 576 | blind-shot places | place 5: pros meet the enemy there |
+| 577 | blind-shot places | place 5: pros hit the enemy there |
+| 578 | blind-shot places | place 5: outcome over expected standing there |
+| 579 | blind-shot places | place 6: forward |
+| 580 | blind-shot places | place 6: left |
+| 581 | blind-shot places | place 6: up |
+| 582 | blind-shot places | place 6: distance |
+| 583 | blind-shot places | place 6: clear line |
+| 584 | blind-shot places | place 6: share of the pros' blind shots |
+| 585 | blind-shot places | place 6: pros meet the enemy there |
+| 586 | blind-shot places | place 6: pros hit the enemy there |
+| 587 | blind-shot places | place 6: outcome over expected standing there |
+| 588 | blind-shot places | place 7: forward |
+| 589 | blind-shot places | place 7: left |
+| 590 | blind-shot places | place 7: up |
+| 591 | blind-shot places | place 7: distance |
+| 592 | blind-shot places | place 7: clear line |
+| 593 | blind-shot places | place 7: share of the pros' blind shots |
+| 594 | blind-shot places | place 7: pros meet the enemy there |
+| 595 | blind-shot places | place 7: pros hit the enemy there |
+| 596 | blind-shot places | place 7: outcome over expected standing there |
+| 597 | blind-shot places | place 8: forward |
+| 598 | blind-shot places | place 8: left |
+| 599 | blind-shot places | place 8: up |
+| 600 | blind-shot places | place 8: distance |
+| 601 | blind-shot places | place 8: clear line |
+| 602 | blind-shot places | place 8: share of the pros' blind shots |
+| 603 | blind-shot places | place 8: pros meet the enemy there |
+| 604 | blind-shot places | place 8: pros hit the enemy there |
+| 605 | blind-shot places | place 8: outcome over expected standing there |
+| 606 | holding places | hold 1: forward |
+| 607 | holding places | hold 1: left |
+| 608 | holding places | hold 1: up |
+| 609 | holding places | hold 1: way |
+| 610 | holding places | hold 1: share of the pros' holds |
+| 611 | holding places | hold 1: outcome over expected standing there |
+| 612 | holding places | hold 1: his target |
+| 613 | holding places | hold 2: forward |
+| 614 | holding places | hold 2: left |
+| 615 | holding places | hold 2: up |
+| 616 | holding places | hold 2: way |
+| 617 | holding places | hold 2: share of the pros' holds |
+| 618 | holding places | hold 2: outcome over expected standing there |
+| 619 | holding places | hold 2: his target |
+| 620 | holding places | hold 3: forward |
+| 621 | holding places | hold 3: left |
+| 622 | holding places | hold 3: up |
+| 623 | holding places | hold 3: way |
+| 624 | holding places | hold 3: share of the pros' holds |
+| 625 | holding places | hold 3: outcome over expected standing there |
+| 626 | holding places | hold 3: his target |
+| 627 | holding places | hold 4: forward |
+| 628 | holding places | hold 4: left |
+| 629 | holding places | hold 4: up |
+| 630 | holding places | hold 4: way |
+| 631 | holding places | hold 4: share of the pros' holds |
+| 632 | holding places | hold 4: outcome over expected standing there |
+| 633 | holding places | hold 4: his target |
+| 634 | holding places | hold 5: forward |
+| 635 | holding places | hold 5: left |
+| 636 | holding places | hold 5: up |
+| 637 | holding places | hold 5: way |
+| 638 | holding places | hold 5: share of the pros' holds |
+| 639 | holding places | hold 5: outcome over expected standing there |
+| 640 | holding places | hold 5: his target |
+| 641 | holding places | hold 6: forward |
+| 642 | holding places | hold 6: left |
+| 643 | holding places | hold 6: up |
+| 644 | holding places | hold 6: way |
+| 645 | holding places | hold 6: share of the pros' holds |
+| 646 | holding places | hold 6: outcome over expected standing there |
+| 647 | holding places | hold 6: his target |
+| 648 | holding places | hold 7: forward |
+| 649 | holding places | hold 7: left |
+| 650 | holding places | hold 7: up |
+| 651 | holding places | hold 7: way |
+| 652 | holding places | hold 7: share of the pros' holds |
+| 653 | holding places | hold 7: outcome over expected standing there |
+| 654 | holding places | hold 7: his target |
+| 655 | holding places | hold 8: forward |
+| 656 | holding places | hold 8: left |
+| 657 | holding places | hold 8: up |
+| 658 | holding places | hold 8: way |
+| 659 | holding places | hold 8: share of the pros' holds |
+| 660 | holding places | hold 8: outcome over expected standing there |
+| 661 | holding places | hold 8: his target |
+| 662 | enemy stack | seconds since his stack was pinned |
+| 663 | rocket aim | backstop: on |
+| 664 | rocket aim | backstop: distance |
+| 665 | rocket aim | backstop: height |
+| 666 | rocket aim | backstop: against the enemy |
+| 667 | rocket aim | backstop: splash on him |
+| 668 | rocket aim | floor point: on |
+| 669 | rocket aim | floor point: yaw coarse |
+| 670 | rocket aim | floor point: yaw fine |
+| 671 | rocket aim | floor point: pitch coarse |
+| 672 | rocket aim | floor point: pitch fine |
+| 673 | rocket aim | floor point: floor found |
+| 674 | rocket aim | floor point: his height over it |
+| 675 | rocket aim | floor point: flight |
+| 676 | rocket aim | floor point: clear |
+| 677 | rocket aim | wall by him: found |
+| 678 | rocket aim | wall by him: direction sin |
+| 679 | rocket aim | wall by him: direction cos |
+| 680 | rocket aim | wall by him: distance |
+| 681 | rocket aim | wall by him: yaw |
+| 682 | rocket aim | wall by him: pitch |
+| 683 | hearing | trend known |
+| 684 | small items | small place 1: is bubbles |
+| 685 | small items | small place 1: is 25 health |
+| 686 | small items | small place 1: is 50 health |
+| 687 | small items | small place 1: is shards |
+| 688 | small items | small place 1: is green armor |
+| 689 | small items | small place 1: forward |
+| 690 | small items | small place 1: left |
+| 691 | small items | small place 1: up |
+| 692 | small items | small place 1: way |
+| 693 | small items | small place 1: step forward |
+| 694 | small items | small place 1: step left |
+| 695 | small items | small place 1: something there |
+| 696 | small items | small place 1: gives him |
+| 697 | small items | small place 2: is bubbles |
+| 698 | small items | small place 2: is 25 health |
+| 699 | small items | small place 2: is 50 health |
+| 700 | small items | small place 2: is shards |
+| 701 | small items | small place 2: is green armor |
+| 702 | small items | small place 2: forward |
+| 703 | small items | small place 2: left |
+| 704 | small items | small place 2: up |
+| 705 | small items | small place 2: way |
+| 706 | small items | small place 2: step forward |
+| 707 | small items | small place 2: step left |
+| 708 | small items | small place 2: something there |
+| 709 | small items | small place 2: gives him |
+| 710 | small items | small place 3: is bubbles |
+| 711 | small items | small place 3: is 25 health |
+| 712 | small items | small place 3: is 50 health |
+| 713 | small items | small place 3: is shards |
+| 714 | small items | small place 3: is green armor |
+| 715 | small items | small place 3: forward |
+| 716 | small items | small place 3: left |
+| 717 | small items | small place 3: up |
+| 718 | small items | small place 3: way |
+| 719 | small items | small place 3: step forward |
+| 720 | small items | small place 3: step left |
+| 721 | small items | small place 3: something there |
+| 722 | small items | small place 3: gives him |
+| 723 | small items | small place 4: is bubbles |
+| 724 | small items | small place 4: is 25 health |
+| 725 | small items | small place 4: is 50 health |
+| 726 | small items | small place 4: is shards |
+| 727 | small items | small place 4: is green armor |
+| 728 | small items | small place 4: forward |
+| 729 | small items | small place 4: left |
+| 730 | small items | small place 4: up |
+| 731 | small items | small place 4: way |
+| 732 | small items | small place 4: step forward |
+| 733 | small items | small place 4: step left |
+| 734 | small items | small place 4: something there |
+| 735 | small items | small place 4: gives him |
+| 736 | small items | small place 5: is bubbles |
+| 737 | small items | small place 5: is 25 health |
+| 738 | small items | small place 5: is 50 health |
+| 739 | small items | small place 5: is shards |
+| 740 | small items | small place 5: is green armor |
+| 741 | small items | small place 5: forward |
+| 742 | small items | small place 5: left |
+| 743 | small items | small place 5: up |
+| 744 | small items | small place 5: way |
+| 745 | small items | small place 5: step forward |
+| 746 | small items | small place 5: step left |
+| 747 | small items | small place 5: something there |
+| 748 | small items | small place 5: gives him |
+| 749 | small items | small place 6: is bubbles |
+| 750 | small items | small place 6: is 25 health |
+| 751 | small items | small place 6: is 50 health |
+| 752 | small items | small place 6: is shards |
+| 753 | small items | small place 6: is green armor |
+| 754 | small items | small place 6: forward |
+| 755 | small items | small place 6: left |
+| 756 | small items | small place 6: up |
+| 757 | small items | small place 6: way |
+| 758 | small items | small place 6: step forward |
+| 759 | small items | small place 6: step left |
+| 760 | small items | small place 6: something there |
+| 761 | small items | small place 6: gives him |
+| 762 | small items | small place 7: is bubbles |
+| 763 | small items | small place 7: is 25 health |
+| 764 | small items | small place 7: is 50 health |
+| 765 | small items | small place 7: is shards |
+| 766 | small items | small place 7: is green armor |
+| 767 | small items | small place 7: forward |
+| 768 | small items | small place 7: left |
+| 769 | small items | small place 7: up |
+| 770 | small items | small place 7: way |
+| 771 | small items | small place 7: step forward |
+| 772 | small items | small place 7: step left |
+| 773 | small items | small place 7: something there |
+| 774 | small items | small place 7: gives him |
+| 775 | small items | small place 8: there |
+| 776 | small items | small place 8: is bubbles |
+| 777 | small items | small place 8: is 25 health |
+| 778 | small items | small place 8: is 50 health |
+| 779 | small items | small place 8: is shards |
+| 780 | small items | small place 8: is green armor |
+| 781 | small items | small place 8: forward |
+| 782 | small items | small place 8: left |
+| 783 | small items | small place 8: up |
+| 784 | small items | small place 8: way |
+| 785 | small items | small place 8: step forward |
+| 786 | small items | small place 8: step left |
+| 787 | small items | small place 8: something there |
+| 788 | small items | small place 8: gives him |
+| 789 | dodge | dodge: the enemy's aim passes him, sideways |
+| 790 | dodge | dodge: the enemy's aim passes him, up or down |
+| 791 | dodge | dodge: his crossing of the enemy's line of fire |
+| 792 | dodge | dodge: the crossing's change |
+| 793 | dodge | dodge: damage taken, short |
+| 794 | dodge | dodge: damage taken, long |
+| 795 | dodge | dodge: the enemy's lightning on him |
+| 796 | fight options | fight option: at him |
+| 797 | fight options | fight option: cut off |
+| 798 | fight options | fight option: an angle |
+| 799 | fight options | fight option: back off |
+| 800 | fight options | fight place: direction sin |
+| 801 | fight options | fight place: direction cos |
+| 802 | fight options | fight place: pitch |
+| 803 | fight options | fight place: distance |
+| 804 | fight options | fight place: height |
+| 805 | fight options | fight place: valid |
+| 806 | fight options | fight look: direction sin |
+| 807 | fight options | fight look: direction cos |
+| 808 | fight options | fight look: pitch |
+| 809 | fight options | fight look: distance |
+| 810 | fight options | fight look: valid |
+| 811 | fight options | seconds headed there |
+| 812 | fight options | fight network's score: at him |
+| 813 | fight options | fight network's score: cut off |
+| 814 | fight options | fight network's score: an angle |
+| 815 | fight options | fight network's score: back off |
+| 816 | yellow armor timers | yellow armor: known to be taken |
+| 817 | yellow armor timers | yellow armor: how long ago |
+| 818 | yellow armor timers | second yellow armor: known to be taken |
+| 819 | yellow armor timers | second yellow armor: how long ago |
+| 820 | where the brain expects the enemy | the brain's enemy in 1 s: forward |
+| 821 | where the brain expects the enemy | the brain's enemy in 1 s: left |
+| 822 | where the brain expects the enemy | the brain's enemy in 1 s: up |
+| 823 | where the brain expects the enemy | the brain's enemy in 1 s: distance |
+| 824 | where the brain expects the enemy | the brain's enemy in 2 s: forward |
+| 825 | where the brain expects the enemy | the brain's enemy in 2 s: left |
+| 826 | where the brain expects the enemy | the brain's enemy in 2 s: up |
+| 827 | where the brain expects the enemy | the brain's enemy in 2 s: distance |
+| 828 | where the brain expects the enemy | the brain's enemy in 4 s: forward |
+| 829 | where the brain expects the enemy | the brain's enemy in 4 s: left |
+| 830 | where the brain expects the enemy | the brain's enemy in 4 s: up |
+| 831 | where the brain expects the enemy | the brain's enemy in 4 s: distance |
+| 832 | where the brain expects the enemy | the brain's places ahead: there is an answer |
+| 833 | sight rays, close walls and cover | view distance: 28 deg right, 25 deg up |
+| 834 | sight rays, close walls and cover | view distance: 9 deg right, 25 deg up |
+| 835 | sight rays, close walls and cover | view distance: 9 deg left, 25 deg up |
+| 836 | sight rays, close walls and cover | view distance: 28 deg left, 25 deg up |
+| 837 | sight rays, close walls and cover | view distance: 40 deg right, 11 deg up |
+| 838 | sight rays, close walls and cover | view distance: 28 deg right, 11 deg up |
+| 839 | sight rays, close walls and cover | view distance: 20 deg right, 11 deg up |
+| 840 | sight rays, close walls and cover | view distance: 9 deg right, 11 deg up |
+| 841 | sight rays, close walls and cover | view distance: 0 deg ahead, 11 deg up |
+| 842 | sight rays, close walls and cover | view distance: 9 deg left, 11 deg up |
+| 843 | sight rays, close walls and cover | view distance: 20 deg left, 11 deg up |
+| 844 | sight rays, close walls and cover | view distance: 28 deg left, 11 deg up |
+| 845 | sight rays, close walls and cover | view distance: 40 deg left, 11 deg up |
+| 846 | sight rays, close walls and cover | view distance: 28 deg right, 0 deg level |
+| 847 | sight rays, close walls and cover | view distance: 9 deg right, 0 deg level |
+| 848 | sight rays, close walls and cover | view distance: 9 deg left, 0 deg level |
+| 849 | sight rays, close walls and cover | view distance: 28 deg left, 0 deg level |
+| 850 | sight rays, close walls and cover | view distance: 40 deg right, 11 deg down |
+| 851 | sight rays, close walls and cover | view distance: 28 deg right, 11 deg down |
+| 852 | sight rays, close walls and cover | view distance: 20 deg right, 11 deg down |
+| 853 | sight rays, close walls and cover | view distance: 9 deg right, 11 deg down |
+| 854 | sight rays, close walls and cover | view distance: 0 deg ahead, 11 deg down |
+| 855 | sight rays, close walls and cover | view distance: 9 deg left, 11 deg down |
+| 856 | sight rays, close walls and cover | view distance: 20 deg left, 11 deg down |
+| 857 | sight rays, close walls and cover | view distance: 28 deg left, 11 deg down |
+| 858 | sight rays, close walls and cover | view distance: 40 deg left, 11 deg down |
+| 859 | sight rays, close walls and cover | view distance: 28 deg right, 25 deg down |
+| 860 | sight rays, close walls and cover | view distance: 9 deg right, 25 deg down |
+| 861 | sight rays, close walls and cover | view distance: 9 deg left, 25 deg down |
+| 862 | sight rays, close walls and cover | view distance: 28 deg left, 25 deg down |
+| 863 | sight rays, close walls and cover | close wall distance at 0.0 deg |
+| 864 | sight rays, close walls and cover | close wall distance at 22.5 deg |
+| 865 | sight rays, close walls and cover | close wall distance at 45.0 deg |
+| 866 | sight rays, close walls and cover | close wall distance at 67.5 deg |
+| 867 | sight rays, close walls and cover | close wall distance at 90.0 deg |
+| 868 | sight rays, close walls and cover | close wall distance at 112.5 deg |
+| 869 | sight rays, close walls and cover | close wall distance at 135.0 deg |
+| 870 | sight rays, close walls and cover | close wall distance at 157.5 deg |
+| 871 | sight rays, close walls and cover | close wall distance at 180.0 deg |
+| 872 | sight rays, close walls and cover | close wall distance at 202.5 deg |
+| 873 | sight rays, close walls and cover | close wall distance at 225.0 deg |
+| 874 | sight rays, close walls and cover | close wall distance at 247.5 deg |
+| 875 | sight rays, close walls and cover | close wall distance at 270.0 deg |
+| 876 | sight rays, close walls and cover | close wall distance at 292.5 deg |
+| 877 | sight rays, close walls and cover | close wall distance at 315.0 deg |
+| 878 | sight rays, close walls and cover | close wall distance at 337.5 deg |
+| 879 | sight rays, close walls and cover | cover: in cover |
+| 880 | sight rays, close walls and cover | cover: step left |
+| 881 | sight rays, close walls and cover | cover: step right |
+| 882 | sight rays, close walls and cover | cover: step back |
+| 883 | splash places | rocket lip: on |
+| 884 | splash places | rocket lip: yaw |
+| 885 | splash places | rocket lip: pitch |
+| 886 | splash places | rocket lip: splash overlap |
+| 887 | keys held and waits | ring finger (strafe left): time until free |
+| 888 | keys held and waits | middle finger (forward / back): time until free |
+| 889 | keys held and waits | index finger (strafe right): time until free |
+| 890 | keys held and waits | thumb (jump): time until free |
+| 891 | keys held and waits | little finger (crouch, walk): time until free |
+| 892 | keys held and waits | fire finger: time until free |
+| 893 | keys held and waits | weapon keys: time until free |
+| 894 | keys held and waits | walk key held |
+| 895 | keys held and waits | fire button held |
+| 896 | slide | slide left-right: the enemy's part |
+| 897 | slide | slide left-right: his own part |
+| 898 | slide | slide up-down: the enemy's part |
+| 899 | slide | slide up-down: his own part |
+| 900 | slide | his sideways speed to the line |
+| 901 | slide | his closing speed |
+| 902 | slide | time until he lands |
+| 903 | what he knows of the enemy | a place is believed |
+| 904 | what he knows of the enemy | believed place: forward |
+| 905 | what he knows of the enemy | believed place: left |
+| 906 | what he knows of the enemy | believed place: up |
+
+### His targets: the holding places
+
+Where his network's HOLD_TARGETS is false (the per-player block above: False), the scores of targets 9 to 16 (H1, H2, H3, H4, H5, H6, H7, H8) are set to -10000.0 after every add of the hands' scores but the slow plan's pull and the fight lever, which are finite (teacher/torch_policy.py Policy.out_; policy_check.hold_bound): those targets are never drawn and the other targets keep their ratios.
+
+### The movement-and-aim part (beside the hands)
+
+On: True (the run's [settings]). Three heads, each one hidden layer (tanh) of 64 / 64 / 32, the last layer of each at zero at the start; each adds to the hands' final scores, in the frame's order (teacher/train/draw30.py frame):
+
+1. keys: reads his memory (512 numbers); adds to forward/back, strafe, jump/crouch (9 scores). The keys and walk are drawn.
+2. the keys that will play (game/keys_will_play.py: the game's own finger rule, nothing changed): 11 numbers (back, no forward/back, forward, left, no strafe, right, no jump/crouch, jump, crouch, walk off, walk on).
+3. aim: reads his memory and those 11; adds to turn (61) and pitch (35). Turn and pitch are drawn through the dice below.
+4. fire: reads his memory, those 11 and the turn and pitch steps just drawn (4 numbers: each degrees / 10 and tanh(degrees / 5)); adds to the score of 'fire held'. Fire is drawn from its final odds, coupled to the draw made before the add (fire_couple: an exact draw that changes the earlier one as little as can be).
+
+Its cost, in the learner: weight x (the mean square of each head's add, summed over the three heads), his memory detached (it moves the part alone); weight 0.01 (the run's [settings]).
+
+### The aim's dice
+
+Turn and pitch are each drawn through a lean z per seat: z = r z_before + sqrt(1 - r^2) fresh, r = exp(-25 ms / memory) (0 for a memory of 0: a fresh roll); a new life or round starts a fresh z; the step played is the one whose place in the odds laid side by side holds the share of a bell curve below z (game/aim_dice.py draw). Each frame's step is an exact draw from that frame's odds. The memory: the network's AIM_DICE_MEMORY_MS, saved in its block (the settings file's value 0.0 for his seats outside a run); in 3.0d's run the trainer's aim_dice_memory_ms: 0.0 at run-update 0 to 127.0 at run-update 25, a straight line, then held (the run's schedule), written into each save it makes.
+
+### What pays the item picker
+
+Each frame's pay is booked by term (above) and summed into parts (teacher/fight22.py groups): the hands are paid the whole. The item picker (the target's own learner, head2) is paid items + h2_cpay x fight + win_scale_items x win (teacher/train/rollout30.py _item_picker_pay); the other terms (other) are the hands' alone.
+
+| Part | Terms |
+|---|---|
+| items | `item_MH`, `item_RA`, `item_YA`, `item_flat_other`, `big_order`, `item_points`, `item_loss`, `items_other`, `item_decay`, `stack_diff`, `stack_keep`, `contest`, `contest_sec`, `rail_pick`, `rail_line`, `rail` |
+| fight | `dmg_dealt`, `dmg_taken`, `frag`, `death`, `deaths_other`, `high` |
+| win | `win_part`, `win_pay` |
+| other | `jerk`, `weapon_switch`, `hop`, `blind_fire`, `move_round`, `course`, `fire_toggle`, `shot_price`, `blind_rocket`, `style`, `item_seek`, `way`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `drops`, `know`, `watch`, `preaim`, `lg_quiet`, `edge`, `cover`, `near_miss` |
+
+h2_cpay: 0.0 at run-update 0 to 1.0 at run-update 10, a straight line, then held (the run's schedule). win_scale_items: 1.0 (settings/train30.toml).
+
 ## Names that do not do what they say
 
 Findings of the names' suite (tests/names/findings.py):
 
 - FINDING [pay] ITEM_FLAT = 'MH:0.35,RA:0.30,YA:0.15' (settings [pay]); the terms item_MH, item_RA, item_YA: the declaration says 'a flat pay for taking the mega, the red armor, the yellow armor'; the code holds nothing: in game_step._step_items the flat pay is the `elif` of the by-points pay, which is on whenever ITEM_RATE_HP, ITEM_RATE_AR or ITEM_PT_LO is above 0 (all three are), and every ITEM_FLAT item is a health or an armor; the terms item_MH / item_RA / item_YA hold the by-points pay (ITEM_PT_LO 0.004 a point up to 100, ITEM_PT_HI 0.002 above): the mega from 100 health pays 0.2, not 0.35. ITEM_FLAT is a non-zero setting that pays nothing (rule 7)
-- FINDING [enemy; hits; what he knows of the enemy] damage he dealt since the enemy's spawn, own splash included; damage dealt this frame, own splash included; damage he dealt since the enemy's spawn, own splash included (second copy): the declaration says 'his own splash on himself included (game_step: dmg_life += dealt)'; the code holds the damage he dealt to the enemy only: every caller of _book leaves out v == i (game_weapons), so the damage book never holds (i, i) and a rocket at his own feet adds 0 to all three (and 0 to the damage-dealt pay) while it costs him health. Corrected wording: 'damage he dealt the enemy since the enemy's spawn' and 'damage he dealt the enemy this frame' (his own splash is not counted)
 - FINDING [self] mouse speed: turn; mouse speed: pitch: the declaration says "his view's turn on this frame as his hand moved it (self.mv)"; the code holds the hand's smoothed command (mv, MOUSE_SMOOTH 0.75 a frame) / 30: the view itself turns by the hand's bandwidth stage (hb, HB_FC 4 Hz) plus noise, so on the first frame of a 15 deg command the input says 3.75 deg and the view turns 1.7
 - FINDING [where the brain expects the enemy] the brain's enemy in 1 / 2 / 4 s: forward, left (6 inputs): the declaration says 'forward (left) in his yaw, from his eyes now'; the code holds the place turned by his yaw converted to radians twice: game_inputs._in_where_the_brain_expects_the_enemy takes F.yaw (already radians) through np.radians again, so the turn is yaw x pi / 180 radians (23 deg of yaw turns the place by 0.4 deg): forward and left are near the map's own x and y, not his facing. Up and distance are right. The code is wrong, not the words (a change in game/, not made here)
-- FINDING [outputs] his way (action column 12, N_WAYS 3): the declaration says 'his way to his target: the shortest, the second, the third'; the code holds nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0 (the seven 'ways' inputs that would show it are constant 0 too). An output switched off and kept (rule 7)
+- FINDING [outputs] his way (action column 12, N_WAYS 3): the declaration says 'his way to his target: the shortest, the second, the third'; the code holds nothing: game_targets._step_target hands intend() wy_ = None, so the column is never read and env.way stays 0. An output switched off and kept (rule 7)
 - FINDING [outputs] zoom (action column 8): the declaration says 'zoom: his view narrows to ZOOM (0.4)'; the code holds nothing for a network's seat: game_keys.limit_keys sets the column to 0 for every seat the network plays (ZOOM_OFF, folded on) before the fingers read it; only a scripted seat's zoom passes. An output switched off and kept (rule 7)
 
 Known faults (tests/known_faults.py):
@@ -1663,11 +2597,9 @@ Known faults (tests/known_faults.py):
 - KNOWN FAULT [close spawns at the build] in game/duel_env_ffa.py, new_game (CLOSE_P_FIRST = 1.0): the game is built with close_p 1.0 and set to CLOSE_P 0 a moment later, so the spawns drawn during the build use 1.0
 - KNOWN FAULT [coming or going constant 0] in game/game_senses_hearing.py, hear, for a seat whose HEAR_TREND is off (3.0c's value; live per seat in 3.0d): a closing speed of 0 for every sound: 'hearing: coming or going' is 0 on every frame
 - KNOWN FAULT [every enemy death is known] in game/game_senses_hearing.py, note_death: every death of the enemy is known to him wherever it happens (as the game's frag message tells it): 'enemy's last death known' and its clock
-- KNOWN FAULT [gauntlet ammo constant 0] in game/inputs_groups.py, _in_weapons (AMMO_MAX for the gauntlet 1); no spawn, pickup, pack or drop gives it ammo: 'ammo: gauntlet' is 0 on every frame
 - KNOWN FAULT [mega and red armor flags by hearing only] in game/game_senses_hearing.py, note_pickup, for a seat whose ENEMY_ITEM_SEEN is off (3.0c's value; fixed per seat in 3.0d): 'enemy has the mega health / red armor' is set for a listener within earshot of the pickup, seen or not; a pickup seen from beyond earshot does not set it (the count 'times he took ...' counts seen or heard)
 - KNOWN FAULT [noise near a believed enemy is not delayed] in game/game_senses_hunt.py, note_noise, for a seat whose NOISE_DELAYED is off (3.0c's value; fixed per seat in 3.0d): tests the last known places (known2) as they stand when it runs: the enemy's true place one frame (25 ms) old, not as old as his reaction time; the belief's clock (v02_bt < 3 s) is the delayed one
 - KNOWN FAULT [one game a process] in game/duel_env_ffa.py and the engine library (data's qsim.dll): a second game built in the same process plays differently from the first (the library keeps its parameters between worlds)
 - KNOWN FAULT [the enemy goal leads to an item] in game/game_targets_route.py, _trip_goal, for a seat whose ENEMY_WAY is off (3.0c's value; fixed per seat in 3.0d): the goal 'EN' (the enemy) leads to the route goal nearest in seconds to where he believes the enemy is: an item's place or a holding place, not the enemy (the route field has no row for an arbitrary point)
 - KNOWN FAULT [the line is rail and lightning only] in game/game_senses_hearing.py, note_shots (the trail): the enemy's shot line is recorded for the railgun and the lightning gun only, not for bullets (renamed at step 2 from 'bullet, rail or lightning line' to 'rail or lightning line')
 - KNOWN FAULT [the numbers depend on numpy and scipy] in the nav fields' nearest-point tree (scipy.spatial.cKDTree): another numpy / scipy answers other distances and nodes: the game is not the same game
-- KNOWN FAULT [ways constant 0] in game/game_inputs.py, _in_ways: returns zeros: the seven 'ways' inputs are 0 on every frame (the old game returned before computing his way as a one-hot, the second and third ways' extra seconds / 5 and whether each differs; that unreachable code is gone)

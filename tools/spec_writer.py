@@ -8,7 +8,11 @@ Every input (game/inputs_declared.py: group, name, what it holds, unit, range, s
 columns, game_base2.ACTION_DIMS, with each choice from the code's own tables: TURN, PITCH, WEAPONS, INTENTS), every goal (INTENTS:
 where each leads, game_targets._trip_goal), every pay term (game_base2.PAY_TERMS) and every [pay] value, the hand's and the senses'
 limits (the per-player block [player.*] whole, and the code's own constants for them), the names that do not do what they say
-(tests/names/findings.py, tests/known_faults.py). Deterministic: the code's order, or sorted; no time stamp; no absolute path.
+(tests/names/findings.py, tests/known_faults.py), and what 3.0d's network does with them (d30(): the 907 inputs it reads, list 30d,
+teacher/train/inputs_30d.py; the holding places taken out of his targets; the movement-and-aim part's adds and cost,
+teacher/train/move_aim.py; the aim's dice and their memory, game/aim_dice.py; the item picker's pay split and h2_cpay, teacher/fight22.py
+and teacher/train/rollout30.py; the values from settings/train30.toml and docs/runs/3.0d/run.toml). Deterministic: the code's order,
+or sorted; no time stamp; no absolute path.
 It imports the game's modules for their constants: the settings loader and the pinned interpreter are needed (settings/), the data
 folder is not."""
 import argparse
@@ -107,7 +111,8 @@ def write(G, D, F, K):
           "the target held {} s (INTENT_HOLD).".format(G.INTENT_EVERY, S.INTENT_HOLD), "",
           "| # | Goal | Where its way leads |", "|---|---|---|"]
     for k, g in enumerate(G.INTENTS):
-        where = GOALS.get(g, "holding place {} of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data)".format(g[1:]))
+        where = GOALS.get(g, "holding place {} of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his "
+                             "targets when his HOLD_TARGETS is false (see 3.0d below)".format(g[1:]))
         L.append("| {} | {} | {} |".format(k, g, where))
     L += ["", "## Pay", "", "The pay is booked by named term (info['pay_terms']); the terms sum to the pay on every frame (tests/names).", "",
           "Terms: " + ", ".join("`{}`".format(t) for t in G.PAY_TERMS) + ".", "", "### The [pay] values", "",
@@ -127,6 +132,7 @@ def write(G, D, F, K):
         L.append("| {} | {} |".format(nm, cell(v)))
     L += ["| view cone | 55 deg each side (22 zoomed): game_hand.fov |", "| field of view | FOV_H {:g} x FOV_V {:g} deg |".format(
         float(G.math.degrees(G.FOV_H)), float(G.math.degrees(G.FOV_V))), ""]
+    L += d30(G, S)
     L += ["## Names that do not do what they say", "", "Findings of the names' suite (tests/names/findings.py):", ""]
     for key in sorted(F.FINDINGS):
         L.append("- " + cell(F.text(key)))
@@ -135,6 +141,85 @@ def write(G, D, F, K):
         L.append("- " + cell(K.text(key)))
     L.append("")
     return "\n".join(L)
+
+
+RUN_3_0D = os.path.join("docs", "runs", "3.0d", "run.toml")
+
+
+def d30(G, S):
+    """3.0d: what the network reads, how its actions are drawn and what pays its item picker (from the code and the two trainer files)"""
+    import aim_dice as AD
+    import keys_will_play as KWP
+    from teacher import fight22 as F22
+    from teacher import policy_shape as PS
+    from teacher.train import inputs_30d as I
+    from teacher.train import move_aim as MA
+    from teacher.train import settings30
+    T = settings30.load()
+    R = settings30.run_file(os.path.join(ROOT, RUN_3_0D), T)
+    sched = {x["name"]: x for x in R["schedules"]}
+
+    def val(name):
+        if name in sched:
+            x = sched[name]
+            return "{} at run-update {} to {} at run-update {}, a straight line, then held (the run's schedule)".format(
+                x["from_value"], x["from_update"], x["to_value"], x["to_update"])
+        return "{} ({})".format(getattr(T, name), "the run's [settings]" if name in R["settings"] else "settings/train30.toml")
+
+    L = ["## 3.0d: what the network reads, how it draws, what pays its item picker", "",
+         "From the code (teacher/train/inputs_30d.py, teacher/train/move_aim.py, teacher/train/draw30.py, game/aim_dice.py, "
+         "teacher/fight22.py, teacher/train/rollout30.py, teacher/torch_policy.py) and the run's values (settings/train30.toml, "
+         "`{}`).".format(RUN_3_0D.replace(os.sep, "/")), "",
+         "### The inputs the network reads (list 30d)", "",
+         "{} inputs a seat, by name, in this order: the brain reads the first {}, the hands' encoder the first {}, the last {} no first "
+         "layer reads (what he knows of the enemy's place: the trainer's guessing lesson). The game declares exactly these {} (above, "
+         "by group). Against 3.0c's list: {} deleted ({}), {} new ({}), {} renamed ({}); new and made-live inputs start at weight 0 "
+         "in 3.0d's start ({}).".format(
+             I.OBS_DIM, I.N_BRAIN, I.N_HANDS, I.OBS_DIM - I.N_HANDS, I.OBS_DIM, len(I.DELETED), "; ".join("{} / {}".format(*x) for x in I.DELETED),
+             len(I.NEW), "; ".join("{} / {}".format(*x) for x in I.NEW), len(I.RENAMED),
+             "; ".join("'{}' now '{}'".format(a[1], b[1]) for a, b in I.RENAMED.items()),
+             "; ".join("{} / {}".format(*x) for x in I.CARD_C)), "",
+         "| Column | Group | Input |", "|---|---|---|"]
+    for k, (g, n) in enumerate(I.STATEMENT):
+        L.append("| {} | {} | {} |".format(k, cell(g), cell(n)))
+    hold0 = int(G.HOLD_INTENT)
+    L += ["", "### His targets: the holding places", "",
+          "Where his network's HOLD_TARGETS is false (the per-player block above: {}), the scores of targets {} to {} ({}) are set to {} "
+          "after every add of the hands' scores but the slow plan's pull and the fight lever, which are finite (teacher/torch_policy.py "
+          "Policy.out_; policy_check.hold_bound): those targets are never drawn and the other targets keep their ratios.".format(
+              S.HOLD_TARGETS, hold0, hold0 + int(G.HOLD_SLOTS) - 1, ", ".join(G.INTENTS[hold0:hold0 + int(G.HOLD_SLOTS)]), PS.HOLD_OUT), "",
+          "### The movement-and-aim part (beside the hands)", "",
+          "On: {}. Three heads, each one hidden layer (tanh) of {} / {} / {}, the last layer of each at zero at the start; each adds to "
+          "the hands' final scores, in the frame's order (teacher/train/draw30.py frame):".format(val("move_aim"), *MA.MoveAim().hidden), "",
+          "1. keys: reads his memory ({} numbers); adds to forward/back, strafe, jump/crouch ({} scores). The keys and walk are drawn.".format(
+              MA.MEMORY, sum(MA.DIMS[:3])),
+          "2. the keys that will play (game/keys_will_play.py: the game's own finger rule, nothing changed): {} numbers ({}).".format(
+              MA.N_PLAYED, ", ".join(KWP.ELEVEN)),
+          "3. aim: reads his memory and those {}; adds to turn ({}) and pitch ({}). Turn and pitch are drawn through the dice below.".format(
+              MA.N_PLAYED, MA.DIMS[3], MA.DIMS[4]),
+          "4. fire: reads his memory, those {} and the turn and pitch steps just drawn ({} numbers: each degrees / 10 and tanh(degrees / 5)); "
+          "adds to the score of 'fire held'. Fire is drawn from its final odds, coupled to the draw made before the add (fire_couple: "
+          "an exact draw that changes the earlier one as little as can be).".format(MA.N_PLAYED, MA.N_STEP),
+          "", "Its cost, in the learner: weight x (the mean square of each head's add, summed over the three heads), his memory detached "
+          "(it moves the part alone); weight {}.".format(val("move_aim_cost")), "",
+          "### The aim's dice", "",
+          "Turn and pitch are each drawn through a lean z per seat: z = r z_before + sqrt(1 - r^2) fresh, r = exp(-{:g} ms / memory) "
+          "(0 for a memory of 0: a fresh roll); a new life or round starts a fresh z; the step played is the one whose place in the odds "
+          "laid side by side holds the share of a bell curve below z (game/aim_dice.py draw). Each frame's step is an exact draw from that "
+          "frame's odds. The memory: the network's AIM_DICE_MEMORY_MS, saved in its block (the settings file's value {} for his seats "
+          "outside a run); in 3.0d's run the trainer's aim_dice_memory_ms: {}, written into each save it makes.".format(
+              AD.FRAME_MS, S.AIM_DICE_MEMORY_MS, val("aim_dice_memory_ms")), "",
+          "### What pays the item picker", "",
+          "Each frame's pay is booked by term (above) and summed into parts (teacher/fight22.py groups): the hands are paid the whole. The "
+          "item picker (the target's own learner, head2) is paid items + h2_cpay x fight + win_scale_items x win (teacher/train/rollout30.py "
+          "_item_picker_pay); the other terms (other) are the hands' alone.", "",
+          "| Part | Terms |", "|---|---|"]
+    terms = list(G.PAY_TERMS)
+    grp = F22.groups(terms)
+    for k in ("items", "fight", "win", "other"):
+        L.append("| {} | {} |".format(k, ", ".join("`{}`".format(terms[i]) for i in grp[k])))
+    L += ["", "h2_cpay: {}. win_scale_items: {}.".format(val("h2_cpay"), val("win_scale_items")), ""]
+    return L
 
 
 def main():
