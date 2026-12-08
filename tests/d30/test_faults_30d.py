@@ -98,27 +98,44 @@ def noise_and_hearing(out):
         T.step(env, 8)                                       # (standing still: the delayed history holds nothing of the case before)
         act = T.null(env)
         act[1, 0] = 2 if toward else 0
-        cg, tk, heard, dist = [], [], [], []
-        for _ in range(30):
-            o = T.step(env, act=act)[0]
-            heard.append(T.v(o, "hearing", "sound just heard"))
-            cg.append(T.v(o, "hearing", "coming or going"))
-            tk.append(T.v(o, "hearing", "trend known"))
-            dist.append(float(np.linalg.norm(env.state[1, :3] - env.state[0, :3])))
-        true_rate = -np.diff(np.array(dist)) / 0.025               # (the true closing speed frame by frame, units a second)
-        return np.array(cg), np.array(tk), np.array(heard), true_rate
+        sounds = []                                          # each sound he hears: its true distance now and at that player's sound before
+        real = env.trend_mem.heard
+
+        def spy(who, slot, d_true, fresh):
+            before, since = env.trend_mem.d[who, slot].copy(), env.trend_mem.since[who, slot].copy()
+            out_ = real(who, slot, d_true, fresh)
+            for i_, w_ in enumerate(np.asarray(who).tolist()):
+                if w_ == 0:
+                    sounds.append([float(d_true[i_]), float(before[i_]), float(since[i_]), float(out_[0][i_]), None])
+            return out_
+        env.trend_mem.heard = spy
+        cg, tk, heard = [], [], []
+        try:
+            for _ in range(30):
+                o = T.step(env, act=act)[0]
+                heard.append(T.v(o, "hearing", "sound just heard"))
+                cg.append(T.v(o, "hearing", "coming or going"))
+                tk.append(T.v(o, "hearing", "trend known"))
+                if sounds and sounds[-1][4] is None and env.ear_t[0] < 0.03:   # (heard this frame: observe ran its clock on by one frame)
+                    sounds[-1][4] = float(env.ear[0, 3]) * 400.0     # (the sound's stored closing speed, error in: before the delay)
+        finally:
+            del env.trend_mem.heard
+        return np.array(cg), np.array(tk), np.array(heard), sounds
 
     cg_off, tk_off, h_off, _ = trend_case(False, True)
-    cg_on, tk_on, h_on, r_on = trend_case(True, True)
-    live = tk_on > 0.5
+    cg_on, tk_on, h_on, snd = trend_case(True, True)
     rep.append([h_off.sum() >= 2 and not cg_off.any() and not tk_off.any(),
                 "HEAR_TREND off (3.0c): sounds heard on {} frames; 'coming or going' and 'trend known' 0 on every frame".format(int(h_off.sum()))])
-    first = int(np.argmax(h_on > 0.5)) if (h_on > 0.5).any() else 0
-    rep.append([live.any() and np.median(cg_on[live]) > 0 and abs(400 * np.median(cg_on[live]) - np.median(r_on[5:])) < 160,
-                "HEAR_TREND on, the enemy running at him: first sound heard at frame {}; 'trend known' 1 on {} of 30 frames; "
-                "'coming or going' x 400: median {:.0f} units a second against his true closing speed's median {:.0f} (error sd 80 a "
-                "sound, a few sounds: within 160 asked)".format(first, int(live.sum()), 400 * float(np.median(cg_on[live])) if live.any()
-                                                                   else 0.0, float(np.median(r_on[5:])))])
+    # every sound with a trend: its closing speed is the true one since that player's sound before (the change of the true distance over
+    # the seconds between), and the stored one that plus the error (one draw a sound, sd HEAR_TREND_ERROR 80); 'trend known' 1 after
+    tr = [x for x in snd if 0 < x[2] <= 1.0 + 1e-6 and x[4] is not None]
+    exact = max([abs(x[3] - (-(x[0] - x[1]) / x[2])) for x in tr] or [1e9])
+    err = [x[4] - x[3] for x in tr if abs(x[4]) < 599.0]
+    rep.append([len(tr) >= 2 and exact < 1e-6 and all(x[3] > 0 for x in tr[1:]) and err and max(abs(e) for e in err) < 4 * 80.0
+                and tk_on[-1] == 1.0,
+                "HEAR_TREND on, the enemy running at him: {} sounds with a trend; closing speeds {} units a second, each the true change "
+                "of distance over the seconds between (worst {:.1e}); stored with errors {} (sd 80 asked); 'trend known' at the end {}".format(
+                    len(tr), np.round([x[3] for x in tr], 0).tolist(), exact, np.round(err, 0).tolist(), tk_on[-1])])
     json.dump([[bool(a_), b_] for a_, b_ in rep], open(out, "w"))
 
 

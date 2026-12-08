@@ -106,10 +106,26 @@ def main():
         dv[x] = float(sc[0])
     # the averages and spreads: the nine new and the 54 measured anew
     meas = I30D.measured_from_declarations()
-    new, rep = I30D.start_from_30c(ck, meas, dv)
+    # the inputs measured anew whose new averages and spreads would put values past the normaliser's clip (10) that 3.0c's did not:
+    # their save averages stay 3.0c's (the network cannot be the same on those frames otherwise)
+    x_old0 = norm(xc, ck["obs_mean"], ck["obs_var"])
+    keep = []
+    for x in I30D.REMEASURED:
+        c = oldn.index(x)
+        mu, spread = meas[x]
+        xn = np.clip((xc[:, c] - mu) / spread, -10, 10)
+        if ((np.abs(xn) >= 10.0) & (np.abs(x_old0[:, c]) < 10.0)).any():
+            keep.append(x)
+    print("measured anew but kept at 3.0c's averages in the save (their spread would clip at 10 where 3.0c's did not): {}".format(keep))
+    new, rep = I30D.start_from_30c(ck, meas, dv, keep=keep)
     print("rescaled {} inputs, deleted {}, new {}; {}".format(len(rep["rescaled"]), len(rep["deleted"]), len(rep["new"]), "; ".join(rep["moved"])))
     x_old = norm(xc, ck["obs_mean"], ck["obs_var"])
     x_new = norm(xd, new["obs_mean"], new["obs_var"])
+    clip_new = (np.abs(x_new) >= 10.0).sum(0)                 # (the normaliser's clip at +-10 under the new averages and spreads)
+    clip_old = (np.abs(x_old) >= 10.0).sum(0)
+    newly = [(I30D.STATEMENT[j], int(clip_new[j])) for j in np.nonzero(clip_new > 0)[0]
+             if (lambda c_: c_ < 0 or clip_old[c_] < clip_new[j])(I30C.STATEMENT.index(I30D.STATEMENT[j]) if I30D.STATEMENT[j] in I30C.STATEMENT else -1)]
+    print("seat-frames clipped at 10 under the new averages and spreads where 3.0c's were not: {}".format(newly or "none"))
     So, Sn = ck["model"], new["model"]
     T = lambda v: torch.as_tensor(np.asarray(v), dtype=torch.float32)   # noqa: E731
 
@@ -117,7 +133,7 @@ def main():
         yo, yn = np.asarray(yo, np.float64), np.asarray(yn, np.float64)
         dmax = float(np.abs(yo - yn).max())
         rel = dmax / max(float(np.abs(yo).max()), 1e-12)
-        C.check(rel < 2e-3, "{}: largest difference {:.3g} ({:.3g} of its largest value {:.3g}) on {} seat-frames".format(
+        C.check(rel < 1e-4, "{}: largest difference {:.3g} ({:.3g} of its largest value {:.3g}) on {} seat-frames".format(
             what, dmax, rel, float(np.abs(yo).max()), len(yo)))
     with torch.no_grad():
         cmp("hands' encoder, first layer (enc.0)", T(x_old[:, :I30C.N_HANDS]) @ So["enc.0.weight"].T + So["enc.0.bias"],

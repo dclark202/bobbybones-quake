@@ -39,29 +39,29 @@ GROUP = Group('slide', "the enemy's slide across his view, his part and the enem
                   Input('slide left-right: the enemy\'s part',
                         "the enemy's seen speed across the line to him, left-right (left +), / d, as degrees a frame (25 ms) of the "
                         "line's turn; the enemy's speed as the enemy group reads it (100 ms old)" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, None, None),
+                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, -0.00710351, 0.295147),
                   Input('slide left-right: his own part',
                         "minus his own speed now across the line, left-right, / d, as degrees a frame: the turn of the line his own "
                         "movement makes, signed so that the enemy's part and this add to the whole slide" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, -0.00745466, 0.280517),
                   Input('slide up-down: the enemy\'s part',
                         "the enemy's seen speed across the line to him, up-down (up +: the line turns up), / d, as degrees a frame" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, None, None),
+                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, -0.00997193, 0.172987),
                   Input('slide up-down: his own part',
                         "minus his eye's own speed now across the line, up-down, / d, as degrees a frame: a jump, a fall, his eye going "
                         "down or up as he crouches or stands (26 units standing, 12 crouched, over one frame)" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, 0.00842157, 0.156829),
                   Input('his sideways speed to the line',
                         "his own speed now across the line to the enemy, level (left +), units a second" + _ONLY,
-                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, 0.0044216, 0.214787),
                   Input('his closing speed',
                         "his own speed now along the line to the enemy (toward the enemy +), units a second" + _ONLY,
-                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, 0.00937225, 0.220764),
                   Input('time until he lands',
                         "seconds until his feet reach the floor straight under him, from their height over it and his speed up or "
                         "down under the game's gravity (800 units a second a second); 0 on the ground; 1 when no floor is within "
                         "1,024 units" + _ONLY,
-                        'seconds', '0 to 1 (capped)', 'own state', False, None, None),
+                        'seconds', '0 to 1 (capped)', 'own state', False, 0.0171585, 0.0942808),
               ))
 NAMES = tuple(x.name for x in GROUP.inputs)
 

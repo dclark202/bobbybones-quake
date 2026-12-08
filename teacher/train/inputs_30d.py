@@ -95,10 +95,12 @@ def _sd(var):
     return np.sqrt(np.asarray(var, np.float64) + 1e-8)      # (the trainer's norm(): (o - mean) / sqrt(var + 1e-8))
 
 
-def start_from_30c(ck, measured, deleted_values):
+def start_from_30c(ck, measured, deleted_values, keep=()):
     """3.0c's checkpoint dict -> 3.0d's (a new dict; ck is not changed). measured: {(group, input): (mean, spread)} for the new inputs and
     the inputs whose average is measured anew; deleted_values: {(group, input): its normalised value, one number on every frame} for each
-    deleted input (the proof shows it). -> (new checkpoint, a report of what was moved)"""
+    deleted input (the proof shows it); keep: the inputs measured anew whose save averages stay 3.0c's (their measured spread would put
+    values past the normaliser's clip of 10 that 3.0c's did not: the network could not be the same on those frames). -> (new
+    checkpoint, a report of what was moved)"""
     import copy
     import torch
     M = old_to_new()
@@ -116,6 +118,8 @@ def start_from_30c(ck, measured, deleted_values):
         if M[c] >= 0:
             m_new[M[c]], v_new[M[c]] = m_old[c], np.asarray(ck["obs_var"], np.float64)[c]
     for x, (mu, spread) in measured.items():
+        if tuple(x) in set(tuple(y) for y in keep):
+            continue
         k = STATEMENT.index(tuple(x))
         m_new[k], v_new[k] = float(mu), max(float(spread) ** 2 - 1e-8, 0.0) if spread > 0 else 1.0
     s_new = _sd(v_new)
@@ -129,7 +133,7 @@ def start_from_30c(ck, measured, deleted_values):
             b[c] = (m_new[M[c]] - m_old[c]) / s_old[c]
         else:
             d[c] = float(deleted_values[old_names[c]])
-    rep = dict(rescaled=[old_names[c] for c in range(907) if M[c] >= 0 and (a[c] != 1.0 or b[c] != 0.0)],
+    rep = dict(kept=[tuple(y) for y in keep], rescaled=[old_names[c] for c in range(907) if M[c] >= 0 and (a[c] != 1.0 or b[c] != 0.0)],
                deleted=[old_names[c] for c in range(907) if M[c] < 0], new=list(NEW), moved=[])
 
     def T(x_):
