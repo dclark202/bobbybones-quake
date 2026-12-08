@@ -11,7 +11,14 @@ Names and their tests:
 - HEAR_TREND, 'coming or going', 'trend known', NOISE_DELAYED, ENEMY_ITEM_SEEN: tests/d30/test_faults_30d.py (and the trend's
   arithmetic, HEAR_TREND_ERROR, HEAR_TREND_WINDOW: tests/d30/test_hearing_trend.py)
 - the seven slide inputs: tests/d30/test_inputs_slide.py
-- the keys that will play under each seat's own fingers: tests/d30/test_keys_will_play.py"""
+- the keys that will play under each seat's own fingers: tests/d30/test_keys_will_play.py
+- the holding places out (HOLD_TARGETS false; CARD A3): tests/d30/test_hold_mask.py
+- the item picker's pay, items + h2_cpay x fight + win (CARD F): tests/d30/test_item_picker_pay.py
+- the frame's one draw and fire's coupling (draw30.frame, fire_couple; CARD B3, D3): tests/d30/test_draw30.py
+- AIM_DICE_MEMORY_MS written into his save at the value in force (CARD D2): tests/d30/test_dice_in_save.py
+- the movement network's add 3.0c's (CARD A2): tests/d30/test_legs_add.py
+- the card's C inputs at zero weight in the built start: tests/d30/test_start_card_c.py
+(the last five read the start folder data/runs/start_30d_from_30c of the main checkout)"""
 import os
 import subprocess
 import sys
@@ -35,6 +42,12 @@ def run(module, *args):
     ("tests.d30.test_hearing_trend", ()),
     ("tests.d30.test_inputs_slide", ()),
     ("tests.d30.test_keys_will_play", ("--jobs", "1")),
+    ("tests.d30.test_hold_mask", ()),
+    ("tests.d30.test_item_picker_pay", ()),
+    ("tests.d30.test_draw30", ()),
+    ("tests.d30.test_dice_in_save", ()),
+    ("tests.d30.test_legs_add", ()),
+    ("tests.d30.test_start_card_c", ()),
 ])
 def test_name(module, args):
     r = run(module, *args)
