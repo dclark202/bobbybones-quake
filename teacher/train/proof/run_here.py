@@ -50,6 +50,8 @@ def main():
     ap.add_argument("--part-random", type=float, default=0.0, help="(3.0d) the copied save's movement-and-aim part with its last layers drawn "
                     "at this spread (0: the save as it is)")
     ap.add_argument("--run-settings", default=None, help="(3.0d) a TOML fragment: the run file's [settings] and [[schedule]] entries")
+    ap.add_argument("--off-30c", action="store_true", help="(d30i, off = equal) every per-player name 3.0d added at its 3.0c value "
+                    "(game/settings_30c.py): in the copy's settings/game.toml (every seat) and in the copied start's player block")
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     if os.path.exists(out):
@@ -60,6 +62,16 @@ def main():
     shutil.copy2(os.path.join(HERE, "probe.py"), os.path.join(tree, "teacher", "train", "probe.py"))
     if a.probe:
         patch.patch(os.path.join(tree, "teacher", "train", "trainer30.py"))
+    if a.off_30c:                                             # (d30i) the copy's game file: every 3.0d name at its 3.0c value
+        sys.path.insert(0, os.path.join(REPO, "game"))
+        from settings_30c import BEFORE_30D
+        gp = os.path.join(tree, "settings", "game.toml")
+        gt = open(gp, encoding="utf-8").read()
+        for k, v in BEFORE_30D.items():
+            gt, n = re.subn(r"(?m)^{}(\s*)= [^#\n]*".format(k), lambda m, k_=k, v_=v: "{}{}= {} ".format(
+                k_, m.group(1), ("true" if v_ else "false") if isinstance(v_, bool) else repr(float(v_))), gt)
+            assert n == 1, (k, n)
+        open(gp, "w", encoding="utf-8", newline="\n").write(gt)
     runs = os.path.join(out, "runs")
     run = os.path.join(runs, a.run)
     os.makedirs(os.path.join(run, "snapshots"))
@@ -81,6 +93,15 @@ def main():
         ck["model"].update({"move_aim." + k: v for k, v in part.state_dict().items()})
         ck["move_aim"] = part.config()
         torch.save(ck, os.path.join(run, "policy.pt"))
+    if a.off_30c:                                             # (d30i) the copied start's player block: its 3.0d names at their 3.0c values
+        sys.path.insert(0, REPO)
+        import torch
+        sys.path.insert(0, os.path.join(REPO, "game"))
+        from settings_30c import BEFORE_30D
+        ck = torch.load(os.path.join(run, "policy.pt"), weights_only=False, map_location="cpu")
+        if ck.get("player") is not None:
+            ck["player"] = dict(ck["player"], **BEFORE_30D)
+            torch.save(ck, os.path.join(run, "policy.pt"))
     with open(os.path.join(run, "start.json"), "w", encoding="utf-8") as fh_:   # (what start30.py writes at a start: the records the
         json.dump(dict(start=os.path.abspath(a.src), records=sum(1 for x_ in open(os.path.join(run, "metrics.jsonl"), encoding="utf-8")
                                                                  if x_.strip())), fh_, indent=1)   # start brought, the run's clock's zero)

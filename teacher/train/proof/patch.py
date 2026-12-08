@@ -21,7 +21,10 @@ ANCHORS = (
     ('box["th"].start()', 'box["th"].start(); box["th"].join()'),
     # (3.0d, W-059) the reference's recorded turn and pitch steps in place of the dice's (QLBOT2_FEED: the reference's probe folder; unset:
     # the dice's own): the replay follows the reference's game, so every other quantity can be compared (DEVIATIONS.md row 2)
-    ('act[:, 3], act[:, 4] = t_i_, p_i_', 't_i_, p_i_ = _W45.feed(upd, t, t_i_, p_i_); act[:, 3], act[:, 4] = t_i_, p_i_'),
+    # (d30i: the draw is teacher/train/draw30.py's, so the feed is handed to it for the frame: DRAW_ANCHORS below)
+    ('D30O_ = DRAW30_.frame(G30_, FING_, np.asarray(FING_.script) == 0, DZ_, DRES_, DGEN, TURN_T, PITCH_T)',
+     'DRAW30_._FEED = (lambda t_i, p_i, upd_=upd, t_=t: _W45.feed(upd_, t_, t_i, p_i)); '
+     'D30O_ = DRAW30_.frame(G30_, FING_, np.asarray(FING_.script) == 0, DZ_, DRES_, DGEN, TURN_T, PITCH_T)'),
     # (3.0d, W-059) the played log-probabilities of every output, the leans and their resets, kept by the probe: the learner's odds
     # against the played ones, the lean's frame-to-frame link
     ('b_logp[t] = sum(lp_ if m_ is None else lp_ * m_ for lp_, m_ in zip(lps, head_masks(',
@@ -29,9 +32,25 @@ ANCHORS = (
 )
 
 
+# (d30i) the copy's frame draw (teacher/train/draw30.py beside the trainer's copy): the turn and pitch steps through the frame's feed (the
+# trainer's line above sets it; none set: the dice's own)
+DRAW_ANCHORS = (
+    ("act[:, 3], act[:, 4] = t_i, p_i",
+     't_i, p_i = globals().get("_FEED", lambda x_, y_: (x_, y_))(t_i, p_i); act[:, 3], act[:, 4] = t_i, p_i'),
+)
+
+
 def patch(path):
+    import os
+    _patch(path, ANCHORS)
+    draw = os.path.join(os.path.dirname(path), "draw30.py")
+    if os.path.exists(draw):
+        _patch(draw, DRAW_ANCHORS)
+
+
+def _patch(path, anchors):
     lines = open(path, encoding="utf-8").read().split("\n")
-    for old, new in ANCHORS:
+    for old, new in anchors:
         if any(ln.strip() == new for ln in lines):
             continue                                          # (applied already)
         hits = [i for i, ln in enumerate(lines) if ln.strip() == old]
