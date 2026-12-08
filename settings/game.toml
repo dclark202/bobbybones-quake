@@ -126,7 +126,7 @@ NOISE_DELAYED = true                     # true: "made a noise near a believed e
 
 [player.targets]
 # Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
-HOLD_TARGETS = false                     # true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting, written into its save by the trainer: settings/train30.toml hold_targets) [on or off]
+HOLD_TARGETS = false                     # true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off]
 ENEMY_WAY = true                         # true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off]
 
 [inputs]

@@ -588,7 +588,8 @@ def main(run_path, settings_path=None):
     import aim_dice as AD_                                   # (3.0d, D) the aim's draw with a memory (game/aim_dice.py: one draw for training, checks, server)
     from teacher.train import move_aim as MA_                # (3.0d, B) the movement-and-aim part
     from teacher.train import draw30 as DRAW30_              # (3.0d) the frame's draw: one body for the rollout and the checks
-    MA_ON, HOLD_T = bool(a.move_aim), bool(a.hold_targets)   # (3.0d) the part beside the hands; the holding places among his targets
+    MA_ON, HOLD_T = bool(a.move_aim), bool(S.HOLD_TARGETS)   # (3.0d) the part beside the hands; the holding places among his targets (the
+    #                                                          game's settings' per-player HOLD_TARGETS: one truth, settings/game.toml)
     assert int(E_.HOLD_INTENT) == TP.HOLD_I0 and int(E_.HOLD_SLOTS) == TP.HOLD_N, "the network's holding places are not the game's"
     print("3.0d: movement-and-aim part {}; holding places {}; aim dice memory {} ms at the start (scheduled: {}); item picker's fight pay "
           "h2_cpay {} at the start".format("ON (cost weight {})".format(a.move_aim_cost) if MA_ON else "off", "kept" if HOLD_T else "OUT",

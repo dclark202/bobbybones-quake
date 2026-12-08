@@ -182,7 +182,6 @@ win_value_warm               = 60.0                     # the win-value factor r
 
 [d30]
 aim_dice_memory_ms           = 0.0                      # (3.0d, D) the aim's dice memory of his seats: each frame the turn's and the pitch's lean keeps exp(-25 ms / memory) of itself (game/aim_dice.py); 0 = a fresh roll every frame; written into the save's player block as AIM_DICE_MEMORY_MS [milliseconds]
-hold_targets                 = true                     # (3.0d, A3) false = the pros' eight holding places are out of his targets (their scores -1e4 in the network's output, the other targets' ratios kept); written into the save's player block as HOLD_TARGETS [on/off]
 move_aim                     = false                    # (3.0d, B) true = the movement-and-aim part beside the hands (teacher/train/move_aim.py): adds to the keys', turn's, pitch's and fire's scores, its last layers from zero; false = no part (a save with one is refused) [on/off]
 move_aim_cost                = 0.01                     # (3.0d, B) weight of the part's size cost: weight x (mean square of each head's add, summed over the three heads), in the loss [weight on a loss term]
 

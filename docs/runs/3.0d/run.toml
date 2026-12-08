@@ -17,7 +17,6 @@ label = "control_30c_end"
 [settings]                              # 3.0d's own values of trainer settings (the settings file holds 3.0c's: every one of these is off there)
 move_aim = true                         # (card B) the movement-and-aim part beside the hands, its last layers from zero
 move_aim_cost = 0.01                    # (card B) the cost on the part's size: 0.01 x the mean square of each head's add, summed
-hold_targets = false                    # (card A3) the pros' eight holding places out of his targets (owner's fork 2: "out now")
 h2_choice_warm = 0                      # (card F) the item picker is not held still at the start: it is not a new part
 
 [[schedule]]                            # (card D; owner's fork 1) the aim's dice memory: 0 at update 0 to 127 ms at update 25, then held
