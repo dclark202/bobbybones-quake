@@ -1620,7 +1620,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | Name | Value | Description |
 |---|---|---|
 | ENEMY_WAY | true | true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off] |
-| HOLD_TARGETS | false | true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting, written into its save by the trainer: settings/train30.toml hold_targets) [on or off] |
+| HOLD_TARGETS | false | true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off] |
 
 ## Limits in the code (not settings)
 
