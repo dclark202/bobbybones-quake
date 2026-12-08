@@ -27,10 +27,12 @@ SEAT_OWN = {
     "KEY_EVERY": (np.int64, max(1, int(S.KEY_EVERY)), "the left hand is read every this many frames"),
     "KEY_RATE": (np.float64, S.KEY_RATE, "the budget's refill [key actions a second]"),
     "KEY_SETS": (np.bool_, S.KEY_SETS, "work out the values each key output could have taken and played the same (the trainer's)"),
+    # (3.0d) where his targets lead
+    "ENEMY_WAY": (np.bool_, S.ENEMY_WAY, "'the enemy' leads to the standing point nearest the place he believes the enemy at"),
 }
 
-# the value each name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name): the 3.0d names only
-BEFORE_30D = dict()
+# the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name)
+from settings_30c import BEFORE_30D  # noqa: E402
 
 
 def check_values(v):

@@ -1045,12 +1045,16 @@ class GameSensesPart:
 
     def note_hunt(self, valid):
         """HUNT (and FIGHT_TARGET): the enemy as his target is reached when he is in view, given up where nothing is
-        believed of him any more (valid: his intention has a route goal). step() calls it; a game server's plugin from
-        intent_release()"""
+        believed of him any more (valid: his intention has a route goal). Sight marks the hunt done (his choice freed) for a seat
+        whose ENEMY_WAY is off (3.0c's game); for a seat whose ENEMY_WAY is on it marks the arrival only. step() calls it; a game
+        server's plugin from intent_release()"""
         en_ = self.intent == EN_INTENT
         vis_ = np.asarray(self.visible, bool)[:len(en_)]
         vis_ = vis_ & (np.asarray(self.cmb_k)[:len(en_)] != 3)
-        self.intent_done = self.intent_done | (en_ & vis_)
+        # (3.0d, ENEMY_WAY) for such a seat sight marks the arrival only: the hunt goes on until the enemy dies or nothing is believed
+        # of him (valid false: intent_gone below)
+        ends_on_sight = ~np.asarray(self.seat("ENEMY_WAY"), bool)[:len(en_)]
+        self.intent_done = self.intent_done | (en_ & vis_ & ends_on_sight)
         self.intent_arr = self.intent_arr | (en_ & vis_)      # (1.7a) arrived, not ended: the keep choice may keep the hunt
         self.intent_gone = self.intent_gone | (en_ & ~np.asarray(valid, bool))
         return en_, vis_

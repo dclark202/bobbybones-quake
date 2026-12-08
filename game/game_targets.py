@@ -206,10 +206,13 @@ class GameTargetsPart:
         """the route goal each player's intention means from the point he stands at: where a kind has several items
         (NEAREST) the one the shortest way leads to; -1 for no intention or a thing the map has not. R: the ways that
         count (a jump run's; the walking map's if not given).
-        "The enemy" (EN, HUNT or FIGHT_TARGET): the way does NOT lead to where he believes the enemy is. It leads to the
-        route goal nearest in seconds to that believed place: an item's place or (HUNT with TARGETS) a holding place:
-        the rows of the route field; there is no row for an arbitrary point. The hunt is marked arrived when the enemy is
-        in view (note_hunt), not when that goal is reached. (Stated 2026-12-05.)"""
+        "The enemy" (EN, HUNT or FIGHT_TARGET), for a seat whose ENEMY_WAY is off (3.0c's game): the way does NOT lead to where he
+        believes the enemy is. It leads to the route goal nearest in seconds to that believed place: an item's place or (HUNT with
+        TARGETS) a holding place: the rows of the route field. The hunt is marked arrived when the enemy is in view (note_hunt), not
+        when that goal is reached. (Stated 2026-12-05.)
+        For a seat whose ENEMY_WAY is on (3.0d): the way leads to the standing point nearest the place he believes the enemy at (his
+        seen place while seen), a row added to the field for this frame (game/enemy_way.py: read it through _ways_rows(R)); no fight
+        option may be his (asserted: its points would stand in for the believed place)."""
         gi = np.array(self.intent_gi)[intent]
         T_ = (self.route if R is None else R).T
         if self.hold_n:                                      # (ways without the holding places' rows: no target there)
@@ -227,9 +230,22 @@ class GameTargetsPart:
             gi[w_] = -1
         elif len(w_) and who is not None:
             p_ = np.asarray(who)[w_]
-            nr_ = len(self.route_goal) + (self.hold_n if len(T_) >= len(self.route_goal) + self.hold_n else 0)    # (items' rows and, with TARGETS, the places')
-            t_ = T_[:nr_, (self.route if R is None else R).locate(bel_[p_])]
-            gi[w_] = np.where(np.asarray(bok_, bool)[p_] & (t_.min(0) < 1e8), t_.argmin(0), -1)
+            way_ = np.asarray(self.seat("ENEMY_WAY"))[p_]           # (3.0d, ENEMY_WAY: the way leads to the believed place itself)
+            old_, new_ = w_[~way_], w_[way_]
+            if len(old_):
+                q_ = np.asarray(who)[old_]
+                nr_ = len(self.route_goal) + (self.hold_n if len(T_) >= len(self.route_goal) + self.hold_n else 0)    # (items' rows and, with TARGETS, the places')
+                t_ = T_[:nr_, (self.route if R is None else R).locate(bel_[q_])]
+                gi[old_] = np.where(np.asarray(bok_, bool)[q_] & (t_.min(0) < 1e8), t_.argmin(0), -1)
+            if len(new_):
+                q_ = np.asarray(who)[new_]
+                assert not (np.asarray(self.cmb_k)[q_] > 0).any(), \
+                    "a fight option chosen by a seat whose 'enemy' leads to the believed place (ENEMY_WAY): its points would replace it"
+                ok_ = np.asarray(bok_, bool)[q_]
+                gi[new_] = -1
+                if ok_.any():
+                    gi[new_[ok_]] = self._en_goal(self.route if R is None else R, q_[ok_], np.asarray(bel_)[q_[ok_]],
+                                                  np.asarray(node)[new_[ok_]])
         return gi
 
     def _alt(self):
@@ -838,6 +854,7 @@ class GameTargetsPart:
         my_node, expected_nodes, expected_ok = table.my_node, table.expected_nodes, table.expected_ok
         first_row = CMB_T + CMB_NEW
         goal = self._trip_goal(self.intent[:n_seats], my_node, who=np.arange(n_seats))
+        route = self._ways_rows(route)                                  # (ENEMY_WAY: the hunting seats' rows; else the field itself)
         has_way = goal >= 0
         goal_row = np.maximum(goal, 0)
         has_way &= goal_row < len(route.T)
@@ -1507,9 +1524,9 @@ class GameTargetsPart:
                 goal[seats_on] = self._trip_goal(self.intent[seats_on], node[seats_on], ways, who=np.nonzero(seats_on)[0])
             rec.has_target = goal >= 0
             goal_row = np.maximum(goal, 0)
-            way_s = route.T[goal_row, node]
+            way_s = self._ways_rows(route).T[goal_row, node]          # (ENEMY_WAY: the hunting seats' rows; else the field itself)
             for seats_on, ways in other_ways:
-                way_s = np.where(seats_on, ways.T[goal_row, node], way_s)
+                way_s = np.where(seats_on, self._ways_rows(ways).T[goal_row, node], way_s)
             rec.way_left = np.where(rec.has_target, way_s + _norm(route.nodes[node] - rec.state[:, :3], axis=1) / 320.0, 0.0)
             group = np.arange(rec.n_seats) // (self._others_arr().shape[1] + 1)
             item = np.array(self.route_item)[np.minimum(goal_row, len(self.route_item) - 1)]   # (a holding place's row is no item's: "soon" below)

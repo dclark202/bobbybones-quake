@@ -87,6 +87,7 @@ class GameInputsPart:
         state = self.state
         pos, vel, ground = state[:, :3], state[:, 3:6], state[:, 6]
         n_seats = self.n
+        self._en_reset()                                     # (ENEMY_WAY: the hunting seats' slots and rows are made anew each frame)
         self._belief_update()
         yaw, pitch = np.radians(self.yaw), np.radians(self.pitch)
         yaw_cos, yaw_sin = np.cos(yaw), np.sin(yaw)

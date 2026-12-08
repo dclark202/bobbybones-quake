@@ -14,6 +14,7 @@ class GameInputsTeacherOnlyPart:
             seats = np.nonzero(uses_ways)[0]
             node = ways.locate(F.pos[seats])
             goal = self._trip_goal(self.intent[seats], node, ways, who=seats)
+            ways = self._ways_rows(ways)                     # (ENEMY_WAY: the hunting seats' rows; else the field itself)
             goal_row = np.maximum(goal, 0)
             jump_dist_units, next_jump = ways.jd[goal_row, node], ways.ji[goal_row, node]
             out[seats, :] = JL.inputs(

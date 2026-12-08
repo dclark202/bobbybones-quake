@@ -52,6 +52,25 @@ class GameLegsPart:
         )
         if land:
             teacher_goal = np.where(self.jrun_over[ri] | self.jrun_past[ri], teacher_goal, len(self.t_nav[1]) + self.jrun_k[ri])
+        # (3.0d, ENEMY_WAY) a seat hunting the enemy's believed place: the movement network's own field's row for the same believed
+        # place (game/enemy_way.py: its slot k, row len(its goals) + k on that field with this frame's rows added)
+        hunting = goal >= len(R.goals)
+        before = None
+        if hunting.any():
+            before = (teacher.field, teacher.goal_pos)
+            with_rows = self._ways_rows(teacher.field)
+            teacher_goal = np.where(hunting, len(teacher.field.goals) + goal - len(R.goals), teacher_goal)
+            teacher.field, teacher.goal_pos = with_rows, with_rows.goals
+        try:
+            self._move_labels_ask(ri, teacher, teacher_goal, k, into)
+        finally:
+            if before is not None:
+                teacher.field, teacher.goal_pos = before
+
+    def _move_labels_ask(self, ri, teacher, teacher_goal, k, into):
+        """(_move_labels) the movement network asked for players ri toward its own goals teacher_goal (-1 none): its labels, or its
+        choices into `into` (his legs)"""
+        state = self.state
         teacher.n, teacher.state, teacher.yaw = len(ri), state[ri], self.yaw[ri]
         self._teacher_hand(teacher, ri)
         teacher.goal = np.maximum(teacher_goal, 0).astype(np.int32)

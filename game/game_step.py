@@ -70,6 +70,7 @@ class GameStepPart:
         Returns the inputs by group, the pay, the done flags and info."""
         rec = StepRecord()                              # (the frame's values handed from phase to phase)
         rec.actions = actions
+        self._en_reset()                                # (ENEMY_WAY: the hunting seats' slots and rows are made anew each frame)
         self._step_take_actions(rec)
         self._step_target(rec)
         self._step_keys_mouse_and_weapon(rec)

@@ -115,6 +115,10 @@ KEY_RATE = 64.0                          # ... and its budget refills at this ma
 KEY_SETS = true                          # work out, for each key output, the values that would have played as his draw did (the trainer scores a locked finger's frame as no choice; nothing plays by it) [on or off]
 NO_WALK = false                          # the walk key does nothing [on or off]
 
+[player.targets]
+# Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
+ENEMY_WAY = true                         # true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off]
+
 [inputs]
 # Groups of inputs and the target machinery they read
 BLIND_AHEAD_P = 1.0                      # (code's note) p. Its own random stream (ahead_rng: the game's and the brain's streams are never touched), one number a seat at every life's start whatever p is: p = ... [share, 0 to 1]

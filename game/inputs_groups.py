@@ -723,6 +723,8 @@ class GameInputGroupsPart:
             alt_ways = self._alt()
             for seats_on, ways in alt_ways:                               # (a jump run, or jumps open in games: the ways with those jumps)
                 goal_row[seats_on] = self._trip_goal(intent[seats_on], node[seats_on], ways, who=np.nonzero(seats_on)[0])
+            route = self._ways_rows(route)                             # (ENEMY_WAY: the hunting seats' rows; else the field itself)
+            alt_ways = [(seats_on, self._ways_rows(ways)) for seats_on, ways in alt_ways]
             valid = goal_row >= 0
             goal = np.maximum(goal_row, 0)
             node_off_s = _norm(route.nodes[node] - F.pos, axis=1) / 320.0
