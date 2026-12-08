@@ -65,7 +65,7 @@ def test_hits(env, duel):
     rows = []
     for k in range(8):
         o = T.step(env, act=shoot(env, 1) if k == 0 else None)[0]
-        rows.append([T.v(o, "hits", n_, i=i_) for i_, n_ in ((1, "damage dealt this frame, own splash included"),
+        rows.append([T.v(o, "hits", n_, i=i_) for i_, n_ in ((1, "damage he dealt the enemy this frame"),
                                                              (0, "damage taken this frame"), (0, "hit came from: sin"),
                                                              (0, "hit came from: cos"))])
     r = np.array(rows)

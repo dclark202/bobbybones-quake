@@ -11,8 +11,8 @@ from tests.names import findings as F
 from tests.names import game as T
 
 G = T.E()
-DEALT = [("enemy", "damage he dealt since the enemy's spawn, own splash included"),
-         ("hits", "damage dealt this frame, own splash included"),
+DEALT = [("enemy", "damage he dealt the enemy since the enemy's spawn"),
+         ("hits", "damage he dealt the enemy this frame"),
          ("what he knows of the enemy", T.names("what he knows of the enemy")[5])]
 
 
@@ -51,10 +51,10 @@ def rocket_at_his_feet(env):
 
 
 def test_claim_a_damage_dealt_excludes_own_splash(env):
-    """Claim a, 'damage he dealt includes his own splash' (3 inputs named '... own splash included'). His own rocket at his feet
+    """Claim a, 'damage he dealt includes his own splash' (3 inputs once named '... own splash included', renamed for 3.0d to 'damage he
+    dealt the enemy ...'). His own rocket at his feet
     hurts him (his health drops, 'damage taken this frame' and the damage-taken pay show it) and the enemy is untouched; the
-    three damage-dealt inputs and the damage-dealt pay stay 0 on every frame: the claim is FALSE (the inputs' names and
-    descriptions are wrong: tests/names/findings.py)"""
+    three damage-dealt inputs and the damage-dealt pay stay 0 on every frame: the claim is FALSE, as the names now say"""
     rows = rocket_at_his_feet(env)
     lost = 100.0 - min(r["hp"] for r in rows)                # (his health was set to 100 before the shot)
     print("claim a: his health lost {:.1f}; damage taken (x100) max {:.1f}; pay taken sum {:.5f}; dealt inputs max {}; pay dealt "
@@ -67,13 +67,6 @@ def test_claim_a_damage_dealt_excludes_own_splash(env):
     assert rows[-1]["enemy_hp"] == rows[0]["enemy_hp"]
     assert all(x == 0.0 for r in rows for x in r["dealt"])
     assert all(r["pay_dealt"] == 0.0 for r in rows)
-
-
-@pytest.mark.xfail(strict=True, reason=F.text("damage dealt does not include his own splash"))
-def test_claim_a_as_named(env):
-    """the names say his own splash on himself is included in the damage he dealt: it is not"""
-    rows = rocket_at_his_feet(env)
-    assert max(r["dealt"][1] for r in rows) > 0.0
 
 
 def test_claim_b_ways_constant_zero(env):

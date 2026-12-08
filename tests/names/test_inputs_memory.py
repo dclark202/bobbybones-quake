@@ -337,7 +337,7 @@ def test_damage_copy_equals_enemy_group(env, here):
     env.dmg_life[0] = 120.0
     o = T.step(env, 8)[0]
     assert T.v(o, "what he knows of the enemy", T.names("what he knows of the enemy")[5]) == \
-        T.v(o, "enemy", "damage he dealt since the enemy's spawn, own splash included") == pytest.approx(0.6)
+        T.v(o, "enemy", "damage he dealt the enemy since the enemy's spawn") == pytest.approx(0.6)
 
 
 def test_enemy_life_clock(env, here):

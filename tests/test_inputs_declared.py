@@ -48,12 +48,14 @@ for g in D.GROUPS:
 extra = sorted(set(defs) - {g.function for g in D.GROUPS})
 check(not extra, "every _in_ method is a declared group's function" + (": not declared: " + ", ".join(extra) if extra else ""))
 
-st = [tuple(x) for x in T.STATEMENT]
+st = [tuple(x) for x in T30D.OLD_NOW]                       # (list 30c under the game's names now: three renamed for 3.0d, inputs_30d RENAMED)
 check(len(st) == 907, "the teacher's statement names 907 inputs ({})".format(len(st)))
 check(len(set(st)) == len(st), "the teacher's statement names no input twice")
 undeclared = [x for x in st if x not in set(pairs)]
 check(not undeclared, "every name in the teacher's statement is declared" + (": " + repr(undeclared[:5]) if undeclared else ""))
 check(len(T.TEACHER_NAMES) == len(st), "list 30c's own names beside every statement name")
+check(all(x in set(tuple(y) for y in T.STATEMENT) and x not in set(pairs) for x in T30D.RENAMED)
+      and all(v in set(pairs) for v in T30D.RENAMED.values()), "the three renamed inputs: the old names gone from the game, the new declared")
 unnamed = [x for x in pairs if x not in set(st)]
 print("declared inputs the teacher's statement does not name: {}".format(len(unnamed)) + ("".join("\n      " + repr(x) for x in unnamed)))
 st30d = [tuple(x) for x in T30D.STATEMENT]                  # (3.0d, W-059 stage 2b: 3.0d's statement, teacher/train/inputs_30d.py)

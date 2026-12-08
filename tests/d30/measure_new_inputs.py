@@ -35,8 +35,8 @@ NINE = [("hearing", "coming or going"), ("hearing", "trend known")] + [("slide",
 
 def names():
     """the nine new inputs, then the 54, by declared name"""
-    from teacher import inputs_30c as I
-    return NINE + [tuple(x) for x in I.STATEMENT[840:894]]
+    from teacher.train import inputs_30d as I
+    return NINE + list(I.OLD_NOW[840:894])
 
 
 def one(mp, games, minutes, seed, out):

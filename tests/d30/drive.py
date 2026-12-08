@@ -1,5 +1,6 @@
 """A recorded game driven frame by frame as the carry's replay drives it (tests/replay/play.py: the same build, the same calls in the
-same order), with a hook before and after each step, and the inputs compared to the recording on every frame, so a test also shows
+same order), with a hook before and after each step, and the inputs compared to the recording on every frame (3.0c's 899 columns the game still
+makes: tests/replay/play.py _row, _ref), so a test also shows
 that it changed nothing in the game (the inputs stay equal to the recording's).
 
     for t, env, act, obs in frames(path, before=f, after=g): ...
@@ -44,7 +45,7 @@ def drive(path, before=None, after=None, frames=None, on_frame=None):
         flat = P._row(obs)
         if want[t]:
             env.fight_feat()
-        if not np.array_equal(np.asarray(flat), np.asarray(obs_r[t]), equal_nan=True) and len(rep["inputs_differ"]) < 20:
+        if not np.array_equal(np.asarray(flat), P._ref(obs_r[t]), equal_nan=True) and len(rep["inputs_differ"]) < 20:
             rep["inputs_differ"].append(t)
         if after is not None:
             after(t, env, act, obs)

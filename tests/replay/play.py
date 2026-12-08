@@ -8,7 +8,8 @@ plays 3.0c's game to the bit is tests/d30/replay_30c.py, which runs this file's 
 recorded game through build() and _row() here.
 
 The game's data folder is `data/game/` at the repository's root or QLBOT2_DATA; the engine's library `data/game/qsim.dll` or
-QLBOT2_QSIM. Compared on every frame: the 907 inputs of every seat, the movement network's inputs, the pay, the done flags, and the
+QLBOT2_QSIM. Compared on every frame: 3.0c's inputs of every seat that the game still makes (899 of its 907: the eight 3.0d deleted, the
+seven 'ways' and the gauntlet's ammo, are checked to be 0 in the recording, which alone holds them), the movement network's inputs, the pay, the done flags, and the
 hash of every attribute of the game object (a static attribute, such as the route fields, on the frames the reference hashed it: every
 100th and the last). An attribute the reference has and the game no longer has is listed, not failed (a cut removes state); one whose
 value differs is a difference, unless tests/replay/narrowed.py names it as narrowed on purpose. Exit 0 when every recording replays
@@ -81,7 +82,7 @@ def replay(path, frames=None, quiet=False):
 
     o0 = _row(env.observe())
     lx0 = env.legs_prep() if getattr(E, "LEGS_IN", False) else None
-    _cmp_arr(fail, -1, "inputs", z["obs0"], o0)
+    _cmp_arr(fail, -1, "inputs", _ref(z["obs0"]), o0)
     if lx0 is not None:
         _cmp_arr(fail, -1, "legs inputs", z["legs_x0"], lx0)
     s0 = as_old(state_digest(env))                          # (attributes renamed since: under the recording's names, renamed.py)
@@ -97,6 +98,9 @@ def replay(path, frames=None, quiet=False):
     hev_call = z["hev_call"] if "hev_call" in z.files else None
     hev_ref = z["hev"] if "hev" in z.files else None
     obs_r, rew_r, done_r, lx_r = z["obs"], z["rew"], z["done"], z["legs_x"]
+    rep["deleted_inputs_values"] = _deleted_constant(obs_r[:T])     # (3.0d's deleted eight in the recording: must be [0.0])
+    if rep["deleted_inputs_values"] != [0.0]:
+        fail(-1, "deleted inputs", "the recording's eight deleted columns hold {}, not 0 alone".format(rep["deleted_inputs_values"][:8]))
     rollout = int(meta["rollout"])
     gate = float(meta["brain_g"])
     t0 = time.perf_counter()
@@ -121,7 +125,7 @@ def replay(path, frames=None, quiet=False):
             env.fight_feat()                                  # for the coming readings, which the game keeps)
         lx = env.legs_prep() if lx0 is not None else None
         tstep += time.perf_counter() - ts
-        maxd["inputs"] = max(maxd["inputs"], _cmp_arr(fail, t, "inputs", obs_r[t], obs))
+        maxd["inputs"] = max(maxd["inputs"], _cmp_arr(fail, t, "inputs", _ref(obs_r[t]), obs))
         maxd["pay"] = max(maxd["pay"], _cmp_arr(fail, t, "pay", rew_r[t], rew))
         _cmp_arr(fail, t, "done", done_r[t], done)
         if lx is not None:
@@ -140,12 +144,28 @@ def replay(path, frames=None, quiet=False):
 
 
 def _row(obs):
-    """the game's inputs as list 30c's row a seat: a game that hands out named groups is flattened by the teacher's statement
-    (teacher/inputs_30c.py); an older game's row is its own"""
+    """the game's inputs as list 30c's columns that the game still makes, a row a seat (teacher/train/inputs_30d.py flatten_30c_kept:
+    3.0c's 907 without the eight 3.0d deleted, 899, in 3.0c's order, under the game's names now); an older game's row is its own"""
     if isinstance(obs, dict):
-        from teacher.inputs_30c import flatten
-        return flatten(obs)
+        from teacher.train.inputs_30d import flatten_30c_kept
+        return flatten_30c_kept(obs)
     return obs
+
+
+def _ref(row):
+    """a recording's row (3.0c's 907 as its game made them) cut to the columns _row compares: KEPT_30C"""
+    import numpy as np
+    from teacher.train.inputs_30d import KEPT_30C
+    return np.asarray(row)[..., KEPT_30C]
+
+
+def _deleted_constant(obs_r):
+    """the recording's eight columns 3.0d deleted (the seven 'ways', the gauntlet's ammo): their distinct values over every frame
+    and seat (the game no longer makes them; 3.0c's game made each one number: 0)"""
+    import numpy as np
+    from teacher.train.inputs_30d import KEPT_30C
+    drop = np.setdiff1d(np.arange(np.asarray(obs_r).shape[-1]), KEPT_30C)
+    return sorted(set(np.unique(np.asarray(obs_r)[..., drop]).tolist()))
 
 
 def _cmp_arr(fail, t, what, ref, new):

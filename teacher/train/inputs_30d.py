@@ -24,23 +24,38 @@ SLIDE = tuple(("slide", n) for n in (
     "slide up-down: his own part", "his sideways speed to the line", "his closing speed", "time until he lands"))
 NEW = (TREND,) + SLIDE
 
-_OLD = tuple(tuple(x) for x in I30C.STATEMENT)
-assert all(x in _OLD and _OLD.index(x) < I30C.N_BRAIN for x in DELETED), "a deleted input outside 3.0c's brain columns"
-STATEMENT = (tuple(x for x in _OLD[:I30C.N_BRAIN] if x not in DELETED) + (TREND,)
-             + _OLD[I30C.N_BRAIN:I30C.N_HANDS] + SLIDE + _OLD[I30C.N_HANDS:])
+# Three of 3.0c's inputs were misnamed (CARD E; tests/names/test_claims.py claim a): their names said "own splash included", and the
+# damage book never counts his own splash. The game declares them under the corrected names; 3.0c's list (teacher/inputs_30c.py, its
+# saves' "statement") keeps the old ones. List 30d reads them by the game's names.
+RENAMED = {
+    ("enemy", "damage he dealt since the enemy's spawn, own splash included"):
+        ("enemy", "damage he dealt the enemy since the enemy's spawn"),
+    ("hits", "damage dealt this frame, own splash included"):
+        ("hits", "damage he dealt the enemy this frame"),
+    ("what he knows of the enemy", "damage he dealt since the enemy's spawn, own splash included (second copy)"):
+        ("what he knows of the enemy", "damage he dealt the enemy since the enemy's spawn (second copy)"),
+}
+_OLD = tuple(tuple(x) for x in I30C.STATEMENT)               # 3.0c's 907 under the names its saves hold
+assert all(x in _OLD for x in RENAMED)
+OLD_NOW = tuple(RENAMED.get(x, x) for x in _OLD)             # 3.0c's 907 in its order, under the names the game declares now (the eight
+#                                                              DELETED: the names they had; the game no longer makes them)
+assert all(x in OLD_NOW and OLD_NOW.index(x) < I30C.N_BRAIN for x in DELETED), "a deleted input outside 3.0c's brain columns"
+STATEMENT = (tuple(x for x in OLD_NOW[:I30C.N_BRAIN] if x not in DELETED) + (TREND,)
+             + OLD_NOW[I30C.N_BRAIN:I30C.N_HANDS] + SLIDE + OLD_NOW[I30C.N_HANDS:])
 # list 30d's own names beside the declared ones, position by position (as teacher/inputs_30c.py's TEACHER_NAMES: the loader and the trainer
 # read a save's input_names in them): 3.0c's own words for its inputs, the declared names for the eight new
-TEACHER_NAMES = tuple(I30C.TEACHER_NAMES[_OLD.index(x)] if x in _OLD else x for x in STATEMENT)
+TEACHER_NAMES = tuple(I30C.TEACHER_NAMES[OLD_NOW.index(x)] if x in OLD_NOW else x for x in STATEMENT)
 N_BRAIN = I30C.N_BRAIN - len(DELETED) + 1
 N_HANDS = N_BRAIN + (I30C.N_HANDS - I30C.N_BRAIN) + len(SLIDE)
 OBS_DIM = len(STATEMENT)
-assert OBS_DIM == 907 and N_HANDS == I30C.N_HANDS and STATEMENT[N_HANDS:] == _OLD[I30C.N_HANDS:]
+assert OBS_DIM == 907 and N_HANDS == I30C.N_HANDS and STATEMENT[N_HANDS:] == OLD_NOW[I30C.N_HANDS:]
+KEPT_30C = np.array([c for c, x in enumerate(OLD_NOW) if x not in DELETED], np.int64)   # 3.0c's columns the game still makes (899)
 
 
 def old_to_new():
     """3.0c's column -> 3.0d's column (-1: deleted) [907]"""
     at = {x: k for k, x in enumerate(STATEMENT)}
-    return np.array([at.get(x, -1) for x in _OLD], np.int64)
+    return np.array([at.get(x, -1) for x in OLD_NOW], np.int64)
 
 
 _S = []
@@ -58,6 +73,17 @@ def flatten(groups):
     return statement().flatten(groups)
 
 
+_S30C = []
+
+
+def flatten_30c_kept(groups):
+    """the game's named groups -> 3.0c's columns the game still makes [seats, 899] (KEPT_30C: 3.0c's 907 without the eight DELETED, in
+    3.0c's order): what a replay of a 3.0c-era recording compares, column for column, with the recording's own row[:, KEPT_30C]"""
+    if not _S30C:
+        _S30C.append(I30C.Statement([OLD_NOW[c] for c in KEPT_30C]))
+    return _S30C[0].flatten(groups)
+
+
 # ---- 3.0d's start from 3.0c's save -----------------------------------------------------------------------------------------------------
 # Every part of 3.0c's network that reads its normalised input row reads it by column: the hands' encoder (enc.0, the first N_HANDS), the
 # brain (belief.inp, the first N_BRAIN), the attention part's tokens (attn.kinds' idx, a column -1 reads 0), the item picker (head2's
@@ -72,7 +98,7 @@ def flatten(groups):
 # - The eight new columns (NEW) are read by the encoders only, at weight 0 (enc.0; belief.inp for "trend known"); their averages and
 #   spreads are the measured ones.
 
-REMEASURED = (("hearing", "coming or going"),) + tuple(tuple(x) for x in I30C.STATEMENT[840:894])
+REMEASURED = (("hearing", "coming or going"),) + OLD_NOW[840:894]
 # (made live in 3.0d: its 0.0 and 0.68 in 3.0c's save were not of a live input; and the 54 3.0a added, held at 0 and 1 in 3.0c's save:
 # its inputs "b24h", 840 to 893: the sight rays, close walls and cover, and the splash places)
 
@@ -104,7 +130,7 @@ def start_from_30c(ck, measured, deleted_values, keep=()):
     import copy
     import torch
     M = old_to_new()
-    old_names = [tuple(x) for x in I30C.STATEMENT]
+    old_names = list(OLD_NOW)
     assert len(ck["obs_mean"]) == len(old_names) == 907
     for x in DELETED:
         assert x in deleted_values, "no number shown for the deleted input {}".format(x)
@@ -133,7 +159,8 @@ def start_from_30c(ck, measured, deleted_values, keep=()):
             b[c] = (m_new[M[c]] - m_old[c]) / s_old[c]
         else:
             d[c] = float(deleted_values[old_names[c]])
-    rep = dict(kept=[tuple(y) for y in keep], rescaled=[old_names[c] for c in range(907) if M[c] >= 0 and (a[c] != 1.0 or b[c] != 0.0)],
+    rep = dict(kept=[tuple(y) for y in keep], rescaled=[old_names[c] for c in range(907) if M[c] >= 0 and (a[c] != 1.0 or b[c] != 0.0)
+],
                deleted=[old_names[c] for c in range(907) if M[c] < 0], new=list(NEW), moved=[])
 
     def T(x_):

@@ -227,5 +227,5 @@ def test_damage_dealt_since_spawn_counts_hits(env, pair):
     seen = []
     for _ in range(12):
         o = T.step(env, act=act if not seen or max(seen) == 0 else None)[0]
-        seen.append(T.v(o, "enemy", "damage he dealt since the enemy's spawn, own splash included"))
+        seen.append(T.v(o, "enemy", "damage he dealt the enemy since the enemy's spawn"))
     assert max(seen) == pytest.approx(80.0 / 200, abs=1e-4), seen

@@ -84,9 +84,8 @@ def convert(ck, xc):
     """one 3.0c-era checkpoint -> (list 30d's checkpoint, the conversion's report): the deleted inputs' values and the inputs kept at the
     save's averages read from the recorded rows xc under the save's own averages"""
     import numpy as np
-    from teacher import inputs_30c as I30C
     from teacher.train import inputs_30d as I30D
-    oldn = [tuple(x) for x in I30C.STATEMENT]
+    oldn = list(I30D.OLD_NOW)
     dv = {}
     for x in I30D.DELETED:
         c = oldn.index(x)

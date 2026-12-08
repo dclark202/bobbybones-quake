@@ -39,13 +39,13 @@ def capture(rec, frames, every, out):
     use_30c(ROOT)
     import numpy as np
     from tests.d30.drive import drive
-    from teacher import inputs_30c as I30C
     from teacher.train import inputs_30d as I30D
     rows_c, rows_d = [], []
+    obs_r = np.load(rec)["obs"]                              # (the recording's own rows: 3.0c's 907 as the game of 3.0c's code made them)
 
     def after(t, env, act, obs):
-        if t % every == 0:
-            rows_c.append(I30C.flatten(obs))
+        if t % every == 0:                                   # (3.0c's row: the recording's, whose 899 kept columns drive() has compared to
+            rows_c.append(np.asarray(obs_r[t], np.float32))  # the game's on every frame; its eight DELETED columns only the recording has)
             rows_d.append(I30D.flatten(obs))
     rep = drive(rec, after=after, frames=frames)
     np.savez(out, c=np.concatenate(rows_c), d=np.concatenate(rows_d), differ=np.array(rep["inputs_differ"], np.int64))
@@ -118,7 +118,7 @@ def main():
     ck = torch.load(os.path.join(main_root, START, "policy.pt"), weights_only=False, map_location="cpu")
     osd = torch.load(os.path.join(main_root, START, "opt.pt"), weights_only=False, map_location="cpu")
     # 1. the deleted inputs: one number on every frame, raw and scaled
-    oldn = [tuple(x) for x in I30C.STATEMENT]
+    oldn = list(I30D.OLD_NOW)
     dv = {}
     for x in I30D.DELETED:
         c = oldn.index(x)
@@ -147,7 +147,7 @@ def main():
     clip_new = (np.abs(x_new) >= 10.0).sum(0)                 # (the normaliser's clip at +-10 under the new averages and spreads)
     clip_old = (np.abs(x_old) >= 10.0).sum(0)
     newly = [(I30D.STATEMENT[j], int(clip_new[j])) for j in np.nonzero(clip_new > 0)[0]
-             if (lambda c_: c_ < 0 or clip_old[c_] < clip_new[j])(I30C.STATEMENT.index(I30D.STATEMENT[j]) if I30D.STATEMENT[j] in I30C.STATEMENT else -1)]
+             if (lambda c_: c_ < 0 or clip_old[c_] < clip_new[j])(I30D.OLD_NOW.index(I30D.STATEMENT[j]) if I30D.STATEMENT[j] in I30D.OLD_NOW else -1)]
     print("seat-frames clipped at 10 under the new averages and spreads where 3.0c's were not: {}".format(newly or "none"))
     So, Sn = ck["model"], new["model"]
     T = lambda v: torch.as_tensor(np.asarray(v), dtype=torch.float32)   # noqa: E731
