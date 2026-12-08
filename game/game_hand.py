@@ -1,4 +1,4 @@
-"""(carry stage 4) his hand and eyes: the mouse, the pad, the sight error, the flinch, the perceived speed and range: methods of the game (DuelEnv), moved here verbatim from the one module."""
+"""his hand and eyes: the mouse, the pad, the sight error, the flinch, the perceived speed and range: methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
 
@@ -18,17 +18,17 @@ class GameHandPart:
         return self.hb
 
     def _evd(self, key, x):
-        """(EVT_DELAY) x (one row a player) as it was his reaction delay ago (the pick observe() set: _evd_pick into a
-        history of _evd_keep frames, the oldest standing for the frames before it). Called once a frame per key, by observe()"""
+        """(EVT_DELAY) x (one row a player) as it was his reaction delay ago (the pick observe() set: _sight_delay_rows into a
+        history of _delay_history_frames frames, the oldest standing for the frames before it). Called once a frame per key, by observe()"""
         H_ = self.evd_hist.setdefault(key, [])
         H_.append(np.array(x, copy=True))
-        K_ = self._evd_keep
+        K_ = self._delay_history_frames
         while len(H_) > K_:
             H_.pop(0)
         while len(H_) < K_:
             H_.insert(0, H_[0])
         x_ = np.asarray(x)
-        return np.stack(H_, 0)[self._evd_pick, np.arange(len(x_))].astype(x_.dtype)
+        return np.stack(H_, 0)[self._sight_delay_rows, np.arange(len(x_))].astype(x_.dtype)
 
     def pad_turn(self, turn, dpit, lift, zs, who):
         """the mouse pad (see PAD_DEG): what is left of this frame's view movement. turn, dpit in degrees, lift =
@@ -59,7 +59,6 @@ class GameHandPart:
         """half-width and half-height of each player's view (radians) and the cosine of his sight cone"""
         z = np.where(self.zoom, ZOOM, 1.0)
         return FOV_H * z, FOV_V * z, np.cos(np.radians(55.0) * z)
-
 
     def _vel_percept(self, v):
         """(VEL_FIX) the enemy's velocity as he reads it: times a drifting scale error (VEL_WEBER, VEL_TAU), a speed below
@@ -153,7 +152,7 @@ class GameHandPart:
         g_ = self._sa
         err = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
                + np.minimum(g_("AIM2_C_ECC") * np.maximum(0.0, ecc - g_("AIM2_E0")), g_("AIM2_CAP_ECC")))
-        if True and np.shape(H[-1])[-1] >= 7:                # (AIM3) the same two terms against the eye, blended by AIM3_W (_stack(H).shape[2])
+        if np.shape(H[-1])[-1] >= 7:                         # (AIM3) the same two terms against the eye, blended by AIM3_W (_stack(H).shape[2])
             slip3 = np.where((i1 >= 0) & (h1[:, 4] > 0), h1[:, 5], 0.0)
             ecc3 = ecc * h1[:, 6]
             err3 = (np.minimum(g_("AIM2_C_SLIP") * np.maximum(0.0, slip3 - g_("AIM2_S0")), g_("AIM2_CAP_SLIP"))
@@ -187,62 +186,72 @@ class GameHandPart:
         return ey, ep
 
     def _hand_step(self, done, died):
-        """the weapon in his hand with nobody in view (see HAND_TEACH): what is kept for it and its counters, every frame
-        and whatever the switch; with the switch the target of his next reading of the weapon key (self.hand_lab). Called at
+        """the weapon in his hand with nobody in view: what is kept for it and its counters, every frame. self.hand_lab, the
+        target of his next reading of the weapon key, is set to zeros here every frame (no label: nothing fills it). Called at
         the end of step(), after the senses. Draws no random number and changes nothing the game reads."""
-        n = self.n
-        ar = np.arange(n)
-        s, w = self.state, self.weapon
-        new, died = np.asarray(done, bool), np.asarray(died, bool)
-        v2_ = getattr(self, "vis2", None)                    # in view: any other member of his group
-        inview = np.asarray(self.visible, bool) if v2_ is None else v2_.any(1)
-        fr0 = np.where(new, 0, self.hand_fr)
-        came = inview & (fr0 >= HAND_OUT_F)                  # an enemy comes into view after 1 s or more out of it
-        fr = np.where(inview, 0, np.minimum(fr0 + 1, 1 << 30))
-        ever = (self.hand_ever & ~new) | inview
+        n_seats = self.n
+        seats = np.arange(n_seats)
+        body, weapon_in_hand = self.state, self.weapon
+        new_round, died = np.asarray(done, bool), np.asarray(died, bool)
+        sees_members = getattr(self, "vis2", None)          # in view: any other member of his group
+        in_view = np.asarray(self.visible, bool) if sees_members is None else sees_members.any(1)
+        frames_out_before = np.where(new_round, 0, self.hand_fr)
+        came_into_view = in_view & (frames_out_before >= HAND_OUT_F)    # an enemy comes into view after 1 s or more out of it
+        frames_out = np.where(in_view, 0, np.minimum(frames_out_before + 1, 1 << 30))
+        seen_this_round = (self.hand_ever & ~new_round) | in_view
         # a hold, as tools/pro_yardsticks.py's: within HAND_HOLD_R of where the stretch began, nobody in view, a big weapon in hand
-        okh = (self.hp > 0) & ~inview & ((w == RL) | (w == RG) | (w == LG))
-        anew = ~okh | new | died | (_norm(s[:, :3] - self.hand_p0, axis=1) > HAND_HOLD_R)
-        self.hand_p0 = np.where(anew[:, None], s[:, :3], self.hand_p0).astype(np.float32)
-        self.hand_a0 = np.where(anew, okh, self.hand_a0)
-        hf = np.where(anew, 0, self.hand_hf + 1)
-        holding = okh & (hf >= HAND_HOLD_F)
-        state = np.where(holding, 1, np.where(np.hypot(s[:, 3], s[:, 4]) >= HAND_TRAVEL, 0, 2))
-        band = np.where(~ever, 3, np.where(fr < HAND_BAND_F[0], 0, np.where(fr < HAND_BAND_F[1], 1, 2)))
-        grp = ar // (self._others_arr().shape[1] + 1)
-        game = ((self.script == 0) & (self.hp > 0) & (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k < 0)
-                & ~self.jrun)                                # a network's seat, alive, in a game
-        quiet = game & ~inview & (fr >= HAND_OUT_F)
-        cnt = self._counted(ar)
-        st_ = self.stats
-        q = quiet & cnt
+        can_hold = (self.hp > 0) & ~in_view & ((weapon_in_hand == RL) | (weapon_in_hand == RG) | (weapon_in_hand == LG))
+        stretch_restarts = ~can_hold | new_round | died | (_norm(body[:, :3] - self.hand_p0, axis=1) > HAND_HOLD_R)
+        self.hand_p0 = np.where(stretch_restarts[:, None], body[:, :3], self.hand_p0).astype(np.float32)
+        self.hand_a0 = np.where(stretch_restarts, can_hold, self.hand_a0)
+        hold_frames = np.where(stretch_restarts, 0, self.hand_hf + 1)
+        holding = can_hold & (hold_frames >= HAND_HOLD_F)
+        stance = np.where(holding, 1, np.where(np.hypot(body[:, 3], body[:, 4]) >= HAND_TRAVEL, 0, 2))
+        band = np.where(~seen_this_round, 3, np.where(frames_out < HAND_BAND_F[0], 0, np.where(frames_out < HAND_BAND_F[1], 1, 2)))
+        group = seats // (self._others_arr().shape[1] + 1)
+        # a network's seat, alive, in a game
+        in_game = (self.script == 0) & (self.hp > 0) & (self.kind[group] == NORMAL) & (self.mode[group] < 0) & (self.run_k < 0) & ~self.jrun
+        quiet = in_game & ~in_view & (frames_out >= HAND_OUT_F)
+        counted = self._counted(seats)
+        stats = self.stats
+        quiet_counted = quiet & counted
         # qhand: a frame waits HAND_HOLD_F frames before it is counted; a stretch that becomes a hold meanwhile was one from its first frame
-        bp = self.hand_bp
-        old = self.hand_buf[bp]
-        st_["qhand"] += np.bincount(old[old >= 0], minlength=3 * 4 * NW).reshape(3, 4, NW)
-        self.hand_buf[bp] = np.where(q, (state * 4 + band) * NW + w, -1)
-        self.hand_bp = bp = (bp + 1) % (HAND_HOLD_F + 1)     # (now the oldest frame kept: HAND_HOLD_F frames ago)
-        c = np.nonzero(okh & (hf == HAND_HOLD_F))[0]         # a hold is known now
-        if len(c):
-            B = self.hand_buf[:, c]
-            H = np.where(B >= 0, B % (4 * NW) + 4 * NW, B)   # the same band and weapon, the state "holding"
-            H[bp] = np.where(self.hand_a0[c], H[bp], B[bp])  # (the stretch's first frame only if he could hold on it)
-            self.hand_buf[:, c] = H
-        st_["qhand_meet"] += np.bincount(w[came & game & cnt], minlength=NW)
-        st_["qhand_sw"] += np.array([int((q & (w != self.hand_wp) & (self.hand_wp >= 0) & ~died & ~new).sum()), int(q.sum())], np.float64)
-        lab = np.zeros((n, 1 + NW), np.float32)
+        oldest_slot = self.hand_bp
+        oldest_entries = self.hand_buf[oldest_slot]
+        stats["qhand"] += np.bincount(oldest_entries[oldest_entries >= 0], minlength=3 * 4 * NW).reshape(3, 4, NW)
+        self.hand_buf[oldest_slot] = np.where(quiet_counted, (stance * 4 + band) * NW + weapon_in_hand, -1)
+        self.hand_bp = oldest_slot = (oldest_slot + 1) % (HAND_HOLD_F + 1)    # (now the oldest frame kept: HAND_HOLD_F frames ago)
+        holds_known = np.nonzero(can_hold & (hold_frames == HAND_HOLD_F))[0]   # a hold is known now
+        if len(holds_known):
+            kept_entries = self.hand_buf[:, holds_known]
+            # the same band and weapon, the state "holding"; the stretch's first frame only if he could hold on it
+            as_held = np.where(kept_entries >= 0, kept_entries % (4 * NW) + 4 * NW, kept_entries)
+            as_held[oldest_slot] = np.where(self.hand_a0[holds_known], as_held[oldest_slot], kept_entries[oldest_slot])
+            self.hand_buf[:, holds_known] = as_held
+        stats["qhand_meet"] += np.bincount(weapon_in_hand[came_into_view & in_game & counted], minlength=NW)
+        stats["qhand_sw"] += np.array(
+            [
+                int((quiet_counted & (weapon_in_hand != self.hand_wp) & (self.hand_wp >= 0) & ~died & ~new_round).sum()),
+                int(quiet_counted.sum()),
+            ],
+            np.float64,
+        )
+        label = np.zeros((n_seats, 1 + NW), np.float32)
         if self.hand_tab is not None:
             row = holding.astype(np.int64)                   # the lesson's row: a hold's, else the travelling row
-            pi = np.where(self.has & (self.ammo > 0), self.hand_tab[row, band], 0.0).astype(np.float64)   # the pros' shares of what he owns
-            elig = quiet & ever & ((pi > 0).sum(1) >= 2)
-            pi = pi / np.maximum(pi.sum(1), 1e-12)[:, None]
-            e = np.nonzero(elig & cnt)[0]
-            if len(e):
-                st_["qhand_on"] += np.bincount((row[e] * 4 + band[e]) * NW + w[e], minlength=2 * 4 * NW).reshape(2, 4, NW)
-                np.add.at(st_["qhand_pro"], (row[e], band[e]), pi[e])
-        self.hand_lab = lab
-        self.hand_fr, self.hand_ever, self.hand_hf, self.hand_wp = fr, ever, hf, w.copy()
-        self.hand_state, self.hand_band, self.hand_quiet = state, band, quiet
+            # the pros' shares of what he owns
+            pro_shares = np.where(self.has & (self.ammo > 0), self.hand_tab[row, band], 0.0).astype(np.float64)
+            eligible = quiet & seen_this_round & ((pro_shares > 0).sum(1) >= 2)
+            pro_shares = pro_shares / np.maximum(pro_shares.sum(1), 1e-12)[:, None]
+            eligible_counted = np.nonzero(eligible & counted)[0]
+            if len(eligible_counted):
+                stats["qhand_on"] += np.bincount(
+                    (row[eligible_counted] * 4 + band[eligible_counted]) * NW + weapon_in_hand[eligible_counted], minlength=2 * 4 * NW
+                ).reshape(2, 4, NW)
+                np.add.at(stats["qhand_pro"], (row[eligible_counted], band[eligible_counted]), pro_shares[eligible_counted])
+        self.hand_lab = label
+        self.hand_fr, self.hand_ever, self.hand_hf, self.hand_wp = frames_out, seen_this_round, hold_frames, weapon_in_hand.copy()
+        self.hand_state, self.hand_band, self.hand_quiet = stance, band, quiet
 
     def _setup_hand_and_hops(self, su):
         """The weapon in his hand with nobody in view (the pros' table and its state), the hop pay's state, the jump-every
@@ -250,46 +259,43 @@ class GameHandPart:
         Reads from the set-up's record: bsp, seats, seed
         Sets on the game: hand_a0, hand_band, hand_bp, hand_buf, hand_ever, hand_fr, hand_hf, hand_lab, hand_p0, hand_quiet, hand_state,
             hand_tab, hand_wp, hc_best, hc_gnd, hc_len, hc_sp, hop_best, hop_gnd, hop_k, hop_sp, hop_sum, je_rng, key_jump, stats"""
-        bsp, n, seed = su.bsp, su.seats, su.seed
-        # (HAND_TEACH) the weapon in his hand with nobody in view: the pros' table for this map, what is kept a player, the counters
+        # the weapon in his hand with nobody in view: the pros' table for this map, what is kept a player, the counters
         self.hand_tab = None                                # [state, band, weapon] the pros' shares (None: no sim/pro_hand.json)
-        hnd_f = os.path.join(_paths.SIM, "pro_hand.json")
-        if os.path.exists(hnd_f):
-            with open(hnd_f, encoding="utf-8") as hnd_h:
-                hnd_t = json.load(hnd_h)
-            hnd_m = hnd_t["maps"].get(os.path.splitext(os.path.basename(bsp))[0].lower()) or hnd_t["maps"]["all"]
+        table_path = os.path.join(_paths.SIM, "pro_hand.json")
+        if os.path.exists(table_path):
+            with open(table_path, encoding="utf-8") as table_file:
+                table = json.load(table_file)
+            map_table = table["maps"].get(os.path.splitext(os.path.basename(su.bsp))[0].lower()) or table["maps"]["all"]
             self.hand_tab = np.zeros((2, 4, NW), np.float32)
-            self.hand_tab[:, :, [WEAPONS.index(w_) for w_ in hnd_t["weapons"]]] = np.array(hnd_m["share"], np.float32)
-        assert not False or self.hand_tab is not None, "HAND_TEACH=1 needs sim/pro_hand.json (tools/pro_hand.py)"
-        self.hand_fr = np.zeros(n, np.int64)                # frames since an enemy was last in his view (in a new round: since it began)
-        self.hand_ever = np.zeros(n, bool)                  # an enemy has been in his view in this round
-        self.hand_p0 = np.zeros((n, 3), np.float32)         # where his standing stretch began, and its frames (a hold from HAND_HOLD_F on)
-        self.hand_hf = np.zeros(n, np.int64)
-        self.hand_a0 = np.zeros(n, bool)                    # ... he could hold on the stretch's first frame (it is the hold's first then)
-        self.hand_buf = np.full((HAND_HOLD_F + 1, n), -1, np.int64)   # the last frames' places in qhand, until it is known whether they
-        self.hand_bp = 0                                    # were in a hold (-1: a frame that is not counted); where the oldest is
-        self.hand_wp = np.full(n, -1, np.int64)             # the weapon in his hand a frame ago
-        self.hand_state = np.full(n, 2, np.int64)           # this frame: 0 travelling, 1 holding, 2 neither; the band; nobody in view
-        self.hand_band = np.full(n, 3, np.int64)            # for 1 s or more in a game on a network's seat (for the checks)
-        self.hand_quiet = np.zeros(n, bool)
-        self.hand_lab = np.zeros((n, 1 + NW), np.float32)   # the target of his next reading of the weapon key (zeros: no label)
+            self.hand_tab[:, :, [WEAPONS.index(w_) for w_ in table["weapons"]]] = np.array(map_table["share"], np.float32)
+        self.hand_fr = np.zeros(su.seats, np.int64)                 # frames since an enemy was last in his view (in a new round: since it began)
+        self.hand_ever = np.zeros(su.seats, bool)                   # an enemy has been in his view in this round
+        self.hand_p0 = np.zeros((su.seats, 3), np.float32)          # where his standing stretch began, and its frames (a hold from HAND_HOLD_F on)
+        self.hand_hf = np.zeros(su.seats, np.int64)
+        self.hand_a0 = np.zeros(su.seats, bool)                     # ... he could hold on the stretch's first frame (it is the hold's first then)
+        self.hand_buf = np.full((HAND_HOLD_F + 1, su.seats), -1, np.int64)   # the last frames' places in qhand, until it is known whether they
+        self.hand_bp = 0                                            # were in a hold (-1: a frame that is not counted); where the oldest is
+        self.hand_wp = np.full(su.seats, -1, np.int64)              # the weapon in his hand a frame ago
+        self.hand_state = np.full(su.seats, 2, np.int64)            # this frame: 0 travelling, 1 holding, 2 neither; the band; nobody in view
+        self.hand_band = np.full(su.seats, 3, np.int64)             # for 1 s or more in a game on a network's seat (for the checks)
+        self.hand_quiet = np.zeros(su.seats, bool)
+        self.hand_lab = np.zeros((su.seats, 1 + NW), np.float32)    # the target of his next reading of the weapon key (zeros: no label)
         self.stats["qhand"], self.stats["qhand_meet"], self.stats["qhand_sw"] = np.zeros((3, 4, NW)), np.zeros(NW), np.zeros(2)
         self.stats["qhand_on"], self.stats["qhand_pro"] = np.zeros((2, 4, NW)), np.zeros((2, 4, NW))
-        # HOP_PAY: what it paid, take-offs that paid, his take-offs with nobody in view, chains begun
+        # the hop pay: what it paid, take-offs that paid, his take-offs with nobody in view, chains begun
         self.stats["hop_pay"], self.stats["hop_n"], self.stats["hop_takeoffs"], self.stats["hop_chains"] = 0.0, 0, 0, 0
-        self.hop_best = np.zeros(n, np.float32)             # ... the best take-off speed of his chain of hops (0: no take-off yet)
-        self.hop_sum = np.zeros(n, np.float32)              # ... what the chain has paid him
-        self.hop_gnd = np.zeros(n, np.int64)                # ... his frames on the ground since he landed
-        self.hop_k = np.zeros(n, np.int64)                  # ... the chain's take-offs so far that could be paid
-        self.hop_sp = np.zeros(n, np.float32)               # ... his speed over the ground a frame ago
-        self.hc_len = np.zeros(n, np.int64)                 # (HOP_CHAIN) the hops of his chain so far (0: none)
-        self.hc_best = np.zeros(n, np.float32)              # ... its best take-off speed over the ground
-        self.hc_gnd = np.zeros(n, np.int64)                 # ... his frames on the ground since he landed
-        self.hc_sp = np.zeros(n, np.float32)                # ... his speed over the ground a frame ago
-        self.key_jump = np.zeros(n, bool)                   # (JUMP_EVERY) this frame his jump was read between the hand's readings
-        self.je_rng = None
+        self.hop_best = np.zeros(su.seats, np.float32)             # ... the best take-off speed of his chain of hops (0: no take-off yet)
+        self.hop_sum = np.zeros(su.seats, np.float32)              # ... what the chain has paid him
+        self.hop_gnd = np.zeros(su.seats, np.int64)                # ... his frames on the ground since he landed
+        self.hop_k = np.zeros(su.seats, np.int64)                  # ... the chain's take-offs so far that could be paid
+        self.hop_sp = np.zeros(su.seats, np.float32)               # ... his speed over the ground a frame ago
+        self.hc_len = np.zeros(su.seats, np.int64)                 # (the chain of hops) the hops of his chain so far (0: none)
+        self.hc_best = np.zeros(su.seats, np.float32)              # ... its best take-off speed over the ground
+        self.hc_gnd = np.zeros(su.seats, np.int64)                 # ... his frames on the ground since he landed
+        self.hc_sp = np.zeros(su.seats, np.float32)                # ... his speed over the ground a frame ago
+        self.key_jump = np.zeros(su.seats, bool)                   # (JUMP_EVERY) this frame his jump was read between the hand's readings
         self.stats["jump_every"] = np.zeros(len(JE_COLS))
-        self.je_rng = np.random.default_rng(seed + 7771)  # (its own stream: the simulator's own draws are as without it)
+        self.je_rng = np.random.default_rng(su.seed + 7771)        # (its own stream: the simulator's own draws are as without it)
 
     def _step_keys_mouse_and_weapon(self, rec):
         """The hand: the movement keys (walk, crouch) and fire, nothing pressed for a body waiting to respawn; the mouse's turn
@@ -297,61 +303,63 @@ class GameHandPart:
         Reads from the step's record: act, n_seats, seat_ids
         Hands on: duck_at_start, duck_before, fire, jerk, moves, pitch_turn, state_before, switched, waiting, walk, yaw_turn
         Changes on the game: cmd, cool, duck, mv, rev_wait, script, stats, turn_dir, weapon"""
-        a, ar, n = rec.act, rec.seat_ids, rec.n_seats
-        walk = (a[:, 7] == 1) & (not self.no_walk)
-        key = np.where(walk, WALK, 127).astype(np.int32)   # walking: slower and silent
-        fwd = (a[:, 0].astype(np.int32) - 1) * key
-        side = (a[:, 1].astype(np.int32) - 1) * key
-        jump = np.where(a[:, 2] == 1, 127, np.where(a[:, 2] == 2, -127, 0)).astype(np.int32)   # jump / crouch
-        hs_duck0 = self.duck.copy()     # (FIRE_QL) the crouch each had at the frame's start
-        was_duck = self.duck.copy()
-        self.duck = (a[:, 2] == 2) & (self.hp > 0)
-        fire = a[:, 5] == 1
-        out_ = (self.rsp_wait > 0)   # (RESPAWN_QL) waiting to respawn: nothing he presses has an effect
-        if out_ is not None and out_.any():
-            fwd, side, jump, fire = np.where(out_, 0, fwd), np.where(out_, 0, side), np.where(out_, 0, jump), fire & ~out_
-            self.stats["rsp_wait_frames"] += int(out_.sum())
-        prev = self.state.copy()
+        rec.walk = (rec.act[:, 7] == 1) & (not self.no_walk)
+        key_value = np.where(rec.walk, WALK, 127).astype(np.int32)   # walking: slower and silent
+        forward_key = (rec.act[:, 0].astype(np.int32) - 1) * key_value
+        side_key = (rec.act[:, 1].astype(np.int32) - 1) * key_value
+        vertical_key = np.where(rec.act[:, 2] == 1, 127, np.where(rec.act[:, 2] == 2, -127, 0)).astype(np.int32)   # jump / crouch
+        rec.duck_at_start = self.duck.copy()                # the crouch each had at the frame's start (for instant shots)
+        rec.duck_before = self.duck.copy()                  # the same, a copy of its own (for standing up)
+        self.duck = (rec.act[:, 2] == 2) & (self.hp > 0)
+        rec.fire = rec.act[:, 5] == 1
+        rec.waiting = (self.rsp_wait > 0)                   # (RESPAWN_QL) waiting to respawn: nothing he presses has an effect
+        if rec.waiting.any():
+            forward_key, side_key, vertical_key, rec.fire = (
+                np.where(rec.waiting, 0, forward_key),
+                np.where(rec.waiting, 0, side_key),
+                np.where(rec.waiting, 0, vertical_key),
+                rec.fire & ~rec.waiting,
+            )
+            self.stats["rsp_wait_frames"] += int(rec.waiting.sum())
+        rec.state_before = self.state.copy()
         # mouse: the chosen turn speed is followed with a little inertia; jerky commands cost a little
-        cmd = _stack([TURN[a[:, 3]], PITCH[a[:, 4]]], 1)
-        cmd = cmd * np.where(self.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
-        if out_ is not None and out_.any():                  # (RESPAWN_QL) ... nor his mouse
-            cmd = np.where(out_[:, None], 0.0, cmd).astype(cmd.dtype)
-        jerk = np.abs(cmd - self.cmd).sum(1)
-        if out_ is not None:                                 # (RESPAWN_QL: and costs nothing)
-            jerk = np.where(out_, 0.0, jerk).astype(jerk.dtype)
-        self.cmd = cmd
-        sg_ = np.sign(cmd[:, 0])
-        ch_ = (sg_ != 0) & (self.turn_dir != 0) & (sg_ != self.turn_dir)
-        self.rev_wait = np.where(ch_, self.t_rev, np.maximum(0.0, self.rev_wait - 1.0)).astype(np.float32)
-        self.turn_dir = np.where(sg_ != 0, sg_, self.turn_dir).astype(np.float32)
-        sm = np.where(np.abs(cmd) <= 1.0, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)   # small corrections follow faster
-        sm = np.where(np.abs(cmd) <= np.where(self.zoom, ZOOM, 1.0)[:, None] + 1e-6, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)
-        self.mv = sm * self.mv + (1.0 - sm) * cmd
+        mouse_cmd = _stack([TURN[rec.act[:, 3]], PITCH[rec.act[:, 4]]], 1)
+        mouse_cmd = mouse_cmd * np.where(self.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
+        if rec.waiting.any():                               # (RESPAWN_QL) ... nor his mouse
+            mouse_cmd = np.where(rec.waiting[:, None], 0.0, mouse_cmd).astype(mouse_cmd.dtype)
+        rec.jerk = np.abs(mouse_cmd - self.cmd).sum(1)
+        rec.jerk = np.where(rec.waiting, 0.0, rec.jerk).astype(rec.jerk.dtype)   # (RESPAWN_QL: and costs nothing)
+        self.cmd = mouse_cmd
+        turn_sign = np.sign(mouse_cmd[:, 0])
+        reverses = (turn_sign != 0) & (self.turn_dir != 0) & (turn_sign != self.turn_dir)
+        self.rev_wait = np.where(reverses, self.t_rev, np.maximum(0.0, self.rev_wait - 1.0)).astype(np.float32)
+        self.turn_dir = np.where(turn_sign != 0, turn_sign, self.turn_dir).astype(np.float32)
+        # small corrections (up to one step of the turn, less when zoomed) follow faster
+        smoothing = np.where(np.abs(mouse_cmd) <= np.where(self.zoom, ZOOM, 1.0)[:, None] + 1e-6, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)
+        self.mv = smoothing * self.mv + (1.0 - smoothing) * mouse_cmd
         if self.human_aim:
-            zs = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
-            self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zs, TURN_CAP * zs)
-            v_ = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
-            mn_, mb_ = self._sa("MOTOR_NOISE"), self._sa("MOTOR_BASE")
-            mn_, mb_ = (mn_[:, None] if np.ndim(mn_) else mn_), (mb_[:, None] if np.ndim(mb_) else mb_)
-            jit = self.rng.normal(0, 1, self.mv.shape).astype(np.float32) * (mn_ * np.abs(v_) + mb_ * zs[:, None])
-            jit[self.script > 0] = 0.0
-            turn, dpit = v_[:, 0] + jit[:, 0], v_[:, 1] + jit[:, 1]
-            turn, dpit = self.pad_turn(turn, dpit, (a[:, 9] == 1) if a.shape[1] > 9 else np.zeros(n, bool), zs, self.script == 0)
+            zoom_scale = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
+            self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zoom_scale, TURN_CAP * zoom_scale)
+            hand_turn = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
+            motor_noise, motor_base = self._sa("MOTOR_NOISE"), self._sa("MOTOR_BASE")
+            motor_noise = motor_noise[:, None] if np.ndim(motor_noise) else motor_noise
+            motor_base = motor_base[:, None] if np.ndim(motor_base) else motor_base
+            jitter = self.rng.normal(0, 1, self.mv.shape).astype(np.float32) * (motor_noise * np.abs(hand_turn) + motor_base * zoom_scale[:, None])
+            jitter[self.script > 0] = 0.0
+            rec.yaw_turn, rec.pitch_turn = hand_turn[:, 0] + jitter[:, 0], hand_turn[:, 1] + jitter[:, 1]
+            pad_held = (rec.act[:, 9] == 1) if rec.act.shape[1] > 9 else np.zeros(rec.n_seats, bool)
+            rec.yaw_turn, rec.pitch_turn = self.pad_turn(rec.yaw_turn, rec.pitch_turn, pad_held, zoom_scale, self.script == 0)
         else:
-            turn, dpit = self.mv[:, 0], self.mv[:, 1]
-        if out_ is not None and out_.any():                  # (RESPAWN_QL) his view stays where it was
-            turn, dpit = np.where(out_, 0.0, turn).astype(np.float32), np.where(out_, 0.0, dpit).astype(np.float32)
+            rec.yaw_turn, rec.pitch_turn = self.mv[:, 0], self.mv[:, 1]
+        if rec.waiting.any():                               # (RESPAWN_QL) his view stays where it was
+            rec.yaw_turn = np.where(rec.waiting, 0.0, rec.yaw_turn).astype(np.float32)
+            rec.pitch_turn = np.where(rec.waiting, 0.0, rec.pitch_turn).astype(np.float32)
         # weapon switch (only to weapons owned)
-        want = np.where(a[:, 6] == 0, self.weapon, a[:, 6].astype(np.int64) - 1)
-        want = np.where(self.has[ar, want], want, self.weapon)
-        if out_ is not None:                                 # (RESPAWN_QL) ... and his weapon key does nothing
-            want = np.where(out_, self.weapon, want)
-        sw = want != self.weapon
-        self.weapon = want
+        weapon_wanted = np.where(rec.act[:, 6] == 0, self.weapon, rec.act[:, 6].astype(np.int64) - 1)
+        weapon_wanted = np.where(self.has[rec.seat_ids, weapon_wanted], weapon_wanted, self.weapon)
+        weapon_wanted = np.where(rec.waiting, self.weapon, weapon_wanted)     # (RESPAWN_QL) ... and his weapon key does nothing
+        rec.switched = weapon_wanted != self.weapon
+        self.weapon = weapon_wanted
         # as in the game: a weapon change only starts once the reload from the last shot is over
-        self.cool = np.where(sw, np.maximum(self.cool, self.fire_cd + SWITCH), self.cool)
-        moves = _stack([fwd, side, jump], 1).astype(np.int8)
-        rec.pitch_turn, rec.fire, rec.duck_at_start, rec.jerk, rec.moves, rec.waiting = dpit, fire, hs_duck0, jerk, moves, out_
-        rec.state_before, rec.switched, rec.yaw_turn, rec.walk, rec.duck_before = prev, sw, turn, walk, was_duck
-
+        self.cool = np.where(rec.switched, np.maximum(self.cool, self.fire_cd + SWITCH), self.cool)
+        rec.moves = _stack([forward_key, side_key, vertical_key], 1).astype(np.int8)

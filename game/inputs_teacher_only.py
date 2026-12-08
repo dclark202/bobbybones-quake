@@ -9,58 +9,60 @@ class GameInputsTeacherOnlyPart:
 
     def _in_jump_ahead(self, F):
         """the jump ahead on his way in a jump run (see JUMPS; the pros' jumps)"""
-        pos = F.pos
-        out = np.zeros((len(pos), JL.N_JUMP), np.float32)
-        for m_, J in self._alt():
-            ii = np.nonzero(m_)[0]
-            node = J.locate(pos[ii])
-            gi = self._trip_goal(self.intent[ii], node, J, who=ii)
-            g = np.maximum(gi, 0)
-            jd_, ji_ = J.jd[g, node], J.ji[g, node]
-            out[ii, :] = JL.inputs(J.jumps if getattr(J, "rj", False) else self.jumps, jd_, np.where(gi >= 0, ji_, -1),   # (RJ_RUN_P, RJ_OPEN: its own list)
-                                   _norm(J.nodes[node] - pos[ii], axis=1))
+        out = np.zeros((len(F.pos), JL.N_JUMP), np.float32)
+        for uses_ways, ways in self._alt():
+            seats = np.nonzero(uses_ways)[0]
+            node = ways.locate(F.pos[seats])
+            goal = self._trip_goal(self.intent[seats], node, ways, who=seats)
+            goal_row = np.maximum(goal, 0)
+            jump_dist_units, next_jump = ways.jd[goal_row, node], ways.ji[goal_row, node]
+            out[seats, :] = JL.inputs(
+                ways.jumps if getattr(ways, "rj", False) else self.jumps,
+                jump_dist_units,
+                np.where(goal >= 0, next_jump, -1),  # (RJ_RUN_P, RJ_OPEN: its own list)
+                _norm(ways.nodes[node] - F.pos[seats], axis=1),
+            )
         return out
 
     def _in_blind_shot_places(self, F):
         """the pros' places of blind shots nearest him, slot by slot: where (forward, left, up), how far, in clear line (the look
         _v02_update made), the pros' four numbers of the place"""
-        n, pos, c, si = self.n, F.pos, F.c, F.si
-        blk = np.zeros((n, V02_SLOTS, V02_PF), np.float32)
-        b = F.v02
-        if b["order"] is not None:
-            order = b["order"]
-            S = order.shape[1]
-            rel = self.v02_pp[order] - pos[:, None, :]       # (players, slots, 3)
-            blk[:, :S, 0] = (c[:, None] * rel[:, :, 0] + si[:, None] * rel[:, :, 1]) / 1500.0
-            blk[:, :S, 1] = (-si[:, None] * rel[:, :, 0] + c[:, None] * rel[:, :, 1]) / 1500.0
-            blk[:, :S, 2] = rel[:, :, 2] / 1500.0
-            blk[:, :S, :3] = _clip(blk[:, :S, :3], -2.0, 2.0)
-            blk[:, :S, 3] = np.minimum(b["dist"] / 2000.0, 1.5)
-            blk[:, :S, 4] = b["see"]
-            blk[:, :S, 5:9] = self.v02_pf[order]
-        return blk.reshape(n, -1)
+        n_seats = self.n
+        block = np.zeros((n_seats, V02_SLOTS, V02_PF), np.float32)
+        if F.belief["order"] is not None:
+            order = F.belief["order"]
+            n_slots = order.shape[1]
+            to_place = self.v02_pp[order] - F.pos[:, None, :]       # (players, slots, 3)
+            block[:, :n_slots, 0] = (F.yaw_cos[:, None] * to_place[:, :, 0] + F.yaw_sin[:, None] * to_place[:, :, 1]) / 1500.0
+            block[:, :n_slots, 1] = (-F.yaw_sin[:, None] * to_place[:, :, 0] + F.yaw_cos[:, None] * to_place[:, :, 1]) / 1500.0
+            block[:, :n_slots, 2] = to_place[:, :, 2] / 1500.0
+            block[:, :n_slots, :3] = _clip(block[:, :n_slots, :3], -2.0, 2.0)
+            block[:, :n_slots, 3] = np.minimum(F.belief["dist"] / 2000.0, 1.5)
+            block[:, :n_slots, 4] = F.belief["see"]
+            block[:, :n_slots, 5:9] = self.v02_pf[order]
+        return block.reshape(n_seats, -1)
 
     def _in_holding_places(self, F):
         """the map's holding places (the pros'), slot by slot: where, the way there, the pros' two numbers, his target"""
-        pos, c, si = F.pos, F.c, F.si
-        n = len(pos)
-        H = len(self.hold_pos)
-        blk = np.zeros((n, HOLD_SLOTS, B2_F), np.float32)
-        if not H:
-            return blk.reshape(n, -1)
-        rel = self.hold_pos[None, :, :] - pos[:, None, :]
-        blk[:, :H, 0] = (c[:, None] * rel[:, :, 0] + si[:, None] * rel[:, :, 1]) / 1500.0
-        blk[:, :H, 1] = (-si[:, None] * rel[:, :, 0] + c[:, None] * rel[:, :, 1]) / 1500.0
-        blk[:, :H, 2] = rel[:, :, 2] / 1500.0
-        blk[:, :H, :3] = _clip(blk[:, :H, :3], -2.0, 2.0)
-        blk[:, :H, 3] = 1.0
-        R = self.route
-        if R is not None and self.v02_ways is not None and len(self.hold_node) == H:
-            na = R.locate(pos)
-            v_ = self.v02_ways[self.hold_node[None, :], na[:, None]]     # (the way from his point to the place's, sixteenths of a second)
-            t_ = v_ / 16.0 + (_norm(R.nodes[na] - pos, axis=1) / 320.0)[:, None]
-            blk[:, :H, 3] = np.where(v_ < 255, np.minimum(t_, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
-        blk[:, :H, 4:6] = self.hold_feat[None, :, :]
+        n_seats = len(F.pos)
+        n_places = len(self.hold_pos)
+        block = np.zeros((n_seats, HOLD_SLOTS, B2_F), np.float32)
+        if not n_places:
+            return block.reshape(n_seats, -1)
+        to_place = self.hold_pos[None, :, :] - F.pos[:, None, :]
+        block[:, :n_places, 0] = (F.yaw_cos[:, None] * to_place[:, :, 0] + F.yaw_sin[:, None] * to_place[:, :, 1]) / 1500.0
+        block[:, :n_places, 1] = (-F.yaw_sin[:, None] * to_place[:, :, 0] + F.yaw_cos[:, None] * to_place[:, :, 1]) / 1500.0
+        block[:, :n_places, 2] = to_place[:, :, 2] / 1500.0
+        block[:, :n_places, :3] = _clip(block[:, :n_places, :3], -2.0, 2.0)
+        block[:, :n_places, 3] = 1.0
+        route = self.route
+        if route is not None and self.v02_ways is not None and len(self.hold_node) == n_places:
+            node = route.locate(F.pos)
+            # the way from his point to the place's, in sixteenths of a second (255: no way)
+            way_sixteenths = self.v02_ways[self.hold_node[None, :], node[:, None]]
+            way_s = way_sixteenths / 16.0 + (_norm(route.nodes[node] - F.pos, axis=1) / 320.0)[:, None]
+            block[:, :n_places, 3] = np.where(way_sixteenths < 255, np.minimum(way_s, V02_WAY_MAX) / V02_WAY_MAX, 1.0)
+        block[:, :n_places, 4:6] = self.hold_feat[None, :, :]
         if self.hold_n:
-            blk[:, :H, 6] = (self.intent[:n, None] - HOLD_INTENT) == np.arange(H)[None, :]
-        return blk.reshape(n, -1)
+            block[:, :n_places, 6] = (self.intent[:n_seats, None] - HOLD_INTENT) == np.arange(n_places)[None, :]
+        return block.reshape(n_seats, -1)

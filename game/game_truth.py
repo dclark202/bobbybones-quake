@@ -7,125 +7,133 @@ class GameTruthPart:
 
     def _aware_log(self):
         """(AWARE_LOG) the awareness counters of this frame (see AWARE_LOG); called after observe()"""
-        n, s = self.n, self.state
-        ar = np.arange(n)
-        opp = self._others_arr()[:, 0]
-        if getattr(self, "aw_pend", None) is None or len(self.aw_pend) != n:
-            self.aw_pend, self.aw_t0 = np.zeros(n, bool), np.zeros(n)
-            self.aw_pos, self.aw_last = np.zeros((n, 3)), np.full(n, -99.0)
+        n_seats, state = self.n, self.state
+        seats = np.arange(n_seats)
+        enemy = self._others_arr()[:, 0]
+        if getattr(self, "aw_pend", None) is None or len(self.aw_pend) != n_seats:
+            self.aw_pend, self.aw_t0 = np.zeros(n_seats, bool), np.zeros(n_seats)
+            self.aw_pos, self.aw_last = np.zeros((n_seats, 3)), np.full(n_seats, -99.0)
             self.aw_clock = 0.0
         self.aw_clock += DT
-        t = self.aw_clock
-        alive = self.hp[:n] > 0
-        game = (self.script[:n] == 0) & (self.run_k[:n] < 0) & self._counted(ar)
-        inview = np.asarray(self.visible, bool)[:n] | np.asarray(self.acquired, bool)[:n]
-        en_alive = alive[opp]
-        yaw = np.asarray(self.yaw[:n], np.float64)
+        clock_s = self.aw_clock
+        alive = self.hp[:n_seats] > 0
+        in_game = (self.script[:n_seats] == 0) & (self.run_k[:n_seats] < 0) & self._counted(seats)
+        in_view = np.asarray(self.visible, bool)[:n_seats] | np.asarray(self.acquired, bool)[:n_seats]
+        enemy_alive = alive[enemy]
+        yaw_deg = np.asarray(self.yaw[:n_seats], np.float64)
 
-        def off_(to):
-            d_ = np.asarray(to, np.float64)[:, :2] - s[:n, :2].astype(np.float64)
-            a_ = (np.degrees(np.arctan2(d_[:, 1], d_[:, 0])) - yaw + 180.0) % 360.0 - 180.0
-            return np.where(np.hypot(d_[:, 0], d_[:, 1]) >= 100.0, np.abs(a_), np.nan)
-        sp = np.hypot(s[:n, 3], s[:n, 4])
-        bel = getattr(self, "v02_bel", None)
-        if bel is not None:
-            bpos = np.asarray(bel, np.float64)[:n]
-            fresh = np.asarray(self.v02_bel_ok, bool)[:n] & (np.asarray(getattr(self, "v02_bt_now", np.zeros(n)))[:n] <= 5.0)
+        def off_view_deg(to):          # how far off his view a place is, in degrees (nan within 100 units)
+            to_target = np.asarray(to, np.float64)[:, :2] - state[:n_seats, :2].astype(np.float64)
+            angle_deg = (np.degrees(np.arctan2(to_target[:, 1], to_target[:, 0])) - yaw_deg + 180.0) % 360.0 - 180.0
+            return np.where(np.hypot(to_target[:, 0], to_target[:, 1]) >= 100.0, np.abs(angle_deg), np.nan)
+        speed_ups = np.hypot(state[:n_seats, 3], state[:n_seats, 4])
+        belief = getattr(self, "v02_bel", None)
+        if belief is not None:
+            belief_pos = np.asarray(belief, np.float64)[:n_seats]
+            belief_fresh = np.asarray(self.v02_bel_ok, bool)[:n_seats] & (
+                np.asarray(getattr(self, "v02_bt_now", np.zeros(n_seats)))[:n_seats] <= 5.0
+            )
         else:
-            bpos, fresh = np.zeros((n, 3)), np.zeros(n, bool)
-        base = game & alive & (sp >= 250.0) & ~inview & en_alive
-        ob = off_(bpos)
-        m_ = base & fresh & ~np.isnan(ob)
-        self.stats["aw_bel"] += (float(m_.sum()), float((m_ & (ob <= 30.0)).sum()))
-        ot = off_(s[opp, :3])
-        m_ = base & ~np.isnan(ot)
-        self.stats["aw_tru"] += (float(m_.sum()), float((m_ & (ot <= 30.0)).sum()))
-        R = self.route
-        W = getattr(self, "v02_ways", None)
+            belief_pos, belief_fresh = np.zeros((n_seats, 3)), np.zeros(n_seats, bool)
+        moving_blind = in_game & alive & (speed_ups >= 250.0) & ~in_view & enemy_alive
+        belief_off_deg = off_view_deg(belief_pos)
+        asked = moving_blind & belief_fresh & ~np.isnan(belief_off_deg)
+        self.stats["aw_bel"] += (float(asked.sum()), float((asked & (belief_off_deg <= 30.0)).sum()))
+        enemy_off_deg = off_view_deg(state[enemy, :3])
+        asked = moving_blind & ~np.isnan(enemy_off_deg)
+        self.stats["aw_tru"] += (float(asked.sum()), float((asked & (enemy_off_deg <= 30.0)).sum()))
+        route = self.route
+        ways = getattr(self, "v02_ways", None)
         self.aw_tick = getattr(self, "aw_tick", 0) + 1
-        if R is not None and W is not None and self.aw_tick % 8 == 0:
-            if getattr(R, "_fwd", None) is None:
-                R._fwd, R._from = [[] for _ in range(len(R.nodes))], getattr(R, "_from", {}) or {}
-                for b_, lst in enumerate(R.radj):
-                    for a_, c_ in lst:
-                        R._fwd[a_].append((b_, c_))
-            m_ = base & fresh
-            ids = np.nonzero(m_)[0]
-            if len(ids):
-                eb = R.locate(bpos[ids].astype(np.float32))
-                em = R.locate(s[ids, :3].astype(np.float32))
-                for j_, i_ in enumerate(ids):
-                    u, me = int(eb[j_]), int(em[j_])
-                    if W[me, u] >= 255:
+        if route is not None and ways is not None and self.aw_tick % 8 == 0:
+            if getattr(route, "_fwd", None) is None:
+                route._fwd, route._from = [[] for _ in range(len(route.nodes))], getattr(route, "_from", {}) or {}
+                for to_node, links in enumerate(route.radj):
+                    for from_node, cost in links:
+                        route._fwd[from_node].append((to_node, cost))
+            asked = moving_blind & belief_fresh
+            seats_asked = np.nonzero(asked)[0]
+            if len(seats_asked):
+                belief_nodes = route.locate(belief_pos[seats_asked].astype(np.float32))
+                own_nodes = route.locate(state[seats_asked, :3].astype(np.float32))
+                for ask_idx, seat in enumerate(seats_asked):
+                    node, own_node = int(belief_nodes[ask_idx]), int(own_nodes[ask_idx])
+                    if ways[own_node, node] >= 255:
                         self.stats["aw_emg"][2] += 1.0
                         continue
-                    path = [u]
+                    path = [node]
                     for _ in range(96):
-                        if u == me:
+                        if node == own_node:
                             break
-                        nxt, bc = -1, 1e18
-                        for v_, c_ in R._fwd[u]:
-                            wv = 0.0 if v_ == me else (W[me, v_] / 16.0 if W[me, v_] < 255 else 1e9)
-                            if c_ + wv < bc:
-                                nxt, bc = v_, c_ + wv
-                        if nxt < 0 or nxt in path:
+                        next_node, best_cost = -1, 1e18
+                        for neighbor, cost in route._fwd[node]:
+                            way_back_s = (
+                                0.0
+                                if neighbor == own_node
+                                else (ways[own_node, neighbor] / 16.0 if ways[own_node, neighbor] < 255 else 1e9)
+                            )
+                            if cost + way_back_s < best_cost:
+                                next_node, best_cost = neighbor, cost + way_back_s
+                        if next_node < 0 or next_node in path:
                             break
-                        u = nxt
-                        path.append(u)
-                    eye = s[i_, :3].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
-                    pt, at_bel = None, True
-                    for k_ in range(len(path) - 1, -1, -1):
-                        q_ = R.nodes[path[k_]].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
-                        if self.w.trace(eye, q_, mask=self.sight)["fraction"] >= 0.999:
-                            pt, at_bel = q_, k_ == 0
+                        node = next_node
+                        path.append(node)
+                    eye = state[seat, :3].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
+                    sight_point, at_belief = None, True
+                    for path_idx in range(len(path) - 1, -1, -1):
+                        node_eye = route.nodes[path[path_idx]].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
+                        if self.w.trace(eye, node_eye, mask=self.sight)["fraction"] >= 0.999:
+                            sight_point, at_belief = node_eye, path_idx == 0
                         else:
                             break
-                    if pt is None:                           # (not even his own point: the first step of the way)
-                        pt = R.nodes[path[-1]].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
-                    d_ = pt.astype(np.float64) - eye
-                    if np.hypot(d_[0], d_[1]) < 100.0:
+                    if sight_point is None:                           # (not even his own point: the first step of the way)
+                        sight_point = route.nodes[path[-1]].astype(np.float32) + np.array([0, 0, VIEW_H], np.float32)
+                    to_point = sight_point.astype(np.float64) - eye
+                    if np.hypot(to_point[0], to_point[1]) < 100.0:
                         continue
-                    yr_, pr_ = np.radians(float(self.yaw[i_])), np.radians(float(self.pitch[i_]))
-                    dv_ = np.array([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)])
-                    cos_ = float(np.dot(dv_, d_) / max(1e-6, _norm(d_)))
+                    yaw_rad, pitch_rad = np.radians(float(self.yaw[seat])), np.radians(float(self.pitch[seat]))
+                    view_dir = np.array([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)])
+                    view_cos = float(np.dot(view_dir, to_point) / max(1e-6, _norm(to_point)))
                     self.stats["aw_emg"][0] += 1.0
-                    self.stats["aw_emg"][1] += float(cos_ >= np.cos(np.radians(30.0)))
-                    self.stats["aw_emg"][3] += float(at_bel)
-        ht_ = np.asarray(getattr(self, "v02_ht", np.full((n, 1), 99.0)))[:n]
-        near = ~inview & ((ht_ < 2.0).any(1) | (fresh & (_norm(bpos - s[:n, :3], axis=1) < 700.0)))
-        sit = [inview, near, ~inview & ~near]
-        ga = game & alive
-        can_ = np.asarray(getattr(self, "aw_can", np.zeros(n, bool)), bool)[:n]
-        for k_, c_ in enumerate(sit):
-            self.stats["aw_speed"][2 * k_] += float((ga & c_).sum())
-            self.stats["aw_speed"][2 * k_ + 1] += float(sp[ga & c_].sum())
-            self.stats["aw_off"][k_] += float((ga & c_ & can_).sum())
-        snd = np.asarray(self.snd_t[:n], np.float64)
-        got = snd < 0.5 * DT
-        pain = np.asarray(getattr(self, "pain_t", np.full(n, 99.0))[:n], np.float64) < 0.5 * DT
-        heard = got.any(1) | pain
-        hpos = np.where(got.any(1)[:, None], np.asarray(self.snd_pos[:n], np.float64)[ar, got.argmax(1)], s[opp, :3])
-        drop = self.aw_pend & ~alive
-        self.aw_pend &= ~drop
+                    self.stats["aw_emg"][1] += float(view_cos >= np.cos(np.radians(30.0)))
+                    self.stats["aw_emg"][3] += float(at_belief)
+        heard_t = np.asarray(getattr(self, "v02_ht", np.full((n_seats, 1), 99.0)))[:n_seats]
+        near = ~in_view & ((heard_t < 2.0).any(1) | (belief_fresh & (_norm(belief_pos - state[:n_seats, :3], axis=1) < 700.0)))
+        situations = [in_view, near, ~in_view & ~near]
+        counted_alive = in_game & alive
+        could_see = np.asarray(getattr(self, "aw_can", np.zeros(n_seats, bool)), bool)[:n_seats]
+        for situation_idx, situation in enumerate(situations):
+            self.stats["aw_speed"][2 * situation_idx] += float((counted_alive & situation).sum())
+            self.stats["aw_speed"][2 * situation_idx + 1] += float(speed_ups[counted_alive & situation].sum())
+            self.stats["aw_off"][situation_idx] += float((counted_alive & situation & could_see).sum())
+        sound_t = np.asarray(self.snd_t[:n_seats], np.float64)
+        heard_now = sound_t < 0.5 * DT
+        pain_now = np.asarray(getattr(self, "pain_t", np.full(n_seats, 99.0))[:n_seats], np.float64) < 0.5 * DT
+        heard = heard_now.any(1) | pain_now
+        heard_pos = np.where(
+            heard_now.any(1)[:, None], np.asarray(self.snd_pos[:n_seats], np.float64)[seats, heard_now.argmax(1)], state[enemy, :3]
+        )
+        dropped = self.aw_pend & ~alive
+        self.aw_pend &= ~dropped
         if self.aw_pend.any():
-            op = off_(self.aw_pos)
-            dt_ = t - self.aw_t0
-            fin = self.aw_pend & ~np.isnan(op) & (op <= 30.0)
-            nev = self.aw_pend & ~fin & (dt_ > 2.0)
-            np.add.at(self.stats["aw_snd"], _clip((dt_[fin] / 0.1).astype(np.int64), 0, 19), 1.0)
-            self.stats["aw_snd"][20] += float(nev.sum())
-            self.aw_pend &= ~(fin | nev)
-        new = heard & alive & game & ~inview & ~self.aw_pend & ((t - self.aw_last) >= 1.0)
-        self.aw_last = np.where(heard, t, self.aw_last)
-        if new.any():
-            oh = off_(hpos)
-            ok_ = new & ~np.isnan(oh)
-            fac = ok_ & (oh <= 30.0)
-            self.stats["aw_snd"][21] += float(fac.sum())
-            st_ = ok_ & ~fac
-            self.aw_pend |= st_
-            self.aw_t0 = np.where(st_, t, self.aw_t0)
-            self.aw_pos = np.where(st_[:, None], hpos, self.aw_pos)
+            pending_off_deg = off_view_deg(self.aw_pos)
+            since_s = clock_s - self.aw_t0
+            turned = self.aw_pend & ~np.isnan(pending_off_deg) & (pending_off_deg <= 30.0)
+            never_turned = self.aw_pend & ~turned & (since_s > 2.0)
+            np.add.at(self.stats["aw_snd"], _clip((since_s[turned] / 0.1).astype(np.int64), 0, 19), 1.0)
+            self.stats["aw_snd"][20] += float(never_turned.sum())
+            self.aw_pend &= ~(turned | never_turned)
+        new_heard = heard & alive & in_game & ~in_view & ~self.aw_pend & ((clock_s - self.aw_last) >= 1.0)
+        self.aw_last = np.where(heard, clock_s, self.aw_last)
+        if new_heard.any():
+            heard_off_deg = off_view_deg(heard_pos)
+            off_known = new_heard & ~np.isnan(heard_off_deg)
+            faced = off_known & (heard_off_deg <= 30.0)
+            self.stats["aw_snd"][21] += float(faced.sum())
+            pending_new = off_known & ~faced
+            self.aw_pend |= pending_new
+            self.aw_t0 = np.where(pending_new, clock_s, self.aw_t0)
+            self.aw_pos = np.where(pending_new[:, None], heard_pos, self.aw_pos)
 
     def _trk_on(self, foe, grp):
         """(TRACK_TRUTH) [n] bool: a duel's game with both players alive and in play (as PREAIM_PAY's `both`)"""
@@ -192,264 +200,296 @@ class GameTruthPart:
 
     def _trk_cols(self, out, C, s, foe, grp, c, si):
         """(TRACK_TRUTH) aux()'s columns of the belief readout (see TRACK_TRUTH): reads only"""
-        n = self.n
-        ar = np.arange(n)
-        vf_ = np.asarray(s[foe, 3:5], np.float64)
-        out[:, C["en_vfwd"]] = c * vf_[:, 0] + si * vf_[:, 1]
-        out[:, C["en_vleft"]] = -si * vf_[:, 0] + c * vf_[:, 1]
-        for w_ in TRACK_OWN:
-            out[:, C["en_own_" + w_]] = np.asarray(self.has[foe, WEAPONS.index(w_)], np.float32)
+        n_seats = self.n
+        seats = np.arange(n_seats)
+        enemy_vel = np.asarray(s[foe, 3:5], np.float64)
+        out[:, C["en_vfwd"]] = c * enemy_vel[:, 0] + si * enemy_vel[:, 1]
+        out[:, C["en_vleft"]] = -si * enemy_vel[:, 0] + c * enemy_vel[:, 1]
+        for weapon_name in TRACK_OWN:
+            out[:, C["en_own_" + weapon_name]] = np.asarray(self.has[foe, WEAPONS.index(weapon_name)], np.float32)
         out[:, C["trk_on"]] = self._trk_on(foe, grp)
-        u_ = getattr(self, "trk_unseen", None)
-        out[:, C["unseen_s"]] = u_ if (u_ is not None and len(u_) == n) else TRACK_UNSEEN_CAP
-        bel_ = getattr(self, "v02_bel", None)
-        if bel_ is not None and len(bel_) == n:
-            d_ = np.asarray(bel_, np.float64) - s[:, :3]
-            ok_ = np.asarray(self.v02_bel_ok, bool)
-            out[:, C["bel_ok"]] = ok_
-            out[:, C["bel_fwd"]] = np.where(ok_, c * d_[:, 0] + si * d_[:, 1], 0.0)
-            out[:, C["bel_left"]] = np.where(ok_, -si * d_[:, 0] + c * d_[:, 1], 0.0)
-            out[:, C["bel_up"]] = np.where(ok_, d_[:, 2], 0.0)
-            bt_ = getattr(self, "v02_bt_now", None)
-            out[:, C["bel_age"]] = np.asarray(bt_, np.float32) if bt_ is not None and len(bt_) == n else -1.0
+        unseen_s = getattr(self, "trk_unseen", None)
+        out[:, C["unseen_s"]] = unseen_s if (unseen_s is not None and len(unseen_s) == n_seats) else TRACK_UNSEEN_CAP
+        belief = getattr(self, "v02_bel", None)
+        if belief is not None and len(belief) == n_seats:
+            to_belief = np.asarray(belief, np.float64) - s[:, :3]
+            belief_ok = np.asarray(self.v02_bel_ok, bool)
+            out[:, C["bel_ok"]] = belief_ok
+            out[:, C["bel_fwd"]] = np.where(belief_ok, c * to_belief[:, 0] + si * to_belief[:, 1], 0.0)
+            out[:, C["bel_left"]] = np.where(belief_ok, -si * to_belief[:, 0] + c * to_belief[:, 1], 0.0)
+            out[:, C["bel_up"]] = np.where(belief_ok, to_belief[:, 2], 0.0)
+            belief_age = getattr(self, "v02_bt_now", None)
+            out[:, C["bel_age"]] = np.asarray(belief_age, np.float32) if belief_age is not None and len(belief_age) == n_seats else -1.0
         else:
             out[:, C["bel_age"]] = -1.0
-        if True and getattr(self, "es_h", None) is not None:
-            k_ = self._slot(foe)
-            out[:, C["es_stack"]] = self.es_h[ar, k_] + self.es_a[ar, k_]
+        if getattr(self, "es_h", None) is not None:
+            enemy_slot = self._slot(foe)
+            out[:, C["es_stack"]] = self.es_h[seats, enemy_slot] + self.es_a[seats, enemy_slot]
         else:
             out[:, C["es_stack"]] = -1.0
         if TRACK_RACE:                                       # (TRACK_RACE) the seconds of way to the mega and the red armor
             self._race_cols(out, C, s, foe)
         if TRACK_Z:                                          # (TRACK_Z) the zone the enemy stands in; his speed and way, 0.2 s
-            Z_ = self.zones
-            out[:, C["en_zone"]] = Z_.locate(s[foe, :3]) if Z_ is not None else -1
-            out[:, C["zone_n"]] = Z_.k if Z_ is not None else 0
+            zones = self.zones
+            out[:, C["en_zone"]] = zones.locate(s[foe, :3]) if zones is not None else -1
+            out[:, C["zone_n"]] = zones.k if zones is not None else 0
             out[:, C["zone_map"]] = self.zone_map
-            vh_ = getattr(self, "trk_vh", None)
-            if vh_ is not None and vh_.shape[1] == n:
-                cnt_ = np.maximum(self.trk_vc[foe], 1.0)
-                mv_ = vh_[:, foe].sum(0) / cnt_[:, None]
-                out[:, C["en_spd8"]] = _norm(vh_[:, foe], axis=2).sum(0) / cnt_
-                out[:, C["en_mvf8"]] = c * mv_[:, 0] + si * mv_[:, 1]
-                out[:, C["en_mvl8"]] = -si * mv_[:, 0] + c * mv_[:, 1]
-            zs_ = getattr(self, "trk_zseen", None)
-            out[:, C["zone_seen"]] = zs_ if (zs_ is not None and len(zs_) == n) else -1
+            vel_hist = getattr(self, "trk_vh", None)
+            if vel_hist is not None and vel_hist.shape[1] == n_seats:
+                frames = np.maximum(self.trk_vc[foe], 1.0)
+                mean_vel = vel_hist[:, foe].sum(0) / frames[:, None]
+                out[:, C["en_spd8"]] = _norm(vel_hist[:, foe], axis=2).sum(0) / frames
+                out[:, C["en_mvf8"]] = c * mean_vel[:, 0] + si * mean_vel[:, 1]
+                out[:, C["en_mvl8"]] = -si * mean_vel[:, 0] + c * mean_vel[:, 1]
+            zone_seen = getattr(self, "trk_zseen", None)
+            out[:, C["zone_seen"]] = zone_seen if (zone_seen is not None and len(zone_seen) == n_seats) else -1
 
     def aux(self, st=None, fall=None, events=(), died=None):
         """info["aux"] (see AUX_COLS): [players, len(AUX_COLS)] float32, the game as it truly stands now and, given step()'s
         books of the frame (st: the damage by attacker and by victim; fall: the fall damage; events: the frags; died), what
         happened in it. With nothing given the event columns are zero (a simulator's first frame). Reads only: no random
         number, no state changed."""
-        n = self.n
-        s = self.state
-        C = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
-        out = np.zeros((n, len(AUX_COLS)), np.float32)
-        oth = self._others_arr()
-        foe = getattr(self, "foe", None)                     # (a group: the enemy he attends to)
-        if foe is None:
-            foe = oth[:, 0]
-        grp = np.arange(n) // (oth.shape[1] + 1)
-        yr = np.radians(self.yaw)
-        c, si = np.cos(yr), np.sin(yr)
-        d = s[foe, :3] - s[:, :3]
-        out[:, C["en_fwd"]] = c * d[:, 0] + si * d[:, 1]
-        out[:, C["en_left"]] = -si * d[:, 0] + c * d[:, 1]
-        out[:, C["en_up"]] = d[:, 2]
-        kd = self.kind[grp]
-        about = kd != MOVE                                   # (the rounds in which he can see another player)
-        out[:, C["en_alive"]] = about & (self.hp[foe] > 0)
-        out[:, C["en_in_view"]] = np.asarray(self.visible, bool)
-        for k_, id_ in enumerate(self.big_ids):              # the mega, the red armor
-            out[:, C["mega_s"] + k_] = AUX_ITEM_CAP if id_ < 0 else np.where(self.item_up[grp, id_], 0.0,
-                                                                             np.minimum(self.item_t[grp, id_], AUX_ITEM_CAP))
-        out[:, C["x"]:C["x"] + 3] = s[:, :3]
-        out[:, C["yaw"]] = (self.yaw + 180.0) % 360.0 - 180.0
-        out[:, C["pitch"]] = self.pitch
-        out[:, C["eye_h"]] = np.where(self.duck, VIEW_H_DUCK, VIEW_H)
-        sf_ = self.script[foe]                               # what the enemy goes for: a network's seat its intention, the item runner
-        tg_ = np.where(sf_ == 0, self.intent[foe],           # and the lobber what the rule names them, nothing to say of the rest
-                       np.where((sf_ == 3) & (self.sc_persona[foe] != HOLDER) & (self.sc_persona[foe] != WATCHER), self.intent_teach[foe], -1))
-        out[:, C["en_target"]] = np.where(about, tg_, -1)
-        sk_ = self.hp[foe] + self.armor[foe]                 # his stack's band, the weapon in his hand
-        out[:, C["en_band"]] = (sk_ >= AUX_BANDS[0]).astype(np.float32) + (sk_ >= AUX_BANDS[1]) + (sk_ > AUX_BANDS[2])
-        out[:, C["en_weapon"]] = self.weapon[foe]
-        nr_ = np.full(n, -1, np.int64)                       # the landmark nearest the enemy, by seconds of way from where he is
+        n_seats = self.n
+        state = self.state
+        col = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
+        out = np.zeros((n_seats, len(AUX_COLS)), np.float32)
+        others = self._others_arr()
+        enemy = getattr(self, "foe", None)                     # (a group: the enemy he attends to)
+        if enemy is None:
+            enemy = others[:, 0]
+        seat_match = np.arange(n_seats) // (others.shape[1] + 1)
+        yaw_rad = np.radians(self.yaw)
+        yaw_cos, yaw_sin = np.cos(yaw_rad), np.sin(yaw_rad)
+        to_enemy = state[enemy, :3] - state[:, :3]
+        out[:, col["en_fwd"]] = yaw_cos * to_enemy[:, 0] + yaw_sin * to_enemy[:, 1]
+        out[:, col["en_left"]] = -yaw_sin * to_enemy[:, 0] + yaw_cos * to_enemy[:, 1]
+        out[:, col["en_up"]] = to_enemy[:, 2]
+        round_kind = self.kind[seat_match]
+        sees_players = round_kind != MOVE                                   # (the rounds in which he can see another player)
+        out[:, col["en_alive"]] = sees_players & (self.hp[enemy] > 0)
+        out[:, col["en_in_view"]] = np.asarray(self.visible, bool)
+        for big_item, item_id in enumerate(self.big_ids):              # the mega, the red armor
+            out[:, col["mega_s"] + big_item] = (
+                AUX_ITEM_CAP
+                if item_id < 0
+                else np.where(self.item_up[seat_match, item_id], 0.0, np.minimum(self.item_t[seat_match, item_id], AUX_ITEM_CAP))
+            )
+        out[:, col["x"]:col["x"] + 3] = state[:, :3]
+        out[:, col["yaw"]] = (self.yaw + 180.0) % 360.0 - 180.0
+        out[:, col["pitch"]] = self.pitch
+        out[:, col["eye_h"]] = np.where(self.duck, VIEW_H_DUCK, VIEW_H)
+        # what the enemy goes for: a network's seat its intention, the item runner and the lobber what the rule names them,
+        # nothing to say of the rest
+        enemy_script = self.script[enemy]
+        enemy_target = np.where(
+            enemy_script == 0,
+            self.intent[enemy],
+            np.where(
+                (enemy_script == 3) & (self.sc_persona[enemy] != HOLDER) & (self.sc_persona[enemy] != WATCHER), self.intent_teach[enemy], -1
+            ),
+        )
+        out[:, col["en_target"]] = np.where(sees_players, enemy_target, -1)
+        enemy_stack = self.hp[enemy] + self.armor[enemy]                 # his stack's band, the weapon in his hand
+        out[:, col["en_band"]] = (
+            (enemy_stack >= AUX_BANDS[0]).astype(np.float32) + (enemy_stack >= AUX_BANDS[1]) + (enemy_stack > AUX_BANDS[2])
+        )
+        out[:, col["en_weapon"]] = self.weapon[enemy]
+        nearest_landmark = np.full(n_seats, -1, np.int64)  # the landmark nearest the enemy, by seconds of way from where he is
         if self.route is not None:
-            nd_ = self.route.locate(s[foe, :3])
-            bt_ = np.full(n, 1e8, np.float32)                # (a way of 1e8 s or more is no way)
-            for k_ in range(1, len(INTENTS)):                # in the order of INTENTS: of two equally near the first
-                gs_ = self.intent_more.get(k_)               # (NEAREST: the rows of a kind with several items)
-                if gs_ is None:
-                    gs_ = np.array([self.intent_gi[k_]] if self.intent_gi[k_] >= 0 else [], np.int64)
-                gs_ = gs_[gs_ < len(self.route.T)]
-                if k_ == EN_INTENT or not len(gs_):
+            enemy_node = self.route.locate(state[enemy, :3])
+            best_s = np.full(n_seats, 1e8, np.float32)                # (a way of 1e8 s or more is no way)
+            for intent in range(1, len(INTENTS)):             # in the order of INTENTS: of two equally near the first
+                goal_rows = self.intent_more.get(intent)            # (the rows of a kind with several items)
+                if goal_rows is None:
+                    goal_rows = np.array([self.intent_gi[intent]] if self.intent_gi[intent] >= 0 else [], np.int64)
+                goal_rows = goal_rows[goal_rows < len(self.route.T)]
+                if intent == EN_INTENT or not len(goal_rows):
                     continue
-                t_ = self.route.T[gs_][:, nd_].min(0)
-                nr_ = np.where(t_ < bt_, k_, nr_)
-                bt_ = np.minimum(bt_, t_)
-        out[:, C["en_near"]] = np.where(about, nr_, -1)
-        if TRACK_TRUTH:                                      # (v0.3.11) the belief readout's truth (see TRACK_TRUTH)
-            self._trk_cols(out, C, s, foe, grp, c, si)
+                way_s = self.route.T[goal_rows][:, enemy_node].min(0)
+                nearest_landmark = np.where(way_s < best_s, intent, nearest_landmark)
+                best_s = np.minimum(best_s, way_s)
+        out[:, col["en_near"]] = np.where(sees_players, nearest_landmark, -1)
+        if TRACK_TRUTH:                                      # the belief readout's truth (see TRACK_TRUTH)
+            self._trk_cols(out, col, state, enemy, seat_match, yaw_cos, yaw_sin)
         if st is not None:
-            for (i_, v_), d_ in st["by"].items():            # (the damage as booked per attacker: _book)
-                out[i_, C["dmg_dealt"]] += d_
-            out[:, C["dmg_taken"]] = st["dmg_taken"] + (0.0 if fall is None else fall)
-            for e_ in events:
-                if e_["killer"] >= 0 and e_["killer"] != e_["victim"]:
-                    out[e_["killer"], C["frag"]] = 1.0
-                    out[e_["victim"], C["fragged"]] = 1.0
-            for i_, k_ in getattr(self, "aux_take", ()):     # who took the mega (0) or the red armor (1) in this step: he, or
-                c_ = C["mega_take"] + k_                     # another player of his match (he, if both did: a jump run's item stays)
-                out[oth[i_], c_] = np.where(out[oth[i_], c_] == 1.0, 1.0, 2.0)
-                out[i_, c_] = 1.0
+            for (seat, victim), dmg in st["by"].items():            # (the damage as booked per attacker: _book)
+                out[seat, col["dmg_dealt"]] += dmg
+            out[:, col["dmg_taken"]] = st["dmg_taken"] + (0.0 if fall is None else fall)
+            for event in events:
+                if event["killer"] >= 0 and event["killer"] != event["victim"]:
+                    out[event["killer"], col["frag"]] = 1.0
+                    out[event["victim"], col["fragged"]] = 1.0
+            for seat, big_item in getattr(self, "aux_take", ()):     # who took the mega (0) or the red armor (1) in this step: he, or
+                col_idx = col["mega_take"] + big_item  # another player of his match (he, if both did: a jump run's item stays)
+                out[others[seat], col_idx] = np.where(out[others[seat], col_idx] == 1.0, 1.0, 2.0)
+                out[seat, col_idx] = 1.0
         if died is not None:
-            out[:, C["died"]] = died
+            out[:, col["died"]] = died
         if CONTROL_TRUTH:                                    # (CONTROL_TRUTH) no label here: step()'s _ctl_step gives it
-            out[:, C["ctl_lab"]] = -1.0
-            out[:, C["ctl_one"]] = -1.0
-            out[:, C["ctl_mh"]] = -1.0
-            out[:, C["ctl_ra"]] = -1.0
+            out[:, col["ctl_lab"]] = -1.0
+            out[:, col["ctl_one"]] = -1.0
+            out[:, col["ctl_mh"]] = -1.0
+            out[:, col["ctl_ra"]] = -1.0
         if FIGHT_TRUTH:                                      # (FIGHT_TRUTH) no label here: step()'s _fight_step gives it
-            out[:, C["fo_win"]] = -1.0
-            out[:, C["fo_lose"]] = -1.0
+            out[:, col["fo_win"]] = -1.0
+            out[:, col["fo_lose"]] = -1.0
         return out
 
     def _fight_step(self, done, out, st, died):
         """(FIGHT_TRUTH) once a frame at the end of step(): this frame's contacts (damage either way between a player and his enemy)
         and deaths into the books of the last FIGHT_D frames' queries, and the label of the frame FIGHT_D ago into out (info["aux"];
         see FIGHT_TRUTH). State kept for this only: no random number, nothing else reads it"""
-        n, D, PF = self.n, FIGHT_D, FIGHT_PF
-        R_ = D + 1
-        BIG = np.iinfo(np.int64).max
-        oth = self._others_arr()
-        if getattr(self, "fo_fc", None) is None or self.fo_fc.shape != (R_, n):
+        n_seats, delay_frames, contact_frames = self.n, FIGHT_D, FIGHT_PF
+        ring_rows = delay_frames + 1
+        never = np.iinfo(np.int64).max
+        others = self._others_arr()
+        if getattr(self, "fo_fc", None) is None or self.fo_fc.shape != (ring_rows, n_seats):
             self.fo_f = 0
-            self.fo_okq = np.zeros((R_, n), bool)            # per query frame (a ring of R_ rows): a duel's game with both alive,
-            self.fo_fc = np.full((R_, n), BIG, np.int64)      # the first contact at or after it, his first death after it,
-            self.fo_md = np.full((R_, n), BIG, np.int64)      # his enemy's first death after it,
-            self.fo_fd = np.full((R_, n), BIG, np.int64)
-            self.fo_rs = np.zeros((R_, n), bool)             # a round end after it
-        F = self.fo_f
-        C = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
-        ok_ = np.zeros(n, bool)
-        foe = oth[:, 0]                                      # (a duel's enemy; with more players no label: ok_ stays 0)
-        grp = np.arange(n) // (oth.shape[1] + 1)
-        if oth.shape[1] == 1:
-            ok_ = (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k[:n] < 0) & (self.run_k[foe] < 0) & \
-                (self.hp[:n] > 0) & (self.hp[foe] > 0)
-        r0 = F % R_                                         # 1. this frame as a query
-        self.fo_okq[r0] = ok_
-        self.fo_fc[r0], self.fo_md[r0], self.fo_fd[r0], self.fo_rs[r0] = BIG, BIG, BIG, False
-        ct_ = np.zeros(n, bool)                              # 2. this frame's contacts: for the queries of the last PF frames
-        for (i_, v_), d_ in (st["by"].items() if st is not None else ()):
-            if i_ != v_ and d_ > 0 and 0 <= i_ < n and 0 <= v_ < n:
-                ct_[i_] = ct_[v_] = True
-        if ct_.any():
-            rows_ = [(F - j) % R_ for j in range(min(PF, F) + 1)]
-            for r_ in rows_:
-                self.fo_fc[r_, ct_] = np.minimum(self.fo_fc[r_, ct_], F)
-        dd_ = np.asarray(died, bool)[:n] if died is not None else np.zeros(n, bool)
-        dn_ = np.asarray(done, bool)[:n]
-        if dd_.any() or dn_.any():                           # 3. deaths and round ends: for the queries before this frame
-            rows_ = [(F - j) % R_ for j in range(1, min(D, F) + 1)]
-            vi_ = np.nonzero(dd_)[0]
-            fo_ = foe[vi_]
-            for r_ in rows_:
-                self.fo_md[r_, vi_] = np.minimum(self.fo_md[r_, vi_], F)
-                self.fo_fd[r_, fo_] = np.minimum(self.fo_fd[r_, fo_], F)
-                self.fo_rs[r_, dn_] = True
-        out[:, C["fo_age"]] = min(F, D + 1)
-        out[:, C["fo_ok"]] = ok_
-        if F >= D:                                           # 4. the label of the frame D ago
-            q, rq = F - D, (F - D) % R_
-            lab_ = self.fo_okq[rq] & (self.fo_fc[rq] <= q + PF) & ~self.fo_rs[rq]
-            md_, fd_ = self.fo_md[rq], self.fo_fd[rq]
-            win_ = (fd_ <= F) & (fd_ <= md_)
-            lose_ = (md_ <= F) & (md_ <= fd_)
-            out[:, C["fo_win"]] = np.where(lab_, win_.astype(np.float32), -1.0)
-            out[:, C["fo_lose"]] = np.where(lab_, lose_.astype(np.float32), -1.0)
-        self.fo_f = F + 1
+            self.fo_okq = np.zeros((ring_rows, n_seats), bool)  # per query frame (a ring of ring_rows rows): a duel's game with both alive,
+            self.fo_fc = np.full((ring_rows, n_seats), never, np.int64)      # the first contact at or after it, his first death after it,
+            self.fo_md = np.full((ring_rows, n_seats), never, np.int64)      # his enemy's first death after it,
+            self.fo_fd = np.full((ring_rows, n_seats), never, np.int64)
+            self.fo_rs = np.zeros((ring_rows, n_seats), bool)             # a round end after it
+        frame = self.fo_f
+        col = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
+        query_ok = np.zeros(n_seats, bool)
+        enemy = others[:, 0]                                      # (a duel's enemy; with more players no label: query_ok stays 0)
+        seat_match = np.arange(n_seats) // (others.shape[1] + 1)
+        if others.shape[1] == 1:
+            query_ok = (
+                (self.kind[seat_match] == NORMAL)
+                & (self.mode[seat_match] < 0)
+                & (self.run_k[:n_seats] < 0)
+                & (self.run_k[enemy] < 0)
+                & (self.hp[:n_seats] > 0)
+                & (self.hp[enemy] > 0)
+            )
+        row_now = frame % ring_rows                                         # 1. this frame as a query
+        self.fo_okq[row_now] = query_ok
+        self.fo_fc[row_now], self.fo_md[row_now], self.fo_fd[row_now], self.fo_rs[row_now] = never, never, never, False
+        contact = np.zeros(n_seats, bool)                              # 2. this frame's contacts: for the queries of the last contact_frames frames
+        for (attacker, victim), dmg in (st["by"].items() if st is not None else ()):
+            if attacker != victim and dmg > 0 and 0 <= attacker < n_seats and 0 <= victim < n_seats:
+                contact[attacker] = contact[victim] = True
+        if contact.any():
+            rows = [(frame - j) % ring_rows for j in range(min(contact_frames, frame) + 1)]
+            for row in rows:
+                self.fo_fc[row, contact] = np.minimum(self.fo_fc[row, contact], frame)
+        died_now = np.asarray(died, bool)[:n_seats] if died is not None else np.zeros(n_seats, bool)
+        done_now = np.asarray(done, bool)[:n_seats]
+        if died_now.any() or done_now.any():                           # 3. deaths and round ends: for the queries before this frame
+            rows = [(frame - j) % ring_rows for j in range(1, min(delay_frames, frame) + 1)]
+            victims = np.nonzero(died_now)[0]
+            their_enemies = enemy[victims]
+            for row in rows:
+                self.fo_md[row, victims] = np.minimum(self.fo_md[row, victims], frame)
+                self.fo_fd[row, their_enemies] = np.minimum(self.fo_fd[row, their_enemies], frame)
+                self.fo_rs[row, done_now] = True
+        out[:, col["fo_age"]] = min(frame, delay_frames + 1)
+        out[:, col["fo_ok"]] = query_ok
+        if frame >= delay_frames:                                           # 4. the label of the frame delay_frames ago
+            query_frame, query_row = frame - delay_frames, (frame - delay_frames) % ring_rows
+            labelled = self.fo_okq[query_row] & (self.fo_fc[query_row] <= query_frame + contact_frames) & ~self.fo_rs[query_row]
+            my_death, enemy_death = self.fo_md[query_row], self.fo_fd[query_row]
+            won = (enemy_death <= frame) & (enemy_death <= my_death)
+            lost = (my_death <= frame) & (my_death <= enemy_death)
+            out[:, col["fo_win"]] = np.where(labelled, won.astype(np.float32), -1.0)
+            out[:, col["fo_lose"]] = np.where(labelled, lost.astype(np.float32), -1.0)
+        self.fo_f = frame + 1
 
     def _ctl_step(self, done, out):
         """(CONTROL_TRUTH) once a frame at the end of step(): the books of the mega's and the red armor's spawns (who took
         each), and the label "in control" of the frame CONTROL_D ago into out (info["aux"]; see CONTROL_TRUTH). State kept
         for this only: no random number, nothing else reads it"""
-        n, D, M = self.n, CONTROL_D, CONTROL_M
-        oth = self._others_arr()
-        per = oth.shape[1] + 1
-        G = n // per
-        grp = np.arange(n) // per
-        if getattr(self, "ctl_sp", None) is None or self.ctl_sp.shape[0] != G:
+        n_seats, delay_frames, slots_per_item = self.n, CONTROL_D, CONTROL_M
+        others = self._others_arr()
+        seats_per_match = others.shape[1] + 1
+        n_matches = n_seats // seats_per_match
+        seat_match = np.arange(n_seats) // seats_per_match
+        if getattr(self, "ctl_sp", None) is None or self.ctl_sp.shape[0] != n_matches:
             self.ctl_f = 0                                   # frames since the books began
-            self.ctl_rnd = np.zeros(G, np.int64)             # the round each match is in (a count of its ends)
-            self.ctl_sp = np.zeros((G, 2, M), np.int64)      # per match and item: an instance's spawn frame,
-            self.ctl_tk = np.full((G, 2, M), np.iinfo(np.int64).max, np.int64)   # the frame it was taken (max: not yet),
-            self.ctl_by = np.full((G, 2, M), -1, np.int64)   # by whom, its round (-1: an empty slot)
-            self.ctl_rn = np.full((G, 2, M), -1, np.int64)
-            self.ctl_open = np.full((G, 2), -1, np.int64)    # the slot of the instance lying there now (-1: none)
-            self.ctl_next = np.zeros((G, 2), np.int64)       # the next slot to write
-            self.ctl_q_ok = np.zeros((D, n), bool)           # the last D frames: a duel's game, the round
-            self.ctl_q_rn = np.zeros((D, G), np.int64)
-        F = self.ctl_f
-        for i_, k_ in getattr(self, "aux_take", ()):         # 1. this frame's takes close the instance lying there
-            g_ = int(grp[i_])
-            s_ = self.ctl_open[g_, k_]
-            if s_ >= 0:
-                self.ctl_tk[g_, k_, s_], self.ctl_by[g_, k_, s_] = F, int(i_)
-                self.ctl_open[g_, k_] = -1
-        dg_ = np.zeros(G, bool)                              # 2. a round's end: what lies there stays untaken in that round
-        np.logical_or.at(dg_, grp, np.asarray(done, bool))
-        self.ctl_rnd += dg_
-        self.ctl_open[dg_] = -1
-        for k_, id_ in enumerate(self.big_ids):              # 3. an item lying there with no open instance has come up
-            if id_ < 0:
+            self.ctl_rnd = np.zeros(n_matches, np.int64)             # the round each match is in (a count of its ends)
+            self.ctl_sp = np.zeros((n_matches, 2, slots_per_item), np.int64)      # per match and item: an instance's spawn frame,
+            # the frame it was taken (max: not yet),
+            self.ctl_tk = np.full((n_matches, 2, slots_per_item), np.iinfo(np.int64).max, np.int64)
+            self.ctl_by = np.full((n_matches, 2, slots_per_item), -1, np.int64)   # by whom, its round (-1: an empty slot)
+            self.ctl_rn = np.full((n_matches, 2, slots_per_item), -1, np.int64)
+            self.ctl_open = np.full((n_matches, 2), -1, np.int64)    # the slot of the instance lying there now (-1: none)
+            self.ctl_next = np.zeros((n_matches, 2), np.int64)       # the next slot to write
+            self.ctl_q_ok = np.zeros((delay_frames, n_seats), bool)           # the last delay_frames frames: a duel's game, the round
+            self.ctl_q_rn = np.zeros((delay_frames, n_matches), np.int64)
+        frame = self.ctl_f
+        for taker, item in getattr(self, "aux_take", ()):         # 1. this frame's takes close the instance lying there
+            match = int(seat_match[taker])
+            slot = self.ctl_open[match, item]
+            if slot >= 0:
+                self.ctl_tk[match, item, slot], self.ctl_by[match, item, slot] = frame, int(taker)
+                self.ctl_open[match, item] = -1
+        round_ended = np.zeros(n_matches, bool)                              # 2. a round's end: what lies there stays untaken in that round
+        np.logical_or.at(round_ended, seat_match, np.asarray(done, bool))
+        self.ctl_rnd += round_ended
+        self.ctl_open[round_ended] = -1
+        for item, item_id in enumerate(self.big_ids):              # 3. an item lying there with no open instance has come up
+            if item_id < 0:
                 continue
-            new_ = np.nonzero(self.item_up[:G, id_] & (self.ctl_open[:, k_] < 0))[0]
-            for g_ in new_:
-                s_ = int(self.ctl_next[g_, k_])
-                self.ctl_sp[g_, k_, s_], self.ctl_tk[g_, k_, s_] = F, np.iinfo(np.int64).max
-                self.ctl_by[g_, k_, s_], self.ctl_rn[g_, k_, s_] = -1, self.ctl_rnd[g_]
-                self.ctl_open[g_, k_] = s_
-                self.ctl_next[g_, k_] = (s_ + 1) % M
-        ok_ = np.zeros(n, bool)                              # this frame as a query: a duel's game (trk_on without "alive")
-        if oth.shape[1] == 1:
-            foe = oth[:, 0]
-            ok_ = (self.kind[grp] == NORMAL) & (self.mode[grp] < 0) & (self.run_k[:n] < 0) & (self.run_k[foe] < 0)
-        C = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
-        out[:, C["ctl_age"]] = min(F, D + 1)
-        out[:, C["ctl_ok"]] = ok_
-        if F >= D:                                           # 4. the label of the frame D ago, from the books
-            q = F - D
-            qok = self.ctl_q_ok[q % D]
-            qrn = self.ctl_q_rn[q % D]
-            sp = self.ctl_sp.reshape(G, 2 * M)
-            tk = self.ctl_tk.reshape(G, 2 * M)
-            by = self.ctl_by.reshape(G, 2 * M)
-            rn = self.ctl_rn.reshape(G, 2 * M)
-            cand = (rn == qrn[:, None]) & (tk > q) & (sp <= F)
-            key_ = np.where(cand, sp, np.iinfo(np.int64).max)
-            od_ = np.argsort(key_, axis=1, kind="stable")[:, :2]
-            ga_ = np.arange(G)[:, None]
-            c2_ = cand[ga_, od_]                             # [G, 2]: the first two instances after the query frame
-            taken_ = tk[ga_, od_] <= F
-            live_ = self.ctl_rnd == qrn                      # the round of the query frame goes on (an untaken one: 0.5)
-            res_ = c2_ & (taken_ | live_[:, None])           # resolved: taken, or lying there all the horizon
-            byq_ = by[ga_, od_][grp]                         # [n, 2]
-            v_ = np.where(taken_[grp], (byq_ == np.arange(n)[:, None]).astype(np.float32), 0.5)
-            one_ = qok & res_[grp, 0]
-            two_ = qok & res_[grp, 0] & res_[grp, 1]
-            out[:, C["ctl_one"]] = np.where(one_, v_[:, 0], -1.0)
-            out[:, C["ctl_lab"]] = np.where(two_, v_.mean(1), -1.0)
-            for k_, c_ in ((0, "ctl_mh"), (1, "ctl_ra")):       # each item alone: its first instance after the query frame
-                ck_ = cand[:, k_ * M:(k_ + 1) * M]
-                j_ = np.argmin(np.where(ck_, sp[:, k_ * M:(k_ + 1) * M], np.iinfo(np.int64).max), axis=1) + k_ * M
-                h_ = ck_.any(1)
-                tj_ = tk[np.arange(G), j_] <= F
-                r_ = h_ & (tj_ | live_)
-                vj_ = np.where(tj_[grp], (by[np.arange(G), j_][grp] == np.arange(n)).astype(np.float32), 0.5)
-                out[:, C[c_]] = np.where(qok & r_[grp], vj_, -1.0)
-        self.ctl_q_ok[F % D] = ok_                           # 5. this frame into the ring of queries
-        self.ctl_q_rn[F % D] = self.ctl_rnd
-        self.ctl_f = F + 1
-
+            came_up = np.nonzero(self.item_up[:n_matches, item_id] & (self.ctl_open[:, item] < 0))[0]
+            for match in came_up:
+                slot = int(self.ctl_next[match, item])
+                self.ctl_sp[match, item, slot], self.ctl_tk[match, item, slot] = frame, np.iinfo(np.int64).max
+                self.ctl_by[match, item, slot], self.ctl_rn[match, item, slot] = -1, self.ctl_rnd[match]
+                self.ctl_open[match, item] = slot
+                self.ctl_next[match, item] = (slot + 1) % slots_per_item
+        query_ok = np.zeros(n_seats, bool)                              # this frame as a query: a duel's game (trk_on without "alive")
+        if others.shape[1] == 1:
+            enemy = others[:, 0]
+            query_ok = (
+                (self.kind[seat_match] == NORMAL) & (self.mode[seat_match] < 0) & (self.run_k[:n_seats] < 0) & (self.run_k[enemy] < 0)
+            )
+        col = {k_: i_ for i_, k_ in enumerate(AUX_COLS)}
+        out[:, col["ctl_age"]] = min(frame, delay_frames + 1)
+        out[:, col["ctl_ok"]] = query_ok
+        if frame >= delay_frames:                                           # 4. the label of the frame delay_frames ago, from the books
+            query_frame = frame - delay_frames
+            query_ok_then = self.ctl_q_ok[query_frame % delay_frames]
+            query_round = self.ctl_q_rn[query_frame % delay_frames]
+            spawn_frame = self.ctl_sp.reshape(n_matches, 2 * slots_per_item)
+            taken_frame = self.ctl_tk.reshape(n_matches, 2 * slots_per_item)
+            taken_by = self.ctl_by.reshape(n_matches, 2 * slots_per_item)
+            round_of = self.ctl_rn.reshape(n_matches, 2 * slots_per_item)
+            candidates = (round_of == query_round[:, None]) & (taken_frame > query_frame) & (spawn_frame <= frame)
+            sort_key = np.where(candidates, spawn_frame, np.iinfo(np.int64).max)
+            first_two = np.argsort(sort_key, axis=1, kind="stable")[:, :2]
+            match_col = np.arange(n_matches)[:, None]
+            found = candidates[match_col, first_two]                             # [matches, 2]: the first two instances after the query frame
+            taken = taken_frame[match_col, first_two] <= frame
+            round_goes_on = self.ctl_rnd == query_round                      # the round of the query frame goes on (an untaken one: 0.5)
+            resolved = found & (taken | round_goes_on[:, None])           # resolved: taken, or lying there all the horizon
+            taker_q = taken_by[match_col, first_two][seat_match]                         # [seats, 2]
+            value = np.where(taken[seat_match], (taker_q == np.arange(n_seats)[:, None]).astype(np.float32), 0.5)
+            label_one = query_ok_then & resolved[seat_match, 0]
+            label_two = query_ok_then & resolved[seat_match, 0] & resolved[seat_match, 1]
+            out[:, col["ctl_one"]] = np.where(label_one, value[:, 0], -1.0)
+            out[:, col["ctl_lab"]] = np.where(label_two, value.mean(1), -1.0)
+            for item, col_name in ((0, "ctl_mh"), (1, "ctl_ra")):       # each item alone: its first instance after the query frame
+                item_candidates = candidates[:, item * slots_per_item:(item + 1) * slots_per_item]
+                first_idx = (
+                    np.argmin(
+                        np.where(
+                            item_candidates, spawn_frame[:, item * slots_per_item : (item + 1) * slots_per_item], np.iinfo(np.int64).max
+                        ),
+                        axis=1,
+                    )
+                    + item * slots_per_item
+                )
+                has_any = item_candidates.any(1)
+                first_taken = taken_frame[np.arange(n_matches), first_idx] <= frame
+                first_resolved = has_any & (first_taken | round_goes_on)
+                first_value = np.where(
+                    first_taken[seat_match],
+                    (taken_by[np.arange(n_matches), first_idx][seat_match] == np.arange(n_seats)).astype(np.float32),
+                    0.5,
+                )
+                out[:, col[col_name]] = np.where(query_ok_then & first_resolved[seat_match], first_value, -1.0)
+        self.ctl_q_ok[frame % delay_frames] = query_ok                           # 5. this frame into the ring of queries
+        self.ctl_q_rn[frame % delay_frames] = self.ctl_rnd
+        self.ctl_f = frame + 1

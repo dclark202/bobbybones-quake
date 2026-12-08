@@ -154,101 +154,108 @@ class NavField:
     """nav graph -> time-to-goal for every node and goal, next hops, fast position lookup"""
 
     def __init__(self, nav_path, goals, world=None, hazard=False, starts=None, drop=None, tele=None, jumps=None):
-        g = json.load(open(nav_path))
-        self.nodes = np.array(g["nodes"], np.float32)
-        n = len(self.nodes)
+        graph = json.load(open(nav_path))
+        self.nodes = np.array(graph["nodes"], np.float32)
+        n_nodes = len(self.nodes)
         # recorded graphs contain junk (other map versions, glitches): with the real map, drop points outside
         # the playable space and only spawn players on points that have floor under them
-        self.valid = np.ones(n, bool)
-        self.spawnable = np.ones(n, bool)
+        self.valid = np.ones(n_nodes, bool)
+        self.spawnable = np.ones(n_nodes, bool)
         if world is not None:
             self.valid = np.array([world.cluster(p) >= 0 for p in self.nodes])
-            floor = world.rays(self.nodes, np.array([[0, 0, -1.0]], np.float32), 64.0)[:, 0] < 1
-            self.spawnable = self.valid & floor
-            if hazard:                                        # v14: no point with its feet in lava or slime
-                wet = (world.contents_n(self.nodes + np.array([0, 0, -23.0], np.float32)) & HAZARD) != 0
-                self.valid &= ~wet
-                self.spawnable &= ~wet
-        radj = [[] for _ in range(n)]
-        have = set()
-        enter = {}                                            # v14: a teleporter link -> its entrance
-        edges = [e for e in g["edges"] if self.valid[e[0]] and self.valid[e[1]] and not (drop and (e[0], e[1]) in drop)]
-        for a, b, t, kind in edges:
-            d = float(_norm(self.nodes[a] - self.nodes[b]))
-            cost = 0.1 if kind == "tele" else (d / RUN if kind == "walk" else max(t, d / 900.0))
+            has_floor = world.rays(self.nodes, np.array([[0, 0, -1.0]], np.float32), 64.0)[:, 0] < 1
+            self.spawnable = self.valid & has_floor
+            if hazard:                                        # no point with its feet in lava or slime
+                in_liquid = (world.contents_n(self.nodes + np.array([0, 0, -23.0], np.float32)) & HAZARD) != 0
+                self.valid &= ~in_liquid
+                self.spawnable &= ~in_liquid
+        links_into = [[] for _ in range(n_nodes)]
+        linked = set()
+        tele_entrance = {}                                    # a teleporter link -> its entrance
+        edges = [e for e in graph["edges"] if self.valid[e[0]] and self.valid[e[1]] and not (drop and (e[0], e[1]) in drop)]
+        for src, dst, time_s, kind in edges:
+            dist_units = float(_norm(self.nodes[src] - self.nodes[dst]))
+            cost = 0.1 if kind == "tele" else (dist_units / RUN if kind == "walk" else max(time_s, dist_units / 900.0))
             if kind == "tele" and tele is not None and len(tele[0]):
-                # v14: a teleporter link costs the walk to its entrance, and one that starts far from the entrance is left
+                # a teleporter link costs the walk to its entrance, and one that starts far from the entrance is left
                 # out (the walking map has links from 360 to 410 units away at 0.1 s: the way then "teleported" from
-                # there, and the network, shown the far exit as its next point, ran at a wall; Battleforged, 2026-10-09)
-                j = int(_norm(tele[1] - self.nodes[b], axis=1).argmin())
-                if _norm(tele[1][j] - self.nodes[b]) < 150.0:
-                    d_in = float(_norm(tele[0][j] - self.nodes[a]))
-                    if d_in > TELE_FAR:
+                # there, and the network, shown the far exit as its next point, ran at a wall)
+                tele_idx = int(_norm(tele[1] - self.nodes[dst], axis=1).argmin())
+                if _norm(tele[1][tele_idx] - self.nodes[dst]) < 150.0:
+                    dist_in_units = float(_norm(tele[0][tele_idx] - self.nodes[src]))
+                    if dist_in_units > TELE_FAR:
                         continue
-                    cost = 0.1 + d_in / RUN
-                    enter[(a, b)] = tele[0][j]
-            radj[b].append((a, cost, kind))
-            have.add((a, b))
-        for a, b, t, kind in edges:                           # flat walking works both ways
-            if kind == "walk" and (b, a) not in have and abs(self.nodes[a][2] - self.nodes[b][2]) < 18:
-                radj[a].append((b, float(_norm(self.nodes[a] - self.nodes[b])) / RUN, "walk"))
+                    cost = 0.1 + dist_in_units / RUN
+                    tele_entrance[(src, dst)] = tele[0][tele_idx]
+            links_into[dst].append((src, cost, kind))
+            linked.add((src, dst))
+        for src, dst, time_s, kind in edges:                           # flat walking works both ways
+            if kind == "walk" and (dst, src) not in linked and abs(self.nodes[src][2] - self.nodes[dst][2]) < 18:
+                links_into[src].append((dst, float(_norm(self.nodes[src] - self.nodes[dst])) / RUN, "walk"))
         self.kd_idx = np.nonzero(self.valid)[0]
         self._kd = cKDTree(self.nodes[self.kd_idx] * np.array([1, 1, 2.0], np.float32))   # vertical counts double
-        self.jumps = list(jumps or [])                        # v15: the pros' jumps as links (sim/jump_links.py)
-        jl = {}                                               # (from, to) -> the jump's index
-        for a, b, t, k in (JL.links(self.jumps, self.nodes, lambda p: self.locate(p)[0], ok=self.valid) if self.jumps else ()):
-            radj[b].append((a, t, "jump"))
-            jl[(a, b)] = k
-        self.radj, self._enter, self._jl = radj, enter, jl     # (kept for sim/ways.py: the second and third sets of ways)
+        self.jumps = list(jumps or [])                        # the pros' jumps as links (jump_links.py)
+        jump_of_link = {}                                               # (from, to) -> the jump's index
+        for src, dst, time_s, jump_idx in (
+            JL.links(self.jumps, self.nodes, lambda p: self.locate(p)[0], ok=self.valid) if self.jumps else ()
+        ):
+            links_into[dst].append((src, time_s, "jump"))
+            jump_of_link[(src, dst)] = jump_idx
+        self.radj, self._enter, self._jl = (
+            links_into,
+            tele_entrance,
+            jump_of_link,
+        )  # (kept for sim/ways.py: the second and third sets of ways)
         self.goals = np.array(goals, np.float32)
-        G = len(goals)
-        self.T = np.full((G, n), 1e9, np.float32)
-        self.next = np.full((G, n), -1, np.int32)
-        self.next_kind = np.zeros((G, n), np.int8)            # 0 walk, 1 air, 2 teleport, 3 one of the pros' jumps
-        self.jlink = np.full((G, n), -1, np.int32)            # the jump the step from a point is (-1: a plain step)
-        self.via = np.full((G, n, 3), np.nan, np.float32) if enter else None    # v14: where to step in, for a teleporter step
-        for gi, gp in enumerate(self.goals):
-            b, _ = self.locate(gp[None])
-            b = int(b[0])
-            dist = {b: 0.0}
-            pq = [(0.0, b)]
-            while pq:
-                d, u = heapq.heappop(pq)
-                if d > dist.get(u, 1e18):
+        n_goals = len(goals)
+        self.T = np.full((n_goals, n_nodes), 1e9, np.float32)
+        self.next = np.full((n_goals, n_nodes), -1, np.int32)
+        self.next_kind = np.zeros((n_goals, n_nodes), np.int8)            # 0 walk, 1 air, 2 teleport, 3 one of the pros' jumps
+        self.jlink = np.full((n_goals, n_nodes), -1, np.int32)            # the jump the step from a point is (-1: a plain step)
+        # where to step in, for a teleporter step
+        self.via = np.full((n_goals, n_nodes, 3), np.nan, np.float32) if tele_entrance else None
+        for goal_idx, goal_pos in enumerate(self.goals):
+            goal_node, _ = self.locate(goal_pos[None])
+            goal_node = int(goal_node[0])
+            time_to_goal = {goal_node: 0.0}
+            queue = [(0.0, goal_node)]
+            while queue:
+                cost_s, node = heapq.heappop(queue)
+                if cost_s > time_to_goal.get(node, 1e18):
                     continue
-                for v, c, kind in radj[u]:                      # v -> u costs c
-                    nd = d + c
-                    if nd < dist.get(v, 1e18):
-                        dist[v] = nd
-                        self.next[gi, v] = u
-                        self.next_kind[gi, v] = {"walk": 0, "air": 1, "tele": 2, "jump": 3}[kind]
-                        self.jlink[gi, v] = jl.get((v, u), -1) if kind == "jump" else -1
+                for other, step_cost, kind in links_into[node]:                      # v -> u costs c
+                    new_cost = cost_s + step_cost
+                    if new_cost < time_to_goal.get(other, 1e18):
+                        time_to_goal[other] = new_cost
+                        self.next[goal_idx, other] = node
+                        self.next_kind[goal_idx, other] = {"walk": 0, "air": 1, "tele": 2, "jump": 3}[kind]
+                        self.jlink[goal_idx, other] = jump_of_link.get((other, node), -1) if kind == "jump" else -1
                         if self.via is not None:
-                            self.via[gi, v] = enter.get((v, u), np.nan)
-                        heapq.heappush(pq, (nd, v))
-            for v, d in dist.items():
-                self.T[gi, v] = d
+                            self.via[goal_idx, other] = tele_entrance.get((other, node), np.nan)
+                        heapq.heappush(queue, (new_cost, other))
+            for other, cost_s in time_to_goal.items():
+                self.T[goal_idx, other] = cost_s
         self.reach = self.T < 1e8
         self.jd = self.ji = None                              # per goal and point: the way to the first jump ahead, and which
         if self.jumps:
-            la = [JL.look_ahead(self.next[gi], self.jlink[gi], self.nodes) for gi in range(G)]
-            self.jd, self.ji = _stack([x[0] for x in la]), _stack([x[1] for x in la])
-        if starts is not None and len(starts):                # v14: a try starts only where the spawn points lead
-            fwd = [[] for _ in range(n)]
-            for b_ in range(n):
-                for a_, c_, k_ in radj[b_]:
-                    fwd[a_].append(b_)
-            seen = np.zeros(n, bool)
+            look_ahead = [JL.look_ahead(self.next[gi], self.jlink[gi], self.nodes) for gi in range(n_goals)]
+            self.jd, self.ji = _stack([x[0] for x in look_ahead]), _stack([x[1] for x in look_ahead])
+        if starts is not None and len(starts):                # a try starts only where the spawn points lead
+            links_from = [[] for _ in range(n_nodes)]
+            for dst_node in range(n_nodes):
+                for src_node, link_cost, link_kind in links_into[dst_node]:
+                    links_from[src_node].append(dst_node)
+            reachable = np.zeros(n_nodes, bool)
             todo = [int(x) for x in np.unique(self.locate(np.asarray(starts, np.float32))[0])]
-            seen[todo] = True
+            reachable[todo] = True
             while todo:
-                u = todo.pop()
-                for v in fwd[u]:
-                    if not seen[v]:
-                        seen[v] = True
-                        todo.append(v)
-            self.live = seen
-            self.spawnable &= seen
+                node = todo.pop()
+                for other in links_from[node]:
+                    if not reachable[other]:
+                        reachable[other] = True
+                        todo.append(other)
+            self.live = reachable
+            self.spawnable &= reachable
 
     def locate(self, pos):
         d, k = self._kd.query(pos * np.array([1, 1, 2.0], np.float32))
@@ -272,7 +279,7 @@ class MoveEnv:
             from qsim import QL_STEP, QL_WADE
             self.w.set_params2(QL_WADE, QL_STEP)
             self.w.add_solids()
-        # Quake Live's physics of B-252 / B-258, from the environment as in duel_env.py (all off: Quake 3's, as before)
+        # Quake Live's physics from the settings, as in the game (all off: Quake 3's)
         ql_float, ql_fwd, ql_land = S.QL_FLOAT, S.QL_FWD, S.QL_LAND
         if ql_float or hasattr(self.w.lib, "qsim_snap"):
             self.w.set_snap(not ql_float)
@@ -291,33 +298,44 @@ class MoveEnv:
         goals = [e["origin"] for e in self.w.entities
                  if e.get("classname", "").startswith(GOAL_CLASSES) and "origin" in e
                  and not (self.v14 and e["classname"] == "item_quad")]
-        starts = [e["origin"] for e in self.w.spawns()]
-        # v15 (jumps): the pros' jumps of this map are links of the walking map, five more inputs tell of a jump ahead
+        spawn_pts = [e["origin"] for e in self.w.spawns()]
+        # the pros' jumps of this map are links of the walking map, five more inputs tell of a jump ahead
         # (zeros on a map without a list), and a share of the tries (jump_p) begins a second or two before a take-off
         self.jump_obs = bool(jumps)
         self.jumps = JL.load(os.path.splitext(os.path.basename(bsp))[0]) if jumps else []
         self.n_items = len(goals)                              # (a plain try's goal is an item; a jump's landing is a goal too, so
         goals = goals + [j_["b"] for j_ in self.jumps]         # that every jump has tries: many lie on no item's shortest way)
-        self.look_p, self.arrive_p = float(look), float(arrive)        # stage C part 2 (see N_C2): the shares of look tries, of arrive tries
+        self.look_p, self.arrive_p = float(look), float(arrive)        # (see N_C2) the shares of look tries, of arrive tries
         self.c2 = N_C2 if (self.look_p > 0 or self.arrive_p > 0 or c2) else 0     # ... and how many inputs there are for them
         self.n_plain = len(goals)                              # (the goals of the plain tries and of the jumps' tries end here)
         if self.arrive_p > 0:                                  # the places to stand at, as goals after them
             goals = goals + arrive_points(self.w, nav_path, os.path.splitext(os.path.basename(bsp))[0], self.v14)
-        self.field = NavField(nav_path, goals, world=self.w, hazard=self.v14, starts=starts if self.v14 else None,
-                              drop=shut_teleports(self.w, nav_path) if self.v14 else None,
-                              tele=teleports(self.w) if self.v14 else None, jumps=self.jumps)
+        self.field = NavField(
+            nav_path,
+            goals,
+            world=self.w,
+            hazard=self.v14,
+            starts=spawn_pts if self.v14 else None,
+            drop=shut_teleports(self.w, nav_path) if self.v14 else None,
+            tele=teleports(self.w) if self.v14 else None,
+            jumps=self.jumps,
+        )
         self.jump_p = float(jump_p) if self.jumps else 0.0
         self.try_by_k = {}                                     # jump -> [(goal, the points a try can begin at)]
-        for g_ in range(self.n_plain if self.jumps else 0):    # (not the arrive tries' goals: a jump's try is to an item or its landing)
-            for k_ in range(len(self.jumps)):
-                st_ = np.nonzero((self.field.ji[g_] == k_) & (self.field.jd[g_] > JL.run_up(self.jumps[k_]["need"]))
-                                 & (self.field.jd[g_] < 1300.0) & self.field.spawnable)[0]
-                if len(st_):
-                    self.try_by_k.setdefault(k_, []).append((g_, st_))
+        for goal in range(self.n_plain if self.jumps else 0):    # (not the arrive tries' goals: a jump's try is to an item or its landing)
+            for jump in range(len(self.jumps)):
+                start_nodes = np.nonzero(
+                    (self.field.ji[goal] == jump)
+                    & (self.field.jd[goal] > JL.run_up(self.jumps[jump]["need"]))
+                    & (self.field.jd[goal] < 1300.0)
+                    & self.field.spawnable
+                )[0]
+                if len(start_nodes):
+                    self.try_by_k.setdefault(jump, []).append((goal, start_nodes))
         self.jump_a = np.array([j["a"] for j in self.jumps], np.float32).reshape(-1, 3)
         self.jump_b = np.array([j["b"] for j in self.jumps], np.float32).reshape(-1, 3)
-        self.hand = bool(hand)                                 # v15: his finger limits on the keys, and five inputs of what the hand holds
-        self.mouse = bool(mouse)                               # v15: his mouse (see mouse_turn), and three inputs of what it does
+        self.hand = bool(hand)                                 # his finger limits on the keys, and five inputs of what the hand holds
+        self.mouse = bool(mouse)                               # his mouse (see mouse_turn), and three inputs of what it does
         self.mouse_rev = float(mouse_rev)                      # ... the frames between two changes of the turn's direction
         self.mv = np.zeros(n, np.float32)                      # the view's turning speed, degrees a frame
         self.turn_dir = np.zeros(n, np.float32)                # the direction the hand turns (-1, 0 at the start, 1)
@@ -334,9 +352,9 @@ class MoveEnv:
         self.at_edge = np.zeros(n, bool)
         self.fall_dmg = np.zeros(n, np.float32)
         self.spawn_nodes = np.nonzero(self.field.spawnable)[0]
-        # stage C part 2: the arrive tries' goals that tries can start for, and each player's books
-        t_ = self.field.T[self.n_plain:][:, self.spawn_nodes]
-        self.arr_goals = self.n_plain + np.nonzero(((t_ >= min_goal_time) & (t_ <= 15.0)).sum(1) >= 20)[0]
+        # (see N_C2) the arrive tries' goals that tries can start for, and each player's books
+        spawn_times_s = self.field.T[self.n_plain:][:, self.spawn_nodes]
+        self.arr_goals = self.n_plain + np.nonzero(((spawn_times_s >= min_goal_time) & (spawn_times_s <= 15.0)).sum(1) >= 20)[0]
         self.look_nodes = self.field.nodes[self.field.kd_idx]  # the points a look point is taken from
         self.look_try = np.zeros(n, bool)                      # a look try,
         self.look_on = np.zeros(n, bool)                       # ... a look direction is given now,
@@ -355,10 +373,10 @@ class MoveEnv:
         self.max_goal_time, self.min_goal_time = max_goal_time, min_goal_time
         nodes = self.field.nodes
         self.zmin = float(nodes[:, 2].min()) - 300
-        ang = np.linspace(0, 2 * np.pi, N_WALL, endpoint=False)
-        self.wall_dirs = _stack([np.cos(ang), np.sin(ang), np.zeros_like(ang)], 1).astype(np.float32)
-        fang = np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False)
-        self.floor_off = _stack([np.cos(fang), np.sin(fang)], 1).astype(np.float32) * 96.0
+        wall_angles = np.linspace(0, 2 * np.pi, N_WALL, endpoint=False)
+        self.wall_dirs = _stack([np.cos(wall_angles), np.sin(wall_angles), np.zeros_like(wall_angles)], 1).astype(np.float32)
+        floor_angles = np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False)
+        self.floor_off = _stack([np.cos(floor_angles), np.sin(floor_angles)], 1).astype(np.float32) * 96.0
         self.goal = np.zeros(n, np.int32)
         self.yaw = np.zeros(n, np.float32)
         self.t = np.zeros(n, np.float32)
@@ -372,7 +390,7 @@ class MoveEnv:
         self.state = self.w.state()
 
     def _reset(self, i):
-        f = self.field
+        field = self.field
         self.try_k[i], self.crossed[i], self.at_edge[i] = -1, False, False
         self.key_last[i], self.key_req[i], self.key_hold[i], self.key_tok[i] = (1, 1, 0), (1, 1, 0), 99, KEY_BURST
         self.mv[i], self.turn_dir[i], self.rev_wait[i] = 0.0, 0.0, 0.0
@@ -380,39 +398,41 @@ class MoveEnv:
             self._c2_clear(i)
         if self.arrive_p and len(self.arr_goals) and self.rng.random() < self.arrive_p:     # an arrive try: to a place, and stand there
             for _ in range(50):
-                g = int(self.arr_goals[self.rng.integers(len(self.arr_goals))])
+                goal = int(self.arr_goals[self.rng.integers(len(self.arr_goals))])
                 node = int(self.spawn_nodes[self.rng.integers(len(self.spawn_nodes))])
-                T = f.T[g, node]
-                if self.min_goal_time <= T <= self.max_goal_time and f.next[g, node] >= 0:
+                est_s = field.T[goal, node]
+                if self.min_goal_time <= est_s <= self.max_goal_time and field.next[goal, node] >= 0:
                     break
             self.stand[i], self.arr_len[i] = True, self.rng.uniform(*STAND_T)
         elif self.jump_p and self.try_by_k and self.rng.random() < self.jump_p:
-            ks = list(self.try_by_k)                           # (every jump as often as any other)
-            k = int(ks[self.rng.integers(len(ks))])
-            g, st = self.try_by_k[k][int(self.rng.integers(len(self.try_by_k[k])))]
-            node = int(st[self.rng.integers(len(st))])
-            T = f.T[g, node]
-            self.try_k[i] = k
+            jumps = list(self.try_by_k)                           # (every jump as often as any other)
+            jump = int(jumps[self.rng.integers(len(jumps))])
+            goal, start_nodes = self.try_by_k[jump][int(self.rng.integers(len(self.try_by_k[jump])))]
+            node = int(start_nodes[self.rng.integers(len(start_nodes))])
+            est_s = field.T[goal, node]
+            self.try_k[i] = jump
         else:
             for _ in range(50):
-                g = int(self.rng.integers(getattr(self, "n_items", len(self.goal_pos))))
+                goal = int(self.rng.integers(getattr(self, "n_items", len(self.goal_pos))))
                 node = int(self.spawn_nodes[self.rng.integers(len(self.spawn_nodes))])
-                T = f.T[g, node]
-                if self.min_goal_time <= T <= self.max_goal_time and f.next[g, node] >= 0:
+                est_s = field.T[goal, node]
+                if self.min_goal_time <= est_s <= self.max_goal_time and field.next[goal, node] >= 0:
                     break
-        nxt = f.nodes[f.next[g, node]]
-        p = f.nodes[node]
-        face = math.degrees(math.atan2(nxt[1] - p[1], nxt[0] - p[0])) + float(self.rng.uniform(-90, 90) if self.try_k[i] < 0 else self.rng.uniform(-40, 40))
-        self.w.reset(i, (p[0], p[1], p[2] + 2.0), (0, 0, 0), face)
-        self.goal[i], self.yaw[i], self.t[i] = g, face, 0.0
-        self.phi[i] = T
-        self.best_phi[i] = T
-        self.start_phi[i] = T
+        next_pt = field.nodes[field.next[goal, node]]
+        start_pt = field.nodes[node]
+        face_deg = math.degrees(math.atan2(next_pt[1] - start_pt[1], next_pt[0] - start_pt[0])) + float(
+            self.rng.uniform(-90, 90) if self.try_k[i] < 0 else self.rng.uniform(-40, 40)
+        )
+        self.w.reset(i, (start_pt[0], start_pt[1], start_pt[2] + 2.0), (0, 0, 0), face_deg)
+        self.goal[i], self.yaw[i], self.t[i] = goal, face_deg, 0.0
+        self.phi[i] = est_s
+        self.best_phi[i] = est_s
+        self.start_phi[i] = est_s
         self.stall[i] = 0.0
-        self.limit[i] = 2.0 * T + 5.0
+        self.limit[i] = 2.0 * est_s + 5.0
         if self.look_p and self.rng.random() < self.look_p:    # a look try: somewhere to look while he runs (any kind of try)
             self.look_try[i] = True
-            self._look_draw(i, p, math.degrees(math.atan2(nxt[1] - p[1], nxt[0] - p[0])))
+            self._look_draw(i, start_pt, math.degrees(math.atan2(next_pt[1] - start_pt[1], next_pt[0] - start_pt[0])))
 
     def place(self, i, pos, yaw, goal_idx):
         """start player i at pos facing yaw, heading for goal goal_idx (evaluation)"""
@@ -429,80 +449,103 @@ class MoveEnv:
         self.state = self.w.state()
 
     def observe(self):
-        s = self.state
-        pos, vel, ground = s[:, :3], s[:, 3:6], s[:, 6]
-        yaw = np.radians(self.yaw)
-        c, si = np.cos(yaw), np.sin(yaw)
+        state = self.state
+        pos, vel, ground = state[:, :3], state[:, 3:6], state[:, 6]
+        yaw_rad = np.radians(self.yaw)
+        yaw_cos, yaw_sin = np.cos(yaw_rad), np.sin(yaw_rad)
 
         def rot(v):                                          # world xy -> view frame (forward, left)
-            return _stack([c * v[:, 0] + si * v[:, 1], -si * v[:, 0] + c * v[:, 1], v[:, 2]], 1)
-        f = self.field
-        pre_ = getattr(self, "pre", None)                     # (duel_env's legs: the nearest nodes and the wall and floor rays its
+            return _stack([yaw_cos * v[:, 0] + yaw_sin * v[:, 1], -yaw_sin * v[:, 0] + yaw_cos * v[:, 1], v[:, 2]], 1)
+        field = self.field
+        pre = getattr(self, "pre", None)                     # (duel_env's legs: the nearest nodes and the wall and floor rays its
         self.pre = None                                       # caller worked out already for exactly these players; used once)
-        if pre_ is not None and pre_[0] is not None:
-            idx = pre_[0]
+        if pre is not None and pre[0] is not None:
+            node = pre[0]
         else:
-            idx, _ = f.locate(pos)
-        wps, kinds = [], []
-        cur = idx
+            node, _ = field.locate(pos)
+        waypoints, step_kinds = [], []
+        cur_node = node
         for _ in range(4):
-            nx = f.next[self.goal, cur]
-            ok = nx >= 0
-            kinds.append(np.where(ok, f.next_kind[self.goal, cur], 0).astype(np.float32))
-            via = f.via[self.goal, cur] if getattr(f, "via", None) is not None else None
-            cur = np.where(ok, nx, cur)
-            wp = f.nodes[cur]
-            if via is not None:                               # v14: a step through a teleporter is shown as its entrance, not
-                wp = np.where((ok & ~np.isnan(via[:, 0]))[:, None], via, wp)       # as the far place it takes him to
-            wps.append(rot(wp - pos) / 512.0)
-        goal = rot(self.goal_pos[self.goal] - pos) / 2000.0
+            next_node = field.next[self.goal, cur_node]
+            has_next = next_node >= 0
+            step_kinds.append(np.where(has_next, field.next_kind[self.goal, cur_node], 0).astype(np.float32))
+            via = field.via[self.goal, cur_node] if getattr(field, "via", None) is not None else None
+            cur_node = np.where(has_next, next_node, cur_node)
+            waypoint = field.nodes[cur_node]
+            if via is not None:                               # a step through a teleporter is shown as its entrance, not
+                waypoint = np.where((has_next & ~np.isnan(via[:, 0]))[:, None], via, waypoint)       # as the far place it takes him to
+            waypoints.append(rot(waypoint - pos) / 512.0)
+        goal_rel = rot(self.goal_pos[self.goal] - pos) / 2000.0
         # wall rays turn with the view so the first one always points forward
-        if pre_ is not None and pre_[1] is not None:
-            walls = pre_[1]
-            floors = self._floor_rays(pos, c, si, fr=pre_[2], st_pre=(pre_[3] if len(pre_) > 3 else None))
+        if pre is not None and pre[1] is not None:
+            walls = pre[1]
+            floors = self._floor_rays(pos, yaw_cos, yaw_sin, fr=pre[2], st_pre=(pre[3] if len(pre) > 3 else None))
         else:
-            wd = self.wall_dirs
-            dirs = np.stack([c[:, None] * wd[None, :, 0] - si[:, None] * wd[None, :, 1],
-                             si[:, None] * wd[None, :, 0] + c[:, None] * wd[None, :, 1],
-                             np.zeros((self.n, N_WALL), np.float32)], 2)
-            walls = self.w.rays_each(pos, dirs, 512.0)
-            floors = self._floor_rays(pos, c, si)
-        parts = [rot(vel) / 400.0, ground[:, None], *wps, _stack(kinds, 1) / 2.0,
-                 goal, (self.phi / 10.0)[:, None], walls, floors]
-        if getattr(self, "jump_obs", False):                   # v15: the jump ahead on his way (sim/jump_links.py)
-            if getattr(f, "ji", None) is not None:
-                jo = JL.inputs(f.jumps, f.jd[self.goal, idx], f.ji[self.goal, idx], _norm(f.nodes[idx] - pos, axis=1))
+            wall_dirs = self.wall_dirs
+            wall_ray_dirs = np.stack(
+                [
+                    yaw_cos[:, None] * wall_dirs[None, :, 0] - yaw_sin[:, None] * wall_dirs[None, :, 1],
+                    yaw_sin[:, None] * wall_dirs[None, :, 0] + yaw_cos[:, None] * wall_dirs[None, :, 1],
+                    np.zeros((self.n, N_WALL), np.float32),
+                ],
+                2,
+            )
+            walls = self.w.rays_each(pos, wall_ray_dirs, 512.0)
+            floors = self._floor_rays(pos, yaw_cos, yaw_sin)
+        parts = [
+            rot(vel) / 400.0,
+            ground[:, None],
+            *waypoints,
+            _stack(step_kinds, 1) / 2.0,
+            goal_rel,
+            (self.phi / 10.0)[:, None],
+            walls,
+            floors,
+        ]
+        if getattr(self, "jump_obs", False):                   # the jump ahead on his way (jump_links.py)
+            if getattr(field, "ji", None) is not None:
+                jump_in = JL.inputs(
+                    field.jumps, field.jd[self.goal, node], field.ji[self.goal, node], _norm(field.nodes[node] - pos, axis=1)
+                )
             else:
-                jo = np.zeros((len(pos), JL.N_JUMP), np.float32)
-            parts.append(jo)
-        if getattr(self, "hand", False):                       # v15: what his hand holds and can do
-            ho = np.concatenate([(self.key_last[:, :2] - 1).astype(np.float32), self.key_last[:, 2:3].astype(np.float32),
-                                 (self.key_tok / KEY_BURST)[:, None],
-                                 (self.key_wait / KEY_EVERY)[:, None].astype(np.float32)], 1)
-            parts.append(ho)
-        if getattr(self, "mouse", False):                      # v15: what his mouse is doing
-            mo = _stack([self.mv / TURN_CAP, self.turn_dir, self.rev_wait / getattr(self, "mouse_rev", MOUSE_REV)], 1).astype(np.float32)
-            parts.append(mo)
-        if getattr(self, "c2", 0):                             # stage C part 2: where to look, and that he is to stand at the goal
-            co = np.zeros((len(pos), N_C2), np.float32)        # (zeros where nothing is given, or nobody has set it: a teacher's asker)
-            lk = getattr(self, "look_on", None)
-            if lk is not None and len(lk) == len(pos) and lk.any():
-                co[:, 0] = np.where(lk, self.look_angle(pos) / 90.0, 0.0)
-                co[:, 1] = lk
-            st_ = getattr(self, "stand", None)
-            if st_ is not None and len(st_) == len(pos):
-                co[:, 2] = st_
-            parts.append(co)
+                jump_in = np.zeros((len(pos), JL.N_JUMP), np.float32)
+            parts.append(jump_in)
+        if getattr(self, "hand", False):                       # what his hand holds and can do
+            hand_in = np.concatenate(
+                [
+                    (self.key_last[:, :2] - 1).astype(np.float32),
+                    self.key_last[:, 2:3].astype(np.float32),
+                    (self.key_tok / KEY_BURST)[:, None],
+                    (self.key_wait / KEY_EVERY)[:, None].astype(np.float32),
+                ],
+                1,
+            )
+            parts.append(hand_in)
+        if getattr(self, "mouse", False):                      # what his mouse is doing
+            mouse_in = _stack([self.mv / TURN_CAP, self.turn_dir, self.rev_wait / getattr(self, "mouse_rev", MOUSE_REV)], 1).astype(
+                np.float32
+            )
+            parts.append(mouse_in)
+        if getattr(self, "c2", 0):                             # (see N_C2) where to look, and that he is to stand at the goal
+            c2_in = np.zeros((len(pos), N_C2), np.float32)        # (zeros where nothing is given, or nobody has set it: a teacher's asker)
+            look_on = getattr(self, "look_on", None)
+            if look_on is not None and len(look_on) == len(pos) and look_on.any():
+                c2_in[:, 0] = np.where(look_on, self.look_angle(pos) / 90.0, 0.0)
+                c2_in[:, 1] = look_on
+            stand = getattr(self, "stand", None)
+            if stand is not None and len(stand) == len(pos):
+                c2_in[:, 2] = stand
+            parts.append(c2_in)
         if S.FAST_LEGS_OBS:
-            tot = sum(p.shape[1] for p in parts)
+            width = sum(p.shape[1] for p in parts)
             buf = getattr(self, "_obs_buf", None)
-            if buf is None or buf.shape != (len(pos), tot):
-                buf = self._obs_buf = np.empty((len(pos), tot), np.float32)
-            o_ = 0
-            for p in parts:
-                w_ = p.shape[1]
-                buf[:, o_:o_ + w_] = p
-                o_ += w_
+            if buf is None or buf.shape != (len(pos), width):
+                buf = self._obs_buf = np.empty((len(pos), width), np.float32)
+            col = 0
+            for part in parts:
+                part_width = part.shape[1]
+                buf[:, col:col + part_width] = part
+                col += part_width
             obs = buf
         else:
             obs = np.concatenate(parts, 1)
@@ -668,91 +711,115 @@ class MoveEnv:
         return self.mv
 
     def step(self, actions):
-        a = np.asarray(actions)
+        act = np.asarray(actions)
         if self.delay_p and self.prev_actions is not None:
             late = self.rng.random(self.n) < self.delay_p
-            a = np.where(late[:, None], self.prev_actions, a)
-        self.prev_actions = a.copy()
+            act = np.where(late[:, None], self.prev_actions, act)
+        self.prev_actions = act.copy()
         if self.hand:
-            a = a.copy()
-            a[:, :3] = self.limit_keys(a)
-        fwd = (a[:, 0].astype(np.int32) - 1) * 127
-        side = (a[:, 1].astype(np.int32) - 1) * 127
-        jump = a[:, 2].astype(np.int32) * 127
-        turn = TURN_BINS[a[:, 3]]
+            act = act.copy()
+            act[:, :3] = self.limit_keys(act)
+        fwd = (act[:, 0].astype(np.int32) - 1) * 127
+        side = (act[:, 1].astype(np.int32) - 1) * 127
+        jump = act[:, 2].astype(np.int32) * 127
+        turn_deg = TURN_BINS[act[:, 3]]
         if self.mouse:
-            turn = self.mouse_turn(turn)
+            turn_deg = self.mouse_turn(turn_deg)
         moves = _stack([fwd, side, jump], 1).astype(np.int8)
-        y0 = self.yaw
-        done_ms = 0
-        for ms in self.substeps:                               # the turn is spread over the physics steps
-            done_ms += ms
-            yaw = y0 + turn * (done_ms / 25.0)
-            self.w.step(moves, _stack([np.zeros(self.n, np.float32), yaw.astype(np.float32)], 1), ms)
-        self.yaw = (y0 + turn + 180.0) % 360.0 - 180.0
-        prev = self.state
-        self.state = s = self.w.state()
-        self.yaw = s[:, 7].copy()                              # teleporters snap the view
-        pos = s[:, :3]
-        phi, _ = self.field.potential(self.goal, pos)
+        yaw_start = self.yaw
+        elapsed_ms = 0
+        for substep_ms in self.substeps:                               # the turn is spread over the physics steps
+            elapsed_ms += substep_ms
+            sub_yaw = yaw_start + turn_deg * (elapsed_ms / 25.0)
+            self.w.step(moves, _stack([np.zeros(self.n, np.float32), sub_yaw.astype(np.float32)], 1), substep_ms)
+        self.yaw = (yaw_start + turn_deg + 180.0) % 360.0 - 180.0
+        prev_state = self.state
+        self.state = state = self.w.state()
+        self.yaw = state[:, 7].copy()                              # teleporters snap the view
+        pos = state[:, :3]
+        est_s, _ = self.field.potential(self.goal, pos)
         self.t += DT
-        dphi = np.clip(self.phi - phi, -0.5, 0.5)
-        reward = dphi - DT
-        self.phi = phi
-        gp = self.goal_pos[self.goal]
-        arrived = (np.hypot(gp[:, 0] - pos[:, 0], gp[:, 1] - pos[:, 1]) < 40) & (np.abs(gp[:, 2] - pos[:, 2]) < 64)
-        hold = None
-        if self.c2:                                            # stage C part 2: a look try's pay, an arrive try's (see N_C2)
-            reward, arrived, hold = self._c2_pay(s, pos, phi, reward, arrived)
+        gained_s = np.clip(self.phi - est_s, -0.5, 0.5)
+        reward = gained_s - DT
+        self.phi = est_s
+        goal_pos = self.goal_pos[self.goal]
+        arrived = (np.hypot(goal_pos[:, 0] - pos[:, 0], goal_pos[:, 1] - pos[:, 1]) < 40) & (np.abs(goal_pos[:, 2] - pos[:, 2]) < 64)
+        arrive_hold = None
+        if self.c2:                                            # (see N_C2) a look try's pay, an arrive try's (see N_C2)
+            reward, arrived, arrive_hold = self._c2_pay(state, pos, est_s, reward, arrived)
         fell = pos[:, 2] < self.zmin
-        hard = np.zeros(self.n, np.float32)
-        wet = np.zeros(self.n, bool)
+        fall_dmg_now = np.zeros(self.n, np.float32)
+        in_liquid = np.zeros(self.n, bool)
         if self.v14:
-            wet = (self.w.contents_n(pos + np.array([0, 0, -23.0], np.float32)) & HAZARD) != 0
-            fell = fell | wet
-            delta = prev[:, 5] ** 2 * 0.0001                   # Quake 3's fall damage, from the speed of the landing
-            hard = np.where((prev[:, 6] < 0.5) & (s[:, 6] > 0.5) & (prev[:, 5] < 0),
-                            np.where(delta > 60.0, 10.0, np.where(delta > 40.0, 5.0, 0.0)), 0.0).astype(np.float32)
-            self.fall_dmg += hard
-        over = np.zeros(self.n, bool)
+            in_liquid = (self.w.contents_n(pos + np.array([0, 0, -23.0], np.float32)) & HAZARD) != 0
+            fell = fell | in_liquid
+            fall_delta = prev_state[:, 5] ** 2 * 0.0001                   # Quake 3's fall damage, from the speed of the landing
+            fall_dmg_now = np.where(
+                (prev_state[:, 6] < 0.5) & (state[:, 6] > 0.5) & (prev_state[:, 5] < 0),
+                np.where(fall_delta > 60.0, 10.0, np.where(fall_delta > 40.0, 5.0, 0.0)),
+                0.0,
+            ).astype(np.float32)
+            self.fall_dmg += fall_dmg_now
+        crossed_now = np.zeros(self.n, bool)
         if self.jump_p:                                        # a try for a jump: over it (+1, once), or fallen short (the try ends)
-            on = np.nonzero((self.try_k >= 0) & ~self.crossed)[0]
-            if len(on):
-                A_, B_, p_ = self.jump_a[self.try_k[on]], self.jump_b[self.try_k[on]], pos[on]
-                self.at_edge[on] |= (np.hypot(p_[:, 0] - A_[:, 0], p_[:, 1] - A_[:, 1]) < 120.0) & (np.abs(p_[:, 2] - A_[:, 2]) < 64.0)
-                landed = (s[on, 6] > 0.5) | ((prev[on, 5] < 0.0) & (s[on, 5] > 0.0))    # on the floor, or touched it and jumped again inside the frame
-                ov = self.at_edge[on] & (_norm(p_ - B_, axis=1) < 110.0) & (landed | arrived[on])
-                over[on[ov]] = True
-                self.crossed[on[ov]] = True
+            jump_tries = np.nonzero((self.try_k >= 0) & ~self.crossed)[0]
+            if len(jump_tries):
+                take_off, landing, try_pos = self.jump_a[self.try_k[jump_tries]], self.jump_b[self.try_k[jump_tries]], pos[jump_tries]
+                self.at_edge[jump_tries] |= (np.hypot(try_pos[:, 0] - take_off[:, 0], try_pos[:, 1] - take_off[:, 1]) < 120.0) & (
+                    np.abs(try_pos[:, 2] - take_off[:, 2]) < 64.0
+                )
+                landed = (state[jump_tries, 6] > 0.5) | (
+                    (prev_state[jump_tries, 5] < 0.0) & (state[jump_tries, 5] > 0.0)
+                )  # on the floor, or touched it and jumped again inside the frame
+                over_now = self.at_edge[jump_tries] & (_norm(try_pos - landing, axis=1) < 110.0) & (landed | arrived[jump_tries])
+                crossed_now[jump_tries[over_now]] = True
+                self.crossed[jump_tries[over_now]] = True
                 fell = fell.copy()
-                at_gap = np.hypot(p_[:, 0] - B_[:, 0], p_[:, 1] - B_[:, 1]) < np.hypot(A_[:, 0] - B_[:, 0], A_[:, 1] - B_[:, 1]) + 150.0
-                fell[on[self.at_edge[on] & ~ov & at_gap & (p_[:, 2] < np.minimum(A_[:, 2], B_[:, 2]) - 90.0)]] = True
-        improved = phi < self.best_phi - 0.05
-        self.best_phi = np.minimum(self.best_phi, phi)
+                at_gap = (
+                    np.hypot(try_pos[:, 0] - landing[:, 0], try_pos[:, 1] - landing[:, 1])
+                    < np.hypot(take_off[:, 0] - landing[:, 0], take_off[:, 1] - landing[:, 1]) + 150.0
+                )
+                fell[
+                    jump_tries[
+                        self.at_edge[jump_tries] & ~over_now & at_gap & (try_pos[:, 2] < np.minimum(take_off[:, 2], landing[:, 2]) - 90.0)
+                    ]
+                ] = True
+        improved = est_s < self.best_phi - 0.05
+        self.best_phi = np.minimum(self.best_phi, est_s)
         self.stall = np.where(improved, 0.0, self.stall + DT)
         timeout = (self.t > self.limit) | (self.stall > self.stall_limit)
-        if hold is not None:                                   # (an arrive try, once he was within the distance, ends by its own clock)
-            timeout = np.where(hold[0], hold[1], timeout)
-        reward = reward + arrived * 1.0 - fell * 1.0 - (LAVA_COST - 1.0) * wet - FALL_COST * hard + over * 1.0
+        if arrive_hold is not None:  # (an arrive try, once he was within the distance, ends by its own clock)
+            timeout = np.where(arrive_hold[0], arrive_hold[1], timeout)
+        reward = reward + arrived * 1.0 - fell * 1.0 - (LAVA_COST - 1.0) * in_liquid - FALL_COST * fall_dmg_now + crossed_now * 1.0
         done = arrived | fell | timeout
-        speed = np.hypot(s[:, 3], s[:, 4])
-        info = dict(speed=speed, ground=s[:, 6].copy(), key_dec=self.key_dec.copy() if self.hand else None)
+        speed = np.hypot(state[:, 3], state[:, 4])
+        info = dict(speed=speed, ground=state[:, 6].copy(), key_dec=self.key_dec.copy() if self.hand else None)
         if self.c2:
             info["c2"] = self.c2_now
-        ep = []
+        episodes = []
         for i in np.nonzero(done)[0]:
-            ep.append(dict(arrived=bool(arrived[i]), fell=bool(fell[i]), lava=bool(wet[i]), t=float(self.t[i]),
-                           est=float(self.start_phi[i]), goal=int(self.goal[i]), fall_dmg=float(self.fall_dmg[i]),
-                           jump=int(self.try_k[i]), crossed=bool(self.crossed[i])))
+            episodes.append(
+                dict(
+                    arrived=bool(arrived[i]),
+                    fell=bool(fell[i]),
+                    lava=bool(in_liquid[i]),
+                    t=float(self.t[i]),
+                    est=float(self.start_phi[i]),
+                    goal=int(self.goal[i]),
+                    fall_dmg=float(self.fall_dmg[i]),
+                    jump=int(self.try_k[i]),
+                    crossed=bool(self.crossed[i]),
+                )
+            )
             if self.c2:
-                ep[-1].update(self._c2_ep(int(i), bool(fell[i])))
+                episodes[-1].update(self._c2_ep(int(i), bool(fell[i])))
             self.fall_dmg[i] = 0.0
             self._reset(int(i))
-        if len(ep):
+        if len(episodes):
             self.state = self.w.state()
         if self.look_p:                                        # a look try's point is drawn anew every few seconds, from where he is
             self.look_t = (self.look_t - DT).astype(np.float32)
             for i in np.nonzero(self.look_try & (self.look_t <= 0.0))[0]:
                 self._look_draw(int(i), self.state[i, :3], self._way(int(i)))
-        info["episodes"] = ep
+        info["episodes"] = episodes
         return self.observe(), reward.astype(np.float32), done, info

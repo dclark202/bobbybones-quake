@@ -161,7 +161,8 @@ def replay(path, frames=None, quiet=False):
     _cmp_arr(fail, -1, "inputs", z["obs0"], o0)
     if lx0 is not None:
         _cmp_arr(fail, -1, "legs inputs", z["legs_x0"], lx0)
-    s0 = state_digest(env)
+    from tests.replay.renamed import as_old
+    s0 = as_old(state_digest(env))                          # (attributes renamed since: under the recording's names, renamed.py)
     if os.path.exists(os.path.join(GAME_ROOT[0], "settings", "game.toml")):
         for k_ in FIRST_MESSAGE:                              # (built from the settings, the game holds the curriculum's values from the
             if k_ in names and k_ in s0:                      # start; the reference's frame -1 was hashed before the trainer's first
@@ -209,6 +210,7 @@ def replay(path, frames=None, quiet=False):
             maxd["legs"] = max(maxd["legs"], _cmp_arr(fail, t, "legs inputs", lx_r[t], lx))
         full = (ref_state[t] != SKIPPED.encode()).all() if len(ref_state) > t else True
         st = state_digest(env, slow=set(n for n, v in zip(names, ref_state[t]) if v == SKIPPED.encode()), full=False) if not full else state_digest(env)
+        st = as_old(st)
         if MOMENTS[0] is not None:
             st.pop("mom_bank", None)
             if full and hasattr(env, "mom_bank"):

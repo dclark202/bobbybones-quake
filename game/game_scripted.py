@@ -41,90 +41,111 @@ class GameScriptedPart:
     def _script_actions(self, idx):
         """actions for scripted players. 1 = strafing target (moves unpredictably, never shoots).
         2 = fighter: turns onto the opponent when in view (limited turn speed, a little noise), fires when on
-        target, picks rockets close / lightning mid / rail far, strafes, and wanders toward open space otherwise."""
-        k = len(idx)
-        s, rng = self.state, self.rng
+        target, picks rockets close / lightning mid / rail far, strafes, and wanders toward open space otherwise (its persona
+        changes these). 3 = the item runner: aims, fires and picks weapons as the fighter; his keys from _runner_keys, the
+        lobber's shots from _lob. Returns the actions [seats idx, ACTION_DIMS]."""
+        n_scripted = len(idx)
+        state, rng = self.state, self.rng
         self.sc_t[idx] -= DT
-        ch = idx[self.sc_t[idx] <= 0]
-        if len(ch):
-            self.sc_t[ch] = np.where(self.sc_persona[ch] == 4, rng.uniform(0.15, 0.5, len(ch)),
-                                     rng.uniform(0.3, 1.2, len(ch)))          # the dodger changes direction fast
-            self.sc_wpn[ch] = rng.choice([RL, RG, LG, SG, PG, MG], len(ch))
-            nm_ = ch[self.sc_persona[ch] == NIGHTMARE]
-            if len(nm_):
-                self.sc_wpn[nm_] = rng.choice(NM_WEAPONS, len(nm_), p=NM_WEIGHTS / NM_WEIGHTS.sum())
-            self.sc_dir[ch] = rng.choice([-1, -1, 1, 1, 0], len(ch))
-            self.sc_fwd[ch] = rng.choice([-1, 0, 0, 1], len(ch))
-            self.sc_jump[ch] = (rng.random(len(ch)) < 0.2) & (self.sc_persona[ch] != NIGHTMARE)
+        changing = idx[self.sc_t[idx] <= 0]
+        if len(changing):
+            # seconds to the next change of keys and drawn weapon (the dodger changes direction fast)
+            self.sc_t[changing] = np.where(
+                self.sc_persona[changing] == 4, rng.uniform(0.15, 0.5, len(changing)), rng.uniform(0.3, 1.2, len(changing))
+            )
+            self.sc_wpn[changing] = rng.choice([RL, RG, LG, SG, PG, MG], len(changing))
+            stand_ins = changing[self.sc_persona[changing] == NIGHTMARE]
+            if len(stand_ins):
+                self.sc_wpn[stand_ins] = rng.choice(NM_WEAPONS, len(stand_ins), p=NM_WEIGHTS / NM_WEIGHTS.sum())
+            self.sc_dir[changing] = rng.choice([-1, -1, 1, 1, 0], len(changing))
+            self.sc_fwd[changing] = rng.choice([-1, 0, 0, 1], len(changing))
+            self.sc_jump[changing] = (rng.random(len(changing)) < 0.2) & (self.sc_persona[changing] != NIGHTMARE)
         if self.sc_style:                                   # test rooms: a fixed, repeatable target pattern
-            ph = (self.round_t[idx // self.G] / DT).astype(np.int64)
+            phase_frames = (self.round_t[idx // self.G] / DT).astype(np.int64)
             if self.sc_style == 1:                           # still
                 self.sc_dir[idx], self.sc_fwd[idx], self.sc_jump[idx] = 0, 0, False
             else:                                            # strafe left/right, switching every 0.8 s
-                side = np.where((ph // 32) % 2 == 0, 1, -1)
+                side = np.where((phase_frames // 32) % 2 == 0, 1, -1)
                 if self.sc_style == 2:                       # slow: moves one frame in three (~1/3 run speed)
-                    side = np.where(ph % 3 == 0, side, 0)
+                    side = np.where(phase_frames % 3 == 0, side, 0)
                 self.sc_dir[idx], self.sc_fwd[idx] = side, 0
                 self.sc_jump[idx] = self.sc_style == 4
         fighter = self.script[idx] == 2
-        opp = self.foe[idx]
+        enemy = self.foe[idx]
         runner = self.script[idx] == 3                      # the item runner aims, fires and picks weapons as the fighter does
         fighter = fighter | runner
-        eye = s[idx, :3] + np.array([0, 0, VIEW_H], np.float32)
-        vis = self.visible[idx] & fighter
-        tgt = np.where(vis[:, None], s[opp, :3], self.known[idx]) + np.array([0, 0, 4.0], np.float32)
-        to = tgt - eye
-        dist = _norm(to, axis=1) + 1e-6
-        ey = (np.degrees(np.arctan2(to[:, 1], to[:, 0])) - self.yaw[idx] + 180.0) % 360.0 - 180.0
-        ep = -np.degrees(np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1]) + 1e-6)) - self.pitch[idx]
+        eye = state[idx, :3] + np.array([0, 0, VIEW_H], np.float32)
+        sees_enemy = self.visible[idx] & fighter
+        aim_point = np.where(sees_enemy[:, None], state[enemy, :3], self.known[idx]) + np.array([0, 0, 4.0], np.float32)
+        to_aim = aim_point - eye
+        dist = _norm(to_aim, axis=1) + 1e-6
+        yaw_err_deg = (np.degrees(np.arctan2(to_aim[:, 1], to_aim[:, 0])) - self.yaw[idx] + 180.0) % 360.0 - 180.0
+        pitch_err_deg = -np.degrees(np.arctan2(to_aim[:, 2], np.hypot(to_aim[:, 0], to_aim[:, 1]) + 1e-6)) - self.pitch[idx]
         # wander: turn toward the most open direction in the front half
-        ang = np.degrees(np.linspace(0, 2 * np.pi, N_WALL, endpoint=False))
-        ang = (ang + 180.0) % 360.0 - 180.0
-        score = self.walls[idx] + 0.3 * np.cos(np.radians(ang))[None, :] + rng.uniform(0, 0.1, (k, N_WALL))
-        score[:, np.abs(ang) > 100] = -1.0
-        wander = ang[score.argmax(1)]
-        per = self.sc_persona[idx]
-        rush = fighter & (per == 2) & (dist < 400)             # the rusher aims rockets at the feet
-        ep = np.where(rush, -np.degrees(np.arctan2(to[:, 2] - 24.0, np.hypot(to[:, 0], to[:, 1]) + 1e-6))
-                      - self.pitch[idx], ep)
-        chase = fighter & ((self.seen_t[idx] < 2.0) | self.sc_look[idx])
-        turn = np.where(vis | chase, _clip(ey * P_GAIN[per], -10, 10), _clip(wander * 0.15, -6, 6))
-        turn = np.where(fighter, turn + rng.normal(0, 1.0, k) * P_NOISE[per], _clip(wander * 0.1, -3, 3))
+        wall_angles_deg = np.degrees(np.linspace(0, 2 * np.pi, N_WALL, endpoint=False))
+        wall_angles_deg = (wall_angles_deg + 180.0) % 360.0 - 180.0
+        openness = self.walls[idx] + 0.3 * np.cos(np.radians(wall_angles_deg))[None, :] + rng.uniform(0, 0.1, (n_scripted, N_WALL))
+        openness[:, np.abs(wall_angles_deg) > 100] = -1.0
+        wander_deg = wall_angles_deg[openness.argmax(1)]
+        persona = self.sc_persona[idx]
+        rushing = fighter & (persona == 2) & (dist < 400)    # the rusher aims rockets at the feet
+        pitch_err_deg = np.where(
+            rushing,
+            -np.degrees(np.arctan2(to_aim[:, 2] - 24.0, np.hypot(to_aim[:, 0], to_aim[:, 1]) + 1e-6)) - self.pitch[idx],
+            pitch_err_deg,
+        )
+        chasing = fighter & ((self.seen_t[idx] < 2.0) | self.sc_look[idx])
+        turn_deg = np.where(sees_enemy | chasing, _clip(yaw_err_deg * P_GAIN[persona], -10, 10), _clip(wander_deg * 0.15, -6, 6))
+        turn_deg = np.where(fighter, turn_deg + rng.normal(0, 1.0, n_scripted) * P_NOISE[persona], _clip(wander_deg * 0.1, -3, 3))
         if self.sc_style:
-            turn = np.where(fighter, turn, 0.0)             # test-room targets keep their facing (straight strafes)
-        dpit = np.where(vis | self.sc_look[idx], _clip(ep * 0.4, -6, 6), -self.pitch[idx] * 0.2)
-        out = np.zeros((k, len(ACTION_DIMS)), np.int64)
-        ffwd = np.where(vis, np.where(dist > P_FAR[per], 1, np.where(dist < P_NEAR[per], -1, self.sc_fwd[idx])), 1)
-        hurt = (per == 4) & (self.hp[idx] + self.armor[idx] < 80)
-        ffwd = np.where(hurt & vis, -1, ffwd)                  # the dodger backs off when hurt
-        ffwd = np.where(per == 5, 0, ffwd)                     # the stander does not move
-        fside = np.where((per == 5) | (per == 6), 0, self.sc_dir[idx])
-        fjump = np.where(per == 6, True, np.where(per == 5, False, self.sc_jump[idx]))
-        out[:, 0] = np.where(fighter, ffwd, self.sc_fwd[idx]) + 1
-        out[:, 1] = np.where(fighter, fside, self.sc_dir[idx]) + 1
-        out[:, 2] = np.where(fighter, fjump, self.sc_jump[idx])
-        out[:, 3] = np.abs(TURN[None, :] - turn[:, None]).argmin(1)
-        out[:, 4] = np.abs(PITCH[None, :] - dpit[:, None]).argmin(1)
-        am = self.ammo[idx]
-        want = np.where((dist < 350) & (am[:, RL] > 0), RL, np.where((dist < 800) & (am[:, LG] > 0), LG,
-                        np.where(am[:, RG] > 0, RG, np.where(am[:, MG] > 0, MG, G))))
-        fixed = P_WEAPON[per]
-        fx = np.maximum(fixed, 0)
-        want = np.where((fixed >= 0) & (am[np.arange(k), fx] > 0), fx, want)
-        want = np.where(fixed == -2, self.sc_wpn[idx], want)
-        nmw = self.sc_wpn[idx]                               # the stand-in: its drawn weapon if he has it, the rail far off
-        nmw = np.where((dist > 700) & self.has[idx, RG] & (am[:, RG] > 0), RG, nmw)
-        want = np.where((fixed == -3) & self.has[np.arange(k) * 0 + idx, nmw] & (am[np.arange(k), nmw] > 0), nmw, want)
-        want = np.where((self.script[idx] == 3) & (per == LOBBER) & (dist > LOB_PG_NEAR) & (dist < LOB_PG_FAR)   # 150 to 1,000 units
-                        & (am[:, PG] > 0), PG, want)     # (2026-10-10: its grenades and plasma made 0 to 25% of its frags; he has to meet them)
-        cur = self.weapon[idx]
-        out[:, 6] = np.where(fighter & (want != cur) & self.has[idx, want], want + 1, 0)
-        tol = np.where((cur == RL) | (cur == SG), 6.0, 2.5)
-        out[:, 5] = (vis & (np.abs(ey) < tol) & (np.abs(ep) < 4.0)) | (fighter & (per == 7))   # the spammer always fires
+            turn_deg = np.where(fighter, turn_deg, 0.0)             # test-room targets keep their facing (straight strafes)
+        pitch_turn_deg = np.where(sees_enemy | self.sc_look[idx], _clip(pitch_err_deg * 0.4, -6, 6), -self.pitch[idx] * 0.2)
+        actions = np.zeros((n_scripted, len(ACTION_DIMS)), np.int64)
+        fight_fwd = np.where(sees_enemy, np.where(dist > P_FAR[persona], 1, np.where(dist < P_NEAR[persona], -1, self.sc_fwd[idx])), 1)
+        hurt = (persona == 4) & (self.hp[idx] + self.armor[idx] < 80)
+        fight_fwd = np.where(hurt & sees_enemy, -1, fight_fwd)       # the dodger backs off when hurt
+        fight_fwd = np.where(persona == 5, 0, fight_fwd)             # the stander does not move
+        fight_side = np.where((persona == 5) | (persona == 6), 0, self.sc_dir[idx])
+        fight_jump = np.where(persona == 6, True, np.where(persona == 5, False, self.sc_jump[idx]))
+        actions[:, 0] = np.where(fighter, fight_fwd, self.sc_fwd[idx]) + 1
+        actions[:, 1] = np.where(fighter, fight_side, self.sc_dir[idx]) + 1
+        actions[:, 2] = np.where(fighter, fight_jump, self.sc_jump[idx])
+        actions[:, 3] = np.abs(TURN[None, :] - turn_deg[:, None]).argmin(1)
+        actions[:, 4] = np.abs(PITCH[None, :] - pitch_turn_deg[:, None]).argmin(1)
+        ammo = self.ammo[idx]
+        wanted = np.where(
+            (dist < 350) & (ammo[:, RL] > 0),
+            RL,
+            np.where((dist < 800) & (ammo[:, LG] > 0), LG, np.where(ammo[:, RG] > 0, RG, np.where(ammo[:, MG] > 0, MG, G))),
+        )
+        fixed_weapon = P_WEAPON[persona]
+        fixed_idx = np.maximum(fixed_weapon, 0)
+        wanted = np.where((fixed_weapon >= 0) & (ammo[np.arange(n_scripted), fixed_idx] > 0), fixed_idx, wanted)
+        wanted = np.where(fixed_weapon == -2, self.sc_wpn[idx], wanted)
+        stand_in_weapon = self.sc_wpn[idx]                   # the stand-in: its drawn weapon if he has it, the rail far off
+        stand_in_weapon = np.where((dist > 700) & self.has[idx, RG] & (ammo[:, RG] > 0), RG, stand_in_weapon)
+        wanted = np.where(
+            (fixed_weapon == -3)
+            & self.has[np.arange(n_scripted) * 0 + idx, stand_in_weapon]
+            & (ammo[np.arange(n_scripted), stand_in_weapon] > 0),
+            stand_in_weapon,
+            wanted,
+        )
+        # the lobber fights with the plasma gun from 150 to 1,000 units (LOB_PG_NEAR, LOB_PG_FAR): he has to meet it
+        wanted = np.where(
+            (self.script[idx] == 3) & (persona == LOBBER) & (dist > LOB_PG_NEAR) & (dist < LOB_PG_FAR) & (ammo[:, PG] > 0),
+            PG,
+            wanted,
+        )
+        held = self.weapon[idx]
+        actions[:, 6] = np.where(fighter & (wanted != held) & self.has[idx, wanted], wanted + 1, 0)
+        aim_tol_deg = np.where((held == RL) | (held == SG), 6.0, 2.5)
+        # fire when on target; the spammer always fires
+        actions[:, 5] = (sees_enemy & (np.abs(yaw_err_deg) < aim_tol_deg) & (np.abs(pitch_err_deg) < 4.0)) | (fighter & (persona == 7))
         if runner.any() and self.route is not None:
-            self._runner_keys(idx, runner, out, vis | chase)
-            self._lob(idx, out, vis)
-        return out
+            self._runner_keys(idx, runner, actions, sees_enemy | chasing)
+            self._lob(idx, actions, sees_enemy)
+        return actions
 
     def _runner_keys(self, idx, r, out, engaged):
         """script 3, the item runner (owner, 2026-10-07): he goes for what the item rule names (intent_rule: the mega
@@ -193,62 +214,72 @@ class GameScriptedPart:
         out[rl, 3] = np.where(look, np.abs(TURN[None, :] - turn[:, None]).argmin(1), out[rl, 3])
 
     def _lob(self, idx, out, vis):
-        """TRICKS, the lobber (B-189): with nobody in view he fires where the other one is about to come out: the far end
+        """The scripted lobber: with nobody in view he fires where the other one is about to come out: the far end
         of a teleporter or a jump pad within the next steps of the other one's way to the item he is heading for, else
         the place he last saw him (for 4 s). Plasma where he has a line to the place, a grenade's arc where he has none
         and it is within 900 units. He keeps walking his own way meanwhile."""
-        s, R = self.state, self.route
-        up = np.array([0, 0, 24.0], np.float32)
-        for j in np.nonzero((self.script[idx] == 3) & (self.sc_persona[idx] == LOBBER) & ~vis & (self.hp[idx] > 0))[0]:
-            i = int(idx[j])
-            o = int(self._others_arr()[i, 0])
-            if self.hp[o] <= 0:
+        state, route = self.state, self.route
+        aim_lift = np.array([0, 0, 24.0], np.float32)
+        for row in np.nonzero((self.script[idx] == 3) & (self.sc_persona[idx] == LOBBER) & ~vis & (self.hp[idx] > 0))[0]:
+            seat = int(idx[row])
+            enemy = int(self._others_arr()[seat, 0])
+            if self.hp[enemy] <= 0:
                 continue
-            P, exit_, eta = None, False, 0.0
-            g = self.intent_gi[int(self.intent[o])] if self.intent[o] > 0 else -1
-            if g >= 0:
-                a0 = a = int(R.locate(s[o:o + 1, :3])[0])
+            aim_point, at_exit, eta_s = None, False, 0.0
+            goal = self.intent_gi[int(self.intent[enemy])] if self.intent[enemy] > 0 else -1
+            if goal >= 0:
+                start_node = node = int(route.locate(state[enemy:enemy + 1, :3])[0])
                 for _ in range(40):
-                    b = int(R.walk[g, a])
-                    if b < 0 or R.T[g, a0] - R.T[g, b] > LOB_AHEAD:
+                    next_node = int(route.walk[goal, node])
+                    if next_node < 0 or route.T[goal, start_node] - route.T[goal, next_node] > LOB_AHEAD:
                         break
-                    if not np.isnan(R.via[g, a][0]):         # this step goes through a teleporter or a pad: he comes out at b
-                        P, exit_, eta = R.nodes[b] + up, True, float(R.T[g, a0] - R.T[g, b])   # ... in about this many seconds
+                    if not np.isnan(route.via[goal, node][0]):
+                        # this step goes through a teleporter or a pad: he comes out at next_node, in about eta_s seconds
+                        aim_point, at_exit, eta_s = (
+                            route.nodes[next_node] + aim_lift,
+                            True,
+                            float(route.T[goal, start_node] - route.T[goal, next_node]),
+                        )
                         break
-                    a = b
-            if P is None and self.seen_t[i] < 4.0:
-                P = self.known[i] + up
-            if P is None:
+                    node = next_node
+            if aim_point is None and self.seen_t[seat] < 4.0:
+                aim_point = self.known[seat] + aim_lift
+            if aim_point is None:
                 continue
-            eye = (s[i, :3] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
-            to = (P - eye).astype(np.float64)
-            D, dist = float(np.hypot(to[0], to[1])), float(_norm(to))
+            eye = (state[seat, :3] + np.array([0, 0, VIEW_H], np.float32)).astype(np.float32)
+            to_aim = (aim_point - eye).astype(np.float64)
+            flat_dist, dist = float(np.hypot(to_aim[0], to_aim[1])), float(_norm(to_aim))
             if dist > 1800.0 or dist < 200.0:
                 continue
-            if self.has[i, PG] and self.ammo[i, PG] > 0 and self.w.trace(eye, P.astype(np.float32), mask=self.sight)["fraction"] >= 0.97:
-                if exit_ and eta > LOB_PG_ETA:               # (too early: the balls would be gone before he comes out)
+            if (
+                self.has[seat, PG]
+                and self.ammo[seat, PG] > 0
+                and self.w.trace(eye, aim_point.astype(np.float32), mask=self.sight)["fraction"] >= 0.97
+            ):
+                if at_exit and eta_s > LOB_PG_ETA:               # (too early: the balls would be gone before he comes out)
                     continue
-                wpn, pit = PG, -np.degrees(np.arctan2(to[2], D))
-            elif D < 900.0 and self.has[i, GL] and self.ammo[i, GL] > 0:
-                if exit_ and not (LOB_GL_ETA[0] <= eta <= LOB_GL_ETA[1]):   # (a grenade goes off 2.5 s after it is fired)
+                weapon, pitch_deg = PG, -np.degrees(np.arctan2(to_aim[2], flat_dist))
+            elif flat_dist < 900.0 and self.has[seat, GL] and self.ammo[seat, GL] > 0:
+                if at_exit and not (LOB_GL_ETA[0] <= eta_s <= LOB_GL_ETA[1]):   # (a grenade goes off 2.5 s after it is fired)
                     continue
-                v_, g_ = float(P_SPEED[GL]), 800.0
-                disc = v_ ** 4 - g_ * (g_ * D * D + 2.0 * to[2] * v_ * v_)
-                if disc < 0:
+                speed, gravity = float(P_SPEED[GL]), 800.0
+                discriminant = speed ** 4 - gravity * (gravity * flat_dist * flat_dist + 2.0 * to_aim[2] * speed * speed)
+                if discriminant < 0:
                     continue
-                th = np.arctan2(v_ * v_ - np.sqrt(disc), g_ * D)         # the low arc; the game lofts a grenade by 0.2
-                wpn, pit = GL, -np.degrees(th - 0.2 * np.cos(th))
+                # the low arc; the game lofts a grenade by 0.2
+                arc_rad = np.arctan2(speed * speed - np.sqrt(discriminant), gravity * flat_dist)
+                weapon, pitch_deg = GL, -np.degrees(arc_rad - 0.2 * np.cos(arc_rad))
             else:
                 continue
-            ey = (np.degrees(np.arctan2(to[1], to[0])) - self.yaw[i] + 180.0) % 360.0 - 180.0
-            ep = pit - self.pitch[i]
-            out[j, 3] = int(np.abs(TURN - _clip(ey * 0.5, -20.0, 20.0)).argmin())
-            out[j, 4] = int(np.abs(PITCH - _clip(ep * 0.4, -6.0, 6.0)).argmin())
-            out[j, 6] = 0 if self.weapon[i] == wpn else wpn + 1
-            out[j, 5] = int(self.weapon[i] == wpn and abs(ey) < 5.0 and abs(ep) < 4.0)
-            if out[j, 5]:
-                self.stats["lob"][0 if wpn == PG else 1] += 1
-                self.stats["lob"][2] += int(exit_)
+            yaw_err_deg = (np.degrees(np.arctan2(to_aim[1], to_aim[0])) - self.yaw[seat] + 180.0) % 360.0 - 180.0
+            pitch_err_deg = pitch_deg - self.pitch[seat]
+            out[row, 3] = int(np.abs(TURN - _clip(yaw_err_deg * 0.5, -20.0, 20.0)).argmin())
+            out[row, 4] = int(np.abs(PITCH - _clip(pitch_err_deg * 0.4, -6.0, 6.0)).argmin())
+            out[row, 6] = 0 if self.weapon[seat] == weapon else weapon + 1
+            out[row, 5] = int(self.weapon[seat] == weapon and abs(yaw_err_deg) < 5.0 and abs(pitch_err_deg) < 4.0)
+            if out[row, 5]:
+                self.stats["lob"][0 if weapon == PG else 1] += 1
+                self.stats["lob"][2] += int(at_exit)
 
     def _trick_points(self, nav, pads, teles, more_):
         """TRICKS: the places a scripted opponent walks to that are not items, and the ways to them (a second route field):
@@ -288,47 +319,46 @@ class GameScriptedPart:
         self.route_x.walk, self.route_x.T_walk = self.route_x.next, self.route_x.T
 
     def _trick_goals(self, ri, rl, engaged, k):
-        """TRICKS: for the runners ri, the place that is not an item each one walks to (an index into xpts), -1 for none
-        (he follows the item rule), -2 for a watcher standing at his post.
+        """The scripted opponents' own goals: for the runners ri, the place that is not an item each one walks to (an index
+        into xpts), -1 for none (he follows the item rule), -2 for a watcher standing at his post.
         The holder, after a frag (hunt_t): once the other one lives again, the spawn point nearest to him, until he sees
-        him or the time is up, and not while the mega or the red armor is due. The watcher: a post for the item the other
+        him or the time is up, and not while his own target (k) is the mega or the red armor. The watcher: a post for the item the other
         one is heading for (his intention), kept WATCH_SECS; arrived, he stands and looks at the item."""
-        X, R, s = self.route_x, self.route, self.state
-        out = np.full(len(ri), -1, np.int64)
-        opp = self._others_arr()[ri, 0]                      # the other one (these opponents are for duels)
-        per = self.sc_persona[ri]
-        big = np.isin(k, [INTENTS.index(l) for l in ("MH", "RA") if l in INTENTS])
+        trick_route, route, state = self.route_x, self.route, self.state
+        goals = np.full(len(ri), -1, np.int64)
+        enemy = self._others_arr()[ri, 0]                    # the other one (these opponents are for duels)
+        persona = self.sc_persona[ri]
+        big_target = np.isin(k, [INTENTS.index(label) for label in ("MH", "RA") if label in INTENTS])
         # the holder
-        h = per == HOLDER
-        self.hunt_t[ri] = np.where(h, np.maximum(0.0, self.hunt_t[ri] - DT), 0.0)
-        self.hunt_t[ri[h & engaged]] = 0.0
-        start = h & (self.hunt_t[ri] > 0) & (self.x_goal[ri] < 0) & (self.hp[opp] > 0)
-        if start.any():
-            sp = _norm(self.xpts[None, :self.x_spawns] - s[opp[start], None, :3], axis=2).argmin(1)
-            self.x_goal[ri[start]] = sp
-        self.x_goal[ri[h & (self.hunt_t[ri] <= 0)]] = -1
-        hunt = h & (self.x_goal[ri] >= 0) & ~big
-        out[hunt] = self.x_goal[ri[hunt]]
+        holder = persona == HOLDER
+        self.hunt_t[ri] = np.where(holder, np.maximum(0.0, self.hunt_t[ri] - DT), 0.0)
+        self.hunt_t[ri[holder & engaged]] = 0.0
+        starts_hunt = holder & (self.hunt_t[ri] > 0) & (self.x_goal[ri] < 0) & (self.hp[enemy] > 0)
+        if starts_hunt.any():
+            nearest_spawn = _norm(self.xpts[None, :self.x_spawns] - state[enemy[starts_hunt], None, :3], axis=2).argmin(1)
+            self.x_goal[ri[starts_hunt]] = nearest_spawn
+        self.x_goal[ri[holder & (self.hunt_t[ri] <= 0)]] = -1
+        hunting = holder & (self.x_goal[ri] >= 0) & ~big_target
+        goals[hunting] = self.x_goal[ri[hunting]]
         # the watcher
-        w = per == WATCHER
-        if w.any() and self.x_watch:
-            self.watch_t[ri] = np.where(w, self.watch_t[ri] - DT, 0.0)
-            for j in np.nonzero(w & ((self.watch_t[ri] <= 0) | (self.x_goal[ri] < 0)))[0]:
-                g_ = self.intent_gi[int(self.intent[opp[j]])] if self.intent[opp[j]] > 0 else -1
-                posts = self.x_watch.get(int(g_)) or (self.x_watch[self.rng.choice(list(self.x_watch))] if self.x_watch else None)
-                self.x_goal[ri[j]] = int(self.rng.choice(posts)) if posts else -1
-                self.watch_t[ri[j]] = WATCH_SECS
-            ww = w & (self.x_goal[ri] >= 0) & self.has[ri, RG]       # (without the rail he is a runner until he has one)
-            node = X.locate(s[ri, :3])
-            at = ww & (X.T_walk[np.maximum(self.x_goal[ri], 0), node] < 0.25)
-            out[ww] = self.x_goal[ri[ww]]
-            out[at] = -2
-            self.sc_look[ri] = at & ~engaged
-            for j in np.nonzero(at & ~engaged)[0]:               # he looks at the item his post watches
-                g_ = next((g for g, ps in self.x_watch.items() if int(self.x_goal[ri[j]]) in ps), None)
-                if g_ is not None:
-                    self.known[ri[j]] = R.goals[g_]
-        far = (out >= 0) & (X.T_walk[np.maximum(out, 0), X.locate(s[ri, :3])] >= 1e8)
-        out[far] = -1                                        # no way there from where he is: the item rule
-        return out
-
+        watcher = persona == WATCHER
+        if watcher.any() and self.x_watch:
+            self.watch_t[ri] = np.where(watcher, self.watch_t[ri] - DT, 0.0)
+            for row in np.nonzero(watcher & ((self.watch_t[ri] <= 0) | (self.x_goal[ri] < 0)))[0]:
+                goal = self.intent_gi[int(self.intent[enemy[row]])] if self.intent[enemy[row]] > 0 else -1
+                posts = self.x_watch.get(int(goal)) or (self.x_watch[self.rng.choice(list(self.x_watch))] if self.x_watch else None)
+                self.x_goal[ri[row]] = int(self.rng.choice(posts)) if posts else -1
+                self.watch_t[ri[row]] = WATCH_SECS
+            watching = watcher & (self.x_goal[ri] >= 0) & self.has[ri, RG]    # (without the rail he is a runner until he has one)
+            node = trick_route.locate(state[ri, :3])
+            at_post = watching & (trick_route.T_walk[np.maximum(self.x_goal[ri], 0), node] < 0.25)
+            goals[watching] = self.x_goal[ri[watching]]
+            goals[at_post] = -2
+            self.sc_look[ri] = at_post & ~engaged
+            for row in np.nonzero(at_post & ~engaged)[0]:               # he looks at the item his post watches
+                goal = next((item_goal for item_goal, its_posts in self.x_watch.items() if int(self.x_goal[ri[row]]) in its_posts), None)
+                if goal is not None:
+                    self.known[ri[row]] = route.goals[goal]
+        no_way = (goals >= 0) & (trick_route.T_walk[np.maximum(goals, 0), trick_route.locate(state[ri, :3])] >= 1e8)
+        goals[no_way] = -1                                        # no way there from where he is: the item rule
+        return goals
