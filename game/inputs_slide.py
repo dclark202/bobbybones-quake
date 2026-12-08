@@ -1,12 +1,12 @@
 """(3.0d, CARD C1 and C2, DETAILS 3 inputs 1 to 7) The enemy's slide across his view, split into the enemy's part and his own; his
 sideways and closing speed against the line to the enemy; the time until he lands. Declared by name below in the form of
-game/inputs_declared.py (a new group, "slide", to be added to GROUPS when it is wired), made by pure functions of the game's state,
-and by `GameSlidePart.slide_group` (to be named `_in_slide` when wired), the group's function in the form every group has (a method of the game taking the frame's record).
+game/inputs_declared.py (the group "slide", the last of GROUPS), made by pure functions of the game's state,
+and by `GameSlidePart._in_slide`, the group's function in the form every group has (a method of the game taking the frame's record).
 
 The enemy as the `enemy` group has him (game/inputs_groups.py `_in_enemy`), the same values, not worked out again:
-- his seen place is the frame record's `known_a` (as old as his reaction time, with the aim's sight error), and the line runs from
+- his seen place is the frame record's `known_for_aim` (as old as his reaction time, with the aim's sight error), and the line runs from
   his eye (`eye`) to that place 4 units up: the line the group's crosshair-to-enemy inputs read (AIM5_LEAD is 0: no lead);
-- the enemy's seen speed is `opp_vel` (as old as VEL_DELAY_MS, with the speed error); the group gives it only while he has the
+- the enemy's seen speed is `enemy_vel` (as old as VEL_DELAY_MS, with the speed error); the group gives it only while he has the
   enemy noticed in view (`visible`), so all seven are 0 unless the enemy is noticed in view, as the group's speed inputs are.
 His own part is from his speed now (`vel`, the physics' state) and his eye's own movement as he crouches or stands.
 
@@ -18,9 +18,9 @@ import math
 import numpy as np
 
 try:                                                         # (the declarations' own form; inputs_declared is the game's module)
-    from inputs_declared import Input, Group
+    from input_kinds import Input, Group
 except ImportError:                                          # pragma: no cover
-    from game.inputs_declared import Input, Group
+    from game.input_kinds import Input, Group
 
 DT = 0.025                                                   # a frame [s]
 GRAVITY = 800.0                                              # the game's gravity [units/s^2] (a fall's speed grows by 20 a frame)
@@ -39,29 +39,29 @@ GROUP = Group('slide', "the enemy's slide across his view, his part and the enem
                   Input('slide left-right: the enemy\'s part',
                         "the enemy's seen speed across the line to him, left-right (left +), / d, as degrees a frame (25 ms) of the "
                         "line's turn; the enemy's speed as the enemy group reads it (100 ms old)" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, None, None),
+                        'degrees per frame / 2', '-3 to 3', 'sight', False, -0.00710351, 0.295147),
                   Input('slide left-right: his own part',
                         "minus his own speed now across the line, left-right, / d, as degrees a frame: the turn of the line his own "
                         "movement makes, signed so that the enemy's part and this add to the whole slide" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'degrees per frame / 2', '-3 to 3', 'own state', False, -0.00745466, 0.280517),
                   Input('slide up-down: the enemy\'s part',
                         "the enemy's seen speed across the line to him, up-down (up +: the line turns up), / d, as degrees a frame" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'sight', False, None, None),
+                        'degrees per frame / 2', '-3 to 3', 'sight', False, -0.00997193, 0.172987),
                   Input('slide up-down: his own part',
                         "minus his eye's own speed now across the line, up-down, / d, as degrees a frame: a jump, a fall, his eye going "
                         "down or up as he crouches or stands (26 units standing, 12 crouched, over one frame)" + _ONLY,
-                        'degrees per frame / 2', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'degrees per frame / 2', '-3 to 3', 'own state', False, 0.00842157, 0.156829),
                   Input('his sideways speed to the line',
                         "his own speed now across the line to the enemy, level (left +), units a second" + _ONLY,
-                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'units per second / 400', '-3 to 3', 'own state', False, 0.0044216, 0.214787),
                   Input('his closing speed',
                         "his own speed now along the line to the enemy (toward the enemy +), units a second" + _ONLY,
-                        'units per second / 400', '-3 to 3 (clipped)', 'own state', False, None, None),
+                        'units per second / 400', '-3 to 3', 'own state', False, 0.00937225, 0.220764),
                   Input('time until he lands',
                         "seconds until his feet reach the floor straight under him, from their height over it and his speed up or "
                         "down under the game's gravity (800 units a second a second); 0 on the ground; 1 when no floor is within "
                         "1,024 units" + _ONLY,
-                        'seconds', '0 to 1 (capped)', 'own state', False, None, None),
+                        'seconds', '0 to 1', 'own state', False, 0.0171585, 0.0942808),
               ))
 NAMES = tuple(x.name for x in GROUP.inputs)
 
@@ -128,14 +128,12 @@ def slide_inputs(eye, his_vel, eye_dz, enemy_place, enemy_vel, noticed, yaw, on_
 
 
 class GameSlidePart:
-    """the group's function, a method of the game (DuelEnv) as every group's is; to be added to the game's parts when wired. Named
-    `slide_group` until then (tests/test_inputs_declared.py holds every `_in_` method of game/ to a group of GROUPS): the wiring
-    renames it `_in_slide`, the name GROUP declares, in the same edit that adds GROUP to GROUPS"""
+    """the group's function, a method of the game (DuelEnv, one of its parts) as every group's is"""
 
-    def slide_group(self, F):
-        """the seven inputs from the frame's record: the enemy group's values (known_a, opp_vel, visible) and his own (eye, vel, yaw,
+    def _in_slide(self, F):
+        """the seven inputs from the frame's record: the enemy group's values (known_for_aim, enemy_vel, visible) and his own (eye, vel, yaw,
         ground); his eye's height kept from the last call (slide_eye_h) for its crouch speed; the floor under him by one ray down"""
-        n = F.n
+        n = F.seats
         from game_base1 import VIEW_H, VIEW_H_DUCK
         eh = np.where(np.asarray(self.duck[:n], bool), VIEW_H_DUCK, VIEW_H).astype(np.float64)
         was = getattr(self, "slide_eye_h", None)
@@ -145,4 +143,4 @@ class GameSlidePart:
         pos = np.asarray(F.pos, np.float32)
         fr = self.w.rays(np.ascontiguousarray(pos), np.array([[0, 0, -1.0]], np.float32), FLOOR_LOOK)[:, 0]
         feet = np.where(fr < 1.0, fr * FLOOR_LOOK + FEET, np.nan)
-        return slide_inputs(F.eye, F.vel, dz, F.known_a, F.opp_vel, F.visible, F.yaw, np.asarray(F.ground) > 0.5, feet)
+        return slide_inputs(F.eye, F.vel, dz, F.known_for_aim, F.enemy_vel, F.visible, F.yaw, np.asarray(F.ground) > 0.5, feet)

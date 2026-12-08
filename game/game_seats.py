@@ -1,0 +1,148 @@
+"""(3.0d, W-059 stage 2b; CLAUDE.md rule 10) The per-player settings each seat plays under: a value a seat for every name of
+SEAT_OWN, made at the set-up from the settings file (the file's per-player block) and laid over per seat from a network's own saved
+block (set_seat_block), so that every network plays under its own saved settings in every seat, the control and the league's
+networks included. Methods of the game (DuelEnv).
+
+One code path: the game reads these names only through `seat(name)`, a value per seat, whether every seat has the file's value (the
+learner's seats, the replay) or some seats have a save's own. The arrays keep the exact value the file or the block gives (float64 for
+a number, int64 for a count of frames, bool for a switch); each reader casts to the type its arithmetic is done in, so a seat at the
+file's value computes to the bit what the module's one number computed before (a Python float against a float32 array is taken as
+float32: the reader casts the per-seat float64 to float32 at that place).
+
+The eyes' per-seat names (SEAT_AIM's others, read through `_sa`) are kept as they were: one number unless a check sets env.seat_aim.
+A name given in env.seat_aim (checks/arena.py's way) wins over the table here."""
+from game_base3 import *  # noqa: F401,F403  (the game's shared names: np, S)
+
+# name: (the type its value is kept in, the settings file's value, what it is). Every name here is in the settings file's per-player
+# block and in DuelEnv.SEAT_AIM (so the checks' per-seat path, checks/run.py, carries it too).
+SEAT_OWN = {
+    # his hand on the mouse
+    "MOTOR_NOISE": (np.float64, S.MOTOR_NOISE, "hand noise: this share of the view's movement a frame"),
+    "MOTOR_BASE": (np.float64, S.MOTOR_BASE, "hand noise: plus this a frame [degrees]"),
+    "PAD_DEG": (np.float64, S.PAD_DEG, "the mouse pad's width [degrees of turning]"),
+    "HB_CODIR": (np.float64, S.HB_CODIR, "the hand's bandwidth widened only while view and command turn the same way (1) or always (0)"),
+    # his keys
+    "FIRE_HOLD": (np.int64, S.FIRE_HOLD, "the fire finger's hold after it acts [frames]"),
+    "KEY_BURST": (np.float64, S.KEY_BURST, "the left hand's budget of key actions"),
+    "KEY_EVERY": (np.int64, max(1, int(S.KEY_EVERY)), "the left hand is read every this many frames"),
+    "KEY_RATE": (np.float64, S.KEY_RATE, "the budget's refill [key actions a second]"),
+    "KEY_SETS": (np.bool_, S.KEY_SETS, "work out the values each key output could have taken and played the same (the trainer's)"),
+    # (3.0d) where his targets lead; what he is told
+    "ENEMY_WAY": (np.bool_, S.ENEMY_WAY, "'the enemy' leads to the standing point nearest the place he believes the enemy at"),
+    "HEAR_TREND": (np.bool_, S.HEAR_TREND, "hearing's 'coming or going' and 'trend known' are live"),
+    "NOISE_DELAYED": (np.bool_, S.NOISE_DELAYED, "'made a noise near a believed enemy' tests the enemy's place as old as his reaction time"),
+    "ENEMY_ITEM_SEEN": (np.bool_, S.ENEMY_ITEM_SEEN, "'enemy has the mega / red armor' is set when the pickup is seen or heard"),
+    # (3.0d) the network's own two: the frame's draw and the network read them from the save; the game keeps them a seat (the checks,
+    # the draw's per-seat reader)
+    "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),
+    "HOLD_TARGETS": (np.bool_, S.HOLD_TARGETS, "the pros' eight holding places among his targets"),
+}
+
+# the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name)
+from settings_30c import BEFORE_30D  # noqa: E402
+
+
+def check_values(v):
+    """the conditions a seat's values must meet (each name's own and the ones between names) -> [what fails]"""
+    bad = []
+    pad = np.asarray(v["PAD_DEG"], np.float64)
+    if not ((pad >= 60.0) & (pad <= 2000.0)).all():
+        bad.append("PAD_DEG must be within 60 .. 2000 (degrees)")
+    if not (np.asarray(v["FIRE_HOLD"]) >= 1).all():
+        bad.append("FIRE_HOLD must be at least 1 frame")
+    if not (np.asarray(v["KEY_EVERY"]) >= 1).all():
+        bad.append("KEY_EVERY must be at least 1 frame")
+    if (np.asarray(v["KEY_SETS"], bool) & (np.asarray(v["KEY_EVERY"]) != 1)).any():
+        bad.append("KEY_SETS needs KEY_EVERY 1 (a reading of the left hand every frame)")
+    if "AIM_DICE_MEMORY_MS" in v and not (np.asarray(v["AIM_DICE_MEMORY_MS"], np.float64) >= 0.0).all():
+        bad.append("AIM_DICE_MEMORY_MS must be 0 or more")
+    return bad
+
+
+def refill_keys(key_burst, key_rate, key_tok):
+    """the left hand's budget a frame on: refilled at each seat's KEY_RATE, capped at its KEY_BURST (float32, as the one number
+    was: the refill and the cap are rounded to float32 first, as a Python float meeting a float32 array is)"""
+    burst = np.asarray(key_burst, np.float64).astype(np.float32)
+    refill = (np.asarray(key_rate, np.float64) * DT).astype(np.float32)
+    return np.minimum(burst, key_tok + refill).astype(np.float32)
+
+
+class GameSeatsPart:
+    """the per-player settings, a value a seat"""
+
+    def _setup_seat_settings(self, su):
+        """Makes every per-seat setting's array from the settings file (each seat at the file's value).
+        Reads from the set-up's record: nothing (the seats' count is self.n, set by _setup_seats)
+        Sets on the game: seat_settings"""
+        self.seat_settings = {k: np.full(self.n, val, dt) for k, (dt, val, _) in SEAT_OWN.items()}
+        bad = check_values(self.seat_settings)
+        if bad:
+            raise ValueError("the settings file's per-player block: " + "; ".join(bad))
+
+    # the fingers' own per-seat limits, as attributes the fingers' state copies (_KeyState.NAMES: the locked-finger sets, the keys
+    # that will play, the trainer's copy of every worker's fingers): properties, not state of the game
+    @property
+    def fire_hold(self):
+        return self.seat("FIRE_HOLD")
+
+    @property
+    def key_burst(self):
+        return self.seat("KEY_BURST")
+
+    @property
+    def key_rate(self):
+        return self.seat("KEY_RATE")
+
+    @property
+    def key_every(self):
+        return self.seat("KEY_EVERY")
+
+    def seat(self, name):
+        """the per-seat value of a name of SEAT_OWN [seats], in the type the table keeps it in: env.seat_aim's (a check's) if it gives
+        the name, else the seat's own (the file's, or a save's laid over it by set_seat_block)"""
+        dt = SEAT_OWN[name][0]
+        sa = getattr(self, "seat_aim", None)
+        if sa is not None and name in sa:
+            return np.asarray(sa[name]).astype(dt)[:self.n]
+        return self.seat_settings[name]
+
+    def set_seat_block(self, seats, block):
+        """the seats `seats` play under a network's own saved per-player block (CLAUDE.md rule 10): block is the save's [player]
+        block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}), the save's whole block. Every
+        name of SEAT_OWN the block gives is laid over those seats; a SEAT_OWN name the block lacks (a save made before 3.0d) takes the
+        value it had in 3.0c's game (BEFORE_30D) where it has one, else stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
+        others) goes into env.seat_aim. Their left hand's budget starts full at their own KEY_BURST. -> the block's names the game takes
+        for every seat alike (not per seat), with the block's value, for the caller to report"""
+        flat = {}
+        for k, v in block.items():
+            if isinstance(v, dict):
+                flat.update(v)
+            else:
+                flat[k] = v
+        full = dict({k: v for k, v in BEFORE_30D.items() if k not in flat}, **flat)
+        return self.set_seat_values(seats, full)
+
+    def set_seat_values(self, seats, values):
+        """the named per-seat values ({name: value}) laid over the seats `seats`, the other names as they are (a test's or a tool's way;
+        a network's block goes by set_seat_block) -> the names the game takes for every seat alike (not per seat)"""
+        seats = np.asarray(seats, np.int64)
+        new = {k: a.copy() for k, a in self.seat_settings.items()}
+        for k, (dt, _, _) in SEAT_OWN.items():
+            if k in values:
+                new[k][seats] = np.asarray(values[k]).astype(dt)
+        bad = check_values(new)
+        if bad:
+            raise ValueError("the seats' per-player values: " + "; ".join(bad))
+        self.seat_settings = new
+        eyes = [k for k in type(self).SEAT_AIM if k not in SEAT_OWN and k in values]
+        if eyes:
+            sa = dict(getattr(self, "seat_aim", None) or {})
+            for k in eyes:
+                if k not in sa:
+                    sa[k] = np.full(self.n, float(np.asarray(self._sa(k)).ravel()[0]), np.float64)
+                sa[k] = np.array(sa[k], np.float64, copy=True)
+                sa[k][seats] = float(values[k])
+            self.seat_aim = sa
+        if "KEY_BURST" in values:
+            self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
+        return {k: v for k, v in values.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}

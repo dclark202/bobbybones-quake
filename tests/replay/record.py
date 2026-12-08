@@ -73,7 +73,11 @@ class Drive:
         self.phase = "start"
         self.env = hold
         self.rec = dict(act=[], lgn=[], bel=[], ok=[], band=[], ztop=[], fut=[], want=[], fsn=[], fsn_on=[],
-                        obs=[], rew=[], done=[], legs_x=[], reply=[], state=[], hev_call=[], hev=[])
+                        rew=[], done=[], legs_x=[], reply=[], state=[], hev_call=[], hev=[])
+        self.obs = None                                      # the inputs, [frames, seats, 907], filled in place (a whole game's
+        #                                                      recording holds 40,000 frames: a list and a stack would hold it twice)
+        self.state_names, self.state_col = [], {}            # the state's digests a frame as one row of fixed-width bytes, a column an
+        #                                                      attribute in the order first met (a dict a frame holds ten times more)
         self.first = None
         self.awaiting_hev = False
         self.hev_for = -1
@@ -189,6 +193,28 @@ class Drive:
         self.ts = time.perf_counter()
         return (act, lgn, ans, want, fsn if fsn_on else None)
 
+    def state_row(self, st):
+        """a frame's {attribute: digest} as a row of S24 in the columns' order (an attribute not met before gets a new column)"""
+        for k in st:
+            if k not in self.state_col:
+                self.state_col[k] = len(self.state_names)
+                self.state_names.append(k)
+        row = self.np.full(len(self.state_names), b"<absent>", dtype="S24")
+        for k, h in st.items():
+            row[self.state_col[k]] = h.encode()
+        return row
+
+    def state_table(self, names):
+        """every frame's row in the order of names (sorted), "<absent>" where a frame's row is shorter than the columns met"""
+        np = self.np
+        out = np.full((len(self.rec["state"]), len(names)), b"<absent>", dtype="S24")
+        cols = [self.state_col[k] for k in names]
+        for t, row in enumerate(self.rec["state"]):
+            for j, c in enumerate(cols):
+                if c < len(row):
+                    out[t, j] = row[c]
+        return out
+
     # ---- the worker's side
     def reply(self, x):
         np = self.np
@@ -217,13 +243,15 @@ class Drive:
         env = self.env[0]
         R = self.rec
         self.last_obs, self.last_lx = x[0], x[15]
-        R["obs"].append(np.asarray(x[0]).copy())
+        if self.obs is None:
+            self.obs = np.empty((self.a.frames,) + np.asarray(x[0]).shape, np.float32)
+        self.obs[self.t] = x[0]
         R["rew"].append(np.asarray(x[1]).copy())
         R["done"].append(np.asarray(x[2]).copy())
         R["legs_x"].append(np.asarray(x[15]).copy() if x[15] is not None else np.zeros((env.n, 0), np.float32))
         R["reply"].append(digest(x))
         full = (self.t + 1) % self.a.slow_every == 0 or self.t + 1 == self.a.frames
-        R["state"].append(state_digest(env, self.slow, full=full))
+        R["state"].append(self.state_row(state_digest(env, self.slow, full=full)))
         self.digest_time += time.perf_counter() - t1
         if (self.t + 1) % 500 == 0:
             print("frame {} ({:.1f} s: step {:.1f}, digest {:.1f})".format(self.t + 1, time.perf_counter() - self.t0, self.step_time,
@@ -304,12 +332,15 @@ def main():
         cov.stop()
     env = hold[0]
     R = drive.rec
-    names = sorted(set().union(*[set(s) for s in R["state"]], R["state0"]))
-    st = np.array([[s.get(k, "<absent>") for k in names] for s in R["state"]], dtype="S24")
+    names = sorted(set(drive.state_names) | set(R["state0"]))
+    for k in names:
+        drive.state_col.setdefault(k, 10 ** 9)                # (an attribute only frame -1 held: absent on every frame)
+    st = drive.state_table(names)
+    assert drive.obs is not None and len(R["rew"]) == a.frames, "the recording stopped before its last frame"
     mod_glob = {k: digest(v) for k, v in sorted(vars(B).items()) if isinstance(v, (np.ndarray, list, dict, set))}
     import scipy
     meta = dict(versions={"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__}, ref_root=ref, policy=a.policy, net=a.net, map=a.map, seed=a.seed, frames=a.frames, matches=a.matches, n=int(env.n), rollout=a.rollout, every=a.every,
-                brain_g=a.brain_g, env_module=g("--env"), obs_dim=int(R["obs"][0].shape[1]), seconds=secs,
+                brain_g=a.brain_g, env_module=g("--env"), obs_dim=int(drive.obs.shape[2]), seconds=secs,
                 step_seconds=drive.step_time, digest_seconds=drive.digest_time, env=env_vars_sorted(env_snapshot(env_keys=None)),
                 sim_live=sim_live, trainer_live=tr_live, worker_args={k: (v if isinstance(v, (int, float, str, bool, tuple, type(None))) else repr(v))
                                                                       for k, v in w_args.items() if k != "remote"},
@@ -317,8 +348,8 @@ def main():
     np.savez_compressed(a.out, meta=json.dumps(meta, default=str), state_names=np.array(names), state=st,
                         state0=np.array([R["state0"].get(k, "<absent>") for k in names], dtype="S24"),
                         obs0=R["obs0"], legs_x0=R["legs_x0"] if R["legs_x0"] is not None else np.zeros(0),
-                        **{k: np.stack(R[k]) for k in ("act", "lgn", "bel", "ok", "band", "ztop", "fut", "want", "fsn", "fsn_on", "obs", "rew",
-                                                       "done", "legs_x", "hev_call")},
+                        obs=drive.obs, **{k: np.stack(R[k]) for k in ("act", "lgn", "bel", "ok", "band", "ztop", "fut", "want", "fsn", "fsn_on",
+                                                                      "rew", "done", "legs_x", "hev_call")},
                         reply=np.array(R["reply"], dtype="S24"), hev=np.array(R["hev"], dtype="S24"))
     if a.coverage:
         json.dump(cov.result(), open(a.coverage, "w"))
@@ -326,7 +357,7 @@ def main():
         json.dump({p: sorted(m) for p, m in sorted(opens.items())}, open(a.opens, "w"), indent=0)
     fr = env.stats.get("frags", 0)
     print("recorded {}: {} frames, {} seats, {} inputs; {:.1f} s (step {:.1f} s, digest {:.1f} s); frags {}, damage {}".format(
-        a.out, a.frames, env.n, R["obs"][0].shape[1], secs, drive.step_time, drive.digest_time, np.asarray(fr).tolist(),
+        a.out, a.frames, env.n, drive.obs.shape[2], secs, drive.step_time, drive.digest_time, np.asarray(fr).tolist(),
         np.asarray(env.stats.get("dmg", 0)).tolist()), flush=True)
 
 

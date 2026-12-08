@@ -1,150 +1,185 @@
-"""(carry stage 4) the inputs made from his belief of the enemy: places, rocket aim, pre-fire, emergence, the rule-made groups: methods of the game (DuelEnv), moved here verbatim from the one module."""
+"""the inputs made from his belief of the enemy: the rocket aim and the splash places it makes: methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
 
 class GameInputsBeliefPart:
-    """the inputs made from his belief of the enemy: places, rocket aim, pre-fire, emergence, the rule-made groups"""
+    """the rocket aim (and with it the splash places)"""
 
     def _in_rocket_aim(self, F):
-        """the inputs of N_RAIM (see RL_AIM): with the rocket launcher in his hand, the backstop; with the enemy in view
-        too, the floor aim point and the nearest wall by it. Reads only; keeps nothing."""
-        eye, yaw, pit, fdir, known, opp_vel, visible, known_a = F.eye, F.yaw, F.pit, F.fdir, F.known, F.opp_vel, F.visible, F.known_a
-        n = self.n
-        out = np.zeros((n, N_RAIM), np.float32)
-        self._raim_lip = np.zeros((n, 4), np.float32)
-        ii = np.nonzero((self.weapon[:n] == RL) & (self.hp[:n] > 0))[0]
-        if not len(ii):
+        """the inputs of N_RAIM: with the rocket launcher in his hand, the backstop (where a rocket fired along his view would
+        burst); with the enemy believed out of view, the floor aim point under the believed place (_rocket_aim_believed, which
+        also makes the splash places' inputs); with the enemy in view, the floor aim point and the nearest wall by it
+        (_rocket_aim_in_view). Changes on the game: _splash_places (the splash places' inputs, read by _in_splash_places)."""
+        n_seats = self.n
+        out = np.zeros((n_seats, N_RAIM), np.float32)
+        self._splash_places = np.zeros((n_seats, 4), np.float32)
+        who = np.nonzero((self.weapon[:n_seats] == RL) & (self.hp[:n_seats] > 0))[0]
+        if not len(who):
             return out
-        e_ = eye[ii].astype(np.float32)
-        f_ = fdir[ii].astype(np.float32)
-        kn = known[ii].astype(np.float32)
-        vis = np.asarray(visible, bool)[ii]
+        own_eye = F.eye[who].astype(np.float32)
+        aim_dir = F.view_dir[who].astype(np.float32)
+        known_who = F.known[who].astype(np.float32)
+        sees = np.asarray(F.visible, bool)[who]
         # ---- the backstop: where a rocket fired now along his view would burst
-        fr = self.w.rays_each(e_, f_[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]
-        bd = fr * RAIM_FAR
-        bp = e_ + f_ * bd[:, None]
-        out[ii, 0] = 1.0
-        out[ii, 1] = np.minimum(bd / 2000.0, 2.0)
-        out[ii, 2] = _clip((bp[:, 2] - e_[:, 2]) / 300.0, -1.0, 1.0)
-        out[ii, 3] = _clip((bd - _norm(kn - e_, axis=1)) / 500.0, -1.0, 1.0) * vis
-        kn_a = kn if (known_a is None or not True) else known_a[ii].astype(np.float32)   # (AIM2_SPLIT) the aim's place
-        out[ii, 4] = _clip(1.0 - _norm(bp - kn_a, axis=1) / P_RADIUS[RL], 0.0, 1.0) * vis * (fr < 1.0)
-        bsrc_, bok_ = self._bel_src("splash24", ii[~vis])
-        bel_ok = np.asarray(bok_ if bok_ is not None else np.zeros(n, bool), bool)
-        bt_now = np.asarray(getattr(self, "v02_bt_now", np.full(n, 99.0, np.float32)), np.float32)
-        uu = np.nonzero(~vis)[0]
-        uu = uu[bel_ok[ii[uu]] & (bt_now[ii[uu]] < 2.5)]
-        if len(uu):
-            k_u = ii[uu]
-            e_u, bp_u, fr_u = e_[uu], bp[uu], fr[uu]
-            bel_u = np.asarray(self.v02_bel if bsrc_ is None else bsrc_, np.float32)[k_u]
-            bt_u = bt_now[k_u]
-            s_rb = float(RAIM_BELIEF)
-            rb_w = (s_rb * 0.65 * np.exp(-bt_u / 1.5)).astype(np.float32)
-            out[k_u, 4] = _clip(1.0 - _norm(bp_u - bel_u, axis=1) / P_RADIUS[RL], 0.0, 1.0) * (fr_u < 1.0) * rb_w
-            st_u = (bel_u + np.array([0.0, 0.0, 16.0], np.float32)).astype(np.float32)
-            frd_u = self.w.rays(st_u, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
-            found_u = frd_u < 1.0
-            fz_u = np.where(found_u, st_u[:, 2] - frd_u * 1024.0, bel_u[:, 2] - 24.0)
-            fp_u = _stack([bel_u[:, 0], bel_u[:, 1], fz_u + PF_LIFT], 1).astype(np.float32)
-            clr_fp = self._v02_clear(e_u, fp_u)
-            cf_ = np.nonzero(clr_fp > 0.5)[0]
-            if len(cf_):
-                kc_ = k_u[cf_]
-                ey_u, ep_u = self._aim_at(e_u[cf_], fp_u[cf_], yaw[kc_], pit[kc_])
-                t_u = _norm(fp_u[cf_] - e_u[cf_], axis=1) / float(P_SPEED[RL])
-                out[kc_, 5] = rb_w[cf_]
-                out[kc_, 6] = _clip(ey_u / 30.0, -1.0, 1.0) * s_rb
-                out[kc_, 7] = _clip(ey_u / 2.0, -1.0, 1.0) * s_rb
-                out[kc_, 8] = _clip(ep_u / 15.0, -1.0, 1.0) * s_rb
-                out[kc_, 9] = _clip(ep_u / 2.0, -1.0, 1.0) * s_rb
-                out[kc_, 10] = found_u[cf_].astype(np.float32) * s_rb
-                out[kc_, 11] = _clip((bel_u[cf_, 2] - 24.0 - fz_u[cf_]) / 200.0, 0.0, 2.0) * found_u[cf_] * s_rb
-                out[kc_, 12] = _clip(t_u / 1.5, 0.0, 2.0) * s_rb
-                out[kc_, 13] = s_rb
-            mid_u = (fp_u + np.array([0.0, 0.0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
-            an8 = np.linspace(0.0, 2 * np.pi, 8, endpoint=False)
-            dw8 = _stack([np.cos(an8), np.sin(an8), np.zeros(8)], 1).astype(np.float32)
-            fw8 = self.w.rays_each(mid_u, np.repeat(dw8[None], len(k_u), 0), 110.0, mask=self.sight)
-            cand = mid_u[:, None, :] + dw8[None, :, :] * (np.minimum(fw8, 0.65) * 110.0)[:, :, None]
-            cand[:, :, 2] = np.where(fw8 < 0.99, mid_u[:, 2:3], fp_u[:, 2:3])
-            e_rep = np.repeat(e_u[:, None, :], 8, 1).reshape(-1, 3).astype(np.float32)
-            clr8 = self._v02_clear(e_rep, cand.reshape(-1, 3).astype(np.float32)).reshape(len(k_u), 8)
-            dist8 = _norm(cand - bel_u[:, None, :], axis=2)
-            ovl8 = _clip(1.0 - dist8 / float(P_RADIUS[RL]), 0.0, 1.0)
-            val8 = clr8 & (dist8 <= float(P_RADIUS[RL]))
-            bj = np.where(val8, ovl8, -1.0).argmax(1)
-            ar_u = np.arange(len(k_u))
-            has_c = val8[ar_u, bj]
-            ey_c, ep_c = self._aim_at(e_u, cand[ar_u, bj], yaw[k_u], pit[k_u])
-            hc_f = has_c.astype(np.float32)
-            self._raim_lip[k_u, 0] = hc_f * rb_w
-            self._raim_lip[k_u, 1] = _clip(ey_c / 30.0, -1.0, 1.0) * hc_f * s_rb
-            self._raim_lip[k_u, 2] = _clip(ep_c / 15.0, -1.0, 1.0) * hc_f * s_rb
-            self._raim_lip[k_u, 3] = ovl8[ar_u, bj].astype(np.float32) * hc_f * s_rb
-        jj = np.nonzero(vis)[0]
-        if not len(jj):
-            return out
-        # ---- the floor aim point: the floor under where he will be when the rocket gets there
-        k = ii[jj]
-        e2, kn2, ov = e_[jj], kn[jj], opp_vel[k].astype(np.float32)
-        air = self._sm_e["air"][k]
-        feet = kn2 - np.array([0, 0, 24.0], np.float32)
-        ld5_ = np.asarray(self._sa("AIM5_LEAD"), np.float64)
-        if np.any(ld5_ > 0):
-            rf_k = self.react_frames if self.react_seat is None else np.asarray(self.react_seat)[k]
-            ld_k = ld5_[k] if np.ndim(ld5_) else ld5_
-            d5_ = (np.asarray(ld_k, np.float64) * np.asarray(rf_k, np.float64) * DT).astype(np.float32) * np.ones(len(k), np.float32)
-            feet = (feet + _stack([ov[:, 0] * d5_, ov[:, 1] * d5_, np.where(air, ov[:, 2] * d5_ - 400.0 * d5_ * d5_, 0.0)], 1)).astype(np.float32)
-            ov = _stack([ov[:, 0], ov[:, 1], np.where(air, ov[:, 2] - 800.0 * d5_, ov[:, 2])], 1).astype(np.float32)
-        c_ = float(P_SPEED[RL])
-        t = _norm(feet - e2, axis=1) / c_
-        for _ in range(3):                                   # the flight time and his place by then, each from the other
-            t = np.minimum(t, 3.0)
-            dz = np.where(air, ov[:, 2] * t - 400.0 * t * t, 0.0)
-            m = feet + _stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)
-            aimz = np.minimum(m[:, 2], feet[:, 2])           # (aimed at the floor: no higher than his feet now)
-            t = _norm(_stack([m[:, 0], m[:, 1], aimz], 1) - e2, axis=1) / c_
-        t = np.minimum(t, 3.0)
-        dz = np.where(air, ov[:, 2] * t - 400.0 * t * t, 0.0)
-        m = (feet + _stack([ov[:, 0] * t, ov[:, 1] * t, dz], 1)).astype(np.float32)
-        top = np.maximum(m[:, 2], feet[:, 2]) + 40.0
-        st = _stack([m[:, 0], m[:, 1], top], 1).astype(np.float32)
-        frd = self.w.rays(st, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
-        found = frd < 1.0
-        fz = np.where(found, top - frd * 1024.0, m[:, 2])
-        fp = _stack([m[:, 0], m[:, 1], fz + PF_LIFT], 1).astype(np.float32)
-        ey, ep = self._aim_at(e2, fp, yaw[k], pit[k])
-        ey, ep = ey + self._a2_dang[k, 0], ep + self._a2_dang[k, 1]
-        o = 5
-        out[k, o] = 1.0
-        out[k, o + 1], out[k, o + 2] = _clip(ey / 30.0, -1, 1), _clip(ey / 2.0, -1, 1)
-        out[k, o + 3], out[k, o + 4] = _clip(ep / 15.0, -1, 1), _clip(ep / 2.0, -1, 1)
-        out[k, o + 5] = found
-        out[k, o + 6] = _clip((m[:, 2] - fz) / 200.0, 0.0, 2.0) * found
-        out[k, o + 7] = _clip(t / 1.5, 0.0, 2.0)
-        out[k, o + 8] = self._v02_clear(e2, fp)
-        # ---- the nearest wall by that place, at the height of his middle
-        o = 14
-        mid = (fp + np.array([0, 0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
-        an = np.linspace(0.0, 2 * np.pi, RAIM_WALL_N, endpoint=False)
-        dw = _stack([np.cos(an), np.sin(an), np.zeros(RAIM_WALL_N)], 1).astype(np.float32)
-        fw = self.w.rays_each(mid, np.repeat(dw[None], len(k), 0), RAIM_WALL, mask=self.sight)
-        j_ = fw.argmin(1)
-        fmin = fw[np.arange(len(k)), j_]
-        hit = fmin < 1.0
-        dist = fmin * RAIM_WALL
-        wp = mid + dw[j_] * dist[:, None]
-        rel = an[j_] - yaw[k]
-        wy, wpi = self._aim_at(e2, wp, yaw[k], pit[k])
-        out[k, o] = hit
-        out[k, o + 1], out[k, o + 2] = np.sin(rel) * hit, np.cos(rel) * hit
-        out[k, o + 3] = np.where(hit, dist / RAIM_WALL, 1.0)
-        out[k, o + 4], out[k, o + 5] = _clip(wy / 30.0, -1, 1) * hit, _clip(wpi / 15.0, -1, 1) * hit
+        backstop_frac = self.w.rays_each(own_eye, aim_dir[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]
+        backstop_dist = backstop_frac * RAIM_FAR
+        backstop = own_eye + aim_dir * backstop_dist[:, None]
+        out[who, 0] = 1.0
+        out[who, 1] = np.minimum(backstop_dist / 2000.0, 2.0)
+        out[who, 2] = _clip((backstop[:, 2] - own_eye[:, 2]) / 300.0, -1.0, 1.0)
+        out[who, 3] = _clip((backstop_dist - _norm(known_who - own_eye, axis=1)) / 500.0, -1.0, 1.0) * sees
+        aim_known = known_who if F.known_for_aim is None else F.known_for_aim[who].astype(np.float32)   # the aim's place
+        out[who, 4] = _clip(1.0 - _norm(backstop - aim_known, axis=1) / P_RADIUS[RL], 0.0, 1.0) * sees * (backstop_frac < 1.0)
+        self._rocket_aim_believed(F, out, who, sees, own_eye, backstop, backstop_frac)
+        self._rocket_aim_in_view(F, out, who, sees, own_eye, known_who)
         return out
 
+    def _rocket_aim_believed(self, F, out, who, sees, own_eye, backstop, backstop_frac):
+        """the rocket aim's part for a believed enemy out of view (believed under 2.5 s ago): the floor aim point under the
+        believed place (columns 4 to 13 of out, weighted by the belief's age) and the best point by a lip or a corner to splash
+        him (self._splash_places, the group "splash places"). out: the group's block, filled in place; who: the seats with the rocket
+        launcher; sees: of those, who sees the enemy; own_eye: their eyes; backstop, backstop_frac: where a rocket along the
+        view would burst, and that ray's fraction. Changes on the game: _splash_places; the belief's reading counters (_bel_src)."""
+        n_seats = self.n
+        bel_src, bel_src_ok = self._bel_src("splash24", who[~sees])
+        bel_ok = np.asarray(bel_src_ok if bel_src_ok is not None else np.zeros(n_seats, bool), bool)
+        age_all_s = np.asarray(getattr(self, "v02_bt_now", np.full(n_seats, 99.0, np.float32)), np.float32)
+        unseen = np.nonzero(~sees)[0]
+        unseen = unseen[bel_ok[who[unseen]] & (age_all_s[who[unseen]] < 2.5)]
+        if len(unseen):
+            unseen_seats = who[unseen]
+            eyes, bursts, burst_frac = own_eye[unseen], backstop[unseen], backstop_frac[unseen]
+            believed = np.asarray(self.v02_bel if bel_src is None else bel_src, np.float32)[unseen_seats]
+            belief_age_s = age_all_s[unseen_seats]
+            belief_gain = float(RAIM_BELIEF)
+            belief_weight = (belief_gain * 0.65 * np.exp(-belief_age_s / 1.5)).astype(np.float32)
+            out[unseen_seats, 4] = (
+                _clip(1.0 - _norm(bursts - believed, axis=1) / P_RADIUS[RL], 0.0, 1.0) * (burst_frac < 1.0) * belief_weight
+            )
+            ray_start = (believed + np.array([0.0, 0.0, 16.0], np.float32)).astype(np.float32)
+            floor_frac = self.w.rays(ray_start, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+            floor_found = floor_frac < 1.0
+            floor_z = np.where(floor_found, ray_start[:, 2] - floor_frac * 1024.0, believed[:, 2] - 24.0)
+            floor_point = _stack([believed[:, 0], believed[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
+            floor_clear = self._v02_clear(eyes, floor_point)
+            clear_rows = np.nonzero(floor_clear > 0.5)[0]
+            if len(clear_rows):
+                clear_seats = unseen_seats[clear_rows]
+                yaw_off_deg, pitch_off_deg = self._aim_at(
+                    eyes[clear_rows], floor_point[clear_rows], F.yaw[clear_seats], F.pitch[clear_seats]
+                )
+                flight_s = _norm(floor_point[clear_rows] - eyes[clear_rows], axis=1) / float(P_SPEED[RL])
+                out[clear_seats, 5] = belief_weight[clear_rows]
+                out[clear_seats, 6] = _clip(yaw_off_deg / 30.0, -1.0, 1.0) * belief_gain
+                out[clear_seats, 7] = _clip(yaw_off_deg / 2.0, -1.0, 1.0) * belief_gain
+                out[clear_seats, 8] = _clip(pitch_off_deg / 15.0, -1.0, 1.0) * belief_gain
+                out[clear_seats, 9] = _clip(pitch_off_deg / 2.0, -1.0, 1.0) * belief_gain
+                out[clear_seats, 10] = floor_found[clear_rows].astype(np.float32) * belief_gain
+                out[clear_seats, 11] = (
+                    _clip((believed[clear_rows, 2] - 24.0 - floor_z[clear_rows]) / 200.0, 0.0, 2.0) * floor_found[clear_rows] * belief_gain
+                )
+                out[clear_seats, 12] = _clip(flight_s / 1.5, 0.0, 2.0) * belief_gain
+                out[clear_seats, 13] = belief_gain
+            middle = (floor_point + np.array([0.0, 0.0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
+            angles8 = np.linspace(0.0, 2 * np.pi, 8, endpoint=False)
+            dirs8 = _stack([np.cos(angles8), np.sin(angles8), np.zeros(8)], 1).astype(np.float32)
+            wall_frac8 = self.w.rays_each(middle, np.repeat(dirs8[None], len(unseen_seats), 0), 110.0, mask=self.sight)
+            candidates = middle[:, None, :] + dirs8[None, :, :] * (np.minimum(wall_frac8, 0.65) * 110.0)[:, :, None]
+            candidates[:, :, 2] = np.where(wall_frac8 < 0.99, middle[:, 2:3], floor_point[:, 2:3])
+            eye_rep = np.repeat(eyes[:, None, :], 8, 1).reshape(-1, 3).astype(np.float32)
+            clear8 = self._v02_clear(eye_rep, candidates.reshape(-1, 3).astype(np.float32)).reshape(len(unseen_seats), 8)
+            dist8 = _norm(candidates - believed[:, None, :], axis=2)
+            overlap8 = _clip(1.0 - dist8 / float(P_RADIUS[RL]), 0.0, 1.0)
+            valid8 = clear8 & (dist8 <= float(P_RADIUS[RL]))
+            best = np.where(valid8, overlap8, -1.0).argmax(1)
+            rows = np.arange(len(unseen_seats))
+            has_point = valid8[rows, best]
+            lip_yaw_deg, lip_pitch_deg = self._aim_at(eyes, candidates[rows, best], F.yaw[unseen_seats], F.pitch[unseen_seats])
+            has_point_f = has_point.astype(np.float32)
+            self._splash_places[unseen_seats, 0] = has_point_f * belief_weight
+            self._splash_places[unseen_seats, 1] = _clip(lip_yaw_deg / 30.0, -1.0, 1.0) * has_point_f * belief_gain
+            self._splash_places[unseen_seats, 2] = _clip(lip_pitch_deg / 15.0, -1.0, 1.0) * has_point_f * belief_gain
+            self._splash_places[unseen_seats, 3] = overlap8[rows, best].astype(np.float32) * has_point_f * belief_gain
 
-
-
-
-
+    def _rocket_aim_in_view(self, F, out, who, sees, own_eye, known_who):
+        """the rocket aim's part for the enemy in view: the floor aim point under where he will be when the rocket gets there
+        (columns 5 to 13 of out) and the nearest wall by it (columns 14 to 19). out: the group's block, filled in place; who: the
+        seats with the rocket launcher; sees: of those, who sees the enemy; own_eye: their eyes; known_who: the enemy's place
+        they know.
+        Reads only."""
+        seen_rows = np.nonzero(sees)[0]
+        if not len(seen_rows):
+            return
+        # ---- the floor aim point: the floor under where he will be when the rocket gets there
+        seen_seats = who[seen_rows]
+        eyes, enemy_place, enemy_vel = own_eye[seen_rows], known_who[seen_rows], F.enemy_vel[seen_seats].astype(np.float32)
+        in_air = self._enemy_as_seen["air"][seen_seats]
+        feet = enemy_place - np.array([0, 0, 24.0], np.float32)
+        aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
+        if np.any(aim5_lead_share > 0):
+            react_frames_seen = self.react_frames if self.react_seat is None else np.asarray(self.react_seat)[seen_seats]
+            lead_share_seen = aim5_lead_share[seen_seats] if np.ndim(aim5_lead_share) else aim5_lead_share
+            aim5_lead_s = (np.asarray(lead_share_seen, np.float64) * np.asarray(react_frames_seen, np.float64) * DT).astype(
+                np.float32
+            ) * np.ones(len(seen_seats), np.float32)
+            feet = (
+                feet
+                + _stack(
+                    [
+                        enemy_vel[:, 0] * aim5_lead_s,
+                        enemy_vel[:, 1] * aim5_lead_s,
+                        np.where(in_air, enemy_vel[:, 2] * aim5_lead_s - 400.0 * aim5_lead_s * aim5_lead_s, 0.0),
+                    ],
+                    1,
+                )
+            ).astype(np.float32)
+            enemy_vel = _stack(
+                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
+            ).astype(np.float32)
+        rocket_speed = float(P_SPEED[RL])
+        flight_s = _norm(feet - eyes, axis=1) / rocket_speed
+        for _ in range(3):                                   # the flight time and his place by then, each from the other
+            flight_s = np.minimum(flight_s, 3.0)
+            drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
+            meet = feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)
+            aim_z = np.minimum(meet[:, 2], feet[:, 2])           # (aimed at the floor: no higher than his feet now)
+            flight_s = _norm(_stack([meet[:, 0], meet[:, 1], aim_z], 1) - eyes, axis=1) / rocket_speed
+        flight_s = np.minimum(flight_s, 3.0)
+        drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
+        meet = (feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)).astype(np.float32)
+        ray_top_z = np.maximum(meet[:, 2], feet[:, 2]) + 40.0
+        ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
+        floor_frac = self.w.rays(ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+        floor_found = floor_frac < 1.0
+        floor_z = np.where(floor_found, ray_top_z - floor_frac * 1024.0, meet[:, 2])
+        floor_point = _stack([meet[:, 0], meet[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
+        yaw_off_deg, pitch_off_deg = self._aim_at(eyes, floor_point, F.yaw[seen_seats], F.pitch[seen_seats])
+        yaw_off_deg, pitch_off_deg = yaw_off_deg + self._aim_vs_world_deg[seen_seats, 0], pitch_off_deg + self._aim_vs_world_deg[seen_seats, 1]
+        col = 5
+        out[seen_seats, col] = 1.0
+        out[seen_seats, col + 1], out[seen_seats, col + 2] = _clip(yaw_off_deg / 30.0, -1, 1), _clip(yaw_off_deg / 2.0, -1, 1)
+        out[seen_seats, col + 3], out[seen_seats, col + 4] = _clip(pitch_off_deg / 15.0, -1, 1), _clip(pitch_off_deg / 2.0, -1, 1)
+        out[seen_seats, col + 5] = floor_found
+        out[seen_seats, col + 6] = _clip((meet[:, 2] - floor_z) / 200.0, 0.0, 2.0) * floor_found
+        out[seen_seats, col + 7] = _clip(flight_s / 1.5, 0.0, 2.0)
+        out[seen_seats, col + 8] = self._v02_clear(eyes, floor_point)
+        # ---- the nearest wall by that place, at the height of his middle
+        col = 14
+        middle = (floor_point + np.array([0, 0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
+        angles = np.linspace(0.0, 2 * np.pi, RAIM_WALL_N, endpoint=False)
+        dirs = _stack([np.cos(angles), np.sin(angles), np.zeros(RAIM_WALL_N)], 1).astype(np.float32)
+        wall_frac = self.w.rays_each(middle, np.repeat(dirs[None], len(seen_seats), 0), RAIM_WALL, mask=self.sight)
+        nearest = wall_frac.argmin(1)
+        nearest_frac = wall_frac[np.arange(len(seen_seats)), nearest]
+        hit = nearest_frac < 1.0
+        wall_dist = nearest_frac * RAIM_WALL
+        wall_point = middle + dirs[nearest] * wall_dist[:, None]
+        wall_bearing = angles[nearest] - F.yaw[seen_seats]
+        wall_yaw_deg, wall_pitch_deg = self._aim_at(eyes, wall_point, F.yaw[seen_seats], F.pitch[seen_seats])
+        out[seen_seats, col] = hit
+        out[seen_seats, col + 1], out[seen_seats, col + 2] = np.sin(wall_bearing) * hit, np.cos(wall_bearing) * hit
+        out[seen_seats, col + 3] = np.where(hit, wall_dist / RAIM_WALL, 1.0)
+        out[seen_seats, col + 4], out[seen_seats, col + 5] = (
+            _clip(wall_yaw_deg / 30.0, -1, 1) * hit,
+            _clip(wall_pitch_deg / 15.0, -1, 1) * hit,
+        )

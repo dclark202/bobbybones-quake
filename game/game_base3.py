@@ -219,8 +219,7 @@ SM_ITEM_SD = S.SM_ITEM_SD
 #                    is reset with mv. Scripted players are not filtered. The plugins call the same _hand_band.
 HAND_BAND = True
 HB_FC = S.HB_FC
-HB_BETA = S.HB_BETA
-HB_CODIR = S.HB_CODIR
+HB_BETA = S.HB_BETA                                  # (HB_CODIR: a per-player setting, a value a seat: game/game_seats.py)
 # ---- 3.0a (docs/runs/3.0/3.0a/CARD.md, owner 2026-12-04). Every switch off by default: the simulator before, bit for bit.
 #   HAND6=g        (live, 0..1, 0 by default; with HAND6_ON) aim6's hand: one smooth second-order low-pass on the turn command
 #                  (yaw and pitch), two equal first-order stages, each k = 1 - exp(-2 pi HAND6_FC DT), HAND6_FC (live, 8 Hz).
@@ -682,181 +681,197 @@ class RouteField:
 
     def __init__(self, nav_path, goals, pads=(), teles=(), avoid=None, starts=None, drop=None, tele_far=None):
         """avoid: a flag per point of the walking map; no way leads into or out of a flagged point (lava, see LAVA).
-        starts: the map's spawn points; the points none of them reaches are dead as well (WALK_FIX). drop: links to
+        starts: the map's spawn points; the points none of them reaches are dead as well. drop: links to
         leave out, as (from, to). tele_far: a teleporter link costs the walk to its entrance, and one that starts
-        further than this from the entrance is left out (WALK_FIX: the walking map has such links from 360 to 410
+        further than this from the entrance is left out (the walking map has such links from 360 to 410
         units away at 0.1 s; the way then "teleported" out of Cure's pool and the walker swam at its wall)."""
         import heapq
-        g = _load_nav_json(nav_path)
+        nav = _load_nav_json(nav_path)
         self.nav_path = nav_path
-        self.nodes = np.array(g["nodes"], np.float32)
-        n = len(self.nodes)
-        self.dead = np.zeros(n, bool) if avoid is None else np.asarray(avoid, bool).copy()
+        self.nodes = np.array(nav["nodes"], np.float32)
+        n_nodes = len(self.nodes)
+        self.dead = np.zeros(n_nodes, bool) if avoid is None else np.asarray(avoid, bool).copy()
         if drop:
-            g["edges"] = [e for e in g["edges"] if (e[0], e[1]) not in drop]
-        tele_walk = {}
+            nav["edges"] = [link for link in nav["edges"] if (link[0], link[1]) not in drop]
+        tele_walk_s = {}
         if tele_far is not None and len(teles):
-            tin0 = np.array([c for c, d in teles], np.float32).reshape(-1, 3)
-            tout0 = np.array([d for c, d in teles], np.float32).reshape(-1, 3)
-            keep = []
-            for e in g["edges"]:
-                if e[3] == "tele":
-                    j = int(_norm(tout0 - self.nodes[e[1]], axis=1).argmin())
-                    if _norm(tout0[j] - self.nodes[e[1]]) < 150.0:
-                        d_in = float(_norm(tin0[j] - self.nodes[e[0]]))
-                        if d_in > tele_far:
+            entrances = np.array([tele_in for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
+            exits = np.array([tele_out for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
+            kept_links = []
+            for link in nav["edges"]:
+                if link[3] == "tele":
+                    tele = int(_norm(exits - self.nodes[link[1]], axis=1).argmin())
+                    if _norm(exits[tele] - self.nodes[link[1]]) < 150.0:
+                        entrance_units = float(_norm(entrances[tele] - self.nodes[link[0]]))
+                        if entrance_units > tele_far:
                             continue
-                        tele_walk[(e[0], e[1])] = d_in / 320.0
-                keep.append(e)
-            g["edges"] = keep
+                        tele_walk_s[(link[0], link[1])] = entrance_units / 320.0
+                kept_links.append(link)
+            nav["edges"] = kept_links
         if starts is not None and len(starts):
-            live_e = [e for e in g["edges"] if not (self.dead[e[0]] or self.dead[e[1]])]
-            fwd = [[] for _ in range(n)]
-            for a, b, t, kind in live_e:
-                fwd[a].append(b)
-                if kind == "walk" and abs(self.nodes[a][2] - self.nodes[b][2]) < 18:
-                    fwd[b].append(a)
-            for c_, d_ in pads:                               # (the pads' links, as they are added below)
-                dx = np.hypot(self.nodes[:, 0] - c_[0], self.nodes[:, 1] - c_[1])
-                land = int(_norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
-                for a_ in np.nonzero((dx < 130) & (np.abs(self.nodes[:, 2] - c_[2]) < 48))[0]:
-                    fwd[int(a_)].append(land)
-            seen = np.zeros(n, bool)
-            far_ = np.where(self.dead[:, None], 1e9, self.nodes)
-            stack = [int(_norm(far_ - np.asarray(p_, np.float32), axis=1).argmin()) for p_ in starts]
-            for s0 in stack:
-                seen[s0] = True
-            while stack:
-                u_ = stack.pop()
-                for v_ in fwd[u_]:
-                    if not seen[v_] and not self.dead[v_]:
-                        seen[v_] = True
-                        stack.append(v_)
-            self.dead |= ~seen
+            live_links = [link for link in nav["edges"] if not (self.dead[link[0]] or self.dead[link[1]])]
+            forward = [[] for _ in range(n_nodes)]
+            for from_node, to_node, link_s, link_kind in live_links:
+                forward[from_node].append(to_node)
+                if link_kind == "walk" and abs(self.nodes[from_node][2] - self.nodes[to_node][2]) < 18:
+                    forward[to_node].append(from_node)
+            for pad_pos, pad_dest in pads:                               # (the pads' links, as they are added below)
+                flat_dist = np.hypot(self.nodes[:, 0] - pad_pos[0], self.nodes[:, 1] - pad_pos[1])
+                landing = int(_norm(self.nodes - np.asarray(pad_dest, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
+                for node in np.nonzero((flat_dist < 130) & (np.abs(self.nodes[:, 2] - pad_pos[2]) < 48))[0]:
+                    forward[int(node)].append(landing)
+            reached = np.zeros(n_nodes, bool)
+            live_nodes_pos = np.where(self.dead[:, None], 1e9, self.nodes)
+            to_visit = [int(_norm(live_nodes_pos - np.asarray(spawn_pos, np.float32), axis=1).argmin()) for spawn_pos in starts]
+            for start in to_visit:
+                reached[start] = True
+            while to_visit:
+                visiting = to_visit.pop()
+                for onward in forward[visiting]:
+                    if not reached[onward] and not self.dead[onward]:
+                        reached[onward] = True
+                        to_visit.append(onward)
+            self.dead |= ~reached
         avoid = self.dead if self.dead.any() else None
-        radj, have = [[] for _ in range(n)], set()
+        links_in, linked_pairs = [[] for _ in range(n_nodes)], set()
         enter = {}                                            # a link that is entered somewhere: (from, to) -> that place
         special = set()                                       # the links that are not plain walking (a jump, a drop, a teleporter, a pad)
-        tin = np.array([c for c, d in teles], np.float32).reshape(-1, 3)
-        tout = np.array([d for c, d in teles], np.float32).reshape(-1, 3)
+        tele_entrances = np.array([tele_in for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
+        tele_exits = np.array([tele_out for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
         if avoid is not None and np.any(avoid):
-            g["edges"] = [e for e in g["edges"] if not (avoid[e[0]] or avoid[e[1]])]
-        for a, b, t, kind in g["edges"]:
-            d = float(_norm(self.nodes[a] - self.nodes[b]))
-            radj[b].append((a, 0.1 + tele_walk.get((a, b), 0.0) if kind == "tele" else (d / 320.0 if kind == "walk" else max(t, d / 900.0))))
-            have.add((a, b))
-            if kind != "walk":
-                special.add((a, b))
-            if kind == "tele" and len(tin):                   # a teleporter: the entrance of the one that comes out at the link's end
-                j = int(_norm(tout - self.nodes[b], axis=1).argmin())
-                if _norm(tout[j] - self.nodes[b]) < 150.0:
-                    enter[(a, b)] = tin[j]
-        for a, b, t, kind in g["edges"]:                      # flat walking works both ways
-            if kind == "walk" and (b, a) not in have and abs(self.nodes[a][2] - self.nodes[b][2]) < 18:
-                radj[a].append((b, float(_norm(self.nodes[a] - self.nodes[b])) / 320.0))
-        for c_, d_ in pads:                                   # jump pads: from the plate to where it throws him
-            dx = np.hypot(self.nodes[:, 0] - c_[0], self.nodes[:, 1] - c_[1])      # (the builder's walkers get thrown off
-            on = np.nonzero((dx < 130) & (np.abs(self.nodes[:, 2] - c_[2]) < 48))[0]  # the plate: link from the floor round it)
-            land = int(_norm(self.nodes - np.asarray(d_, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
-            for a_ in on:
-                radj[land].append((int(a_), 1.2 + float(dx[a_]) / 320.0))
-                enter.setdefault((int(a_), land), np.asarray(c_, np.float32))      # a jump pad: its plate
-                special.add((int(a_), land))
-        self.radj = radj
-        w = np.array([1, 1, 2.0], np.float32)                 # vertical distance counts double
+            nav["edges"] = [link for link in nav["edges"] if not (avoid[link[0]] or avoid[link[1]])]
+        for from_node, to_node, link_s, link_kind in nav["edges"]:
+            link_units = float(_norm(self.nodes[from_node] - self.nodes[to_node]))
+            links_in[to_node].append(
+                (
+                    from_node,
+                    (
+                        0.1 + tele_walk_s.get((from_node, to_node), 0.0)
+                        if link_kind == "tele"
+                        else (link_units / 320.0 if link_kind == "walk" else max(link_s, link_units / 900.0))
+                    ),
+                )
+            )
+            linked_pairs.add((from_node, to_node))
+            if link_kind != "walk":
+                special.add((from_node, to_node))
+            if link_kind == "tele" and len(tele_entrances):   # a teleporter: the entrance of the one that comes out at the link's end
+                tele = int(_norm(tele_exits - self.nodes[to_node], axis=1).argmin())
+                if _norm(tele_exits[tele] - self.nodes[to_node]) < 150.0:
+                    enter[(from_node, to_node)] = tele_entrances[tele]
+        for from_node, to_node, link_s, link_kind in nav["edges"]:     # flat walking works both ways
+            if (
+                link_kind == "walk"
+                and (to_node, from_node) not in linked_pairs
+                and abs(self.nodes[from_node][2] - self.nodes[to_node][2]) < 18
+            ):
+                links_in[from_node].append((to_node, float(_norm(self.nodes[from_node] - self.nodes[to_node])) / 320.0))
+        for pad_pos, pad_dest in pads:              # jump pads: from the plate to where it throws him
+            # (the builder's walkers get thrown off the plate: link from the floor round it)
+            flat_dist = np.hypot(self.nodes[:, 0] - pad_pos[0], self.nodes[:, 1] - pad_pos[1])
+            on_plate = np.nonzero((flat_dist < 130) & (np.abs(self.nodes[:, 2] - pad_pos[2]) < 48))[0]
+            landing = int(_norm(self.nodes - np.asarray(pad_dest, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
+            for node in on_plate:
+                links_in[landing].append((int(node), 1.2 + float(flat_dist[node]) / 320.0))
+                enter.setdefault((int(node), landing), np.asarray(pad_pos, np.float32))      # a jump pad: its plate
+                special.add((int(node), landing))
+        self.radj = links_in
+        axis_weight = np.array([1, 1, 2.0], np.float32)                 # vertical distance counts double
         self.lo = self.nodes.min(0) - 64.0
         dims = np.ceil((self.nodes.max(0) + 64.0 - self.lo) / self.CELL).astype(int)
         self.dims = dims
-        self.table = self._grid(nav_path, dims, w)
+        self.table = self._grid(nav_path, dims, axis_weight)
         self._lo32 = np.ascontiguousarray(self.lo, np.float32)
         self._dims32 = np.ascontiguousarray(self.dims, np.int32)
         self._dims_m1 = (self.dims - 1).astype(np.int64)
         self._table_c = np.ascontiguousarray(self.table, np.int32)
         self._table_flat = self._table_c.ravel()
         self.goals = np.array(goals, np.float32).reshape(-1, 3)
-        G = len(self.goals)
-        self.T = np.full((G, n), 1e9, np.float32)
-        self.next = np.full((G, n), -1, np.int32)
-        for gi, gp in enumerate(self.goals):
-            b = int(self.locate(gp[None])[0])
-            dist, pq = {b: 0.0}, [(0.0, b)]
-            while pq:
-                d, u = heapq.heappop(pq)
-                if d > dist.get(u, 1e18):
+        n_goals = len(self.goals)
+        self.T = np.full((n_goals, n_nodes), 1e9, np.float32)
+        self.next = np.full((n_goals, n_nodes), -1, np.int32)
+        for goal, goal_pos in enumerate(self.goals):
+            goal_node = int(self.locate(goal_pos[None])[0])
+            best_s, queue = {goal_node: 0.0}, [(0.0, goal_node)]
+            while queue:
+                secs, here = heapq.heappop(queue)
+                if secs > best_s.get(here, 1e18):
                     continue
-                for v, c in radj[u]:
-                    if d + c < dist.get(v, 1e18):
-                        dist[v] = d + c
-                        self.next[gi, v] = u
-                        heapq.heappush(pq, (d + c, v))
-            for v, d in dist.items():
-                self.T[gi, v] = d
+                for neighbor, cost in links_in[here]:
+                    if secs + cost < best_s.get(neighbor, 1e18):
+                        best_s[neighbor] = secs + cost
+                        self.next[goal, neighbor] = here
+                        heapq.heappush(queue, (secs + cost, neighbor))
+            for neighbor, secs in best_s.items():
+                self.T[goal, neighbor] = secs
         # Where the step toward a goal goes through a jump pad or a teleporter, the place to head for is the plate or the
-        # entrance, not the point it takes him to: until 2026-10-08 the walker (the walking teacher, the scripted item
-        # runner) and the "next step" inputs aimed at the far point, through the wall or up the tower.
-        self.via = np.full((G, n, 3), np.nan, np.float32)
-        self.move = np.zeros((G, n), bool)                    # the step toward the goal from here is not plain walking
+        # entrance, not the point it takes him to (aimed at the far point, the walker, the scripted item runner and the "next
+        # step" inputs would lead through the wall or up the tower).
+        self.via = np.full((n_goals, n_nodes, 3), np.nan, np.float32)
+        self.move = np.zeros((n_goals, n_nodes), bool)                    # the step toward the goal from here is not plain walking
         self._enter, self._special = enter, special           # (kept for linked())
-        for gi in range(G):
-            for a_ in np.nonzero(self.next[gi] >= 0)[0]:
-                k_ = (int(a_), int(self.next[gi, a_]))
-                e_ = enter.get(k_)
-                if e_ is not None:
-                    self.via[gi, a_] = e_
-                self.move[gi, a_] = k_ in special
+        for goal in range(n_goals):
+            for node in np.nonzero(self.next[goal] >= 0)[0]:
+                step_link = (int(node), int(self.next[goal, node]))
+                entrance = enter.get(step_link)
+                if entrance is not None:
+                    self.via[goal, node] = entrance
+                self.move[goal, node] = step_link in special
 
     def add_goals(self, points):
-        """more goals (TARGETS: a map's holding places): their rows of T, next, via, move, of the step to take (walk) and
+        """more goals (a map's holding places): their rows of T, next, via, move, of the step to take (walk) and
         of pro_step, worked out from the walking map as the first ones' were. T_walk, a scripted walker's ways to the
         items, keeps its rows. Returns the first new row. A field made by linked() after this has the rows too."""
         import heapq
-        pts = np.array(points, np.float32).reshape(-1, 3)
-        g0, n = len(self.goals), len(self.nodes)
-        T = np.full((len(pts), n), 1e9, np.float32)
-        nxt = np.full((len(pts), n), -1, np.int32)
-        via = np.full((len(pts), n, 3), np.nan, np.float32)
-        move = np.zeros((len(pts), n), bool)
-        jl_ = getattr(self, "_jl", None) if (getattr(self, "jlink", None) is not None and getattr(self, "jd", None) is not None) else None
-        jlk_ = np.full((len(pts), n), -1, np.int32) if jl_ is not None else None
-        for gi, gp in enumerate(pts):
-            b = int(self.locate(gp[None])[0])
-            dist, pq = {b: 0.0}, [(0.0, b)]
-            while pq:
-                d, u = heapq.heappop(pq)
-                if d > dist.get(u, 1e18):
+        new_goals = np.array(points, np.float32).reshape(-1, 3)
+        first_row, n_nodes = len(self.goals), len(self.nodes)
+        way_s = np.full((len(new_goals), n_nodes), 1e9, np.float32)
+        next_step = np.full((len(new_goals), n_nodes), -1, np.int32)
+        new_via = np.full((len(new_goals), n_nodes, 3), np.nan, np.float32)
+        new_move = np.zeros((len(new_goals), n_nodes), bool)
+        jump_links = (
+            getattr(self, "_jl", None) if (getattr(self, "jlink", None) is not None and getattr(self, "jd", None) is not None) else None
+        )
+        jump_link_rows = np.full((len(new_goals), n_nodes), -1, np.int32) if jump_links is not None else None
+        for goal, goal_pos in enumerate(new_goals):
+            goal_node = int(self.locate(goal_pos[None])[0])
+            best_s, queue = {goal_node: 0.0}, [(0.0, goal_node)]
+            while queue:
+                secs, here = heapq.heappop(queue)
+                if secs > best_s.get(here, 1e18):
                     continue
-                for v, c in self.radj[u]:
-                    if d + c < dist.get(v, 1e18):
-                        dist[v] = d + c
-                        nxt[gi, v] = u
-                        heapq.heappush(pq, (d + c, v))
-            for v, d in dist.items():
-                T[gi, v] = d
-            for a_ in np.nonzero(nxt[gi] >= 0)[0]:
-                k_ = (int(a_), int(nxt[gi, a_]))
-                if jl_ is not None and k_ in jl_:           # (a field made by linked(): its jump links, as linked() marks them)
-                    jlk_[gi, a_], move[gi, a_] = jl_[k_], True
+                for neighbor, cost in self.radj[here]:
+                    if secs + cost < best_s.get(neighbor, 1e18):
+                        best_s[neighbor] = secs + cost
+                        next_step[goal, neighbor] = here
+                        heapq.heappush(queue, (secs + cost, neighbor))
+            for neighbor, secs in best_s.items():
+                way_s[goal, neighbor] = secs
+            for node in np.nonzero(next_step[goal] >= 0)[0]:
+                step_link = (int(node), int(next_step[goal, node]))
+                if jump_links is not None and step_link in jump_links:  # (a field made by linked(): its jump links, as linked() marks them)
+                    jump_link_rows[goal, node], new_move[goal, node] = jump_links[step_link], True
                     continue
-                e_ = self._enter.get(k_)
-                if e_ is not None:
-                    via[gi, a_] = e_
-                move[gi, a_] = k_ in self._special
-        if jl_ is not None:                                  # (2.3c: a field made by linked() gets its jump look-ahead rows too; until
-            self.jlink = np.concatenate([self.jlink, jlk_])  # NEAR23 no goal was ever added to one)
-            la_ = [JL.look_ahead(nxt[gi], jlk_[gi], self.nodes) for gi in range(len(pts))]
-            self.jd = np.concatenate([self.jd, np.stack([x[0] for x in la_]).astype(self.jd.dtype)])
-            self.ji = np.concatenate([self.ji, np.stack([x[1] for x in la_]).astype(self.ji.dtype)])
+                entrance = self._enter.get(step_link)
+                if entrance is not None:
+                    new_via[goal, node] = entrance
+                new_move[goal, node] = step_link in self._special
+        if jump_links is not None:                  # a field made by linked() gets its jump look-ahead rows too
+            self.jlink = np.concatenate([self.jlink, jump_link_rows])
+            look_ahead = [JL.look_ahead(next_step[row], jump_link_rows[row], self.nodes) for row in range(len(new_goals))]
+            self.jd = np.concatenate([self.jd, np.stack([ahead[0] for ahead in look_ahead]).astype(self.jd.dtype)])
+            self.ji = np.concatenate([self.ji, np.stack([ahead[1] for ahead in look_ahead]).astype(self.ji.dtype)])
         own_walk = getattr(self, "walk", None) is not None and self.walk is not self.next
-        self.goals = np.concatenate([self.goals, pts])
-        self.T = np.concatenate([self.T, T])                 # (a new array: T_walk, where it was this one, keeps the items' rows)
-        self.next = np.concatenate([self.next, nxt])
-        self.via = np.concatenate([self.via, via])
-        self.move = np.concatenate([self.move, move])
+        self.goals = np.concatenate([self.goals, new_goals])
+        self.T = np.concatenate([self.T, way_s])                 # (a new array: T_walk, where it was this one, keeps the items' rows)
+        self.next = np.concatenate([self.next, next_step])
+        self.via = np.concatenate([self.via, new_via])
+        self.move = np.concatenate([self.move, new_move])
         if getattr(self, "walk", None) is not None:
-            self.walk = np.concatenate([self.walk, nxt]) if own_walk else self.next
+            self.walk = np.concatenate([self.walk, next_step]) if own_walk else self.next
         if getattr(self, "pro_step", None) is not None:
-            self.pro_step = np.concatenate([self.pro_step, np.zeros(T.shape, bool)])
-        return g0
+            self.pro_step = np.concatenate([self.pro_step, np.zeros(way_s.shape, bool)])
+        return first_row
 
     def linked(self, links, jumps):
         """a copy of this field whose ways also take the pros' jumps (sim/jump_links.py; links: from, to, seconds, jump).
@@ -865,107 +880,109 @@ class RouteField:
         its take-off, which jump)."""
         import copy
         import heapq
-        X = copy.copy(self)
-        n, G = len(self.nodes), len(self.goals)
-        radj, jl = [list(l_) for l_ in self.radj], {}
-        for a, b, t, k in links:
-            radj[b].append((int(a), float(t)))
-            jl[(int(a), int(b))] = int(k)
-        X.radj, X.jumps, X._fwd, X._from = radj, list(jumps), None, {}
-        X._jl = jl                                           # (WAYS: sim/ways.py reads it)
-        X.T = np.full((G, n), 1e9, np.float32)
-        X.next = np.full((G, n), -1, np.int32)
-        for gi, gp in enumerate(self.goals):
-            b = int(self.locate(gp[None])[0])
-            dist, pq = {b: 0.0}, [(0.0, b)]
-            while pq:
-                d, u = heapq.heappop(pq)
-                if d > dist.get(u, 1e18):
+        field = copy.copy(self)
+        n_nodes, n_goals = len(self.nodes), len(self.goals)
+        links_in, jump_of_link = [list(node_links) for node_links in self.radj], {}
+        for from_node, to_node, link_s, jump in links:
+            links_in[to_node].append((int(from_node), float(link_s)))
+            jump_of_link[(int(from_node), int(to_node))] = int(jump)
+        field.radj, field.jumps, field._fwd, field._from = links_in, list(jumps), None, {}
+        field._jl = jump_of_link                    # (add_goals reads it)
+        field.T = np.full((n_goals, n_nodes), 1e9, np.float32)
+        field.next = np.full((n_goals, n_nodes), -1, np.int32)
+        for goal, goal_pos in enumerate(self.goals):
+            goal_node = int(self.locate(goal_pos[None])[0])
+            best_s, queue = {goal_node: 0.0}, [(0.0, goal_node)]
+            while queue:
+                secs, here = heapq.heappop(queue)
+                if secs > best_s.get(here, 1e18):
                     continue
-                for v, c in radj[u]:
-                    if d + c < dist.get(v, 1e18):
-                        dist[v] = d + c
-                        X.next[gi, v] = u
-                        heapq.heappush(pq, (d + c, v))
-            for v, d in dist.items():
-                X.T[gi, v] = d
-        X.via = np.full((G, n, 3), np.nan, np.float32)
-        X.move = np.zeros((G, n), bool)
-        X.jlink = np.full((G, n), -1, np.int32)
-        for gi in range(G):
-            for a_ in np.nonzero(X.next[gi] >= 0)[0]:
-                k_ = (int(a_), int(X.next[gi, a_]))
-                if k_ in jl:
-                    X.jlink[gi, a_], X.move[gi, a_] = jl[k_], True
+                for neighbor, cost in links_in[here]:
+                    if secs + cost < best_s.get(neighbor, 1e18):
+                        best_s[neighbor] = secs + cost
+                        field.next[goal, neighbor] = here
+                        heapq.heappush(queue, (secs + cost, neighbor))
+            for neighbor, secs in best_s.items():
+                field.T[goal, neighbor] = secs
+        field.via = np.full((n_goals, n_nodes, 3), np.nan, np.float32)
+        field.move = np.zeros((n_goals, n_nodes), bool)
+        field.jlink = np.full((n_goals, n_nodes), -1, np.int32)
+        for goal in range(n_goals):
+            for node in np.nonzero(field.next[goal] >= 0)[0]:
+                step_link = (int(node), int(field.next[goal, node]))
+                if step_link in jump_of_link:
+                    field.jlink[goal, node], field.move[goal, node] = jump_of_link[step_link], True
                     continue
-                e_ = self._enter.get(k_)
-                if e_ is not None:
-                    X.via[gi, a_] = e_
-                X.move[gi, a_] = k_ in self._special
-        la = [JL.look_ahead(X.next[gi], X.jlink[gi], self.nodes) for gi in range(G)]
-        X.jd, X.ji = _stack([x[0] for x in la]), _stack([x[1] for x in la])
-        X.pro_step = np.zeros((G, n), bool)
-        return X
-
+                entrance = self._enter.get(step_link)
+                if entrance is not None:
+                    field.via[goal, node] = entrance
+                field.move[goal, node] = step_link in self._special
+        look_ahead = [JL.look_ahead(field.next[row], field.jlink[row], self.nodes) for row in range(n_goals)]
+        field.jd, field.ji = _stack([ahead[0] for ahead in look_ahead]), _stack([ahead[1] for ahead in look_ahead])
+        field.pro_step = np.zeros((n_goals, n_nodes), bool)
+        return field
 
     def _grid(self, nav_path, dims, w):
         """nearest node for every grid cell. Cached beside the walking map, or in $ROUTE_CACHE (the game server's map
-        folder is read-only): building it took minutes on a big map (2026-10-06, Blood Run froze the server for the
-        duration). Built in two passes: every node claims the cells within 256 units of it, the cells left (outside
+        folder is read-only): building it takes minutes on a big map (long enough to freeze the game server). Built in two
+        passes: every node claims the cells within 256 units of it, the cells left (outside
         the walkable space) by brute force in chunks."""
-        idx = np.nonzero(~self.dead)[0] if self.dead.any() else np.arange(len(self.nodes))   # the dead points are never "the nearest"
-        nodes = self.nodes[idx]
-        n = len(nodes)
-        key = "{}x{}x{}_{}_{}".format(dims[0], dims[1], dims[2], n, int(self.CELL))
-        ext = ".grid.npz"
+        # the dead points are never "the nearest"
+        live_idx = np.nonzero(~self.dead)[0] if self.dead.any() else np.arange(len(self.nodes))
+        live_nodes = self.nodes[live_idx]
+        n_live = len(live_nodes)
+        cache_key = "{}x{}x{}_{}_{}".format(dims[0], dims[1], dims[2], n_live, int(self.CELL))
+        cache_ext = ".grid.npz"
         legacy_ext = None
         if self.dead.any():                                  # its own file: the plain table is another run's
             import zlib
-            crc = zlib.crc32(self.dead.tobytes()) & 0xffffffff
-            key += "_live{}".format(crc)
-            ext = ".grid_{:08x}.npz".format(crc)
+            dead_crc = zlib.crc32(self.dead.tobytes()) & 0xffffffff
+            cache_key += "_live{}".format(dead_crc)
+            cache_ext = ".grid_{:08x}.npz".format(dead_crc)
             legacy_ext = ".grid_live.npz"
-        paths = [nav_path + ext]
-        read_paths = list(paths)
+        write_paths = [nav_path + cache_ext]
+        read_paths = list(write_paths)
         if legacy_ext is not None:
             read_paths.append(nav_path + legacy_ext)
-        for p in read_paths:
+        for path in read_paths:
             try:
-                with np.load(p) as z:
-                    if str(z["key"]) == key:
-                        return z["table"]
+                with np.load(path) as cached:
+                    if str(cached["key"]) == cache_key:
+                        return cached["table"]
             except (OSError, KeyError, ValueError):
                 pass
         dims = np.asarray(dims, np.int64)
-        cx = [self.lo[k] + (np.arange(dims[k]) + 0.5) * self.CELL for k in range(3)]
-        tf = np.full(int(np.prod(dims)), -1, np.int64)
-        bf = np.full(int(np.prod(dims)), np.inf, np.float32)
-        R = int(256 // self.CELL)
-        off = _stack(np.meshgrid(*[np.arange(-R, R + 1)] * 3, indexing="ij"), -1).reshape(-1, 3)
-        base = ((nodes - self.lo) / self.CELL).astype(np.int64)
-        for s0 in range(0, n, 1024):
-            nd = np.arange(s0, min(n, s0 + 1024))
-            cells = base[nd][:, None, :] + off[None, :, :]
-            ok = ((cells >= 0) & (cells < dims)).all(2)
-            ci = _clip(cells, 0, dims - 1)
-            centers = _stack([cx[0][ci[..., 0]], cx[1][ci[..., 1]], cx[2][ci[..., 2]]], -1)
-            d2 = np.where(ok, (((centers - nodes[nd][:, None, :]) * w) ** 2).sum(2), np.inf).astype(np.float32).ravel()
-            flat = ((ci[..., 0] * dims[1] + ci[..., 1]) * dims[2] + ci[..., 2]).ravel()
-            np.minimum.at(bf, flat, d2)
-            hit = np.isfinite(d2) & (d2 == bf[flat])
-            tf[flat[hit]] = np.repeat(nd, off.shape[0])[hit]
-        rest = np.nonzero(tf < 0)[0]
-        if len(rest):
-            pts = _stack(np.unravel_index(rest, tuple(dims)), 1)
-            P = _stack([cx[0][pts[:, 0]], cx[1][pts[:, 1]], cx[2][pts[:, 2]]], 1) * w
-            nw = nodes * w
-            for c0 in range(0, len(rest), 512):
-                d2 = ((P[c0:c0 + 512, None, :] - nw[None, :, :]) ** 2).sum(2)
-                tf[rest[c0:c0 + 512]] = d2.argmin(1)
-        table = idx[tf].reshape(tuple(dims)).astype(np.int32)
-        for p in paths:
+        cell_centers = [self.lo[k] + (np.arange(dims[k]) + 0.5) * self.CELL for k in range(3)]
+        nearest_flat = np.full(int(np.prod(dims)), -1, np.int64)
+        best_d2 = np.full(int(np.prod(dims)), np.inf, np.float32)
+        reach_cells = int(256 // self.CELL)
+        cell_offsets = _stack(np.meshgrid(*[np.arange(-reach_cells, reach_cells + 1)] * 3, indexing="ij"), -1).reshape(-1, 3)
+        node_cells = ((live_nodes - self.lo) / self.CELL).astype(np.int64)
+        for chunk_start in range(0, n_live, 1024):
+            chunk_nodes = np.arange(chunk_start, min(n_live, chunk_start + 1024))
+            chunk_cells = node_cells[chunk_nodes][:, None, :] + cell_offsets[None, :, :]
+            inside = ((chunk_cells >= 0) & (chunk_cells < dims)).all(2)
+            cells_clipped = _clip(chunk_cells, 0, dims - 1)
+            centers = _stack(
+                [cell_centers[0][cells_clipped[..., 0]], cell_centers[1][cells_clipped[..., 1]], cell_centers[2][cells_clipped[..., 2]]], -1
+            )
+            dist2 = np.where(inside, (((centers - live_nodes[chunk_nodes][:, None, :]) * w) ** 2).sum(2), np.inf).astype(np.float32).ravel()
+            flat_idx = ((cells_clipped[..., 0] * dims[1] + cells_clipped[..., 1]) * dims[2] + cells_clipped[..., 2]).ravel()
+            np.minimum.at(best_d2, flat_idx, dist2)
+            nearest_here = np.isfinite(dist2) & (dist2 == best_d2[flat_idx])
+            nearest_flat[flat_idx[nearest_here]] = np.repeat(chunk_nodes, cell_offsets.shape[0])[nearest_here]
+        unclaimed = np.nonzero(nearest_flat < 0)[0]
+        if len(unclaimed):
+            cell_idx = _stack(np.unravel_index(unclaimed, tuple(dims)), 1)
+            cell_pos = _stack([cell_centers[0][cell_idx[:, 0]], cell_centers[1][cell_idx[:, 1]], cell_centers[2][cell_idx[:, 2]]], 1) * w
+            nodes_weighted = live_nodes * w
+            for rest_start in range(0, len(unclaimed), 512):
+                dist2 = ((cell_pos[rest_start:rest_start + 512, None, :] - nodes_weighted[None, :, :]) ** 2).sum(2)
+                nearest_flat[unclaimed[rest_start:rest_start + 512]] = dist2.argmin(1)
+        table = live_idx[nearest_flat].reshape(tuple(dims)).astype(np.int32)
+        for path in write_paths:
             try:
-                np.savez(p, table=table, key=key)
+                np.savez(path, table=table, key=cache_key)
                 break
             except OSError:
                 continue
@@ -1002,53 +1019,54 @@ class RouteField:
             self._from[a] = t
         return t
 
-
     def ways(self, far=15.9):
         """the seconds of way between any two points of the walking map (his belief of the enemy: the way to where he believes the enemy
-        is): W[b, a] is the way from a to b in sixteenths of a second, 255 = none or more than far seconds. Worked out
+        is): ways[b, a] is the way from a to b in sixteenths of a second, 255 = none or more than far seconds. Worked out
         once (a search from every point: half a minute on a big map) and kept in a file beside the walking map, or in
         $ROUTE_CACHE, named by a check sum of the links: another set of switches has another file."""
         import heapq
         import zlib
-        n = len(self.nodes)
-        flat = np.array([(u, v, int(round(c * 1000.0))) for u, l_ in enumerate(self.radj) for v, c in l_], np.int64).reshape(-1, 3)
-        key = "{}_{:08x}_{}".format(n, zlib.crc32(flat.tobytes()) & 0xffffffff, int(round(far * 16)))
-        name = os.path.basename(self.nav_path) + ".ways_" + key + ".npz"
-        dirs = [os.path.dirname(os.path.abspath(self.nav_path))]
-        for d_ in dirs:
+        n_nodes = len(self.nodes)
+        links_flat = np.array(
+            [(node, other, int(round(cost * 1000.0))) for node, node_links in enumerate(self.radj) for other, cost in node_links], np.int64
+        ).reshape(-1, 3)
+        cache_key = "{}_{:08x}_{}".format(n_nodes, zlib.crc32(links_flat.tobytes()) & 0xffffffff, int(round(far * 16)))
+        file_name = os.path.basename(self.nav_path) + ".ways_" + cache_key + ".npz"
+        folders = [os.path.dirname(os.path.abspath(self.nav_path))]
+        for folder in folders:
             try:
-                z = np.load(os.path.join(d_, name))
-                if str(z["key"]) == key and z["ways"].shape == (n, n):
-                    return z["ways"]
+                cached = np.load(os.path.join(folder, file_name))
+                if str(cached["key"]) == cache_key and cached["ways"].shape == (n_nodes, n_nodes):
+                    return cached["ways"]
             except (OSError, KeyError, ValueError):
                 pass
-        W = np.full((n, n), 255, np.uint8)
-        radj, push, pop = self.radj, heapq.heappush, heapq.heappop
-        for b in range(n):
-            if self.dead[b]:
+        ways = np.full((n_nodes, n_nodes), 255, np.uint8)
+        links_in, push, pop = self.radj, heapq.heappush, heapq.heappop
+        for start in range(n_nodes):
+            if self.dead[start]:
                 continue
-            dist, pq = {b: 0.0}, [(0.0, b)]
-            while pq:
-                d, u = pop(pq)
-                if d > dist[u]:
+            best_s, queue = {start: 0.0}, [(0.0, start)]
+            while queue:
+                secs, here = pop(queue)
+                if secs > best_s[here]:
                     continue
-                for v, c in radj[u]:
-                    nd = d + c
-                    if nd <= far and nd < dist.get(v, 1e18):
-                        dist[v] = nd
-                        push(pq, (nd, v))
-            W[b, np.fromiter(dist.keys(), np.int64, len(dist))] = np.minimum(
-                np.rint(np.fromiter(dist.values(), np.float64, len(dist)) * 16.0), 254.0).astype(np.uint8)
-        for d_ in dirs:
+                for neighbor, cost in links_in[here]:
+                    next_s = secs + cost
+                    if next_s <= far and next_s < best_s.get(neighbor, 1e18):
+                        best_s[neighbor] = next_s
+                        push(queue, (next_s, neighbor))
+            ways[start, np.fromiter(best_s.keys(), np.int64, len(best_s))] = np.minimum(
+                np.rint(np.fromiter(best_s.values(), np.float64, len(best_s)) * 16.0), 254.0
+            ).astype(np.uint8)
+        for folder in folders:
             try:
-                tmp = os.path.join(d_, "{}.{}.tmp.npz".format(name, os.getpid()))
-                np.savez_compressed(tmp, ways=W, key=key)
-                os.replace(tmp, os.path.join(d_, name))
+                tmp_path = os.path.join(folder, "{}.{}.tmp.npz".format(file_name, os.getpid()))
+                np.savez_compressed(tmp_path, ways=ways, key=cache_key)
+                os.replace(tmp_path, os.path.join(folder, file_name))
                 break
             except OSError:
                 continue
-        return W
-
+        return ways
 
 
 __all__ = [_k for _k in dir() if not _k.startswith("__")]      # (every global, the private ones too: the next file imports them all)

@@ -50,6 +50,8 @@ SM_FACE_DEG = 15.0                       # (code's note) (no note in the code) [
 SM_FACE_TAU = 0.5                        # (code's note) (no note in the code) [s]
 SM_ITEM_SD = 0.75                        # (code's note) (no note in the code) [number]
 SPEED_LOS = true                         # (code's note) teleporter's, his damage the victim's whole stack): standing on an exit was safe in the simulator JRUN_SPEED_BACK=1 a jump run's try that ends without ... [on or off]
+HEAR_TREND_ERROR = 80.0                  # (3.0d) the error of hearing's "coming or going": a fresh bell-curve number of this spread per heard sound (W-042, set by hand: nothing measured from people) [units a second]
+HEAR_TREND_WINDOW = 1.0                  # (3.0d) hearing's "coming or going" has a trend only when the same player made a sound at most this long before (docs/design/MELD.md section 7) [s]
 TRAIL_RELOAD = 1.0                       # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 
 [player.eyes]
@@ -103,6 +105,7 @@ HB_FC = 4.0                              # the hand's bandwidth stage: its corne
 LEVEL_PULL = 1.0                         # his pitch is times this every frame with no enemy in view (1: no pull toward level) [factor a frame]; from 3.0c's live file at its end (live_checks.json)
 MOTOR_BASE = 0.015                       # hand noise: plus this a frame [degrees]
 MOTOR_NOISE = 0.05                       # hand noise: this share of the view's movement a frame [share]
+AIM_DICE_MEMORY_MS = 0.0                 # the aim's dice memory: each frame the turn's and the pitch's lean keeps exp(-25 ms / this) of itself (game/aim_dice.py; 0: a fresh roll every frame, as 3.0c); the network's own, written into its save by the trainer, which ramps it over 3.0d's run (settings/train30.toml aim_dice_memory_ms) [ms]
 PAD_DEG = 600.0                          # the mouse pad's width: the turn before he lifts the mouse [degrees]; ramped by 3.0c over updates 0 to 25 (240 -> 600): held here at its end
 
 [player.keys]
@@ -114,6 +117,17 @@ KEY_EVERY = 1.0                          # the left hand (keys, weapon choice) i
 KEY_RATE = 64.0                          # ... and its budget refills at this many key actions a second [key actions/s]
 KEY_SETS = true                          # work out, for each key output, the values that would have played as his draw did (the trainer scores a locked finger's frame as no choice; nothing plays by it) [on or off]
 NO_WALK = false                          # the walk key does nothing [on or off]
+
+[player.senses]
+# What he is told (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
+ENEMY_ITEM_SEEN = true                   # true: "enemy has the mega / red armor" is set when he sees the pickup (the enemy noticed in view) or hears it, as the count of the enemy's pickups is; false (3.0c): when he hears it only (within earshot) [on or off]
+HEAR_TREND = true                        # true: hearing's "coming or going" (how fast the distance to the last heard sound's maker changed since that player's previous sound, with an error) and "trend known" are live; false (3.0c): both read 0 [on or off]
+NOISE_DELAYED = true                     # true: "made a noise near a believed enemy" tests the noise against the enemy's last known place as old as his reaction time; false (3.0c): against that place at the end of the frame before (25 ms old) [on or off]
+
+[player.targets]
+# Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
+HOLD_TARGETS = false                     # true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting, written into its save by the trainer: settings/train30.toml hold_targets) [on or off]
+ENEMY_WAY = true                         # true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off]
 
 [inputs]
 # Groups of inputs and the target machinery they read

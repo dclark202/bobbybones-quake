@@ -146,48 +146,70 @@ class GameSensesPart:
             st[3 * k + 2] += float(eb[mk].sum())
 
     def hear(self, noisy, foot=None):
-        """noisy: players who made a sound this frame. Everybody notes the nearest enemy he hears (see N_EAR). foot (LG_DEAF):
-        those of noisy whose sound was a footstep alone"""
-        s, n = self.state, self.n
-        oth = self._others_arr()
-        d = _norm(s[oth, :3] - s[:, None, :3], axis=2)
-        hum = ((self.weapon == RG) | (self.weapon == LG))[oth] & (d < HUM_RANGE)       # the weapon's hum, always there
-        ok = ((noisy[oth] & (d < EAR_RANGE)) | hum) & (self.hp[oth] > 0) & (self.hp > 0)[:, None]
-        lv_ = self._lgd_lvl(np.arange(n))[:, None]
-        ft_ = (np.zeros(oth.shape, bool) if foot is None else np.asarray(foot, bool)[oth]) & noisy[oth]
-        r_ev_ = np.where(lv_ == 2, min(EAR_RANGE, LGD_FIRE_EVT), EAR_RANGE)
-        r_ft_ = np.where(lv_ == 2, min(EAR_RANGE, LGD_FIRE_STEP), np.where(lv_ == 1, min(EAR_RANGE, LGD_STEP), EAR_RANGE))
-        hum = hum & ~((self.weapon[oth] == LG) & (lv_ >= 1))
-        ok = (((noisy[oth] & ~ft_ & (d < r_ev_)) | (ft_ & (d < r_ft_))) | hum) & (self.hp[oth] > 0) & (self.hp > 0)[:, None]
-        muf_ = ft_ & (lv_ >= 1)
-        g_ = self._hear_ok(np.broadcast_to(np.arange(n)[:, None], oth.shape), oth)
-        ok, hum = ok & g_, hum & g_
-        d = np.where(ok, d, 1e9)
-        k = d.argmin(1)
-        ar = np.arange(n)
-        got = np.nonzero(d[ar, k] < 1e8)[0]
-        if not len(got):
+        """noisy: players who made a sound this frame. Everybody notes the nearest enemy he hears (the group "hearing"). foot
+        (LG_DEAF): those of noisy whose sound was a footstep alone"""
+        state, n_seats = self.state, self.n
+        self.trend_mem.tick(DT)                              # (HEAR_TREND: the seconds since each player's last sound run on)
+        others = self._others_arr()
+        dist_all = _norm(state[others, :3] - state[:, None, :3], axis=2)
+        hums = ((self.weapon == RG) | (self.weapon == LG))[others] & (dist_all < HUM_RANGE)   # the weapon's hum, always there
+        deaf_level = self._lgd_lvl(np.arange(n_seats))[:, None]
+        footstep_only = (np.zeros(others.shape, bool) if foot is None else np.asarray(foot, bool)[others]) & noisy[others]
+        event_reach = np.where(deaf_level == 2, min(EAR_RANGE, LGD_FIRE_EVT), EAR_RANGE)
+        step_reach = np.where(
+            deaf_level == 2, min(EAR_RANGE, LGD_FIRE_STEP), np.where(deaf_level == 1, min(EAR_RANGE, LGD_STEP), EAR_RANGE)
+        )
+        hums = hums & ~((self.weapon[others] == LG) & (deaf_level >= 1))
+        heard = (
+            (((noisy[others] & ~footstep_only & (dist_all < event_reach)) | (footstep_only & (dist_all < step_reach))) | hums)
+            & (self.hp[others] > 0)
+            & (self.hp > 0)[:, None]
+        )
+        muffled = footstep_only & (deaf_level >= 1)
+        can_hear = self._hear_ok(np.broadcast_to(np.arange(n_seats)[:, None], others.shape), others)
+        heard, hums = heard & can_hear, hums & can_hear
+        dist_all = np.where(heard, dist_all, 1e9)
+        nearest = dist_all.argmin(1)
+        seats = np.arange(n_seats)
+        listeners = np.nonzero(dist_all[seats, nearest] < 1e8)[0]
+        if not len(listeners):
             return
-        src = oth[got, k[got]]
-        to = s[src, :3] - s[got, :3]
-        dist = d[got, k[got]]
-        z_ = self.rng.normal(0, 1, (len(got), 4))        # error drifts; the distance as loud as it sounds; no closing speed
-        rho_ = math.exp(-DT / max(HF_HUM_TAU, 1e-3))
-        self.hf_hum[got] = (rho_ * self.hf_hum[got] + math.sqrt(1.0 - rho_ * rho_) * HF_DIR * z_[:, 0]).astype(np.float32)
-        only_hum_ = hum[got, k[got]] & ~noisy[oth][got, k[got]]
-        mf_ = muf_[got, k[got]] & ~only_hum_
-        sd_ = HF_DIR + np.where(mf_, LGD_DIR * (dist / LGD_STEP) ** 2, 0.0)
-        ang = np.arctan2(to[:, 1], to[:, 0]) + np.radians(np.where(only_hum_, self.hf_hum[got], sd_ * z_[:, 1]))
-        up = _clip((to[:, 2] + HF_UP * z_[:, 2]) / 200.0, -1.5, 1.5)
-        dist = _clip(dist * (1.0 + (HF_LOUD + np.where(mf_, LGD_LOUD, 0.0)) * z_[:, 3]), 0.0, EAR_RANGE)
-        close = np.zeros(len(got))
-        self.ear[got] = _stack([ang, up, 1.0 - dist / EAR_RANGE, _clip(close / 400.0, -1.5, 1.5)], 1)
-        self.ear_t[got] = 0.0
-        self.ear_hum[got] = np.where(hum[got, k[got]], self.weapon[src], -1)
-        dz_ = up * 200.0                                     # (his belief of the enemy: when and about where he last heard that player, from
-        dh_ = np.sqrt(np.maximum(dist * dist - dz_ * dz_, 0.0))     # what the sound tells him: direction, height, loudness)
-        self.v02_ht[got, self._slot(src)] = 0.0
-        self.v02_hp[got, self._slot(src)] = s[got, :3] + _stack([np.cos(ang) * dh_, np.sin(ang) * dh_, dz_], 1)
+        source = others[listeners, nearest[listeners]]
+        to_source = state[source, :3] - state[listeners, :3]
+        heard_dist = dist_all[listeners, nearest[listeners]]
+        true_dist = np.array(heard_dist, np.float64, copy=True)    # (HEAR_TREND: the true distance, before the loudness's error)
+        noise = self.rng.normal(0, 1, (len(listeners), 4))   # the direction's error drifts; the distance as loud as it sounds
+        hum_keep = math.exp(-DT / max(HF_HUM_TAU, 1e-3))
+        self.hf_hum[listeners] = (
+            hum_keep * self.hf_hum[listeners] + math.sqrt(1.0 - hum_keep * hum_keep) * HF_DIR * noise[:, 0]
+        ).astype(np.float32)
+        only_hum = hums[listeners, nearest[listeners]] & ~noisy[others][listeners, nearest[listeners]]
+        muffled_source = muffled[listeners, nearest[listeners]] & ~only_hum
+        dir_sd_deg = HF_DIR + np.where(muffled_source, LGD_DIR * (heard_dist / LGD_STEP) ** 2, 0.0)
+        dir_rad = np.arctan2(to_source[:, 1], to_source[:, 0]) + np.radians(
+            np.where(only_hum, self.hf_hum[listeners], dir_sd_deg * noise[:, 1])
+        )
+        height_in = _clip((to_source[:, 2] + HF_UP * noise[:, 2]) / 200.0, -1.5, 1.5)
+        heard_dist = _clip(heard_dist * (1.0 + (HF_LOUD + np.where(muffled_source, LGD_LOUD, 0.0)) * noise[:, 3]), 0.0, EAR_RANGE)
+        # (3.0d, HEAR_TREND) "coming or going": the change of the true distance since that player's previous sound, with its error,
+        # for a listener whose HEAR_TREND is on (3.0c's game: always 0); the memory follows every sound heard
+        closing_ups, no_trend = self.trend_mem.heard(listeners, self._slot(source), true_dist, np.zeros(len(listeners)))
+        trend_on = np.asarray(self.seat("HEAR_TREND"), bool)[listeners]
+        if trend_on.any():
+            closing_ups = closing_ups + np.where(trend_on & ~no_trend, self.trend_mem.error, 0.0) *                 np.where(trend_on, self.trend_rng.standard_normal(len(listeners)), 0.0)
+        closing_ups = np.where(trend_on & ~no_trend, closing_ups, 0.0)
+        self.ear_trend[listeners] = (trend_on & ~no_trend).astype(np.float32)
+        self.ear[listeners] = _stack([dir_rad, height_in, 1.0 - heard_dist / EAR_RANGE, _clip(closing_ups / 400.0, -1.5, 1.5)], 1)
+        self.ear_t[listeners] = 0.0
+        self.ear_hum[listeners] = np.where(hums[listeners, nearest[listeners]], self.weapon[source], -1)
+        # his belief of the enemy: when and about where he last heard that player, from what the sound tells him: direction,
+        # height, loudness
+        rise = height_in * 200.0
+        flat_dist = np.sqrt(np.maximum(heard_dist * heard_dist - rise * rise, 0.0))
+        self.v02_ht[listeners, self._slot(source)] = 0.0
+        self.v02_hp[listeners, self._slot(source)] = state[listeners, :3] + _stack(
+            [np.cos(dir_rad) * flat_dist, np.sin(dir_rad) * flat_dist, rise], 1
+        )
 
     def _hf_steps(self, ground, ground_was, vel, duck, alive):
         """(HEAR_FIX) this frame's footsteps and jumps, for every player: a footstep every HF_STEP_FRAMES frames while on
@@ -257,11 +279,11 @@ class GameSensesPart:
         key_ = (id(self.state), self.state[:, :3].tobytes(), self.duck.tobytes())     # (the places too: a plugin writes the state in place)
         if getattr(self, "_pvs_key", None) != key_:           # every player's eye cluster and box clusters, once a frame
             self._pvs_key = key_
-            self._pvs_eye = self.pvs.clusters(self._eye(self.state))
-            self._pvs_box = self.pvs.box_clusters(self.state[:, :3])
-        ce = self._pvs_eye[lis.reshape(-1)]
+            self._eye_clusters = self.pvs.clusters(self._eye(self.state))
+            self._body_clusters = self.pvs.box_clusters(self.state[:, :3])
+        ce = self._eye_clusters[lis.reshape(-1)]
         if src is not None:
-            ok = self.pvs.sees(ce[:, None], self._pvs_box[np.asarray(src).reshape(-1)]).any(1)
+            ok = self.pvs.sees(ce[:, None], self._body_clusters[np.asarray(src).reshape(-1)]).any(1)
         else:
             pc = self.pvs.clusters(np.asarray(pos, np.float32).reshape(-1, 3))
             ok = self.pvs.sees(ce, np.broadcast_to(pc, ce.shape))
@@ -302,115 +324,116 @@ class GameSensesPart:
         np.add.at(self.stats["high"], np.where(dz_ > 48.0, 0, np.where(dz_ < -48.0, 2, 1)), 1)
 
     def _sm_update(self):
-        """(SM_ITEMS) what each player knows about the small items: as _belief_update's rule for the bigger ones"""
-        ids = self.sm_ids
-        if not ids:
+        """what each player knows about the small items (sm_bel): as _belief_update's rule for the bigger ones"""
+        item_ids = self.sm_ids
+        if not item_ids:
             return
-        n = self.n
-        if self.sm_bel is None or len(self.sm_bel) != n:
-            self.sm_bel = np.full((n, len(ids)), 99.0, np.float32)
+        n_seats = self.n
+        if self.sm_bel is None or len(self.sm_bel) != n_seats:
+            self.sm_bel = np.full((n_seats, len(item_ids)), 99.0, np.float32)
         self.sm_bel = np.minimum(self.sm_bel + DT, 99.0).astype(np.float32)
-        gsz = self._others_arr().shape[1] + 1
-        grp = np.arange(n) // gsz
-        up = self.item_up[:, ids]
+        group_size = self._others_arr().shape[1] + 1
+        group = np.arange(n_seats) // group_size
+        items_up = self.item_up[:, item_ids]
         pos = self.state[:, :3]
-        if self.sm_prev is not None and self.sm_prev.shape == up.shape:
-            for m, g in zip(*np.nonzero(self.sm_prev & ~up)):     # taken since the last look: who is in earshot knows
-                q = np.arange(m * gsz, (m + 1) * gsz)
-                near = np.linalg.norm(pos[q] - self.item_pos[ids[g]], axis=1) < self._evt_reach(q)
-                near &= self._hear_ok(q, pos=self.item_pos[ids[g]])
-                self.sm_bel[q[near], g] = 0.0
-        self.sm_prev = up.copy()
+        if self.sm_prev is not None and self.sm_prev.shape == items_up.shape:
+            for match_idx, slot in zip(*np.nonzero(self.sm_prev & ~items_up)):   # taken since the last look: who is in earshot knows
+                members = np.arange(match_idx * group_size, (match_idx + 1) * group_size)
+                in_earshot = np.linalg.norm(pos[members] - self.item_pos[item_ids[slot]], axis=1) < self._evt_reach(members)
+                in_earshot &= self._hear_ok(members, pos=self.item_pos[item_ids[slot]])
+                self.sm_bel[members[in_earshot], slot] = 0.0
+        self.sm_prev = items_up.copy()
         if self.bel_tick % 16:                               # the look at their places: every 0.4 s
             return
         eye = self._eye(self.state)
-        yr_, pr_ = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = np.stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
-        cone = self.fov()[2][:n]
-        for g, it in enumerate(ids):
-            tov = self.item_pos[it][None, :] - eye
-            dd = np.linalg.norm(tov, axis=1) + 1e-6
-            u = (tov / dd[:, None]).astype(np.float32)
-            ci = np.nonzero(((u * fdir).sum(1) > cone) & (dd < BELIEF_SEE) & (self.hp > 0))[0]
-            if not len(ci):
+        yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
+        view_dir = np.stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+        cone_cos = self.fov()[2][:n_seats]
+        for slot, item in enumerate(item_ids):
+            to_item = self.item_pos[item][None, :] - eye
+            dist = np.linalg.norm(to_item, axis=1) + 1e-6
+            item_dir = (to_item / dist[:, None]).astype(np.float32)
+            facing = np.nonzero(((item_dir * view_dir).sum(1) > cone_cos) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
+            if not len(facing):
                 continue
-            fr = self.w.rays_each(eye[ci], u[ci][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
-            sees = ci[fr * BELIEF_SEE >= dd[ci] - 24]
-            if not len(sees):
+            ray_share = self.w.rays_each(eye[facing], item_dir[facing][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
+            seers = facing[ray_share * BELIEF_SEE >= dist[facing] - 24]
+            if not len(seers):
                 continue
-            there = up[grp[sees], g]
-            resp = float(self.item_def[it][2])
-            bt = self.sm_bel[sees, g]
-            self.sm_bel[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
+            is_up = items_up[group[seers], slot]
+            respawn_s = float(self.item_def[item][2])
+            since_s = self.sm_bel[seers, slot]
+            self.sm_bel[seers, slot] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
     def _in_small_items(self, F):
-        """the inputs of N_ITEMS (see SM_ITEMS); zeros with it off"""
-        pos, rot = F.pos, F.rot
-        n = self.n
-        out = np.zeros((n, N_ITEMS), np.float32)
-        ids, P = self.sm_ids, self.sm_places
-        if not True or not ids or self.sm_bel is None or len(self.sm_bel) != n:
+        """the inputs of the small items (N_ITEMS), place by place, nearest first; zeros on a map without them"""
+        n_seats = self.n
+        out = np.zeros((n_seats, N_ITEMS), np.float32)
+        item_ids, places = self.sm_ids, self.sm_places
+        if not item_ids or self.sm_bel is None or len(self.sm_bel) != n_seats:
             return out
-        R = self.route
-        ar = np.arange(n)
-        where = []                                           # a place's point: its member nearest its middle
-        for g_ in P:
-            q_ = self.item_pos[[ids[k_] for k_ in g_]]
-            where.append(q_[np.linalg.norm(q_ - q_.mean(0), axis=1).argmin()])
-        where = np.array(where, np.float32)
-        if R is not None and self.sm_g0 is None:
-            self.sm_g0 = R.add_goals(where)
-        if R is not None:
-            node = R.locate(pos)
-            off = np.linalg.norm(R.nodes[node] - pos, axis=1) / 320.0
-            T = R.T[self.sm_g0:self.sm_g0 + len(P), node] + off[None, :]      # places x players
+        route = self.route
+        seats = np.arange(n_seats)
+        place_points = []                                    # a place's point: its member nearest its middle
+        for members in places:
+            member_pos = self.item_pos[[item_ids[member] for member in members]]
+            place_points.append(member_pos[np.linalg.norm(member_pos - member_pos.mean(0), axis=1).argmin()])
+        place_points = np.array(place_points, np.float32)
+        if route is not None and self.sm_g0 is None:
+            self.sm_g0 = route.add_goals(place_points)
+        if route is not None:
+            node = route.locate(F.pos)
+            node_off_s = np.linalg.norm(route.nodes[node] - F.pos, axis=1) / 320.0
+            way_s = route.T[self.sm_g0:self.sm_g0 + len(places), node] + node_off_s[None, :]   # places x players
         else:
-            T = np.linalg.norm(where[:, None, :] - pos[None, :, :], axis=2) / 320.0
-        order = np.argsort(T, axis=0)[:SM_SLOTS]             # slots x players: nearest first
-        there = np.zeros((len(P), n), bool)
-        gives = np.zeros((len(P), n), np.float32)
-        for p_, g_ in enumerate(P):
-            kind, val, resp, cap, _ = self.item_def[ids[g_[0]]]
-            up_ = np.stack([self.sm_bel[:, k_] >= float(self.item_def[ids[k_]][2]) for k_ in g_], 0)
-            there[p_] = up_.any(0)
-            have = self.hp if kind == "hp" else self.armor
-            gives[p_] = np.minimum(np.maximum(float(cap) - have, 0.0), float(val) * up_.sum(0)) / 50.0
-        kinds = np.array([SM_KINDS[self.item_def[ids[g_[0]]][:2]] for g_ in P])
+            way_s = np.linalg.norm(place_points[:, None, :] - F.pos[None, :, :], axis=2) / 320.0
+        order = np.argsort(way_s, axis=0)[:SM_SLOTS]         # slots x players: nearest first
+        is_up = np.zeros((len(places), n_seats), bool)
+        gives = np.zeros((len(places), n_seats), np.float32)
+        for place_idx, members in enumerate(places):
+            kind, amount, respawn_s, cap, _ = self.item_def[item_ids[members[0]]]
+            member_up = np.stack([self.sm_bel[:, member] >= float(self.item_def[item_ids[member]][2]) for member in members], 0)
+            is_up[place_idx] = member_up.any(0)
+            own = self.hp if kind == "hp" else self.armor
+            gives[place_idx] = np.minimum(np.maximum(float(cap) - own, 0.0), float(amount) * member_up.sum(0)) / 50.0
+        kinds = np.array([SM_KINDS[self.item_def[item_ids[place_members[0]]][:2]] for place_members in places])
         if SM_PASS:                                          # (SM_PASS, a counter) by the truth, not by what he knows
-            if self.sm_open is None or self.sm_open.shape != (len(P), n):
-                self.sm_open, self.sm_took = np.zeros((len(P), n), bool), np.zeros((n, len(P)), bool)
-            gsz_ = self._others_arr().shape[1] + 1
-            upt_ = self.item_up[ar // gsz_]
-            gv_ = np.zeros((len(P), n), np.float32)
-            for p_, g_ in enumerate(P):
-                kind, val, resp, cap, _ = self.item_def[ids[g_[0]]]
-                have = self.hp[:n] if kind == "hp" else self.armor[:n]
-                gv_[p_] = np.minimum(np.maximum(float(cap) - have, 0.0), float(val) * upt_[:, [ids[k_] for k_ in g_]].sum(1))
-            alive_ = (self.hp[:n] > 0)[None, :]
-            new_ = ~self.sm_open & (T < 1.0) & (gv_ > 0) & alive_
-            hit_ = (self.sm_open | new_) & self.sm_took.T
-            st_ = self.stats["sm_pass"]
-            np.add.at(st_, kinds, new_.sum(1))
-            np.add.at(st_, 5 + kinds, hit_.sum(1))
-            self.sm_open = (self.sm_open | new_) & ~self.sm_took.T & (T < 2.0) & alive_
+            if self.sm_open is None or self.sm_open.shape != (len(places), n_seats):
+                self.sm_open, self.sm_took = np.zeros((len(places), n_seats), bool), np.zeros((n_seats, len(places)), bool)
+            group_size = self._others_arr().shape[1] + 1
+            items_up_truth = self.item_up[seats // group_size]
+            gives_truth = np.zeros((len(places), n_seats), np.float32)
+            for place_idx, members in enumerate(places):
+                kind, amount, respawn_s, cap, _ = self.item_def[item_ids[members[0]]]
+                own = self.hp[:n_seats] if kind == "hp" else self.armor[:n_seats]
+                gives_truth[place_idx] = np.minimum(
+                    np.maximum(float(cap) - own, 0.0), float(amount) * items_up_truth[:, [item_ids[member] for member in members]].sum(1)
+                )
+            alive = (self.hp[:n_seats] > 0)[None, :]
+            new_open = ~self.sm_open & (way_s < 1.0) & (gives_truth > 0) & alive
+            took_open = (self.sm_open | new_open) & self.sm_took.T
+            pass_counts = self.stats["sm_pass"]
+            np.add.at(pass_counts, kinds, new_open.sum(1))
+            np.add.at(pass_counts, 5 + kinds, took_open.sum(1))
+            self.sm_open = (self.sm_open | new_open) & ~self.sm_took.T & (way_s < 2.0) & alive
             self.sm_took[:] = False
-        for s_ in range(order.shape[0]):
-            b = s_ * SM_F
-            if s_ == SM_SLOTS - 1:                           # the last slot holds a place (fewer places on a map: zero)
-                out[:, b] = 1.0
-                b += 1
-            pk = order[s_]
-            out[ar, b + kinds[pk]] = 1.0
-            ip = where[pk]
-            out[:, b + 5:b + 8] = np.clip(rot(ip - pos) / 1000.0, -3, 3)
-            t_ = T[pk, ar]
-            out[:, b + 8] = np.where(t_ < 1e8, np.minimum(t_ / 10.0, 3.0), 3.0)
-            if R is not None:
-                nx = R.next[self.sm_g0 + pk, node]
-                st = rot(np.where((nx >= 0)[:, None], R.nodes[np.maximum(nx, 0)], ip) - pos)[:, :2]
-                out[:, b + 9:b + 11] = st / (np.linalg.norm(st, axis=1, keepdims=True) + 1e-6)
-            out[:, b + 11] = there[pk, ar]
-            out[:, b + 12] = gives[pk, ar]
+        for slot in range(order.shape[0]):
+            col = slot * SM_F
+            if slot == SM_SLOTS - 1:                         # the last slot holds a place (fewer places on a map: zero)
+                out[:, col] = 1.0
+                col += 1
+            place = order[slot]
+            out[seats, col + kinds[place]] = 1.0
+            place_point = place_points[place]
+            out[:, col + 5:col + 8] = np.clip(F.rot(place_point - F.pos) / 1000.0, -3, 3)
+            slot_way_s = way_s[place, seats]
+            out[:, col + 8] = np.where(slot_way_s < 1e8, np.minimum(slot_way_s / 10.0, 3.0), 3.0)
+            if route is not None:
+                next_node = route.next[self.sm_g0 + place, node]
+                step_dir = F.rot(np.where((next_node >= 0)[:, None], route.nodes[np.maximum(next_node, 0)], place_point) - F.pos)[:, :2]
+                out[:, col + 9:col + 11] = step_dir / (np.linalg.norm(step_dir, axis=1, keepdims=True) + 1e-6)
+            out[:, col + 11] = is_up[place, seats]
+            out[:, col + 12] = gives[place, seats]
         return out
 
     def _belief_update(self):
@@ -418,63 +441,70 @@ class GameSensesPart:
         self._sm_update()
         if not self.route_item:
             return
-        n = self.n
+        n_seats = self.n
         eye = self._eye(self.state)
-        yr_, pr_ = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
-        gsz = self._others_arr().shape[1] + 1
-        grp = np.arange(n) // gsz
-        items = np.array(self.route_item)
-        up = self.item_up[:, items]                          # (matches, goals): the truth
+        yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
+        view_dir = _stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+        group_size = self._others_arr().shape[1] + 1
+        group = np.arange(n_seats) // group_size
+        route_items = np.array(self.route_item)
+        items_up = self.item_up[:, route_items]              # (matches, goals): the truth
         self.bel_t = np.minimum(self.bel_t + DT, 99.0).astype(np.float32)
         pos = self.state[:, :3]
-        if self.bel_prev is not None and self.bel_prev.shape == up.shape:
-            for m, g in zip(*np.nonzero(self.bel_prev & ~up)):     # taken since the last look: who is in earshot knows
-                q = np.arange(m * gsz, (m + 1) * gsz)
-                near = _norm(pos[q] - self.item_pos[items[g]], axis=1) < self._evt_reach(q)
-                near &= self._hear_ok(q, pos=self.item_pos[items[g]])
-                self.bel_t[q[near], g] = 0.0
-                ip_ = self.item_pos[items[g]]
-                took_ = _norm(pos[q] - ip_, axis=1) < 120.0         # (the one who took it)
-                kn_ = np.asarray(self.known, np.float32)[q]
-                saw_ = np.asarray(self.acquired, bool)[q] & (_norm(kn_ - ip_, axis=1) < 150.0)
-                hq_ = q[near & ~took_ & ~saw_]
-                if len(hq_):
-                    self.bel_t[hq_, g] = self.rng.normal(0, SM_ITEM_SD, len(hq_)).astype(np.float32)
-        self.bel_prev = up.copy()
+        if self.bel_prev is not None and self.bel_prev.shape == items_up.shape:
+            for match_idx, goal in zip(*np.nonzero(self.bel_prev & ~items_up)):   # taken since the last look: who is in earshot knows
+                members = np.arange(match_idx * group_size, (match_idx + 1) * group_size)
+                in_earshot = _norm(pos[members] - self.item_pos[route_items[goal]], axis=1) < self._evt_reach(members)
+                in_earshot &= self._hear_ok(members, pos=self.item_pos[route_items[goal]])
+                self.bel_t[members[in_earshot], goal] = 0.0
+                taken_at = self.item_pos[route_items[goal]]
+                took_it = _norm(pos[members] - taken_at, axis=1) < 120.0     # (the one who took it)
+                known_pos = np.asarray(self.known, np.float32)[members]
+                saw_it = np.asarray(self.acquired, bool)[members] & (_norm(known_pos - taken_at, axis=1) < 150.0)
+                heard_only = members[in_earshot & ~took_it & ~saw_it]
+                if len(heard_only):
+                    self.bel_t[heard_only, goal] = self.rng.normal(0, SM_ITEM_SD, len(heard_only)).astype(np.float32)
+        self.bel_prev = items_up.copy()
         self.bel_tick += 1
         if self.bel_tick % 4:                                # the look at the items' places: ten times a second
             return
-        for g, it in enumerate(items):
-            tov = self.item_pos[it][None, :] - eye
-            dd = _norm(tov, axis=1) + 1e-6
-            u = (tov / dd[:, None]).astype(np.float32)
-            ci = np.nonzero(((u * fdir).sum(1) > self.fov()[2][:n]) & (dd < BELIEF_SEE) & (self.hp > 0))[0]
-            if not len(ci):
+        for goal, item in enumerate(route_items):
+            to_item = self.item_pos[item][None, :] - eye
+            dist = _norm(to_item, axis=1) + 1e-6
+            item_dir = (to_item / dist[:, None]).astype(np.float32)
+            facing = np.nonzero(((item_dir * view_dir).sum(1) > self.fov()[2][:n_seats]) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
+            if not len(facing):
                 continue
-            fr = self.w.rays_each(eye[ci], u[ci][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
-            sees = ci[fr * BELIEF_SEE >= dd[ci] - 24]
-            if not len(sees):
+            ray_share = self.w.rays_each(eye[facing], item_dir[facing][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
+            seers = facing[ray_share * BELIEF_SEE >= dist[facing] - 24]
+            if not len(seers):
                 continue
-            there = up[grp[sees], g]
-            resp = float(self.item_def[it][2])
-            bt = self.bel_t[sees, g]
-            self.bel_t[sees, g] = np.where(there, 99.0, np.where(bt >= resp, resp / 2.0, bt))
+            is_up = items_up[group[seers], goal]
+            respawn_s = float(self.item_def[item][2])
+            since_s = self.bel_t[seers, goal]
+            self.bel_t[seers, goal] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
     def note_pickup(self, i, k):
-        """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot"""
+        """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot; for a listener whose
+        ENEMY_ITEM_SEEN is on (3.0d), "enemy has the mega / red armor" is set when he has him in view (noticed) beyond earshot too"""
         s = self.state
         self.it_t[i, k] = 0.0
         for j in self._mates(i):
             if _norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i):     # (HEAR_QL: where the game sends it)
                 self.it_t[j, k] = 0.0
-                if True and not self._sees(j, i):
+                if not self._sees(j, i):
                     self.it_t[j, k] = float(self.rng.normal(0, SM_ITEM_SD))   # (SENSE_MINOR) heard, not seen: a little off
                 self.e_got[j, self._slot(i), k] = 1.0
+            elif bool(self.seat("ENEMY_ITEM_SEEN")[j]):     # (3.0d, ENEMY_ITEM_SEEN) seen beyond earshot: he has it, as note_take counts it
+                a2_ = getattr(self, "acq2", None)
+                sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
+                if sees:
+                    self.e_got[j, self._slot(i), k] = 1.0
 
     def note_death(self, v, killer):
         """player v died: his killer knows, and those in earshot"""
         s = self.state
+        self.trend_mem.forget(v, self._slot(v), self._mates(v))     # (HEAR_TREND: his sounds before death give no trend after)
         for j in self._mates(v):
             self.e_life[j, self._slot(v)] = 0.0
             self.e_got[j, self._slot(v)] = 0.0
@@ -502,43 +532,48 @@ class GameSensesPart:
         src = np.asarray(src)
         if not len(src):
             return
-        s = self.state
-        lis = self.others[src].reshape(-1)                  # every other member of the shooter's group
+        state = self.state
+        listeners = self.others[src].reshape(-1)                  # every other member of the shooter's group
         src = np.repeat(src, self.G - 1)
-        k_ = np.repeat(self.kind, self.G)[lis]
-        alone = k_ == MOVE
-        d = _norm(s[src, :3] - s[lis, :3], axis=1)
-        d = np.where(self._hear_ok(lis, src), d, 1e9)     # (HEAR_QL: heard where the game sends it)
-        acq_p = self.acquired[lis]
-        seen = acq_p & ~alone
-        ok = (seen | (d < self._evt_reach(lis))) & ~alone & (self.hp[lis] > 0)
-        self.shot_src[lis[ok]] = src[ok]
-        self.shot_t[lis[ok]] = 0.0
-        self.shot_w[lis[ok]] = self.weapon[src[ok]]
-        self.shot_seen[lis[ok]] = seen[ok]
+        seat_kind = np.repeat(self.kind, self.G)[listeners]
+        alone = seat_kind == MOVE
+        dist = _norm(state[src, :3] - state[listeners, :3], axis=1)
+        dist = np.where(self._hear_ok(listeners, src), dist, 1e9)     # (HEAR_QL: heard where the game sends it)
+        noticed = self.acquired[listeners]
+        seen = noticed & ~alone
+        notes = (seen | (dist < self._evt_reach(listeners))) & ~alone & (self.hp[listeners] > 0)
+        self.shot_src[listeners[notes]] = src[notes]
+        self.shot_t[listeners[notes]] = 0.0
+        self.shot_w[listeners[notes]] = self.weapon[src[notes]]
+        self.shot_seen[listeners[notes]] = seen[notes]
         # the line of a hitscan shot (not rockets, grenades, plasma: those are projectiles he sees anyway)
-        hit = np.isin(self.weapon[src], (RG, LG)) & ~alone & (self.hp[lis] > 0)
-        if hit.any():
-            sh, li, acq_h = src[hit], lis[hit], acq_p[hit]
-            eye = self._eye(s)
-            yr, pr = np.radians(self.yaw[sh]), np.radians(self.pitch[sh])
-            dv = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
-            reach = np.where(self.weapon[sh] == LG, 768.0, 4000.0)
-            along = _clip(((eye[li] - eye[sh]) * dv).sum(1), 0.0, reach)
-            near = eye[sh] + dv * along[:, None]
-            to = near - eye[li]
-            dn = _norm(to, axis=1) + 1e-6
-            yl, pl = np.radians(self.yaw[li]), np.radians(self.pitch[li])
-            fl = _stack([np.cos(pl) * np.cos(yl), np.cos(pl) * np.sin(yl), -np.sin(pl)], 1)
-            vis = (acq_h | ((to * fl).sum(1) / dn > self.fov()[2][li])) & (dn < 2000.0)
-            for k in np.nonzero(vis)[0]:
-                if acq_h[k] or self.w.trace(eye[li[k]], near[k].astype(np.float32), mask=self.sight)["fraction"] >= 0.999:
-                    self.trail_t[li[k]] = 0.0
-                    self.trail_p[li[k]] = near[k]
-                    if TRAIL_RELOAD >= 0.5 and self.hp[li[k]] > 0:
-                        self.shot_t[li[k]] = 0.0
-                        self.shot_w[li[k]] = int(self.weapon[sh[k]])
-                        self.shot_seen[li[k]] = True
+        hitscan = np.isin(self.weapon[src], (RG, LG)) & ~alone & (self.hp[listeners] > 0)
+        if hitscan.any():
+            shooters, lookers, noticed_shooter = src[hitscan], listeners[hitscan], noticed[hitscan]
+            eye = self._eye(state)
+            yaw_rad, pitch_rad = np.radians(self.yaw[shooters]), np.radians(self.pitch[shooters])
+            shot_dir = _stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+            reach_units = np.where(self.weapon[shooters] == LG, 768.0, 4000.0)
+            along_units = _clip(((eye[lookers] - eye[shooters]) * shot_dir).sum(1), 0.0, reach_units)
+            nearest_point = eye[shooters] + shot_dir * along_units[:, None]
+            to_point = nearest_point - eye[lookers]
+            point_dist = _norm(to_point, axis=1) + 1e-6
+            look_yaw_rad, look_pitch_rad = np.radians(self.yaw[lookers]), np.radians(self.pitch[lookers])
+            look_dir = _stack(
+                [np.cos(look_pitch_rad) * np.cos(look_yaw_rad), np.cos(look_pitch_rad) * np.sin(look_yaw_rad), -np.sin(look_pitch_rad)], 1
+            )
+            may_see = (noticed_shooter | ((to_point * look_dir).sum(1) / point_dist > self.fov()[2][lookers])) & (point_dist < 2000.0)
+            for row in np.nonzero(may_see)[0]:
+                if (
+                    noticed_shooter[row]
+                    or self.w.trace(eye[lookers[row]], nearest_point[row].astype(np.float32), mask=self.sight)["fraction"] >= 0.999
+                ):
+                    self.trail_t[lookers[row]] = 0.0
+                    self.trail_p[lookers[row]] = nearest_point[row]
+                    if TRAIL_RELOAD >= 0.5 and self.hp[lookers[row]] > 0:
+                        self.shot_t[lookers[row]] = 0.0
+                        self.shot_w[lookers[row]] = int(self.weapon[shooters[row]])
+                        self.shot_seen[lookers[row]] = True
 
     def _hear(self, cat, src, kind=None):
         """players src made a sound of category cat: their opponents hear it within HEAR_EVT (rough position)"""
@@ -601,92 +636,115 @@ class GameSensesPart:
         return (tmax >= np.maximum(tmin, 0)) & (tmin <= 1)
 
     def _in_dodge(self, F):
-        """(2.0d, DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside
+        """(DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside
         opp_hist and as long, as sm_hist), the crossing of the last DG_BACK seconds and the fading sums; a random stream of its
         own (the simulator's is not touched). Called once a frame by observe()"""
-        pos, vel, known, opp_vel, visible, seen_t, opp, rf_, pick = F.pos, F.vel, F.known, F.opp_vel, F.visible, F.seen_t, F.opp, F.rf, F.pick
-        n = self.n
-        out = np.zeros((n, N_DG), np.float32)
-        g = self.dg_st
-        nb_ = max(1, int(round(DG_BACK / DT)))
-        if g is None or len(g["face"]) != n:
-            g = self.dg_st = dict(hist=[], face=np.zeros((n, 2), np.float32), cross=[], hs=np.zeros(n, np.float32),
-                                  hl=np.zeros(n, np.float32), lgn=np.zeros(n, np.float32), lgh=np.zeros(n, np.float32),
-                                  rng=np.random.default_rng(int(self.rng.bit_generator.state["state"]["state"] % (2 ** 63))
-                                                            if "state" in self.rng.bit_generator.state.get("state", {}) else 0))
-        ar = np.arange(n)
-        o_ = np.asarray(opp, np.int64).reshape(-1)[:n]
+        n_seats = self.n
+        out = np.zeros((n_seats, N_DG), np.float32)
+        dodge_state = self.dg_st
+        back_frames = max(1, int(round(DG_BACK / DT)))
+        if dodge_state is None or len(dodge_state["face"]) != n_seats:
+            dodge_state = self.dg_st = dict(
+                hist=[],
+                face=np.zeros((n_seats, 2), np.float32),
+                cross=[],
+                hs=np.zeros(n_seats, np.float32),
+                hl=np.zeros(n_seats, np.float32),
+                lgn=np.zeros(n_seats, np.float32),
+                lgh=np.zeros(n_seats, np.float32),
+                rng=np.random.default_rng(
+                    int(self.rng.bit_generator.state["state"]["state"] % (2**63))
+                    if "state" in self.rng.bit_generator.state.get("state", {})
+                    else 0
+                ),
+            )
+        enemy = np.asarray(F.enemy, np.int64).reshape(-1)[:n_seats]
         # the enemy's facing and place at the sighting his other inputs are read from
-        g["hist"].append((self.yaw[:n].astype(np.float32).copy(), self.pitch[:n].astype(np.float32).copy(),
-                          self.state[:n, :3].astype(np.float32).copy()))
-        L_ = max(1, len(self.opp_hist))
-        while len(g["hist"]) > L_:
-            g["hist"].pop(0)
-        while len(g["hist"]) < L_:
-            g["hist"].insert(0, g["hist"][0])
-        pk = np.asarray(pick, np.int64) if pick is not None else np.broadcast_to(np.maximum(0, L_ - 1 - np.asarray(rf_, np.int64)), (n,))
-        pk = np.clip(pk, 0, L_ - 1)
-        H = [np.stack([h_[k_] for h_ in g["hist"]]) for k_ in range(3)]
-        rho = math.exp(-DT / max(SM_FACE_TAU, 1e-3))
-        g["face"] = (rho * g["face"] + math.sqrt(1.0 - rho * rho) * SM_FACE_DEG * g["rng"].normal(0, 1, (n, 2))).astype(np.float32)
-        beam = np.asarray(getattr(self, "dg_fire", np.zeros(n, bool)), bool)[:n][o_]
+        dodge_state["hist"].append(
+            (
+                self.yaw[:n_seats].astype(np.float32).copy(),
+                self.pitch[:n_seats].astype(np.float32).copy(),
+                self.state[:n_seats, :3].astype(np.float32).copy(),
+            )
+        )
+        hist_len = max(1, len(self.opp_hist))
+        while len(dodge_state["hist"]) > hist_len:
+            dodge_state["hist"].pop(0)
+        while len(dodge_state["hist"]) < hist_len:
+            dodge_state["hist"].insert(0, dodge_state["hist"][0])
+        pick_idx = (
+            np.asarray(F.sight_delay, np.int64)
+            if F.sight_delay is not None
+            else np.broadcast_to(np.maximum(0, hist_len - 1 - np.asarray(F.reaction_frames, np.int64)), (n_seats,))
+        )
+        pick_idx = np.clip(pick_idx, 0, hist_len - 1)
+        enemy_hist = [np.stack([frame[part] for frame in dodge_state["hist"]]) for part in range(3)]
+        face_keep = math.exp(-DT / max(SM_FACE_TAU, 1e-3))
+        dodge_state["face"] = (
+            face_keep * dodge_state["face"]
+            + math.sqrt(1.0 - face_keep * face_keep) * SM_FACE_DEG * dodge_state["rng"].normal(0, 1, (n_seats, 2))
+        ).astype(np.float32)
+        beam = np.asarray(getattr(self, "dg_fire", np.zeros(n_seats, bool)), bool)[:n_seats][enemy]
         beam = self._evd("dg_beam", beam)
-        err = np.where(beam[:, None], 0.0, g["face"])
-        ey_ = np.radians(H[0][pk, o_] + err[:, 0])
-        ep_ = np.radians(H[1][pk, o_] + err[:, 1])
-        epos = H[2][pk, o_]
-        ey_ = np.radians(np.where(beam, H[0][pk, o_], self._sm_e["yaw"]))      # his facing as the facing input does (the beam: exact)
-        epos = np.asarray(known, np.float32)[:n]
-        eeye = epos + np.array([0, 0, VIEW_H], np.float32)
-        fd = np.stack([np.cos(ep_) * np.cos(ey_), np.cos(ep_) * np.sin(ey_), -np.sin(ep_)], 1)
-        me = pos[:n] + np.array([0, 0, 4.0], np.float32)
-        r = me - eeye
-        rh = np.hypot(r[:, 0], r[:, 1]) + 1e-6
-        u = np.stack([-r[:, 1] / rh, r[:, 0] / rh], 1)        # around the enemy, + counter-clockwise
-        t = (r * fd).sum(1)
-        miss = eeye + fd * np.maximum(t, 0.0)[:, None] - me
-        lr = np.where(t > 0, (miss[:, :2] * u).sum(1) / 100.0, 3.0 * np.sign((fd[:, :2] * u).sum(1) + 1e-9))
-        ud = np.where(t > 0, miss[:, 2] / 100.0, 0.0)
-        live = (self.hp[:n] > 0) & (self.hp[o_] > 0)
-        live = (self.hp[:n] > 0) & self._evd("dg_alive", self.hp[o_] > 0)
-        vis = np.asarray(visible, bool)[:n] & live
-        out[:, 0] = np.clip(lr, -3, 3) * vis
-        out[:, 1] = np.clip(ud, -3, 3) * vis
+        face_err = np.where(beam[:, None], 0.0, dodge_state["face"])
+        enemy_pitch_rad = np.radians(enemy_hist[1][pick_idx, enemy] + face_err[:, 1])
+        # his facing as the facing input has it (the beam: exact)
+        enemy_yaw_rad = np.radians(np.where(beam, enemy_hist[0][pick_idx, enemy], self._enemy_as_seen["yaw"]))
+        enemy_pos = np.asarray(F.known, np.float32)[:n_seats]
+        enemy_eye = enemy_pos + np.array([0, 0, VIEW_H], np.float32)
+        enemy_dir = np.stack(
+            [np.cos(enemy_pitch_rad) * np.cos(enemy_yaw_rad), np.cos(enemy_pitch_rad) * np.sin(enemy_yaw_rad), -np.sin(enemy_pitch_rad)], 1
+        )
+        my_body = F.pos[:n_seats] + np.array([0, 0, 4.0], np.float32)
+        from_enemy = my_body - enemy_eye
+        flat_dist = np.hypot(from_enemy[:, 0], from_enemy[:, 1]) + 1e-6
+        around = np.stack([-from_enemy[:, 1] / flat_dist, from_enemy[:, 0] / flat_dist], 1)   # around the enemy, + counter-clockwise
+        along_units = (from_enemy * enemy_dir).sum(1)
+        miss = enemy_eye + enemy_dir * np.maximum(along_units, 0.0)[:, None] - my_body
+        miss_lr = np.where(along_units > 0, (miss[:, :2] * around).sum(1) / 100.0, 3.0 * np.sign((enemy_dir[:, :2] * around).sum(1) + 1e-9))
+        miss_ud = np.where(along_units > 0, miss[:, 2] / 100.0, 0.0)
+        both_alive = (self.hp[:n_seats] > 0) & self._evd("dg_alive", self.hp[enemy] > 0)
+        sees = np.asarray(F.visible, bool)[:n_seats] & both_alive
+        out[:, 0] = np.clip(miss_lr, -3, 3) * sees
+        out[:, 1] = np.clip(miss_ud, -3, 3) * sees
         # his crossing of the enemy's line of fire, from where he believes the enemy is
-        rk = pos[:n] - np.asarray(known, np.float32)[:n]
-        rkh2 = rk[:, 0] ** 2 + rk[:, 1] ** 2 + 1.0
-        rv = vel[:n] - np.asarray(opp_vel, np.float32)[:n] * vis[:, None]
-        cr = np.degrees((rk[:, 0] * rv[:, 1] - rk[:, 1] * rv[:, 0]) / rkh2) / 100.0
-        sens = live & (np.asarray(seen_t)[:n] < 5)
-        cr = np.where(sens, cr, 0.0).astype(np.float32)
-        g["cross"].append(cr)
-        while len(g["cross"]) > nb_ + 1:
-            g["cross"].pop(0)
-        out[:, 2] = np.clip(cr, -3, 3)
-        out[:, 3] = np.clip(cr - g["cross"][0], -3, 3) * sens
+        from_known = F.pos[:n_seats] - np.asarray(F.known, np.float32)[:n_seats]
+        flat_dist_sq = from_known[:, 0] ** 2 + from_known[:, 1] ** 2 + 1.0
+        rel_vel = F.vel[:n_seats] - np.asarray(F.enemy_vel, np.float32)[:n_seats] * sees[:, None]
+        crossing = np.degrees((from_known[:, 0] * rel_vel[:, 1] - from_known[:, 1] * rel_vel[:, 0]) / flat_dist_sq) / 100.0
+        sensed = both_alive & (np.asarray(F.since_seen)[:n_seats] < 5)
+        crossing = np.where(sensed, crossing, 0.0).astype(np.float32)
+        dodge_state["cross"].append(crossing)
+        while len(dodge_state["cross"]) > back_frames + 1:
+            dodge_state["cross"].pop(0)
+        out[:, 2] = np.clip(crossing, -3, 3)
+        out[:, 3] = np.clip(crossing - dodge_state["cross"][0], -3, 3) * sensed
         # what he feels: damage taken (this frame's, as fb has it) and the enemy's lightning ticks he perceived
-        tk_ = np.asarray(self.fb[:n, 1], np.float32) * 100.0
-        g["hs"] = (g["hs"] * math.exp(-DT / DG_TAU_S) + tk_).astype(np.float32)
-        g["hl"] = (g["hl"] * math.exp(-DT / DG_TAU_L) + tk_).astype(np.float32)
-        hit_ = np.asarray(getattr(self, "dg_lghit", np.zeros(n)), np.float32)[:n]
-        shot_ = np.asarray(getattr(self, "dg_fire_lg", np.zeros(n, bool)), bool)[:n][o_]
-        seen_ = (shot_ & np.asarray(visible, bool)[:n]) | (hit_ > 0)
-        g["lgn"] = (g["lgn"] * math.exp(-DT / DG_TAU_LG) + np.maximum(seen_.astype(np.float32), hit_)).astype(np.float32)
-        g["lgh"] = (g["lgh"] * math.exp(-DT / DG_TAU_LG) + hit_).astype(np.float32)
-        out[:, 4] = np.where(g["hs"] >= 0.5, np.minimum(g["hs"] / 50.0, 2.0), 0.0)      # (a sum under half a point reads none)
-        out[:, 5] = np.where(g["hl"] >= 0.5, np.minimum(g["hl"] / 200.0, 2.0), 0.0)
-        out[:, 6] = np.where(g["lgn"] >= 0.5, np.minimum(g["lgh"] / np.maximum(g["lgn"], 1e-6), 1.0), 0.0)
+        took_dmg = np.asarray(self.fb[:n_seats, 1], np.float32) * 100.0
+        dodge_state["hs"] = (dodge_state["hs"] * math.exp(-DT / DG_TAU_S) + took_dmg).astype(np.float32)
+        dodge_state["hl"] = (dodge_state["hl"] * math.exp(-DT / DG_TAU_L) + took_dmg).astype(np.float32)
+        lg_hits = np.asarray(getattr(self, "dg_lghit", np.zeros(n_seats)), np.float32)[:n_seats]
+        enemy_lg_fire = np.asarray(getattr(self, "dg_fire_lg", np.zeros(n_seats, bool)), bool)[:n_seats][enemy]
+        lg_noticed = (enemy_lg_fire & np.asarray(F.visible, bool)[:n_seats]) | (lg_hits > 0)
+        dodge_state["lgn"] = (
+            dodge_state["lgn"] * math.exp(-DT / DG_TAU_LG) + np.maximum(lg_noticed.astype(np.float32), lg_hits)
+        ).astype(np.float32)
+        dodge_state["lgh"] = (dodge_state["lgh"] * math.exp(-DT / DG_TAU_LG) + lg_hits).astype(np.float32)
+        # (a sum under half a point reads none)
+        out[:, 4] = np.where(dodge_state["hs"] >= 0.5, np.minimum(dodge_state["hs"] / 50.0, 2.0), 0.0)
+        out[:, 5] = np.where(dodge_state["hl"] >= 0.5, np.minimum(dodge_state["hl"] / 200.0, 2.0), 0.0)
+        out[:, 6] = np.where(dodge_state["lgn"] >= 0.5, np.minimum(dodge_state["lgh"] / np.maximum(dodge_state["lgn"], 1e-6), 1.0), 0.0)
         out[:, 4:7] = self._evd("dg_felt", out[:, 4:7])
         # (the beams and hits are this frame's: spent once read, so an observe() without a step reads none)
-        self.dg_fire = np.zeros(n, bool)
-        self.dg_fire_lg = np.zeros(n, bool)
-        self.dg_lghit = np.zeros(n, np.float32)
+        self.dg_fire = np.zeros(n_seats, bool)
+        self.dg_fire_lg = np.zeros(n_seats, bool)
+        self.dg_lghit = np.zeros(n_seats, np.float32)
         return out
 
     def _sm_note(self, opp, rf_, pick):
         """(SENSE_MINOR) keeps every player's facing, crouch, air and weapon a frame (sm_hist, beside opp_hist and as long)
         and reads the enemy's at the sighting his place is read from (opp_hist's pick: pick, else rf_ frames back), and his
-        place then (for the facing input); his facing with a drifting error (sm_face). -> self._sm_e, per player. Called once a frame by observe()"""
+        place then (for the facing input); his facing with a drifting error (sm_face). -> self._enemy_as_seen, per player. Called once a frame by observe()"""
         n = self.n
         if getattr(self, "sm_hist", None) is None or getattr(self, "sm_face", None) is None or len(self.sm_face) != n:
             self.sm_hist, self.sm_face = [], np.zeros(n, np.float32)
@@ -704,53 +762,66 @@ class GameSensesPart:
         self.sm_face = (rho * self.sm_face + math.sqrt(1.0 - rho * rho) * SM_FACE_DEG * self.rng.normal(0, 1, n)).astype(np.float32)
         o_ = np.asarray(opp, np.int64)
         H = [_hist_pick(self.sm_hist, k_, pk, o_) for k_ in range(5)]     # (each entry read where it is: _hist_pick)
-        self._sm_e = dict(yaw=H[0] + self.sm_face, duck=H[1], air=H[2], weapon=H[3], pos=H[4])
+        self._enemy_as_seen = dict(yaw=H[0] + self.sm_face, duck=H[1], air=H[2], weapon=H[3], pos=H[4])
 
     def _proj(self, F):
-        """the enemy projectiles he sees (PROJ_SEE): inside his view cone, within PROJ_FAR, the line from his eyes clear.
+        """the enemy projectiles he sees: inside his view cone, within PROJ_FAR, the line from his eyes clear.
         -> the old inputs for the nearest two (place, speed, kind), and the projectiles group's part: the same for the next four, then
         for all six a grenade's fuse left, the seconds to its closest pass, that distance in splash radii"""
-        pos, eye, fdir, rot, vel = F.pos, F.eye, F.fdir, F.rot, F.vel
-        n, S6 = len(pos), N_PROJ + N_PROJ_MORE
-        oth = self._others_arr()
-        P, V = self.rp[oth].reshape(n, -1, 3), self.rv[oth].reshape(n, -1, 3)
-        A, W, G = self.ra[oth].reshape(n, -1), self.rw[oth].reshape(n, -1), self.rage[oth].reshape(n, -1)
-        to = P - eye[:, None, :]
-        dist = _norm(to, axis=2) + 1e-6
-        see = A & (dist < PROJ_FAR) & ((to * fdir[:, None, :]).sum(2) / dist > self.fov()[2][:, None])
-        ii, kk = np.nonzero(see)
-        if len(ii):
-            clear = (self.w.lines(eye[ii], P[ii, kk]) if self.sight is None else self.w.lines(eye[ii], P[ii, kk], mask=self.sight)) >= 0.999
-            see[ii[~clear], kk[~clear]] = False
-        P, V, G, see = self._proj_fix(P, V, A, G, see)
-        to = P - eye[:, None, :]
-        dist = _norm(to, axis=2) + 1e-6
-        d = np.where(see, dist, 1e9)
-        base, more = np.zeros((n, S6, 9), np.float32), np.zeros((n, S6, 3), np.float32)
-        if not (d < 1e8).any():                              # (the frame budget, 2026-10-29) none in sight: every row below is
-            return base[:, :N_PROJ].reshape(n, -1), np.concatenate([base[:, N_PROJ:].reshape(n, -1), more.reshape(n, -1)], 1)  # times ok = 0
-        order = np.argsort(d, axis=1)[:, :S6]
-        ar = np.arange(n)
+        n_seats, n_slots = len(F.pos), N_PROJ + N_PROJ_MORE
+        others = self._others_arr()
+        proj_pos, proj_vel = self.rp[others].reshape(n_seats, -1, 3), self.rv[others].reshape(n_seats, -1, 3)
+        alive, weapon, age = (
+            self.ra[others].reshape(n_seats, -1),
+            self.rw[others].reshape(n_seats, -1),
+            self.rage[others].reshape(n_seats, -1),
+        )
+        to_proj = proj_pos - F.eye[:, None, :]
+        dist = _norm(to_proj, axis=2) + 1e-6
+        sees = alive & (dist < PROJ_FAR) & ((to_proj * F.view_dir[:, None, :]).sum(2) / dist > self.fov()[2][:, None])
+        seat_idx, slot_idx = np.nonzero(sees)
+        if len(seat_idx):
+            clear = (
+                self.w.lines(F.eye[seat_idx], proj_pos[seat_idx, slot_idx])
+                if self.sight is None
+                else self.w.lines(F.eye[seat_idx], proj_pos[seat_idx, slot_idx], mask=self.sight)
+            ) >= 0.999
+            sees[seat_idx[~clear], slot_idx[~clear]] = False
+        proj_pos, proj_vel, age, sees = self._proj_fix(proj_pos, proj_vel, alive, age, sees)
+        to_proj = proj_pos - F.eye[:, None, :]
+        dist = _norm(to_proj, axis=2) + 1e-6
+        seen_dist = np.where(sees, dist, 1e9)
+        base, more = np.zeros((n_seats, n_slots, 9), np.float32), np.zeros((n_seats, n_slots, 3), np.float32)
+        if not (seen_dist < 1e8).any():                      # none in sight: every row below would be zero (times has = 0)
+            return base[:, :N_PROJ].reshape(n_seats, -1), np.concatenate(
+                [base[:, N_PROJ:].reshape(n_seats, -1), more.reshape(n_seats, -1)], 1
+            )
+        order = np.argsort(seen_dist, axis=1)[:, :n_slots]
+        seats = np.arange(n_seats)
         global _PROJ_RAD
         if _PROJ_RAD is None:
             _PROJ_RAD = np.ones(NW, np.float32)
             _PROJ_RAD[RL], _PROJ_RAD[GL], _PROJ_RAD[PG] = P_RADIUS[RL], P_RADIUS[GL], P_RADIUS[PG]
             _PROJ_RAD.flags.writeable = False
-        rad = _PROJ_RAD
-        for j in range(order.shape[1]):
-            idx = order[:, j]
-            ok = d[ar, idx] < 1e8
-            p_, v_, w_ = P[ar, idx], V[ar, idx], W[ar, idx]
-            base[:, j, 0:3] = rot(p_ - pos) / 1000.0 * ok[:, None]
-            base[:, j, 3:6] = rot(v_) / 1000.0 * ok[:, None]
-            base[:, j, 6], base[:, j, 7], base[:, j, 8] = ok & (w_ == RL), ok & (w_ == GL), ok & (w_ == PG)
-            rel, rv_ = p_ - pos, v_ - vel                    # (as if both kept their speed: a grenade's bounce is not foreseen)
-            t_ = _clip(-(rel * rv_).sum(1) / np.maximum((rv_ * rv_).sum(1), 1.0), 0.0, 2.0)
-            near = _norm(rel + rv_ * t_[:, None], axis=1)
-            more[:, j, 0] = np.where(w_ == GL, _clip((P_FUSE[GL] - G[ar, idx]) / P_FUSE[GL], 0.0, 1.0), 0.0) * ok
-            more[:, j, 1] = t_ / 2.0 * ok
-            more[:, j, 2] = _clip(near / rad[w_], 0.0, 3.0) / 3.0 * ok
-        return base[:, :N_PROJ].reshape(n, -1), np.concatenate([base[:, N_PROJ:].reshape(n, -1), more.reshape(n, -1)], 1)
+        splash_radius = _PROJ_RAD
+        for slot in range(order.shape[1]):
+            proj = order[:, slot]
+            has = seen_dist[seats, proj] < 1e8
+            proj_at, proj_speed, proj_weapon = proj_pos[seats, proj], proj_vel[seats, proj], weapon[seats, proj]
+            base[:, slot, 0:3] = F.rot(proj_at - F.pos) / 1000.0 * has[:, None]
+            base[:, slot, 3:6] = F.rot(proj_speed) / 1000.0 * has[:, None]
+            base[:, slot, 6], base[:, slot, 7], base[:, slot, 8] = (
+                has & (proj_weapon == RL),
+                has & (proj_weapon == GL),
+                has & (proj_weapon == PG),
+            )
+            rel_pos, rel_vel = proj_at - F.pos, proj_speed - F.vel   # (as if both kept their speed: a grenade's bounce is not foreseen)
+            closest_s = _clip(-(rel_pos * rel_vel).sum(1) / np.maximum((rel_vel * rel_vel).sum(1), 1.0), 0.0, 2.0)
+            closest_units = _norm(rel_pos + rel_vel * closest_s[:, None], axis=1)
+            more[:, slot, 0] = np.where(proj_weapon == GL, _clip((P_FUSE[GL] - age[seats, proj]) / P_FUSE[GL], 0.0, 1.0), 0.0) * has
+            more[:, slot, 1] = closest_s / 2.0 * has
+            more[:, slot, 2] = _clip(closest_units / splash_radius[proj_weapon], 0.0, 3.0) / 3.0 * has
+        return base[:, :N_PROJ].reshape(n_seats, -1), np.concatenate([base[:, N_PROJ:].reshape(n_seats, -1), more.reshape(n_seats, -1)], 1)
 
     def _proj_fix(self, P, V, A, G, see):
         """(PROJ_FIX) per player and enemy projectile slot: frames it has flown (pf_life) and been in his sight on end
@@ -771,7 +842,7 @@ class GameSensesPart:
         P0, V0, A0, G0, Y0 = self.pf_hist[0]
         need = max(int(round(PROJ_NOTICE_MS / 1000.0 / DT)), dq + 1)
         see = see & A0 & (self.pf_run >= need)
-        self._pf_last = see
+        self._sees_last_frame = see
         return P0, V0, np.where(Y0, G0, 99.0).astype(np.float32), see
 
     def proj_clear(self, seats=None):
@@ -785,60 +856,78 @@ class GameSensesPart:
 
     def _v02_init(self, bsp):
         """the memory and the map tables of the inputs of his belief of the enemy"""
-        n = self.n
-        ng_ = self._others_arr().shape[1] + 1
+        n_seats = self.n
+        group_size = self._others_arr().shape[1] + 1
         self.v02_left = None                                # a game server sets it: the share of the game's time left
-        self.v02_loud = np.zeros(n, np.float32)             # how loud he has been (0 to 1; see V02_LOUD_T)
-        self.v02_by = np.full(n, 99.0, np.float32)          # seconds since he made a noise with an enemy believed in earshot
-        self.v02_bt = np.full((n, ng_), 99.0, np.float32)   # per other player (by his place in the group, as e_got): seconds since
-        #   he last saw or heard him in this round and that player's life as he knows it (99: nothing believed)
-        self.v02_ht = np.full((n, ng_), 99.0, np.float32)   # ... seconds since he last heard him,
-        self.v02_hp = np.zeros((n, ng_, 3), np.float32)     # ... and about where
-        self.v02_pk = np.zeros((n, ng_, 3), np.float32)     # ... his pickups heard or seen this life: mega, red, yellow or green armor
-        self.v02_took = np.full((n, self.nI), 99.0, np.float32)     # per item: seconds since this player took it (99: not in this round)
+        self.v02_loud = np.zeros(n_seats, np.float32)       # how loud he has been (0 to 1; see V02_LOUD_T)
+        self.v02_by = np.full(n_seats, 99.0, np.float32)    # seconds since he made a noise with an enemy believed in earshot
+        # per other player (by his place in the group, as e_got): seconds since he last saw or heard him in this round and that
+        # player's life as he knows it (99: nothing believed)
+        self.v02_bt = np.full((n_seats, group_size), 99.0, np.float32)
+        self.v02_ht = np.full((n_seats, group_size), 99.0, np.float32)   # ... seconds since he last heard him,
+        self.v02_hp = np.zeros((n_seats, group_size, 3), np.float32)     # ... and about where
+        self.v02_pk = np.zeros((n_seats, group_size, 3), np.float32)     # ... his pickups heard or seen this life: mega, red, yellow or green armor
+        self.v02_took = np.full((n_seats, self.nI), 99.0, np.float32)    # per item: seconds since this player took it (99: not in this round)
         self.v02_tick = 0
         self.v02_q = []                                     # the last frames' sightings: they reach these inputs a reaction time late
-        self.v02_slots = [(np.asarray(ids_, np.int64), 0) for ids_ in self.slot_items] + [(np.asarray(ids_, np.int64), r_) for ids_, r_ in self.xslots]
-        R = self.route
-        zs_ = R.nodes[~R.dead][:, 2] if R is not None else self.spots[:, 2] if self.spots is not None else np.zeros(0, np.float32)
-        self.v02_zs = np.sort(np.asarray(zs_, np.float32))  # the heights of the map's standing places
-        self.v02_ways = R.ways() if R is not None else None     # seconds of way between any two points (RouteField.ways)
-        here_ = os.path.join(_paths.SIM, "pro_places")
-        name = os.path.splitext(os.path.basename(bsp))[0].lower()
+        self.v02_slots = [(np.asarray(slot_ids, np.int64), 0) for slot_ids in self.slot_items] + \
+            [(np.asarray(slot_ids, np.int64), reach) for slot_ids, reach in self.xslots]
+        route = self.route
+        stand_heights = (
+            route.nodes[~route.dead][:, 2] if route is not None else self.spots[:, 2] if self.spots is not None else np.zeros(0, np.float32)
+        )
+        self.v02_zs = np.sort(np.asarray(stand_heights, np.float32))   # the heights of the map's standing places
+        self.v02_ways = route.ways() if route is not None else None     # seconds of way between any two points (RouteField.ways)
+        places_dir = os.path.join(_paths.SIM, "pro_places")
+        map_name = os.path.splitext(os.path.basename(bsp))[0].lower()
         self.v02_cell = None                                # the pros' numbers by cell: size, lowest cell, cells a side, cell -> row, rows
-        f_ = os.path.join(here_, name + "_cells.json")
-        if os.path.exists(f_):
-            with open(f_, encoding="utf-8") as fh_:
-                pc_ = json.load(fh_)
-            cl_ = [c_ for c_ in (pc_.get("cells") or []) if c_.get("outcome_over_expected") is not None]
-            if cl_:
-                ci_ = np.array([c_["cell"] for c_ in cl_], np.int64).reshape(-1, 3)
-                lo_ = ci_.min(0)
-                dims_ = ci_.max(0) - lo_ + 1
-                idx_ = np.zeros(tuple(int(x_) for x_ in dims_), np.int32)
-                rows_ = np.zeros((len(cl_) + 1, 7), np.float32)
-                top_ = math.log1p(max(float(c_.get("sightings", 0.0)) for c_ in cl_)) or 1.0
-                for k_, c_ in enumerate(cl_):
-                    ws_ = c_.get("weapon_shares") or {}
-                    rows_[k_ + 1] = (min(1.0, max(-1.0, float(c_["outcome_over_expected"]) / 0.3)), math.log1p(float(c_.get("sightings", 0.0))) / top_,
-                                     float(ws_.get("rockets", 0.0)) / 100.0, float(ws_.get("rail", 0.0)) / 100.0, float(ws_.get("lightning", 0.0)) / 100.0,
-                                     min(1.0, float(c_.get("push_share", 0.0) or 0.0) / 50.0), 1.0)
-                    idx_[tuple(int(x_) for x_ in ci_[k_] - lo_)] = k_ + 1
-                self.v02_cell = (np.array(pc_["cell"], np.float32), lo_, dims_, idx_, rows_)
-        self.pf_map = name                                  # (PREFIRE: its lists of places a weapon are read at the first use)
+        path = os.path.join(places_dir, map_name + "_cells.json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as handle:
+                cells_doc = json.load(handle)
+            cells = [each_cell for each_cell in (cells_doc.get("cells") or []) if each_cell.get("outcome_over_expected") is not None]
+            if cells:
+                cell_idx = np.array([each_cell["cell"] for each_cell in cells], np.int64).reshape(-1, 3)
+                cell_lo = cell_idx.min(0)
+                cell_dims = cell_idx.max(0) - cell_lo + 1
+                cell_row = np.zeros(tuple(int(coord) for coord in cell_dims), np.int32)
+                rows = np.zeros((len(cells) + 1, 7), np.float32)
+                top_log = math.log1p(max(float(each_cell.get("sightings", 0.0)) for each_cell in cells)) or 1.0
+                for row, cell in enumerate(cells):
+                    weapon_shares = cell.get("weapon_shares") or {}
+                    rows[row + 1] = (
+                        min(1.0, max(-1.0, float(cell["outcome_over_expected"]) / 0.3)),
+                        math.log1p(float(cell.get("sightings", 0.0))) / top_log,
+                        float(weapon_shares.get("rockets", 0.0)) / 100.0,
+                        float(weapon_shares.get("rail", 0.0)) / 100.0,
+                        float(weapon_shares.get("lightning", 0.0)) / 100.0,
+                        min(1.0, float(cell.get("push_share", 0.0) or 0.0) / 50.0),
+                        1.0,
+                    )
+                    cell_row[tuple(int(coord) for coord in cell_idx[row] - cell_lo)] = row + 1
+                self.v02_cell = (np.array(cells_doc["cell"], np.float32), cell_lo, cell_dims, cell_row, rows)
+        self.pf_map = map_name                              # (the lists of places a weapon are read at their first use)
         self.v02_pp = np.zeros((0, 3), np.float32)          # the pros' places: where,
         self.v02_pf = np.zeros((0, 4), np.float32)          # ... the share of their blind shots, met, hit, how standing there fares
-        f_ = os.path.join(here_, name + ".json")
-        if os.path.exists(f_):
-            with open(f_, encoding="utf-8") as fh_:
-                pl_ = json.load(fh_).get("places") or []
-            if pl_:
-                self.v02_pp = np.array([p_["pos"] for p_ in pl_], np.float32).reshape(-1, 3)
-                self.v02_pf = np.array([[min(1.0, float(p_.get("share", 0.0) or 0.0) / 15.0), min(1.0, float(p_.get("met_share", 0.0) or 0.0) / 100.0),
-                                         min(1.0, float(p_.get("hit_share", 0.0) or 0.0) / 100.0),
-                                         min(1.0, max(-1.0, float((p_.get("standing_there") or {}).get("outcome_over_expected", 0.0) or 0.0) / 0.3))]
-                                        for p_ in pl_], np.float32)
-        self.v02_see = np.zeros((n, len(self.v02_pp)), bool)    # per player and place: the line from his eyes was clear at the last look
+        path = os.path.join(places_dir, map_name + ".json")
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as handle:
+                places = json.load(handle).get("places") or []
+            if places:
+                self.v02_pp = np.array([place["pos"] for place in places], np.float32).reshape(-1, 3)
+                self.v02_pf = np.array(
+                    [
+                        [
+                            min(1.0, float(place.get("share", 0.0) or 0.0) / 15.0),
+                            min(1.0, float(place.get("met_share", 0.0) or 0.0) / 100.0),
+                            min(1.0, float(place.get("hit_share", 0.0) or 0.0) / 100.0),
+                            min(1.0, max(-1.0, float((place.get("standing_there") or {}).get("outcome_over_expected", 0.0) or 0.0) / 0.3)),
+                        ]
+                        for place in places
+                    ],
+                    np.float32,
+                )
+        self.v02_see = np.zeros((n_seats, len(self.v02_pp)), bool)   # per player and place: the line from his eyes was clear at the last look
 
     def _v02_others(self):
         """per other player of his group (the columns of _others_arr): seconds since seen or heard, noticed in view, his
@@ -852,6 +941,7 @@ class GameSensesPart:
         """a new round for these players: nothing is believed, nothing was taken (his belief of the enemy)"""
         self.v02_bt[done], self.v02_ht[done], self.v02_pk[done], self.v02_took[done] = 99.0, 99.0, 0.0, 99.0
         self.v02_loud[done], self.v02_by[done], self.v02_see[done] = 0.0, 99.0, False
+        self.trend_mem.since[done] = 1e9                     # (HEAR_TREND: a new round: no earlier sound of anyone; the round is a match's)
         for q_ in self.v02_q:                                # (the sightings of the round before, still on their way)
             q_[0][done] = False
         self._es_set(done, slice(None), spawn=True)
@@ -904,72 +994,84 @@ class GameSensesPart:
     def _es_update(self):
         """a frame of the belief (observe() calls it; a game server's plugin on a frame without observe()): the damage he
         dealt, a pain sound heard, the tick above 100, the drift while unseen, the clocks"""
-        n = self.n
-        ar = np.arange(n)
-        oth = self._others_arr()
-        sl = self._slot(oth)                                 # (players, others): their places in the group
-        ar2 = ar[:, None]
+        n_seats = self.n
+        seats = np.arange(n_seats)
+        others = self._others_arr()
+        other_slot = self._slot(others)                      # (players, others): their places in the group
+        seat_col = seats[:, None]
         # the damage he dealt: off the armor's share while it lasts (as _damage), the rest off the health (never below 1:
         # the blow that kills is not counted, note_dealt)
-        d = self.es_dmg
-        if (d > 0).any():
-            save = np.minimum(self.es_a, np.ceil(ARMOR_ABSORB * d))
-            self.es_a = (self.es_a - save).astype(np.float32)
-            self.es_h = np.maximum(self.es_h - (d - save), 1.0).astype(np.float32)
+        dealt = self.es_dmg
+        if (dealt > 0).any():
+            armor_took = np.minimum(self.es_a, np.ceil(ARMOR_ABSORB * dealt))
+            self.es_a = (self.es_a - armor_took).astype(np.float32)
+            self.es_h = np.maximum(self.es_h - (dealt - armor_took), 1.0).astype(np.float32)
         self.es_dmg = np.zeros_like(self.es_h)
         # a pain sound heard on this frame pins the health into its band
-        pt_ = getattr(self, "pain_t", None)
-        if pt_ is not None:
-            fresh = np.nonzero(pt_[:n] < 0.5 * DT)[0]
-            if len(fresh):
-                src_ = getattr(self, "pain_src", None)
-                who_ = oth[fresh, 0] if src_ is None else np.where(src_[fresh] >= 0, src_[fresh], oth[fresh, 0])
-                k_ = self._slot(who_)
-                b_ = self.pain_b[fresh]
-                h_, v_ = self.es_h[fresh, k_], self.es_vh[fresh, k_]
-                lo_ = np.where(b_ == 0, 1.0, 25.0 * b_).astype(np.float32)
-                hi_ = np.where(b_ >= 3, 1e9, 25.0 * b_ + 24.0).astype(np.float32)
-                inb = (h_ >= lo_) & (h_ <= hi_)
-                low = b_ < 3
-                self.es_h[fresh, k_] = np.where(low & ~inb, 0.5 * (lo_ + np.minimum(hi_, 99.0)), np.where(~low & ~inb, 87.5, h_))
-                self.es_vh[fresh, k_] = np.where(low, np.where(inb, np.minimum(v_, ES_BAND_VAR), ES_BAND_VAR),
-                                                 np.where(inb, v_, np.maximum(v_, ES_BAND_VAR)))
-                self.es_pin[fresh, k_] = np.where(low, 0.0, self.es_pin[fresh, k_])
+        pain_t = getattr(self, "pain_t", None)
+        if pain_t is not None:
+            heard_pain = np.nonzero(pain_t[:n_seats] < 0.5 * DT)[0]
+            if len(heard_pain):
+                pain_src = getattr(self, "pain_src", None)
+                pained = (
+                    others[heard_pain, 0]
+                    if pain_src is None
+                    else np.where(pain_src[heard_pain] >= 0, pain_src[heard_pain], others[heard_pain, 0])
+                )
+                slot = self._slot(pained)
+                pain_band = self.pain_b[heard_pain]
+                health, health_var = self.es_h[heard_pain, slot], self.es_vh[heard_pain, slot]
+                band_lo = np.where(pain_band == 0, 1.0, 25.0 * pain_band).astype(np.float32)
+                band_hi = np.where(pain_band >= 3, 1e9, 25.0 * pain_band + 24.0).astype(np.float32)
+                in_band = (health >= band_lo) & (health <= band_hi)
+                low_band = pain_band < 3
+                self.es_h[heard_pain, slot] = np.where(
+                    low_band & ~in_band, 0.5 * (band_lo + np.minimum(band_hi, 99.0)), np.where(~low_band & ~in_band, 87.5, health)
+                )
+                self.es_vh[heard_pain, slot] = np.where(
+                    low_band,
+                    np.where(in_band, np.minimum(health_var, ES_BAND_VAR), ES_BAND_VAR),
+                    np.where(in_band, health_var, np.maximum(health_var, ES_BAND_VAR)),
+                )
+                self.es_pin[heard_pain, slot] = np.where(low_band, 0.0, self.es_pin[heard_pain, slot])
         # health and armor over 100 tick down a point a second
         self.es_h = np.where(self.es_h > 100.0, np.maximum(100.0, self.es_h - DT), self.es_h).astype(np.float32)
         self.es_a = np.where(self.es_a > 100.0, np.maximum(100.0, self.es_a - DT), self.es_a).astype(np.float32)
         # unseen: toward the unseen enemy's average, the spread toward its spread
-        acq_ = np.zeros(self.es_h.shape, bool)
-        acq_[ar2, sl] = np.asarray(self._v02_others()[1], bool)
-        k_ = (DT / ES_TAU) * ~acq_
-        self.es_h = (self.es_h + k_ * (ES_MU_H - self.es_h)).astype(np.float32)
-        self.es_a = (self.es_a + k_ * (ES_MU_A - self.es_a)).astype(np.float32)
-        self.es_vh = (self.es_vh + 2.0 * k_ * (ES_SD_H ** 2 - self.es_vh)).astype(np.float32)
-        self.es_va = (self.es_va + 2.0 * k_ * (ES_SD_A ** 2 - self.es_va)).astype(np.float32)
+        noticed = np.zeros(self.es_h.shape, bool)
+        noticed[seat_col, other_slot] = np.asarray(self._v02_others()[1], bool)
+        drift = (DT / ES_TAU) * ~noticed
+        self.es_h = (self.es_h + drift * (ES_MU_H - self.es_h)).astype(np.float32)
+        self.es_a = (self.es_a + drift * (ES_MU_A - self.es_a)).astype(np.float32)
+        self.es_vh = (self.es_vh + 2.0 * drift * (ES_SD_H ** 2 - self.es_vh)).astype(np.float32)
+        self.es_va = (self.es_va + 2.0 * drift * (ES_SD_A ** 2 - self.es_va)).astype(np.float32)
         self.es_pin = np.minimum(self.es_pin + DT, 99.0).astype(np.float32)
 
     def _in_enemy_stack(self, F):
-        """the inputs of N_ES (see EN_STACK), about the enemy opp of each player (in a group: the one he attends to)"""
-        opp = F.opp
-        n = self.n
-        out = np.zeros((n, N_ES), np.float32)
+        """the inputs of N_ES (see EN_STACK), about the enemy of each player (F.enemy; in a group: the one he attends to)"""
+        n_seats = self.n
+        out = np.zeros((n_seats, N_ES), np.float32)
         self._es_update()
-        ar = np.arange(n)
-        so = self._slot(opp)
-        out[:, 0] = np.minimum(self.es_pin[ar, so], 30.0) / 30.0
-        grp = ar // (self._others_arr().shape[1] + 1)
-        out[self.kind[grp] == MOVE] = 0.0                    # (no enemy about)
+        seats = np.arange(n_seats)
+        enemy_slot = self._slot(F.enemy)
+        out[:, 0] = np.minimum(self.es_pin[seats, enemy_slot], 30.0) / 30.0
+        group = seats // (self._others_arr().shape[1] + 1)
+        out[self.kind[group] == MOVE] = 0.0                    # (no enemy about)
         out = self._evd("es", out)
         return out
 
     def note_hunt(self, valid):
         """HUNT (and FIGHT_TARGET): the enemy as his target is reached when he is in view, given up where nothing is
-        believed of him any more (valid: his intention has a route goal). step() calls it; a game server's plugin from
-        intent_release()"""
+        believed of him any more (valid: his intention has a route goal). Sight marks the hunt done (his choice freed) for a seat
+        whose ENEMY_WAY is off (3.0c's game); for a seat whose ENEMY_WAY is on it marks the arrival only. step() calls it; a game
+        server's plugin from intent_release()"""
         en_ = self.intent == EN_INTENT
         vis_ = np.asarray(self.visible, bool)[:len(en_)]
         vis_ = vis_ & (np.asarray(self.cmb_k)[:len(en_)] != 3)
-        self.intent_done = self.intent_done | (en_ & vis_)
+        # (3.0d, ENEMY_WAY) for such a seat sight marks the arrival only: the hunt goes on until the enemy dies or nothing is believed
+        # of him (valid false: intent_gone below)
+        ends_on_sight = ~np.asarray(self.seat("ENEMY_WAY"), bool)[:len(en_)]
+        self.intent_done = self.intent_done | (en_ & vis_ & ends_on_sight)
         self.intent_arr = self.intent_arr | (en_ & vis_)      # (1.7a) arrived, not ended: the keep choice may keep the hunt
         self.intent_gone = self.intent_gone | (en_ & ~np.asarray(valid, bool))
         return en_, vis_
@@ -989,6 +1091,13 @@ class GameSensesPart:
         self.v02_loud = np.minimum(1.0, self.v02_loud + (DT / V02_LOUD_T) * add_).astype(np.float32)
         oth_ = self._others_arr()
         kn_ = self._v02_others()[2]
+        delayed_ = np.asarray(self.seat("NOISE_DELAYED"), bool)
+        if delayed_.any() and getattr(self, "_known2_hist", None):    # (3.0d, NOISE_DELAYED) the enemy's place as old as his reaction time:
+            H_ = self._known2_hist                           # the last known places as observe() kept them, his reaction delay ago
+            rf_ = np.broadcast_to(np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.int64), (self.n,))
+            pick_ = np.maximum(0, len(H_) - rf_)
+            old_ = np.stack([H_[int(k_)][i_] for i_, k_ in enumerate(pick_)], 0).reshape(kn_.shape)
+            kn_ = np.where(delayed_[:, None, None], old_, kn_)
         near_ = ((self.v02_bt[np.arange(self.n)[:, None], self._slot(oth_)] < V02_BY_KNOWN)
                  & (_norm(kn_ - self.state[:, None, :3], axis=2) < EAR_RANGE)).any(1)
         self.v02_by = np.where((np.asarray(shot, bool) | np.asarray(hop, bool) | np.asarray(steps, bool)) & near_ & up_, 0.0, self.v02_by).astype(np.float32)
@@ -1041,25 +1150,24 @@ class GameSensesPart:
         cells' table (the map reader), the clocks of the item-respawn sounds.
         Reads from the set-up's record: bsp, nav
         Sets on the game: cell_n, cell_table, cell_zmid, hi, lo, long_dirs, resp_t, up_dirs, view_grid, view_grid_24h"""
-        bsp, nav = su.bsp, su.nav
-        va, vp = np.radians([-40, -20, 0, 20, 40]), np.radians([-25, 0, 25])
-        self.view_grid = np.array([(y, q) for q in vp for y in va], np.float32)        # yaw, pitch offsets
-        va24 = [-40, -28, -20, -9, 0, 9, 20, 28, 40]
-        vp24 = [-25, -11, 0, 11, 25]
-        self.view_grid_24h = np.radians([(y, q) for q in vp24 for y in va24
-                                         if not (q in (-25, 0, 25) and y in (-40, -20, 0, 20, 40))]).astype(np.float32)
-        self.up_dirs = np.array([[0, 0, 1.0]] + [[math.cos(t) * 0.7071, math.sin(t) * 0.7071, 0.7071]
-                                                 for t in np.radians([0])], np.float32)     # straight up; up and ahead
-        la = np.linspace(0, 2 * np.pi, 8, endpoint=False)[[0, 1, 7]]     # the long rays in his field of view: ahead, 45 deg each side
-        self.long_dirs = _stack([np.cos(la), np.sin(la)], 1).astype(np.float32)
-        self.lo, self.hi = [np.asarray(v, np.float32) for v in self.w.bounds()]
+        yaw_offsets, pitch_offsets = np.radians([-40, -20, 0, 20, 40]), np.radians([-25, 0, 25])
+        self.view_grid = np.array([(yaw, pitch) for pitch in pitch_offsets for yaw in yaw_offsets], np.float32)   # yaw, pitch offsets
+        fine_yaws_deg = [-40, -28, -20, -9, 0, 9, 20, 28, 40]
+        fine_pitches_deg = [-25, -11, 0, 11, 25]
+        self.view_grid_24h = np.radians([(yaw, pitch) for pitch in fine_pitches_deg for yaw in fine_yaws_deg
+                                         if not (pitch in (-25, 0, 25) and yaw in (-40, -20, 0, 20, 40))]).astype(np.float32)
+        self.up_dirs = np.array([[0, 0, 1.0]] + [[math.cos(angle) * 0.7071, math.sin(angle) * 0.7071, 0.7071]
+                                                 for angle in np.radians([0])], np.float32)     # straight up; up and ahead
+        long_angles = np.linspace(0, 2 * np.pi, 8, endpoint=False)[[0, 1, 7]]   # the long rays in his field of view: ahead, 45 deg each side
+        self.long_dirs = _stack([np.cos(long_angles), np.sin(long_angles)], 1).astype(np.float32)
+        self.lo, self.hi = [np.asarray(bound, np.float32) for bound in self.w.bounds()]
         self.cell_n = np.maximum(1, np.ceil((self.hi[:2] - self.lo[:2]) / CELL_SIZE)).astype(np.int64)   # map cells (the group "map reader")
         self.cell_zmid = float(self.lo[2] + self.hi[2]) / 2.0
         self.cell_table = None                              # the map reader's 16 numbers per cell (the group "map reader")
-        if nav:
-            ct_ = os.path.join(os.path.dirname(nav), "cells_{}.npy".format(os.path.splitext(os.path.basename(bsp))[0]))
-            if os.path.exists(ct_):
-                self.cell_table = np.load(ct_).astype(np.float32)
+        if su.nav:
+            cells_file = os.path.join(os.path.dirname(su.nav), "cells_{}.npy".format(os.path.splitext(os.path.basename(su.bsp))[0]))
+            if os.path.exists(cells_file):
+                self.cell_table = np.load(cells_file).astype(np.float32)
         self.resp_t = np.full(self.n, 99.0, np.float32)[:, None].repeat(4, 1)   # seconds since an item respawn was heard: mega, red, weapon, small
 
     def _setup_senses_and_memory(self, su):
@@ -1067,43 +1175,48 @@ class GameSensesPart:
         life's clocks; the mouse pad; his hearing's state; the share of random stacks and spawns near a big item.
         Reads from the set-up's record: group, n_matches
         Hands on: seats2
-        Sets on the game: _air_land_f, bearing, bearing_ok, bel_prev, bel_t, bel_tick, big_got, e_got, e_life, ear, ear_hum, ear_t,
+        Sets on the game: _frames_since_landing, bearing, bearing_ok, bel_prev, bel_t, bel_tick, big_got, e_got, e_life, ear, ear_hum, ear_t,
             first_wp, flinch, hf_cnt, hf_ev, hf_foot, hf_hum, it_t, item_up_t, jrun_dmin, jump_held, last_vel, lgd_fire, lgq_t, life_t,
             m25_phi, near_item_p, pad, pad_lift, pad_on, percept, percept_sigma, race_n, run_chain_left, self_debt, stack_p, walk_last,
             wr_"""
-        group, n_matches = su.group, su.n_matches
-        nn2 = group * n_matches
-        self.percept = np.zeros((self.n, 2), np.float32)  # error on the seen direction to the enemy (yaw, pitch), degrees
+        su.seats2 = su.group * su.n_matches
+        self.percept = np.zeros((self.n, 2), np.float32)    # error on the seen direction to the enemy (yaw, pitch), degrees
         self.percept_sigma = PERCEPT_SIGMA
         self.bearing = np.zeros((self.n, 2), np.float32)    # the true direction to the enemy last frame (yaw, pitch; for PERCEPT_SPEED)
         self.bearing_ok = np.zeros(self.n, bool)
-        self.flinch = np.zeros(self.n, np.float32)        # extra error on that direction after being hit, degrees
-        ng_ = len(self._mates(0)) + 1                       # players per group
+        self.flinch = np.zeros(self.n, np.float32)          # extra error on that direction after being hit, degrees
+        group_size = len(self._mates(0)) + 1                # players per group
         self.it_t = np.full((self.n, 2), 99.0, np.float32)  # seconds since mega / red armor were last known taken (99 = not known)
-        self.race_n = np.zeros((self.n, 2), np.int64)       # (1.9a, the item race: the truth) how many megas / red armors each player has taken
+        self.race_n = np.zeros((self.n, 2), np.int64)       # (the item race: the truth) how many megas / red armors each player has taken
         self.bel_t = np.full((self.n, len(ROUTE_ITEMS)), 99.0, np.float32)   # the same for every route goal (ITEM_BELIEF)
         self.bel_prev = None                                # the goals' true state at the last look (to notice a pickup)
         self.bel_tick = 0
-        self.e_got = np.zeros((self.n, ng_, 11), np.float32)    # per other player: what he is known to have (the group "memory")
-        self.e_life = np.full((self.n, ng_), 99.0, np.float32)  # per other player: seconds since his last known death
+        self.e_got = np.zeros((self.n, group_size, 11), np.float32)    # per other player: what he is known to have (the group "memory")
+        self.e_life = np.full((self.n, group_size), 99.0, np.float32)  # per other player: seconds since his last known death
         self.life_t = np.zeros(self.n, np.float32)          # seconds since this player's own respawn
         self.first_wp = np.zeros(self.n, bool)              # has picked a weapon up in this life (statistics)
-        self.big_got = np.zeros((self.n, 3), bool)         # (BIG_PICK) rocket launcher, lightning gun, railgun paid this life
-        self.self_debt = np.zeros(self.n, np.float32)       # (SELF_DEBT) health and armor he took off himself, not yet refilled
+        self.big_got = np.zeros((self.n, 3), bool)          # (BIG_PICK) rocket launcher, lightning gun, railgun paid this life
+        self.self_debt = np.zeros(self.n, np.float32)       # health and armor he took off himself, not yet refilled
         self.item_up_t = None                               # per item: seconds it has been lying there
         self.last_vel = np.zeros((self.n, 3), np.float32)   # the enemy's speed and heading when last seen
         self.walk_last = np.zeros(self.n, bool)             # the walk key as the little finger has it
-        self.jump_held = np.zeros(self.n, bool)             # (2.5a) whether PMF_JUMP_HELD is active (AUTO_HOP=0)
-        self.m25_phi = np.zeros(self.n, np.float32)         # (2.5a) phase-space potential Phi(x, v) on MOVE25 courses
-        self.run_chain_left = np.zeros(self.n, np.int64)    # (2.5a) items remaining in chained 3-item lap
-        self.jrun_dmin = np.zeros(self.n, np.float32)       # (2.5a) minimum horizontal distance to landing B_ in gap try
-        self._air_land_f = np.full(self.n, -1, np.int64)    # (2.5a) frames since landing (-1: airborne)
+        self.jump_held = np.zeros(self.n, bool)             # whether PMF_JUMP_HELD is active (AUTO_HOP=0)
+        self.m25_phi = np.zeros(self.n, np.float32)         # the phase-space potential Phi(x, v) on MOVE25 courses
+        self.run_chain_left = np.zeros(self.n, np.int64)    # the items left in a chained lap of 3 items
+        self.jrun_dmin = np.zeros(self.n, np.float32)       # the least level distance to the landing in a jump's try
+        self._frames_since_landing = np.full(self.n, -1, np.int64)    # frames since he landed (-1: in the air)
         self.pad = np.zeros(self.n, np.float32)             # the hand on the mouse pad, degrees from the middle
         self.pad_lift = np.zeros(self.n, np.int64)          # frames the mouse is still in the air
         self.pad_on = True
         self.ear = np.zeros((self.n, 4), np.float32)        # last sound heard: direction (world, radians), height, loudness, closing
         self.ear_t = np.full(self.n, 99.0, np.float32)      # seconds since
         self.ear_hum = np.full(self.n, -1, np.int64)        # the humming weapon heard with it (RG, LG) or -1
+        # (3.0d, HEAR_TREND) "coming or going" and "trend known": each listener's memory of every other player's last sound (its true
+        # distance, the seconds since), the last heard sound's flag, and the error's own random stream (the game's others untouched)
+        import hearing_trend as HT_
+        self.ear_trend = np.zeros(self.n, np.float32)
+        self.trend_mem = HT_.TrendMemory(self.n, self.G, S.HEAR_TREND_ERROR, S.HEAR_TREND_WINDOW)
+        self.trend_rng = np.random.default_rng([int(su.seed), 0x7E4D])
         self.hf_cnt = np.full(self.n, -1, np.int64)         # (HEAR_FIX) frames since his last footstep (-1: not running)
         self.hf_ev = np.zeros(self.n, bool)                 # (HEAR_FIX) he made a footstep or a jump this frame
         self.hf_foot = np.zeros(self.n, bool)               # (HEAR_FIX) ... a footstep (LG_DEAF muffles these)
@@ -1111,9 +1224,8 @@ class GameSensesPart:
         self.lgq_t = None                                   # (LG_QUIET_COST) seconds since he last had the enemy acquired: made when on
         self.wr_ = None                                     # (WATCH_PAY, LG_QUIET_COST) the ring of the last 2 s: made when on
         self.hf_hum = np.zeros(self.n, np.float32)          # (HEAR_FIX) the drifting direction error on a hum (degrees)
-        self.stack_p = 0.0                                  # v9: share of spawns with a random stack (health 100-200, armor 0-150)
-        self.near_item_p = 0.0                              # v9: share of spawns within 2 s of the mega or the red armor
-        su.seats2 = nn2
+        self.stack_p = 0.0                                  # the share of spawns with a random stack (health 100-200, armor 0-150)
+        self.near_item_p = 0.0                              # the share of spawns within 2 s of the mega or the red armor
 
     def _step_sight_and_hearing(self, rec):
         """Sight and hearing of every other member (in view, noticed, heard, last known place), the enemy he attends to, the
@@ -1121,65 +1233,66 @@ class GameSensesPart:
         Reads from the step's record: events, n_seats, seat_ids, state
         Hands on: info
         Changes on the game: acq2, acquired, foe, known, known2, seen2, seen_t, stats, vis2, vis_run, vis_run2, visible"""
-        ar, events, n, s = rec.seat_ids, rec.events, rec.n_seats, rec.state
 
         # senses: sight (line of sight + field of view) and hearing (rough position), for every other member
-        eye = self._eye(s)
-        yr, pr = np.radians(self.yaw), np.radians(self.pitch)
-        fdir = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
-        pkind = np.repeat(self.kind, self.G)
-        off = np.zeros((n, self.G - 1), np.float32)
-        for k_ in range(self.G - 1):
-            opp = self.others[:, k_]
-            to = s[opp, :3] - eye
-            dist = _norm(to, axis=1) + 1e-6
-            cosang = (to * fdir).sum(1) / dist
-            off[:, k_] = 1.0 - cosang
-            infov = cosang > self.fov()[2]
-            cand = np.nonzero(infov & (dist < 4000))[0]
-            vis = np.zeros(n, bool)
-            if len(cand):
-                vis[cand] = self._los(eye[cand], s[opp[cand], :3] + np.array([0, 0, 8.0], np.float32))
-            vis &= pkind != MOVE                             # movement: no other player
-            vis &= self.rsp_wait[opp] <= 0
-            heard = (~vis) & (dist < HEAR) & (np.hypot(s[opp, 3], s[opp, 4]) > 250) & (pkind != MOVE)
-            heard = (~vis) & (dist < HEAR) & self.hf_ev[opp] & (pkind != MOVE)
-            heard &= self.rsp_wait[opp] <= 0
-            heard &= self._hear_ok(ar, opp)
-            heard &= dist < self._lgd_hear_reach(ar, opp)
-            self.vis2[:, k_] = vis
-            self.vis_run2[:, k_] = np.where(vis, self.vis_run2[:, k_] + 1, 0)
-            acq = vis & (self.vis_run2[:, k_] >= self._acq_need() + self.acq_extra2[:, k_])
-            self.acq2[:, k_] = acq
-            self.known2[acq, k_] = s[opp[acq], :3]
-            if heard.any() and True:                     # (HEAR_FIX) placed by the sound: its direction and loudness
-                self.known2[heard, k_] = self._hf_place(np.nonzero(heard)[0], opp[heard], muff=self._lgd_muff(ar[heard], opp[heard]))
-            elif heard.any():
-                self.known2[heard, k_] = s[opp[heard], :3] + self.rng.normal(0, 80, (int(heard.sum()), 3)).astype(np.float32) * \
-                    np.array([1, 1, 0], np.float32)
-            self.seen2[:, k_] = np.where(acq | heard, 0.0, self.seen2[:, k_] + DT)
-        self.foe = self.others[ar, self.fidx]
-        opp = self.foe
-        vis = self.vis2[ar, self.fidx]
-        self.visible = vis
-        self.vis_run = self.vis_run2[ar, self.fidx]
-        self.acquired = self.acq2[ar, self.fidx]
-        self.known = self.known2[ar, self.fidx]
-        self.seen_t = self.seen2[ar, self.fidx]
-        to = s[opp, :3] - eye
-        dist = _norm(to, axis=1) + 1e-6
-        vh = np.nonzero(vis & (self.script == 0))[0]        # aim quality while the enemy is in view
-        if len(vh):
-            cosang = _clip((to[vh] * fdir[vh]).sum(1) / dist[vh], -1, 1)
-            self.stats["aim_err"] += float(np.degrees(np.arccos(cosang)).sum())
-            self.stats["aim_frames"] += len(vh)
-            self.stats["on_target"] += int(self._seg_box(eye[vh], eye[vh] + fdir[vh].astype(np.float32) * 4000.0,
-                                                         s[opp[vh], :3],
-                                                         np.where(self.duck[opp[vh]], TOP_DUCK, TOP)).sum())
-            nv = vh[pkind[vh] == NORMAL]
-            np.add.at(self.stats["w_dist"], (np.digitize(dist[nv], [300.0, 700.0]), self.weapon[nv]), 1)
-            self._note_close(vh, s, to, dist)
+        eye = self._eye(rec.state)
+        yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
+        view_dir = _stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+        seat_kind = np.repeat(self.kind, self.G)
+        for other_col in range(self.G - 1):
+            other = self.others[:, other_col]
+            to_other = rec.state[other, :3] - eye
+            dist = _norm(to_other, axis=1) + 1e-6
+            cos_off = (to_other * view_dir).sum(1) / dist
+            in_view = cos_off > self.fov()[2]
+            candidates = np.nonzero(in_view & (dist < 4000))[0]
+            sees = np.zeros(rec.n_seats, bool)
+            if len(candidates):
+                sees[candidates] = self._los(eye[candidates], rec.state[other[candidates], :3] + np.array([0, 0, 8.0], np.float32))
+            sees &= seat_kind != MOVE                        # movement: no other player
+            sees &= self.rsp_wait[other] <= 0
+            # (two rules for "heard": the first, by the other's speed over 250, is overwritten by the next line's, by his
+            # footsteps and jumps; both kept as the game was)
+            heard = (~sees) & (dist < HEAR) & (np.hypot(rec.state[other, 3], rec.state[other, 4]) > 250) & (seat_kind != MOVE)
+            heard = (~sees) & (dist < HEAR) & self.hf_ev[other] & (seat_kind != MOVE)
+            heard &= self.rsp_wait[other] <= 0
+            heard &= self._hear_ok(rec.seat_ids, other)
+            heard &= dist < self._lgd_hear_reach(rec.seat_ids, other)
+            self.vis2[:, other_col] = sees
+            self.vis_run2[:, other_col] = np.where(sees, self.vis_run2[:, other_col] + 1, 0)
+            noticed = sees & (self.vis_run2[:, other_col] >= self._acq_need() + self.acq_extra2[:, other_col])
+            self.acq2[:, other_col] = noticed
+            self.known2[noticed, other_col] = rec.state[other[noticed], :3]
+            if heard.any():                              # (HEAR_FIX) placed by the sound: its direction and loudness
+                self.known2[heard, other_col] = self._hf_place(
+                    np.nonzero(heard)[0], other[heard], muff=self._lgd_muff(rec.seat_ids[heard], other[heard])
+                )
+            self.seen2[:, other_col] = np.where(noticed | heard, 0.0, self.seen2[:, other_col] + DT)
+        self.foe = self.others[rec.seat_ids, self.fidx]
+        other = self.foe
+        sees = self.vis2[rec.seat_ids, self.fidx]
+        self.visible = sees
+        self.vis_run = self.vis_run2[rec.seat_ids, self.fidx]
+        self.acquired = self.acq2[rec.seat_ids, self.fidx]
+        self.known = self.known2[rec.seat_ids, self.fidx]
+        self.seen_t = self.seen2[rec.seat_ids, self.fidx]
+        to_other = rec.state[other, :3] - eye
+        dist = _norm(to_other, axis=1) + 1e-6
+        aiming = np.nonzero(sees & (self.script == 0))[0]    # aim quality while the enemy is in view
+        if len(aiming):
+            cos_off = _clip((to_other[aiming] * view_dir[aiming]).sum(1) / dist[aiming], -1, 1)
+            self.stats["aim_err"] += float(np.degrees(np.arccos(cos_off)).sum())
+            self.stats["aim_frames"] += len(aiming)
+            self.stats["on_target"] += int(
+                self._seg_box(
+                    eye[aiming],
+                    eye[aiming] + view_dir[aiming].astype(np.float32) * 4000.0,
+                    rec.state[other[aiming], :3],
+                    np.where(self.duck[other[aiming]], TOP_DUCK, TOP),
+                ).sum()
+            )
+            normal_aiming = aiming[seat_kind[aiming] == NORMAL]
+            np.add.at(self.stats["w_dist"], (np.digitize(dist[normal_aiming], [300.0, 700.0]), self.weapon[normal_aiming]), 1)
+            self._note_close(aiming, rec.state, to_other, dist)
         self._teach_update()
-        info = dict(events=events)
-        rec.info = info
-
+        rec.info = dict(events=rec.events)

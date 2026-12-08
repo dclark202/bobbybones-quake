@@ -24,7 +24,7 @@ def main():
     C.setup()
     import numpy as np
     import hearing_trend as H
-    m = H.TrendMemory(2, 2)
+    m = H.TrendMemory(2, 2, 80.0, 1.0)
     c, nt = m.heard([0], [1], [600.0], [0.0])
     C.check(c[0] == 0.0 and nt[0], "the first sound from a player: no trend (value {:.1f}, flag {})".format(c[0], int(nt[0])))
     for _ in range(12):
@@ -44,10 +44,10 @@ def main():
     c, nt = m.heard([0], [1], [600.0], [0.0])
     C.check(not nt[0], "a sound 1.0 s after the one before: a trend (flag {})".format(int(nt[0])))
     rng = np.random.default_rng(3)
-    c, nt = H.coming_or_going(np.full(100000, 500.0), np.full(100000, 500.0), np.full(100000, 0.3), rng.standard_normal(100000))
+    c, nt = H.coming_or_going(np.full(100000, 500.0), np.full(100000, 500.0), np.full(100000, 0.3), rng.standard_normal(100000), 80.0, 1.0)
     C.check(abs(c.mean()) < 1.0 and abs(c.std() - 80.0) < 1.0, "a player standing still, 100,000 sounds: average {:+.2f}, spread {:.2f} (80)".format(c.mean(), c.std()))
     out = []
-    m = H.TrendMemory(1, 2)
+    m = H.TrendMemory(1, 2, 80.0, 1.0)
     d, t = 3000.0, 0
     for f in range(4000):                                    # 100 s of a player walking at him at 320 (back to 3,000 when he arrives)
         m.tick(0.025)
@@ -62,7 +62,7 @@ def main():
     out = np.array(out)
     C.check(abs(out.mean() - 320.0) < 80.0 * 4 / np.sqrt(len(out)) and abs(out.std() - 80) < 10,
             "walking at him at 320 with a step every 0.3 s: average {:.1f} over {} steps, spread {:.1f}".format(out.mean(), len(out), out.std()))
-    m = H.TrendMemory(1, 2)
+    m = H.TrendMemory(1, 2, 80.0, 1.0)
     hum, d = [], 800.0
     for f in range(400):
         m.tick(0.025)
@@ -71,7 +71,7 @@ def main():
         hum.append((c[0], nt[0]))
     C.check(not any(n_ for _, n_ in hum[1:]) and abs(np.mean([c_ for c_, _ in hum[1:]]) - 320.0) < 10.0,
             "a weapon's hum every frame at 320: a trend on every frame after the first ({:.1f} on average)".format(np.mean([c_ for c_, _ in hum[1:]])))
-    m = H.TrendMemory(3, 3)
+    m = H.TrendMemory(3, 3, 80.0, 1.0)
     m.heard([0], [1], [500.0], [0.0])
     m.tick(0.3)
     c, nt = m.heard([0], [2], [400.0], [0.0])
@@ -81,7 +81,7 @@ def main():
     c, nt = m.heard([0], [1], [450.0], [0.0])
     m.heard([1], [0], [450.0], [0.0])
     C.check(nt[0], "a new life forgets: his memory of the others' sounds gone (flag {})".format(int(nt[0])))
-    m2 = H.TrendMemory(3, 3)
+    m2 = H.TrendMemory(3, 3, 80.0, 1.0)
     m2.heard([1], [0], [500.0], [0.0])
     m2.tick(0.3)
     m2.forget(0, 0, [1, 2])
@@ -89,8 +89,8 @@ def main():
     C.check(nt[0], "... and the others' memory of his sounds gone (flag {})".format(int(nt[0])))
     col = H.column([0.0, 400.0, -400.0, 2000.0, -2000.0])
     C.check(np.allclose(col, [0, 1, -1, 1.5, -1.5]), "the column: / 400, clipped at +-1.5 ({})".format(col.tolist()))
-    C.check(H.COMING_OR_GOING.name == "coming or going" and H.NO_TREND_YET.name == "no trend yet" and H.COMING_OR_GOING.sense == "hearing"
-            and H.NO_TREND_YET.sense == "hearing", "declared by name: 'coming or going' and 'no trend yet', sense hearing")
+    C.check(H.COMING_OR_GOING.name == "coming or going" and H.TREND_KNOWN.name == "trend known" and H.COMING_OR_GOING.sense == "hearing"
+            and H.TREND_KNOWN.sense == "hearing", "declared by name: 'coming or going' and 'trend known', sense hearing")
     C.finish()
 
 

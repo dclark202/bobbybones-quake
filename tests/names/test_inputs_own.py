@@ -87,7 +87,7 @@ def test_self_view_pitch_sign(env, spot):
     """'view pitch' + = looking down: his view's direction points down when the input is positive"""
     env.pitch[0] = 30.0
     o = obs(env)
-    assert T.v(o, "self", "view pitch") > 0 and env._ov_fdir[0, 2] < 0
+    assert T.v(o, "self", "view pitch") > 0 and env._own_view_dir[0, 2] < 0
     env.pitch[0] = 0.0
 
 

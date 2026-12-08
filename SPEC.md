@@ -5,7 +5,7 @@ Inputs, outputs, goals, pay, the hand's and the senses' limits, and the names kn
 
 ## Inputs
 
-44 groups, 907 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
+45 groups, 915 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
 
 ### self
 
@@ -90,8 +90,8 @@ the enemy as he sees or last saw him: where, how fast, where his aim is from him
 | 27 | enemy facing: sin | sine of the angle between the enemy's facing (his yaw at the sighting plus a drifting error of sd 15 deg) and the direction from the enemy's seen place to him; cosine 1 = facing him; only while noticed in view | sine | -1 to 1 | sight |  |
 | 28 | enemy facing: cos | cosine of the angle between the enemy's facing (his yaw at the sighting plus a drifting error of sd 15 deg) and the direction from the enemy's seen place to him; cosine 1 = facing him; only while noticed in view | cosine | -1 to 1 | sight |  |
 | 29 | damage he dealt since the enemy's spawn, own splash included | points he dealt since the enemy last spawned / 200, capped at 2, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); the count adds every point of his hits, his own splash on himself included (game_step.step: dmg_life += dealt) | points / 200 | 0 to 2 | memory |  |
-| 30 | enemy crouched | 1 when the enemy was crouched at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _sm_e) | flag | 0 or 1 | sight |  |
-| 31 | enemy in the air | 1 when the enemy was in the air at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _sm_e) | flag | 0 or 1 | sight |  |
+| 30 | enemy crouched | 1 when the enemy was crouched at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _enemy_as_seen) | flag | 0 or 1 | sight |  |
+| 31 | enemy in the air | 1 when the enemy was in the air at the sighting, as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent); only while noticed in view (game_inputs._fight: _enemy_as_seen) | flag | 0 or 1 | sight |  |
 | 32 | last known speed: forward | the enemy's velocity as last read while noticed in view (100 ms old), held after he leaves view, forward component turned to his facing now; 0 once 5 s have passed since he last noticed or heard him (game_inputs._more: last_vel) | 1/400 of units per second | about -3 to 3 (not clipped) | memory |  |
 | 33 | last known speed: left | the enemy's velocity as last read while noticed in view (100 ms old), held after he leaves view, left component turned to his facing now; 0 once 5 s have passed since he last noticed or heard him (game_inputs._more: last_vel) | 1/400 of units per second | about -3 to 3 (not clipped) | memory |  |
 | 34 | last known speed: up | the enemy's velocity as last read while noticed in view (100 ms old), held after he leaves view, up component turned to his facing now; 0 once 5 s have passed since he last noticed or heard him (game_inputs._more: last_vel) | 1/400 of units per second | about -3 to 3 (not clipped) | memory |  |
@@ -498,8 +498,8 @@ what he remembers: the big items' clocks, the enemy's respawn and life, what he 
 | 1 | mega health: how long ago | seconds since he took the mega health or heard it taken (heard and not seen: with an error of sd 0.75 s), / 35, capped at 2; 0 when not known; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | seconds / 35 | about -0.1 to 2 | memory |  |
 | 2 | red armor: known to be taken | 1 once he took the red armor or heard it taken (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)) this round; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) (game_senses.note_pickup, _mem) | flag | 0 or 1 | memory |  |
 | 3 | red armor: how long ago | seconds since he took the red armor or heard it taken (heard and not seen: with an error of sd 0.75 s), / 25, capped at 2; 0 when not known; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | seconds / 25 | about -0.1 to 2 | memory |  |
-| 4 | enemy has the mega health | 1 when he heard the enemy take the mega health (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)) since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
-| 5 | enemy has the red armor | 1 when he heard the enemy take the red armor (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)) since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
+| 4 | enemy has the mega health | 1 when he heard the enemy take the mega health (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)), or, for a seat whose ENEMY_ITEM_SEEN is on (3.0d), saw him take it (the enemy noticed in view), since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
+| 5 | enemy has the red armor | 1 when he heard the enemy take the red armor (heard within 1,200 units where the game would send the sound (the map's PVS; shorter while he fires the lightning gun)), or, for a seat whose ENEMY_ITEM_SEEN is on (3.0d), saw him take it (the enemy noticed in view), since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
 | 6 | enemy seen with rocket launcher | 1 when he has noticed the rocket launcher in the enemy's hand at some sighting since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | memory |  |
 | 7 | enemy seen with railgun | 1 when he has noticed the railgun in the enemy's hand at some sighting since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | memory |  |
 | 8 | enemy seen with lightning gun | 1 when he has noticed the lightning gun in the enemy's hand at some sighting since the enemy's last spawn; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | memory |  |
@@ -539,9 +539,10 @@ the enemy's footsteps and jumps he heard: when, from where Made by `_in_hearing`
 | 3 | direction of the sound: cos | cosine of the angle from his view now to where the nearest enemy sound he hears (game_senses.hear): a footstep (every 0.3 s while running over 150 units a second, not crouched), a jump or landing, or a shot (not the gauntlet) within 1,000 units, or the hum of an enemy's railgun or lightning gun within 500; PVS; footsteps shorter-ranged while he holds the lightning gun; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) came from (error sd 3 deg, more for muffled steps; a drifting error for a hum alone); for 3 s, else 0 | cosine | -1 to 1 | hearing |  |
 | 4 | above or below | the last heard sound's height against him (error sd 15 units) / 200, clipped; for 3 s, else 0; as old as his reaction time | units / 200 | -1.5 to 1.5 | hearing |  |
 | 5 | loudness | 1 - the last heard sound's distance (error sd 10%, more for muffled steps) / 1,000; for 3 s, else 0; as old as his reaction time | share | 0 to 1 | hearing |  |
-| 6 | coming or going | always 0: the code stores a closing speed of zero for every sound (game_senses.hear: close = np.zeros) | units/s / 400 | 0 | hearing |  |
-| 7 | railgun hum | 1 when the last sound he heard was the hum of an enemy holding the railgun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
-| 8 | lightning gun hum | 1 when the last sound he heard was the hum of an enemy holding the lightning gun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
+| 6 | coming or going | how fast the true distance between him and the maker of the last heard sound shrank since that player's previous sound (+ coming, - going), units a second, plus an error of sd 80 units a second drawn once a sound; 0 when that player made no sound in the second before, and 0 for a seat whose per-player setting HEAR_TREND is off (3.0c's game); for 3 s after the last heard sound, else 0; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) (game/hearing_trend.py) | units/s / 400 | -1.5 to 1.5 | hearing |  |
+| 7 | trend known | 1 when 'coming or going' holds a trend: the last heard sound's maker made another sound in the second before it (a weapon's hum, heard every frame, gives a trend all the time); 0 when there is no trend yet (no such earlier sound, or nothing heard in the last 3 s) (docs/design/MELD.md section 7: 'a flag that is 0 when there is no trend yet'); 0 for a seat whose HEAR_TREND is off; as old as his reaction time (game/hearing_trend.py) | flag | 0 or 1 | hearing |  |
+| 8 | railgun hum | 1 when the last sound he heard was the hum of an enemy holding the railgun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
+| 9 | lightning gun hum | 1 when the last sound he heard was the hum of an enemy holding the lightning gun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) | flag | 0 or 1 | hearing |  |
 
 ### hazards
 
@@ -572,7 +573,7 @@ the goal he chose: which, the way there, how long he has been on it Made by `_in
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | chosen way: travel time | seconds of way from where he stands to his target, / 10, capped at 2: the item of his intention (the nearest by way of its kind), a holding place (the pros'), or with the enemy as intention the item or holding place nearest in seconds to where he believes the enemy is; along the walking map with the pros' open jumps (JUMP_OPEN); 0 with no target or way (game_targets._intent, _trip_goal) | seconds / 10 | 0 to 2 | map knowledge | yes |
+| 0 | chosen way: travel time | seconds of way from where he stands to his target, / 10, capped at 2: the item of his intention (the nearest by way of its kind), a holding place (the pros'), or with the enemy as intention the item or holding place nearest in seconds to where he believes the enemy is (a seat whose ENEMY_WAY is off, 3.0c) or the standing point nearest that place itself (ENEMY_WAY on, 3.0d: game/enemy_way.py); along the walking map with the pros' open jumps (JUMP_OPEN); 0 with no target or way (game_targets._intent, _trip_goal) | seconds / 10 | 0 to 2 | map knowledge | yes |
 | 1 | chosen way: next step forward | the next walking point on that way (or, while on the ground, the jump pad's plate or teleporter's entrance it passes through), forward component from his origin, turned to his facing, / 200, clipped; 0 with no target | 1/200 of units | -1 to 1 | map knowledge | yes |
 | 2 | chosen way: next step left | the next walking point on that way (or, while on the ground, the jump pad's plate or teleporter's entrance it passes through), left component from his origin, turned to his facing, / 200, clipped; 0 with no target | 1/200 of units | -1 to 1 | map knowledge | yes |
 | 3 | chosen way: next step up | the next walking point on that way (or, while on the ground, the jump pad's plate or teleporter's entrance it passes through), up component from his origin, turned to his facing, / 200, clipped; 0 with no target | 1/200 of units | -1 to 1 | map knowledge | yes |
@@ -700,7 +701,7 @@ the share of the round or game left, the noise he made Made by `_in_game_left_an
 |---|---|---|---|---|---|---|
 | 0 | share of the time left | the share of the round's length still to play (in a whole game: of its 600 s; on a server: of its time limit) (game_inputs_belief._v02) | share | 0 to 1 | own state |  |
 | 1 | how loud he has been | a fading count of his own noise over about the last 3 s: a frame of running steps (over 150 u/s, on the ground, not crouched) adds 1/120, a shot (not the gauntlet), a jump or a landing 8/120; capped at 1 (game_senses.note_noise) | share | 0 to 1 | own state |  |
-| 2 | made a noise near a believed enemy | 1 when in the last second he made a noise (steps, shot, jump, landing) while he believed an enemy within 1,000 units (noticed or heard in the last 3 s by the reaction-delayed clock) | flag | 0 or 1 | memory |  |
+| 2 | made a noise near a believed enemy | 1 when in the last second he made a noise (steps, shot, jump, landing) while he believed an enemy within 1,000 units (noticed or heard in the last 3 s by the reaction-delayed clock) of the last known place of the enemy at the end of the frame before (a seat whose NOISE_DELAYED is off, 3.0c) or as old as his reaction time (NOISE_DELAYED on, 3.0d) | flag | 0 or 1 | memory |  |
 
 ### his place on the map
 
@@ -1201,10 +1202,10 @@ where a rocket could splash an unseen believed enemy by a corner or a lip Made b
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | rocket lip: on | 0.65 x exp(-the belief's age / 1.5) when there is such a point; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _raim_lip) | weight | 0 to 0.65 | memory |  |
-| 1 | rocket lip: yaw | degrees from his crosshair to that point, left-right / 30, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _raim_lip) | degrees / 30 | -1 to 1 | memory |  |
-| 2 | rocket lip: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _raim_lip) | degrees / 15 | -1 to 1 | memory |  |
-| 3 | rocket lip: splash overlap | 1 - its distance to the believed place / 120; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _raim_lip) | share | 0 to 1 | memory |  |
+| 0 | rocket lip: on | 0.65 x exp(-the belief's age / 1.5) when there is such a point; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | weight | 0 to 0.65 | memory |  |
+| 1 | rocket lip: yaw | degrees from his crosshair to that point, left-right / 30, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 30 | -1 to 1 | memory |  |
+| 2 | rocket lip: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 15 | -1 to 1 | memory |  |
+| 3 | rocket lip: splash overlap | 1 - its distance to the believed place / 120; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | share | 0 to 1 | memory |  |
 
 ### keys held and waits
 
@@ -1221,6 +1222,20 @@ the frames each key must still be held, the walk key and the fire button held Ma
 | 6 | weapon keys: time until free | for the weapon keys' own hold: the frames to wait before his next reading can change that key: (its hold of 4 frames - 1 - frames since it acted) / 4, at least 0, so 0.75 just after it acted and 0 once it can act (game_inputs._b30c) | frames / 4 (seconds / 0.1) | 0 to 0.75 | own state |  |
 | 7 | walk key held | 1 while his little finger holds the walk key | flag | 0 or 1 | own state |  |
 | 8 | fire button held | 1 while his fire finger holds the fire button | flag | 0 or 1 | own state |  |
+
+### slide
+
+the enemy's slide across his view, his part and the enemy's; his speed against the line to the enemy; the time until he lands Made by `_in_slide`.
+
+| # | Name | Holds | Unit | Range | Sense | Pros' data |
+|---|---|---|---|---|---|---|
+| 0 | slide left-right: the enemy's part | the enemy's seen speed across the line to him, left-right (left +), / d, as degrees a frame (25 ms) of the line's turn; the enemy's speed as the enemy group reads it (100 ms old); 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | degrees per frame / 2 | -3 to 3 | sight |  |
+| 1 | slide left-right: his own part | minus his own speed now across the line, left-right, / d, as degrees a frame: the turn of the line his own movement makes, signed so that the enemy's part and this add to the whole slide; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | degrees per frame / 2 | -3 to 3 | own state |  |
+| 2 | slide up-down: the enemy's part | the enemy's seen speed across the line to him, up-down (up +: the line turns up), / d, as degrees a frame; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | degrees per frame / 2 | -3 to 3 | sight |  |
+| 3 | slide up-down: his own part | minus his eye's own speed now across the line, up-down, / d, as degrees a frame: a jump, a fall, his eye going down or up as he crouches or stands (26 units standing, 12 crouched, over one frame); 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | degrees per frame / 2 | -3 to 3 | own state |  |
+| 4 | his sideways speed to the line | his own speed now across the line to the enemy, level (left +), units a second; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | units per second / 400 | -3 to 3 | own state |  |
+| 5 | his closing speed | his own speed now along the line to the enemy (toward the enemy +), units a second; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | units per second / 400 | -3 to 3 | own state |  |
+| 6 | time until he lands | seconds until his feet reach the floor straight under him, from their height over it and his speed up or down under the game's gravity (800 units a second a second); 0 on the ground; 1 when no floor is within 1,024 units; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | seconds | 0 to 1 | own state |  |
 
 ## Outputs
 
@@ -1425,7 +1440,7 @@ The intention's choices (INTENTS), read once every 40 frames per seat (staggered
 | 5 | LG | the lightning gun |
 | 6 | YA | the yellow armor |
 | 7 | YA2 | the second yellow armor |
-| 8 | EN | the enemy: the way leads to the item's or holding place's goal nearest in seconds to where he believes the enemy is, not to the enemy (tests/known_faults.py) |
+| 8 | EN | the enemy: for a seat whose ENEMY_WAY is on (3.0d), the way leads to the standing point nearest the place he believes the enemy at (game/enemy_way.py), and seeing him marks the arrival only; for a seat whose ENEMY_WAY is off (3.0c), to the item's or holding place's goal nearest in seconds to that place (tests/known_faults.py) |
 | 9 | H1 | holding place 1 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
 | 10 | H2 | holding place 2 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
 | 11 | H3 | holding place 3 of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data) |
@@ -1518,7 +1533,7 @@ Terms: `jerk`, `weapon_switch`, `hop`, `blind_fire`, `move_round`, `course`, `fi
 | WIN_TAU | 32.5 | (code's note) (no note in the code) [s] |
 | WIN_W | 0.0 | (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json) |
 
-## The per-player block (eyes, hand, keys)
+## The per-player block (eyes, hand, keys, senses, targets)
 
 Carried whole by a saved network (CLAUDE.md rule 10).
 
@@ -1571,6 +1586,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 
 | Name | Value | Description |
 |---|---|---|
+| AIM_DICE_MEMORY_MS | 0.0 | the aim's dice memory: each frame the turn's and the pitch's lean keeps exp(-25 ms / this) of itself (game/aim_dice.py; 0: a fresh roll every frame, as 3.0c); the network's own, written into its save by the trainer, which ramps it over 3.0d's run (settings/train30.toml aim_dice_memory_ms) [ms] |
 | HB_BETA | 0.5 | ... widened by this per degree a frame of the command [Hz per degree/frame] |
 | HB_CODIR | 1.0 | ... widened only while view and command turn the same way (1) or always (0) [share, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end |
 | HB_FC | 4.0 | the hand's bandwidth stage: its corner frequency [Hz] |
@@ -1591,6 +1607,21 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | KEY_SETS | true | work out, for each key output, the values that would have played as his draw did (the trainer scores a locked finger's frame as no choice; nothing plays by it) [on or off] |
 | NO_WALK | false | the walk key does nothing [on or off] |
 
+### [player.senses]
+
+| Name | Value | Description |
+|---|---|---|
+| ENEMY_ITEM_SEEN | true | true: "enemy has the mega / red armor" is set when he sees the pickup (the enemy noticed in view) or hears it, as the count of the enemy's pickups is; false (3.0c): when he hears it only (within earshot) [on or off] |
+| HEAR_TREND | true | true: hearing's "coming or going" (how fast the distance to the last heard sound's maker changed since that player's previous sound, with an error) and "trend known" are live; false (3.0c): both read 0 [on or off] |
+| NOISE_DELAYED | true | true: "made a noise near a believed enemy" tests the noise against the enemy's last known place as old as his reaction time; false (3.0c): against that place at the end of the frame before (25 ms old) [on or off] |
+
+### [player.targets]
+
+| Name | Value | Description |
+|---|---|---|
+| ENEMY_WAY | true | true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off] |
+| HOLD_TARGETS | false | true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting, written into its save by the trainer: settings/train30.toml hold_targets) [on or off] |
+
 ## Limits in the code (not settings)
 
 | Name | Value |
@@ -1600,8 +1631,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | MOUSE_SMOOTH_FINE | 0.2 |
 | ZOOM | 0.4 |
 | FINGER_HOLD | [4, 4, 4, 4, 4] |
-| MOUSE_HOLD | [4, 6] |
-| KEY_EVERY | 1 |
+| ZOOM_HOLD | 6 |
 | INTENT_EVERY | 40 |
 | LEGS_EVERY | 4 |
 | HEAR | 800.0 |
@@ -1631,14 +1661,14 @@ Known faults (tests/known_faults.py):
 
 - KNOWN FAULT [a cache key of id()] in game/game_senses.py, _pvs_key: hearing's cache key holds id() of the state array, a value no two processes share
 - KNOWN FAULT [close spawns at the build] in game/duel_env_ffa.py, new_game (CLOSE_P_FIRST = 1.0): the game is built with close_p 1.0 and set to CLOSE_P 0 a moment later, so the spawns drawn during the build use 1.0
-- KNOWN FAULT [coming or going constant 0] in game/game_senses.py, hear (close = zeros): stores a closing speed of 0 for every sound: 'hearing: coming or going' is 0 on every frame
-- KNOWN FAULT [dead stores and a check that checks nothing] in game_hand._step_keys_mouse_and_weapon (sm twice), game_senses._step_sight_and_hearing (heard twice), step (prev_nc, wy_ always None, took_f, _nn_spd), the set-up (vel_frames, pvs, je_rng twice), _setup_hand_and_hops (assert not False or ...): the first value is overwritten unread; the assert always passes
+- KNOWN FAULT [coming or going constant 0] in game/game_senses.py, hear, for a seat whose HEAR_TREND is off (3.0c's value; live per seat in 3.0d): a closing speed of 0 for every sound: 'hearing: coming or going' is 0 on every frame
+- KNOWN FAULT [dead stores and a check that checks nothing] in game_senses._step_sight_and_hearing (heard twice), the set-up (vel_frames and pvs set twice), game_base1 (assert not False or ...); (step's prev_nc, wy_, took_f, _nn_spd, the second sm and _setup_hand_and_hops' assert went with the rename, W-038): the first value is overwritten unread; the assert always passes
 - KNOWN FAULT [every enemy death is known] in game/game_senses.py, note_death: every death of the enemy is known to him wherever it happens (as the game's frag message tells it): 'enemy's last death known' and its clock
 - KNOWN FAULT [gauntlet ammo constant 0] in game/inputs_groups.py, _in_weapons (AMMO_MAX for the gauntlet 1); no spawn, pickup, pack or drop gives it ammo: 'ammo: gauntlet' is 0 on every frame
-- KNOWN FAULT [mega and red armor flags by hearing only] in game/game_senses.py, note_pickup: 'enemy has the mega health / red armor' is set for a listener within earshot of the pickup, seen or not; a pickup seen from beyond earshot does not set it (the count 'times he took ...' counts seen or heard)
-- KNOWN FAULT [noise near a believed enemy is not delayed] in game/game_senses.py, note_noise: tests the last known places (known2) as they stand when it runs: the enemy's true place one frame (25 ms) old, not as old as his reaction time; the belief's clock (v02_bt < 3 s) is the delayed one
+- KNOWN FAULT [mega and red armor flags by hearing only] in game/game_senses.py, note_pickup, for a seat whose ENEMY_ITEM_SEEN is off (3.0c's value; fixed per seat in 3.0d): 'enemy has the mega health / red armor' is set for a listener within earshot of the pickup, seen or not; a pickup seen from beyond earshot does not set it (the count 'times he took ...' counts seen or heard)
+- KNOWN FAULT [noise near a believed enemy is not delayed] in game/game_senses.py, note_noise, for a seat whose NOISE_DELAYED is off (3.0c's value; fixed per seat in 3.0d): tests the last known places (known2) as they stand when it runs: the enemy's true place one frame (25 ms) old, not as old as his reaction time; the belief's clock (v02_bt < 3 s) is the delayed one
 - KNOWN FAULT [one game a process] in game/duel_env_ffa.py and the engine library (data's qsim.dll): a second game built in the same process plays differently from the first (the library keeps its parameters between worlds)
-- KNOWN FAULT [the enemy goal leads to an item] in game/game_targets.py, _trip_goal (STATE.md: known faults left in the teacher's stack): the goal 'EN' (the enemy) leads to the route goal nearest in seconds to where he believes the enemy is: an item's place or a holding place, not the enemy (the route field has no row for an arbitrary point)
+- KNOWN FAULT [the enemy goal leads to an item] in game/game_targets.py, _trip_goal, for a seat whose ENEMY_WAY is off (3.0c's value; fixed per seat in 3.0d): the goal 'EN' (the enemy) leads to the route goal nearest in seconds to where he believes the enemy is: an item's place or a holding place, not the enemy (the route field has no row for an arbitrary point)
 - KNOWN FAULT [the line is rail and lightning only] in game/game_senses.py, note_shots (the trail): the enemy's shot line is recorded for the railgun and the lightning gun only, not for bullets (renamed at step 2 from 'bullet, rail or lightning line' to 'rail or lightning line')
 - KNOWN FAULT [the numbers depend on numpy and scipy] in the nav fields' nearest-point tree (scipy.spatial.cKDTree): another numpy / scipy answers other distances and nodes: the game is not the same game
 - KNOWN FAULT [ways constant 0] in game/game_inputs.py, _in_ways: returns its zeros before computing: the seven 'ways' inputs are 0 on every frame (the dead code after the return would give his way as a one-hot, the second and third ways' extra seconds / 5 and whether each differs)

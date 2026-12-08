@@ -256,15 +256,16 @@ def walk_no_jump(a):
 #                as drawing "none" does). A finger that cannot act: every value plays the same, the whole mask (no
 #                choice was his: the trainer scores it log 1 and gives it no width bonus); a free finger: his own value alone (as
 #                before). Needs KEY_EVERY 1 (every frame a reading of the left hand: the trainer's JUMP_EVERY codes are then 1 always).
-KEY_SETS = S.KEY_SETS
+#                (3.0d stage 2b) KEY_SETS is a per-player setting, a value a seat (game/game_seats.py; a seat with it off gets
+#                his drawn value alone, every draw a choice); its condition on KEY_EVERY is checked a seat there.
 KEY_SET_OUTS = (0, 1, 2, 5, 6, 7)
-assert not KEY_SETS or int(S.KEY_EVERY) == 1, "KEY_SETS needs KEY_EVERY=1 (a reading of the left hand every frame)"
 
 
 class _KeyState:
     """(KEY_SETS) a copy of the fingers' state as limit_keys hands it to _fingers (after the budget's refill and the left hand's
     holds counted on), tiled for the counterfactual draws"""
-    NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon")
+    NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon",
+             "fire_hold", "key_burst", "key_rate", "key_every")     # (the last four: each seat's own, game_seats.py's properties)
 
     def __init__(self, env, k, who):
         for nm_ in self.NAMES:
@@ -663,7 +664,7 @@ MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_fe
                  "intent_live", "intent_changed", "intent_teach", "key_dec", "legs_live", "legs_on", "way_live", "legs_lab", "legs_wh", "win_pay",
                  "r_long", "op_lab", "pf_node", "emg_links",
                  "pro_mm", "pro_t0", "pro_s0",                     # (PRO_START_P)
-                 "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_ov_eye", "_ov_fdir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
+                 "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_own_eye", "_own_view_dir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
                  "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire")   # (2.1: a force and a drill are the seat's, not the moment's)
 MOMENT_HIST = ("opp_hist", "v02_q")                          # the last frames' sightings: lists of tuples of arrays a player a row
 #   HIGH_PAY      who stands higher (B-160: he fights from below; owner, 2026-10-09: "fights from the low ground"): a hit

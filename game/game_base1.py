@@ -186,10 +186,9 @@ WALK = 58                       # key strength when walking (WALK_SILENT=1: 146.
 # KEY_RATE key actions a second (a press and a release are one action each; a weapon switch is one action).
 # The numbers come from how fast a hand taps, not from the demos: keys inferred from demos flicker too much.
 RING, MIDDLE, INDEX, THUMB, LITTLE = range(5)
-KEY_EVERY = max(1, int(S.KEY_EVERY))
 FINGER_HOLD = np.array([4, 4, 4, 4, 4], np.int64)     # frames: FAST_HANDS=1 aligns all 5 fingers to 100 ms (THUMB_50MS=1: 50 ms thumb)
-KEY_RATE = S.KEY_RATE
-KEY_BURST = S.KEY_BURST     # (owner, 2026-10-08: 5 a second from v13 on; he asked for 6.8 and
+# KEY_EVERY, KEY_RATE, KEY_BURST and FIRE_HOLD are per-player settings, a value a seat (3.0d stage 2b: game/game_seats.py, read as
+# self.seat(name)); (owner, 2026-10-08, on KEY_BURST: 5 a second from v13 on; he asked for 6.8 and
 #   got 3.8, and people sustain 6.8 over ten seconds at their 90th percentile: to be watched)
 # (2026-10-05, later) The budget is the hand's stamina: a burst of up to KEY_BURST key actions in quick succession,
 # refilled at KEY_RATE a second, so that after a burst the hand is slow until it has recovered.
@@ -199,7 +198,8 @@ KEY_BURST = S.KEY_BURST     # (owner, 2026-10-08: 5 a second from v13 on; he ask
 # just acted cannot act again for this many frames (a click is a press and a release). Fire: 200 ms, so at most 2.5
 # clicks a second (owner, 2026-10-07: "he is spamming the lightning fire button; you hold it down; 2 or 3 clicks a
 # second max"; it was 100 ms, five clicks a second, until v10). FIRE_HOLD sets the frames.
-MOUSE_HOLD = np.array([S.FIRE_HOLD, 6], np.int64)   # fire 175 ms: 2.9 clicks a second (owner, 2026-10-08: "up the clicks to 3"; 8 frames in v11), zoom 150 ms
+ZOOM_HOLD = 6                                        # the zoom finger's hold, 150 ms (the fire finger's: each seat's FIRE_HOLD, game_seats.py;
+#                                                      owner, 2026-10-08: "up the clicks to 3"; 8 frames in v11)
 # Zoom: the view narrows to ZOOM of its size (100 x 75 degrees -> 40 x 30), and the same hand movement turns the
 # view ZOOM as far: finer aim and less shake in degrees, but slower turning and no view of the surroundings.
 ZOOM = 0.4
@@ -245,7 +245,7 @@ ACQUIRE_FRAMES = 8                                     # 200 ms: an enemy who ha
 # enemies in view (_ffa) takes the largest delay for every seat.
 SEAT_DELAYS = True
 TURN_CAP = 30.0                                        # fastest flick, degrees per frame (1200 deg/s)
-MOTOR_NOISE, MOTOR_BASE = S.MOTOR_NOISE, S.MOTOR_BASE   # (0.10, 0.05 at level 3) hand noise: this share of the view movement, plus a little, per frame (0.14 until 2026-10-06 evening, owner: tune up)
+# MOTOR_NOISE, MOTOR_BASE: per-player settings, a value a seat (3.0d stage 2b: game/game_seats.py) (0.10, 0.05 at level 3) hand noise: this share of the view movement, plus a little, per frame (0.14 until 2026-10-06 evening, owner: tune up)
 RELOAD_JITTER, RELOAD_JITTER_MAX = 0.05, 0.12          # slow weapons: random extra delay after the reload (mean, max seconds)
 DMG_TAKEN_W = 2.0                                      # damage taken (any source) weighs this much against damage dealt
 FIRE_TOGGLE_COST = 0.003                               # reward cost each time the fire button changes (holding is free)
@@ -832,7 +832,6 @@ SPAWN_TEACH = S.SPAWN_TEACH
 HAND_TEACH = False
 HAND_TEACH_GENERAL = False
 HAND_TEACH_REDRAW = S.HAND_TEACH_REDRAW
-HAND_LAM = min(1.0, KEY_EVERY * DT / HAND_TEACH_REDRAW)     # a reading's chance of a fresh draw
 HAND_OUT_F, HAND_BAND_F = 40, (200, 600)               # frames: 1 s out of view; the bands' edges, 5 s and 15 s
 HAND_HOLD_R, HAND_HOLD_F, HAND_TRAVEL = 150.0, 80, 200.0   # a hold: within this far for this many frames; travelling: this fast
 #   PRO_ITEMS=1     the item rule (the intention head's teacher, and the walking teacher's target) in the pros' order:

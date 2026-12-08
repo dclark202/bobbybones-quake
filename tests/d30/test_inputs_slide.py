@@ -99,11 +99,11 @@ def recorded(path, frames):
 
         def wrapped(F):
             out = orig(F)
-            x = S.GameSlidePart.slide_group(env, F)
-            opp = np.asarray(F.opp)
+            x = S.GameSlidePart._in_slide(env, F)
+            opp = np.asarray(F.enemy)
             cap["now"] = dict(x=x, eye=np.array(F.eye, np.float64), vis=np.array(F.visible, bool), opp=opp,
                               tpos=np.array(env.state[opp, :3], np.float64), tvel=np.array(env.state[opp, 3:6], np.float64),
-                              vel=np.array(F.vel, np.float64), yaw=np.array(F.yaw, np.float64), duck=np.array(env.duck[:F.n], bool))
+                              vel=np.array(F.vel, np.float64), yaw=np.array(F.yaw, np.float64), duck=np.array(env.duck[:F.seats], bool))
             return out
         env._in_enemy = wrapped
         cap["w"] = True
@@ -164,6 +164,8 @@ def main():
     ap.add_argument("--frames", type=int, default=None)
     a = ap.parse_args()
     main_ = C.setup()
+    from tests.d30.replay_30c import use_30c                 # (the recording is 3.0c's game: every seat at 3.0c's values)
+    use_30c(C.ROOT)
     constructed()
     recorded(a.recording or os.path.join(main_, "data", "carry", "rec", "n_bloodrun.npz"), a.frames)
     C.finish()
