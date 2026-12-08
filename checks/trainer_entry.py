@@ -9,7 +9,8 @@ What the check plays is read from <run_dir>/checks.json, written by the run's st
      "games": 20, "minutes": 10, "procs": 10, "maps": <absent: the ten>}
 Every save, the control included, plays through the checks' torch player (checks/torch_seats.py; checks/run.py).
 The save is copied first (<run_dir>/checks/u<update>/he.pt), so the trainer may overwrite its own file. Each check waits for the checks
-started before it (one check at a time, in update order; a check that has not ended after 12 hours no longer holds the next).
+started before it (one check at a time, in update order; a check that has not ended after 12 hours, or whose process no longer runs,
+no longer holds the next).
 Results: <run_dir>/checks/u<update>/ (check.json, check.log, chk_<map>.json), one line a check in <run_dir>/checks/checks.jsonl and in
 <run_dir>/checks/watch.log; a record under 40% gives a FLAG line in watch.log (rule 18)."""
 import json
@@ -50,14 +51,32 @@ def start(run_dir, save, update):
                          creationflags=NO_WINDOW | BELOW_NORMAL, stdin=subprocess.DEVNULL, stdout=open(os.path.join(out, "start.log"), "w"),
                          stderr=subprocess.STDOUT, close_fds=True,
                          env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))   # (the games on the CPU)
+    with open(os.path.join(q, "u{:08d}.wait".format(int(update))), "w") as fh:   # (its process, so a later check knows when it is gone)
+        fh.write(str(p.pid))
     return p.pid
+
+
+def _gone(q, f):
+    """an earlier check that has not written its .done is over all the same when its process no longer runs (stopped from outside: a
+    reaper's grace over, a kill), so it never holds the next for the wait limit. Its .wait holds its process id (none written: running)"""
+    try:
+        pid = int(open(os.path.join(q, f), encoding="utf-8").read().strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if not pid:
+        return False
+    import psutil
+    try:
+        return "checks.trainer_entry" not in " ".join(psutil.Process(pid).cmdline())
+    except psutil.Error:
+        return True
 
 
 def _wait_turn(q, update):
     t0 = time.time()
     while time.time() - t0 < WAIT_LIMIT_S:
         earlier = [f for f in os.listdir(q) if f.endswith(".wait") and int(f[1:9]) < update
-                   and not os.path.exists(os.path.join(q, f[:-5] + ".done"))]
+                   and not os.path.exists(os.path.join(q, f[:-5] + ".done")) and not _gone(q, f)]
         if not earlier:
             return
         time.sleep(30.0)
