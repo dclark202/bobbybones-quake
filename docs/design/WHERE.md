@@ -130,7 +130,7 @@ constants are in the three `game_base*.py` parts, each re-exporting its pieces.
 |---|---|
 | `data/game/` | The game's data: `repo/` (`data/`, `docs/`, `sim/`: the maps, nav files and other files at the first repository's paths), `ways_between/` (3.0d's tables), `qsim.dll` |
 | `data/runs/` | `start_30c_end` (3.0c's end), `start_30d_from_30c` (3.0d's start folder); a run's folder is made here |
-| `data/carry/` | The carry's recordings (`rec`, read by `tests/d30` and the replay; `rec_whole`), a copy of `qsim.dll`, and old tree copies of the carry |
+| `data/carry/` | The carry's recordings (`rec`, read by `tests/d30` and the replay), a copy of `qsim.dll`, and old tree copies of the carry |
 | `data/aim_research/`, `data/reads/` | The aim measurements of 2026-12 and their scripts; notes read while carrying |
 
 ## Where each 3.0d piece lives
