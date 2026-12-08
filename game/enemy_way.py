@@ -127,18 +127,34 @@ class GameEnemyWayPart:
                 if reach.any():
                     dd = (((nodes - places[r]) * np.array([1.0, 1.0, 2.0])) ** 2).sum(1)
                     b[r] = int(np.argmin(np.where(reach, dd, np.inf)))
-        n = len(field.nodes)
-        T = W.T[b].astype(np.float32)
-        nxt = W.step[b].astype(np.int32)
-        a = np.broadcast_to(np.arange(n, dtype=np.int64), nxt.shape)
-        via, move, jlink, kind = L.look(a.ravel(), nxt.ravel())
-        out = dict(b=b, T=T, next=nxt, via=via.reshape(len(b), n, 3), move=move.reshape(len(b), n),
-                   jlink=jlink.reshape(len(b), n), kind=kind.reshape(len(b), n), goals=places)
-        if getattr(field, "jd", None) is not None:
-            ahead = [JL.look_ahead(nxt[r], out["jlink"][r], field.nodes) for r in range(len(b))]
-            out["jd"] = np.stack([x[0] for x in ahead]).astype(field.jd.dtype)
-            out["ji"] = np.stack([x[1] for x in ahead]).astype(field.ji.dtype)
+        rows = [self._en_row(field, W, L, int(x)) for x in b]
+        out = {k: np.stack([r[k] for r in rows]) for k in rows[0]}
+        out.update(b=b, goals=places)
         return out
+
+    ROW_CACHE = 512                                          # (rows kept a game: the rows of the points believed lately, about 60 kB each)
+
+    def _en_row(self, field, W, L, b):
+        """one goal row of field for the standing point b (its seconds, steps and the field's marks on each step; the first jump ahead
+        where the field has jumps), made once and kept (the ways do not change during a game; the latest ROW_CACHE rows are kept)"""
+        cache = getattr(self, "_en_row_cache", None)
+        if cache is None:
+            cache = self._en_row_cache = {}
+        key = (id(field), b)
+        got = cache.get(key)
+        if got is not None and got[0] is field:
+            return got[1]
+        n = len(field.nodes)
+        nxt = W.step[b].astype(np.int32)
+        via, move, jlink, kind = L.look(np.arange(n, dtype=np.int64), nxt)
+        row = dict(T=W.T[b].astype(np.float32), next=nxt, via=via, move=move, jlink=jlink, kind=kind)
+        if getattr(field, "jd", None) is not None:
+            jd, ji = JL.look_ahead(nxt, jlink, field.nodes)
+            row["jd"], row["ji"] = jd.astype(field.jd.dtype), ji.astype(field.ji.dtype)
+        if len(cache) >= self.ROW_CACHE:
+            cache.pop(next(iter(cache)))
+        cache[key] = (field, row)
+        return row
 
     def _ways_rows(self, field):
         """the field with this frame's hunting seats' rows added after its own (row len(field.goals) + k for slot k); the field itself
