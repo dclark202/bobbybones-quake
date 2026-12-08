@@ -11,7 +11,7 @@ Every save, the control included, plays through the checks' torch player (checks
 The save is copied first (<run_dir>/checks/u<update>/he.pt), so the trainer may overwrite its own file. Each check waits for the checks
 started before it (one check at a time, in update order; a check that has not ended after 12 hours, or whose process no longer runs,
 no longer holds the next).
-Results: <run_dir>/checks/u<update>/ (check.json, check.log, chk_<map>.json), one line a check in <run_dir>/checks/checks.jsonl and in
+The check runs on the cores the trainer is not held to (_cores_beside). Results: <run_dir>/checks/u<update>/ (check.json, check.log, chk_<map>.json), one line a check in <run_dir>/checks/checks.jsonl and in
 <run_dir>/checks/watch.log; a record under 40% gives a FLAG line in watch.log (rule 18)."""
 import json
 import os
@@ -82,6 +82,19 @@ def _wait_turn(q, update):
         time.sleep(30.0)
 
 
+def _cores_beside():
+    """the check's cores: those the process that started it is not held to (it inherits the trainer's core mask, trainer_cpu_mask: a
+    check held to the trainer's cores at below-normal priority got 0.38 of a core a game, d30i); every core when that mask is every
+    core. Its game processes inherit them. -> (the cores before, the cores now)"""
+    import psutil
+    me = psutil.Process()
+    had = sorted(me.cpu_affinity())
+    every = list(range(psutil.cpu_count(logical=True)))
+    other = [c for c in every if c not in had] or every
+    me.cpu_affinity(other)
+    return had, other
+
+
 def _run(run_dir, he, update):
     from checks import run as R
     cfg = json.load(open(os.path.join(run_dir, "checks.json"), encoding="utf-8"))
@@ -93,10 +106,16 @@ def _run(run_dir, he, update):
         with open(wlog, "a", encoding="utf-8") as fh:
             fh.write(time.strftime("%m-%d %H:%M:%S ") + " ".join(str(v) for v in x) + "\n")
     try:
+        had, other = _cores_beside()
+        say("check update", update, "on cores {} (started from a process held to {})".format(_mask(other), _mask(had)))
         _wait_turn(q, update)
         _one(R, cfg, run_dir, he, update, cfg["control"], cfg.get("label") or os.path.basename(cfg["control"]), out, say)
     finally:
         open(os.path.join(q, "u{:08d}.done".format(update)), "w").close()
+
+
+def _mask(cores):
+    return "{:X}".format(sum(1 << c for c in cores))
 
 
 def _one(R, cfg, run_dir, he, update, ctl, label, out, say):
