@@ -110,8 +110,12 @@ def play(job):
 
     mp, games, minutes, seed, swap = job["map"], int(job["games"]), float(job["minutes"]), int(job["seed"]), bool(job["swap"])
     zones = settings.repo("sim/zones")
-    pol = Teacher(job["he"], 1, zones)                       # (the check's streams: his player made with seed 1, the opponent's with 2)
-    opp_pol = Teacher(job["opp"], 2, zones)
+    if job.get("torch"):                                     # (W-059) the checks' one player: torch_policy's network and the rollout's draw
+        from checks.torch_seats import TorchSeats as Driver, TorchSide as Side
+    else:                                                    # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
+        Driver, Side = SeatsDriver, Teacher
+    pol = Side(job["he"], 1, zones)                          # (the check's streams: his player made with seed 1, the opponent's with 2)
+    opp_pol = Side(job["opp"], 2, zones)
     ss = job["seat_settings"]
     nav_ = settings.repo("data/maps/nav_{}_sim.json".format(mp))
     env = E.DuelEnv(settings.repo("data/maps/{}.bsp".format(mp)), n_matches=games, seed=seed, loadout="all",
@@ -152,7 +156,7 @@ def play(job):
     ev, od = np.arange(0, n, 2), np.arange(1, n, 2)
     if swap:
         ev, od = od, ev
-    drv = SeatsDriver([(ev, pol, seed), (od, opp_pol, seed + 1)], mp)
+    drv = Driver([(ev, pol, seed), (od, opp_pol, seed + 1)], mp)
     drv.start(env)                                           # (each side's lives at its own fade; the sides' streams and memories: the
     #                                                          check set the fade before its first step and the streams after it, and the
     #                                                          step reads neither stream nor memory)
