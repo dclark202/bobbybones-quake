@@ -8,7 +8,7 @@ sim/train_duel_rnn.py at 3.0c's commit 47f2017, folded at the values 3.0c held a
 branch those values decide kept one way, the other deleted; proven equal to the original on two updates), its live file cut
 (teacher/train/proof/livecut.py: every value it set is a setting; a value that changes during a run is a schedule in the run's
 own file), its arguments read from settings/train30.toml (settings30.py: no defaults, a missing or unknown name is an error), its
-game this repository's (game30.py: built by the game's new_game() from settings/game.toml, list 30c's 907 inputs taken by name).
+game this repository's (game30.py: built by the game's new_game() from settings/game.toml, list 30d's 907 inputs taken by name).
 Its run folder: <runs_dir>/<the run's name> (outside git, under data/). docs/design/CARRY_TRAINER.md says what was cut and why."""
 import argparse
 import copy
@@ -105,7 +105,7 @@ def worker(remote, map_name, matches, seed):
     """a rollout worker: one game of this repository's (game/, built by its new_game() from the settings file) on one map, stepped with
     the trainer's actions; its replies as the first repository's worker gave them to 3.0c's trainer (sim/train_duel_rnn.py worker(),
     folded at 3.0c's values: the fight network's numbers on (FG22), the legs' inputs on (LEGS_IN), no shared-memory transport, no
-    instruction, no frozen-moment rounds, no live files), its inputs list 30c's 907 columns taken by name (game30.flatten)"""
+    instruction, no frozen-moment rounds, no live files), its inputs list 30d's 907 columns taken by name (game30.flatten)"""
     sys.path.insert(0, HERE)
     import game30 as E_
     from teacher import fight22 as fight22_w
@@ -571,11 +571,19 @@ def main(run_path, settings_path=None):
     import torch.nn as nn
     from teacher import torch_policy as TP                   # 3.0c's network (W-039): its Policy, its helpers, its layouts from the save
     from teacher.train.save30 import check_config as TP_check_config
+
+    def TP_input_list(ck_, path_):
+        """(3.0d: one input list in the run) a save the run plays (his start, a league file) reads the game's input list, by name
+        (teacher/train/save30.py statement_of: its list, its names in order, its widths), else the run is refused at its start"""
+        from teacher.train import save30 as save30_
+        _, lst_ = save30_.statement_of(ck_, path_)
+        if lst_ != E_.INPUT_LIST["name"]:
+            raise SystemExit("{} reads input list {}; the run's game gives list {}".format(path_, lst_, E_.INPUT_LIST["name"]))
     gru_seq, gru_layout = TP.gru_seq, TP.gru_layout
     torch.manual_seed(a.seed)                                # (the trainer's own random streams; the games are seeded 3000 + worker)
     np.random.seed(a.seed)
     sys.path.insert(0, HERE)
-    import game30 as E_                                      # the game as the trainer reads it, list 30c's inputs taken by name
+    import game30 as E_                                      # the game as the trainer reads it, list 30d's inputs taken by name
     ACTION_DIMS, OBS_DIM, PERSONAS, WEAPONS = E_.ACTION_DIMS, E_.OBS_DIM, E_.PERSONAS, E_.WEAPONS
     import aim_dice as AD_                                   # (3.0d, D) the aim's draw with a memory (game/aim_dice.py: one draw for training, checks, server)
     from teacher.train import move_aim as MA_                # (3.0d, B) the movement-and-aim part
@@ -790,6 +798,7 @@ def main(run_path, settings_path=None):
         bad_ = [w_ for w_, ok_ in list(TP_check_config(ck0_)) + list(TP.check_torch(ck0_)) if not ok_]
         if bad_:
             raise SystemExit("the save is outside 3.0c's configuration (teacher.torch_policy): {}".format("; ".join(bad_)))
+        TP_input_list(ck0_, os.path.join(out, "policy.pt"))      # (one input list in the run: the save reads the game's, by name)
         TP.set_layouts(ck0_)                                 # (the network's layouts: the save's own)
         NR_CK0 = ck0_                                        # (2.3c, --near23) the file's scorer layout is read from it
         VIA_CK0 = ck0_                                       # (2.4b, --via24) the file's via24 scorer layout is read from it
@@ -1820,7 +1829,7 @@ def main(run_path, settings_path=None):
     def get_cg_spec():
         if CG_SPEC[0] is not None:
             return CG_SPEC[0]
-        col_fn = E_.col                                      # (list 30c's columns by name)
+        col_fn = E_.col                                      # (list 30d's columns by name)
         _keys = [("b25b move", "cgaz: sin_wa"), ("b25b move", "cgaz: cos_wa"),
                  ("b25b move", "cgaz: sin_wd"), ("b25b move", "cgaz: cos_wd"),
                  ("b25b move", "tangent: forward"), ("b25b move", "tangent: left"),
@@ -2118,7 +2127,7 @@ def main(run_path, settings_path=None):
                                      for k_ in ns_},         # (CLAUDE.md rule 10) the per-player block it trained with, whole; (3.0d) and the
                                     AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T)),   # network's own two, in force
                         **({"move_aim": MA_.save(pol.move_aim)["config"]} if MA_ON else {}),   # (3.0d, B: its shape; its weights in "model")
-                        statement=[list(x_) for x_ in __import__("teacher.inputs_30c", fromlist=["STATEMENT"]).STATEMENT],   # its inputs by name
+                        statement=[list(x_) for x_ in E_.STATEMENT],                     # its inputs by name (list 30d, the game's)
                         round_secs=ROUND_SECS_CK, 
                         game_secs=float(getattr(E_, "GAME_LEN", 0.0)),      # (GAME_P, LATE_P) he has played whole
                         cells=0, cell_dim=0, **AUX_SAVE,
@@ -2183,6 +2192,7 @@ def main(run_path, settings_path=None):
     for f in sorted(glob.glob(os.path.join(out, "snapshots", "snap_*.pt")),          # digits and sort before the four-digit ones as text)
                     key=lambda f_: (int((re_.findall(r"\d+", os.path.basename(f_)) or ["0"])[0]), f_))[-8:]:
         ck_ = torch.load(f, weights_only=False, map_location=dev)
+        TP_input_list(ck_, f)
         snaps.append(ck_["model"])
         _note_snap_legs(snaps[-1], ck_)
         LG_NAME[id(snaps[-1])] = RUN["run"]["name"] + "/" + os.path.basename(f)
@@ -2208,6 +2218,7 @@ def main(run_path, settings_path=None):
     import glob
     for f in sorted(glob.glob(os.path.join(out, "snapshots", "anchor_*.pt"))):
         ck_ = torch.load(f, weights_only=False, map_location=dev)
+        TP_input_list(ck_, f)
         anchors.append(ck_["model"])
         _note_snap_legs(anchors[-1], ck_)
         LG_NAME[id(anchors[-1])] = os.path.basename(f)
