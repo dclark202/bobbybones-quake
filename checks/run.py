@@ -4,7 +4,7 @@ tools/duel_eval.py with --games 20 --minutes 10 --procs 2 --swap --round 600 --o
 repository: the game's settings from the settings file, each save's per-player block from the save (teacher/train/save30.py player_block).
 
     python -m checks.run --he <save> --opp <save> --out <folder> [--maps a,b,...] [--games 20] [--minutes 10] [--seed 100]
-                         [--settings <file>] [--player he|file] [--procs 10] [--label <text>] [--resume]
+                         [--settings <file>] [--player he|file] [--procs 8] [--label <text>] [--resume]
 
 The player (W-059; the one player since the integration, d30i): every save through checks/torch_seats.py (torch_policy's network, the
 trainer's draw, each side under its own saved settings).
@@ -324,7 +324,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--settings", default=os.path.join(HERE, "settings", "game.toml"))
     ap.add_argument("--player", choices=("he", "file"), default="he")
-    ap.add_argument("--procs", type=int, default=10)   # (d30i: the 20 jobs of a check in two waves of 10 on the CPU, one core each)
+    ap.add_argument("--procs", type=int, default=8)    # (d30i: 8 game processes on the CPU, one core and about 1.05 GB each: 10 left 4.5 GB of commit free beside the full-size trainer)
     ap.add_argument("--label", default="")
     ap.add_argument("--resume", action="store_true", help="play only the jobs of --out that have no result yet (a job that failed)")
     a = ap.parse_args(argv)

@@ -6,7 +6,7 @@ window and returned from at once (CLAUDE.md rule 21: 200 games every 20 updates 
 
 What the check plays is read from <run_dir>/checks.json, written by the run's start (no default: a run without it is refused):
     {"control": <the control's save>, "label": <its name in the log>, "settings": <the run's settings file; absent: settings/game.toml>,
-     "games": 20, "minutes": 10, "procs": 10, "maps": <absent: the ten>}
+     "games": 20, "minutes": 10, "procs": 8, "maps": <absent: the ten>}
 Every save, the control included, plays through the checks' torch player (checks/torch_seats.py; checks/run.py).
 The save is copied first (<run_dir>/checks/u<update>/he.pt), so the trainer may overwrite its own file. Each check waits for the checks
 started before it (one check at a time, in update order; a check that has not ended after 12 hours, or whose process no longer runs,
@@ -104,7 +104,7 @@ def _one(R, cfg, run_dir, he, update, ctl, label, out, say):
     os.makedirs(out, exist_ok=True)
     say("check update", update, "against", label, "started")
     argv = ["--he", he, "--opp", ctl, "--out", out, "--games", str(cfg.get("games", 20)), "--minutes", str(cfg.get("minutes", 10.0)),
-            "--procs", str(cfg.get("procs", 10)), "--label", label]
+            "--procs", str(cfg.get("procs", 8)), "--label", label]
     if cfg.get("settings"):
         argv += ["--settings", cfg["settings"]]
     if cfg.get("maps"):
