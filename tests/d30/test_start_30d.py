@@ -51,6 +51,25 @@ def capture(rec, frames, every, out):
     np.savez(out, c=np.concatenate(rows_c), d=np.concatenate(rows_d), differ=np.array(rep["inputs_differ"], np.int64))
 
 
+def step_net(path, xin, out):
+    """one save's hands' network (teacher/torch_policy.py load: one save's layouts a process), one step from an empty memory on the
+    rows xin (normalised), the legs' inputs 0, no brain token -> out: every output score, the value, the memory after"""
+    C.setup()
+    import numpy as np
+    import torch
+    from teacher import torch_policy as TP
+    net, _, _ = TP.load(path)
+    net.eval()
+    X = np.load(xin)
+    got = []
+    with torch.no_grad():
+        for i0 in range(0, len(X), 4096):
+            xb = torch.as_tensor(X[i0:i0 + 4096])
+            lg_, v_, h_ = net.step(xb, torch.zeros(len(xb), TP.H), xl=torch.zeros(len(xb), TP.LEGS_D))
+            got.append((lg_.numpy(), v_.numpy(), h_.numpy()))
+    np.savez(out, logits=np.concatenate([g[0] for g in got]), v=np.concatenate([g[1] for g in got]), h=np.concatenate([g[2] for g in got]))
+
+
 def norm(o, mean, var):
     import numpy as np
     return np.clip((o - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float16).astype(np.float32)   # (the trainer's norm())
@@ -63,7 +82,11 @@ def main():
     ap.add_argument("--every", type=int, default=3)
     ap.add_argument("--out", default=None)
     ap.add_argument("--one", nargs=2, default=None)
+    ap.add_argument("--step", nargs=3, default=None)
     a = ap.parse_args()
+    if a.step:
+        step_net(*a.step)
+        return
     if a.one:
         capture(a.one[0], a.frames, a.every, a.one[1])
         return
@@ -185,6 +208,25 @@ def main():
             W, B = F_["model"]["l1.weight"], F_["model"]["l1.bias"]
             outs.append(z @ T(W).T + T(B))
         cmp("fight lever, first layer after its own norm (fight22 l1, its other inputs 0)", outs[0], outs[1])
+    # the whole hands' network (teacher/torch_policy.py, each save loaded as the trainer and the checks load it): one step from an empty
+    # memory, the legs' inputs 0, no brain token: every output score, the value and the memory after
+    tmp_ck = os.path.join(tmp, "start_30d.pt")
+    torch.save(new, tmp_ck)
+    outs = []
+    for k, (path_, X) in enumerate(((os.path.join(main_root, START, "policy.pt"), x_old), (tmp_ck, x_new))):
+        xi, xo = os.path.join(tmp, "x{}.npy".format(k)), os.path.join(tmp, "y{}.npz".format(k))   # (one save's layouts a process)
+        np.save(xi, X)
+        p = subprocess.run([sys.executable, "-m", "tests.d30.test_start_30d", "--step", path_, xi, xo], cwd=ROOT, capture_output=True,
+                           text=True, creationflags=C.child_flags())
+        if not C.check(os.path.exists(xo), "the network stepped ({})".format(os.path.basename(path_)) + ("" if os.path.exists(xo) else
+                                                                                                       ": " + p.stderr[-1500:])):
+            C.finish()
+        z = np.load(xo)
+        outs.append([z["logits"], z["v"], z["h"]])
+    fin = np.isfinite(outs[0][0]) & (np.abs(outs[0][0]) < 1e3)   # (the masked scores, -1e4: equal by construction)
+    cmp("the hands' network, one step: every output score (Policy.step)", np.where(fin, outs[0][0], 0.0), np.where(fin, outs[1][0], 0.0))
+    cmp("the hands' network, one step: the value", outs[0][1], outs[1][1])
+    cmp("the hands' network, one step: the memory after", outs[0][2], outs[1][2])
     # the parts that read no column are the save's own, unchanged
     same = [k for k in So if k in Sn and tuple(So[k].shape) == tuple(Sn[k].shape) and torch.equal(So[k], Sn[k])]
     changed = sorted(k for k in So if k not in same)

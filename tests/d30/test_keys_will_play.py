@@ -29,6 +29,8 @@ DEFAULT = ("r_bloodrun", "n_bloodrun", "r_cure", "n_hektik")
 
 def one(path, out, frames):
     C.setup()
+    from tests.d30.replay_30c import use_30c                 # (the recording is 3.0c's game: every seat at 3.0c's values)
+    use_30c(C.ROOT)
     import numpy as np
     from tests.d30.drive import drive
     import keys_will_play as K

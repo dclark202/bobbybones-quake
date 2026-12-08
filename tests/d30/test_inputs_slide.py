@@ -164,6 +164,8 @@ def main():
     ap.add_argument("--frames", type=int, default=None)
     a = ap.parse_args()
     main_ = C.setup()
+    from tests.d30.replay_30c import use_30c                 # (the recording is 3.0c's game: every seat at 3.0c's values)
+    use_30c(C.ROOT)
     constructed()
     recorded(a.recording or os.path.join(main_, "data", "carry", "rec", "n_bloodrun.npz"), a.frames)
     C.finish()
