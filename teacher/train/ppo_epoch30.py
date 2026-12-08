@@ -1,12 +1,13 @@
-"""3-epoch minibatch PPO loop, separate gradient clipping, optimizer steps, and decoupled h2_l2 decay."""
+"""The update's learning: three epochs of PPO over player minibatches (run_ppo_epochs), each minibatch's loss (the
+hands' PPO, values and entropy; ppo_loss30's terms), its gradients clipped by part and its optimizer steps with the decoupled decays
+(_clip_and_step). Reads ctx and u; writes the network, the optimizers and u's accumulators."""
 import torch
 import torch.nn as nn
 
 from teacher import torch_policy as TP
 from teacher.train import ctx30
-from teacher.train.ctx30 import LazyDists
 from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
-from teacher.train.ppo_prep30 import pi_t, rd_of, seq_pass
+from teacher.train.ppo_prep30 import rd_of, seq_pass
 from teacher.train.setup_layout30 import head_masks
 from teacher.train.setup_net30 import group_lr
 
@@ -16,9 +17,6 @@ def _clip_and_step(ctx, u):
     a, pol = ctx.a, ctx.pol
     H2GR_ = None
     if ctx.H2:
-        if ctx.FIRE and not float(pol.head2.fadd) > 0:
-            for p_ in pol.head2.fsc.parameters():
-                p_.grad = None
         if ctx.H2FZ is not None:
             ctx.H2FZ.drop_grads()
         _h2_clip_ps = list(pol.head2.parameters())
@@ -90,14 +88,6 @@ def _clip_and_step(ctx, u):
                 _w24_mult = float(a.via_l2_mult) if ctx.W24_MOTOR else 1.0
                 for p_ in _w24_m.parameters():
                     p_.mul_(1.0 - float(ctx.opt.param_groups[0]["lr"]) * float(a.h2_l2) * _w24_mult)
-    if ctx.VR_OPT is not None and pol.vr.weight.grad is not None:
-        if u.VR_ACC is not None:
-            u.VR_ACC[0] += float(pol.vr.weight.grad.norm())
-            u.VR_ACC[1] += 1.0
-        for g_ in ctx.VR_OPT.param_groups:
-            g_["lr"] = ctx.opt.param_groups[0]["lr"]
-        ctx.VR_OPT.step()
-        ctx.VR_OPT.zero_grad(set_to_none=True)
     if u.H2ADD and a.h2_l2 > 0:
         with torch.no_grad():
             n2_ = int(ctx.H2L["n_target"])
@@ -109,18 +99,6 @@ def _clip_and_step(ctx, u):
             pol.pi.weight[ctx.HAND_O:ctx.HAND_O + ctx.HAND_D] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
             if ctx.H2FZ is None or not ctx.H2FZ.frozen("wsc.weight"):
                 pol.head2.wsc.weight *= 1.0 - group_lr(ctx, "wpn") * a.h2_l2
-    if ctx.FIRE and a.h2_l2 > 0 and ctx.FADD_V[0] > 0:
-        with torch.no_grad():
-            pol.pi.weight[ctx.FIRE_O:ctx.FIRE_O + 2] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
-            if ctx.H2FZ is None or not ctx.H2FZ.frozen("fsc.weight"):
-                pol.head2.fsc.weight *= 1.0 - group_lr(ctx, "cmb") * a.h2_l2
-    if ctx.CMB and a.h2_l2 > 0 and ctx.PADD_V[0] > 0:
-        with torch.no_grad():
-            if ctx.H2FZ is None or not ctx.H2FZ.frozen("op_v.weight"):
-                pol.head2.op_v.weight *= 1.0 - group_lr(ctx, "cmb") * a.h2_l2
-            pol.pi.weight[ctx.HD_W0:ctx.HD_W0 + 3] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
-            if not u.H2ADD:
-                pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + int(ctx.H2L["n_target"])] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
 
 
 def run_ppo_epochs(ctx, u):
@@ -135,11 +113,9 @@ def run_ppo_epochs(ctx, u):
             ctx.CHK_[:] = [perm_h[k_mb], chunk]
             lg, v, hs_all, v2_all = seq_pass(ctx, u, chunk, u.h0[chunk])
             ds = TP.dists(lg)
-            dst = ds
             if ctx.UNI_GUIDE and epoch == 0:
                 with torch.no_grad():
-                    hmu_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_ll[:, chunk], u.b_lo[:, chunk],
-                                      u.b_act[:, chunk], u.b_so[:, chunk], rd=rd_of(u, chunk))
+                    hmu_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk], rd=rd_of(u, chunk))
                     for i_, (o_, mp_) in enumerate(ctx.UGM.mapped(
                         u.UG_[1], smooth_s=float(getattr(pol, "legs_smooth_m", 0.0)),
                         unmap_fade=float(getattr(pol, "unmap_fade", 0.0)), soft_floor=float(getattr(pol, "legs_soft_floor", 0.0)),
@@ -149,23 +125,14 @@ def run_ppo_epochs(ctx, u):
                             m_.sum(), ((mp_.argmax(-1) == u.b_act[:, chunk, o_]).float() * m_).sum(),
                             ((ds[o_].probs * mp_.exp()).sum(-1) * m_).sum(),
                         ]).double())
-            if a.teach_trunk < 1.0 and (u.kick > 0 or u.wk > 0):
-                dst = LazyDists(pi_t(ctx, u, a.teach_trunk * hs_all + (1.0 - a.teach_trunk) * hs_all.detach()),
-                                ctx.ACTION_DIMS, ctx.V_HEAD, TP.JumpCat)
-            dstm = dst
-            if u.kick > 0 and a.teach_trunk_move >= 0 and a.teach_trunk_move != a.teach_trunk:
-                tm_ = a.teach_trunk_move
-                dstm = ds if tm_ >= 1.0 else LazyDists(pi_t(ctx, u, tm_ * hs_all + (1.0 - tm_) * hs_all.detach()),
-                                                       ctx.ACTION_DIMS, ctx.V_HEAD, TP.JumpCat)
             A, lv, dc = u.b_act[:, chunk], u.b_live[:, chunk], u.b_dec[:, chunk]
-            hm = head_masks(ctx, dc, lv, u.b_ll[:, chunk], u.b_lo[:, chunk], A, u.b_so[:, chunk], rd=rd_of(u, chunk))
+            hm = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, rd=rd_of(u, chunk))
             lp = sum(dd.log_prob(A[..., j]) * (1.0 if hm[j] is None else hm[j]) for j, dd in enumerate(ds))
             if u.H2ADD:
                 c_ = min(1.0, max(0.0, ctx.H2_PG_[0] * a.h2_pg))
                 lt_ = ds[ctx.I_HEAD].log_prob(A[..., ctx.I_HEAD]) * (1.0 if hm[ctx.I_HEAD] is None else hm[ctx.I_HEAD])
                 lp = lp - c_ * (lt_ - lt_.detach())
-            cf_ = min(1.0, max(0.0, a.h2_fpg)) if ctx.FCR else 0.0
-            hme = head_masks(ctx, dc, lv, u.b_ll[:, chunk], u.b_lo[:, chunk], A, u.b_so[:, chunk], ent=True, rd=rd_of(u, chunk))
+            hme = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, ent=True, rd=rd_of(u, chunk))
             ent = sum(w_ * dd.entropy() * (1.0 if hme[j] is None else hme[j]) for j, (w_, dd) in enumerate(zip(ctx.ent_heads, ds)))
             wgt = u.b_w[:, chunk]
             lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
@@ -212,11 +179,11 @@ def run_ppo_epochs(ctx, u):
             vl = (0.5 * (v - u.ret[:, chunk]).pow(2) * wgt).sum() / wsum
             vl = vl + (0.5 * (v2_all - u.ret2[:, chunk]).pow(2).sum(-1) * wgt).sum() / wsum
             u.en = (ent * wgt).sum() / wsum
-            loss = pg + 0.5 * vl - ctx.ent_coef * u.en + cf_ * 0.0
+            loss = pg + 0.5 * vl - ctx.ent_coef * u.en
             if u.B_HOF is not None and bool(u.B_HO[:, chunk].any()):
                 wgt = wgt * (1.0 - u.B_HOF[:, chunk])
                 wsum = wgt.sum().clamp(min=1.0)
-            loss = loss + head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, dst, dstm, hm, lv, A, wgt, wsum, epoch)
+            loss = loss + head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch)
             loss = loss + aux_loss(ctx, u, chunk, hs_all, wgt, epoch)
             loss = belief_track_loss(ctx, u, chunk, wgt, loss, epoch)
             ctx.opt.zero_grad()
@@ -224,7 +191,5 @@ def run_ppo_epochs(ctx, u):
                 pol.rdr_emb.grad = None
             if ctx.W24_OPT is not None:
                 ctx.W24_OPT.zero_grad(set_to_none=True)
-            if ctx.VR_OPT is not None:
-                ctx.VR_OPT.zero_grad(set_to_none=True)
             loss.backward()
             _clip_and_step(ctx, u)

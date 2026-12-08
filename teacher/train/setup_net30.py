@@ -1,4 +1,5 @@
-"""Policy construction, named optimizer groups, checkpoint resume (including rdr_opt), and dial checks."""
+"""The trainer's start, second part (setup_net): the network (its layouts must be the save's), its optimizer and named
+groups, the dials it plays at, the resume from policy.pt and opt.pt. Writes ctx."""
 import os
 import warnings
 
@@ -97,16 +98,11 @@ def learner_dials(ctx, where):
 def _setup_opt_groups(ctx):
     a, pol, opt = ctx.a, ctx.pol, ctx.opt
     ctx.TRK_GROUP, ctx.TRZ_GROUP, ctx.V41_GROUP = [False], [False], [False]
-    ctx.H2_GROUP, ctx.KEEP_GROUP, ctx.KQ_GROUP = [False], [False], [False]
-    ctx.CMB_GROUP, ctx.INS_GROUP, ctx.WPN_GROUP, ctx.MA_GROUP = [False], [False], [False], [False]
+    ctx.H2_GROUP, ctx.WPN_GROUP, ctx.MA_GROUP = [False], [False], [False]
     ctx.N_V41 = int(ctx.BTOK) + int(ctx.AH)
-    ctx.KEEP, ctx.KQ, ctx.INSL = False, False, False
-    ctx.CMB = ctx.H2 and head2_.has_cmb(pol.head2)
-    ctx.FIRE = ctx.H2 and head2_.has_fire(pol.head2)
+    require(not head2_.has_cmb(pol.head2) and not head2_.has_fire(pol.head2),
+            "the save's head has the combat order or the fire push: 3.0c's network has neither")
     ctx.WPN = ctx.H2 and head2_.has_weapon(pol.head2)
-    ctx.FCR = ctx.H2 and head2_.has_fire(pol.head2) and a.head2_fpg >= 0
-    ctx.WCR = ctx.H2 and a.head2_wpg >= 0
-    assert not ctx.WPN or ctx.WCR
 
     def trk_group():
         if ctx.TRK and not ctx.TRK_GROUP[0]:
@@ -143,32 +139,6 @@ def _setup_opt_groups(ctx):
             ctx.GROUP_NAMES.append("h2")
             ctx.H2_GROUP[0] = True
 
-    def keep_group():
-        if ctx.KEEP and not ctx.KEEP_GROUP[0]:
-            opt.add_param_group({"params": list(pol.head2.keep.parameters()), "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
-            ctx.GROUP_NAMES.append("keep")
-            ctx.KEEP_GROUP[0] = True
-
-    def keepq_group():
-        if ctx.KQ and not ctx.KQ_GROUP[0]:
-            opt.add_param_group({"params": list(pol.head2.keepq.parameters()), "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
-            ctx.GROUP_NAMES.append("keepq")
-            ctx.KQ_GROUP[0] = True
-
-    def cmb_group():
-        if (ctx.CMB or ctx.FIRE) and not ctx.CMB_GROUP[0]:
-            ps_ = ([p_ for n_, p_ in pol.head2.named_parameters() if n_.startswith(("ok_", "op_"))] if ctx.CMB else []) + \
-                  (list(pol.head2.fsc.parameters()) if ctx.FIRE else [])
-            opt.add_param_group({"params": ps_, "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
-            ctx.GROUP_NAMES.append("cmb")
-            ctx.CMB_GROUP[0] = True
-
-    def ins_group():
-        if ctx.INSL and not ctx.INS_GROUP[0]:
-            opt.add_param_group({"params": head2_.ins_params(pol.head2), "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
-            ctx.GROUP_NAMES.append("ins")
-            ctx.INS_GROUP[0] = True
-
     def wpn_group():
         if ctx.WPN and not ctx.WPN_GROUP[0]:
             opt.add_param_group({"params": list(pol.head2.winp.parameters()) + list(pol.head2.wsc.parameters()),
@@ -183,7 +153,6 @@ def _setup_opt_groups(ctx):
             ctx.MA_GROUP[0] = True
 
     ctx.trk_group, ctx.trz_group, ctx.v41_group, ctx.h2_group = trk_group, trz_group, v41_group, h2_group
-    ctx.keep_group, ctx.keepq_group, ctx.cmb_group, ctx.ins_group = keep_group, keepq_group, cmb_group, ins_group
     ctx.wpn_group, ctx.ma_group = wpn_group, ma_group
 
 
@@ -234,11 +203,11 @@ def _resume_checkpoint(ctx):
         names_ = os_.pop("names", None) if isinstance(os_, dict) else None
         if names_ is not None:
             fn_ = dict(trk=ctx.trk_group, bel=ctx.trk_group, trz=ctx.trz_group, btok=ctx.v41_group, ahead=ctx.v41_group,
-                       h2=ctx.h2_group, keep=ctx.keep_group, wpn=ctx.wpn_group, cmb=ctx.cmb_group, ins=ctx.ins_group,
-                       keepq=ctx.keepq_group, move_aim=ctx.ma_group)
+                       h2=ctx.h2_group, wpn=ctx.wpn_group, move_aim=ctx.ma_group)
+            require(set(names_) <= set(fn_), "opt.pt holds optimizer groups of parts this trainer has not: {}".format(sorted(set(names_) - set(fn_))))
             for nm_ in names_:
                 fn_[nm_]()
-            assert ctx.GROUP_NAMES == list(names_), "the optimizer's groups {} are not the save's {}".format(ctx.GROUP_NAMES, list(names_))
+            require(ctx.GROUP_NAMES == list(names_), "the optimizer's groups {} are not the save's {}".format(ctx.GROUP_NAMES, list(names_)))
         sc_ = [g_.get("lr_scale", 1.0) for g_ in opt.param_groups]
         for g_, s_ in zip(opt.param_groups, os_["param_groups"]):
             for p_, i_ in zip(g_["params"], s_["params"]):
@@ -293,14 +262,13 @@ def setup_net(ctx):
     ctx.pol = pol
     ctx.opt = torch.optim.Adam([
         p_ for n_, p_ in pol.named_parameters()
-        if not n_.startswith("legs.") and not (ctx.HEADL and n_.startswith("head."))
+        if not n_.startswith("legs.")
         and not (ctx.UNI_ON and n_.startswith(ctx.UNI_PFX)) and not n_.startswith(ctx.BRAIN_PFX)
         and not n_.startswith("attn.btok_") and not (ctx.H2 and n_.startswith("head2."))
         and n_ != "rdr_emb" and not n_.startswith("vr.")
         and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
         and not n_.startswith(TP.MOVE_AIM_PFX)
     ], lr=a.lr, eps=1e-5)
-    ctx.VR_OPT = ctx.NR_OPT = ctx.VIA_OPT = ctx.VP_OPT = None
     ctx.W24_OPT = torch.optim.Adam(list((pol.w24_mot if ctx.W24_MOTOR else pol.w24_emb).parameters()), lr=a.lr, eps=1e-5) if ctx.W24_ON else None
     ctx.RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5)
     if ctx.UNI_ON:
@@ -327,23 +295,15 @@ def setup_net(ctx):
                            legs_smooth_m=TP.LEGS_SMOOTH_M, mid_bias_level=0.0, unmap_fade=0.0, legs_pos_yaw=0.0,
                            legs_soft_floor=0.0, sfade=0.0, clean_fade=0.0, w24=0.0)
     learner_dials(ctx, "the start")
-    assert not a.meld_ref
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     _resume_checkpoint(ctx)
     ctx.trk_group()
     ctx.trz_group()
     ctx.v41_group()
     ctx.h2_group()
-    ctx.keep_group()
     ctx.wpn_group()
-    ctx.cmb_group()
-    ctx.ins_group()
-    ctx.keepq_group()
     ctx.ma_group()
     ctx.DICE_IN_FORCE = [float(a.aim_dice_memory_ms)]
-    ctx.ORDER = None
-    ctx.ORDER_SAVE = {}
     ctx.CTL_OPT = ({n_: torch.optim.Adam(pol.control[n_].parameters(), lr=a.control_lr) for n_ in control_.names(ctx.CTL_L)}
                    if ctx.CTL_ON else None)
-    ctx.ORD_REF = None
-    ctx.ORDKL_ACC = torch.zeros(6, dtype=torch.float64, device=dev)
+

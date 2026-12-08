@@ -1,4 +1,5 @@
-"""Fight22 lever learning, pass-odds learning, and fight telemetry record helpers."""
+"""The fight lever's lesson and its pass-odds lesson from a rollout's fight rows (R["fg"]), its save block, and the
+fight part's record. Reads ctx and u."""
 import copy
 import time
 
@@ -18,7 +19,7 @@ def fg_save(ctx):
             opt=copy.deepcopy(ctx.FN_OPT.state_dict()),
             applied_bias=ctx.FGT_BIAS_APPLIED[0],
             dials=dict(FGT_G=float(ctx.FGT_GV[0]), FGT_W=float(ctx.FGT_WV[0]), PRACTICE_P=float(ctx.PRACT_V[0]),
-                       H2_WADD=float(ctx.H2_WADD_V[0]), LEV_G=float(ctx.LEV_GV[0])),
+                       H2_WADD=float(ctx.pol.head2.wadd), LEV_G=float(ctx.LEV_GV[0])),
         )
 
 
@@ -267,7 +268,7 @@ def fg_record_lever(ctx, FGR, agg):
         fs_ = dict(with_line=int(FS_[0]), with_line_distance=round(float(FS_[1] / max(1.0, FS_[0])), 1),
                    without_line=int(FS_[2]), without_line_distance=round(float(FS_[3] / max(1.0, FS_[2])), 1), dead=int(FS_[4]))
     out_ = dict(
-        played=dict(FGR["dials"], h2_wadd=float(ctx.H2_WADD_V[0]), gate=float(ctx.FGT_GATE_V[0])),
+        played=dict(FGR["dials"], h2_wadd=float(ctx.pol.head2.wadd), gate=float(ctx.FGT_GATE_V[0])),
         lever=dict(by_state=by_, sizes=sizes_), play=play_, contest=con_, rail=rail_, pay_terms=terms_,
         projectiles=proj_, near_miss=dict(bursts_near_unhurt=int(nm_[0]), paid=int(nm_[1]), pay_sum=round(float(nm_[3]), 5)),
         nonfinite=int(np.asarray(FGR["cnt"])[46]), lesson=ctx.FG_ST[0], tracker_pass=(ctx.O22_ST[0] or {}).get("pass"),

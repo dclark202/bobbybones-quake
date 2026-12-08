@@ -1,4 +1,6 @@
-"""Worker process launch, ShmPool setup, checkpoint layout inspection, and mask/index setup."""
+"""The trainer's start, first part (setup_layout): the settings and the run file, the game module, the workers and
+their shared memory, the start save's layouts and what it must hold, the aux and brain layouts, the masks of which outputs count
+(head_masks). Writes ctx."""
 import json
 import multiprocessing as mp
 import os
@@ -13,15 +15,15 @@ from teacher import attn as attn_
 from teacher import belief as belief_
 from teacher import btoken as btoken_
 from teacher import control as control_
-from teacher import head2 as head2_
 from teacher import legs_unify as LU_
 from teacher import rule_fade as rfade_
 from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
-from teacher import zonemap as tzonemap_
+from game import zonemap as zonemap_                         # (the game's own: one module, game/zonemap.py)
 from teacher.train import aux_labels30 as AL_
 from teacher.train import settings30
+from teacher.train.ctx30 import require
 from teacher.train.save30 import check_config as TP_check_config
 from teacher.train.worker30 import worker
 
@@ -38,40 +40,26 @@ def fkey_add(lg, f, fire_o):
     return torch.cat([lg[..., :fire_o], lg[..., fire_o:fire_o + 2] + f, lg[..., fire_o + 2:]], -1)
 
 
-def head_masks(ctx, dc, lv, ll, lo, act=None, so=None, ent=False, lt=None, wl=None, wd=None, rd=None):
-    """Per-output masks of frames where each choice counted (or entropy mask when ent=True)."""
-    rc = rr = None
-    if isinstance(rd, tuple) and len(rd) == 3:
-        rd, rc, rr = rd
-    elif isinstance(rd, tuple):
-        rd, rc = rd
+def head_masks(ctx, dc, lv, lo, act=None, ent=False, rd=None):
+    """Per output, the mask of the frames where his choice counts (in the log-probability; ent=True: in the entropy bonus), None for
+    every frame. The key outputs count on the frames his hand read them (dc; the vertical key's log-probability is its own JumpCat's,
+    every frame, its entropy on dc); his target on the frames a choice was live (lv); the legs switch and the way outputs never (3.0d
+    plays neither: they stay in the network's shape and are never scored); the outputs his movement network takes over (L_TAKES) not on
+    the frames it moved him (lo); the target and the weapon key not on a drill's frames (rd, or None: no drill); in the entropy, an output
+    of a key set not where the whole set was open (its width bonus)."""
     out = []
     for j in range(len(ctx.ACTION_DIMS)):
-        m = dc if j in ctx.KEY_HEADS else ((lv if lt is None else lt) if j == ctx.I_HEAD else (ll if j == ctx.L_HEAD else None))
-        if j == ctx.HAND_HEAD and wd is not None:
-            m = head2_.bound_mask(m, wd)
+        if j in (ctx.L_HEAD, ctx.W_HEAD):
+            out.append(torch.zeros_like(lv))
+            continue
+        m = dc if j in ctx.KEY_HEADS else (lv if j == ctx.I_HEAD else None)
         if j == ctx.V_HEAD and not ent:
             m = None
-        if j == ctx.L_HEAD:
-            m = ll * 0.0
-        if j == ctx.W_HEAD:
-            m = lv * 0.0
         if j in ctx.L_TAKES:
-            g_ = 1.0 - lo
-            m = g_ if m is None else m * g_
-        if j == ctx.TA_HEAD:
-            m = lo
-        if rd is not None and j in (ctx.I_HEAD, ctx.W_HEAD, ctx.HAND_HEAD) and j >= 0:
+            m = (1.0 - lo) if m is None else m * (1.0 - lo)
+        if rd is not None and j in (ctx.I_HEAD, ctx.HAND_HEAD):
             m = (1.0 - rd) if m is None else m * (1.0 - rd)
-        if rc is not None and j in (ctx.I_HEAD, ctx.W_HEAD) and j >= 0:
-            m = (1.0 - rc) if m is None else m * (1.0 - rc)
-        if rr is not None and (j == ctx.HAND_HEAD or j == 5):
-            g_ = (1.0 - rc) if j == ctx.HAND_HEAD else (1.0 - rc + rr)
-            m = g_ if m is None else m * g_
-        elif ctx.MOVE25_ON and rc is not None and (j == ctx.HAND_HEAD or j == 5):
-            m = (1.0 - rc) if m is None else m * (1.0 - rc)
         if ent and j in ctx.KS_HEADS:
-            assert act is not None, "--key-sets: head_masks needs his stored choices for the width bonus's masks"
             fr_ = (act[..., j] != TP.KS_CODE + (1 << ctx.ACTION_DIMS[j]) - 1).to(dc.dtype)
             m = fr_ if m is None else m * fr_
         out.append(m)
@@ -140,7 +128,6 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
             ShmArraySpec("legs_x", (n_w, ctx.LEGS_D), np.float32),
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
-            ShmArraySpec("teach", f["teach"].shape, f["teach"].dtype),
             ShmArraySpec("aux", f["aux"].shape, f["aux"].dtype),
         ])
     ctx.shm_pool = ShmPool(worker_specs)
@@ -160,11 +147,10 @@ def _inspect_ck0(ctx):
         raise SystemExit("the save is outside 3.0c's configuration (teacher.torch_policy): {}".format("; ".join(bad_)))
     TP_input_list(ck0_, p_path, ctx.E_)
     TP.set_layouts(ck0_)
-    ctx.W24_CK, ctx.R24_CK = ck0_.get("w24"), ck0_.get("readouts24")
+    ctx.W24_CK = ck0_.get("w24")
     ctx.MA_CK = (ck0_.get("move_aim"), TP.has_move_aim(ck0_["model"]))
     ctx.ATT = ck0_.get("attn")
-    ctx.SLOW_CK = ck0_.get("slow")
-    ctx.HEAD_CK = ck0_.get("head")
+    require(ck0_.get("head") is None and ck0_.get("slow") is None, "the save has a v0.4 head or slow halves: 3.0c's network has neither")
     ctx.UNI_CK = ck0_.get("legs_unify")
     ctx.AUX_SAVE = dict(aux_heads=ck0_.get("aux_heads")) if any(k_.startswith("aux.") for k_ in ck0_["model"]) else {}
     ctx.AUX_CK = tuple(h_ for h_ in ("target", "strength", "first", "near") if "aux.{}.weight".format(h_) in ck0_["model"])
@@ -174,22 +160,18 @@ def _inspect_ck0(ctx):
     ctx.BTOK_CK = ck0_.get("btoken") if any(k_.startswith("attn.btok_") for k_ in ck0_["model"]) else None
     ctx.AH_CK = ck0_.get("ahead") if any(k_.startswith("ahead.") for k_ in ck0_["model"]) else None
     ctx.CTL_CK = ck0_.get("control") if any(k_.startswith("control.") for k_ in ck0_["model"]) else None
-    ctx.FOD_CK = ck0_.get("fightodds") if any(k_.startswith("fight.") for k_ in ck0_["model"]) else None
-    ctx.SPR_CK = ck0_.get("spaceread") if any(k_.startswith("space.") for k_ in ck0_["model"]) else None
     ctx.ORD_REF_CK = ck0_.get("order_ref")
-    ctx.H2_INP_MAP = ck0_.get("head2_inp_map")
     ctx.RF_CK = ck0_.get("rule_fade")
     ctx.INPUTS_CK = ck0_.get("inputs")
     ctx.INPUT_NAMES_CK = ck0_.get("input_names")
     ctx.H2_CK = ck0_.get("head2") if any(k_.startswith("head2.") for k_ in ck0_["model"]) else None
     ctx.WV_CK = ck0_.get("win_value")
-    ctx.MS_CK, ctx.APR_CK = ck0_.get("map_sense"), ck0_.get("appraise")
-    ctx.STAY_CK, ctx.PLAN_CK = ck0_.get("stay"), ck0_.get("plan")
-    ctx.PLAN_OPT_CK, ctx.SLOW_OPT_CK = ck0_.get("plan_opt"), ck0_.get("slow_opt")
-    ctx.OUT_OPT_CK, ctx.OUT_STATS_CK = ck0_.get("out_opt"), ck0_.get("out_stats")
-    ctx.O22_CK = ck0_.get("out22")
+    ctx.PLAN_OPT_CK = ck0_.get("plan_opt")
     ctx.FG_CK, ctx.TRK22_OPT_CK = ck0_.get("fight22"), ck0_.get("trk22_opt")
-    ctx.INS_CK, ctx.KN_CK, ctx.SPW_CK = ck0_.get("ins"), ck0_.get("known"), ck0_.get("spawn")
+    gone_ = [k_ for k_ in ("map_sense", "appraise", "stay", "slow_opt", "out_opt", "out_stats", "out22", "ins", "known", "spawn",
+                           "readouts24") if ck0_.get(k_) is not None]
+    if gone_:                                                # (parts this trainer has not: not played, not learnt, not written back)
+        print("the start save holds {} of parts this trainer does not have: left out of its saves".format(", ".join(gone_)), flush=True)
 
 
 def _setup_aux(ctx, a, E_):
@@ -197,8 +179,6 @@ def _setup_aux(ctx, a, E_):
     if ctx.ATT is not None:
         assert ctx.ATT["obs_dim"] == ctx.OBS_DIM
         print("attention: " + attn_.describe(ctx.ATT), flush=True)
-    ctx.SLOW = ctx.SLOW_CK
-    ctx.SLOW_SAVE = {"slow": ctx.SLOW} if ctx.SLOW else {}
     ctx.AUX_W = float(a.aux)
     ctx.AUX_HEADS = tuple(x_ for x_ in a.aux_heads.split(",") if x_)
     assert all(x_ in ("place", "appear", "fight", "items", "target", "strength", "first", "near") for x_ in ctx.AUX_HEADS), a.aux_heads
@@ -226,7 +206,7 @@ def _setup_aux(ctx, a, E_):
         ctx.AUX_NW = max(1, min(int(a.aux_near_frames), a.steps - a.steps // 4))
         ctx.AUX_SAVE["aux_heads"].update(near_classes=tuple(E_.INTENTS), near_frames=ctx.AUX_NW)
     ctx.AUX_FRESH = float(a.aux_fresh)
-    ctx.AUX_TW, ctx.AUX_TWN, ctx.AUX_TAILD, ctx.AUX_LIFE, ctx.AX2_ST = 0, 0, None, None, {}
+    ctx.AUX_TW, ctx.AUX_TAILD, ctx.AUX_LIFE, ctx.AX2_ST = 0, None, None, {}
     assert 0.0 <= ctx.AUX_FRESH <= AL_.AUX_BEL_AGE
     ctx.AUX_TW = max(([ctx.AUX_FR[0]] if "appear" in ctx.AUX_HEADS else []) + ([ctx.AUX_FR[1], ctx.AUX_FR[2]] if "fight" in ctx.AUX_HEADS else [])
                      + ([ctx.AUX_FW] if "first" in ctx.AUX_Q else []) + ([ctx.AUX_NW] if "near" in ctx.AUX_Q else []) + [0])
@@ -237,7 +217,6 @@ def _setup_aux(ctx, a, E_):
 
 
 def _setup_brain_and_legs(ctx, a, S, E_):
-    dev = ctx.dev
     ctx.TRK_PARTS = track_.parse_weights(a.track_parts)
     ctx.BEL_L = ctx.BEL_CK if ctx.BEL_CK is not None else (belief_.layout(ctx.OBS_DIM, hid=a.belief, every=a.belief_every) if a.belief > 0 else None)
     ctx.BEL = ctx.BEL_L is not None
@@ -250,10 +229,8 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.TRK_L = dict(ctx.TRK_CK if ctx.TRK_CK is not None else track_.layout(weights=ctx.TRK_PARTS),
                      weights=ctx.TRK_PARTS, src="belief", inp=int(ctx.BEL_L["hid"]))
     ctx.TRK, ctx.TRK_ON = True, (a.track > 0)
-    ctx.TRK_IN, ctx.TRK_EVERY = int(ctx.BEL_L["hid"]), ctx.BK
+    ctx.TRK_EVERY = ctx.BK
     ctx.TRK_SAVE = {"track": ctx.TRK_L}
-    import paths as gpaths_
-    tzonemap_.set_folder(os.path.join(gpaths_.SIM, "zones"))
     ctx.TRZ_PARTS = trz_.parse_weights(a.track_z)
     ctx.TRZ_L = ctx.TRZ_CK if ctx.TRZ_CK is not None else (trz_.layout(weights=ctx.TRZ_PARTS, inp=int(ctx.BEL_L["hid"])) if a.track_z else None)
     ctx.TRZ = ctx.TRZ_L is not None
@@ -295,12 +272,6 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.CTL_L = ctx.CTL_CK if ctx.CTL_CK is not None else (control_.layout(srcs=a.control_src, bel=int(ctx.BEL_L["hid"]), mem=ctx.H, hid=a.control_hid,
                                                                            every=a.control_every, horizon_frames=int(E_.CONTROL_D), tick=int(ctx.BEL_L["every"])) if a.control > 0 else None)
     ctx.CTL, ctx.CTL_ON = ctx.CTL_L is not None, (ctx.CTL_L is not None and a.control > 0)
-    ctx.FOD_L = ctx.FOD_CK
-    ctx.FOD = ctx.FOD_L is not None
-    ctx.FOD_ON = ctx.FOD and a.fight_odds > 0
-    ctx.SPR_L = ctx.SPR_CK
-    ctx.SPR = ctx.SPR_L is not None
-    ctx.SPR_ON = ctx.SPR and a.space_read > 0
     if ctx.ORD_REF_CK is not None:
         ctx.TRK_SAVE["order_ref"] = ctx.ORD_REF_CK
     if ctx.CTL:
@@ -311,9 +282,7 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.TRK_TC = [ctx.TRK_IX[c_] for c_ in track_.COLS] if ctx.TRK_ON else None
     ctx.TRZ_TC = [ctx.TRK_IX[c_] for c_ in trz_.COLS] if ctx.TRZ_ON else None
     ctx.TRK_K = [0.0, 0.0]
-    ctx.TRZ_PRIOR = np.zeros((len(tzonemap_.MAPS), trz_.MAX_Z))
-    ctx.HEADL = ctx.HEAD_CK
-    ctx.HEAD_SAVE = {"head": ctx.HEADL} if ctx.HEADL else {}
+    ctx.TRZ_PRIOR = np.zeros((len(zonemap_.MAPS), trz_.MAX_Z))
     ctx.H2L, ctx.H2 = ctx.H2_CK, True
     assert ctx.H2L is not None
     if a.head2_ctrl_src:
@@ -327,7 +296,7 @@ def _setup_brain_and_legs(ctx, a, S, E_):
                      residual=(UNI or {}).get("residual", 0) or a.legs_residual, mem=ctx.H)
     UNI["M"][3] = LU_.mid30_turn_map(np.asarray(LU_.layout(list(ctx.ACTION_DIMS[:3]) + [23, 15] + list(ctx.ACTION_DIMS[5:]),
                                                            E_.TURN_23, M_.TURN_BINS, 0, 1)["M"][3], np.float32)).tolist()
-    ctx.UNI = UNI
+    ctx.UNI = UNI                                            # (read by setup_net30's layout match)
     ctx.UNI_FEAT, ctx.UNI_GUIDE = bool(UNI and UNI["feat"]), bool(UNI and UNI["guide"])
     ctx.UNI_GATE, ctx.UNI_RES = bool(UNI and UNI.get("gate")), bool(UNI and UNI.get("residual"))
     ctx.UNI_ON = (ctx.UNI_FEAT or ctx.UNI_GUIDE or ctx.UNI_GATE or ctx.UNI_RES)
@@ -336,17 +305,13 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.UNI_PFX = ("legs_door.", "legs_guide", "legs_gate.", "legs_motor.", "legs_res_a.", "legs_res.")
     ctx.UGM = None
     ctx.FADE = [0.0]
-    ctx.SW_ON = int(np.sum(ctx.ACTION_DIMS[:ctx.L_HEAD])) + 1
     ctx.HD_I0 = sum(ctx.ACTION_DIMS[:ctx.I_HEAD])
-    ctx.HD_W0 = sum(ctx.ACTION_DIMS[:ctx.W_HEAD])
     ctx.OFFS = np.concatenate([[0], np.cumsum(ctx.ACTION_DIMS)]).astype(int)
     ctx.MID_IDX_T = None
-    ctx.ZM_O = int(ctx.OFFS[8])
     ctx.W24_ON = bool(a.w24 or (ctx.W24_CK is not None))
     ctx.W24_MOTOR = bool(ctx.W24_ON and (a.w24_motor or (ctx.W24_CK or {}).get("motor")))
     ctx.W24_N = int((ctx.W24_CK or {}).get("n", getattr(E_, "N_W24", 20)))
     ctx.W24_GV = [float((ctx.W24_CK or {}).get("g", 0.0)) if (a.w24 or ctx.W24_CK is not None) else 0.0]
-    ctx.MOVE25_ON = bool(int(getattr(a, "move25", 0)))
 
 
 def setup_layout(ctx, run_path, settings_path=None):
@@ -377,21 +342,17 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.KS_HEADS = tuple(getattr(E_, "KEY_SET_OUTS", ()))
     ctx.I_HEAD = getattr(E_, "INTENT_HEAD", len(ctx.ACTION_DIMS) - 1)
     ctx.L_HEAD, ctx.L_TAKES = E_.LEGS_HEAD, tuple(E_.LEGS_TAKES)
-    ctx.TA_HEAD, ctx.W_HEAD = -1, E_.WAY_HEAD
+    ctx.W_HEAD = E_.WAY_HEAD
     z_ = np.load(_gset.repo(ctx.S.TEACHER))
     ctx.LEGS_SD = {"legs.0.weight": z_["w0"], "legs.0.bias": z_["b0"], "legs.2.weight": z_["w1"], "legs.2.bias": z_["b1"],
                    "legs.4.weight": z_["wp"], "legs.4.bias": z_["bp"]}
     ctx.LEGS_D, ctx.LEGS_SAID = int(z_["w0"].shape[1]), []
-    ctx.LEGS_DIMS, ctx.LEGS_KEYS = (3, 3, 2, 9), (True, True, True, False)
-    ctx.FIRE_HEAD, ctx.RJC_H, ctx.HAND_HEAD = 5, int(getattr(E_, "RJC_HEADS", 9)), 6
+    ctx.FIRE_HEAD, ctx.HAND_HEAD = 5, 6
     ctx.HAND_O, ctx.HAND_D = sum(ctx.ACTION_DIMS[:6]), ctx.ACTION_DIMS[6]
-    ctx.FIRE_O = sum(ctx.ACTION_DIMS[:5])
-    ctx.CMB_ROWS, ctx.CMB_F, ctx.CMB_NCTX = head2_.CMB_ROWS, head2_.CMB_F, head2_.CMB_NCTX
     _setup_workers(ctx, a, ctx.S, RUN, ctx.RUN_UPDATES)
     first = ctx.first
     ctx.obs = np.concatenate([f["obs"] for f in first])
-    ctx.teach = np.concatenate([f["teach"] for f in first])
-    ctx.hand, ctx.rjl, ctx.rjc = None, np.zeros(len(ctx.obs), np.int8), None
+    ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
     ctx.w24_np = None
     ctx.N, ctx.H = len(ctx.obs), a.hidden

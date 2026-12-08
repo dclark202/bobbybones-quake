@@ -1,4 +1,5 @@
-"""Tracker o22 learning/rows, belief/zone readout stats, and 3.0d frame/record telemetry helpers."""
+"""The item picker's tracker: its rows from the rings (o22_tracker_rows) and its lesson; the brain readouts' per-frame
+stats and pay (trk_frame); 3.0d's per-frame readouts (d30_frame). Reads ctx and the rollout's buffers."""
 import sys
 import time
 
@@ -11,8 +12,7 @@ from teacher import tracker as tracker_
 
 
 def _zonemap():
-    from teacher.train import game30 as _g30  # noqa: F401  (ensures game/ is on sys.path)
-    import zonemap as zonemap_
+    from game import zonemap as zonemap_                    # (the game's own: one module, game/zonemap.py)
     return zonemap_
 
 TRK_BINS = ("in_view", "0-2s", "2-5s", "5-10s", "10s+", "unseen_since_spawn")

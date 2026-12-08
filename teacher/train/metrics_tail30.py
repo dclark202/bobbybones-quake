@@ -1,4 +1,5 @@
-"""Remaining telemetry record sections: unify, rj_teach, games, openings, item_floor, ways, legs, aware, d30, overlap."""
+"""The update's record, last part: the movement part's, the rocket jump's, whole games, openings, item floor, ways,
+legs, awareness, rail, pre-aim, schedules, overlap and 3.0d's readouts. Reads ctx and u."""
 import numpy as np
 import torch
 
@@ -9,8 +10,7 @@ from teacher.train import ctx30
 
 
 def _add_agg_game_rec(ctx, u, rec):
-    agg, agg_map, T, DT_MIN, NP, G, E_ = u.agg, u.agg_map, ctx.T, ctx30.DT_MIN, ctx.NP, ctx.G, ctx.E_
-    sim_min = T * DT_MIN * ctx.n_groups
+    agg, agg_map, T, DT_MIN, NP, E_ = u.agg, u.agg_map, ctx.T, ctx30.DT_MIN, ctx.NP, ctx.E_
     if "qhand" in agg:
         QH_ = np.asarray(agg["qhand"], np.float64).reshape(3, 4, -1)
         QM_, QS_ = np.asarray(agg["qhand_meet"], np.float64), np.asarray(agg["qhand_sw"], np.float64)
@@ -146,7 +146,7 @@ def _add_agg_game_rec(ctx, u, rec):
 
 def add_unify_and_tail_rec(ctx, u, rec, t_end):
     """Populate unify, rj_teach, item_floor, ways, legs, aware, rail, preaim, schedule, overlap, d30."""
-    a, pol, dev, agg, agg_map = ctx.a, ctx.pol, ctx.dev, u.agg, u.agg_map
+    a, pol, dev, agg = ctx.a, ctx.pol, ctx.dev, u.agg
     T, DT_MIN, NP, E_ = ctx.T, ctx30.DT_MIN, ctx.NP, ctx.E_
     if ctx.UNI_ON:
         with torch.no_grad():
@@ -167,20 +167,11 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
                              p_same=[round(float(x_), 4) for x_ in ua_[:, 2] / np.maximum(1.0, ua_[:, 0])])
             rec_u["moved"] = round(max(float((p_ - ctx.UNI_W0[n_]).abs().max()) for n_, p_ in pol.named_parameters() if n_ in ctx.UNI_W0), 7)
             rec["unify"] = rec_u
-    if ctx.CMB:
-        oa_ = ctx.ORDKL_ACC.cpu().numpy()
-        rec["ordkl"] = dict(opg=round(a.h2_opg, 5), ref=ctx.ORD_REF is not None, frames=int(oa_[0]),
-                            kl=round(float(oa_[1] / max(1.0, oa_[0])), 6), g_kl=round(float(oa_[2] / max(1.0, oa_[4])), 6),
-                            g_pg=round(float(oa_[3] / max(1.0, oa_[4])), 6))
-        ctx.ORDKL_ACC.zero_()
-    elif a.h2_opg < 0:
-        raise ValueError("invalid h2_opg")
     tr_n_, ov_n_ = float(np.sum(agg.get("rj_tries", 0))), float(np.sum(agg.get("rj_over", 0)))
     ra_ = u.rj_acc.cpu().numpy()
     rn_ = np.asarray(agg["rj_near"], np.float64) if np.size(agg.get("rj_near", 0)) == 7 else np.zeros(7)
     rec["rj_teach"] = dict(
-        w=round(float(u.rj_w), 5), fade=round(float(u.rj_fade), 3), trunk=a.rj_teach_trunk,
-        start=None if ctx.RJ_T0[0] is None else round(ctx.RJ_T0[0], 2), labelled=int(ra_[0]),
+        labelled=int(ra_[0]),
         jump=dict(read=int(ra_[1]), p=round(float(ra_[2] / max(1.0, ra_[1])), 4),
                   chose=round(float(ra_[3] / max(1.0, ra_[1])), 4), loss=round(float(ra_[4] / max(1.0, ra_[1])), 4)),
         fire=dict(read=int(ra_[5]), p=round(float(ra_[6] / max(1.0, ra_[5])), 4),

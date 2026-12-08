@@ -1,4 +1,6 @@
-"""Minibatch PPO, head2, auxiliary foretelling, belief/track, and teacher/MoveAim losses."""
+"""The minibatch's other terms (ppo_epoch30 adds them): the aux foretelling lesson (aux_loss), the brain's readout
+lessons with their isolation proofs (belief_track_loss), the item picker's PPO and value terms, the readouts of the movement labels and
+of the rocket jump's labels, and the movement-and-aim part's size cost (head2_and_teachers_loss). Reads ctx and u; writes u."""
 import numpy as np
 import torch
 import torch.nn as nn
@@ -12,7 +14,7 @@ from teacher import track_z as trz_
 from teacher.train import aux_labels30 as AL_
 from teacher.train import ctx30
 from teacher.train import move_aim as MA_
-from teacher.train.ppo_prep30 import aux_o, pi_t
+from teacher.train.ppo_prep30 import aux_o
 
 
 def aux_loss(ctx, u, chunk, hs_all, wgt, epoch):
@@ -165,7 +167,7 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
     return loss + u.trk_w * tl_
 
 
-def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, dst, dstm, hm, lv, A, wgt, wsum, epoch):
+def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch):
     """Compute item_floor telemetry, head2 PG/V loss, imitation/legs/rj telemetry, and MoveAim cost."""
     a, pol = ctx.a, ctx.pol
     loss_extra = wgt.new_zeros(())
@@ -234,17 +236,6 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, dst, dstm, hm, lv, A, wgt
                     u.h2_acc[9] += ho2_["gin_share"]
                     u.h2_acc[10] += 1.0
                 u.h2_acc[11] += (((r2_ - 1.0).abs() > ctx.clip).float() * m2_).sum()
-    if u.kick > 0:
-        tl = u.b_teach[:, chunk]
-        tm = (tl[..., 0] >= 0).float() * wgt
-        lt = sum(dstm[j].log_prob(tl[..., j].clamp(min=0)) * (tl[..., j] >= 0).float() for j in range(4))
-        u.kick_l = -(lt * tm).sum() / tm.sum().clamp(min=1.0)
-        loss_extra = loss_extra + u.kick * u.kick_l
-    if u.wk > 0:
-        wl_ = u.b_teach[:, chunk][..., 4]
-        wm_ = (wl_ >= 0).float() * wgt
-        u.wk_l = -(dst[6].log_prob(wl_.clamp(min=0)) * wm_).sum() / wm_.sum().clamp(min=1.0)
-        loss_extra = loss_extra + u.wk * u.wk_l
     if epoch == 0:
         L_ = u.b_lab[:, chunk].long()
         lm_ = (L_[..., 0] >= 0).float() * wgt
@@ -259,26 +250,19 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, dst, dstm, hm, lv, A, wgt
                 u.lt_acc[j] += torch.stack([lms_[j].sum(), (-lpj_ * lms_[j]).sum(), (hit_ * lms_[j]).sum(),
                                             (lpj_.exp() * lms_[j]).sum(), (lms_[j] * hd_).sum(), (hit_ * lms_[j] * hd_).sum()]).double()
             u.lt_fr += torch.stack([wgt.sum(), lm_.sum(), (lm_ * hd_).sum()]).double()
-    if u.b_rj is not None and (u.rj_w > 0 or epoch == 0):
-        yr_ = (u.b_rj[:, chunk] > 0).float() * wgt
-        Av_, Af_ = A[..., ctx.V_HEAD], A[..., ctx.FIRE_HEAD]
-        mj_ = yr_ * (1.0 if hm[ctx.V_HEAD] is None else hm[ctx.V_HEAD]) * (Av_ != 4).float()
-        mf_ = yr_ * (1.0 if hm[ctx.FIRE_HEAD] is None else hm[ctx.FIRE_HEAD])
-        one_ = torch.ones_like(Av_)
-        if u.rj_w > 0:
-            tr_ = a.rj_teach_trunk
-            dsr_ = ds if tr_ >= 1.0 else TP.dists(pi_t(ctx, u, tr_ * hs_all + (1.0 - tr_) * hs_all.detach()))
-            rj_l = (-(dsr_[ctx.V_HEAD].log_prob(one_) * mj_).sum() / mj_.sum().clamp(min=1.0)
-                    - (dsr_[ctx.FIRE_HEAD].log_prob(one_) * mf_).sum() / mf_.sum().clamp(min=1.0))
-            loss_extra = loss_extra + u.rj_w * rj_l
-        if epoch == 0:
-            with torch.no_grad():
-                pj_, pf_ = ds[ctx.V_HEAD].log_prob(one_), ds[ctx.FIRE_HEAD].log_prob(one_)
-                u.rj_acc += torch.stack([
-                    yr_.sum(), mj_.sum(), (pj_.exp() * mj_).sum(), ((Av_ == 1).float() * mj_).sum(), (-pj_ * mj_).sum(),
-                    mf_.sum(), (pf_.exp() * mf_).sum(), ((Af_ == 1).float() * mf_).sum(), (-pf_ * mf_).sum(),
-                    ((Av_ == 1).float() * (Af_ == 1).float() * mj_ * mf_).sum(), (mj_ * mf_).sum(), torch.zeros((), device=yr_.device),
-                ]).double()
+    if epoch == 0:                                           # (the rocket jump's labels: readouts only, no lesson)
+        with torch.no_grad():
+            yr_ = (u.b_rj[:, chunk] > 0).float() * wgt
+            Av_, Af_ = A[..., ctx.V_HEAD], A[..., ctx.FIRE_HEAD]
+            mj_ = yr_ * (1.0 if hm[ctx.V_HEAD] is None else hm[ctx.V_HEAD]) * (Av_ != 4).float()
+            mf_ = yr_ * (1.0 if hm[ctx.FIRE_HEAD] is None else hm[ctx.FIRE_HEAD])
+            one_ = torch.ones_like(Av_)
+            pj_, pf_ = ds[ctx.V_HEAD].log_prob(one_), ds[ctx.FIRE_HEAD].log_prob(one_)
+            u.rj_acc += torch.stack([
+                yr_.sum(), mj_.sum(), (pj_.exp() * mj_).sum(), ((Av_ == 1).float() * mj_).sum(), (-pj_ * mj_).sum(),
+                mf_.sum(), (pf_.exp() * mf_).sum(), ((Af_ == 1).float() * mf_).sum(), (-pf_ * mf_).sum(),
+                ((Av_ == 1).float() * (Af_ == 1).float() * mj_ * mf_).sum(), (mj_ * mf_).sum(), torch.zeros((), device=yr_.device),
+            ]).double()
     if ctx.MA_ON:
         p11c_ = MA_.eleven(u.B_KP[:, chunk]).to(hs_all.dtype)
         tdc_, pdc_ = ctx.TURN_T[A[..., 3].long()], ctx.PITCH_T[A[..., 4].long()]

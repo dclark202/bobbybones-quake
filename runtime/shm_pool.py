@@ -2,7 +2,6 @@
 import atexit
 from dataclasses import dataclass
 from multiprocessing import shared_memory
-import os
 import weakref
 
 import numpy as np

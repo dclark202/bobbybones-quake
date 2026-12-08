@@ -109,13 +109,12 @@ def play(job):
     from checks import view_readouts as VR_m
 
     mp, games, minutes, seed, swap = job["map"], int(job["games"]), float(job["minutes"]), int(job["seed"]), bool(job["swap"])
-    zones = settings.repo("sim/zones")
     from checks.torch_seats import TorchSeats as Driver, TorchSide as Side   # (the checks' one player: torch_policy's network, the rollout's draw)
     from checks.torch_seats import device as device_
     DEV_ = device_()                                         # (the CPU, one torch thread a game process)
     dkw_ = dict(device=DEV_[0])
-    pol = Side(job["he"], 1, zones, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
-    opp_pol = Side(job["opp"], 2, zones, **dkw_)
+    pol = Side(job["he"], 1, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
+    opp_pol = Side(job["opp"], 2, **dkw_)
     ss = job["seat_settings"]
     nav_ = settings.repo("data/maps/nav_{}_sim.json".format(mp))
     env = E.DuelEnv(settings.repo("data/maps/{}.bsp".format(mp)), n_matches=games, seed=seed, loadout="all",
@@ -154,13 +153,18 @@ def play(job):
     drv.start(env)                                           # (each side's lives at its own fade; the sides' streams and memories: the
     #                                                          check set the fade before its first step and the streams after it, and the
     #                                                          step reads neither stream nor memory)
+    if not abs(minutes * 60.0 - float(E.GAME_LEN)) < 1e-6:
+        raise ValueError("a check game is one whole game: {} minutes asked, the game's is {:g} s".format(minutes, float(E.GAME_LEN)))
+    env.stag_first[:] = False                                # every match begins a whole game at 0:00 on the first step: the training's
+    env._game_draw = lambda m_: (env._game_start(int(m_)), True)[1]   # staggered first games and its pro starts never in a check game
     groups, _, prev_done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
-    env.round_len = env.arena_len = 1e9                      # one game, no restarts
-    env.round_t[:] = 0.0
+    if not (env.game > 0).all() or env.g_tick.any() or not prev_done.all():
+        raise RuntimeError("the check's games did not all begin at 0:00: game {} clock {}".format(env.game.tolist(), env.g_tick.tolist()))
+    env.round_len = env.arena_len = 1e9                      # (a match's game ends by the game's own clock and overtime: its done)
     big = [E.RL, E.RG, E.LG]
     score = np.zeros(n)
     kills = np.zeros(n)
-    c = {k: np.zeros(2) for k in ("alive", "bare", "over150", "vis", "fire", "speed", "wp", "mega", "red", "yellow", "lives", "restarts",
+    c = {k: np.zeros(2) for k in ("alive", "bare", "over150", "vis", "fire", "speed", "wp", "mega", "red", "yellow", "lives",
                                   "standing", "stuck", "own_deaths", "fire_vis", "both", "lower", "higher", "vis_lower", "vis_higher", "empty", "empty_fire",
                                   "legs", "at400", "unseen_hits", "unseen_dmg", "exposed", "watching", "out", "out_rl", "out_rg", "out_lg",
                                   "own_rl", "own_rg", "own_lg", "keyact", "zoomed", "crouch", "walk")}
@@ -168,7 +172,6 @@ def play(job):
     life, got, was = np.zeros(n), np.zeros(n, bool), np.zeros(n, bool)
     first = [[], []]
     hp0, ar0, has0 = env.hp.copy(), env.armor.copy(), env.has[:, big].copy()
-    frames = int(minutes * 60 / E.DT)
     sc_ = SeatClock(E, env, ev, od, (job["rounds"][0], job["rounds"][1]))
     SK = [k for k in ["key_changes", "key_blocked", "dmg_h", "dmg_from_script", "w_dist", "close_v", "close_n", "know", "know_frames", "drops", "pick_drop",
                       "pick_drop_new", "self_dmg", "fall_dmg", "lob", "sc_frags_w"]
@@ -187,58 +190,57 @@ def play(job):
     NS_, SZ_ = len(SN_), np.zeros(n, np.int64)
     sty = dict(alive=np.zeros((2, NS_)), vis=np.zeros((2, NS_)), hand=np.zeros((2, NS_, 3)), frags=np.zeros((2, NS_)), deaths=np.zeros((2, NS_)),
                lives=np.zeros((2, NS_)))
-    OT_ = bool(E.OVERTIME)
-    end_ = frames
-    final = None
-    ot_n, reg_ = 0, None
+    REG = int(E.GAME_FRAMES)                                 # regulation: every match's first 10 minutes, all of them together
+    CAP = REG + int(round(float(E.OT_LEN) / E.DT)) * int(E.OT_CAP) + 2   # (no game is longer: a match still on past it is a fault)
     fw_ = np.zeros((2, len(E.WEAPONS)))
     VR_ = VR_m.ViewRec(E, env)
-    match_done = np.zeros(games, dtype=bool)
-    score_final = np.zeros((games, 2), dtype=np.float64)
-    kills_final = np.zeros((games, 2), dtype=np.float64)
-    swc_final = np.zeros((n, len(E.WEAPONS), 2), dtype=np.float64)
-    vr_keys_final = np.zeros((n, 2), dtype=np.float64)
-    live_ = np.zeros(games, dtype=bool)
+    match_done = np.zeros(games, dtype=bool)                 # a match is over when the game ends it (its done): the regulation's end
+    score_final = np.zeros((games, 2), dtype=np.float64)     # with the score not level, else the end of an overtime period, as the game's
+    swc_final = np.zeros((n, len(E.WEAPONS), 2), dtype=np.float64)   # own clock and overtime (OT_LEN, OT_CAP) decide
+    game_frames = np.zeros(games, dtype=np.int64)
+    ot_periods = np.zeros(games, dtype=np.int64)
+    kills_reg = vr_keys = reg_ = None
     t = -1
-    while t + 1 < end_:
+    while not match_done.all():
         t += 1
-        seat_active = np.repeat(live_ if final is not None else ~match_done, 2)
-        if final is None:
-            drv.watch.active = seat_active
+        if t >= CAP:
+            raise RuntimeError("matches {} still on after {} frames (the longest game is {})".format(np.nonzero(~match_done)[0].tolist(), t, CAP))
+        in_reg = t < REG
+        seat_active = np.repeat(~match_done, 2)
+        drv.watch.active = seat_active & in_reg
         sty_hold = {}
 
         def clock_():
             sty_hold["sty0"] = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
             sc_.before()
         a = drv.frame(env, groups, clock=clock_, done=prev_done)
-        if final is None:
-            m_ev, m_od = seat_active[ev], seat_active[od]
-            VR_.add_turn(ev[m_ev], pol.last_logits[m_ev], pol.dims, E.TURN)
-            VR_.add_turn(od[m_od], opp_pol.last_logits[m_od], opp_pol.dims, E.TURN)
+        if in_reg:
+            VR_.add_turn(ev, pol.last_logits, pol.dims, E.TURN)
+            VR_.add_turn(od, opp_pol.last_logits, opp_pol.dims, E.TURN)
         sty0 = sty_hold["sty0"]
         groups, r, prev_done, info = env.step(a)
-        if final is None:
+        if in_reg:
             drv.watch.after(env, info["events"])
-        c["restarts"][0] += int(prev_done[seat_active].any())
         died = np.zeros(n, bool)
         for e in info["events"]:
             v, k = int(e["victim"]), int(e["killer"])
             if not seat_active[v]:
                 continue
             died[v] = True
-            sty["deaths"][side[v], sty0[v]] += 1
+            if in_reg:
+                sty["deaths"][side[v], sty0[v]] += 1
             if k >= 0 and k != v:
                 score[k] += 1
-                kills[k] += 1
-                if final is None and int(e.get("weapon", -1)) >= 0:
-                    fw_[side[k], int(e["weapon"])] += 1
-                if final is None:
+                if in_reg:
+                    kills[k] += 1
                     sty["frags"][side[k], sty0[k]] += 1
+                if int(e.get("weapon", -1)) >= 0:
+                    fw_[side[k], int(e["weapon"])] += 1
             else:
                 score[v] -= 1
-                if final is None:
+                if in_reg:
                     c["own_deaths"][side[v]] += 1
-        if final is None:
+        if in_reg:
             alive = env.hp > 0
             nbig = env.has[:, big].sum(1)
             new = (alive & ~was) | died
@@ -246,19 +248,18 @@ def play(job):
             got &= ~new
             hit = alive & ~got & (nbig > 0)
             for s_ in (0, 1):
-                first[s_] += life[hit & (side == s_) & seat_active].tolist()
+                first[s_] += life[hit & (side == s_)].tolist()
             got |= hit
             same = alive & was & ~died
             gain_w = (env.has[:, big] & ~has0).sum(1) * same
             dh, da = (env.hp - hp0) * same, (env.armor - ar0) * same
             vis = env.visible & alive
             sty1 = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
-            na_, aa_, va_ = new & seat_active, alive & seat_active, vis & seat_active
-            np.add.at(sty["lives"], (side[na_], sty1[na_]), 1)
-            np.add.at(sty["alive"], (side[aa_], sty1[aa_]), 1)
-            np.add.at(sty["vis"], (side[va_], sty1[va_]), 1)
+            np.add.at(sty["lives"], (side[new], sty1[new]), 1)
+            np.add.at(sty["alive"], (side[alive], sty1[alive]), 1)
+            np.add.at(sty["vis"], (side[vis], sty1[vis]), 1)
             for j_, w_ in enumerate(big):
-                m_ = va_ & (env.weapon == w_)
+                m_ = vis & (env.weapon == w_)
                 np.add.at(sty["hand"], (side[m_], sty1[m_], j_), 1)
             spd = np.hypot(env.state[:, 3], env.state[:, 4])
             still = np.where(alive & (spd < 50.0) & ~died, still + E.DT, 0.0)
@@ -266,7 +267,7 @@ def play(job):
             both = alive & alive[other]
             up = env.state[:, 2] - env.state[other, 2]
             for s_ in (0, 1):
-                m = (side == s_) & seat_active
+                m = side == s_
                 c["both"][s_] += both[m].sum()
                 c["lower"][s_] += (both & (up < -48.0))[m].sum()
                 c["higher"][s_] += (both & (up > 48.0))[m].sum()
@@ -309,59 +310,34 @@ def play(job):
                 c["lives"][s_] += new[m].sum()
             was = alive.copy()
             hp0, ar0, has0 = env.hp.copy(), env.armor.copy(), env.has[:, big].copy()
-            VR_.add(env, died, active=seat_active)
+            VR_.add(env, died)
         sc_.after(t, info["events"])
-        done_m = prev_done.reshape(games, 2).any(1)
-        if final is None and t + 1 < frames:
-            newly_done = (~match_done) & done_m
-            if newly_done.any():
-                score_final[newly_done] = score.reshape(games, 2)[newly_done]
-                kills_final[newly_done] = kills.reshape(games, 2)[newly_done]
-                sm_ = np.repeat(newly_done, 2)
-                swc_final[sm_] = np.asarray(env.seat_wc, np.float64)[sm_]
-                vr_keys_final[sm_] = np.asarray(env.seat_keys, np.float64)[sm_]
-                match_done |= newly_done
-                if match_done.all():
-                    import copy as _cp
-                    reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first],
-                            {k: np.array(env.stats[k], np.float64).copy() for k in SK})
-                    final = score_final.copy()
-                    break
-        if t + 1 == end_:
-            sp_ = score.reshape(games, 2)
-            if final is None:
-                rem = ~match_done
-                score_final[rem] = sp_[rem]
-                kills_final[rem] = kills.reshape(games, 2)[rem]
-                sm_ = np.repeat(rem, 2)
-                swc_final[sm_] = np.asarray(env.seat_wc, np.float64)[sm_]
-                vr_keys_final[sm_] = np.asarray(env.seat_keys, np.float64)[sm_]
-                final = score_final.copy()
-                import copy as _cp
-                reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first],
-                        {k: np.array(env.stats[k], np.float64).copy() for k in SK})
-                live_ = rem & (final[:, 0] == final[:, 1])
-            else:
-                final[live_] = sp_[live_]
-                live_ = live_ & (sp_[:, 0] == sp_[:, 1])
-            if OT_ and live_.any() and ot_n < int(E.OT_CAP):
-                ot_n += 1
-                end_ += int(round(float(E.OT_LEN) / E.DT))
-        elif final is not None:
-            ot_done = live_ & done_m
-            if ot_done.any():
-                final[ot_done] = score.reshape(games, 2)[ot_done]
-                live_[ot_done] = False
-                if not live_.any():
-                    break
+        live_m = ~match_done
+        game_frames[live_m] += 1
+        ot_periods[live_m] = np.maximum(ot_periods[live_m], env.g_ot[live_m])   # (the game's count, before a new game sets it back)
+        ends = live_m & prev_done.reshape(games, 2).any(1)
+        if ends.any():
+            if t + 1 < REG:
+                raise RuntimeError("matches {} ended at frame {}, inside the regulation's {}".format(np.nonzero(ends)[0].tolist(), t + 1, REG))
+            score_final[ends] = score.reshape(games, 2)[ends]
+            sm_ = np.repeat(ends, 2)
+            swc_final[sm_] = np.asarray(env.seat_wc, np.float64)[sm_]
+            match_done |= ends
+        if t + 1 == REG:                                     # the regulation's end: its readouts, as the first repository's check kept them
+            import copy as _cp
+            kills_reg, vr_keys = kills.copy(), np.asarray(env.seat_keys, np.float64).copy()
+            reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first], {k: np.array(env.stats[k], np.float64).copy() for k in SK})
+    if not (game_frames >= REG).all():
+        raise RuntimeError("games shorter than the regulation: {}".format(game_frames.tolist()))
     c, sty, first, st_reg = reg_
     flip = slice(None, None, -1) if swap else slice(None)
-    return dict(score=final[:, flip].tolist(), kills=kills_final[:, flip].tolist(), c={k: v.tolist() for k, v in c.items()},
-                overtime_periods=ot_n, first=first, minutes=minutes, games=games, weapons=list(E.WEAPONS), clock=sc_.told(),
+    return dict(score=score_final[:, flip].tolist(), kills=kills_reg.reshape(-1, 2)[:, flip].tolist(), c={k: v.tolist() for k, v in c.items()},
+                overtime_periods=int(ot_periods.max()), game_frames=game_frames.tolist(), ot_by_game=ot_periods.tolist(),
+                first=first, minutes=minutes, games=games, weapons=list(E.WEAPONS), clock=sc_.told(),
                 sty={k: v.tolist() for k, v in sty.items()}, styles=SN_, delays=set_, fw=fw_.tolist(),
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
                 swc=[swc_final[side == s_].sum(0).tolist() for s_ in (0, 1)],
-                view=VR_.result(side, vr_keys_final),
+                view=VR_.result(side, vr_keys),
                 device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 
 

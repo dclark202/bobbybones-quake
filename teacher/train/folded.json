@@ -1,5 +1,5 @@
 {
- "about": "the folds' tests a kept trainer setting decides (teacher/train/proof/make_folded.py from fold1.json, fold2.json); settings30.check_folded refuses a value that changes one",
+ "about": "the tests of the trainer's settings whose other branch the carry deleted, at 3.0c's values (first made by a script deleted on 12-08; kept by hand since: a setting deleted from settings/train30.toml leaves this file with it); settings30.check_folded refuses a value that changes one; refuse_example holds a value each refuses (tests/d30/test_settings30.py)",
  "by_setting": {
   "ahead": [
    [
@@ -69,35 +69,9 @@
     {}
    ]
   ],
-  "demo_coef": [
-   [
-    "a.demo_coef > 0",
-    false,
-    {}
-   ],
-   [
-    "a.demo_coef <= 0",
-    true,
-    {}
-   ]
-  ],
   "ent_heads": [
    [
     "a.ent_heads",
-    true,
-    {}
-   ]
-  ],
-  "fade_start": [
-   [
-    "a.fade_start >= 0",
-    true,
-    {}
-   ]
-  ],
-  "h2_wadd": [
-   [
-    "a.h2_wadd >= 0",
     true,
     {}
    ]
@@ -109,41 +83,11 @@
     {}
    ]
   ],
-  "head2_copy": [
-   [
-    "a.head2_copy > 0",
-    false,
-    {}
-   ]
-  ],
-  "head2_gate": [
-   [
-    "a.head2_gate >= 0",
-    true,
-    {}
-   ]
-  ],
   "head2_lam": [
    [
     "a.head2_lam > 0",
     true,
     {}
-   ]
-  ],
-  "head2_open": [
-   [
-    "a.head2_open > 0",
-    false,
-    {}
-   ]
-  ],
-  "head2_wpg": [
-   [
-    "not (WMED and WCR and (float(a.head2_wpg) > 0))",
-    true,
-    {
-     "WMED": false
-    }
    ]
   ],
   "held": [
@@ -189,27 +133,6 @@
    [
     "a.legs_learn > 0",
     true,
-    {}
-   ]
-  ],
-  "lever": [
-   [
-    "not a.lever or FGT",
-    true,
-    {
-     "FGT": true
-    }
-   ]
-  ],
-  "lever_fix24": [
-   [
-    "a.lever_fix24 and FGR.get('it_px') is not None and (NE_ > 0)",
-    false,
-    {}
-   ],
-   [
-    "int(a.lever_fix24) == 1",
-    false,
     {}
    ]
   ],
@@ -283,13 +206,6 @@
     {}
    ]
   ],
-  "rj_teach_trunk": [
-   [
-    "0.0 <= a.rj_teach_trunk <= 1.0",
-    true,
-    {}
-   ]
-  ],
   "rule_fade_start": [
    [
     "a.rule_fade_start >= 0",
@@ -345,23 +261,14 @@
   "btoken_start": 17278.807862214246,
   "control_start": 19593.9,
   "control_warm": 60.0,
-  "demo_coef": 0.0,
   "ent_heads": "0,0,0.25,0,0,0,0.5,0,1,1,0.1,0.1,0",
-  "fade_start": 7214.898282571636,
-  "h2_wadd": 0.0,
   "head2_add": 1,
-  "head2_copy": 0.0,
-  "head2_gate": 0.0,
   "head2_lam": 0.998,
-  "head2_open": 0.0,
-  "head2_wpg": 0.0,
   "held": 1,
   "held_g": 1.0,
   "kl_heads": 1,
   "learn_nosync": 1,
   "legs_learn": 1.0,
-  "lever": 1,
-  "lever_fix24": 0,
   "lr_minutes": 1440.0,
   "lr_warm": 60.0,
   "lr_warm_start": 27088.03,
@@ -369,7 +276,6 @@
   "plan": 1,
   "pull_g": 2.0,
   "pull_h": 0,
-  "rj_teach_trunk": 0.05,
   "rule_fade_start": 18411.038983547685,
   "track_z": "zone:0.5,spd:0.25,dir:0.25",
   "win_value_start": 19593.9,
@@ -385,19 +291,12 @@
   "btoken_start": -1,
   "control_start": -1,
   "control_warm": 0,
-  "demo_coef": 1,
   "ent_heads": "",
-  "fade_start": -1,
-  "h2_wadd": -1,
   "head2_add": 0,
-  "head2_copy": 1,
-  "head2_gate": -1,
   "head2_lam": 0,
-  "head2_open": 1,
   "held_g": -1,
   "learn_nosync": 0,
   "legs_learn": 0,
-  "lever_fix24": 1,
   "lr_minutes": 0,
   "lr_warm": 0,
   "lr_warm_start": -1,
@@ -405,7 +304,6 @@
   "plan": 0,
   "pull_g": -1,
   "pull_h": -1,
-  "rj_teach_trunk": -1,
   "rule_fade_start": -1,
   "track_z": "",
   "win_value_start": -1,

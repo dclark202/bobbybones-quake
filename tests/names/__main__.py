@@ -19,7 +19,7 @@ COUNT = re.compile(r"(\d+) (passed|failed|xfailed|xpassed|error|errors|skipped)"
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("files", nargs="*", help="test file stems (test_inputs_self ...); none: all")
+    ap.add_argument("files", nargs="*", help="test file stems (test_inputs_own ...); none: all")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--logs", default=None, help="a folder for each file's pytest output (made if missing)")
     a = ap.parse_args()

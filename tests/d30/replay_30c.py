@@ -2,7 +2,7 @@
 the carry's replay (tests/replay/play.py, unchanged) run with the settings file's per-player block laid over by settings.use, every
 3.0d name at its 3.0c value, the rest of the block as the file has it. Each recording in a process of its own, as tests.replay does.
 
-    python -m tests.d30.replay_30c <recording.npz> [...] [--jobs 4] [--game-root <tree>] [--report <json>] [--work <folder>]
+    python -m tests.d30.replay_30c <recording.npz> [...] [--jobs 4] [--report <json>] [--work <folder>]
 
 The arguments are tests.replay's. Feeds the decision: does a seat at 3.0c's values still play 3.0c's game to the bit after a 3.0d
 change to the game?"""
@@ -13,13 +13,6 @@ import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-
-
-def _root():
-    """the --game-root given (the tree replayed), else this one"""
-    if "--game-root" in sys.argv:
-        return os.path.abspath(sys.argv[sys.argv.index("--game-root") + 1])
-    return ROOT
 
 
 def use_30c(root):
@@ -36,7 +29,7 @@ def use_30c(root):
 
 
 def main():
-    root = _root()
+    root = ROOT
     sys.path.insert(0, root)
     changed = use_30c(root)
     from tests.replay import play as P

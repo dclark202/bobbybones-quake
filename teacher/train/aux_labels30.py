@@ -1,4 +1,5 @@
-"""Hindsight auxiliary label generation, way predictability measure, and quantile helpers."""
+"""The aux foretelling lesson's labels made in hindsight from a rollout's truth columns (aux2_labels), the way measure,
+and quantile helpers."""
 import math
 import numpy as np
 

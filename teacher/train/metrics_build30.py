@@ -1,21 +1,20 @@
-"""Telemetry record builders for metrics.jsonl (game/map/head2/aux/legs/d30 blocks)."""
+"""The update's record (metrics.jsonl), first part: the game's counters by map, the item picker's, the held draw's, the
+fight part's, the plan's and the pull's blocks, the brain readouts', the gates' and the win value's. Reads ctx and u."""
 import numpy as np
 import torch
 
 from teacher import ahead as ahead_
-from teacher import head2 as head2_
 from teacher import track as track_
 from teacher import track_z as trz_
 from teacher.train import aux_fight30 as AF_
 from teacher.train import aux_labels30 as AL_
-from teacher.train import aux_track30 as AT_
 from teacher.train import ctx30
 from teacher.train.setup_net30 import group_lr
 
 
 def build_base_rec(ctx, u, t_end):
     """Build top-level scalar, simulator, per-map, weapon, and overlap telemetry fields."""
-    a, pol, dev = ctx.a, ctx.pol, ctx.dev
+    pol, dev = ctx.pol, ctx.dev
     agg, agg_map, T, DT_MIN, NP, G = u.agg, u.agg_map, ctx.T, ctx30.DT_MIN, ctx.NP, ctx.G
     sim_min = T * DT_MIN * ctx.n_groups
     LG_ = np.atleast_1d(agg.get("legs", np.zeros(8)))
@@ -180,13 +179,11 @@ def build_base_rec(ctx, u, t_end):
         keys=dict(asked_per_s=round(float(agg["key_asked"] / max(1.0, G * sim_min * 60)), 2),
                   changes_per_s=round(float(agg["key_changes"] / max(1.0, G * sim_min * 60)), 2),
                   refused=round(float(agg["key_blocked"] / max(1.0, agg["key_blocked"] + agg["key_changes"])), 3)),
-        teach=[round(u.kick, 3), round(float(u.kick_l), 3)],
         intent_rule_agree=[round(u.IR_AGREE[0] / max(1.0, u.IR_AGREE[1]), 4), int(u.IR_AGREE[1])],
         rule_contest=round(float(np.atleast_1d(agg.get("rule_contest", np.zeros(2)))[0]) / max(1.0, float(np.atleast_1d(agg.get("rule_contest", np.zeros(2)))[-1])), 4),
         rule_hunt=round(float(np.atleast_1d(agg.get("rule_hunt", np.zeros(2)))[0]) / max(1.0, float(np.atleast_1d(agg.get("rule_hunt", np.zeros(2)))[-1])), 4),
         contact=[round(float(x_), 1) for x_ in np.atleast_1d(agg.get("contact", np.zeros(5)))],
         rule_blind=round(float(np.atleast_1d(agg.get("rule_blind", np.zeros(2)))[0]) / max(1.0, float(np.atleast_1d(agg.get("rule_blind", np.zeros(2)))[-1])), 4),
-        weapon_teach=[round(u.wk, 3), round(float(u.wk_l), 3)],
         weapon_rule_agree=round(float(agg.get("wrule_agree", 0) / max(1, agg.get("wrule_frames", 0))), 3),
         stack=dict(over=round(float(agg.get("stack_over", 0)) / max(1, agg.get("stack_frames", 0)), 3),
                    big_weapons=round(float(agg.get("stack_big", 0)) / max(1, agg.get("stack_frames", 0)), 2),
@@ -202,8 +199,6 @@ def build_base_rec(ctx, u, t_end):
             dmg_with_it=round(float(sy_[6] / max(1.0, sy_[5])), 3),
             frags_per_death=round(float(sy_[8] / max(1.0, sy_[9])), 2),
         ) for nm_, sy_ in zip(("general", "rockets", "rail", "lightning"), agg["style"])} if "style" in agg else {},
-        demo=dict(weight=round(u.demo_w, 3), loss=round(float(u.demo_l), 3), keys_right=round(u.demo_acc[0], 3),
-                  vertical_right=round(u.demo_acc[1], 3), turn_within_one_bin=round(u.demo_acc[2], 3)),
         crouch=round(float(agg["duck_frames"] / max(1, agg["play_frames"])), 3),
         walk=round(float(agg["walk_frames"] / max(1, agg["play_frames"])), 3),
         fall_dmg_per_min=round(float(agg["fall_dmg"] / (G * sim_min)), 2),
@@ -214,7 +209,7 @@ def build_base_rec(ctx, u, t_end):
         vs_snapshot_kill_share=round(u.lk[0] / max(1, u.lk[0] + u.lk[1]), 3) if u.R_SN and not u.R_VA else None,
         vs_anchor_kill_share=round(u.lk[0] / max(1, u.lk[0] + u.lk[1]), 3) if u.R_SN and u.R_VA else None,
         league_size=u.R_NS, entropy=round(float(u.en), 3), close_p=round(u.close_p, 2),
-        time=dict(rollout=round(u.T_ROLL, 1), learn=round(t_end - u.t_learn, 1), rollout_parts=u.R.get("RP")),
+        time=dict(rollout=round(u.T_ROLL, 1), learn=round(t_end - u.t_learn, 1), rollout_parts=u.R.get("RP"), learn_parts=u.LEARN_PARTS),
         gpu=dict(peak_gb=round(torch.cuda.max_memory_allocated() / 1e9, 2),
                  held_gb=round(torch.cuda.memory_reserved() / 1e9, 2)) if dev.type == "cuda" else None,
         long=dict(share=round(u.long_c, 3), gap=round(u.long_gap, 4)),
@@ -249,10 +244,9 @@ def add_head2_pull_rec(ctx, u, rec):
         with torch.no_grad():
             pin_ = pol.head2.plan_in.weight.norm()
         rec["head2"] = dict(
-            gate=round(u.H2G_R, 5), mix=round(u.H2M_R, 5), mix_learnt=round(float(pol.head2.mix), 5),
-            gate_learnt=round(float(pol.head2.gate), 5),
+            gate=round(float(pol.head2.gate), 5), mix=round(float(pol.head2.mix), 5),
             is_w=round(float(u.ISW2.mean()), 4) if u.ISW2 is not None else None, seek_w=round(a.intent_seek_w, 5),
-            add=round(float(pol.head2.add), 3), hscale=round(float(ctx.H2_HS[0]), 5) if ctx.H2HS_ON else None,
+            add=round(float(pol.head2.add), 3),
             h2_cpay=round(float(a.h2_cpay), 5),
             raw_max=round(float(ha2_[25]), 4), hands_max=round(float(ha2_[26]), 4), hands_scaled_max=round(float(ha2_[27]), 4),
             rule13_flags=[k_ for k_, v_ in (("raw_max", ha2_[25]), ("hands_max", ha2_[26])) if v_ > 40.0],
@@ -260,7 +254,7 @@ def add_head2_pull_rec(ctx, u, rec):
             raw=round(float(ha2_[18] / max(1.0, ha2_[6])), 5), cos=round(float(ha2_[19] / max(1.0, ha2_[20])), 4),
             l2=dict(wd=a.h2_l2, rows_w=round(float(pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + int(ctx.H2L["n_target"])].norm()), 4),
                     head_w=round(float(pol.head2.target.weight.norm()), 4)),
-            sum=round(float(ha2_[21] / max(1.0, ha2_[6])), 5), norm_cap=None, cap=a.head2_cap, open_min=a.head2_open,
+            sum=round(float(ha2_[21] / max(1.0, ha2_[6])), 5),
             pg_w=round(ctx.H2_PG_[0] * a.h2_pg, 4), plan_grad=a.h2_plan_grad,
             pg_loss=round(float(ha2_[1] / max(1.0, ha2_[6])), 5), v_loss=round(float(ha2_[2] / max(1.0, ha2_[0])), 5),
             plan=round(float(ha2_[3] / max(1.0, ha2_[0])), 4), gin_share=round(float(ha2_[9] / max(1.0, ha2_[10])), 6),
@@ -321,10 +315,6 @@ def add_head2_pull_rec(ctx, u, rec):
                     parts=dict(hands=h2r_.get("hands"), head=h2r_.get("raw"), pull=round(float(pz_[1] / max(1.0, pz_[2])), 5)),
                     plan_w=round(float(ctx.PLAN.l3.weight.norm()), 5), decay=a.h2_l2, every=int(ctx.PLAN_L["every"]),
                 )
-        if ctx.WCR or ctx.WPN:
-            wa_ = u.WP_ACC.cpu().numpy()
-            q_ = lambda x_, y_, d_=4: round(float(x_) / max(1.0, float(y_)), d_)
-            rec["weapon"] = dict(frames=int(wa_[0]), pg=q_(wa_[1], wa_[0], 6), clip_share=q_(wa_[2], wa_[0]), kl=q_(wa_[3], wa_[4], 6))
         rec["pay_of"] = dict(hands="the pay table + the win part as today", head_old="his whole pay (the table + the win part)", head_ins=None)
         if u.agg.get("ji_n"):                                # (JUDGE_ITEMS) the head's win stream a game seat-frame: its size, the judge's
             jn_ = float(u.agg["ji_n"])                       # without the items, and the items' part (|head - judge|), summed by the workers

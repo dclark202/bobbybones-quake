@@ -1,4 +1,10 @@
-"""Rollout worker subprocess loop and numpy environment packers (never imports torch at module top level)."""
+"""A rollout worker: one simulator process running `matches` games on one map (worker()), and the numpy packers of what it sends.
+
+Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, aux, legs_x,
+route_items, fingers); the trainer answers with its shared-memory slot ("shm"). Each "step" message is (actions, the movement
+network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
+legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
+frame ("delta": counters and per-seat lists). Never imports torch at module level."""
 import os
 import sys
 import time
@@ -107,7 +113,7 @@ def worker(remote, map_name, matches, seed):
     shm_slot = None
     try:
         remote.send(dict(                                     # (the first frame: the shared memory's shapes are read from it)
-            obs=E_.flatten(env.observe()), teach=env.teach.copy(), aux=env.aux(), legs_x=env.legs_prep(),
+            obs=E_.flatten(env.observe()), aux=env.aux(), legs_x=env.legs_prep(),
             route_items=sorted(set(E_.INTENTS.index(l_) for l_ in (getattr(env, "route_goal", None) or ())
                                    if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),
             fingers=fingers_of(env),
@@ -149,7 +155,6 @@ def worker(remote, map_name, matches, seed):
                 shm_slot["legs_x"][:] = lx_
                 shm_slot["rew"][:] = rew
                 shm_slot["done"][:] = done
-                shm_slot["teach"][:] = env.teach
                 shm_slot["aux"][:] = aux_arr
                 remote.send(dict(
                     delta=delta,

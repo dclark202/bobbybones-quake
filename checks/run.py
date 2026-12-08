@@ -149,7 +149,9 @@ def aggregate(mp, res, minutes):
     return dict(games=G, minutes=minutes, clock=res[0].get("clock"), frag_share=round(share(kl), 3),
                 frag_share_95=[round(float(np.percentile(boot, 2.5)), 3), round(float(np.percentile(boot, 97.5)), 3)],
                 won=int((sc[:, 0] > sc[:, 1]).sum()), drawn=int((sc[:, 0] == sc[:, 1]).sum()), lost=int((sc[:, 0] < sc[:, 1]).sum()),
-                restarts=int(sum(r["c"]["restarts"][0] for r in res)), **row)
+                game_frames=[int(min(f_ for r in res for f_ in r["game_frames"])), int(max(f_ for r in res for f_ in r["game_frames"]))],
+                overtime_games=int(sum(o_ > 0 for r in res for o_ in r["ot_by_game"])),
+                overtime_by_game=[int(o_) for r in res for o_ in r["ot_by_game"]], **row)
 
 
 def map_lines(mp, o, he, opp):

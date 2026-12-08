@@ -1,4 +1,9 @@
-"""Pre-epoch PPO prep: played-dial restore, sequence forward pass, proximal IS weights, GAE, and aux/track labels."""
+"""An update's preparation (prep_update): R unpacked into u, the next rollout launched (overlap), the proximal pass at the
+played weights (its log-probabilities and values: the importance weights), the advantages (GAE, the long value's share, the item
+picker's own), the aux and brain-readout labels. seq_pass is the one sequence forward pass of the learning (the proximal pass and every
+PPO minibatch).
+
+Reads ctx and R; writes u (and ctx's obs statistics, the way store, the learning rates)."""
 import time
 from types import SimpleNamespace
 
@@ -6,7 +11,6 @@ import numpy as np
 import torch
 
 from teacher import ahead as ahead_
-from teacher import belief as belief_
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
@@ -16,27 +20,18 @@ from teacher import track_z as trz_
 from teacher.train import aux_labels30 as AL_
 from teacher.train import ctx30, settings30
 from teacher.train import move_aim as MA_
-from teacher.train.pre_rollout30 import launch, rj_teach_w, trz_lesson_w, ah_lesson_w, trk_lesson_w
+from teacher.train.pre_rollout30 import launch, trz_lesson_w, ah_lesson_w, trk_lesson_w
 from teacher.train.setup_layout30 import head_masks
 
 
 def rd_of(u, chunk_):
-    if u.B_RCRF is not None:
-        return (u.B_RDRF[:, chunk_] if u.B_RDRF is not None else None, u.B_RCEF[:, chunk_], u.B_RCRF[:, chunk_])
-    if u.B_RCEF is not None:
-        return (u.B_RDRF[:, chunk_] if u.B_RDRF is not None else None, u.B_RCEF[:, chunk_])
-    return u.B_RDRF[:, chunk_] if u.B_RDRF is not None else None
+    """the drill frames of these players [T, n] as 0/1 (head_masks' rd)"""
+    return u.B_RDRF[:, chunk_]
 
 
 def played_at(ctx, u):
     """Restore rollout's gates/mix/dials onto `pol` so learning evaluates at played values."""
     pol = ctx.pol
-    if ctx.H2:
-        with torch.no_grad():
-            pol.head2.gate.fill_(u.H2G_R)
-            pol.head2.mix.fill_(u.H2M_R)
-            if ctx.H2HS_ON:
-                pol.head2.add.fill_(u.H2A_R)
     if ctx.BTOK:
         pol.attn.bgate = u.BTG_R if u.B_BTOK is not None else 0.0
     if ctx.RF:
@@ -65,24 +60,8 @@ def h2pi_(ctx, u, hs_):
     return lg_
 
 
-def pi_t(ctx, u, z_):
-    lg_ = ctx.pol.pi(z_)
-    if ctx.H2 and not u.H2ADD:
-        ho2_ = u.HO2_[0]
-        lg_ = head2_.mix_in(lg_, (None, ho2_["bias"].detach(), ho2_["k"], ho2_["raw"].detach(), ho2_["a"]), ctx.HD_I0)
-    return lg_ if u.UG_[0] is None else lg_ + u.UG_[0].detach()
-
-
 def aux_o(ctx, name, hx_):
     return getattr(ctx.pol.aux, name)(hx_)
-
-
-def _vsel(ctx, u, hs_, chunk_):
-    v_ = ctx.pol.v(hs_).squeeze(-1)
-    if (u.B_RCRF is not None or (ctx.MOVE25_ON and u.B_RCE is not None)) and bool(u.B_RCE[:, chunk_].any()):
-        vr_ = ctx.pol.vr(hs_).squeeze(-1)
-        v_ = torch.where(u.B_RCE[:, chunk_], vr_, v_)
-    return v_
 
 
 def seq_pass(ctx, u, chunk, hh, xs_over=None):
@@ -142,7 +121,7 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         ac_ = u.b_act[:, chunk]
         lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
                                    ac_[..., 3], ac_[..., 4], ctx.TURN_T, ctx.PITCH_T)
-    v_out_ = _vsel(ctx, u, hs_a, chunk)
+    v_out_ = ctx.pol.v(hs_a).squeeze(-1)
     v2_out_ = pol.v2(hs_a)
     return lg_out_.float(), v_out_.float(), hs_a.float(), (v2_out_.float() if v2_out_ is not None else None)
 
@@ -170,10 +149,7 @@ def _gae(ctx, u):
     long_gap = float((adv2[..., 1] - adv2[..., 0]).abs().mean() / (adv.abs().mean() + 1e-8))
     if a.long_cap > 0 and long_c * long_gap > a.long_cap:
         long_c = a.long_cap / long_gap
-    if u.B_RCRF is not None or (ctx.MOVE25_ON and u.B_RCEF is not None):
-        adv = adv + long_c * (adv2[..., 1] - adv2[..., 0]) * (1.0 - u.B_RCEF)
-    else:
-        adv = adv + long_c * (adv2[..., 1] - adv2[..., 0])
+    adv = adv + long_c * (adv2[..., 1] - adv2[..., 0])
     return adv, ret, ret2, long_c, long_gap
 
 
@@ -200,40 +176,29 @@ def _proof_worst(ctx, u, ltp_, R, ch_d_, wpm_):
 
 def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     """Unpack rollout `R`, overlap-launch next rollout, compute IS weights, GAE, and aux/track labels."""
-    a, pol, dev, T, N, BK = ctx.a, ctx.pol, ctx.dev, ctx.T, ctx.N, ctx.BK
+    a, pol, dev, T, N = ctx.a, ctx.pol, ctx.dev, ctx.T, ctx.N
     u = SimpleNamespace(update=update, R=R, RM=RM, t_prev=t_prev, ovl_wait=ovl_wait)
     for k_ in ("b_obs", "b_hq", "b_rl", "b_val2", "b_act", "b_logp", "b_val", "b_rew", "b_done", "b_w", "b_live",
-               "b_dec", "b_ll", "b_so", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_teach", "b_aux",
-               "b_ht", "b_bel", "b_ev", "b_wg", "b_wb", "b_hand", "h0", "raw", "agg", "agg_map", "lk", "keep_raw", "t_roll"):
+               "b_dec", "b_ll", "b_so", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_aux",
+               "b_ht", "b_bel", "h0", "raw", "agg", "agg_map", "lk", "keep_raw", "t_roll"):
         setattr(u, k_, R[k_])
-    u.B_RDR = R.get("b_rdr")
-    u.B_RDRF = u.B_RDR.float() if u.B_RDR is not None else None
-    u.B_RCE = R.get("b_rce") if ctx.MOVE25_ON else None
-    u.B_RCEF = u.B_RCE.float() if u.B_RCE is not None else None
-    u.B_RCR = R.get("b_rcr") if ctx.MOVE25_ON else None
-    u.B_RCRF = u.B_RCR.float() if u.B_RCR is not None else None
-    u.B_HO = ((u.B_RDR | u.B_RCE) if u.B_RDR is not None else u.B_RCE) if u.B_RCE is not None else u.B_RDR
-    u.B_HOF = u.B_HO.float() if u.B_HO is not None else None
+    u.B_RDR = R["b_rdr"]                                     # (the drill frames: held out of the target's and the weapon key's terms)
+    u.B_RDRF = u.B_RDR.float()
+    u.B_HO, u.B_HOF = u.B_RDR, u.B_RDRF
     u.RDR_ACC = [0.0, 0.0]
-    u.VR_ACC = [0.0, 0.0] if ctx.MOVE25_ON else None
     u.RDR_SKIP = [0]
-    u.B_WD = R.get("b_wd")
     with torch.no_grad():
         ir_m_ = (u.b_iteach >= 0) & (u.b_live > 0) & (u.b_w > 0)
         u.IR_AGREE = [float(((u.b_act[..., ctx.I_HEAD] == u.b_iteach) & ir_m_).sum()), float(ir_m_.sum())]
-    u.b_rj, u.b_rjc = R.get("b_rj"), R.get("b_rjc")
+    u.b_rj = R["b_rj"]
     u.CTL_B, u.WV_B, u.BS0 = R.pop("ctl_b", None), R.pop("wv", None), R.get("bs0")
-    u.B_U2, u.B_VH, u.B_LPI, u.H2_S0V0, u.H2G_R = R["b_u2"], R["b_vh"], R["b_lpi"], R["h2s0"], float(R["h2g"])
-    u.H2M_R = float(R.get("h2m") or 0.0)
+    u.B_U2, u.B_VH, u.B_LPI, u.H2_S0V0 = R["b_u2"], R["b_vh"], R["b_lpi"], R["h2s0"]
     u.B_W24, u.CFG_R, u.W24G_R = R.get("b_w24"), float(R.get("cfg") or 0.0), float(R.get("w24g") or 0.0)
-    u.H2A_R = float(R["h2a"]) if R.get("h2a") is not None else 1.0
     u.LYG_R = float(R["lyg"]) if R.get("lyg") is not None else 1.0
     u.LYGG_R = float(R["lygg"]) if R.get("lygg") is not None else 0.0
     u.LLFG_R = float(R["llf"]) if R.get("llf") is not None else 0.0
-    u.MBL_R, u.UF_R, u.LPY_R, u.LSF_R = float(R.get("mbl") or 0.0), float(R.get("uf") or 0.0), float(R.get("lpy") or 0.0), float(R.get("lsf") or 0.0)
     u.TMG_R = float(R["tmg"]) if R.get("tmg") is not None else float(ctx.TURN_MID_G[0])
-    u.LSM_R = float(R["lsm"]) if R.get("lsm") is not None else float(ctx.LEGS_SMOOTH_M[0])
-    u.DTF_R, u.H2CP_R = R.get("dtf"), float(R.get("h2cpg") or 0.0)
+    u.DTF_R = R.get("dtf")
     u.D30_R = (R["d30"].clone(), tuple(R["dice_ms"]), float(R["h2_cpay"]))
     ctx.DICE_IN_FORCE[0] = float(R["dice_ms"][0])
     u.W24_ACC = [0.0, 0.0]
@@ -245,10 +210,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.MA_ACC = torch.zeros(8, dtype=torch.float64, device=dev)
     u.B_PULL, u.PULL_R = R.get("b_pull"), R.get("pull")
     u.PULL_WORST, u.PULL_ERR = [None, None], [None, None]
-    u.B_LPW, u.B_LPF = R.get("b_lpw"), R.get("b_lpf")
     u.FGR = R.get("fg")
     u.B_LEV = u.FGR["b_lev"] if (u.FGR is not None and u.FGR.get("lever")) else None
-    u.B_LT = u.b_live
     u.B_BTOK, u.BTG_R, u.RFG_R, u.BFG_R = R.get("b_btok"), float(R.get("btg") or 0.0), float(R.get("rfg") or 0.0), float(R.get("bfg") or 0.0)
     played_at(ctx, u)
     for m_, f_, t_, p_ in R["trips"]:
@@ -288,26 +251,15 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         g["lr"] = lr_now * g.get("lr_scale", 1.0)
     u.lr_now, u.n_mb = lr_now, a.minibatches
     u.DN_H, u.WP_H = u.b_done.cpu(), (u.b_w > 0).cpu()
-    u.kick = a.teach * max(0.0, 1.0 - (u.mins - ctx.fade0) / a.teach_minutes)
-    u.kick_l = torch.zeros(())
-    u.wk = a.weapon_teach * max(0.0, 1.0 - (u.mins - ctx.fade0) / a.weapon_teach_minutes)
-    u.wk_l = torch.zeros(())
     u.lt_acc = torch.zeros(4, 6, dtype=torch.float64, device=dev)
     u.lt_fr = torch.zeros(3, dtype=torch.float64, device=dev)
-    u.rj_w, u.rj_fade = rj_teach_w(u.mins)
     u.rj_acc = torch.zeros(12, dtype=torch.float64, device=dev)
-    u.hd_acc = torch.zeros(7, dtype=torch.float64, device=dev)
-    u.demo_w, u.demo_l, u.demo_acc = a.demo_coef, torch.zeros(()), [0.0, 0.0, 0.0]
     u.HO_, u.HO2_, u.H2ADD = [None, [], False], [None], bool(ctx.H2 and a.head2_add)
     u.UG_, u.XS_ = [None, None, None], [None]
     _px_merges = max(1, u.n_mb // max(1, a.overlap_prox_merge))
     with torch.no_grad():
         LP_PX = torch.zeros(T, N, device=dev)
         LPI_PX = torch.zeros(T, N, device=dev) if ctx.H2 else None
-        LPW_PX = torch.zeros(T, N, device=dev) if ctx.WCR else None
-        LPF_PX = torch.zeros(T, N, device=dev) if ctx.FCR else None
-        if a.lever_fix24 and u.FGR is not None and u.FGR.get("ev"):
-            pass
         V_PX = torch.zeros(T, N, device=dev)
         V2_PX = torch.zeros(T, N, 2, device=dev)
         old_h = torch.zeros(T, N, len(ctx.ACTION_DIMS), device=dev) if (a.kl_heads and (update % a.kl_heads == 0 or update <= 20)) else None
@@ -315,8 +267,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         for chunk, ch_h in zip(torch.arange(N, device=dev).chunk(_px_merges), torch.arange(N).chunk(_px_merges)):
             ctx.CHK_[:] = [ch_h, chunk]
             lg_, v_, _, v2_ = seq_pass(ctx, u, chunk, u.h0[chunk])
-            hm_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_ll[:, chunk], u.b_lo[:, chunk],
-                             u.b_act[:, chunk], u.b_so[:, chunk], rd=rd_of(u, chunk))
+            hm_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk], rd=rd_of(u, chunk))
             lp_ = 0
             for j, dd in enumerate(TP.dists(lg_)):
                 l_ = dd.log_prob(u.b_act[:, chunk, j])
@@ -324,10 +275,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                     old_h[:, chunk, j] = l_
                 if LPI_PX is not None and j == ctx.I_HEAD:
                     LPI_PX[:, chunk] = l_
-                if LPW_PX is not None and j == ctx.HAND_HEAD:
-                    LPW_PX[:, chunk] = l_
-                if LPF_PX is not None and j == 5:
-                    LPF_PX[:, chunk] = l_
                 lp_ = lp_ + l_ * (1.0 if hm_[j] is None else hm_[j])
             lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
             lp_ = lp_ + TP.legs_lp(lgl_, u.b_lr[:, chunk], u.b_dec[:, chunk], u.b_lo[:, chunk])[0]
@@ -335,11 +282,9 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         w_ = u.b_w
         d_ = u.b_logp - LP_PX
         r_ = (-d_).clamp(max=30.0).exp()
-        u.LP_PX, u.LPI_PX, u.LPW_PX, u.LPF_PX, u.old_h = LP_PX, LPI_PX, LPW_PX, LPF_PX, old_h
+        u.LP_PX, u.LPI_PX, u.old_h = LP_PX, LPI_PX, old_h
         u.ISW = r_.clamp(max=a.overlap_is_cap)
         u.ISW2 = (LPI_PX - u.B_LPI).clamp(max=30.0).exp().clamp(max=a.overlap_is_cap) if LPI_PX is not None else None
-        u.ISWW = (LPW_PX - u.B_LPW).clamp(max=30.0).exp().clamp(max=a.overlap_is_cap) if LPW_PX is not None else None
-        u.ISWF = (LPF_PX - u.B_LPF).clamp(max=30.0).exp().clamp(max=a.overlap_is_cap) if LPF_PX is not None else None
         u.OV_ = torch.stack([w_.sum(), (d_ * w_).sum(), (((r_ - 1.0).abs() > ctx.clip).float() * w_).sum(),
                              ((r_ - 1.0).abs() * w_).sum(), ((V_PX - u.b_val[:T]).abs() * w_).sum(),
                              (r_.clamp(max=1e3) * w_).sum()]).double().cpu()
@@ -360,7 +305,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.H2_PAYS = [float(u.B_HR.abs().mean()), float(u.b_rew.abs().mean())]
     u.ADV_H, u.RET_H = head2_.gae(u.B_HR, u.B_VH, u.b_done, float(ctx.H2L["gamma"]), a.head2_lam)
     u.h2_acc = torch.zeros(28, dtype=torch.float64, device=dev)
-    u.WP_ACC = torch.zeros(12, dtype=torch.float64, device=dev)
     u.LP0 = [None]
     u.IF_ACC = torch.zeros(len(ctx.IF_MAPS), ctx.IF_OK.shape[1], device=dev)
     u.IF_CNT = torch.zeros(len(ctx.IF_MAPS), device=dev)

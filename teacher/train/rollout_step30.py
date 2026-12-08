@@ -1,24 +1,23 @@
-"""Rollout state initialization and per-frame step helpers (shared memory + SNAP_IDX opp optimization)."""
+"""A rollout's state (init_rollout_state: its buffers, the carry unpacked into rs) and its frame's network half
+(run_net_and_draw_step): his network and the league's on their own seats, the brain's tick, the item picker's tick, the plan's pull,
+the fight part's lever, the draw (draw30.frame), the held draw of his target, the rows the side lessons keep.
+
+Reads ctx and C; writes rs (and the rings on ctx: the tracker's, the control's, the win value's stream)."""
 from types import SimpleNamespace
 
 import numpy as np
 import torch
 
-from teacher import belief as belief_
 from teacher import change_kinds as chgk_
 from teacher import control as control_
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
-from teacher import slowplan as slowplan_
-from teacher import torch_policy as TP
 from teacher import tracker as tracker_
 from teacher import win_value as wv_
 from teacher.train import aux_track30 as AT_
-from teacher.train import ctx30
 from teacher.train import draw30 as DRAW30_
 from teacher.train import pre_rollout30 as PR_
-from teacher.train.setup_layout30 import bel_check, head_masks
-from teacher.train.worker30 import Fingers
+from teacher.train.setup_layout30 import bel_check
 
 
 def _ensure_trk_rings(ctx, upd):
@@ -41,16 +40,13 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     """Allocate all per-rollout device/host buffers and extract carry state into a SimpleNamespace."""
     a, dev, N, T, BK, E_ = ctx.a, ctx.dev, ctx.N, ctx.T, ctx.BK, ctx.E_
     rs = SimpleNamespace()
-    rs.obs, rs.teach, rs.hand, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
-        C[k_] for k_ in ("obs", "teach", "hand", "aux", "legs_x", "scr", "h", "h_opp")
+    rs.obs, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
+        C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
     rs.rdr_np = C.get("rdr") if C.get("rdr") is not None else np.zeros(N, np.int8)
     rs.b_rdr = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.b_rdx = torch.zeros(T, N, dtype=torch.bool, device=dev)
-    rs.b_rce = torch.zeros(T, N, dtype=torch.bool, device=dev) if ctx.MOVE25_ON else None
-    rs.b_rcr = torch.zeros(T, N, dtype=torch.bool, device=dev) if ctx.MOVE25_ON else None
-    rs.b_hand = torch.zeros_like(ctx.B_HAND) if ctx.B_HAND is not None else None
-    rs.rjl, rs.b_rj, rs.rjc, rs.b_rjc = C.get("rjl"), torch.zeros(T, N, dtype=torch.int8, device=dev), C.get("rjc"), None
+    rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
     if rs.b_obs is None:
         rs.b_obs = ctx.OBS_POOL[upd % 2] = torch.empty(N, T, ctx.OBS_DIM, dtype=torch.float16)
@@ -93,15 +89,12 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_llp = torch.zeros(T, N, device=dev)
     rs.b_lab = torch.full((T, N, 5), -1, dtype=torch.int8, device=dev)
     rs.b_iteach = torch.zeros(T, N, dtype=torch.long, device=dev)
-    rs.b_teach = torch.zeros(T, N, 5, dtype=torch.long, device=dev)
     rs.b_aux = torch.zeros(T + 1, N, len(ctx.AUX_COLS), dtype=torch.float16)
     rs.TS_ = AT_.trk_stats_new(ctx) if ctx.TRK_ON else None
     rs.TK_ = float(ctx.TRK_K[0]) if ctx.TRK_ON else 0.0
     rs.b_ht = torch.zeros(ctx.AUX_TW, N, ctx.H, dtype=torch.float16) if ctx.AUX_TW else None
     rs.b_bel = torch.zeros(T + 1, N, 5)
     rs.h0 = rs.h.clone()
-    rs.b_lpw = torch.zeros(T, N, device=dev) if ctx.WCR else None
-    rs.b_lpf = torch.zeros(T, N, device=dev) if ctx.FCR else None
     rs.b_u2 = rs.b_vh = rs.b_lpi = rs.h2s0 = None
     if ctx.H2:
         rs.b_u2 = torch.zeros(T // BK, N, head2_.u_width(ctx.H2L), dtype=torch.float16)
@@ -122,7 +115,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
             kf=torch.zeros(N, head2_.KEEP_FEAT, device=dev),
         )
     rs.HG_PLAY = float(net.head2.held_g)
-    rs.HG_OPP = float(onet.head2.held_g) if (has_snaps and not ctx.HEADL and onet.h2_open) else 0.0
+    rs.HG_OPP = float(onet.head2.held_g) if (has_snaps and onet.h2_open) else 0.0
     rs.b_hfr = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.b_hchg = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.b_hon = torch.zeros(T, N, dtype=torch.bool, device=dev)
@@ -220,7 +213,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
                 ctx.ck_fail()
     rs.BS_ = C.get("bs")
     if ctx.WV_ST[0] is None:
-        rs.WV_ST = ctx.WV_ST[0] = wv_.Stream(ctx.WV_L, N, "cpu", group=2)
+        ctx.WV_ST[0] = wv_.Stream(ctx.WV_L, N, "cpu", group=2)
     if ctx.CTL_ON:
         ctx.CTL_G0[upd] = ctx.CTL_G[0]
         if ctx.CTL_RING[0] is None:
@@ -260,9 +253,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
     rs.b_rdx[t] = torch.from_numpy(np.asarray(rs.rdr_np) > 0).to(dev)
     rs.b_rdr[t] = torch.from_numpy(rdh_).to(dev)
     rd_t = rs.b_rdr[t].float() if bool(rdh_.any()) else None
-    if ctx.MOVE25_ON:
-        rs.b_rce[t] = torch.from_numpy((np.asarray(rs.rdr_np) == 3) | (np.asarray(rs.rdr_np) == 4)).to(dev)
-        rs.b_rcr[t] = torch.from_numpy(np.asarray(rs.rdr_np) == 4).to(dev)
     if ctx.ATT_MEM:
         rs.b_hq[t] = rs.h.half().cpu()
     bt_t = None
@@ -278,8 +268,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
     O22_FR = rs.O22_NOW
     with torch.no_grad():
         logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, rd=rd_t)
-        if ctx.MOVE25_ON:
-            val = torch.where(rs.b_rce[t], net.vr(net.zl).squeeze(-1), val)
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
             rs.b_vh[t] = head2_.value(net.head2, ctx.H2S.s, rs.h)
@@ -396,7 +384,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
                                         torch.zeros((), dtype=torch.float64, device=dev), rs.FG_["lev"][sm_].sum().double()])
                 rs.LVMAX_ = torch.maximum(rs.LVMAX_, rs.FG_["lev"][sm_].abs().max().double())
         rs.b_val2[t] = net.v2(net.zl)
-        assert not ctx.ORDER and not ctx.HEADL, "the frame's draw (teacher/train/draw30.py) is 3.0c's network's: no ordered outputs, no v0.4 head"
         lo_s = None
         if has_snaps and len(SNAP_IDX) > 0:
             g2_o_ = tuple(t_[SNAP_IDX] if t_ is not None else None for t_ in ctx.H2O.adds(onet.head2)) if (ctx.H2 and onet.h2_open) else None
@@ -435,10 +422,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
             lo_s = G30_[1].logits
         if ctx.H2:
             rs.b_lpi[t] = lps[ctx.I_HEAD]
-        if ctx.WCR:
-            rs.b_lpw[t] = lps[ctx.HAND_HEAD]
-        if ctx.FCR:
-            rs.b_lpf[t] = lps[5]
         AT_.d30_frame(ctx, rs.D30_, logits, rs.TMU_, rs.DRES_, rs.MINE_F, rs.FG_, rs.O22_NOW, rs.HD_ if ctx.HELD else None,
                       ctx.H2S.adds(net.head2) if (ctx.H2 and t % BK == 0) else None,
                       rs.b_pull[t] if rs.b_pull is not None else None, rs.b_lev[t] if rs.b_lev is not None else None, t)
@@ -497,7 +480,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
     if upd == 1:
         bel_check(ctx, rs.obs)
     rs.b_w[t] = ctx.learn * (1.0 - rs.scr)
-    rs.b_teach[t] = torch.from_numpy(rs.teach).to(dev)
     rs.b_rj[t] = torch.from_numpy(rs.rjl).to(dev)
     rs.b_aux[t] = torch.from_numpy(rs.aux)
     tpay_ = AT_.trk_frame(ctx, net, rs.aux, rs.b_w[t], rs.TS_, rs.TK_, z=rs.BS_.s if rs.BS_ is not None else None) if (rs.TS_ is not None and bt_) else None

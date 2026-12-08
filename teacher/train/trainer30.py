@@ -1,6 +1,8 @@
-"""Clean entrypoint for 3.0d training:
+"""The trainer of 3.0d (3.0c's network), the entry point:
     python teacher/train/trainer30.py docs/runs/<run>/run.toml [settings/train30.toml]
-"""
+setup (setup_layout, setup_net, setup_league, setup_heads), then update after update until the run's updates or its stop time: the
+rollout of update n+1 plays in its thread while update n learns (launch / join, prep_update, run_ppo_epochs, post_epoch_learners,
+emit_metrics); at the end the save and the end check."""
 import os
 import sys
 import time
@@ -22,6 +24,13 @@ from teacher.train.setup_heads30 import setup_heads
 from teacher.train.setup_layout30 import setup_layout
 from teacher.train.setup_league30 import save_checkpoint, setup_league
 from teacher.train.setup_net30 import setup_net
+
+
+def _clock(ctx):
+    """the time once the card has done what was asked of it (the learning's parts are timed whole)"""
+    if ctx.dev.type == "cuda":
+        torch.cuda.synchronize()
+    return time.time()
 
 
 def main(run_path, settings_path=None):
@@ -54,10 +63,16 @@ def main(run_path, settings_path=None):
             if ctx.dev.type == "cuda":
                 torch.cuda.empty_cache()
             R, R_new = R_new, None
+            tl0_ = time.time()
             u = prep_update(ctx, ctx.update, R, RM, t_prev, ovl_wait)
             PEND = u.PEND
+            tl1_ = _clock(ctx)
             run_ppo_epochs(ctx, u)
+            tl2_ = _clock(ctx)
             post_epoch_learners(ctx, u)
+            tl3_ = _clock(ctx)
+            u.LEARN_PARTS = dict(prep=round(tl1_ - tl0_, 2), proximal=round(u.IS_[4], 2), labels=round(u.aux_secs, 2),
+                                 epochs=round(tl2_ - tl1_, 2), side_lessons=round(tl3_ - tl2_, 2))
             t_prev = emit_metrics(ctx, u)
             u = None
         if PEND is not None:

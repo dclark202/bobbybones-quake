@@ -4,16 +4,17 @@ simulator (TRACK_Z's truth columns) and the trainer (the readout's counters) rea
     Z = load("bloodrun")         # None if the map has no zones file
     Z.k                      # the map's number of zones (at most MAX_Z)
     Z.locate(pos [n, 3])     # the zone of each place: the 32-unit cell's zone (its nearest walking point, height counted double)
+
+One module for the game (its truth columns, imported as `zonemap` with game/ on the path) and the teacher (the brain's token and the
+trainer's zone counters, imported as `from game import zonemap`).
 """
 import base64
 import json
 import os
-import paths as _paths  # (carry, stage 1) where the data files are
 import zlib
 
 import numpy as np
 
-HERE = _paths.SIM
 MAX_Z = 24                       # the readout's zone outputs (a map's own count masks the rest)
 MAPS = ("bloodrun", "aerowalk", "lostworld", "sinister", "furiousheights", "battleforged", "campgrounds", "hektik", "toxicity",
         "cure", "houseofdecay", "dismemberment")      # the zone_map column's numbers (fixed: a map added goes at the end)
@@ -43,6 +44,7 @@ _CACHE = {}
 def load(name):
     """the map's zones, or None (no file); kept once per process"""
     if name not in _CACHE:
-        p = os.path.join(HERE, "zones", name + ".json")
+        import settings                                      # (the data folder's sim/: the settings loader's; game and teacher alike)
+        p = os.path.join(settings.SIM, "zones", name + ".json")
         _CACHE[name] = Zones(json.load(open(p, encoding="utf-8"))) if os.path.exists(p) else None
     return _CACHE[name]

@@ -113,7 +113,7 @@ def folded():
     """folded.json: by_setting {name: [(test, outcome, other names' values)]}: the branches the carry folded at 3.0c's values of each
     setting; fixed {name: the value the fold kept it at}; an error when the file is missing (the loader never runs unchecked)"""
     if not os.path.exists(FOLDED):
-        raise ValueError("{} is missing (teacher/train/proof/make_folded.py writes it): a setting's value cannot be checked".format(FOLDED))
+        raise ValueError("{} is missing (hand-kept since its generator was deleted): a setting's value cannot be checked".format(FOLDED))
     return json.load(open(FOLDED, encoding="utf-8"))
 
 

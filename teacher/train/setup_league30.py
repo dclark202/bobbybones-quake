@@ -1,4 +1,5 @@
-"""Checkpoint saving, league snapshot/anchor loading, and opponent network setup."""
+"""The league (setup_league: which seats the league plays, its snapshots and anchors with their own dials) and the save
+(save_checkpoint: policy.pt with every layout and dial, opt.pt beside it). Reads and writes ctx."""
 import copy
 import glob
 import os
@@ -59,7 +60,7 @@ def save_checkpoint(ctx, path, minutes):
         obs_mean=ctx.obs_mean, obs_var=ctx.obs_var, obs_count=ctx.obs_count, map=a.map,
         obs_dim=ctx.OBS_DIM, action_dims=ctx.ACTION_DIMS, env="duel",
         arch="gru" if ctx.ATT is None else "gru+attn", attn=ctx.ATT, hidden=ctx.H, minutes=minutes,
-        **ctx.SLOW_SAVE, **ctx.HEAD_SAVE, **ctx.H2_SAVE, **ctx.ORDER_SAVE, **uni_sv_, **ctx.TRK_SAVE,
+        **ctx.H2_SAVE, **uni_sv_, **ctx.TRK_SAVE,
         **({"belief": dict(ctx.BEL_L, fade=dict(ctx.BEL_L["fade"], g=float(ctx.BF_G[0])))} if ctx.BF else ctx.BEL_SAVE),
         **({"btoken": dict(ctx.BTOK_L, gate=float(ctx.BTOK_G[0]))} if ctx.BTOK else {}),
         **({"rule_fade": dict(ctx.RF_L, g=float(ctx.RF_G[0]),
@@ -67,18 +68,9 @@ def save_checkpoint(ctx, path, minutes):
                               **({"clean": dict(name="clean24", cols=ctx.CLEAN_COLS, g=float(a.clean_fade))} if ctx.CF else {}))} if ctx.RF else {}),
         **({"win_value": dict(layout=ctx.WV_L, model={k_: v_.detach().cpu() for k_, v_ in ctx.WV.state_dict().items()})} if ctx.WV is not None
            else ({"win_value": ctx.WV_CK} if ctx.WV_CK is not None else {})),
-        **({"plan": ctx.plan_save()} if (ctx.PLAN is not None and not ctx.PIH) else ({"plan": ctx.PLAN_CK} if ctx.PLAN_CK is not None else {})),
-        **({"slow_opt": ctx.SLOW_OPT_CK} if ctx.SLOW_OPT_CK is not None else {}),
-        **({"out22": ctx.O22_CK} if ctx.O22_CK is not None else {}),
         **({"fight22": fg_save(ctx), "trk22_opt": trk22_save(ctx)}),
-        **(dict(**({"out_opt": ctx.OUT_OPT_CK} if ctx.OUT_OPT_CK is not None else {}),
-                **({"out_stats": ctx.OUT_STATS_CK} if ctx.OUT_STATS_CK is not None else {}))),
-        **({"plan_opt": ctx.plan_save()} if (ctx.PLAN is not None and ctx.PIH) else ({"plan_opt": ctx.PLAN_OPT_CK} if ctx.PLAN_OPT_CK is not None else {})),
-        **({"ins": ctx.INS_CK} if ctx.INS_CK is not None else {}),
-        **({"known": ctx.KN_CK} if ctx.KN_CK is not None else {}),
-        **({"spawn": ctx.SPW_CK} if ctx.SPW_CK is not None else {}),
+        **({"plan_opt": ctx.plan_save()}),
         **({"rdr_opt": ctx.RDR_OPT.state_dict()} if ctx.RDR_OPT is not None else {}),
-        **({"vr_opt": ctx.VR_OPT.state_dict()} if ctx.VR_OPT is not None else {}),
         **({"w24": (dict(version=2, n=ctx.W24_N, g=float(ctx.W24_GV[0]), motor=1, hd=ctx.HD_I0)
                     if ctx.W24_MOTOR else dict(n=ctx.W24_N, g=float(ctx.W24_GV[0]))),
             "w24_opt": ctx.W24_OPT.state_dict()} if ctx.W24_OPT is not None else ({"w24": ctx.W24_CK} if ctx.W24_CK is not None else {})),
@@ -88,7 +80,6 @@ def save_checkpoint(ctx, path, minutes):
         legs_smooth_m=float(ctx.LEGS_SMOOTH_M[0]), dead_tok_fade=float(ctx.DEAD_TOK_FADE_G[0]),
         mid_bias_level=float(ctx.MID_BIAS_LEVEL_G[0]), unmap_fade=float(ctx.UNMAP_FADE_G[0]),
         legs_pos_yaw=float(ctx.LEGS_POS_YAW_G[0]), legs_soft_floor=float(ctx.LEGS_SOFT_FLOOR_G[0]),
-        **({"readouts24": ctx.R24_CK} if ctx.R24_CK is not None else {}),
         group=ctx.groups[0], groups=ctx.groups,
         **({"inputs": ctx.INPUTS_CK, "input_names": ctx.INPUT_NAMES_CK} if ctx.INPUTS_CK else {}),
         react_ms=ctx.S.REACT_MS, acquire_ms=ctx.S.ACQUIRE_MS, no_walk=bool(ctx.S.NO_WALK),
@@ -147,7 +138,7 @@ def setup_league(ctx):
     league = np.zeros(ctx.N, bool)
     for w in range(a.workers):
         league[w_off[w] + w_n[w] // 2:w_off[w + 1]] = True
-    ctx.w_n, ctx.w_off, ctx.is_odd, ctx.league = w_n, w_off, is_odd, league
+    ctx.w_off, ctx.is_odd, ctx.league = w_off, is_odd, league
     ctx.n_groups, ctx.NP = int(sum(ctx.w_match[:a.workers])), int(w_off[a.workers])
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
@@ -188,10 +179,7 @@ def setup_league(ctx):
     ctx.last_snap = time.time()
     ctx.h = torch.zeros(ctx.N, ctx.H, device=dev)
     ctx.h_opp = torch.zeros(ctx.N, ctx.H, device=dev)
-    ctx.SM = ctx.SM_O = ctx.RING = None
     ctx.H2S = ctx.H2O = None
-    ctx.H2_G, ctx.H2_LAST, ctx.H2_T0 = [0.0], [None], 0.0
-    ctx.H2_M, ctx.H2_CW, ctx.SEEK_W = [0.0], [1.0], [1.0]
-    ctx.KEEP_GV, ctx.HELD_GV = [0.0], [0.0]
+    ctx.HELD_GV = [0.0]
     ctx.HELD = bool(ctx.H2 and a.held)
     ctx.HGEN, ctx.HELD_ST = None, [None]

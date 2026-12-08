@@ -7,8 +7,9 @@ its [player] block written into it whole (CLAUDE.md rule 10).
                                            [--report <json>]
 
 Paths are under the main checkout (the folder that holds data/). Nothing in --src is changed or moved; nothing in --dst is overwritten
-except the learner's policy.pt (its block added: the file d30b wrote is copied to data/carry/proof/d30i/ first, and its weights must
-equal this tool's conversion to the bit, else the tool stops).
+except the learner's policy.pt (its block added: the file d30b wrote, if it has no block yet, is copied first to <dst>_backup/ beside
+the start folder, and its weights must equal this tool's conversion to the bit, else the tool stops). The replayed rows are written to a
+new folder under the system's temporary folder.
 
 What it writes into --dst:
   policy.pt            the learner's start: 3.0c's end converted (d30b's file, every tensor checked equal to this conversion), its block
@@ -263,9 +264,8 @@ def main():
     import settings
     from teacher.train import save30
     src, dst = (os.path.join(main_root, *p.split("/")) for p in (o.src, o.dst))
-    bk = os.path.join(main_root, "data", "carry", "proof", "d30i")
-    os.makedirs(bk, exist_ok=True)
-    tmp = tempfile.mkdtemp(prefix="start30d_", dir=bk)
+    bk = dst.rstrip("/\\") + "_backup"                     # (beside the start folder: d30b's policy.pt before its block, if it had none)
+    tmp = tempfile.mkdtemp(prefix="start30d_")
     xc, xd = capture(main_root, o.recordings.split(","), o.frames, o.every, tmp)
     print("recorded rows: {} seat-frames".format(len(xc)), flush=True)
     rep = dict(seat_frames=int(len(xc)), saves={}, proofs={})
@@ -287,6 +287,7 @@ def main():
         raise SystemExit("d30b's policy.pt in {} is not this tool's conversion of 3.0c's end (weights equal: {}, layouts equal: {}): stopped".format(
             dst, same, rest_same))
     if old_d30b.get("player") is None:
+        os.makedirs(bk, exist_ok=True)
         shutil.copy2(os.path.join(dst, "policy.pt"), os.path.join(bk, "start_30d_policy_d30b_without_block.pt"))
     osd = torch.load(os.path.join(src, "opt.pt"), weights_only=False, map_location="cpu")
     nopt, _ = __import__("teacher.train.inputs_30d", fromlist=["opt_from_30c"]).opt_from_30c(osd, ck_end, new_end)

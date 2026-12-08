@@ -1,14 +1,14 @@
 """The checks' one player (W-059 stage 2c, CLAUDE.md rules 9 and 10): every save, controls included, played through teacher/torch_policy.py's
 network and through the frame's draw the trainer's rollout uses (teacher/train/draw30.py), each side under its own saved settings.
 
-    side = TorchSide(path, seed, zones_dir)          a save; seed: its own random streams (the checks: 1 for his side, 2 for the other's)
-    drv = TorchSeats([(seats, side, seed), ...], mapname)        the arena's driver, in place of teacher/play.py's SeatsDriver
+    side = TorchSide(path, seed)                     a save; seed: its own random streams (the checks: 1 for his side, 2 for the other's)
+    drv = TorchSeats([(seats, side, seed), ...], mapname)        the arena's driver (the numpy player's SeatsDriver it replaced is gone)
     drv.start(env); a = drv.frame(env, groups, clock=...)        the calls before env.step(a) of one frame -> a [n, 13 + 1]
 
 Where (d30i): on the CPU, one torch thread a game process (device(): measured faster than the card for this shape).
 
-What a frame does, for every side in turn and then for all seats at once (teacher/play.py's frame and teacher/policy.py's act are the
-specification of what is not the draw; their order is kept):
+What a frame does, for every side in turn and then for all seats at once (in the order of the numpy player it replaced, since deleted,
+and of the trainer's rollout):
   his inputs taken by name (the save's statement) and normalised (the trainer's norm: clipped, rounded to half precision); the brain's
   token turned to his pose (btoken.Token, numpy, as the rollout's); the network's step (torch_policy.Policy.step: the hands with the
   movement network's door, gate and motor layer, the item picker's adds and mix, the turn's opening, the zoom mask,
@@ -36,10 +36,9 @@ from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
 from teacher import torch_policy as TP
 from teacher import tracker as tracker_
-from teacher import zonemap
 
 N_ACTIONS = 13
-LEGS_IN, BRAIN_READ, AHEAD_IN = True, True, True             # (teacher/play.py's constants: the values 3.0c's end check played)
+LEGS_IN, BRAIN_READ, AHEAD_IN = True, True, True             # (the values 3.0c's end check played)
 
 
 THREADS = 1                                                  # (torch's threads a game process: one; a check plays its games side by side)
@@ -83,13 +82,12 @@ class Record:
 class TorchSide:
     """one save playing a set of seats (see the module's note)"""
 
-    def __init__(self, path, seed, zones_dir, device="cpu"):
+    def __init__(self, path, seed, device="cpu"):
         import aim_dice as AD
         self.path, self.seed, self.dev = path, int(seed), torch.device(device)
         from teacher.train import save30
         self.net, ck = load(path, device)
         self.statement, self.list_name = save30.statement_of(ck, path)
-        zonemap.set_folder(zones_dir)
         self.dims = [int(x) for x in ck["action_dims"]]
         assert tuple(self.dims) == tuple(TP.ACTION_DIMS)
         self.mean, self.var = np.asarray(ck["obs_mean"]), np.asarray(ck["obs_var"])
@@ -201,7 +199,7 @@ class TorchSide:
                 if self.ahead_in:
                     self.TOK.answer_fut(ah.float().cpu().numpy(), np.asarray(pose, np.float32))
                     self.fut = self.TOK.fut.copy()
-            te = kft[:, -1] > 0                               # the held draw (teacher/policy.py's order): the trip-end column, the frames
+            te = kft[:, -1] > 0                               # the held draw (the rollout's order, rollout_step30): the trip-end column, the frames
             k7 = kft[:, :-1]                                  # whose numbers are drawn anew, the pull, the lever, the pick
             first = self.hd_g is None
             fr = te | ((k7[:, 2].long() == 0) & (self.hd_t % 40 == 0)) | first
@@ -262,7 +260,7 @@ class TorchSide:
 
 
 class TorchSeats:
-    """the arena's driver for TorchSide sides (teacher/play.py's SeatsDriver's calls, the draw one for all seats). sides: [(seats, side,
+    """the arena's driver for TorchSide sides (the draw one for all seats). sides: [(seats, side,
     seed)] in the check's order (his side first); the frame's draws from a torch stream seeded with his side's seed, the dice's from seed +
     3005 (the trainer's DGEN's offset)"""
 
@@ -314,7 +312,6 @@ class TorchSeats:
             lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats])
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
-        lean0 = self.lean
         with torch.no_grad():
             out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, self.dgen, self.TT, self.PT, sample_gen=self.gen)
         self.lean = out["lean"]

@@ -4,8 +4,8 @@ brackets below), and the module-level gru_seq / gru_layout (1353-1431). Copied, 
 closure read from main() is a constant here (the table), and every branch whose condition those constants decide is cut (the trims).
 The torch parts of the modules it reaches are in this package: teacher/attn.py, legs_unify.py, head2.py, tracker.py, fightnet.py (the
 torch part added after the numpy player's, which is unchanged), teacher/belief.py, track.py, track_z.py, ahead.py, control.py,
-win_value.py, slowplan.py (copied whole). Proof 6a (teacher/proof/torch_ref.py, torch_mine.py): every output and every gradient equal to
-the first repository's own code built from its source; the numpy player against it.
+win_value.py, slowplan.py (copied whole). Proof 6a (its scripts deleted with tools/carry_proofs on 12-08; WORKLOG.csv): every output
+and every gradient equal to the first repository's own code built from its source.
 
 THE API
     from teacher import torch_policy as TP
@@ -107,13 +107,13 @@ from teacher import head2 as head2_
 from teacher import legs_unify as LU_
 from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M,  # noqa: F401 (the network's
                                     MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G)                     # shape, read as TP.<name>)
-from teacher.policy_check import (
+from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
     _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
     layouts_of, load, load_net, player_settings, set_layouts, ugm_for, zero_move_aim,
 )
 from teacher import track as track_
 from teacher import track_z as trz_
-from teacher import win_value as win_value_
+from teacher import win_value as win_value_  # noqa: F401 (TP.win_value_: the loader's)
 
 OBS_DIM = 907
 V_HEAD = 2

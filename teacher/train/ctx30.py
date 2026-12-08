@@ -1,10 +1,24 @@
-"""Shared trainer state (TrainCtx) and host/device tensor transfer helpers for trainer30."""
+"""The trainer's state objects, named once here, and the helpers that move tensors between the host and the card.
+
+The trainer passes four objects from module to module; each module's docstring says which it reads and writes:
+  ctx  TrainCtx, the run: settings (`a`), the game module (`E_`), the network (`pol`) and its rollout copy (`ACT`), the league
+       (`opp`, `snaps`, `anchors`), the optimizers, the workers' pipes and shared memory, the layouts read from the save, the dials
+       and gates in force, the rings of states the side lessons learn from. Made by setup_layout30 / setup_net30 / setup_league30 /
+       setup_heads30 at the start; lives for the process.
+  C    ctx.CARRY, the carry from one rollout to the next: every seat's inputs, memories (h, h_opp), the brain's and the item
+       picker's state, the held draw (hd), the plan (pl, pj), the fight part's per-seat state (fg), the fingers and the aim's leans,
+       and the dials the next rollout plays at. Read at a rollout's start (rollout_step30.init_rollout_state), written at its end
+       (rollout30.rollout).
+  rs   a SimpleNamespace, one rollout's working state (rollout_step30.init_rollout_state): its buffers [T, N, ...] (b_*), the carry
+       unpacked, the per-frame counters. Lives for one rollout.
+  R    the dict a rollout returns to its update: the buffers (b_*), the counters and the dials as played (rollout30.rollout).
+  u    a SimpleNamespace, one update's learning state (ppo_prep30.prep_update): R unpacked, the proximal pass, the advantages,
+       the labels, the accumulators the record reads. Lives for one update."""
 import os
 from types import SimpleNamespace
 
 import torch
 
-from runtime.fast_dist import FastCat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -66,25 +80,3 @@ def legs_x_of(ctx, b_lx, chunk):
     x_ = hsel(ctx, b_lx, 1, chunk)
     ctx.XL_[:] = [chunk, x_]
     return x_
-
-
-class LazyDists:
-    """Lazy per-head FastCat / JumpCat builder for teacher losses."""
-
-    def __init__(self, lg_, action_dims, v_head, jump_cat):
-        self.parts = lg_.split(action_dims, -1)
-        self.d = {}
-        self._v_head = v_head
-        self._jump_cat = jump_cat
-
-    def __getitem__(self, j_):
-        if j_ not in self.d:
-            cls = self._jump_cat if j_ == self._v_head else FastCat
-            self.d[j_] = cls(logits=self.parts[j_])
-        return self.d[j_]
-
-    def __len__(self):
-        return len(self.parts)
-
-    def __iter__(self):
-        return (self[j_] for j_ in range(len(self.parts)))

@@ -1,6 +1,7 @@
-"""Setup of auxiliary heads/optimizers: win_value, control, slowplan, fight22 lever, head2 state, gates, and overlap."""
+"""The trainer's start, last part (setup_heads): the win value and the control's rings, the slow plan and its pull, the
+fight lever and the tracker inside the item picker, the item picker's state streams and held draw, the freeze of its weapon scores, the
+attention gates set apart, the overlap's stream and copies, and the first carry C. Writes ctx."""
 import copy
-import json
 import os
 import sys
 import threading
@@ -15,7 +16,6 @@ from teacher import fightnet as fightnet_
 from teacher import h2freeze as h2frz_
 from teacher import head2 as head2_
 from teacher import slowplan as slowplan_
-from teacher import tracker as tracker_
 from teacher import win_value as wv_
 from teacher.train import settings30
 from teacher.train.ctx30 import require
@@ -23,15 +23,10 @@ from teacher.train.worker30 import Fingers
 
 
 def _setup_win_value_and_rings(ctx):
-    a, pol, dev = ctx.a, ctx.pol, ctx.dev
+    a, dev = ctx.a, ctx.dev
     ctx.CTL_GEN = torch.Generator().manual_seed(4046)
     ctx.CTL_RING, ctx.CTL_G, ctx.CTL_G0 = [None], [0], {}
     ctx.CTL_T0 = float(a.control_start)
-    ctx.FOD_GEN, ctx.FOD_RING, ctx.FOD_G, ctx.FOD_G0 = torch.Generator().manual_seed(4048), [None], [0], {}
-    ctx.FOD_OPT = torch.optim.Adam(pol.fight.parameters(), lr=a.fight_lr) if ctx.FOD_ON else None
-    ctx.SPR_GEN, ctx.SPR_RING, ctx.SPR_G, ctx.SPR_G0 = torch.Generator().manual_seed(4052), [None], [0], {}
-    ctx.R24 = ctx.R24_OPT = ctx.R24_L = ctx.R24_IX = None
-    ctx.R24_RING, ctx.R24_HIST, ctx.R24_G, ctx.R24_G0 = [None], [None], [0], {}
     require(ctx.BEL and set(ctx.groups) == {2}, "the win value reads the brain's state, in duels only (group 2)")
     require(a.steps % (ctx.BK * a.win_value_every) == 0, "steps {} is not a whole number of the win value's kept ticks ({} x {})".format(
         a.steps, ctx.BK, a.win_value_every))
@@ -46,11 +41,6 @@ def _setup_win_value_and_rings(ctx):
     ctx.WV_GEN = torch.Generator().manual_seed(4048)
     ctx.WV_T0 = float(a.win_value_start)
     ctx.WV_PREV, ctx.WV_ST = [None], [None]
-    ctx.MS = ctx.MS_OPT = ctx.MS_L = ctx.APR = ctx.APR_OPT = ctx.APR_L = None
-    ctx.STAY = ctx.STAY_OPT = ctx.STAY_L = None
-    ctx.STAY_ACT = [None]
-    ctx.KN = ctx.KN_OPT = ctx.KN_L = ctx.SPW = ctx.SPW_OPT = ctx.SPW_L = None
-    ctx.HW_IX, ctx.HW_G = -1, 1.0
 
 
 def _setup_slowplan_and_fight(ctx):
@@ -72,7 +62,7 @@ def _setup_slowplan_and_fight(ctx):
         pol.head2.pull_h.fill_(float(a.pull_h))
     ctx.PULL_GV[0] = float(pol.head2.pull_g)
     assert 0 <= int(round(float(pol.head2.pull_h))) < len(ctx.PLAN_L["horizons"])
-    ctx.PLAN_OFF, ctx.CK_OFF, ctx.SH_OFF, ctx.OUT_OFF, ctx.O22_OFF = [False], [False], [False], [False], [False]
+    ctx.PLAN_OFF, ctx.CK_OFF, ctx.O22_OFF = [False], [False], [False]
     ctx.O22_PARTOFF = set()
     ctx.PART_TRK, ctx.PART_PASS = "the tracker", "the pass odds"
     ctx.O22_ST, ctx.TRK_RING, ctx.TRKC_RING, ctx.TRK_HIST, ctx.TRK_G, ctx.TRK_G0 = [None], [None], [None], [None], [0], {}
@@ -98,9 +88,8 @@ def _setup_slowplan_and_fight(ctx):
             return copy.deepcopy(ctx.PLAN_OPT.state_dict())
 
     ctx.plan_fail, ctx.ck_fail, ctx.o22_fail, ctx.plan_save = plan_fail, ck_fail, o22_fail, plan_save
-    ctx.SH_HAS, ctx.OUT_HAS, ctx.O22_HAS = False, False, False
     ctx.FN_OPP_ON, ctx.FN_OPP_D, ctx.SNAP_FN = [False], [0.0, 0.0], {}
-    ctx.FGT_GV, ctx.FGT_WV, ctx.PRACT_V, ctx.H2_WADD_V, ctx.FGT_GATE_V = [0.0], [0.0], [0.0], [1.0], [-30.0]
+    ctx.FGT_GV, ctx.FGT_WV, ctx.PRACT_V, ctx.FGT_GATE_V = [0.0], [0.0], [0.0], [-30.0]
     ctx.FGT_BIAS_APPLIED, ctx.FG_ST = [None], [None]
     ctx.LEV_GV = [float(a.lev_g)]
     require(ctx.FG_CK is not None and ctx.FG_CK["layout"].get("norm") is not None,
@@ -112,10 +101,9 @@ def _setup_slowplan_and_fight(ctx):
     miss_ = [c_ for c_ in ("died", "en_in_view", "en_alive", "fo_win", "fo_lose", "ctl_lab", "x", "y", "z", "yaw", "en_fwd", "en_left",
                            "en_up", "frag", "fragged", "trk_on") if c_ not in ctx.E_.AUX_COLS]
     require(not miss_, "the game's truth lacks {} (FIGHT_TRUTH, CONTROL_TRUTH, TRACK_TRUTH)".format(miss_))
-    assert not (a.demo_coef > 0) and not (a.head2_copy > 0)
     FL = ctx.FG_CK["layout"]
     ctx.FL = FL
-    assert fightnet_.is_lever(FL), "--lever {} with non-lever layout {}".format(int(a.lever), FL.get("version"))
+    require(fightnet_.is_lever(FL), "the save's fight network is not the lever (layout version {})".format(FL.get("version")))
     FN = fightnet_.make_module(FL).to(dev)
     FN.load_state_dict({k_: torch.as_tensor(np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_))
                         for k_, v_ in ctx.FG_CK["model"].items()})
@@ -125,13 +113,8 @@ def _setup_slowplan_and_fight(ctx):
     if ctx.FG_CK.get("opt") is not None:
         ctx.FN_OPT.load_state_dict(ctx.FG_CK["opt"])
     ctx.FGEN = torch.Generator(device=dev).manual_seed(2222)
-    ctx.H2_WADD_V[0] = a.h2_wadd
     ctx.FGT_GATE_V[0] = float(a.fgt_gate)
     ctx.FGT_BIAS_APPLIED[0] = ctx.FG_CK.get("applied_bias")
-    SHUT_ = torch.zeros(ctx.ACTION_DIMS[ctx.I_HEAD], dtype=torch.bool, device=dev)
-    SHUT_[int(ctx.E_.EN_INTENT)] = True
-    SHUT_[int(ctx.E_.HOLD_INTENT):] = True
-    ctx.SHUT_ = SHUT_
     ctx.TRK_L = ctx.H2L["trk22"]
     ctx.TRK_OPT = torch.optim.Adam(pol.head2.trk.parameters(), lr=a.out22_lr)
     if ctx.TRK22_OPT_CK is not None:
@@ -155,32 +138,13 @@ def _setup_slowplan_and_fight(ctx):
 
 def _setup_h2_gates_and_carry(ctx):
     a, pol, dev, out = ctx.a, ctx.pol, ctx.dev, ctx.out
-    ctx.KEEPQ_GV, ctx.CMB_GV, ctx.FADD_V, ctx.PADD_V = [0.0], [0.0], [0.0], [0.0]
-    ctx.H2HS_ON, ctx.H2_HS = False, [1.0]
     ctx.H2S, ctx.H2O = head2_.State(ctx.N, ctx.H2L, dev), head2_.State(ctx.N, ctx.H2L, dev)
-    ctx.H2_G[0] = float(a.head2_gate)
-    with torch.no_grad():
-        pol.head2.gate.fill_(min(ctx.H2_G[0], a.head2_cap))
-    ctx.H2_G[0], ctx.H2_M[0] = float(pol.head2.gate), float(pol.head2.mix)
     with torch.no_grad():
         pol.head2.held_g.fill_(min(1.0, float(a.held_g)))
     ctx.HELD_GV[0] = float(pol.head2.held_g)
     ctx.HGEN = torch.Generator(device=dev).manual_seed(2121)
-    ctx.H2HS_ON = a.h2_hscale >= 0.0
-    if ctx.H2HS_ON:
-        ctx.H2_HS[0] = (min(1.0, max(0.0, 1.0 - float(pol.head2.mix)))
-                        if (os.path.exists(os.path.join(out, "policy.pt")) and float(pol.head2.mix) > 0.0)
-                        else min(1.0, max(0.0, float(a.h2_hscale))))
-        with torch.no_grad():
-            pol.head2.mix.fill_(1.0 - ctx.H2_HS[0])
-            pol.head2.add.fill_(ctx.H2_HS[0])
-        ctx.H2_M[0] = float(pol.head2.mix)
-    else:
-        with torch.no_grad():
-            pol.head2.add.fill_(1.0)
-    ctx.H2_T0 = float(ctx.elapsed0)
     ctx.scr = torch.zeros(ctx.N, device=dev)
-    ctx.T, ctx.B_HAND = a.steps, None
+    ctx.T = a.steps
     ctx.gamma, ctx.lam, ctx.clip, ctx.ent_coef = a.gamma, a.lam, 0.2, a.ent_coef
     ctx.ent_heads = [float(x) for x in a.ent_heads.split(",")]
     ctx.ent_heads += [1.0] * (len(ctx.ACTION_DIMS) - len(ctx.ent_heads))
@@ -193,9 +157,8 @@ def _setup_h2_gates_and_carry(ctx):
     except OSError:
         ctx.UPD_DONE0 = 0
     ctx.H2FZ = h2frz_.Freeze(pol.head2, window=a.h2_choice_warm, done0=ctx.UPD_DONE0, freeze=bool(a.h2_freeze),
-                             wfreeze=bool(a.h2_wsc_freeze), seed=4057) if (ctx.H2 and (a.h2_freeze or a.h2_wsc_freeze)) else None
+                             wfreeze=True, seed=4057)        # (the head's weapon scores held for good: their add, head2.wadd, is 0)
     ctx.log = open(os.path.join(out, "metrics.jsonl"), "a", encoding="utf-8")
-    ctx.fade0 = a.fade_start
     ctx.GATE_M, ctx.DEAD_ROWS = None, []
     if pol.attn is not None and getattr(pol.attn, "gate", None) is not None:
         ctx.GATE_M = pol.attn.gate < 0
@@ -208,8 +171,8 @@ def _setup_h2_gates_and_carry(ctx):
         if ctx.DEAD_ROWS:
             ctx.GATE_M[ctx.DEAD_ROWS] = False
     ctx.DEAD_ROWS_T = torch.tensor(ctx.DEAD_ROWS, dtype=torch.long, device=dev) if ctx.DEAD_ROWS else None
-    ctx.ORD_M = ctx.INSG_M = ctx.FGTK_M = ctx.DGT_M = None
-    for attr_name, kind_name in (("ORD_M", "order"), ("INSG_M", "instr"), ("FGTK_M", "fight22"), ("DGT_M", "dodge")):
+    ctx.FGTK_M = ctx.DGT_M = None                            # (the fight network's and the dodge's attention rows: their gates are set apart)
+    for attr_name, kind_name in (("FGTK_M", "fight22"), ("DGT_M", "dodge")):
         if ctx.GATE_M is not None and any(k_["name"] == kind_name for k_ in ctx.ATT["kinds"]):
             m_ = torch.zeros_like(ctx.GATE_M)
             r_ = 0
@@ -231,12 +194,11 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.RS = torch.cuda.Stream(priority=-1) if dev.type == "cuda" else None
     ctx.STOP = threading.Event()
     ctx.CHK_, ctx.XL_, ctx.PIN, ctx.ADEV = [None, None], [None, None], (dev.type == "cuda"), dev
-    ctx.ISO_CACHE, ctx.COMPILED = {}, {}
+    ctx.ISO_CACHE = {}
     ctx.IF_PMT = torch.from_numpy(ctx.IF_PM).to(dev)
-    ctx.IF_OKT = torch.from_numpy(ctx.IF_OK).to(dev)
     ctx.IF_ONE = torch.nn.functional.one_hot(ctx.IF_PMT, len(ctx.IF_MAPS)).float()
     ctx.AH_T0, ctx.BTOK_T0, ctx.BTOK_LAST = float(a.ahead_start), float(a.btoken_start), [None]
-    ctx.H2_SKIP, ctx.TRK_T0, ctx.RJ_T0 = [0], float(ctx.elapsed0), [None]
+    ctx.H2_SKIP = [0]
     ctx.LEGS_W0 = [p_.detach().clone() for p_ in pol.legs.parameters()]
     ctx.UNI_W0 = {n_: p_.detach().clone() for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)}
     ctx.TURN_T = torch.tensor(np.asarray(ctx.E_.TURN, np.float32), device=dev)
@@ -247,16 +209,15 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.OPP_BLOCK_SENT, ctx.OPP_BLOCK_TOLD = [None], set()
     ctx.RF_T0, ctx.RF_LAST, ctx.RF_OPP = float(a.rule_fade_start), [None], [0.0]
     ctx.CHECKED = set()
-    ctx.CARRY = dict(obs=ctx.obs, teach=ctx.teach, hand=ctx.hand, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
-                     h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl, rjc=ctx.rjc,
+    ctx.CARRY = dict(obs=ctx.obs, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
+                     h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl,
                      fing=Fingers([f_["fingers"] for f_ in ctx.first]),
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
                      sfg=a.sfade, cfg=a.clean_fade, bfg=ctx.BF_G[0],
                      lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
-                     tmg=ctx.TURN_MID_G[0], lsm=ctx.LEGS_SMOOTH_M[0], mbl=ctx.MID_BIAS_LEVEL_G[0],
-                     uf=ctx.UNMAP_FADE_G[0], lpy=ctx.LEGS_POS_YAW_G[0], lsf=ctx.LEGS_SOFT_FLOOR_G[0],
+                     tmg=ctx.TURN_MID_G[0],
                      bs=belief_.State(ctx.N, ctx.BEL_L, dev))
     if ctx.W24_ON:
         ctx.CARRY.update(w24=ctx.w24_np, w24g=ctx.W24_GV[0])

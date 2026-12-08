@@ -1,4 +1,6 @@
-"""Pre-rollout schedule application, opponent selection, async rollout launch/join, and check launcher."""
+"""Between two updates: the schedules and gates of the coming rollout, the curriculum sent to the workers, a league
+snapshot on the clock, the league opponent drawn (pre_rollout); the rollout started in its thread (launch) and joined (join); a check
+started (run_check). Reads and writes ctx (the gates, the league's network) and C's dials."""
 import math as math_
 import os
 import threading
@@ -16,10 +18,6 @@ from teacher.train.setup_net30 import fixed_dials, learner_dials
 
 def trz_lesson_w(ctx, mins):
     return ctx.a.track_z_w if ctx.TRZ_ON else 0.0
-
-
-def rj_teach_w(mins):
-    return 0.0, 1.0
 
 
 def ah_lesson_w(ctx, mins):
@@ -63,20 +61,9 @@ def pre_rollout(ctx, upd):
         ctx.BTOK_LAST[0] = mins
         pol.attn.bgate = ctx.BTOK_G[0]
         ctx.CARRY["btg"] = ctx.BTOK_G[0]
-    if ctx.H2:
-        ctx.H2_G[0] = btoken_.gate_step(ctx.H2_G[0], mins, ctx.H2_LAST[0], ctx.H2_T0, a.head2_delay, a.head2_open, a.head2_cap)
-        ctx.H2_LAST[0] = mins
-        with torch.no_grad():
-            pol.head2.gate.fill_(ctx.H2_G[0])
-            if ctx.H2HS_ON:
-                pol.head2.mix.fill_(1.0 - ctx.H2_HS[0])
-                pol.head2.add.fill_(ctx.H2_HS[0])
-                ctx.H2_M[0] = float(pol.head2.mix)
-            else:
-                pol.head2.mix.fill_(ctx.H2_M[0])
-            if ctx.HELD:
-                pol.head2.held_g.fill_(ctx.HELD_GV[0])
-            pol.head2.pull_g.fill_(ctx.PULL_GV[0])
+    with torch.no_grad():                                    # (the head's gate, mix and weapon add stay the save's 0: save30.check_config)
+        pol.head2.held_g.fill_(ctx.HELD_GV[0])
+        pol.head2.pull_g.fill_(ctx.PULL_GV[0])
     if ctx.RF_ON:
         ctx.RF_G[0] = btoken_.gate_step(ctx.RF_G[0], mins, ctx.RF_LAST[0], ctx.RF_T0, a.rule_fade_delay, a.rule_fade_open, a.rule_fade_cap)
         ctx.RF_LAST[0] = mins
@@ -90,8 +77,7 @@ def pre_rollout(ctx, upd):
         ctx.CARRY["w24g"] = ctx.W24_GV[0]
     ctx.CARRY.update(
         lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
-        tmg=ctx.TURN_MID_G[0], lsm=ctx.LEGS_SMOOTH_M[0], mbl=ctx.MID_BIAS_LEVEL_G[0],
-        uf=ctx.UNMAP_FADE_G[0], lpy=ctx.LEGS_POS_YAW_G[0], lsf=ctx.LEGS_SOFT_FLOOR_G[0],
+        tmg=ctx.TURN_MID_G[0],
     )
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     if ctx.DEAD_ROWS_T is not None:
@@ -103,7 +89,6 @@ def pre_rollout(ctx, upd):
     with torch.no_grad():
         if ctx.FGTK_M is not None:
             pol.attn.gate[ctx.FGTK_M] = float(ctx.FGT_GATE_V[0])
-        pol.head2.wadd.fill_(float(ctx.H2_WADD_V[0]))
         for p_, q_ in zip(ctx.FN_ACT.parameters(), ctx.FN.parameters()):
             p_.copy_(q_)
     if ctx.DGT_M is not None:

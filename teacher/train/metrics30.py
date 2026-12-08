@@ -1,4 +1,6 @@
-"""Post-epoch learners (slowplan, fight22, tracker, control, win_value) and metrics/save emission."""
+"""After the epochs: the side lessons that learn from the rollout's rows (the slow plan, the fight lever, the tracker,
+the control, the win value; post_epoch_learners), then the update's record into metrics.jsonl, a save on the clock and a check every
+check_every updates (emit_metrics). Reads ctx and u."""
 import json
 import os
 import time
@@ -83,14 +85,6 @@ def post_epoch_learners(ctx, u):
             u.CTL_REC = dict(w=round(float(cw_), 4), frames=0)
         u.CTL_REC["secs"] = round(time.time() - t_ctl, 3)
         u.CTL_B = None
-    if ctx.H2HS_ON:
-        with torch.no_grad():
-            pol.head2.mix.fill_(1.0 - ctx.H2_HS[0])
-            pol.head2.add.fill_(ctx.H2_HS[0])
-        ctx.H2_M[0] = float(pol.head2.mix)
-    elif ctx.H2:
-        with torch.no_grad():
-            pol.head2.mix.fill_(ctx.H2_M[0])
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     u.WV_REC = None
     if u.WV_B is not None:

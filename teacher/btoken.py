@@ -33,7 +33,7 @@ import math
 
 import numpy as np
 
-from teacher.fastnp import stack as _stack  # (the frame budget, 2026-10-30)
+from game.fastnp import stack as _stack  # (the frame budget, 2026-10-30)
 UNSEEN_CAP = 60.0
 DT = 0.025
 TRK_LS = dict(ls_xy=(math.log(0.04), math.log(4.0)), ls_z=(math.log(0.03), math.log(1.5)), ls_v=(math.log(0.03), math.log(1.0)))
@@ -60,7 +60,7 @@ _ZC = {}
 def zone_table():
     """[maps, Z_MAX, 3] the zones' centres by sim/zonemap.py's map numbers, [maps] their counts (0: no zones)"""
     if "t" not in _ZC:
-        from teacher import zonemap as zm
+        from game import zonemap as zm
         c = np.zeros((len(zm.MAPS), Z_MAX, 3), np.float32)
         k = np.zeros(len(zm.MAPS), np.int64)
         for i, m in enumerate(zm.MAPS):
@@ -81,7 +81,7 @@ def pose_from_env(env, mapname=None):
     p[:, 3] = (np.asarray(env.yaw[:n]) + 180.0) % 360.0 - 180.0
     zm_ = getattr(env, "zone_map", None)
     if zm_ is None:
-        from teacher import zonemap as zm
+        from game import zonemap as zm
         zm_ = zm.MAPS.index(mapname) if mapname in zm.MAPS else -1
     return p, np.full(n, int(zm_), np.int64)
 
