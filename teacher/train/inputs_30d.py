@@ -183,99 +183,106 @@ def start_from_30c(ck, measured, deleted_values, keep=()):
         k["idx"] = [[int(M[c]) if c >= 0 else -1 for c in r] for r in rows]
     sd["attn.mark"] = mark.to(sd["attn.mark"].dtype)
     att["obs_dim"] = OBS_DIM
-    # the item picker: head2.inp's obs part and head2.winp's wobs part
-    h2 = new["head2"]
-    PARTS = ("brain", "trk", "trz", "ahead", "ctrl", "fight", "wv", "obs", "hands", "ins", "goal", "slowback", "wobs")
-    off = sum(int(h2["widths"].get(p, 0)) for p in PARTS[:PARTS.index("obs")])
-    oc = [int(c) for c in h2["obs_cols"]]
-    oc_new = [int(M[c]) for c in oc if M[c] >= 0]
-    W = sd["head2.inp.weight"]
-    n_in = W.shape[1]
-    keep = list(range(off)) + [off + j for j, c in enumerate(oc) if M[c] >= 0] + list(range(off + len(oc), n_in))
-    sd["head2.inp.bias"] = (sd["head2.inp.bias"].double() + sum((W[:, off + j].double() * d[c] for j, c in enumerate(oc) if M[c] < 0),
-                                                                torch.zeros(W.shape[0], dtype=torch.float64))).to(W.dtype)
-    sc = torch.ones(n_in, dtype=torch.float64)
-    bb = torch.zeros(W.shape[0], dtype=torch.float64)
-    for j, c in enumerate(oc):
-        if M[c] >= 0:
-            sc[off + j] = a[c]
-            bb += W[:, off + j].double() * b[c]
-    sd["head2.inp.bias"] = (sd["head2.inp.bias"].double() + bb).to(W.dtype)
-    sd["head2.inp.weight"] = (W.double() * sc[None, :])[:, keep].to(W.dtype)
-    h2["obs_cols"], h2["widths"]["obs"] = oc_new, len(oc_new)
-    rep["moved"].append("head2.inp: obs part {} -> {} columns".format(len(oc), len(oc_new)))
-    wc = [int(c) for c in h2["wobs_cols"]]
-    assert all(M[c] >= 0 for c in wc), "the weapon part reads a deleted input"
-    Ww = sd["head2.winp.weight"].double()
-    sd["head2.winp.bias"] = (sd["head2.winp.bias"].double() + sum((Ww[:, j] * b[c] for j, c in enumerate(wc)),
-                                                                  torch.zeros(Ww.shape[0], dtype=torch.float64))).to(sd["head2.winp.bias"].dtype)
-    sd["head2.winp.weight"] = (Ww * T([a[c] for c in wc])[None, :]).to(sd["head2.winp.weight"].dtype)
-    h2["wobs_cols"] = [int(M[c]) for c in wc]
+    # the item picker: head2.inp's obs part and head2.winp's wobs part (each where the save has it: an anchor of an older run may lack
+    # the item picker, its weapon part, its tracker or the fight lever, which the trainer plays at zero: load_net)
+    h2 = new.get("head2") or {}
+    if "head2.inp.weight" in sd:
+        PARTS = ("brain", "trk", "trz", "ahead", "ctrl", "fight", "wv", "obs", "hands", "ins", "goal", "slowback", "wobs")
+        off = sum(int(h2["widths"].get(p, 0)) for p in PARTS[:PARTS.index("obs")])
+        oc = [int(c) for c in h2["obs_cols"]]
+        oc_new = [int(M[c]) for c in oc if M[c] >= 0]
+        W = sd["head2.inp.weight"]
+        n_in = W.shape[1]
+        keep = list(range(off)) + [off + j for j, c in enumerate(oc) if M[c] >= 0] + list(range(off + len(oc), n_in))
+        sd["head2.inp.bias"] = (sd["head2.inp.bias"].double() + sum((W[:, off + j].double() * d[c] for j, c in enumerate(oc) if M[c] < 0),
+                                                                    torch.zeros(W.shape[0], dtype=torch.float64))).to(W.dtype)
+        sc = torch.ones(n_in, dtype=torch.float64)
+        bb = torch.zeros(W.shape[0], dtype=torch.float64)
+        for j, c in enumerate(oc):
+            if M[c] >= 0:
+                sc[off + j] = a[c]
+                bb += W[:, off + j].double() * b[c]
+        sd["head2.inp.bias"] = (sd["head2.inp.bias"].double() + bb).to(W.dtype)
+        sd["head2.inp.weight"] = (W.double() * sc[None, :])[:, keep].to(W.dtype)
+        h2["obs_cols"], h2["widths"]["obs"] = oc_new, len(oc_new)
+        rep["moved"].append("head2.inp: obs part {} -> {} columns".format(len(oc), len(oc_new)))
+    if "head2.winp.weight" in sd:
+        wc = [int(c) for c in h2["wobs_cols"]]
+        assert all(M[c] >= 0 for c in wc), "the weapon part reads a deleted input"
+        Ww = sd["head2.winp.weight"].double()
+        sd["head2.winp.bias"] = (sd["head2.winp.bias"].double() + sum((Ww[:, j] * b[c] for j, c in enumerate(wc)),
+                                                                      torch.zeros(Ww.shape[0], dtype=torch.float64))).to(sd["head2.winp.bias"].dtype)
+        sd["head2.winp.weight"] = (Ww * T([a[c] for c in wc])[None, :]).to(sd["head2.winp.weight"].dtype)
+        h2["wobs_cols"] = [int(M[c]) for c in wc]
     # its tracker: head2.trk.l1 reads [brain (bel), obs_cols]
-    tk = h2["trk22"]
-    oc = [int(c) for c in tk["obs_cols"]]
-    off = int(tk["bel"])
-    W = sd["head2.trk.l1.weight"].double()
-    B = sd["head2.trk.l1.bias"].double()
-    for j, c in enumerate(oc):
-        B = B + W[:, off + j] * (d[c] if M[c] < 0 else b[c])
-    sc = torch.ones(W.shape[1], dtype=torch.float64)
-    for j, c in enumerate(oc):
-        if M[c] >= 0:
-            sc[off + j] = a[c]
-    keep = list(range(off)) + [off + j for j, c in enumerate(oc) if M[c] >= 0] + list(range(off + len(oc), W.shape[1]))
-    sd["head2.trk.l1.weight"] = (W * sc[None, :])[:, keep].to(sd["head2.trk.l1.weight"].dtype)
-    sd["head2.trk.l1.bias"] = B.to(sd["head2.trk.l1.bias"].dtype)
-    names_ = list(tk.get("obs_names") or [])
-    tk["obs_cols"] = [int(M[c]) for c in oc if M[c] >= 0]
-    if names_:
-        tk["obs_names"] = [nm for nm, c in zip(names_, oc) if M[c] >= 0]
-    tk["width"] = int(tk["width"]) - sum(1 for c in oc if M[c] < 0)
-    rep["moved"].append("head2.trk.l1: obs part {} -> {} columns".format(len(oc), len(tk["obs_cols"])))
+    if "head2.trk.l1.weight" in sd:
+        tk = h2["trk22"]
+        oc = [int(c) for c in tk["obs_cols"]]
+        off = int(tk["bel"])
+        W = sd["head2.trk.l1.weight"].double()
+        B = sd["head2.trk.l1.bias"].double()
+        for j, c in enumerate(oc):
+            B = B + W[:, off + j] * (d[c] if M[c] < 0 else b[c])
+        sc = torch.ones(W.shape[1], dtype=torch.float64)
+        for j, c in enumerate(oc):
+            if M[c] >= 0:
+                sc[off + j] = a[c]
+        keep = list(range(off)) + [off + j for j, c in enumerate(oc) if M[c] >= 0] + list(range(off + len(oc), W.shape[1]))
+        sd["head2.trk.l1.weight"] = (W * sc[None, :])[:, keep].to(sd["head2.trk.l1.weight"].dtype)
+        sd["head2.trk.l1.bias"] = B.to(sd["head2.trk.l1.bias"].dtype)
+        names_ = list(tk.get("obs_names") or [])
+        tk["obs_cols"] = [int(M[c]) for c in oc if M[c] >= 0]
+        if names_:
+            tk["obs_names"] = [nm for nm, c in zip(names_, oc) if M[c] >= 0]
+        tk["width"] = int(tk["width"]) - sum(1 for c in oc if M[c] < 0)
+        rep["moved"].append("head2.trk.l1: obs part {} -> {} columns".format(len(oc), len(tk["obs_cols"])))
     # the fight lever: l1 reads its own norm of [brain, trk, obs_cols, ...]
-    fl = new["fight22"]["layout"]
-    fm = new["fight22"]["model"]
-    parts = [list(p) for p in fl["parts"]]
-    off = 0
-    for p, w in parts:
-        if p == "obs":
-            break
-        off += int(w)
-    oc = [int(c) for c in fl["obs_cols"]]
-    mean_f, sd_f = np.asarray(fl["norm"]["mean"], np.float64), np.asarray(fl["norm"]["sd"], np.float64)
-    W = torch.as_tensor(np.asarray(fm["l1.weight"].float() if hasattr(fm["l1.weight"], "float") else fm["l1.weight"]), dtype=torch.float64)
-    B = torch.as_tensor(np.asarray(fm["l1.bias"].float() if hasattr(fm["l1.bias"], "float") else fm["l1.bias"]), dtype=torch.float64)
-    from teacher import fightnet as _FN
-    for j, c in enumerate(oc):
-        f = off + j
-        if M[c] < 0:                                         # (its feature is the deleted value d through the lever's own norm, one number)
-            z = np.float32(np.clip((np.float32(d[c]) - np.float32(mean_f[f])) / np.float32(sd_f[f]), -_FN.IN_CLIP, _FN.IN_CLIP))
-            B = B + W[:, f] * float(np.float16(z))
-        else:                                                # (x_old = a x' + b: its norm's mean and spread follow)
-            mean_f[f] = (mean_f[f] - b[c]) / a[c]
-            sd_f[f] = sd_f[f] / a[c]
-    keepf = [f for f in range(W.shape[1]) if not (off <= f < off + len(oc) and M[oc[f - off]] < 0)]
-    dt = fm["l1.weight"].dtype
-    fm["l1.weight"] = W[:, keepf].to(dt)
-    fm["l1.bias"] = B.to(fm["l1.bias"].dtype)
-    fl["norm"]["mean"] = [float(mean_f[f]) for f in keepf]
-    fl["norm"]["sd"] = [float(sd_f[f]) for f in keepf]
-    if fl["norm"].get("const"):
-        fl["norm"]["const"] = [x for x in fl["norm"]["const"] if not (str(x).startswith("obs ") and M[int(str(x)[4:])] < 0)]
-    names_ = list(fl.get("obs_names") or [])
-    fl["obs_cols"] = [int(M[c]) for c in oc if M[c] >= 0]
-    if names_:
-        fl["obs_names"] = [str(int(M[int(nm)])) if str(nm).isdigit() else nm for nm, c in zip(names_, oc) if M[c] >= 0]
-    fl["parts"] = [[p, (len(fl["obs_cols"]) if p == "obs" else int(w))] for p, w in parts]
-    fl["width"] = int(fl["width"]) - sum(1 for c in oc if M[c] < 0)
-    rep["moved"].append("fight22.l1: obs part {} -> {} columns".format(len(oc), len(fl["obs_cols"])))
+    if (new.get("fight22") or {}).get("model") is not None:
+        fl = new["fight22"]["layout"]
+        fm = new["fight22"]["model"]
+        parts = [list(p) for p in fl["parts"]]
+        off = 0
+        for p, w in parts:
+            if p == "obs":
+                break
+            off += int(w)
+        oc = [int(c) for c in fl["obs_cols"]]
+        mean_f, sd_f = np.asarray(fl["norm"]["mean"], np.float64), np.asarray(fl["norm"]["sd"], np.float64)
+        W = torch.as_tensor(np.asarray(fm["l1.weight"].float() if hasattr(fm["l1.weight"], "float") else fm["l1.weight"]), dtype=torch.float64)
+        B = torch.as_tensor(np.asarray(fm["l1.bias"].float() if hasattr(fm["l1.bias"], "float") else fm["l1.bias"]), dtype=torch.float64)
+        from teacher import fightnet as _FN
+        for j, c in enumerate(oc):
+            f = off + j
+            if M[c] < 0:                                         # (its feature is the deleted value d through the lever's own norm, one number)
+                z = np.float32(np.clip((np.float32(d[c]) - np.float32(mean_f[f])) / np.float32(sd_f[f]), -_FN.IN_CLIP, _FN.IN_CLIP))
+                B = B + W[:, f] * float(np.float16(z))
+            else:                                                # (x_old = a x' + b: its norm's mean and spread follow)
+                mean_f[f] = (mean_f[f] - b[c]) / a[c]
+                sd_f[f] = sd_f[f] / a[c]
+        keepf = [f for f in range(W.shape[1]) if not (off <= f < off + len(oc) and M[oc[f - off]] < 0)]
+        dt = fm["l1.weight"].dtype
+        fm["l1.weight"] = W[:, keepf].to(dt)
+        fm["l1.bias"] = B.to(fm["l1.bias"].dtype)
+        fl["norm"]["mean"] = [float(mean_f[f]) for f in keepf]
+        fl["norm"]["sd"] = [float(sd_f[f]) for f in keepf]
+        if fl["norm"].get("const"):
+            fl["norm"]["const"] = [x for x in fl["norm"]["const"] if not (str(x).startswith("obs ") and M[int(str(x)[4:])] < 0)]
+        names_ = list(fl.get("obs_names") or [])
+        fl["obs_cols"] = [int(M[c]) for c in oc if M[c] >= 0]
+        if names_:
+            fl["obs_names"] = [str(int(M[int(nm)])) if str(nm).isdigit() else nm for nm, c in zip(names_, oc) if M[c] >= 0]
+        fl["parts"] = [[p, (len(fl["obs_cols"]) if p == "obs" else int(w))] for p, w in parts]
+        fl["width"] = int(fl["width"]) - sum(1 for c in oc if M[c] < 0)
+        rep["moved"].append("fight22.l1: obs part {} -> {} columns".format(len(oc), len(fl["obs_cols"])))
     # the rule fade's columns, the brain's token's column, the input ranges
-    rf = new["rule_fade"]
-    rf["cols"] = [int(M[c]) for c in rf["cols"]]
-    if rf.get("more") and rf["more"].get("cols"):
-        assert all(M[c] >= 0 for c in rf["more"]["cols"])
-        rf["more"]["cols"] = [int(M[c]) for c in rf["more"]["cols"]]
-    new["btoken"]["seen_col"] = int(M[int(new["btoken"]["seen_col"])])
+    rf = new.get("rule_fade")
+    if rf:
+        rf["cols"] = [int(M[c]) for c in rf["cols"]]
+        if rf.get("more") and rf["more"].get("cols"):
+            assert all(M[c] >= 0 for c in rf["more"]["cols"])
+            rf["more"]["cols"] = [int(M[c]) for c in rf["more"]["cols"]]
+    if (new.get("btoken") or {}).get("seen_col") is not None:
+        new["btoken"]["seen_col"] = int(M[int(new["btoken"]["seen_col"])])
     inp = new["inputs"]
     for k in ("dodge", "ahead", "timers", "b24h", "fingers"):
         if isinstance(inp.get(k), (list, tuple)) and len(inp[k]) == 2:

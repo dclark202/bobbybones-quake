@@ -4,20 +4,22 @@
 
 [run]
 name = "duel_gru_3_0d"                  # the run folder: data/runs/duel_gru_3_0d (outside git)
-start = "data/runs/start_30c_end"       # 3.0c's end, copied into this repository (owner 12-07, W-060): policy.pt, opt.pt, metrics.jsonl, snapshots/
+start = "data/runs/start_30d_from_30c"  # 3.0c's end converted to list 30d (teacher/train/make_start_30d.py): policy.pt (3.0d's player block), opt.pt,
+#                                         metrics.jsonl (3.0c's record), snapshots/ (3.0c's league converted, each under 3.0c's block)
 updates = 100                           # the owner's length: 100 updates ...
 until = "2026-12-07 00:00"              # ... or 12 hours, whichever comes first: SET TO THE START TIME + 12 HOURS before the start (START.md);
 #                                         a stop time less than an hour away is refused by the start script, so this placeholder cannot start
 
 [checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py)
-control = "data/runs/start_30c_end/policy.pt"   # 3.0c's end under its own saved settings (card "Checks"; owner's fork 4): the start is the control
+control = "data/runs/start_30d_from_30c/control_30c_end.pt"   # 3.0c's end converted to list 30d, under its own saved block (3.0c's values):
+#                                         the one control (card "Checks"; owner's fork 4; W-063: checks against 3.0c only)
 label = "control_30c_end"
-# 2.2e's end every fourth check is NOT here: [checks] names one control (teacher/train/settings30.py run_file); START.md says what it needs
 
 [settings]                              # 3.0d's own values of trainer settings (the settings file holds 3.0c's: every one of these is off there)
 move_aim = true                         # (card B) the movement-and-aim part beside the hands, its last layers from zero
 move_aim_cost = 0.01                    # (card B) the cost on the part's size: 0.01 x the mean square of each head's add, summed
 h2_choice_warm = 0                      # (card F) the item picker is not held still at the start: it is not a new part
+# (card A3, the holding places out: the game's per-player HOLD_TARGETS, settings/game.toml, one truth; his seats play the file's value)
 
 [[schedule]]                            # (card D; owner's fork 1) the aim's dice memory: 0 at update 0 to 127 ms at update 25, then held
 name = "aim_dice_memory_ms"
