@@ -4,7 +4,7 @@ tools/duel_eval.py with --games 20 --minutes 10 --procs 2 --swap --round 600 --o
 repository: the game's settings from the settings file, each save's per-player block from the save (teacher/train/save30.py player_block).
 
     python -m checks.run --he <save> --opp <save> --out <folder> [--maps a,b,...] [--games 20] [--minutes 10] [--seed 100]
-                         [--settings <file>] [--player he|file] [--procs 8] [--label <text>] [--resume]
+                         [--settings <file>] [--player he|file] [--procs 10] [--label <text>] [--resume]
 
 The player (W-059; the one player since the integration, d30i): every save through checks/torch_seats.py (torch_policy's network, the
 trainer's draw, each side under its own saved settings).
