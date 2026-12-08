@@ -157,10 +157,13 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
 | Clock | `x2_sched`: h2_cpay 0 -> 1 over run-updates 0 to 10, 2 updates, then a restart on the same run folder to 12 (`restart_here.py`) | Records: run-update 0..11 played h2_cpay 0.0, 0.1, then (restart) 0.2, 0.3, ... 0.9, 1.0, 1.0; the rollout's own (d30.h2_cpay) equal to the learning's (schedule) in every update |
 | Loader | `proof/test_settings30.py` (`x5_tests`) | The clock's values, the run's own count, per thread (0.4 / 0.3), scheduled-and-set refused, the second control (checks.json; control2 alone refused; a missing file refused), 34 settings refusing a value off their kept branch with the fixed value named, 3.0d's run file passes |
 | 3.0d on | `x7_d30settings`: 3.0d's run file's [settings] and schedules, 2 updates, small size | Runs to the end, no error, the end check started; update 1: run-update 0, aim_dice_memory_ms 0.0, h2_cpay 0.0; update 2: run-update 1, 5.08, 0.1 (the schedule's at 1); move_aim on, hold_targets off |
+| P3d | Full size on the final tree (84c6d1e), every 3.0d change off, from the proof copy `p3_start`, 4 updates, cores C03C3, hidden, the checks' end call at 1 game (`docs/runs/p3d_w045`, untracked; run folder `x9b_p3_run`; a first try `x9_p3_run` died at once: the start script's shell lacked QLBOT2_DATA) | **Not completed: memory again.** Started at 79.6 GB commit free with 5 other Python processes (replays); other workers' jobs grew to 27 processes during the first rollout, commit free fell to 7.9 GB, 12 of the trainer's 30 workers died of numpy allocation errors (`_ArrayMemoryError`), no update completed. Card peak 13,761 MiB (first rollout). The stop script stopped the trainer, 18 workers left and the launcher; the reaper then logged "nothing of the run is left" and exited. start.json (145 records) and checks.json (with control2) written by the real start |
 | P2d | start30.py --dry-run on 3.0d's run file with `until` set and the start and control absolute (`x8_p2/run_p2.log`), and with a second control (`run_p2b.log`) | Both pass; the second control printed |
 
 ## 4. Left, in order
 
+0. **P3 at full size on a machine whose memory is not taken by other jobs during the run** (two tries stopped by other processes' memory),
+   then seconds per update beside 3.0c's (rollout 302.6 s, learning 387.8 s, update 388.1 s, 9,931 frames a second).
 1. **Rule 7, the rest** (each a cut with its code, P1 after):
    - `h2_fpg` with `head2_fpg` (-1: FCR False): fold FCR's ten places (the fire key's credit split) and cut both;
    - the dead branches on flags torch_policy decides (HEADL, SLOW, ORDER, KEEP, KQ, INSL, OUT_PLAY, SH_PLAY, O22_PLAY, FOD_ON, SPR_ON,
