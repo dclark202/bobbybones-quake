@@ -33,7 +33,7 @@ COMING_OR_GOING = Input('coming or going',
                         "previous sound (+ coming, - going), units a second, plus an error of sd 80 units a second drawn once a sound; "
                         "0 when that player made no sound in the second before, and 0 for a seat whose per-player setting HEAR_TREND is off "
                         "(3.0c's game)" + _FOR,
-                        'units/s / 400', '-1.5 to 1.5 (clipped)', 'hearing', False, -0.00291852, 0.513238)
+                        'units/s / 400', '-1.5 to 1.5', 'hearing', False, -0.00291852, 0.513238)
 TREND_KNOWN = Input('trend known',
                     "1 when 'coming or going' holds a trend: the last heard sound's maker made another sound in the second before it "
                     "(a weapon's hum, heard every frame, gives a trend all the time); 0 when there is no trend yet (no such earlier "
