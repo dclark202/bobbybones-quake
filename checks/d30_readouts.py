@@ -24,13 +24,18 @@ The readouts (each side's own seats, alive):
                          a rocket shot's frame
   part_add_rms_contact   (a save with the movement-and-aim part) the root mean square of each of its three adds (keys, aim, fire) in contact
   legs_add_contact       the movement network's add to his scores in contact: the mean of its size (the length of the added vector over the
-                         145 scores), as torch_policy's gate and motor layer make it"""
+                         145 scores), as torch_policy's gate and motor layer make it
+  hold_target_frames     frames alive his target is one of the pros' eight holding places (0 for a save with HOLD_TARGETS false)
+  part_frames_nonzero    (a save with the part) frames alive, and those where each of its three adds is not zero
+  lean_link              the turn's lean against itself a frame later within a life (the dice's memory: exp(-25 ms / memory))"""
 import numpy as np
 
 KEYS = ("alive", "en", "contact", "en_contact", "ahead", "en_ahead", "contacts", "contacts_en", "frags", "frags_en10", "fights_ahead",
         "fights_behind", "fights_even", "side_frames", "side_same", "slide_whole", "slide_enemy", "lg_shots_air", "lg_hits_air",
         "lg_shots_crouch", "lg_hits_crouch", "lg_shots_stand", "lg_hits_stand", "dv_n_air", "dv_air", "dv_n_crouch", "dv_crouch", "dv_n_stand",
-        "dv_stand", "rl_shots", "rl_sd4", "part_n", "part_keys2", "part_aim2", "part_fire2", "legs_n", "legs_size")
+        "dv_stand", "rl_shots", "rl_sd4", "part_n", "part_keys2", "part_aim2", "part_fire2", "legs_n", "legs_size", "hold",
+        "part_frames", "part_nz_keys", "part_nz_aim", "part_nz_fire", "lean_n", "lean_x", "lean_y", "lean_xy", "lean_xx", "lean_yy")
+HOLD0 = 9                                                    # the pros' holding places: targets 9 to 16 (the game's HOLD_INTENT)
 EN = 8                                                       # "the enemy" among his targets (the game's EN_INTENT; fightnet's)
 CONTACT_S, AFTER_S, SIDE_MIN = 2.0, 10.0, 50.0
 
@@ -71,6 +76,7 @@ class Watch:
         en = (tg == EN) & al
         contact = al & (np.asarray(env.seen_t[:n]) < CONTACT_S)
         ahead = both & (st > st[o])
+        self._add("hold", (tg >= HOLD0) & al)
         for k, m in (("alive", al), ("en", en), ("contact", contact), ("en_contact", en & contact), ("ahead", ahead), ("en_ahead", en & ahead)):
             self._add(k, m)
         new = contact & ~self.prev_contact
@@ -137,6 +143,26 @@ class Watch:
                         for nm, ad in zip(("keys", "aim", "fire"), adds):
                             self._add_seats(seats, "part_{}2".format(nm), np.where(cs, (ad.float().cpu().numpy() ** 2).mean(1), 0.0))
         self.ring = np.concatenate([self.ring[:, 1:], sd[:, None]], 1)
+        z = out["lean"][:, 0].double().cpu().numpy()            # the turn's lean: its link from frame to frame within a life
+        if getattr(self, "z0", None) is not None:
+            ok = (al & ~np.asarray(drv.reset_last.cpu().numpy(), bool)).astype(np.float64)
+            for k, v in (("lean_n", ok), ("lean_x", ok * self.z0), ("lean_y", ok * z), ("lean_xy", ok * self.z0 * z), ("lean_xx", ok * self.z0 ** 2),
+                         ("lean_yy", ok * z ** 2)):
+                self._add(k, v)
+        self.z0 = z
+        for i, (seats, pol, _) in enumerate(drv.sides):          # the part's adds on every frame alive: the frames where each is not zero
+            if pol.part is not None:
+                import torch
+                from teacher.train import move_aim as MA
+                g = out["groups"][i]
+                with torch.no_grad():
+                    p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
+                    act = out["act"][g.rows]
+                    adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11), pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]]))
+                a_ = al[seats]
+                self._add_seats(seats, "part_frames", a_)
+                for nm, ad in zip(("keys", "aim", "fire"), adds):
+                    self._add_seats(seats, "part_nz_" + nm, a_ & (ad != 0).any(1).cpu().numpy())
 
     def _add_seats(self, seats, key, vals):
         v = np.zeros(len(self.side))
@@ -194,7 +220,20 @@ def finish(S):
                 turn_sd_before_rocket=None if S["rl_shots"] <= 0 else round(S["rl_sd4"] / (4.0 * S["rl_shots"]), 4),
                 part_add_rms_contact=None if S["part_n"] <= 0 else {k: round(float(np.sqrt(S["part_{}2".format(k)] / S["part_n"])), 5)
                                                                      for k in ("keys", "aim", "fire")},
-                legs_add_contact=f("legs_size", "legs_n"))
+                legs_add_contact=f("legs_size", "legs_n"), hold_target_frames=int(S["hold"]),
+                part_frames_nonzero=None if S["part_frames"] <= 0 else dict(frames=int(S["part_frames"]), keys=int(S["part_nz_keys"]),
+                                                                             aim=int(S["part_nz_aim"]), fire=int(S["part_nz_fire"])),
+                lean_link=_corr(S), lean_pairs=int(S["lean_n"]))
+
+
+def _corr(S):
+    n = S["lean_n"]
+    if n < 3:
+        return None
+    vx, vy = S["lean_xx"] / n - (S["lean_x"] / n) ** 2, S["lean_yy"] / n - (S["lean_y"] / n) ** 2
+    if vx <= 0 or vy <= 0:
+        return None
+    return round(float((S["lean_xy"] / n - S["lean_x"] / n * S["lean_y"] / n) / np.sqrt(vx * vy)), 4)
 
 
 def line(who, R):
@@ -202,8 +241,9 @@ def line(who, R):
     return ("3.0d {:9s} target the enemy {} / in contact {} / ahead {} | frags within 10 s of a contact begun on the enemy {} (of {} such "
             "contacts; {} frags in all) | fights begun ahead {} behind {} even {} | in contact sideways with the enemy {}, whole slide / "
             "the enemy's {} | LG hit air {} crouched {} standing {} | view change of speed air {} crouched {} standing {} | turn spread on "
-            "the 4 frames before a rocket {} | the part's adds in contact {} | the movement network's add in contact {}").format(
+            "the 4 frames before a rocket {} | the part's adds in contact {} | the movement network's add in contact {} | holding-place "
+            "target frames {} | the turn lean's link {}").format(
         who, t["all"], t["contact"], t["ahead"], fr["frags"], fr["contacts_begun_on_enemy"], fr["all_frags"], fb["ahead"], fb["behind"],
         fb["even"], R["sideways_with_enemy"], R["slide_whole_vs_enemy"], R["lg_hit_by_stance"]["air"], R["lg_hit_by_stance"]["crouch"],
         R["lg_hit_by_stance"]["stand"], R["view_dv_by_stance"]["air"], R["view_dv_by_stance"]["crouch"], R["view_dv_by_stance"]["stand"],
-        R["turn_sd_before_rocket"], R["part_add_rms_contact"], R["legs_add_contact"])
+        R["turn_sd_before_rocket"], R["part_add_rms_contact"], R["legs_add_contact"], R["hold_target_frames"], R["lean_link"])

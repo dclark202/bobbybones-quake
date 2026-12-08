@@ -373,6 +373,7 @@ class TorchSeats:
             a[seats] = pol.post(out["act"][g.rows])
             self.last[i].update(out=a[seats].copy(), logits=pol.last_logits)
         if self.watch is not None:
+            self.reset_last = reset
             self.watch.frame(env, self, out, kf_)
         fs_ = np.zeros((n, 4), np.float32)
         for i, (seats, pol, _) in enumerate(self.sides):
