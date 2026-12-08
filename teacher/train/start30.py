@@ -76,6 +76,8 @@ def main():
             cj = settings30.checks_json(R, ROOT)
             print("the checks: every {} updates and at the end, {} games a map against {} ({})".format(
                 a.check_every, cj.get("games", 20), cj["label"], cj["control"]))
+            if "control2" in cj:
+                print("the second control: on every {}th check, {} ({})".format(cj["every2"], cj["label2"], cj["control2"]))
         except Exception as e:                               # noqa: BLE001
             bad.append("the checks: {}".format(e))
         if os.path.exists(need[0]):                          # the start's save is 3.0c's network (teacher.torch_policy: the trainer refuses
@@ -94,8 +96,12 @@ def main():
         if not bad:
             files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
             snaps = sorted(os.listdir(os.path.join(start, "snapshots")))
-            print("{}copy into the run folder: {} and snapshots/ ({} files: the league) from {}; write checks.json there".format(
-                "(dry run, not done) " if o.dry_run else "", ", ".join(files), len(snaps), start))
+            n_rec = settings30.count_records(os.path.join(start, "metrics.jsonl"))
+            print("{}copy into the run folder: {} and snapshots/ ({} files: the league) from {}; write checks.json there, and start.json "
+                  "(the start brings {} update records: the run's own clock is at run-update 0 before its first rollout)".format(
+                      "(dry run, not done) " if o.dry_run else "", ", ".join(files), len(snaps), start, n_rec))
+            for s in R["schedules"]:
+                print("  at run-update 0 (the first rollout): {} = {!r}".format(s["name"], settings30.value_at(s, 0)))
             if not o.dry_run:
                 os.makedirs(os.path.join(run_dir, "snapshots"))
                 import json
@@ -104,6 +110,7 @@ def main():
                     shutil.copy2(os.path.join(start, f), os.path.join(run_dir, f))
                 for f in snaps:
                     shutil.copy2(os.path.join(start, "snapshots", f), os.path.join(run_dir, "snapshots", f))
+                settings30.write_start(run_dir, R["run"]["start"], settings30.count_records(os.path.join(run_dir, "metrics.jsonl")))
     for b in bad:
         print("REFUSED: " + b)
     if bad:
