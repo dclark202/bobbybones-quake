@@ -1,5 +1,8 @@
 # The carry, stages 0 to 4: the report
 
+> **2026-12-08, read this first.** The evidence this report cites under `data/carry/proof/` (`w038`, `w039`, `w045`, `w059`, `d30i`, `phases`, `inputs_named`, `part1` and the rest of that folder) was deleted on 2026-12-08 (`WORKLOG.csv` W-068): the cited files no longer exist. The proof tools it tells a reader to run were removed from the repository in the clean-up of the same day and are in git history only: `tests/replay/`'s `record.py`, `record_all.py`, `speed.py`, `build_engine.py` (the engine builds with `game/engine/build.bat`), `coverage_report.py`, `compare_*.py`, the cutting tools, and `tools/carry_proofs/` (once `teacher/proof/`, `checks/proof/`, `teacher/train/proof/`). What still runs: `python -m tests.replay <recording>` and `python -m tests.d30.replay_30c <recording>` (the replay, `tests/replay/play.py`, without its old options `--coverage`, `--moments`, `--watch`, `--states`, `--events`, `--project`, `--game-root`). The report itself is kept as the record of what was done.
+
+
 The game 3.0c trains in, brought from the first repository (its commit `47f2017`) onto branch `carry` of this repository: copied
 (stage 1), built from one settings file (stage 2), cut to what 3.0c's settings run (stage 3), split into files by part (stage 4).
 Every stage is proven by a fixed-seed replay against the first repository's own code. Plan: `docs/design/CARRY_PLAN.md`. Cut list:

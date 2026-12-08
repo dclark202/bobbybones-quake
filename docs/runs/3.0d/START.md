@@ -1,19 +1,16 @@
 # 3.0d: how to start and stop it
 
-Only on the owner's word (CLAUDE.md rule 17); stopped only on his word (rule 18). From the checkout that holds `data\` (the
-repository's root, with branch `d30i` merged), in PowerShell.
+Only on the owner's word (CLAUDE.md rule 17); stopped only on his word (rule 18). From the main checkout on `main`, the one that
+holds `data\` (the repository's root), in PowerShell.
 
 ## The shell
 
-The game's data folder and its engine are found through two environment variables (settings/__init__.py); set both in the shell that
-runs the start script (the trainer, its workers, its checks and the reaper inherit them):
-
-    $env:QLBOT2_DATA = (Resolve-Path data\game).Path
-    $env:QLBOT2_QSIM = (Resolve-Path data\carry\qsim.dll).Path
+Nothing to set. The game's data folder and its engine are the settings loader's defaults (`settings/__init__.py`): `data\game` and
+`data\game\qsim.dll` at the repository's root. `QLBOT2_DATA` and `QLBOT2_QSIM` override them only when set; leave them unset.
 
 ## Before the start
 
-1. In `docs\runs\3.0d\run.toml`, set `until` to the start time plus 12 hours, as `"YYYY-MM-DD HH:MM"` (local time). The file's
+1. On the day of the start, in `docs\runs\3.0d\run.toml`, set `until` to the start time plus 12 hours, as `"YYYY-MM-DD HH:MM"` (local time). The file's
    placeholder is in the past, and the start script refuses a stop time less than an hour away, so the run cannot start without it.
    The run stops at 100 updates or at that time, whichever comes first.
 2. The dry run (every check; nothing is copied or started):

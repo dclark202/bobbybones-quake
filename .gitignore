@@ -14,3 +14,5 @@ private/
 .claude/launch.json
 .claude/settings.local.json
 *.log
+# worktrees made by agent sessions
+.claude/worktrees/

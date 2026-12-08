@@ -25,7 +25,7 @@ import psutil
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("run_dir", help="the run's folder, e.g. data/sim_runs/<run>")
+    ap.add_argument("run_dir", help="the run's folder, e.g. data/runs/<run>")
     ap.add_argument("--trainer-pid", type=int, required=True)
     ap.add_argument("--helper", type=int, action="append", default=[], help="stopped as soon as the trainer exits")
     ap.add_argument("--finishing", type=int, action="append", default=[], help="given --end-grace minutes to end on its own")

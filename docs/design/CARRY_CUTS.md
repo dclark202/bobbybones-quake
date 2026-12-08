@@ -1,5 +1,8 @@
 # The carry's cut list (stage 3)
 
+> **2026-12-08:** the cutting tools this page names (`tests/replay/`'s `dead.py`, `fold.py`, `split.py`, `cut_names.py`, `prune_settings.py`, `make_plan.py`, `compare_moments.py`, `api_keep.txt`) were removed from the repository in the clean-up of that day; they are in git history only. The cut list itself is the record.
+
+
 What was cut from the game carried over from the first repository (3.0c's simulator, `game/duel_env_ffa.py`), why it is off in 3.0c
 (the setting and its value), and how many lines went. Every group was proven by the fixed-seed replay before it was committed
 (`tests/replay/`; numbers in `docs/design/CARRY_REPORT.md`). The rule: decided by the settings, never by what the reference replays

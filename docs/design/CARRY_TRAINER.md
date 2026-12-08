@@ -1,5 +1,8 @@
 # The trainer of 3.0c's network, carried (stage 7b, W-045)
 
+> **2026-12-08, read this first.** The evidence this page cites under `data/carry/proof/` (`w045`, `w059`, `d30i` and the rest of that folder) was deleted on 2026-12-08 (`WORKLOG.csv` W-068): the cited files no longer exist. The trainer's proof tools it names (`teacher/train/proof/`: `run_here.py`, `probe.py`, `patch.py`, `compare.py`, `draw30_*`, `test_settings30.py` and the rest, last kept as `tools/carry_proofs/`) were removed in the clean-up of the same day; the owner does not want the trainer proven equal to its previous version (`WORKLOG.csv` W-070). They are in git history only. The page is kept as the record of what was done.
+
+
 Status: **swapped onto this repository's network and proven equal again with no path into the first repository** (P1, two updates
 from 3.0c's end, every quantity of the learning; the only differences are the cut parts' own numbers); **the checks wired** (every
 `check_every` updates and at the end, against the run file's control); **the start's dry run passes** on a copy of the start folder
