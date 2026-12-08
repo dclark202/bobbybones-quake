@@ -149,6 +149,7 @@ class GameSensesPart:
         """noisy: players who made a sound this frame. Everybody notes the nearest enemy he hears (the group "hearing"). foot
         (LG_DEAF): those of noisy whose sound was a footstep alone"""
         state, n_seats = self.state, self.n
+        self.trend_mem.tick(DT)                              # (HEAR_TREND: the seconds since each player's last sound run on)
         others = self._others_arr()
         dist_all = _norm(state[others, :3] - state[:, None, :3], axis=2)
         hums = ((self.weapon == RG) | (self.weapon == LG))[others] & (dist_all < HUM_RANGE)   # the weapon's hum, always there
@@ -176,6 +177,7 @@ class GameSensesPart:
         source = others[listeners, nearest[listeners]]
         to_source = state[source, :3] - state[listeners, :3]
         heard_dist = dist_all[listeners, nearest[listeners]]
+        true_dist = np.array(heard_dist, np.float64, copy=True)    # (HEAR_TREND: the true distance, before the loudness's error)
         noise = self.rng.normal(0, 1, (len(listeners), 4))   # the direction's error drifts; the distance as loud as it sounds
         hum_keep = math.exp(-DT / max(HF_HUM_TAU, 1e-3))
         self.hf_hum[listeners] = (
@@ -189,7 +191,14 @@ class GameSensesPart:
         )
         height_in = _clip((to_source[:, 2] + HF_UP * noise[:, 2]) / 200.0, -1.5, 1.5)
         heard_dist = _clip(heard_dist * (1.0 + (HF_LOUD + np.where(muffled_source, LGD_LOUD, 0.0)) * noise[:, 3]), 0.0, EAR_RANGE)
-        closing_ups = np.zeros(len(listeners))               # (no closing speed: "coming or going" always reads 0)
+        # (3.0d, HEAR_TREND) "coming or going": the change of the true distance since that player's previous sound, with its error,
+        # for a listener whose HEAR_TREND is on (3.0c's game: always 0); the memory follows every sound heard
+        closing_ups, no_trend = self.trend_mem.heard(listeners, self._slot(source), true_dist, np.zeros(len(listeners)))
+        trend_on = np.asarray(self.seat("HEAR_TREND"), bool)[listeners]
+        if trend_on.any():
+            closing_ups = closing_ups + np.where(trend_on & ~no_trend, self.trend_mem.error, 0.0) *                 np.where(trend_on, self.trend_rng.standard_normal(len(listeners)), 0.0)
+        closing_ups = np.where(trend_on & ~no_trend, closing_ups, 0.0)
+        self.ear_trend[listeners] = (trend_on & ~no_trend).astype(np.float32)
         self.ear[listeners] = _stack([dir_rad, height_in, 1.0 - heard_dist / EAR_RANGE, _clip(closing_ups / 400.0, -1.5, 1.5)], 1)
         self.ear_t[listeners] = 0.0
         self.ear_hum[listeners] = np.where(hums[listeners, nearest[listeners]], self.weapon[source], -1)
@@ -476,7 +485,8 @@ class GameSensesPart:
             self.bel_t[seers, goal] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
     def note_pickup(self, i, k):
-        """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot"""
+        """player i took the mega health (k = 0) or the red armor (k = 1): he knows, and so do those in earshot; for a listener whose
+        ENEMY_ITEM_SEEN is on (3.0d), "enemy has the mega / red armor" is set when he has him in view (noticed) beyond earshot too"""
         s = self.state
         self.it_t[i, k] = 0.0
         for j in self._mates(i):
@@ -485,10 +495,16 @@ class GameSensesPart:
                 if not self._sees(j, i):
                     self.it_t[j, k] = float(self.rng.normal(0, SM_ITEM_SD))   # (SENSE_MINOR) heard, not seen: a little off
                 self.e_got[j, self._slot(i), k] = 1.0
+            elif bool(self.seat("ENEMY_ITEM_SEEN")[j]):     # (3.0d, ENEMY_ITEM_SEEN) seen beyond earshot: he has it, as note_take counts it
+                a2_ = getattr(self, "acq2", None)
+                sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
+                if sees:
+                    self.e_got[j, self._slot(i), k] = 1.0
 
     def note_death(self, v, killer):
         """player v died: his killer knows, and those in earshot"""
         s = self.state
+        self.trend_mem.forget(v, self._slot(v), self._mates(v))     # (HEAR_TREND: his sounds before death give no trend after)
         for j in self._mates(v):
             self.e_life[j, self._slot(v)] = 0.0
             self.e_got[j, self._slot(v)] = 0.0
@@ -925,6 +941,7 @@ class GameSensesPart:
         """a new round for these players: nothing is believed, nothing was taken (his belief of the enemy)"""
         self.v02_bt[done], self.v02_ht[done], self.v02_pk[done], self.v02_took[done] = 99.0, 99.0, 0.0, 99.0
         self.v02_loud[done], self.v02_by[done], self.v02_see[done] = 0.0, 99.0, False
+        self.trend_mem.since[done] = 1e9                     # (HEAR_TREND: a new round: no earlier sound of anyone; the round is a match's)
         for q_ in self.v02_q:                                # (the sightings of the round before, still on their way)
             q_[0][done] = False
         self._es_set(done, slice(None), spawn=True)
@@ -1074,6 +1091,13 @@ class GameSensesPart:
         self.v02_loud = np.minimum(1.0, self.v02_loud + (DT / V02_LOUD_T) * add_).astype(np.float32)
         oth_ = self._others_arr()
         kn_ = self._v02_others()[2]
+        delayed_ = np.asarray(self.seat("NOISE_DELAYED"), bool)
+        if delayed_.any() and getattr(self, "_known2_hist", None):    # (3.0d, NOISE_DELAYED) the enemy's place as old as his reaction time:
+            H_ = self._known2_hist                           # the last known places as observe() kept them, his reaction delay ago
+            rf_ = np.broadcast_to(np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.int64), (self.n,))
+            pick_ = np.maximum(0, len(H_) - rf_)
+            old_ = np.stack([H_[int(k_)][i_] for i_, k_ in enumerate(pick_)], 0).reshape(kn_.shape)
+            kn_ = np.where(delayed_[:, None, None], old_, kn_)
         near_ = ((self.v02_bt[np.arange(self.n)[:, None], self._slot(oth_)] < V02_BY_KNOWN)
                  & (_norm(kn_ - self.state[:, None, :3], axis=2) < EAR_RANGE)).any(1)
         self.v02_by = np.where((np.asarray(shot, bool) | np.asarray(hop, bool) | np.asarray(steps, bool)) & near_ & up_, 0.0, self.v02_by).astype(np.float32)
@@ -1187,6 +1211,12 @@ class GameSensesPart:
         self.ear = np.zeros((self.n, 4), np.float32)        # last sound heard: direction (world, radians), height, loudness, closing
         self.ear_t = np.full(self.n, 99.0, np.float32)      # seconds since
         self.ear_hum = np.full(self.n, -1, np.int64)        # the humming weapon heard with it (RG, LG) or -1
+        # (3.0d, HEAR_TREND) "coming or going" and "trend known": each listener's memory of every other player's last sound (its true
+        # distance, the seconds since), the last heard sound's flag, and the error's own random stream (the game's others untouched)
+        import hearing_trend as HT_
+        self.ear_trend = np.zeros(self.n, np.float32)
+        self.trend_mem = HT_.TrendMemory(self.n, self.G, S.HEAR_TREND_ERROR, S.HEAR_TREND_WINDOW)
+        self.trend_rng = np.random.default_rng([int(su.seed), 0x7E4D])
         self.hf_cnt = np.full(self.n, -1, np.int64)         # (HEAR_FIX) frames since his last footstep (-1: not running)
         self.hf_ev = np.zeros(self.n, bool)                 # (HEAR_FIX) he made a footstep or a jump this frame
         self.hf_foot = np.zeros(self.n, bool)               # (HEAR_FIX) ... a footstep (LG_DEAF muffles these)

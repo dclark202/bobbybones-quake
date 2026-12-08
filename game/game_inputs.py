@@ -133,6 +133,13 @@ class GameInputsPart:
         hist_len = max(self.react_frames + FOCUS_LOSS, self.vel_frames) + 1
         while len(self.opp_hist) > hist_len:
             self.opp_hist.pop(0)
+        if np.asarray(self.seat("NOISE_DELAYED"), bool).any():   # (3.0d, NOISE_DELAYED) every other player's last known place, kept as
+            kh_ = getattr(self, "_known2_hist", None)            # long as the delay, for "made a noise near a believed enemy"
+            if kh_ is None:
+                kh_ = self._known2_hist = []
+            kh_.append(self.known2.copy())
+            while len(kh_) > hist_len:
+                kh_.pop(0)
         known, visible, _, since_seen = self.opp_hist[max(0, len(self.opp_hist) - 1 - self.react_frames)]
         reaction_frames = self.react_frames if self.react_seat is None else self.react_seat     # one number, or one a seat
         if self.react_seat is not None:                      # ... each seat by its own delay (react_frames is the largest)

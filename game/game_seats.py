@@ -27,8 +27,15 @@ SEAT_OWN = {
     "KEY_EVERY": (np.int64, max(1, int(S.KEY_EVERY)), "the left hand is read every this many frames"),
     "KEY_RATE": (np.float64, S.KEY_RATE, "the budget's refill [key actions a second]"),
     "KEY_SETS": (np.bool_, S.KEY_SETS, "work out the values each key output could have taken and played the same (the trainer's)"),
-    # (3.0d) where his targets lead
+    # (3.0d) where his targets lead; what he is told
     "ENEMY_WAY": (np.bool_, S.ENEMY_WAY, "'the enemy' leads to the standing point nearest the place he believes the enemy at"),
+    "HEAR_TREND": (np.bool_, S.HEAR_TREND, "hearing's 'coming or going' and 'trend known' are live"),
+    "NOISE_DELAYED": (np.bool_, S.NOISE_DELAYED, "'made a noise near a believed enemy' tests the enemy's place as old as his reaction time"),
+    "ENEMY_ITEM_SEEN": (np.bool_, S.ENEMY_ITEM_SEEN, "'enemy has the mega / red armor' is set when the pickup is seen or heard"),
+    # (3.0d) the network's own two: the frame's draw and the network read them from the save; the game keeps them a seat (the checks,
+    # the draw's per-seat reader)
+    "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),
+    "HOLD_TARGETS": (np.bool_, S.HOLD_TARGETS, "the pros' eight holding places among his targets"),
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name)

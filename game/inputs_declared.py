@@ -7,11 +7,13 @@ teacher (3.0c's network): it is made from the pros' data and its function lives 
 
 Written from game/ by reading each input's computing code (2026-12-06; the table of rows from tests/replay's tools:
 scratchpad gen_declared.py); "measured by 3.0c's start network" for every average and spread."""
-from collections import namedtuple
 
-Input = namedtuple("Input", "name holds unit range sense pros mean spread")
-Group = namedtuple("Group", "name about function teacher_only inputs")
+from input_kinds import Input, Group  # noqa: E402,F401  (the two records, in a module of their own)
 SENSES = ("sight", "hearing", "own state", "memory", "map knowledge", "truth")
+
+# (3.0d, W-059 stage 2b) hearing's "coming or going" live and its flag "trend known" (game/hearing_trend.py), the slide group
+# (game/inputs_slide.py): declared in their own modules, which read Input and Group from here
+import hearing_trend as _HT  # noqa: E402
 
 GROUPS = (
     Group('self', 'his own body: velocity, ground, stack, weapon cooldown, view pitch, death, crouch, respawn', '_in_self', False, (
@@ -451,7 +453,8 @@ GROUPS = (
         Input('direction of the sound: cos', "cosine of the angle from his view now to where the nearest enemy sound he hears (game_senses.hear): a footstep (every 0.3 s while running over 150 units a second, not crouched), a jump or landing, or a shot (not the gauntlet) within 1,000 units, or the hum of an enemy's railgun or lightning gun within 500; PVS; footsteps shorter-ranged while he holds the lightning gun; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent) came from (error sd 3 deg, more for muffled steps; a drifting error for a hum alone); for 3 s, else 0", 'cosine', '-1 to 1', 'hearing', False, 0.386506, 0.562722),
         Input('above or below', "the last heard sound's height against him (error sd 15 units) / 200, clipped; for 3 s, else 0; as old as his reaction time", 'units / 200', '-1.5 to 1.5', 'hearing', False, -0.00395048, 0.665466),
         Input('loudness', "1 - the last heard sound's distance (error sd 10%, more for muffled steps) / 1,000; for 3 s, else 0; as old as his reaction time", 'share', '0 to 1', 'hearing', False, 0.304088, 0.300326),
-        Input('coming or going', 'always 0: the code stores a closing speed of zero for every sound (game_senses.hear: close = np.zeros)', 'units/s / 400', '0', 'hearing', False, 0, 0.82394),
+        _HT.COMING_OR_GOING,
+        _HT.TREND_KNOWN,
         Input('railgun hum', '1 when the last sound he heard was the hum of an enemy holding the railgun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent)', 'flag', '0 or 1', 'hearing', False, 0.0044098, 0.124449),
         Input('lightning gun hum', '1 when the last sound he heard was the hum of an enemy holding the lightning gun within 500 units (PVS), under 0.5 s ago; as old as his reaction time (100 ms; 125 ms once his 2 s of focus are spent)', 'flag', '0 or 1', 'hearing', False, 0.0752174, 0.263742),
     )),
@@ -1010,6 +1013,8 @@ GROUPS = (
         Input('fire button held', '1 while his fire finger holds the fire button', 'flag', '0 or 1', 'own state', False, 0.189248, 0.391706),
     )),
 )
+from inputs_slide import GROUP as _SLIDE  # noqa: E402
+GROUPS = GROUPS + (_SLIDE,)                                   # (3.0d: the enemy's slide across his view; his speed against the line)
 
 BY_NAME = {g.name: g for g in GROUPS}
 NAMES = {g.name: tuple(x.name for x in g.inputs) for g in GROUPS}       # group -> its inputs' names, in its block's order

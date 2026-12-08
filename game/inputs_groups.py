@@ -363,6 +363,7 @@ class GameInputGroupsPart:
             ).astype(np.float32),
         )
         rel_yaw_rad = ear_delayed[:, 2] - F.yaw
+        trend_delayed = self._evd("ear_trend", (self.ear_trend * (self.ear_t < 3.0)).astype(np.float32))   # (HEAR_TREND: 'trend known')
         return _stack(
             [
                 ear_delayed[:, 0],
@@ -372,6 +373,7 @@ class GameInputGroupsPart:
                 ear_delayed[:, 3] * ear_delayed[:, 6],
                 ear_delayed[:, 4] * ear_delayed[:, 6],
                 ear_delayed[:, 5] * ear_delayed[:, 6],
+                trend_delayed,
                 ear_delayed[:, 7],
                 ear_delayed[:, 8],
             ],

@@ -5,6 +5,11 @@ game, so a tool may read it before the game's settings are loaded."""
 
 BEFORE_30D = dict(
     ENEMY_WAY=False,          # "the enemy" led to the item or holding place nearest the believed place; sight ended the hunt
+    HEAR_TREND=False,         # "coming or going" always 0 ("trend known" 0)
+    NOISE_DELAYED=False,      # "made a noise near a believed enemy" against the enemy's place at the end of the frame before
+    ENEMY_ITEM_SEEN=False,    # "enemy has the mega / red armor" when heard only
+    AIM_DICE_MEMORY_MS=0.0,   # fresh dice every frame
+    HOLD_TARGETS=True,        # the pros' eight holding places among his targets
 )
 
 

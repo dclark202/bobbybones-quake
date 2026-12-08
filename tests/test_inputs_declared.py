@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "game"))
 sys.path.insert(0, ROOT)
 import inputs_declared as D  # noqa: E402
 from teacher import inputs_30c as T  # noqa: E402
+from teacher.train import inputs_30d as T30D  # noqa: E402
 
 bad = []
 
@@ -55,7 +56,10 @@ check(not undeclared, "every name in the teacher's statement is declared" + (": 
 check(len(T.TEACHER_NAMES) == len(st), "list 30c's own names beside every statement name")
 unnamed = [x for x in pairs if x not in set(st)]
 print("declared inputs the teacher's statement does not name: {}".format(len(unnamed)) + ("".join("\n      " + repr(x) for x in unnamed)))
-check(not unnamed, "no declared input outside the teacher's statement")
+st30d = [tuple(x) for x in T30D.STATEMENT]                  # (3.0d, W-059 stage 2b: 3.0d's statement, teacher/train/inputs_30d.py)
+check(len(st30d) == 907 and len(set(st30d)) == 907 and all(x in set(pairs) for x in st30d),
+      "3.0d's statement names 907 declared inputs, none twice")
+check(sorted(unnamed) == sorted(T30D.NEW), "no declared input outside the teacher's statement but 3.0d's eight new ones")
 try:
     T.Statement([st[0], ("no such group", "no such input")])
     check(False, "a statement naming an undeclared input is refused")
