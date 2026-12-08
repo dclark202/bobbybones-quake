@@ -95,6 +95,7 @@ def test_claim_b_ways_constant_zero(env):
 def test_claim_c_coming_or_going(env):
     """Claim c (1): 'hearing: coming or going' is constant 0: TRUE. The enemy runs at him from behind (heard, not seen): the sound
     is heard ('sound just heard' 1 on some frames) and 'coming or going' reads 0 on every frame"""
+    env.set_seat_values([0], {"HEAR_TREND": False})               # (the claim is about 3.0c's value: live per seat from 3.0d)
     a, b = T.open_pair(env, 600, 900)
     T.place(env, 0, a)
     T.place(env, 1, b)
@@ -137,6 +138,7 @@ def test_claim_d_noise_near_believed_enemy(env):
     """Claim d: 'made a noise near a believed enemy' tests `known` (note_noise: the last known places, known2) against his own
     place. Measured at the moment note_noise runs, with the enemy running across his view at 320 u/s: `known` is the enemy's true
     place at the end of the frame before (one frame, 25 ms, old), not the reaction-delayed one (100 ms)"""
+    env.set_seat_values([0], {"NOISE_DELAYED": False})            # (the claim is about 3.0c's value: fixed per seat from 3.0d)
     a, b = T.open_pair(env, 450, 700)
     T.place(env, 0, a)
     T.place(env, 1, b)

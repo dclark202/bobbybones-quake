@@ -33,7 +33,7 @@ def noise_and_hearing(out):
     rep = []
 
     def noise_case(delayed):
-        env.set_seat_block([0], {"NOISE_DELAYED": delayed})
+        env.set_seat_values([0], {"NOISE_DELAYED": delayed})
         a, b = T.open_pair(env, 450, 700)
         T.place(env, 0, a)
         T.place(env, 1, b)
@@ -85,7 +85,7 @@ def noise_and_hearing(out):
 
     # hearing's trend: the enemy runs at him from behind (unseen), then away
     def trend_case(on, toward):
-        env.set_seat_block([0], {"HEAR_TREND": on})
+        env.set_seat_values([0], {"HEAR_TREND": on})
         a, b = T.open_pair(env, 700, 1000) if toward else T.open_pair(env, 250, 400)    # (earshot: 1,000 units)
         T.place(env, 0, a)
         T.place(env, 1, b)
@@ -140,7 +140,7 @@ def mega_seen(out):
     rep = []
 
     def case(on):
-        env.set_seat_block([0], {"ENEMY_ITEM_SEEN": on})
+        env.set_seat_values([0], {"ENEMY_ITEM_SEEN": on})
         T.place(env, 0, q)
         T.place(env, 1, p + (q - p) / np.linalg.norm(q - p) * 80 + [0, 0, 24])
         T.look_at(env, 0, p + [0, 0, 20])

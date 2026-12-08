@@ -254,6 +254,7 @@ def way_end(env, k):
     node = int(R.locate(env.state[:1, :3])[0])
     g = int(env._trip_goal(np.array([k] + [0] * (env.n - 1)), np.array([node] * env.n))[0])
     assert g >= 0
+    R = env._ways_rows(R)                                    # (3.0d, ENEMY_WAY: a hunting seat's goal is a row added for the frame)
     chain, t = [node], [float(R.T[g, node])]
     while R.walk[g, chain[-1]] >= 0 and len(chain) < 5000:
         chain.append(int(R.walk[g, chain[-1]]))
@@ -327,16 +328,31 @@ def test_intention_enemy_leads_to_a_goal_row(env, spot):
     assert np.linalg.norm(goals[:, :2] - end[:2], axis=1).min() < 32.0
 
 
-@pytest.mark.xfail(strict=True, reason=K.text("the enemy goal leads to an item"))
 def test_intention_enemy_leads_to_him(env, spot):
-    """the goal 'EN' (the enemy): its way leads to where he believes the enemy is (within 200 units), the enemy standing 300 units
-    or more from every item and holding place"""
+    """the goal 'EN' (the enemy), his ENEMY_WAY on (3.0d, the settings file's): its way leads to where he believes the enemy is (within
+    200 units), the enemy standing 300 units or more from every item and holding place"""
+    env.set_seat_values([0], {"ENEMY_WAY": True})
     a, b = enemy_seen_away_from_goals(env)
     env.intent[0] = 0
     env.intent_done[0] = True
     choose(env, G.INTENTS.index("EN"))
     end, last, t = way_end(env, G.INTENTS.index("EN"))
     assert np.linalg.norm(end - b) < 200.0
+
+
+@pytest.mark.xfail(strict=True, reason=K.text("the enemy goal leads to an item"))
+def test_intention_enemy_leads_to_him_at_30c(env, spot):
+    """the same, his ENEMY_WAY off (3.0c's value): the way leads to an item or holding place, not to him"""
+    env.set_seat_values([0], {"ENEMY_WAY": False})
+    try:
+        a, b = enemy_seen_away_from_goals(env)
+        env.intent[0] = 0
+        env.intent_done[0] = True
+        choose(env, G.INTENTS.index("EN"))
+        end, last, t = way_end(env, G.INTENTS.index("EN"))
+        assert np.linalg.norm(end - b) < 200.0
+    finally:
+        env.set_seat_values([0], {"ENEMY_WAY": True})
 
 
 @pytest.mark.parametrize("j", range(8))

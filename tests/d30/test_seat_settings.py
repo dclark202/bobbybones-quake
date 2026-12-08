@@ -5,7 +5,7 @@ network play under its own saved settings in every seat (the control, the league
     python -m tests.d30.test_seat_settings
 
 One game (Aerowalk, one two-seat match, built as training builds it; tests/names/game.py), seat 0 and seat 1 each given its own value
-by set_seat_block, the way a saved network's block is laid over its seats. Each check prints its numbers."""
+by set_seat_values (a save's whole block: set_seat_block, checked last). Each check prints its numbers."""
 import math
 import os
 import sys
@@ -42,8 +42,8 @@ def main():
             and env.seat("PAD_DEG")[0] == G.S.PAD_DEG, "every seat at the file's values: {}".format(file_block))
 
     # FIRE_HOLD: seat 0 4 frames, seat 1 1 frame; both ask for the fire button to change on every frame
-    env.set_seat_block([0], {"FIRE_HOLD": 4})
-    env.set_seat_block([1], {"FIRE_HOLD": 1})
+    env.set_seat_values([0], {"FIRE_HOLD": 4})
+    env.set_seat_values([1], {"FIRE_HOLD": 1})
     act = T.null(env)
     changes = [[], []]
     last = env.fire_last.copy()
@@ -62,8 +62,8 @@ def main():
         T.v(o, "own hands", "fire finger free", 0), T.v(o, "own hands", "fire finger free", 1)))
 
     # PAD_DEG: 600 against 240; both turn right at 10 degrees a frame with the mouse never lifted by hand: the hand runs to the pad's edge
-    env.set_seat_block([0], {"PAD_DEG": 600.0})
-    env.set_seat_block([1], {"PAD_DEG": 240.0})
+    env.set_seat_values([0], {"PAD_DEG": 600.0})
+    env.set_seat_values([1], {"PAD_DEG": 240.0})
     T.still(env)
     act = T.null(env)
     act[:, 3] = turn_index(G, 10.0)
@@ -80,8 +80,8 @@ def main():
         np.round(got, 4).tolist(), np.round(want, 4).tolist()))
 
     # KEY_EVERY: 1 against 4 (KEY_SETS off for the seat read every 4 frames: it needs KEY_EVERY 1)
-    env.set_seat_block([0], {"KEY_EVERY": 1, "KEY_SETS": True})
-    env.set_seat_block([1], {"KEY_EVERY": 4, "KEY_SETS": False})
+    env.set_seat_values([0], {"KEY_EVERY": 1, "KEY_SETS": True})
+    env.set_seat_values([1], {"KEY_EVERY": 4, "KEY_SETS": False})
     T.still(env)
     act = T.null(env)
     reads = np.zeros(2, np.int64)
@@ -90,7 +90,7 @@ def main():
         reads += env.key_dec[:2]
     C.check(reads[0] == 40 and reads[1] == 10, "KEY_EVERY 1 against 4: the left hand read on {} and {} of 40 frames".format(*reads))
     try:
-        env.set_seat_block([1], {"KEY_EVERY": 4, "KEY_SETS": True})
+        env.set_seat_values([1], {"KEY_EVERY": 4, "KEY_SETS": True})
         refused = False
     except ValueError:
         refused = True
@@ -104,12 +104,12 @@ def main():
     C.check(refused, "  the keys that will play refuse a seat of his whose KEY_EVERY is 4")
     ans = K.keys_will_play(env, T.null(env), np.array([True, False]))
     C.check(ans.shape == (2, 4), "  ... and answer when asked only for the seat whose KEY_EVERY is 1")
-    env.set_seat_block([0, 1], {"KEY_EVERY": 1, "KEY_SETS": True})
+    env.set_seat_values([0, 1], {"KEY_EVERY": 1, "KEY_SETS": True})
 
     # KEY_BURST and KEY_RATE: seat 0 64 actions refilled 64 a second, seat 1 6 actions refilled 8 a second; both strafe left and right
     # on every frame: each budget runs down, then refills at its own rate and is capped at its own burst
-    env.set_seat_block([0], {"KEY_BURST": 64.0, "KEY_RATE": 64.0})
-    env.set_seat_block([1], {"KEY_BURST": 6.0, "KEY_RATE": 8.0})
+    env.set_seat_values([0], {"KEY_BURST": 64.0, "KEY_RATE": 64.0})
+    env.set_seat_values([1], {"KEY_BURST": 6.0, "KEY_RATE": 8.0})
     tok0 = env.key_tok[:2].copy()
     act = T.null(env)
     made = np.zeros(2, np.int64)
@@ -131,12 +131,12 @@ def main():
             and env.key_tok[0] == 64.0 and env.key_tok[1] == 6.0,
             "KEY_BURST 64 against 6, KEY_RATE 64 against 8: budgets start at {} , strafe changes made in 40 frames {} , a frame's "
             "refill {} , full again at {}".format(tok0.tolist(), made.tolist(), np.round(rise, 4).tolist(), env.key_tok[:2].tolist()))
-    env.set_seat_block([0, 1], {"KEY_BURST": file_block["KEY_BURST"], "KEY_RATE": file_block["KEY_RATE"]})
+    env.set_seat_values([0, 1], {"KEY_BURST": file_block["KEY_BURST"], "KEY_RATE": file_block["KEY_RATE"]})
 
     # KEY_SETS: on against off; forward pressed and released on alternate frames (the middle finger is locked on most frames): the
     # seat with it on gets the whole mask on locked frames, the seat with it off his drawn value alone on every frame
-    env.set_seat_block([0], {"KEY_SETS": True})
-    env.set_seat_block([1], {"KEY_SETS": False})
+    env.set_seat_values([0], {"KEY_SETS": True})
+    env.set_seat_values([1], {"KEY_SETS": False})
     act = T.null(env)
     full0, single1, frames = 0, 0, 0
     for t in range(40):
@@ -148,12 +148,12 @@ def main():
         frames += 1
     C.check(full0 > 0 and single1 == frames, "KEY_SETS on against off: forward/back's mask whole (no choice) on {} of {} frames for "
             "the seat with it on; the drawn value alone on {} of {} for the seat with it off".format(full0, frames, single1, frames))
-    env.set_seat_block([0, 1], {"KEY_SETS": True})
+    env.set_seat_values([0, 1], {"KEY_SETS": True})
 
     # HB_CODIR: 1 against 0; the view turning one way and the command the other: the hand's bandwidth widened by the view's speed
     # only for the seat with 0
-    env.set_seat_block([0], {"HB_CODIR": 1.0})
-    env.set_seat_block([1], {"HB_CODIR": 0.0})
+    env.set_seat_values([0], {"HB_CODIR": 1.0})
+    env.set_seat_values([1], {"HB_CODIR": 0.0})
     env.hb[:2] = np.array([[6.0, 0.0], [6.0, 0.0]], np.float32)
     env.mv[:2] = np.array([[-6.0, 0.0], [-6.0, 0.0]])
     hb = env._hand_band(np.ones(env.n, bool))[:2, 0].astype(np.float64)
@@ -164,13 +164,13 @@ def main():
         want.append(6.0 + k * (-12.0))
     C.check(np.allclose(hb, want, atol=1e-4), "HB_CODIR 1 against 0: the view's speed a frame on {} (want {})".format(
         np.round(hb, 4).tolist(), np.round(want, 4).tolist()))
-    env.set_seat_block([0, 1], {"HB_CODIR": file_block["HB_CODIR"]})
+    env.set_seat_values([0, 1], {"HB_CODIR": file_block["HB_CODIR"]})
     T.still(env)
 
     # MOTOR_BASE: 0.015 against 0 (MOTOR_NOISE 0 for both), the hand at rest: only the seat with a base drifts
     fresh_spots(env)
-    env.set_seat_block([0], {"MOTOR_BASE": 0.015, "MOTOR_NOISE": 0.0})
-    env.set_seat_block([1], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.0})
+    env.set_seat_values([0], {"MOTOR_BASE": 0.015, "MOTOR_NOISE": 0.0})
+    env.set_seat_values([1], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.0})
     drift = np.zeros(2)
     for t in range(40):
         y0, p0 = env.yaw[:2].astype(np.float64).copy(), env.pitch[:2].astype(np.float64).copy()
@@ -181,8 +181,8 @@ def main():
 
     # MOTOR_NOISE: 0.05 against 0 (MOTOR_BASE 0 for both), both turning at 5 degrees a frame: the seat without noise turns by its
     # hand's movement exactly; the other does not
-    env.set_seat_block([0], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.05})
-    env.set_seat_block([1], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.0})
+    env.set_seat_values([0], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.05})
+    env.set_seat_values([1], {"MOTOR_BASE": 0.0, "MOTOR_NOISE": 0.0})
     T.still(env)
     act = T.null(env)
     act[:, 3] = turn_index(G, 5.0)
@@ -198,7 +198,7 @@ def main():
     C.check(off[0] > 0.5 and worst[1] <= q, "MOTOR_NOISE 0.05 against 0, turning: the view's turn off the hand's movement by {:.4f} "
             "and {:.4f} degrees over 40 frames (worst frame {:.4f} and {:.4f}; the engine's angle step {:.4f})".format(
                 off[0], off[1], worst[0], worst[1], q))
-    env.set_seat_block([0, 1], {"MOTOR_BASE": file_block["MOTOR_BASE"], "MOTOR_NOISE": file_block["MOTOR_NOISE"]})
+    env.set_seat_values([0, 1], {"MOTOR_BASE": file_block["MOTOR_BASE"], "MOTOR_NOISE": file_block["MOTOR_NOISE"]})
 
     # a whole save's block, nested by part, laid over one seat: its per-seat names land there, the other seat keeps the file's; the
     # names the game takes for every seat alike are handed back
@@ -210,6 +210,19 @@ def main():
             and sorted(rest) == ["HB_FC", "JUMP_EVERY", "REACT_MS"],
             "a save's block on seat 1: PAD_DEG {}, FIRE_HOLD {}, PERCEPT_SIGMA {}; not per seat (handed back): {}".format(
                 env.seat("PAD_DEG").tolist(), env.seat("FIRE_HOLD").tolist(), np.asarray(env._sa("PERCEPT_SIGMA")).tolist(), sorted(rest)))
+    # a save made before 3.0d (its block lacks 3.0d's names): its seat plays 3.0c's value of each (game/settings_30c.py), the other
+    # seat the file's; a 3.0d block's own values land as given
+    from settings_30c import BEFORE_30D
+    env.set_seat_values([0], {k: getattr(G.S, k) for k in BEFORE_30D})      # (a block names them all: as the file has them)
+    env.set_seat_block([1], {"hand": {"PAD_DEG": 600.0}})
+    got1 = {k: env.seat(k)[1].item() for k in BEFORE_30D}
+    got0 = {k: env.seat(k)[0].item() for k in BEFORE_30D}
+    C.check(got1 == BEFORE_30D and got0 == {k: getattr(G.S, k) for k in BEFORE_30D}
+            and got0 != got1, "a block without 3.0d's names: seat 1 at 3.0c's {}; seat 0 at the file's {}".format(got1, got0))
+    env.set_seat_values([1], {"AIM_DICE_MEMORY_MS": 127.0, "HOLD_TARGETS": False, "ENEMY_WAY": True})
+    C.check(env.seat("AIM_DICE_MEMORY_MS")[1] == 127.0 and not env.seat("HOLD_TARGETS")[1] and env.seat("ENEMY_WAY")[1],
+            "a 3.0d block's own values: AIM_DICE_MEMORY_MS {}, HOLD_TARGETS {}, ENEMY_WAY {}".format(
+                env.seat("AIM_DICE_MEMORY_MS").tolist(), env.seat("HOLD_TARGETS").tolist(), env.seat("ENEMY_WAY").tolist()))
     C.finish()
 
 

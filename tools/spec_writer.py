@@ -76,10 +76,11 @@ OUTPUTS = (   # column name, what each choice does (the code's tables fill the l
 GOALS = {"none": "no goal: no way", "MH": "the mega health (the nearest by way where there are several)", "RA": "the red armor",
          "RL": "the rocket launcher (the nearest by way)", "RG": "the railgun", "LG": "the lightning gun",
          "YA": "the yellow armor", "YA2": "the second yellow armor",
-         "EN": "the enemy: the way leads to the item's or holding place's goal nearest in seconds to where he believes the enemy "
-               "is, not to the enemy (tests/known_faults.py)"}
+         "EN": "the enemy: for a seat whose ENEMY_WAY is on (3.0d), the way leads to the standing point nearest the place he "
+               "believes the enemy at (game/enemy_way.py), and seeing him marks the arrival only; for a seat whose ENEMY_WAY is off "
+               "(3.0c), to the item's or holding place's goal nearest in seconds to that place (tests/known_faults.py)"}
 
-LIMITS = ("TURN_CAP", "MOUSE_SMOOTH", "MOUSE_SMOOTH_FINE", "ZOOM", "FINGER_HOLD", "MOUSE_HOLD", "KEY_EVERY", "INTENT_EVERY",
+LIMITS = ("TURN_CAP", "MOUSE_SMOOTH", "MOUSE_SMOOTH_FINE", "ZOOM", "FINGER_HOLD", "ZOOM_HOLD", "INTENT_EVERY",
           "LEGS_EVERY", "HEAR", "HEAR_EVT", "EAR_RANGE", "HUM_RANGE", "FOCUS_SECS", "FOCUS_REFILL", "FOCUS_LOSS", "UNSEEN", "DT")
 
 
@@ -113,7 +114,7 @@ def write(G, D, F, K):
           "| Name | Value | Description |", "|---|---|---|"]
     for nm in sorted(S.parts["pay"]):
         L.append("| {} | {} | {} |".format(nm, cell(notes[nm][1]), cell(notes[nm][2])))
-    L += ["", "## The per-player block (eyes, hand, keys)", "", "Carried whole by a saved network (CLAUDE.md rule 10).", ""]
+    L += ["", "## The per-player block (eyes, hand, keys, senses, targets)", "", "Carried whole by a saved network (CLAUDE.md rule 10).", ""]
     for part in sorted(p for p in S.parts if p.startswith("player")):
         L += ["### [{}]".format(part), "", "| Name | Value | Description |", "|---|---|---|"]
         for nm in sorted(S.parts[part]):

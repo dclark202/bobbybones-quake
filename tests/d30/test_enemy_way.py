@@ -148,7 +148,7 @@ def one_map(name, out, seed=3):
             else:
                 chk(False, "{}: {}: his legs were given no way (legs_xok false)".format(name, label))
             # the same seat at 3.0c's value: the old goal, the item or holding place nearest in seconds to the believed place
-            env.set_seat_block([0], {"ENEMY_WAY": False})
+            env.set_seat_values([0], {"ENEMY_WAY": False})
             o = env.observe()
             Tf = F.T
             nr = len(env.route_goal) + (env.hold_n if len(Tf) >= len(env.route_goal) + env.hold_n else 0)
@@ -158,7 +158,7 @@ def one_map(name, out, seed=3):
             got_old = float(o["intention"][0, col["chosen way: travel time"]])
             chk(abs(got_old - want_old) < 1e-5, "{}: {}: ENEMY_WAY off (3.0c): travel time {:.5f}, the old goal's (row {}, {:.3f} s) "
                 "{:.5f}".format(name, label, got_old, gi, float(Tf[gi, a_now]), want_old))
-            env.set_seat_block([0], {"ENEMY_WAY": True})
+            env.set_seat_values([0], {"ENEMY_WAY": True})
         finally:
             env._bel_src = orig_bel
     # sight: both seats hunt each other in view; seat 0 with ENEMY_WAY on, seat 1 off
@@ -168,8 +168,8 @@ def one_map(name, out, seed=3):
     T.look_at(env, 0, pb + [0, 0, 26])
     T.look_at(env, 1, pa + [0, 0, 26])
     env.hp[:2] = 100.0
-    env.set_seat_block([0], {"ENEMY_WAY": True})
-    env.set_seat_block([1], {"ENEMY_WAY": False})
+    env.set_seat_values([0], {"ENEMY_WAY": True})
+    env.set_seat_values([1], {"ENEMY_WAY": False})
     act = T.null(env)
     act[:, 10] = G.EN_INTENT
     seen = [None, None]

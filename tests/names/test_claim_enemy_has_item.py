@@ -31,6 +31,7 @@ def spot_for(env, p, lo, hi, see=True):
 def take_mega(env, his_spot, face_it):
     """the enemy (seat 1) noticed or not by him (seat 0, at his_spot facing the mega or away), then placed on the mega -> the flag
     and the count he reads over the next 12 frames (their largest), and the enemy's health gain"""
+    env.set_seat_values([0], {"ENEMY_ITEM_SEEN": False})          # (the claim is about 3.0c's value: fixed per seat from 3.0d)
     it, p = mega(env)
     T.place(env, 0, his_spot)
     T.place(env, 1, p + (his_spot - p) / np.linalg.norm(his_spot - p) * 80 + [0, 0, 24])

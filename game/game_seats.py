@@ -108,36 +108,41 @@ class GameSeatsPart:
 
     def set_seat_block(self, seats, block):
         """the seats `seats` play under a network's own saved per-player block (CLAUDE.md rule 10): block is the save's [player]
-        block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}). Every name of SEAT_OWN the
-        block gives is laid over those seats; a SEAT_OWN name the block lacks (a save made before 3.0d) takes the value it had in
-        3.0c's game (BEFORE_30D) where it has one, else stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's others) goes
-        into env.seat_aim. Their left hand's budget starts full at their own KEY_BURST. -> the block's names the game takes for every
-        seat alike (not per seat), with the block's value, for the caller to report"""
-        seats = np.asarray(seats, np.int64)
+        block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}), the save's whole block. Every
+        name of SEAT_OWN the block gives is laid over those seats; a SEAT_OWN name the block lacks (a save made before 3.0d) takes the
+        value it had in 3.0c's game (BEFORE_30D) where it has one, else stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
+        others) goes into env.seat_aim. Their left hand's budget starts full at their own KEY_BURST. -> the block's names the game takes
+        for every seat alike (not per seat), with the block's value, for the caller to report"""
         flat = {}
         for k, v in block.items():
             if isinstance(v, dict):
                 flat.update(v)
             else:
                 flat[k] = v
+        full = dict({k: v for k, v in BEFORE_30D.items() if k not in flat}, **flat)
+        return self.set_seat_values(seats, full)
+
+    def set_seat_values(self, seats, values):
+        """the named per-seat values ({name: value}) laid over the seats `seats`, the other names as they are (a test's or a tool's way;
+        a network's block goes by set_seat_block) -> the names the game takes for every seat alike (not per seat)"""
+        seats = np.asarray(seats, np.int64)
         new = {k: a.copy() for k, a in self.seat_settings.items()}
         for k, (dt, _, _) in SEAT_OWN.items():
-            if k in flat:
-                new[k][seats] = np.asarray(flat[k]).astype(dt)
-            elif k in BEFORE_30D:
-                new[k][seats] = np.asarray(BEFORE_30D[k]).astype(dt)
+            if k in values:
+                new[k][seats] = np.asarray(values[k]).astype(dt)
         bad = check_values(new)
         if bad:
-            raise ValueError("the seats' per-player block: " + "; ".join(bad))
+            raise ValueError("the seats' per-player values: " + "; ".join(bad))
         self.seat_settings = new
-        eyes = [k for k in type(self).SEAT_AIM if k not in SEAT_OWN and k in flat]
+        eyes = [k for k in type(self).SEAT_AIM if k not in SEAT_OWN and k in values]
         if eyes:
             sa = dict(getattr(self, "seat_aim", None) or {})
             for k in eyes:
                 if k not in sa:
                     sa[k] = np.full(self.n, float(np.asarray(self._sa(k)).ravel()[0]), np.float64)
                 sa[k] = np.array(sa[k], np.float64, copy=True)
-                sa[k][seats] = float(flat[k])
+                sa[k][seats] = float(values[k])
             self.seat_aim = sa
-        self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
-        return {k: v for k, v in flat.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}
+        if "KEY_BURST" in values:
+            self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
+        return {k: v for k, v in values.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}
