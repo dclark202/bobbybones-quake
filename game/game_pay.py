@@ -29,74 +29,74 @@ class GamePayPart:
     def _preaim(self, s, reward):
         """(PREAIM_PAY) the fresh sightings of this frame (see PREAIM_PAY): with the switch on, the zero-sum pay into
         reward; the counters always (state read only, no random draw). Duels only (a group of two)"""
-        g_ = self._others_arr().shape[1] + 1
-        if g_ != 2:
+        group_size = self._others_arr().shape[1] + 1
+        if group_size != 2:
             return
-        n, M = self.n, self.M
-        pos = np.asarray(s[:n, :3], np.float64)
+        n_seats, n_matches = self.n, self.M
+        pos = np.asarray(s[:n_seats, :3], np.float64)
         if self.pa_closed is None:
-            self.pa_closed = np.zeros(M)                     # seconds the line between a match's two players has been shut
-            self.pa_since = np.zeros(n)                      # seconds since he was placed
+            self.pa_closed = np.zeros(n_matches)             # seconds the line between a match's two players has been shut
+            self.pa_since = np.zeros(n_seats)                # seconds since he was placed
             self.pa_pos = pos.copy()
-            self.pa_life = np.asarray(self.life_t[:n], np.float64).copy()
+            self.pa_life = np.asarray(self.life_t[:n_seats], np.float64).copy()
         moved = _norm(pos - self.pa_pos, axis=1) >= 100.0
-        born = np.asarray(self.life_t[:n], np.float64) < self.pa_life
+        born = np.asarray(self.life_t[:n_seats], np.float64) < self.pa_life
         self.pa_since = np.where(moved | born, 0.0, self.pa_since + DT)
         self.pa_pos = pos.copy()
-        self.pa_life = np.asarray(self.life_t[:n], np.float64).copy()
-        a_ = np.arange(0, n, g_)
-        b_ = a_ + 1
-        game = (self.kind[:M] == NORMAL) & (self.mode[:M] < 0) & (self.run_k[a_] < 0) & (self.run_k[b_] < 0)
-        alive = (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0)
-        both = game & alive[a_] & alive[b_]
-        op = np.zeros(M, bool)
-        c_ = np.nonzero(both)[0]
-        if len(c_):
-            vis_ = np.asarray(self.visible, bool)[:n]
-            kn_ = vis_[a_[c_]] | vis_[b_[c_]]                # in view: the line is clear
-            op[c_[kn_]] = True
-            r_ = c_[~kn_]
-            if len(r_):
+        self.pa_life = np.asarray(self.life_t[:n_seats], np.float64).copy()
+        seat_a = np.arange(0, n_seats, group_size)
+        seat_b = seat_a + 1
+        normal_match = (self.kind[:n_matches] == NORMAL) & (self.mode[:n_matches] < 0) & (self.run_k[seat_a] < 0) & (self.run_k[seat_b] < 0)
+        alive = (self.hp[:n_seats] > 0) & (self.rsp_wait[:n_seats] <= 0)
+        both_alive = normal_match & alive[seat_a] & alive[seat_b]
+        line_open = np.zeros(n_matches, bool)
+        live_matches = np.nonzero(both_alive)[0]
+        if len(live_matches):
+            visible_now = np.asarray(self.visible, bool)[:n_seats]
+            in_view = visible_now[seat_a[live_matches]] | visible_now[seat_b[live_matches]]    # in view: the line is clear
+            line_open[live_matches[in_view]] = True
+            unseen_matches = live_matches[~in_view]
+            if len(unseen_matches):
                 eye = self._eye(s)
-                up_ = np.array([0, 0, 8.0], np.float32)
-                ia_, ib_ = a_[r_], b_[r_]
-                near_ = _norm(s[ib_, :3] - eye[ia_], axis=1) < 4000
-                r_, ia_, ib_ = r_[near_], ia_[near_], ib_[near_]
-                if len(r_):
-                    l1_ = self._los(eye[ia_], s[ib_, :3] + up_)
-                    op[r_[l1_]] = True
-                    r2_ = ~l1_
-                    if r2_.any():
-                        l2_ = self._los(eye[ib_[r2_]], s[ia_[r2_], :3] + up_)
-                        op[r_[r2_][l2_]] = True
-        sh_ = PREAIM_SHUT - 1e-6
-        fresh = op & (self.pa_closed >= sh_) & (self.pa_since[a_] >= sh_) & (self.pa_since[b_] >= sh_)
-        self.pa_closed = np.where(~game, 0.0, np.where(op, 0.0, self.pa_closed + DT))
-        X_ = self.stats["preaim_x"]
-        cnt = (self.script[:n] == 0) & self._counted(np.arange(n))
-        X_[0] += float(cnt[a_[both]].sum() + cnt[b_[both]].sum())
-        f_ = np.nonzero(fresh)[0]
-        self.wr_ = None                                  # (both off, by a live setting: the ring begins again when one is on)
-        if not len(f_):
+                aim_lift = np.array([0, 0, 8.0], np.float32)
+                seats_a, seats_b = seat_a[unseen_matches], seat_b[unseen_matches]
+                within_reach = _norm(s[seats_b, :3] - eye[seats_a], axis=1) < 4000
+                unseen_matches, seats_a, seats_b = unseen_matches[within_reach], seats_a[within_reach], seats_b[within_reach]
+                if len(unseen_matches):
+                    line_a_to_b = self._los(eye[seats_a], s[seats_b, :3] + aim_lift)
+                    line_open[unseen_matches[line_a_to_b]] = True
+                    no_line_a = ~line_a_to_b
+                    if no_line_a.any():
+                        line_b_to_a = self._los(eye[seats_b[no_line_a]], s[seats_a[no_line_a], :3] + aim_lift)
+                        line_open[unseen_matches[no_line_a][line_b_to_a]] = True
+        shut_min_s = PREAIM_SHUT - 1e-6
+        fresh = line_open & (self.pa_closed >= shut_min_s) & (self.pa_since[seat_a] >= shut_min_s) & (self.pa_since[seat_b] >= shut_min_s)
+        self.pa_closed = np.where(~normal_match, 0.0, np.where(line_open, 0.0, self.pa_closed + DT))
+        counters_x = self.stats["preaim_x"]
+        counted = (self.script[:n_seats] == 0) & self._counted(np.arange(n_seats))
+        counters_x[0] += float(counted[seat_a[both_alive]].sum() + counted[seat_b[both_alive]].sum())
+        fresh_matches = np.nonzero(fresh)[0]
+        self.wr_ = None                                  # (cleared every frame; nothing in the game reads it)
+        if not len(fresh_matches):
             return
-        ii_ = np.concatenate([a_[f_], b_[f_]])
-        jj_ = np.concatenate([b_[f_], a_[f_]])
+        viewers = np.concatenate([seat_a[fresh_matches], seat_b[fresh_matches]])
+        targets = np.concatenate([seat_b[fresh_matches], seat_a[fresh_matches]])
         eye = self._eye(s)
-        yr, pr = np.radians(self.yaw[ii_]), np.radians(self.pitch[ii_])
-        fd_ = _stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
-        to_ = s[jj_, :3] + np.array([0, 0, 8.0], np.float32) - eye[ii_]
-        cos_ = (to_ * fd_).sum(1) / (_norm(to_, axis=1) * _norm(fd_, axis=1) + 1e-9)
-        err = np.degrees(np.arccos(_clip(cos_, -1.0, 1.0)))
-        q = _clip(1.0 - err / 60.0, 0.0, 1.0)
-        if RAIL_CHAIN and RAIL_LINE_PAY > 0:                 # (2.2c) THE LONG LINE: beyond RAIL_LINE_D, the pre-aim grade with the rail in hand
-            self._rc_line(a_[f_], b_[f_], q, pos, cnt, reward)
-        P_ = self.stats["preaim"]
-        c2_ = cnt[ii_]
-        w_ = self.weapon[ii_][c2_]
-        np.add.at(P_[0], w_, 1.0)
-        np.add.at(P_[1], w_, err[c2_])
-        np.add.at(P_[2], w_, (err[c2_] <= 15.0).astype(np.float64))
-        np.add.at(P_[3], w_, q[c2_])
+        yaw_rad, pitch_rad = np.radians(self.yaw[viewers]), np.radians(self.pitch[viewers])
+        view_dir = _stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+        to_target = s[targets, :3] + np.array([0, 0, 8.0], np.float32) - eye[viewers]
+        cos_off = (to_target * view_dir).sum(1) / (_norm(to_target, axis=1) * _norm(view_dir, axis=1) + 1e-9)
+        err_deg = np.degrees(np.arccos(_clip(cos_off, -1.0, 1.0)))
+        grade = _clip(1.0 - err_deg / 60.0, 0.0, 1.0)
+        if RAIL_CHAIN and RAIL_LINE_PAY > 0:                 # the long line: beyond RAIL_LINE_D, the pre-aim grade with the rail in hand
+            self._rc_line(seat_a[fresh_matches], seat_b[fresh_matches], grade, pos, counted, reward)
+        counters = self.stats["preaim"]
+        viewer_counted = counted[viewers]
+        weapon_held = self.weapon[viewers][viewer_counted]
+        np.add.at(counters[0], weapon_held, 1.0)
+        np.add.at(counters[1], weapon_held, err_deg[viewer_counted])
+        np.add.at(counters[2], weapon_held, (err_deg[viewer_counted] <= 15.0).astype(np.float64))
+        np.add.at(counters[3], weapon_held, grade[viewer_counted])
 
     # ---------------------------------------------------------------- (2.2c) the contest pay (CONTEST) and the rail chain (RAIL_CHAIN)
     def _cb_init(self):
@@ -186,42 +186,49 @@ class GamePayPart:
         if not self._cb_on():
             return
         i = int(i)
-        hit_ = set(int(v_) for v_, d_, _, _, _ in victims if d_ > 0 and int(v_) != i)
-        R = float(P_RADIUS[wpn])
-        out_ = float(NEAR_OUT)
-        e_ = np.asarray(ep, np.float64)
-        fe, hurt = 0.0, False
-        for v in (int(x_) for x_ in self._others_arr()[i]):
-            if v in hit_:
+        hurt_seats = set(int(victim) for victim, dmg, _, _, _ in victims if dmg > 0 and int(victim) != i)
+        splash_radius = float(P_RADIUS[wpn])
+        near_out_units = float(NEAR_OUT)
+        burst_pos = np.asarray(ep, np.float64)
+        near_grade, hurt = 0.0, False          # the near-miss grade against the enemy (1 within the splash, to 0 at NEAR_OUT)
+        for enemy in (int(other) for other in self._others_arr()[i]):
+            if enemy in hurt_seats:
                 hurt = True
                 continue
-            if self.hp[v] <= 0 or (RESPAWN_QL and self.rsp_wait[v] > 0):
+            if self.hp[enemy] <= 0 or (RESPAWN_QL and self.rsp_wait[enemy] > 0):
                 continue
-            c = np.asarray(s[v, :3], np.float64)
-            hi_ = c + MAXS
-            if self.duck[v]:
-                hi_ = hi_.copy()
-                hi_[2] = c[2] + TOP_DUCK
-            d = float(np.linalg.norm(e_ - np.clip(e_, c + MINS, hi_)))
-            fe = max(fe, 1.0 if d <= R else max(0.0, (out_ - d) / (out_ - R)))
-        k = int(self.cb_bk[i] % CB_K)
+            enemy_pos = np.asarray(s[enemy, :3], np.float64)
+            box_top = enemy_pos + MAXS
+            if self.duck[enemy]:
+                box_top = box_top.copy()
+                box_top[2] = enemy_pos[2] + TOP_DUCK
+            dist = float(np.linalg.norm(burst_pos - np.clip(burst_pos, enemy_pos + MINS, box_top)))
+            near_grade = max(
+                near_grade, 1.0 if dist <= splash_radius else max(0.0, (near_out_units - dist) / (near_out_units - splash_radius))
+            )
+        ring_slot = int(self.cb_bk[i] % CB_K)
         self.cb_bk[i] += 1
-        self.cb_bt[i, k] = self.cb_f
-        self.cb_bp[i, k] = e_
-        self.cb_bw[i, k] = 0.0 if hurt else 0.25 * min(1.0, float(P_SPLASH[wpn]) / float(P_SPLASH[RL]))
-        self.cb_bf[i, k] = fe
-        self.cb_bwp[i, k] = int(wpn)
-        di_ = np.linalg.norm(self.item_pos[self.cb_it].astype(np.float64) - e_[None, :], axis=1)
-        j_ = int(np.argmin(di_))
-        near = j_ if di_[j_] <= CB_NEAR else -1
-        self.cb_bnear[i, k], self.cb_bfol[i, k] = near, False
-        if near >= 0 and self.script[i] == 0 and bool(self._counted(i)) and int(wpn) in (RL, GL, PG):
-            g_ = self._others_arr().shape[1] + 1
-            m, it = i // g_, int(self.cb_it[near])
-            resp_ = float(self.item_def[it][2])
-            st_ = 0 if self.item_up[m, it] else (1 if self.item_t[m, it] <= CB_BACK else (2 if self.item_t[m, it] >= resp_ - CB_BACK else -1))
-            if st_ >= 0:
-                self.stats["contest_burst"][(RL, GL, PG).index(int(wpn)), 0 if self.visible[i] else 1, st_] += 1
+        self.cb_bt[i, ring_slot] = self.cb_f
+        self.cb_bp[i, ring_slot] = burst_pos
+        self.cb_bw[i, ring_slot] = 0.0 if hurt else 0.25 * min(1.0, float(P_SPLASH[wpn]) / float(P_SPLASH[RL]))
+        self.cb_bf[i, ring_slot] = near_grade
+        self.cb_bwp[i, ring_slot] = int(wpn)
+        item_dist = np.linalg.norm(self.item_pos[self.cb_it].astype(np.float64) - burst_pos[None, :], axis=1)
+        nearest = int(np.argmin(item_dist))
+        near_item = nearest if item_dist[nearest] <= CB_NEAR else -1
+        self.cb_bnear[i, ring_slot], self.cb_bfol[i, ring_slot] = near_item, False
+        if near_item >= 0 and self.script[i] == 0 and bool(self._counted(i)) and int(wpn) in (RL, GL, PG):
+            group_size = self._others_arr().shape[1] + 1
+            match, item = i // group_size, int(self.cb_it[near_item])
+            respawn_s = float(self.item_def[item][2])
+            # the item: 0 up, 1 back within CB_BACK, 2 taken within CB_BACK, -1 neither
+            item_state = (
+                0
+                if self.item_up[match, item]
+                else (1 if self.item_t[match, item] <= CB_BACK else (2 if self.item_t[match, item] >= respawn_s - CB_BACK else -1))
+            )
+            if item_state >= 0:
+                self.stats["contest_burst"][(RL, GL, PG).index(int(wpn)), 0 if self.visible[i] else 1, item_state] += 1
 
     def _cb_begin(self):
         """(CONTEST) a new frame: the books made or remade, the frame's number"""
@@ -248,210 +255,240 @@ class GamePayPart:
 
     def _cb_frame(self, s, st, reward, r_long):
         """(CONTEST) after this frame's damage, before its pickups: the rings (damage dealt and taken, rung 1), each seat's seconds of way to
-        each contested item, rung 2 now, the steal's marks, the caps of a new spawn or round, and THE PAY BY THE SECOND"""
+        each contested item, rung 2 now, the steal's marks, the caps of a new spawn or round, and the pay by the second (_cb_pay_by_second)"""
         if not self._cb_on():
             return
-        n, M, F = self.n, self.M, self.cb_f
-        g_ = self._others_arr().shape[1] + 1
-        ar = np.arange(n)
-        opp = self._others_arr()[:, 0]
-        nC = len(self.cb_it)
-        C = self.stats["contest"]
+        n_seats, n_matches, frame = self.n, self.M, self.cb_f
+        group_size = self._others_arr().shape[1] + 1
+        enemy = self._others_arr()[:, 0]
+        n_items = len(self.cb_it)
+        counters = self.stats["contest"]
         # 1. the damage rings (dealt to an enemy, taken from an enemy: this frame's slot)
-        sl_ = F % self.cb_L
-        self.cb_dd[:, sl_] = 0.0
-        self.cb_dt[:, sl_] = 0.0
-        for (i_, v_), d_ in st["by"].items():
-            if int(i_) != int(v_) and d_ > 0:
-                self.cb_dd[int(i_), sl_] += float(d_)
-                self.cb_dt[int(v_), sl_] += float(d_)
+        ring_slot = frame % self.cb_L
+        self.cb_dd[:, ring_slot] = 0.0
+        self.cb_dt[:, ring_slot] = 0.0
+        for (dealer, victim), dmg in st["by"].items():
+            if int(dealer) != int(victim) and dmg > 0:
+                self.cb_dd[int(dealer), ring_slot] += float(dmg)
+                self.cb_dt[int(victim), ring_slot] += float(dmg)
         # 2. a new round (its clock went back) or an item down: a new spawn's caps and marks
-        rt_ = np.asarray(self.round_t[:M], np.float64)
-        nr_ = rt_ < self.cb_rt
-        self.cb_rt = rt_.copy()
-        up_ = np.asarray(self.item_up[:M][:, self.cb_it], bool)
-        fresh_ = (~up_) | nr_[:, None]
-        if fresh_.any():
-            self.cb_mv[fresh_] = 0.0
-            fs_ = np.repeat(fresh_, g_, axis=0)
-            self.cb_chg[fs_] = 0.0
-            self.cb_stl[fs_] = -10 ** 9
+        round_clock = np.asarray(self.round_t[:n_matches], np.float64)
+        new_round = round_clock < self.cb_rt
+        self.cb_rt = round_clock.copy()
+        item_up = np.asarray(self.item_up[:n_matches][:, self.cb_it], bool)
+        fresh_spawn = (~item_up) | new_round[:, None]
+        if fresh_spawn.any():
+            self.cb_mv[fresh_spawn] = 0.0
+            fresh_seat = np.repeat(fresh_spawn, group_size, axis=0)
+            self.cb_chg[fresh_seat] = 0.0
+            self.cb_stl[fresh_seat] = -10 ** 9
         # 3. the seconds of way of every seat to every contested item (the route's table: his node's seconds, and to the node at 320 a second)
-        alive = (self.hp[:n] > 0) & ~((self.rsp_wait[:n] > 0))
+        alive = (self.hp[:n_seats] > 0) & ~((self.rsp_wait[:n_seats] > 0))
         self.cb_way = np.where(alive[:, None], self._cb_ways(s), 99.0)
         # 4. rung 1: the enemy in his view, or the item on a clear line, his crosshair within 60 degrees, a weapon that reaches
-        eye = self._eye(s)[:n].astype(np.float64)
-        yr, pr = np.radians(np.asarray(self.yaw[:n], np.float64)), np.radians(np.asarray(self.pitch[:n], np.float64))
-        fd_ = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1)
-        to_e = np.asarray(s[opp, :3], np.float64) + np.array([0, 0, 8.0]) - eye
-        de_ = np.linalg.norm(to_e, axis=1) + 1e-9
-        qe_ = np.clip(1.0 - np.degrees(np.arccos(np.clip((to_e * fd_).sum(1) / de_, -1.0, 1.0))) / 60.0, 0.0, 1.0)
-        qe_ = qe_ * np.asarray(self.visible, bool)[:n] * self._cb_reach(self.weapon[:n], de_) * alive
-        gm_ = np.repeat(self._cb_game(), g_)
-        upn_ = np.repeat(up_, g_, axis=0)
-        cand_ = upn_ & gm_[:, None] & alive[:, None] & (self.cb_way[opp] < CB_SEC_WAY)
-        qi_ = np.zeros((n, nC))
-        if cand_.any():
-            jj_, kk_ = np.nonzero(cand_)
-            ip_ = self.item_pos[self.cb_it[kk_]].astype(np.float64) + np.array([0, 0, 16.0])
-            to_i = ip_ - eye[jj_]
-            di_ = np.linalg.norm(to_i, axis=1) + 1e-9
-            q_ = np.clip(1.0 - np.degrees(np.arccos(np.clip((to_i * fd_[jj_]).sum(1) / di_, -1.0, 1.0))) / 60.0, 0.0, 1.0)
-            q_ = q_ * self._cb_reach(self.weapon[jj_], di_)
-            lk_ = q_ > 0
-            if lk_.any():
-                los_ = self._los(eye[jj_[lk_]].astype(np.float32), ip_[lk_].astype(np.float32))
-                q2_ = q_[lk_] * los_
-                q_ = q_.copy()
-                q_[lk_] = q2_
-            qi_[jj_, kk_] = q_
-        self.cb_qi = qi_
-        self.cb_r1[:, :, F % self.cb_R1] = np.maximum(qi_, qe_[:, None]).astype(np.float32)
+        eye = self._eye(s)[:n_seats].astype(np.float64)
+        yaw_rad, pitch_rad = (
+            np.radians(np.asarray(self.yaw[:n_seats], np.float64)),
+            np.radians(np.asarray(self.pitch[:n_seats], np.float64)),
+        )
+        view_dir = np.stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+        to_enemy = np.asarray(s[enemy, :3], np.float64) + np.array([0, 0, 8.0]) - eye
+        enemy_dist = np.linalg.norm(to_enemy, axis=1) + 1e-9
+        enemy_grade = np.clip(1.0 - np.degrees(np.arccos(np.clip((to_enemy * view_dir).sum(1) / enemy_dist, -1.0, 1.0))) / 60.0, 0.0, 1.0)
+        enemy_grade = enemy_grade * np.asarray(self.visible, bool)[:n_seats] * self._cb_reach(self.weapon[:n_seats], enemy_dist) * alive
+        in_game = np.repeat(self._cb_game(), group_size)
+        item_up_seat = np.repeat(item_up, group_size, axis=0)
+        candidate = item_up_seat & in_game[:, None] & alive[:, None] & (self.cb_way[enemy] < CB_SEC_WAY)
+        item_grade = np.zeros((n_seats, n_items))
+        if candidate.any():
+            cand_seat, cand_item = np.nonzero(candidate)
+            item_aim = self.item_pos[self.cb_it[cand_item]].astype(np.float64) + np.array([0, 0, 16.0])
+            to_item = item_aim - eye[cand_seat]
+            item_dist = np.linalg.norm(to_item, axis=1) + 1e-9
+            grade = np.clip(
+                1.0 - np.degrees(np.arccos(np.clip((to_item * view_dir[cand_seat]).sum(1) / item_dist, -1.0, 1.0))) / 60.0, 0.0, 1.0
+            )
+            grade = grade * self._cb_reach(self.weapon[cand_seat], item_dist)
+            graded = grade > 0
+            if graded.any():
+                clear = self._los(eye[cand_seat[graded]].astype(np.float32), item_aim[graded].astype(np.float32))
+                clear_grade = grade[graded] * clear
+                grade = grade.copy()
+                grade[graded] = clear_grade
+            item_grade[cand_seat, cand_item] = grade
+        self.cb_qi = item_grade
+        self.cb_r1[:, :, frame % self.cb_R1] = np.maximum(item_grade, enemy_grade[:, None]).astype(np.float32)
         # 5. rung 2 now: his bursts of the window that hurt nobody, graded against the item's place or the enemy, summed, at most 0.5
-        self.cb_r2 = np.zeros((n, nC))
-        ok_b = (F - self.cb_bt < self.cb_L) & (self.cb_bw > 0)
-        if ok_b.any():
-            bj_, bk_ = np.nonzero(ok_b)
-            ep_ = self.cb_bp[bj_, bk_]
-            di_ = np.linalg.norm(ep_[:, None, :] - self.item_pos[self.cb_it].astype(np.float64)[None, :, :], axis=2)
-            Rw_ = np.asarray([float(P_RADIUS.get(int(w_), 120.0)) for w_ in self.cb_bwp[bj_, bk_]])[:, None]
-            out_ = float(NEAR_OUT)
-            fi_ = np.where(di_ <= Rw_, 1.0, np.maximum(0.0, (out_ - di_) / (out_ - Rw_)))
-            v_ = self.cb_bw[bj_, bk_][:, None] * np.maximum(fi_, self.cb_bf[bj_, bk_][:, None])
-            np.add.at(self.cb_r2, bj_, v_)
+        self.cb_r2 = np.zeros((n_seats, n_items))
+        live_burst = (frame - self.cb_bt < self.cb_L) & (self.cb_bw > 0)
+        if live_burst.any():
+            burst_seat, burst_slot = np.nonzero(live_burst)
+            burst_pos = self.cb_bp[burst_seat, burst_slot]
+            item_dist = np.linalg.norm(burst_pos[:, None, :] - self.item_pos[self.cb_it].astype(np.float64)[None, :, :], axis=2)
+            burst_radius = np.asarray([float(P_RADIUS.get(int(weapon), 120.0)) for weapon in self.cb_bwp[burst_seat, burst_slot]])[:, None]
+            near_out_units = float(NEAR_OUT)
+            item_near_grade = np.where(
+                item_dist <= burst_radius, 1.0, np.maximum(0.0, (near_out_units - item_dist) / (near_out_units - burst_radius))
+            )
+            rung2 = self.cb_bw[burst_seat, burst_slot][:, None] * np.maximum(item_near_grade, self.cb_bf[burst_seat, burst_slot][:, None])
+            np.add.at(self.cb_r2, burst_seat, rung2)
             self.cb_r2 = np.minimum(self.cb_r2, 0.5)
-        dd4_ = self.cb_dd.sum(1)
+        dealt_recent = self.cb_dd.sum(1)
         # 6. the steal's marks: the enemy headed for the item (his target) with under CB_STEAL_WAY seconds of way, while he pressured it
-        hd_ = (np.asarray(self.intent[:n], np.int64)[opp][:, None] == self.cb_int[None, :]) & (self.cb_way[opp] < CB_STEAL_WAY) & upn_ \
-            & alive[opp][:, None] & gm_[:, None]
-        pr_ = (self.cb_r2 > 0) | (dd4_ > 0)[:, None]
-        self.cb_stl = np.where(hd_ & pr_, F, self.cb_stl)
-        # 7. THE PAY BY THE SECOND (the mega and the armors): the enemy nearer and within CB_SEC_WAY, his pressure now
-        sc_ = cand_ & self.cb_big[None, :] & (self.cb_way[opp] < self.cb_way) & alive[opp][:, None]
-        if sc_.any():
-            gm_m = self._cb_game()
-            for j, k in zip(*np.nonzero(sc_)):
-                j, k = int(j), int(k)
-                o, m = int(opp[j]), j // g_
-                if not gm_m[m]:
-                    continue
-                pres = min(1.0, 2.0 * float(self.cb_r2[j, k]) + 0.25 * float(qi_[j, k]))
-                if pres <= 0.0:
-                    continue
-                if CONTEST_LOG:                              # (2.2d) the counters only: the frame counted, nothing paid
-                    if self.script[j] == 0 and bool(self._counted(j)):
-                        C[16] += 1
-                    continue
-                flat_ = self._cb_flat(k)
-                base_ = min(flat_, self._cb_value(o, int(self.cb_it[k])))
-                amt = float(CONTEST_W) / 5.0 * base_ * pres * DT
-                amt = min(amt, max(0.0, CB_CAP * flat_ - self.cb_mv[m, k]), max(0.0, CB_CAP * base_ - self.cb_chg[o, k]))
-                if amt <= 0.0:
-                    if self.script[j] == 0 and bool(self._counted(j)):
-                        C[17] += 1
-                    continue
-                self.cb_mv[m, k] += amt
-                self.cb_chg[o, k] += amt
-                reward[j] += amt
-                reward[o] -= amt
-                r_long[j] += amt
-                r_long[o] -= amt
-                self._pt("contest_sec", j, amt)
-                self._pt("contest_sec", o, -amt)
-                if self.script[j] == 0 and bool(self._counted(j)):
-                    C[14] += amt
-                    C[16] += 1
-                if self.script[o] == 0 and bool(self._counted(o)):
-                    C[15] += amt
+        enemy_headed = (
+            (np.asarray(self.intent[:n_seats], np.int64)[enemy][:, None] == self.cb_int[None, :])
+            & (self.cb_way[enemy] < CB_STEAL_WAY)
+            & item_up_seat
+            & alive[enemy][:, None]
+            & in_game[:, None]
+        )
+        pressured = (self.cb_r2 > 0) | (dealt_recent > 0)[:, None]
+        self.cb_stl = np.where(enemy_headed & pressured, frame, self.cb_stl)
+        # 7. the pay by the second (the mega and the armors): the enemy nearer and within CB_SEC_WAY, his pressure now
+        paid_by_second = candidate & self.cb_big[None, :] & (self.cb_way[enemy] < self.cb_way) & alive[enemy][:, None]
+        if paid_by_second.any():
+            self._cb_pay_by_second(paid_by_second, enemy, group_size, item_grade, counters, reward, r_long)
         # 8. (readouts) his bursts near an item that leave the 8 s window with nobody having taken it
-        ag_ = (F - self.cb_bt == self.cb_LOG) & (self.cb_bnear >= 0) & ~self.cb_bfol
-        if ag_.any():
-            aj_ = np.nonzero(ag_)[0]
-            cn_ = (self.script[aj_] == 0) & self._counted(aj_)
-            C[18] += float(cn_.sum())
+        aged_out = (frame - self.cb_bt == self.cb_LOG) & (self.cb_bnear >= 0) & ~self.cb_bfol
+        if aged_out.any():
+            aged_seat = np.nonzero(aged_out)[0]
+            aged_counted = (self.script[aged_seat] == 0) & self._counted(aged_seat)
+            counters[18] += float(aged_counted.sum())
+
+    def _cb_pay_by_second(self, paid_by_second, enemy, group_size, item_grade, counters, reward, r_long):
+        """(CONTEST, called by _cb_frame) the pay by the second for the mega and the armors: for each seat and contested item in
+        paid_by_second [seats, items] (the enemy nearer to it and within CB_SEC_WAY) in a match the contest counts in, his pressure
+        now (rung 2 and the item's grade item_grade) moves CONTEST_W / 5 x the item's worth x pressure a second from the enemy to
+        him, within the caps; with CONTEST_LOG only the counters. enemy: each seat's enemy; counters: stats["contest"].
+        Changes: reward, r_long (in place), cb_mv, cb_chg, counters; the pay split's books (_pt)"""
+        match_in_game = self._cb_game()
+        for seat, contested in zip(*np.nonzero(paid_by_second)):
+            seat, contested = int(seat), int(contested)
+            foe, match = int(enemy[seat]), seat // group_size
+            if not match_in_game[match]:
+                continue
+            pressure = min(1.0, 2.0 * float(self.cb_r2[seat, contested]) + 0.25 * float(item_grade[seat, contested]))
+            if pressure <= 0.0:
+                continue
+            if CONTEST_LOG:                              # the counters only: the frame counted, nothing paid
+                if self.script[seat] == 0 and bool(self._counted(seat)):
+                    counters[16] += 1
+                continue
+            flat_pay = self._cb_flat(contested)
+            base_pay = min(flat_pay, self._cb_value(foe, int(self.cb_it[contested])))
+            amount = float(CONTEST_W) / 5.0 * base_pay * pressure * DT
+            amount = min(
+                amount,
+                max(0.0, CB_CAP * flat_pay - self.cb_mv[match, contested]),
+                max(0.0, CB_CAP * base_pay - self.cb_chg[foe, contested]),
+            )
+            if amount <= 0.0:
+                if self.script[seat] == 0 and bool(self._counted(seat)):
+                    counters[17] += 1
+                continue
+            self.cb_mv[match, contested] += amount
+            self.cb_chg[foe, contested] += amount
+            reward[seat] += amount
+            reward[foe] -= amount
+            r_long[seat] += amount
+            r_long[foe] -= amount
+            self._pt("contest_sec", seat, amount)
+            self._pt("contest_sec", foe, -amount)
+            if self.script[seat] == 0 and bool(self._counted(seat)):
+                counters[14] += amount
+                counters[16] += 1
+            if self.script[foe] == 0 and bool(self._counted(foe)):
+                counters[15] += amount
 
     def _cb_pick(self, i, it, pay, reward, r_long, s):
         """(CONTEST) player i took contested item it, paid `pay` by it: each other player's pressure on it moves pay x (CONTEST_W x p -
         CEDE_W x (1 - p)) from i to him (at no pressure: from him to i), capped; then i's steal, if he made one"""
-        k = self.cb_ix.get(int(it))
-        if k is None or not self._cb_on():
+        contested = self.cb_ix.get(int(it))
+        if contested is None or not self._cb_on():
             return
         i = int(i)
-        g_ = self._others_arr().shape[1] + 1
-        m = i // g_
-        if not self._cb_game()[m]:
+        group_size = self._others_arr().shape[1] + 1
+        match = i // group_size
+        if not self._cb_game()[match]:
             return
-        C = self.stats["contest"]
-        F = self.cb_f
-        flat_ = self._cb_flat(k)
-        base_ = min(flat_, max(0.0, float(pay)))
-        big_ = bool(self.cb_big[k])
-        for j in (int(x_) for x_ in self._others_arr()[i]):
-            p, r1, r2, r3, tk = self._cb_press(j, k)
-            T = 0.0 if CONTEST_LOG else base_ * (float(CONTEST_W) * p - float(CEDE_W) * (1.0 - p))   # (2.2d CONTEST_LOG: nothing moves)
-            if T > 0:
-                T = min(T, max(0.0, CB_CAP * flat_ - self.cb_mv[m, k]), max(0.0, CB_CAP * base_ - self.cb_chg[i, k]))
-                self.cb_mv[m, k] += T
-                self.cb_chg[i, k] += T
-                if T < base_ * float(CONTEST_W) * p - 1e-12 and self.script[j] == 0 and bool(self._counted(j)):
-                    C[17] += 1
-            if not CONTEST_LOG:                              # (2.2d CONTEST_LOG: no write to the pay at all)
-                reward[i] -= T
-                reward[j] += T
-                r_long[i] -= T
-                r_long[j] += T
-                self._pt("contest", i, -T)
-                self._pt("contest", j, T)
-            cj_ = self.script[j] == 0 and bool(self._counted(j))
-            if cj_:
-                if big_:
-                    C[0] += 1
-                    C[1] += float(p > 0)
-                    C[2] += p
-                    C[3] += r1
-                    C[4] += r2
-                    C[5] += r3
-                    C[6] += tk
-                    if p <= 0:
-                        C[7] += 1
-                        dj_ = float(np.linalg.norm(np.asarray(s[j, :3], np.float64) - self.item_pos[it].astype(np.float64)))
-                        C[8] += dj_
-                        C[21 + (0 if dj_ < 1000 else 1 if dj_ < 2000 else 2)] += 1
-                        if FREE_SEE:                         # (2.2d) did he have a clear line from his eye to the item's place then
-                            self._free_see(j, it, dj_, s)
+        counters = self.stats["contest"]
+        frame = self.cb_f
+        flat_pay = self._cb_flat(contested)
+        base_pay = min(flat_pay, max(0.0, float(pay)))
+        big = bool(self.cb_big[contested])
+        for other in (int(seat) for seat in self._others_arr()[i]):
+            pressure, rung1, rung2, rung3, taken_off = self._cb_press(other, contested)
+            # the pay that moves from the taker to the other (CONTEST_LOG: nothing moves)
+            moved = 0.0 if CONTEST_LOG else base_pay * (float(CONTEST_W) * pressure - float(CEDE_W) * (1.0 - pressure))
+            if moved > 0:
+                moved = min(
+                    moved,
+                    max(0.0, CB_CAP * flat_pay - self.cb_mv[match, contested]),
+                    max(0.0, CB_CAP * base_pay - self.cb_chg[i, contested]),
+                )
+                self.cb_mv[match, contested] += moved
+                self.cb_chg[i, contested] += moved
+                if moved < base_pay * float(CONTEST_W) * pressure - 1e-12 and self.script[other] == 0 and bool(self._counted(other)):
+                    counters[17] += 1
+            if not CONTEST_LOG:                              # (CONTEST_LOG: no write to the pay at all)
+                reward[i] -= moved
+                reward[other] += moved
+                r_long[i] -= moved
+                r_long[other] += moved
+                self._pt("contest", i, -moved)
+                self._pt("contest", other, moved)
+            other_counted = self.script[other] == 0 and bool(self._counted(other))
+            if other_counted:
+                if big:
+                    counters[0] += 1
+                    counters[1] += float(pressure > 0)
+                    counters[2] += pressure
+                    counters[3] += rung1
+                    counters[4] += rung2
+                    counters[5] += rung3
+                    counters[6] += taken_off
+                    if pressure <= 0:
+                        counters[7] += 1
+                        other_dist = float(np.linalg.norm(np.asarray(s[other, :3], np.float64) - self.item_pos[it].astype(np.float64)))
+                        counters[8] += other_dist
+                        counters[21 + (0 if other_dist < 1000 else 1 if other_dist < 2000 else 2)] += 1
+                        if FREE_SEE:                         # did he have a clear line from his eye to the item's place then
+                            self._free_see(other, it, other_dist, s)
                 else:
-                    C[9] += 1
-                    C[10] += float(p > 0)
-                C[12 if T > 0 else 13] += abs(T)
-            ci_ = self.script[i] == 0 and bool(self._counted(i))
-            if ci_:
-                C[13 if T > 0 else 12] += abs(T)
-            fo_ = (self.cb_bnear[j] == k) & (F - self.cb_bt[j] < self.cb_LOG)      # (readouts: his bursts near it, taken; those 4 to 8 s before)
-            if cj_:
-                C[19] += float((fo_ & ~self.cb_bfol[j] & (F - self.cb_bt[j] >= self.cb_L)).sum())
-            self.cb_bfol[j] |= fo_
-        for o in (int(x_) for x_ in self._others_arr()[i]):    # THE STEAL: he took the item the enemy was headed for, having pressured it
-            if F - int(self.cb_stl[i, k]) <= int(round(CB_STEAL_T / DT)):
-                S = min(float(CONTEST_W) * flat_, max(0.0, CB_CAP * flat_ - self.cb_mv[m, k]))
-                if CONTEST_LOG:                              # (2.2d) the counters only: the steal counted, nothing paid
+                    counters[9] += 1
+                    counters[10] += float(pressure > 0)
+                counters[12 if moved > 0 else 13] += abs(moved)
+            taker_counted = self.script[i] == 0 and bool(self._counted(i))
+            if taker_counted:
+                counters[13 if moved > 0 else 12] += abs(moved)
+            # (readouts) the other's bursts near it within the window, now followed by a pickup; counted: those 4 to 8 s before
+            followed = (self.cb_bnear[other] == contested) & (frame - self.cb_bt[other] < self.cb_LOG)
+            if other_counted:
+                counters[19] += float((followed & ~self.cb_bfol[other] & (frame - self.cb_bt[other] >= self.cb_L)).sum())
+            self.cb_bfol[other] |= followed
+        # the steal: he took the item the enemy was headed for, having pressured it
+        for enemy in (int(seat) for seat in self._others_arr()[i]):
+            if frame - int(self.cb_stl[i, contested]) <= int(round(CB_STEAL_T / DT)):
+                steal = min(float(CONTEST_W) * flat_pay, max(0.0, CB_CAP * flat_pay - self.cb_mv[match, contested]))
+                if CONTEST_LOG:                              # the counters only: the steal counted, nothing paid
                     if self.script[i] == 0 and bool(self._counted(i)):
-                        C[11] += 1
-                elif S > 0:
-                    self.cb_mv[m, k] += S
-                    reward[i] += S
-                    reward[o] -= S
-                    r_long[i] += S
-                    r_long[o] -= S
-                    self._pt("contest", i, S)
-                    self._pt("contest", o, -S)
+                        counters[11] += 1
+                elif steal > 0:
+                    self.cb_mv[match, contested] += steal
+                    reward[i] += steal
+                    reward[enemy] -= steal
+                    r_long[i] += steal
+                    r_long[enemy] -= steal
+                    self._pt("contest", i, steal)
+                    self._pt("contest", enemy, -steal)
                     if self.script[i] == 0 and bool(self._counted(i)):
-                        C[11] += 1
-                        C[12] += S
-                    if self.script[o] == 0 and bool(self._counted(o)):
-                        C[13] += S
-                self.cb_stl[i, k] = -10 ** 9
-        if big_ and self.script[i] == 0 and bool(self._counted(i)):
-            C[20] += 1
+                        counters[11] += 1
+                        counters[12] += steal
+                    if self.script[enemy] == 0 and bool(self._counted(enemy)):
+                        counters[13] += steal
+                self.cb_stl[i, contested] = -10 ** 9
+        if big and self.script[i] == 0 and bool(self._counted(i)):
+            counters[20] += 1
 
     def _rc_line(self, ia, ib, q, pos, cnt, reward):
         """(RAIL_CHAIN, from _preaim) the fresh sightings of matches (ia [k], ib [k] their two seats), q [2k] each one's pre-aim grade (ia's then
@@ -518,57 +555,66 @@ class GamePayPart:
         """(RAIL_WOULD, after this frame's damage) each counted seat's window of RW_SECS: opened at a frame the enemy is in his sight (none open);
         a possible rail hit when his crosshair crosses the enemy's body with a clear line at any frame of it; the damage he dealt the enemy in
         it; booked into stats["rail_would"] [band, owned the rail, (windows, possible, dealt)] when it ends. Reads the state; draws nothing"""
-        n = self.n
-        L_ = int(round(RW_SECS / DT))
-        if getattr(self, "rw_t0", None) is None or len(self.rw_t0) != n:
-            self.rw_t0 = np.full(n, -1, np.int64)           # (the frame its window began; -1: none open)
+        n_seats = self.n
+        window_frames = int(round(RW_SECS / DT))
+        if getattr(self, "rw_t0", None) is None or len(self.rw_t0) != n_seats:
+            self.rw_t0 = np.full(n_seats, -1, np.int64)           # (the frame its window began; -1: none open)
             self.rw_f = 0
-            self.rw_band = np.zeros(n, np.int64)
-            self.rw_own = np.zeros(n, np.int64)
-            self.rw_hit = np.zeros(n, bool)
-            self.rw_dmg = np.zeros(n, np.float64)
-        RW = self.stats.setdefault("rail_would", np.zeros((len(RW_BANDS) + 1, 2, 3)))
+            self.rw_band = np.zeros(n_seats, np.int64)
+            self.rw_own = np.zeros(n_seats, np.int64)
+            self.rw_hit = np.zeros(n_seats, bool)
+            self.rw_dmg = np.zeros(n_seats, np.float64)
+        counters = self.stats.setdefault("rail_would", np.zeros((len(RW_BANDS) + 1, 2, 3)))
         self.rw_f += 1
-        F = self.rw_f
-        ar = np.arange(n)
-        opp = self._others_arr()[:, 0]
-        out_ = (self.rsp_wait[:n] > 0)
-        alive = (self.hp[:n] > 0) & ~out_
-        cnt = (self.script[:n] == 0) & (self.run_k[:n] < 0) & np.asarray(self._counted(ar), bool)
-        vis = np.asarray(self.visible, bool)[:n] if getattr(self, "visible", None) is not None and len(self.visible) >= n else np.zeros(n, bool)
-        new_ = (self.rw_t0 < 0) & cnt & vis & alive & alive[opp]
-        if new_.any():
-            d_ = np.linalg.norm(np.asarray(s[opp[new_], :3], np.float64) - np.asarray(s[ar[new_], :3], np.float64), axis=1)
-            self.rw_t0[new_] = F
-            self.rw_band[new_] = np.digitize(d_, RW_BANDS)
-            self.rw_own[new_] = np.asarray(self.has[ar[new_], RG], bool).astype(np.int64)
-            self.rw_hit[new_] = False
-            self.rw_dmg[new_] = 0.0
-        op_ = self.rw_t0 >= 0
-        for (i_, v_), d_ in st["by"].items():               # (the damage he dealt the enemy this frame, every weapon)
-            if int(i_) != int(v_) and d_ > 0 and 0 <= int(i_) < n and op_[int(i_)]:
-                self.rw_dmg[int(i_)] += float(d_)
-        tst_ = np.nonzero(op_ & ~self.rw_hit & alive & alive[opp])[0]
-        if len(tst_):                                        # (his crosshair: the rail's own test, the box first, then the world along it)
-            eye = self._eye(s)[:n].astype(np.float32)
-            yr, pr = np.radians(np.asarray(self.yaw[tst_], np.float64)), np.radians(np.asarray(self.pitch[tst_], np.float64))
-            fd_ = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], 1).astype(np.float32)
-            rng_ = float(W_RANGE[RG])
-            c_ = np.asarray(s[opp[tst_], :3], np.float32)
-            tp_ = np.where(self.duck[opp[tst_]], TOP_DUCK, TOP)
-            hb_ = self._seg_box(eye[tst_], eye[tst_] + fd_ * rng_, c_, tp_)
-            if hb_.any():
-                k_ = tst_[hb_]
-                fr_ = self.w.rays_each(eye[k_], fd_[hb_][:, None, :], rng_, mask=self.sight)[:, 0]
-                end_ = eye[k_] + fd_[hb_] * rng_ * fr_[:, None]
-                self.rw_hit[k_] = self._seg_box(eye[k_], end_, c_[hb_], tp_[hb_])
-        dn_ = np.nonzero(op_ & (F - self.rw_t0 >= L_ - 1))[0]
-        for i_ in dn_:                                       # (a window ends after its RW_SECS: booked, the seat free for the next)
-            b_, o_ = int(self.rw_band[i_]), int(self.rw_own[i_])
-            RW[b_, o_, 0] += 1
-            RW[b_, o_, 1] += float(W_DMG[RG]) * float(self.rw_hit[i_])
-            RW[b_, o_, 2] += float(self.rw_dmg[i_])
-            self.rw_t0[i_] = -1
+        frame = self.rw_f
+        seat_ids = np.arange(n_seats)
+        enemy = self._others_arr()[:, 0]
+        waiting = (self.rsp_wait[:n_seats] > 0)
+        alive = (self.hp[:n_seats] > 0) & ~waiting
+        counted = (self.script[:n_seats] == 0) & (self.run_k[:n_seats] < 0) & np.asarray(self._counted(seat_ids), bool)
+        visible_now = (
+            np.asarray(self.visible, bool)[:n_seats]
+            if getattr(self, "visible", None) is not None and len(self.visible) >= n_seats
+            else np.zeros(n_seats, bool)
+        )
+        opens = (self.rw_t0 < 0) & counted & visible_now & alive & alive[enemy]
+        if opens.any():
+            dist = np.linalg.norm(np.asarray(s[enemy[opens], :3], np.float64) - np.asarray(s[seat_ids[opens], :3], np.float64), axis=1)
+            self.rw_t0[opens] = frame
+            self.rw_band[opens] = np.digitize(dist, RW_BANDS)
+            self.rw_own[opens] = np.asarray(self.has[seat_ids[opens], RG], bool).astype(np.int64)
+            self.rw_hit[opens] = False
+            self.rw_dmg[opens] = 0.0
+        window_open = self.rw_t0 >= 0
+        for (dealer, victim), dmg in st["by"].items():      # (the damage he dealt the enemy this frame, every weapon)
+            if int(dealer) != int(victim) and dmg > 0 and 0 <= int(dealer) < n_seats and window_open[int(dealer)]:
+                self.rw_dmg[int(dealer)] += float(dmg)
+        tested = np.nonzero(window_open & ~self.rw_hit & alive & alive[enemy])[0]
+        if len(tested):                                      # (his crosshair: the rail's own test, the box first, then the world along it)
+            eye = self._eye(s)[:n_seats].astype(np.float32)
+            yaw_rad, pitch_rad = (
+                np.radians(np.asarray(self.yaw[tested], np.float64)),
+                np.radians(np.asarray(self.pitch[tested], np.float64)),
+            )
+            view_dir = np.stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1).astype(
+                np.float32
+            )
+            rail_range = float(W_RANGE[RG])
+            enemy_pos = np.asarray(s[enemy[tested], :3], np.float32)
+            box_top = np.where(self.duck[enemy[tested]], TOP_DUCK, TOP)
+            box_hit = self._seg_box(eye[tested], eye[tested] + view_dir * rail_range, enemy_pos, box_top)
+            if box_hit.any():
+                box_seat = tested[box_hit]
+                wall_fraction = self.w.rays_each(eye[box_seat], view_dir[box_hit][:, None, :], rail_range, mask=self.sight)[:, 0]
+                line_end = eye[box_seat] + view_dir[box_hit] * rail_range * wall_fraction[:, None]
+                self.rw_hit[box_seat] = self._seg_box(eye[box_seat], line_end, enemy_pos[box_hit], box_top[box_hit])
+        ending = np.nonzero(window_open & (frame - self.rw_t0 >= window_frames - 1))[0]
+        for seat in ending:                                       # (a window ends after its RW_SECS: booked, the seat free for the next)
+            band, owns_rail = int(self.rw_band[seat]), int(self.rw_own[seat])
+            counters[band, owns_rail, 0] += 1
+            counters[band, owns_rail, 1] += float(W_DMG[RG]) * float(self.rw_hit[seat])
+            counters[band, owns_rail, 2] += float(self.rw_dmg[seat])
+            self.rw_t0[seat] = -1
 
     # ---------------------------------------------------------------- whole games and late rounds (GAME_P, LATE_P, WIN_PAY)
     # ---------------------------------------------------------------- the pay split by term (PAY_SPLIT; record only)
@@ -787,99 +833,120 @@ class GamePayPart:
         Reads from the step's record: fire, jerk, n_seats, policy, seat_kind, state, state_before, switched, waiting, walk, way_left
         Hands on: fall_dmg, fallers, pay_game, reward, way_left
         Changes on the game: pain_t, phi, r_long, shot_t, snd_t, sp_hist, stats, trail_t, wb_cb"""
-        fire, human, jerk, n, out_, phi = rec.fire, rec.policy, rec.jerk, rec.n_seats, rec.waiting, rec.way_left
-        pkind, prev, s, sw, walk = rec.seat_kind, rec.state_before, rec.state, rec.switched, rec.walk
-        reward = -JERK_COST * COST_JERK_W * jerk.astype(np.float32)
+        rec.reward = -JERK_COST * COST_JERK_W * rec.jerk.astype(np.float32)
         self._pt_begin()
-        self._ps("jerk", reward)
-        wb_on_ = self._wb_on()                               # (WIN_W / FADE_V) the blend this frame (live: read once a frame)
+        self._ps("jerk", rec.reward)
+        self._wb_on()                    # (WIN_W / FADE_V) the answer is not used; the call stays: it raises when the blend has no table
         self.wb_cb[:] = 0.0
-        self.r_long = r_long = np.zeros(n, np.float32)      # the game's part of this frame's pay (see r_long in __init__)
+        # the game's part of this frame's pay (see r_long in _setup_pay_parts_and_first_spawns)
+        self.r_long = rec.pay_game = np.zeros(rec.n_seats, np.float32)
         self.snd_t += DT
         self.shot_t += DT
         self.pain_t += DT
         self.trail_t += DT
-        self._hear(2, np.nonzero((prev[:, 6] > 0.5) & (s[:, 6] < 0.5) & (s[:, 5] > 100))[0])      # jumps
-        self._hear(3, np.nonzero(_norm(s[:, :3] - prev[:, :3], axis=1) > 200)[0])       # teleports
+        self._hear(2, np.nonzero((rec.state_before[:, 6] > 0.5) & (rec.state[:, 6] < 0.5) & (rec.state[:, 5] > 100))[0])      # jumps
+        self._hear(3, np.nonzero(_norm(rec.state[:, :3] - rec.state_before[:, :3], axis=1) > 200)[0])       # teleports
         self.sp_hist = np.roll(self.sp_hist, 1, 1)
-        self.sp_hist[:, 0] = np.hypot(prev[:, 3], prev[:, 4])
+        self.sp_hist[:, 0] = np.hypot(rec.state_before[:, 3], rec.state_before[:, 4])
         # fall damage (Quake 3 rule: from the speed of the landing)
-        land = (prev[:, 6] < 0.5) & (s[:, 6] > 0.5)
-        delta = prev[:, 5] ** 2 * 0.0001
-        delta = np.where(self.duck, delta * 2.0, delta)
-        fall = np.where(land & (prev[:, 5] < 0), np.where(delta > FALL_FAR, 10.0, np.where(delta > FALL_MED, 5.0, 0.0)), 0.0)
-        if out_ is not None:                                 # (RESPAWN_QL) a body waiting to respawn takes no fall damage
-            fall = np.where(out_, 0.0, fall)
-        fallers = np.nonzero(fall > 0)[0]
-        reward -= SWITCH_COST * COST_FIRE_W * sw
-        self.stats["w_switch"] = self.stats.get("w_switch", 0.0) + float(np.sum(np.asarray(sw) * (self.script == 0)))   # (v0.5.1: his weapon
-        #                                                    switches, counted whatever the switch cost is: FADE_V takes it to 0)
-        self._ps("weapon_switch", reward)
-        self._ps("hop", reward)
-        blind = fire & (self.seen_t > 1.0) & (pkind != MOVE)
+        landed = (rec.state_before[:, 6] < 0.5) & (rec.state[:, 6] > 0.5)
+        fall_delta = rec.state_before[:, 5] ** 2 * 0.0001
+        fall_delta = np.where(self.duck, fall_delta * 2.0, fall_delta)
+        rec.fall_dmg = np.where(
+            landed & (rec.state_before[:, 5] < 0), np.where(fall_delta > FALL_FAR, 10.0, np.where(fall_delta > FALL_MED, 5.0, 0.0)), 0.0
+        )
+        if rec.waiting is not None:                                 # (RESPAWN_QL) a body waiting to respawn takes no fall damage
+            rec.fall_dmg = np.where(rec.waiting, 0.0, rec.fall_dmg)
+        rec.fallers = np.nonzero(rec.fall_dmg > 0)[0]
+        rec.reward -= SWITCH_COST * COST_FIRE_W * rec.switched
+        # his weapon switches, counted whatever the switch cost is (FADE_V takes it to 0)
+        self.stats["w_switch"] = self.stats.get("w_switch", 0.0) + float(np.sum(np.asarray(rec.switched) * (self.script == 0)))
+        self._ps("weapon_switch", rec.reward)
+        self._ps("hop", rec.reward)
+        blind = rec.fire & (self.seen_t > 1.0) & (rec.seat_kind != MOVE)
         if BLIND_RULE:                                       # (rockets by where they land, below; plasma and grenades free)
-            bill = blind & np.isin(self.weapon, (MG, SG, LG, RG, HMG))
-            pf_ = np.nonzero(bill & (self.seen_t <= PREFIRE_T))[0]
-            if len(pf_):                                     # pre-fire: the crosshair on where the enemy must be by now
-                yr_, pr_ = np.radians(self.yaw[pf_]), np.radians(self.pitch[pf_])
-                fd_ = _stack([np.cos(pr_) * np.cos(yr_), np.cos(pr_) * np.sin(yr_), -np.sin(pr_)], 1)
-                to_ = (self.known[pf_] + self.last_vel[pf_] * np.minimum(self.seen_t[pf_], 1.0)[:, None]
-                       + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_])
-                bb_ = self._blind_src(pf_) if BLIND_BRAIN else None      # (BLIND_BRAIN) a life on the brain: its place
-                if bb_ is not None:
-                    to_ = np.where(bb_[0][:, None], bb_[1] + np.array([0, 0, 4.0], np.float32) - self._eye(s)[pf_], to_)
-                al_ = (to_ * fd_).sum(1)
-                near_ = (al_ > 0) & (_norm(to_ - al_[:, None] * fd_, axis=1) <= PREFIRE_R)
-                if bb_ is not None:                          # (... with no answer there: no exemption)
-                    near_ &= ~(bb_[0] & ~bb_[2])
-                bill[pf_[near_]] = False
-                self.stats["prefire_frames"] += int(near_.sum())
-            reward -= BLIND_FIRE_W * BLIND_FIRE_COST * bill     # (1.4c: BLIND_FIRE_W, 1 unset: 1.0 x the cost is the cost)
-            self.stats["blind_bill"] += int(bill.sum())
+            billed = blind & np.isin(self.weapon, (MG, SG, LG, RG, HMG))
+            prefire_seats = np.nonzero(billed & (self.seen_t <= PREFIRE_T))[0]
+            if len(prefire_seats):                                     # pre-fire: the crosshair on where the enemy must be by now
+                yaw_rad, pitch_rad = np.radians(self.yaw[prefire_seats]), np.radians(self.pitch[prefire_seats])
+                view_dir = _stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
+                to_belief = (
+                    self.known[prefire_seats]
+                    + self.last_vel[prefire_seats] * np.minimum(self.seen_t[prefire_seats], 1.0)[:, None]
+                    + np.array([0, 0, 4.0], np.float32)
+                    - self._eye(rec.state)[prefire_seats]
+                )
+                brain_place = self._blind_src(prefire_seats) if BLIND_BRAIN else None      # (BLIND_BRAIN) a life on the brain: its place
+                if brain_place is not None:
+                    to_belief = np.where(
+                        brain_place[0][:, None],
+                        brain_place[1] + np.array([0, 0, 4.0], np.float32) - self._eye(rec.state)[prefire_seats],
+                        to_belief,
+                    )
+                along = (to_belief * view_dir).sum(1)
+                on_line = (along > 0) & (_norm(to_belief - along[:, None] * view_dir, axis=1) <= PREFIRE_R)
+                if brain_place is not None:                          # (... with no answer there: no exemption)
+                    on_line &= ~(brain_place[0] & ~brain_place[2])
+                billed[prefire_seats[on_line]] = False
+                self.stats["prefire_frames"] += int(on_line.sum())
+            rec.reward -= BLIND_FIRE_W * BLIND_FIRE_COST * billed
+            self.stats["blind_bill"] += int(billed.sum())
         else:
-            reward -= BLIND_FIRE_W * BLIND_FIRE_COST * blind
-        self._ps("blind_fire", reward)
-        fight = human & (pkind != MOVE)
-        lg_, up_ = self.legs_on, human & (self.hp > 0)
-        gm_ = up_ & (pkind == NORMAL) & (self.run_k < 0)
-        sp_ = np.hypot(prev[:, 3], prev[:, 4])
-        self.stats["legs"] += np.array([lg_.sum(), (lg_ & np.asarray(self.visible, bool)).sum(), (self.legs & ~lg_ & ~self.legs_wh).sum(), up_.sum(), (lg_ & gm_).sum(),
-                                        gm_.sum(), sp_[lg_].sum(), sp_[up_ & ~lg_].sum()], np.float64)
+            rec.reward -= BLIND_FIRE_W * BLIND_FIRE_COST * blind
+        self._ps("blind_fire", rec.reward)
+        fight = rec.policy & (rec.seat_kind != MOVE)
+        on_legs, alive_policy = self.legs_on, rec.policy & (self.hp > 0)
+        in_game = alive_policy & (rec.seat_kind == NORMAL) & (self.run_k < 0)
+        speed_before = np.hypot(rec.state_before[:, 3], rec.state_before[:, 4])
+        self.stats["legs"] += np.array(
+            [
+                on_legs.sum(),
+                (on_legs & np.asarray(self.visible, bool)).sum(),
+                (self.legs & ~on_legs & ~self.legs_wh).sum(),
+                alive_policy.sum(),
+                (on_legs & in_game).sum(),
+                in_game.sum(),
+                speed_before[on_legs].sum(),
+                speed_before[alive_policy & ~on_legs].sum(),
+            ],
+            np.float64,
+        )
         if LEGS_LAB:
-            self._legs_count(sp_)
-        self.stats["switches"] += int((sw & fight).sum())
+            self._legs_count(speed_before)
+        self.stats["switches"] += int((rec.switched & fight).sum())
         self.stats["hand_w"] += np.bincount(self.weapon[fight & (self.hp > 0)], minlength=NW)
-        self.stats["hand_g"] += np.bincount(self.weapon[fight & (pkind == NORMAL) & (self.hp > 0)], minlength=NW)
+        self.stats["hand_g"] += np.bincount(self.weapon[fight & (rec.seat_kind == NORMAL) & (self.hp > 0)], minlength=NW)
         self.stats["blind_w"] += np.bincount(self.weapon[blind & fight], minlength=NW)
-        self.stats["fire_frames"] += int((fire & fight).sum())
+        self.stats["fire_frames"] += int((rec.fire & fight).sum())
         self.stats["blind_frames"] += int((blind & fight).sum())
         self.stats["play_frames"] += int(fight.sum())
         self.stats["duck_frames"] += int((self.duck & fight).sum())
-        self.stats["walk_frames"] += int((walk & fight).sum())
+        self.stats["walk_frames"] += int((rec.walk & fight).sum())
         self.stats["bot_frames"] += int((self.script >= 2).sum())
         np.add.at(self.stats["vs_persona"][2], self.sc_persona[self.script >= 2], 1)
-        self.stats["aim_round_frames"] += int((human & (pkind == AIM)).sum())
+        self.stats["aim_round_frames"] += int((rec.policy & (rec.seat_kind == AIM)).sum())
         # movement rounds: reward = seconds gained toward the goal (nav-graph time), like movement_env
-        mi = np.nonzero(self.goal >= 0)[0]
-        if len(mi):
-            phi, _ = self.field.potential(self.goal[mi], s[mi, :3])
-            reward[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
-            r_long[mi] += MOVE_SCALE * (_clip(self.phi[mi] - phi, -0.5, 0.5) - DT)
-            self.phi[mi] = phi
-            gp = self.field.goals[self.goal[mi]]
-            arrived = (np.hypot(gp[:, 0] - s[mi, 0], gp[:, 1] - s[mi, 1]) < 40) & (np.abs(gp[:, 2] - s[mi, 2]) < 64)
-            sp = np.hypot(s[mi, 3], s[mi, 4])
-            self.stats["move_frames"] += len(mi)
-            self.stats["move_speed"] += float(sp.sum())
-            self.stats["move_fast"] += int(((sp > 330) & (s[mi, 6] < 0.5)).sum())
-            for i, v in zip(mi[arrived], sp[arrived]):
-                reward[i] += MOVE_ARRIVE * (0.5 + min(1.5, float(v) / 320.0))   # arriving fast is worth more
-                r_long[i] += MOVE_ARRIVE * (0.5 + min(1.5, float(v) / 320.0))
+        move_seats = np.nonzero(self.goal >= 0)[0]
+        if len(move_seats):
+            rec.way_left, _ = self.field.potential(self.goal[move_seats], rec.state[move_seats, :3])
+            rec.reward[move_seats] += MOVE_SCALE * (_clip(self.phi[move_seats] - rec.way_left, -0.5, 0.5) - DT)
+            rec.pay_game[move_seats] += MOVE_SCALE * (_clip(self.phi[move_seats] - rec.way_left, -0.5, 0.5) - DT)
+            self.phi[move_seats] = rec.way_left
+            goal_pos = self.field.goals[self.goal[move_seats]]
+            arrived = (np.hypot(goal_pos[:, 0] - rec.state[move_seats, 0], goal_pos[:, 1] - rec.state[move_seats, 1]) < 40) & (
+                np.abs(goal_pos[:, 2] - rec.state[move_seats, 2]) < 64
+            )
+            speed_now = np.hypot(rec.state[move_seats, 3], rec.state[move_seats, 4])
+            self.stats["move_frames"] += len(move_seats)
+            self.stats["move_speed"] += float(speed_now.sum())
+            self.stats["move_fast"] += int(((speed_now > 330) & (rec.state[move_seats, 6] < 0.5)).sum())
+            for seat, speed_ups in zip(move_seats[arrived], speed_now[arrived]):
+                rec.reward[seat] += MOVE_ARRIVE * (0.5 + min(1.5, float(speed_ups) / 320.0))   # arriving fast is worth more
+                rec.pay_game[seat] += MOVE_ARRIVE * (0.5 + min(1.5, float(speed_ups) / 320.0))
                 self.stats["move_arrive"] += 1
-                self._new_goal(int(i))
-        self._ps("move_round", reward)
-        self.stats["jerk"] += float(jerk.sum())
-        rec.fall_dmg, rec.fallers, rec.way_left, rec.pay_game, rec.reward = fall, fallers, phi, r_long, reward
+                self._new_goal(int(seat))
+        self._ps("move_round", rec.reward)
+        self.stats["jerk"] += float(rec.jerk.sum())
 
     def _step_damage_pay(self, rec):
         """Damage dealt and taken this frame: the dodge's fire marks, pain sounds heard, the damage per member of the group, the
@@ -888,172 +955,185 @@ class GamePayPart:
         Hands on: attacker, kill_weapon, reward
         Changes on the game: dg_fire, dg_fire_lg, dg_lghit, dmg_life, dmg_on, fb, flinch, khit_t, out_qt, pain_b, pain_src, pain_t,
             percept, slot, soak, stats, wb_cb"""
-        ar, do_fire, do_w, fall, n = rec.seat_ids, rec.shots_out, rec.shots_weapon, rec.fall_dmg, rec.n_seats
-        r_long, reward, s, st = rec.pay_game, rec.reward, rec.state, rec.damage_book
-        dmg_taken, attacker, kill_w = st["dmg_taken"], st["attacker"], st["kill_w"]
-        df_ = np.asarray(do_fire, bool)[:n]
-        dw_ = np.asarray(do_w)[:n]
-        self.dg_fire = df_ & ((dw_ == LG) | (dw_ == RG))
-        self.dg_fire_lg = df_ & (dw_ == LG)
-        self.dg_lghit = np.zeros(n, np.float32)
-        for v_ in st.get("dg_lg", ()):
-            self.dg_lghit[v_] += 1.0
-
-        # shaping (curriculum): reward damage dealt to the opponent
-        hurt = np.nonzero((dmg_taken > 0) & (self.hp > 0))[0]              # pain sounds: the others hear them within earshot
+        dmg_taken, rec.attacker, rec.kill_weapon = rec.damage_book["dmg_taken"], rec.damage_book["attacker"], rec.damage_book["kill_w"]
+        firing = np.asarray(rec.shots_out, bool)[:rec.n_seats]
+        fire_weapon = np.asarray(rec.shots_weapon)[:rec.n_seats]
+        self.dg_fire = firing & ((fire_weapon == LG) | (fire_weapon == RG))
+        self.dg_fire_lg = firing & (fire_weapon == LG)
+        self.dg_lghit = np.zeros(rec.n_seats, np.float32)
+        for victim in rec.damage_book.get("dg_lg", ()):
+            self.dg_lghit[victim] += 1.0
+        hurt =np.nonzero((dmg_taken > 0) & (self.hp > 0))[0]              # pain sounds: the others hear them within earshot
         if len(hurt):
-            lis_ = self.others[hurt].reshape(-1)
+            listeners = self.others[hurt].reshape(-1)
             hurt = np.repeat(hurt, self.G - 1)
-            near_ = _norm(s[hurt, :3] - s[lis_, :3], axis=1) < self._evt_reach(lis_)
-            near_ &= self._hear_ok(lis_, hurt)
-            self.pain_t[lis_[near_]] = 0.0
-            self.pain_src[lis_[near_]] = hurt[near_]
-            self.pain_b[lis_[near_]] = np.minimum(3, (self.hp[hurt[near_]] // 25).astype(np.int64))
-        dealt_to = np.zeros((n, self.G), np.float32)         # per attacker and member of the group (see _book)
-        for (i_, v_), d_ in st["by"].items():
-            dealt_to[i_, self.slot[v_]] += d_
+            in_earshot = _norm(rec.state[hurt, :3] - rec.state[listeners, :3], axis=1) < self._evt_reach(listeners)
+            in_earshot &= self._hear_ok(listeners, hurt)
+            self.pain_t[listeners[in_earshot]] = 0.0
+            self.pain_src[listeners[in_earshot]] = hurt[in_earshot]
+            self.pain_b[listeners[in_earshot]] = np.minimum(3, (self.hp[hurt[in_earshot]] // 25).astype(np.int64))
+        dealt_to = np.zeros((rec.n_seats, self.G), np.float32)         # per attacker and member of the group (see _book)
+        for (dealer, victim), dmg in rec.damage_book["by"].items():
+            dealt_to[dealer, self.slot[victim]] += dmg
         dealt = dealt_to.sum(1)
         self.dmg_on += dealt_to
-        opp_all = np.where((attacker >= 0) & (attacker != ar), attacker, self.foe)     # a hit is felt from the attacker's side
-        for (i_, v_), d_ in st["by"].items():
-            if i_ != v_ and self.hp[v_] > 0:
-                self.note_dealt(i_, v_, d_)
-        high_ = self._high(st["by"], s, n)                  # (B-160) who stood higher at each hit; with HIGH_PAY what that adds for the two
-        taken = dmg_taken + fall                            # from the opponent, own splash and falls alike
+        # a hit is felt from the attacker's side
+        hit_from = np.where((rec.attacker >= 0) & (rec.attacker != rec.seat_ids), rec.attacker, self.foe)
+        for (dealer, victim), dmg in rec.damage_book["by"].items():
+            if dealer != victim and self.hp[victim] > 0:
+                self.note_dealt(dealer, victim, dmg)
+        # who stood higher at each hit; with HIGH_PAY what that adds for the two
+        high_hits = self._high(rec.damage_book["by"], rec.state, rec.n_seats)
+        taken = dmg_taken + rec.fall_dmg                            # from the opponent, own splash and falls alike
         self.stats["soak"] += float(self.soak[self.script == 0].sum())
         self.soak[:] = 0.0
         if DMG_ENEMY_ONLY:                                   # (the weight on an enemy's damage; his own splash, falls and hazards at full cost)
-            taken_c = np.asarray(taken, np.float64) - (1.0 - self.dmg_taken_w) * np.asarray(st["dmg_enemy"], np.float64)
-            reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_c)).astype(np.float32)
-            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_c)
+            taken_cost = np.asarray(taken, np.float64) - (1.0 - self.dmg_taken_w) * np.asarray(rec.damage_book["dmg_enemy"], np.float64)
+            rec.reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)).astype(np.float32)
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", ar, self.dmg_reward * dealt)
-                self._pt("dmg_taken", ar, -self.dmg_reward * taken_c)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
+                self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * taken_cost)
         else:
-            reward += self.dmg_reward * (dealt - self.dmg_taken_w * taken)   # damage taken against damage dealt
+            rec.reward += self.dmg_reward * (dealt - self.dmg_taken_w * taken)   # damage taken against damage dealt
             self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - self.dmg_taken_w * np.asarray(taken, np.float64))   # (WIN_W: combat)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", ar, self.dmg_reward * dealt)
-                self._pt("dmg_taken", ar, -self.dmg_reward * self.dmg_taken_w * np.asarray(taken, np.float64))
-        if NEAR_MISS:                                        # (2.2b) the near misses of this frame: paid to the shooter, charged to the enemy (never in dealt)
-            reward += self.nm_pay[:len(reward)].astype(reward.dtype)
-            self._pt("near_miss", ar, self.nm_pay[:len(ar)])
-        if CONTEST:                                          # (2.2c) the contest pay's rings and marks; the pay by the second
-            self._cb_frame(s, st, reward, r_long)
-        if RAIL_WOULD:                                       # (2.2d) what a rail would have dealt against what he dealt (a log line only)
-            self._rw_frame(s, st)
-        if high_ is not None:                                # (HIGH_PAY) a hit from above is worth more to both, one from below less
-            reward += self.dmg_reward * (high_[0] - self.dmg_taken_w * high_[1])
-        self._ps("high", reward)
-        self._rail(s, st, do_fire, do_w, reward)            # (RAIL_FAR_PAY) the long rail's pay (switch on) and its counters (always)
-        self._ps("rail", reward)
-        self._ps("style", reward)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
+                self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * self.dmg_taken_w * np.asarray(taken, np.float64))
+        if NEAR_MISS:                                        # the near misses of this frame: paid to the shooter, charged to the enemy (never in dealt)
+            rec.reward += self.nm_pay[:len(rec.reward)].astype(rec.reward.dtype)
+            self._pt("near_miss", rec.seat_ids, self.nm_pay[:len(rec.seat_ids)])
+        if CONTEST:                                          # the contest pay's rings and marks; the pay by the second
+            self._cb_frame(rec.state, rec.damage_book, rec.reward, rec.pay_game)
+        if RAIL_WOULD:                                       # what a rail would have dealt against what he dealt (a log line only)
+            self._rw_frame(rec.state, rec.damage_book)
+        if high_hits is not None:                            # (HIGH_PAY) a hit from above is worth more to both, one from below less
+            rec.reward += self.dmg_reward * (high_hits[0] - self.dmg_taken_w * high_hits[1])
+        self._ps("high", rec.reward)
+        # (RAIL_FAR_PAY) the long rail's pay (switch on) and its counters (always)
+        self._rail(rec.state, rec.damage_book, rec.shots_out, rec.shots_weapon, rec.reward)
+        self._ps("rail", rec.reward)
+        self._ps("style", rec.reward)
         self.dmg_life += dealt
-        hitby = (attacker >= 0) & (attacker != ar) & (dmg_taken > 0)
-        if self.flinch_on and hitby.any():                  # a hit throws the aim off at once, and for a moment after
-            fm_ = self._sa("FLINCH_MAX")
-            add = np.minimum(fm_, self._sa("FLINCH_PER_DMG") * dmg_taken) * hitby * (self.script == 0)
-            self.flinch = np.minimum(fm_, self.flinch + add).astype(np.float32)
-            af_ = self._sa("AIM2_FLINCH")
-            if np.ndim(af_):                                 # (SEAT_AIM) the kick for the seats without AIM2_FLINCH
-                self.percept = (self.percept + (add * (af_ <= 0))[:, None] * self.rng.normal(0, 1, (n, 2))).astype(np.float32)
-            elif not af_:                                    # (AIM2_FLINCH: the sustained error only)
-                self.percept = (self.percept + add[:, None] * self.rng.normal(0, 1, (n, 2))).astype(np.float32)
-        ang = np.arctan2(s[opp_all, 1] - s[:, 1], s[opp_all, 0] - s[:, 0]) - np.radians(self.yaw)
-        self.fb = _stack([np.minimum(dealt / 100.0, 2.0), np.minimum(dmg_taken / 100.0, 2.0),
-                            np.sin(ang) * hitby, np.cos(ang) * hitby], 1).astype(np.float32)
-        un_ = hitby[:self.n] & ~np.asarray(self.visible, bool)[:self.n]                   # (1.7a, the keep choice's number) hit, the enemy out of view
-        self.khit_t = np.where(un_, 0.0, np.minimum(self.khit_t[:self.n] + DT, 99.0)).astype(np.float32)
-        de_ = np.zeros(n, bool)
-        for (i_, v_), d_ in st["by"].items():
-            if i_ != v_ and d_ > 0:
-                de_[i_] = True
-        qr_ = (de_ | hitby | np.asarray(self.visible, bool)[:n])[:self.n]
-        self.out_qt = np.where(qr_, 0.0, np.minimum(self.out_qt[:self.n] + DT, 99.0)).astype(np.float32)
-        rec.attacker, rec.kill_weapon, rec.reward = attacker, kill_w, reward
+        hit_by_enemy = (rec.attacker >= 0) & (rec.attacker != rec.seat_ids) & (dmg_taken > 0)
+        if self.flinch_on and hit_by_enemy.any():                  # a hit throws the aim off at once, and for a moment after
+            flinch_max = self._sa("FLINCH_MAX")
+            flinch_add = np.minimum(flinch_max, self._sa("FLINCH_PER_DMG") * dmg_taken) * hit_by_enemy * (self.script == 0)
+            self.flinch = np.minimum(flinch_max, self.flinch + flinch_add).astype(np.float32)
+            aim_flinch = self._sa("AIM2_FLINCH")
+            if np.ndim(aim_flinch):                                 # (one a seat) the kick for the seats without AIM2_FLINCH
+                self.percept = (self.percept + (flinch_add * (aim_flinch <= 0))[:, None] * self.rng.normal(0, 1, (rec.n_seats, 2))).astype(
+                    np.float32
+                )
+            elif not aim_flinch:                                    # (AIM2_FLINCH: the sustained error only)
+                self.percept = (self.percept + flinch_add[:, None] * self.rng.normal(0, 1, (rec.n_seats, 2))).astype(np.float32)
+        hit_angle_rad = np.arctan2(rec.state[hit_from, 1] - rec.state[:, 1], rec.state[hit_from, 0] - rec.state[:, 0]) - np.radians(
+            self.yaw
+        )
+        self.fb = _stack(
+            [
+                np.minimum(dealt / 100.0, 2.0),
+                np.minimum(dmg_taken / 100.0, 2.0),
+                np.sin(hit_angle_rad) * hit_by_enemy,
+                np.cos(hit_angle_rad) * hit_by_enemy,
+            ],
+            1,
+        ).astype(np.float32)
+        hit_unseen = hit_by_enemy[:self.n] & ~np.asarray(self.visible, bool)[:self.n]    # (the keep choice's clock) hit, the enemy out of view
+        self.khit_t = np.where(hit_unseen, 0.0, np.minimum(self.khit_t[:self.n] + DT, 99.0)).astype(np.float32)
+        dealt_any = np.zeros(rec.n_seats, bool)
+        for (dealer, victim), dmg in rec.damage_book["by"].items():
+            if dealer != victim and dmg > 0:
+                dealt_any[dealer] = True
+        engaged = (dealt_any | hit_by_enemy | np.asarray(self.visible, bool)[:rec.n_seats])[:self.n]
+        self.out_qt = np.where(engaged, 0.0, np.minimum(self.out_qt[:self.n] + DT, 99.0)).astype(np.float32)
 
     def _step_item_decay_and_seek(self, rec):
         """Health and armor above 100 tick down (ITEM_DECAY charges back what was paid above 100), and the item-seek pay.
         Reads from the step's record: n_seats, pay_game, reward, state, way_gained, way_left
         Hands on: pay_game, reward, way_gained, way_left
         Changes on the game: armor, hp, pt_bal, seek_phi, stats"""
-        gain, n, phi, r_long, reward, s = rec.way_gained, rec.n_seats, rec.way_left, rec.pay_game, rec.reward, rec.state
         if ITEM_DECAY > 0 and self.pt_bal is not None and len(self.pt_bal) == self.n:
             # (ITEM_DECAY) the tick-down above 100 charges back what was paid above 100 (not the spawn's 125, not what damage took
             # first); the enemy gains it
-            n_ = self.n
-            st_ = np.stack([self.hp[:n_], self.armor[:n_]], 1).astype(np.float64)
-            self.pt_bal = np.minimum(self.pt_bal, np.maximum(0.0, st_ - 100.0))
-            dk_ = np.minimum(np.clip(st_ - 100.0, 0.0, DT), self.pt_bal)
-            self.pt_bal -= dk_
-            dec_ = dk_.sum(1)
-            dec_ *= (self.run_k[:n_] < 0) & ~np.asarray(self.jrun[:n_], bool)
-            if dec_.any():
-                g_ = self._others_arr().shape[1] + 1
-                c_ = ITEM_DECAY * min(1.0, ITEM_PT_MIX) * dec_
-                back_ = np.repeat(c_.reshape(-1, g_).sum(1), g_) - c_    # (each mate gains it all, as the pickups' zero-sum)
-                reward[:n_] += back_ - c_
-                r_long[:n_] += back_ - c_
-                self.stats["item_pt"][2] += float(dec_.sum())
+            n_seats = self.n
+            stack = np.stack([self.hp[:n_seats], self.armor[:n_seats]], 1).astype(np.float64)
+            self.pt_bal = np.minimum(self.pt_bal, np.maximum(0.0, stack - 100.0))
+            decay = np.minimum(np.clip(stack - 100.0, 0.0, DT), self.pt_bal)
+            self.pt_bal -= decay
+            decayed = decay.sum(1)
+            decayed *= (self.run_k[:n_seats] < 0) & ~np.asarray(self.jrun[:n_seats], bool)
+            if decayed.any():
+                group_size = self._others_arr().shape[1] + 1
+                charge = ITEM_DECAY * min(1.0, ITEM_PT_MIX) * decayed
+                # each mate gains it all, as the pickups' zero-sum
+                given_back = np.repeat(charge.reshape(-1, group_size).sum(1), group_size) - charge
+                rec.reward[:n_seats] += given_back - charge
+                rec.pay_game[:n_seats] += given_back - charge
+                self.stats["item_pt"][2] += float(decayed.sum())
                 if PAY_SPLIT:
-                    self._pt("item_decay", np.arange(n_), back_ - c_)
+                    self._pt("item_decay", np.arange(n_seats), given_back - charge)
         self.hp = np.where(self.hp > 100, np.maximum(100.0, self.hp - DT), self.hp)
         self.armor = np.where(self.armor > 100, np.maximum(100.0, self.armor - DT), self.armor)
         if self.item_seek > 0 and self.route is not None:
             # Going for the items pays as he goes: seconds of travel gained toward the nearest big item that is lying
             # there and that he can use (mega below 200 health, red armor below 200 armor, a weapon he does not have).
             # Only steady movement counts: a jump in the figure (item taken, death, teleporter) pays nothing.
-            R_ = self.route
-            node = R_.locate(s[:, :3])
-            off_ = _norm(R_.nodes[node] - s[:, :3], axis=1) / 320.0
-            up_ = self.item_up[np.arange(n) // (self._others_arr().shape[1] + 1)]
-            phi = np.full(n, 15.0, np.float32)
-            for gi, lab_ in enumerate(self.route_goal):
-                use = up_[:, self.route_item[gi]] & ((self.hp < 200) if lab_ == "MH" else (self.armor < 200) if lab_ == "RA"
-                                                    else ~self.has[:, WEAPONS.index(lab_.lower())])
-                phi = np.where(use, np.minimum(phi, R_.T[gi, node] + off_), phi)
-            gain = self.seek_phi - phi
-            reward += self.item_seek * np.where(np.abs(gain) < 0.4, gain, 0.0) * (self.script == 0) * (self.hp > 0)
-            r_long += self.item_seek * np.where(np.abs(gain) < 0.4, gain, 0.0) * (self.script == 0) * (self.hp > 0)
-            self.seek_phi = phi.astype(np.float32)
-        self._ps("item_seek", reward)
-        rec.way_gained, rec.way_left, rec.pay_game, rec.reward = gain, phi, r_long, reward
+            route = self.route
+            node = route.locate(rec.state[:, :3])
+            off_node_s = _norm(route.nodes[node] - rec.state[:, :3], axis=1) / 320.0
+            item_up = self.item_up[np.arange(rec.n_seats) // (self._others_arr().shape[1] + 1)]
+            rec.way_left = np.full(rec.n_seats, 15.0, np.float32)
+            for goal, label in enumerate(self.route_goal):
+                usable = item_up[:, self.route_item[goal]] & (
+                    (self.hp < 200)
+                    if label == "MH"
+                    else (self.armor < 200) if label == "RA" else ~self.has[:, WEAPONS.index(label.lower())]
+                )
+                rec.way_left = np.where(usable, np.minimum(rec.way_left, route.T[goal, node] + off_node_s), rec.way_left)
+            rec.way_gained = self.seek_phi - rec.way_left
+            rec.reward += self.item_seek * np.where(np.abs(rec.way_gained) < 0.4, rec.way_gained, 0.0) * (self.script == 0) * (self.hp > 0)
+            rec.pay_game += (
+                self.item_seek * np.where(np.abs(rec.way_gained) < 0.4, rec.way_gained, 0.0) * (self.script == 0) * (self.hp > 0)
+            )
+            self.seek_phi = rec.way_left.astype(np.float32)
+        self._ps("item_seek", rec.reward)
 
     def _step_stack_and_drops(self, rec):
-        """The pay for the stack he keeps, the dropped weapons (DROPS), the win shadow's flat frags cleared.
+        """The pay for the stack he keeps, the dropped weapons, the win shadow's flat frags cleared.
         Reads from the step's record: pay_game, reward, seat_kind
         Hands on: reward
         Changes on the game: bare_t, stats, ws_flat"""
-        pkind, r_long, reward = rec.seat_kind, rec.pay_game, rec.reward
-        self._ps("stack_diff", reward)
+        pay_game = rec.pay_game
+        self._ps("stack_diff", rec.reward)
         if STACK_PAY or STACK_WPN or STACK_BARE or STACK_LOW:   # pay for the stack he keeps (see STACK_PAY)
-            on = (pkind == NORMAL) & (self.hp > 0) & (self.script == 0) & (self.run_k < 0)
-            big = self.has[:, [RL, LG, RG]].sum(1)
-            over = (_clip(self.hp - 100.0, 0.0, 100.0) + _clip(self.armor, 0.0, 100.0)) / 200.0
+            paid = (rec.seat_kind == NORMAL) & (self.hp > 0) & (self.script == 0) & (self.run_k < 0)
+            big_weapons = self.has[:, [RL, LG, RG]].sum(1)
+            stack_over = (_clip(self.hp - 100.0, 0.0, 100.0) + _clip(self.armor, 0.0, 100.0)) / 200.0
             if getattr(self, "bare_t", None) is None or len(self.bare_t) != len(self.hp):
                 self.bare_t = np.zeros(len(self.hp), np.float32)       # seconds of this life without a big weapon
-            self.bare_t = np.where(on & (big == 0), self.bare_t + DT, 0.0).astype(np.float32)
+            self.bare_t = np.where(paid & (big_weapons == 0), self.bare_t + DT, 0.0).astype(np.float32)
             low = _clip((STACK_LOW_AT - (self.hp + self.armor)) / STACK_LOW_AT, 0.0, 1.0)
-            pay = (STACK_PAY * over + STACK_WPN * big / 3.0
-                   - STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP)
-                   - STACK_LOW * low) * (DT / 60.0)
-            reward += np.where(on, pay, 0.0)
-            r_long += np.where(on, pay, 0.0)
-            self.stats["stack_frames"] += int(on.sum())
-            self.stats["stack_over"] += float(over[on].sum())
-            self.stats["stack_big"] += float(big[on].sum())
-            self.stats["stack_bare"] += int((on & (big == 0)).sum())
-            self.stats["stack_low"] += int((on & (low > 0)).sum())
-            self.stats["stack_cost"] += float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) + STACK_LOW * low)[on].sum()) * DT / 60.0
-
-        self._ps("stack_keep", reward)
-        if (self.drop_w >= 0).any():                         # weapons that dead players left (see DROPS)
-            self._drops_step(reward)
-
-        self._ps("drops", reward)
-
-        self._ps("know", reward)
+            stack_pay = (
+                STACK_PAY * stack_over
+                + STACK_WPN * big_weapons / 3.0
+                - STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP)
+                - STACK_LOW * low
+            ) * (DT / 60.0)
+            rec.reward += np.where(paid, stack_pay, 0.0)
+            pay_game += np.where(paid, stack_pay, 0.0)
+            self.stats["stack_frames"] += int(paid.sum())
+            self.stats["stack_over"] += float(stack_over[paid].sum())
+            self.stats["stack_big"] += float(big_weapons[paid].sum())
+            self.stats["stack_bare"] += int((paid & (big_weapons == 0)).sum())
+            self.stats["stack_low"] += int((paid & (low > 0)).sum())
+            self.stats["stack_cost"] += (
+                float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) + STACK_LOW * low)[paid].sum()) * DT / 60.0
+            )
+        self._ps("stack_keep", rec.reward)
+        if (self.drop_w >= 0).any():                         # weapons that dead players left
+            self._drops_step(rec.reward)
+        self._ps("drops", rec.reward)
+        self._ps("know", rec.reward)
         if WIN_SHADOW:
             self.ws_flat[:] = 0.0
-        rec.reward = reward
-

@@ -100,10 +100,10 @@ def recorded(path, frames):
         def wrapped(F):
             out = orig(F)
             x = S.GameSlidePart.slide_group(env, F)
-            opp = np.asarray(F.opp)
+            opp = np.asarray(F.enemy)
             cap["now"] = dict(x=x, eye=np.array(F.eye, np.float64), vis=np.array(F.visible, bool), opp=opp,
                               tpos=np.array(env.state[opp, :3], np.float64), tvel=np.array(env.state[opp, 3:6], np.float64),
-                              vel=np.array(F.vel, np.float64), yaw=np.array(F.yaw, np.float64), duck=np.array(env.duck[:F.n], bool))
+                              vel=np.array(F.vel, np.float64), yaw=np.array(F.yaw, np.float64), duck=np.array(env.duck[:F.seats], bool))
             return out
         env._in_enemy = wrapped
         cap["w"] = True

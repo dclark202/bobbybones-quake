@@ -11,13 +11,15 @@ import sys
 
 import numpy as np
 
-CORE_MASK = 0x3C000                      # cores 14 to 17: the spare ones while 3.0c trains (its trainer 0xC03C3, its helpers 0x3C3C)
+CORE_MASK = int(os.environ.get("QLBOT2_CORE_MASK") or "0x3C000", 16)   # cores 14 to 17 (the spare ones while 3.0c trained: its trainer
+#                                          0xC03C3, its helpers 0x3C3C); QLBOT2_CORE_MASK (hex) gives others when no run trains
 BELOW_NORMAL = 0x00004000
 NO_WINDOW = 0x08000000                   # CREATE_NO_WINDOW
 
 
 def pin():
-    """this process (and every process it starts) on cores 14 to 17, below-normal priority; no graphics card"""
+    """this process (and every process it starts) on CORE_MASK's cores (14 to 17 unless QLBOT2_CORE_MASK says), below-normal
+    priority; no graphics card"""
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     sys.dont_write_bytecode = True

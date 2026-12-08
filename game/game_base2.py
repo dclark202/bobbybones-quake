@@ -663,7 +663,7 @@ MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_fe
                  "intent_live", "intent_changed", "intent_teach", "key_dec", "legs_live", "legs_on", "way_live", "legs_lab", "legs_wh", "win_pay",
                  "r_long", "op_lab", "pf_node", "emg_links",
                  "pro_mm", "pro_t0", "pro_s0",                     # (PRO_START_P)
-                 "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_ov_eye", "_ov_fdir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
+                 "pa_closed", "pa_since", "pa_pos", "pa_life", "stag_first", "mix_first", "_own_eye", "_own_view_dir",    # (the pre-aim counters, STAGGER_START, MIX_FIRST, OWN_PROJ_VIEW)
                  "force_instr", "ins_drill", "ins_drill_t", "ins_drill_arm", "ins_drill_w", "force_quiet", "ins_spn", "ins_spfire")   # (2.1: a force and a drill are the seat's, not the moment's)
 MOMENT_HIST = ("opp_hist", "v02_q")                          # the last frames' sightings: lists of tuples of arrays a player a row
 #   HIGH_PAY      who stands higher (B-160: he fights from below; owner, 2026-10-09: "fights from the low ground"): a hit

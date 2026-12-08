@@ -4,9 +4,9 @@ game/inputs_declared.py (a new group, "slide", to be added to GROUPS when it is 
 and by `GameSlidePart.slide_group` (to be named `_in_slide` when wired), the group's function in the form every group has (a method of the game taking the frame's record).
 
 The enemy as the `enemy` group has him (game/inputs_groups.py `_in_enemy`), the same values, not worked out again:
-- his seen place is the frame record's `known_a` (as old as his reaction time, with the aim's sight error), and the line runs from
+- his seen place is the frame record's `known_for_aim` (as old as his reaction time, with the aim's sight error), and the line runs from
   his eye (`eye`) to that place 4 units up: the line the group's crosshair-to-enemy inputs read (AIM5_LEAD is 0: no lead);
-- the enemy's seen speed is `opp_vel` (as old as VEL_DELAY_MS, with the speed error); the group gives it only while he has the
+- the enemy's seen speed is `enemy_vel` (as old as VEL_DELAY_MS, with the speed error); the group gives it only while he has the
   enemy noticed in view (`visible`), so all seven are 0 unless the enemy is noticed in view, as the group's speed inputs are.
 His own part is from his speed now (`vel`, the physics' state) and his eye's own movement as he crouches or stands.
 
@@ -133,9 +133,9 @@ class GameSlidePart:
     renames it `_in_slide`, the name GROUP declares, in the same edit that adds GROUP to GROUPS"""
 
     def slide_group(self, F):
-        """the seven inputs from the frame's record: the enemy group's values (known_a, opp_vel, visible) and his own (eye, vel, yaw,
+        """the seven inputs from the frame's record: the enemy group's values (known_for_aim, enemy_vel, visible) and his own (eye, vel, yaw,
         ground); his eye's height kept from the last call (slide_eye_h) for its crouch speed; the floor under him by one ray down"""
-        n = F.n
+        n = F.seats
         from game_base1 import VIEW_H, VIEW_H_DUCK
         eh = np.where(np.asarray(self.duck[:n], bool), VIEW_H_DUCK, VIEW_H).astype(np.float64)
         was = getattr(self, "slide_eye_h", None)
@@ -145,4 +145,4 @@ class GameSlidePart:
         pos = np.asarray(F.pos, np.float32)
         fr = self.w.rays(np.ascontiguousarray(pos), np.array([[0, 0, -1.0]], np.float32), FLOOR_LOOK)[:, 0]
         feet = np.where(fr < 1.0, fr * FLOOR_LOOK + FEET, np.nan)
-        return slide_inputs(F.eye, F.vel, dz, F.known_a, F.opp_vel, F.visible, F.yaw, np.asarray(F.ground) > 0.5, feet)
+        return slide_inputs(F.eye, F.vel, dz, F.known_for_aim, F.enemy_vel, F.visible, F.yaw, np.asarray(F.ground) > 0.5, feet)
