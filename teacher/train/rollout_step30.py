@@ -81,8 +81,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_w = torch.zeros(T, N, device=dev)
     rs.b_live = torch.zeros(T, N, device=dev)
     rs.b_dec = torch.zeros(T, N, device=dev)
-    rs.b_ll = torch.zeros(T, N, device=dev)
-    rs.b_so = torch.zeros(T, N, device=dev)
     rs.b_lo = torch.zeros(T, N, device=dev)
     rs.b_lx = torch.zeros(T, N, ctx.LEGS_D)
     rs.b_lr = torch.full((T, N, 4), -1, dtype=torch.int8, device=dev)

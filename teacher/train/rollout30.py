@@ -25,7 +25,7 @@ from teacher.train.worker30 import Fingers
 
 
 SHM_FIELDS = ("obs", "legs_x", "rew", "done", "aux")       # (each worker's large arrays: in its shared-memory slot)
-REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_live", "legs_on", "r_long", "legs_lab", "legs_raw", "solo",
+REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
                 "rj_lab", "win_pack", "keep_feat")                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("rdr", "fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
@@ -204,9 +204,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         jcode = torch.from_numpy(g["key_dec"].astype(np.int64)).to(dev)
         rs._jcode = jcode
         rs.b_dec[t] = (jcode == 1).float()
-        rs.b_ll[t] = torch.from_numpy(g["legs_live"].astype(np.float32)).to(dev)
         rs.b_lo[t] = torch.from_numpy(g["legs_on"].astype(np.float32)).to(dev)
-        rs.b_so[t] = torch.from_numpy(g["solo"].astype(np.float32)).to(dev)
         rs.b_lab[t] = torch.from_numpy(g["legs_lab"]).to(dev)
         _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t)
         rs.scr = torch.from_numpy(g["script"].astype(np.float32)).to(dev)
@@ -346,8 +344,8 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
     )
     return dict(
         b_hr=rs.b_hr, b_obs=rs.b_obs, b_hq=rs.b_hq, b_rl=rs.b_rl, b_val2=rs.b_val2, b_act=rs.b_act, b_logp=rs.b_logp,
-        b_val=rs.b_val, b_rew=rs.b_rew, b_done=rs.b_done, b_w=rs.b_w, b_live=rs.b_live, b_dec=rs.b_dec, b_ll=rs.b_ll,
-        b_so=rs.b_so, b_lo=rs.b_lo, b_lx=rs.b_lx, b_lr=rs.b_lr, b_rdr=rs.b_rdr,
+        b_val=rs.b_val, b_rew=rs.b_rew, b_done=rs.b_done, b_w=rs.b_w, b_live=rs.b_live, b_dec=rs.b_dec,
+        b_lo=rs.b_lo, b_lx=rs.b_lx, b_lr=rs.b_lr, b_rdr=rs.b_rdr,
         b_llp=rs.b_llp, b_lab=rs.b_lab, b_iteach=rs.b_iteach, b_aux=rs.b_aux, b_ht=rs.b_ht,
         b_bel=rs.b_bel, b_rj=rs.b_rj, ctl_b=ctl_b, h0=rs.h0, raw=rs.raw, agg=rs.agg, agg_map=rs.agg_map, lk=rs.lk, trips=rs.trips,
         keep_raw=keep_raw, t_roll=t_roll, t_done=t_done, RP=RP_, trk=AT_.trk_stats_end(ctx, rs.TS_, rs.TK_),

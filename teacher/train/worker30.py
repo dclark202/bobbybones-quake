@@ -163,12 +163,10 @@ def worker(remote, map_name, matches, seed):
                     intent_teach=env.intent_teach.copy(),
                     key_dec=(env.key_dec.copy() if getattr(env, "je_rng", None) is None
                              else (env.key_dec + 2 * env.key_jump).astype(np.int8)),
-                    legs_live=env.legs_live.copy(),
                     legs_on=env.legs_on.copy(),
                     r_long=np.asarray(info.get("r_long", np.zeros(env.n, np.float32)), np.float32),
                     legs_lab=np.concatenate([info["legs_lab"], info["legs_held"][:, None]], 1).astype(np.int8),
                     legs_raw=np.asarray(env.legs_raw, np.int8),
-                    solo=env.solo_now.copy(),
                     rj_lab=(np.asarray(info["rj_lab"], np.int8) if "rj_lab" in info else np.zeros(env.n, np.int8)),
                     win_pack=(wv_pack(env, wv_pre, info, G) if wv_pre is not None else np.zeros((env.n, 3), np.float32)),
                     keep_feat=env.keep_feat(),
@@ -185,8 +183,6 @@ def worker(remote, map_name, matches, seed):
                 remote.send(True)
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))
-            elif cmd == "head_events":
-                remote.send(np.asarray(env.head_events(), np.float32))
             elif cmd == "close":
                 break
             else:

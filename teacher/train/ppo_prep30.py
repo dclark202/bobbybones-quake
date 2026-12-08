@@ -174,7 +174,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     a, pol, dev, T, N = ctx.a, ctx.pol, ctx.dev, ctx.T, ctx.N
     u = SimpleNamespace(update=update, R=R, RM=RM, t_prev=t_prev, ovl_wait=ovl_wait)
     for k_ in ("b_obs", "b_hq", "b_rl", "b_val2", "b_act", "b_logp", "b_val", "b_rew", "b_done", "b_w", "b_live",
-               "b_dec", "b_ll", "b_so", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_aux",
+               "b_dec", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_aux",
                "b_ht", "b_bel", "h0", "raw", "agg", "agg_map", "lk", "keep_raw", "t_roll"):
         setattr(u, k_, R[k_])
     u.B_RDR = R["b_rdr"]                                     # (the drill frames: held out of the target's and the weapon key's terms)
