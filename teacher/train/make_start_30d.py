@@ -6,16 +6,17 @@ its [player] block written into it whole (CLAUDE.md rule 10).
                                            [--prove control_30c_end.pt,snap_27109.pt,...] [--recordings a,b] [--frames 1500] [--every 3]
                                            [--report <json>]
 
-Paths are under the main checkout (the folder that holds data/). Nothing in --src is changed or moved; nothing in --dst is overwritten
-except the learner's policy.pt (its block added: the file d30b wrote, if it has no block yet, is copied first to <dst>_backup/ beside
-the start folder, and its weights must equal this tool's conversion to the bit, else the tool stops). The replayed rows are written to a
-new folder under the system's temporary folder.
+Paths are under the main checkout (the folder that holds data/). Nothing in --src is changed or moved. Every file is converted (and
+the --prove saves proven) before anything is written; then each file of --dst it replaces is first copied to <dst>_backup/<time>/
+beside the start folder (each copy's size checked), and only then written. The replayed rows are written to a new folder under the
+system's temporary folder. The output names the inputs measured anew that stay at a save's own average and spread (the four rocket
+lip inputs of the splash places in 3.0c's saves: 0 and 1) and the ones that start at zero weight (card C).
 
 What it writes into --dst:
-  policy.pt            the learner's start: 3.0c's end converted (d30b's file, every tensor checked equal to this conversion), its block
-                       3.0d's: the settings file's [player] block whole (settings/game.toml)
-  opt.pt               d30b's (checked equal to this tool's conversion of 3.0c's opt.pt), not rewritten
-  metrics.jsonl        3.0c's record (145 lines), copied: the trainer's run clock and its record read it
+  policy.pt            the learner's start: 3.0c's end converted, its block 3.0d's: the settings file's [player] block whole
+                       (settings/game.toml)
+  opt.pt               3.0c's opt.pt converted (its moments moved with their columns)
+  metrics.jsonl        3.0c's record (145 lines), copied when absent: the trainer's run clock and its record read it
   control_30c_end.pt   the control: 3.0c's end converted, its block 3.0c's (the values it played in 3.0c's game: its own record's
                        block, every name 3.0d added at its 3.0c value, game/settings_30c.py)
   snapshots/<name>     every league file (3.0c's snapshots and the anchors) converted as the trainer plays it: its weights inside his
@@ -40,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -149,11 +151,12 @@ def league_out(ck_league, new):
     return out
 
 
-def same_save(x, y):
-    """two checkpoints hold the same weights and the same player block"""
-    import torch
-    return (set(x["model"]) == set(y["model"]) and all(torch.equal(x["model"][k], y["model"][k]) for k in x["model"])
-            and x.get("player") == y.get("player"))
+def kept_note(r, name):
+    """(W-073 item 8) say which inputs measured anew stay at the save's own average and spread (3.0c's 0 and 1 for the 54 3.0a added),
+    and which start at zero weight"""
+    print("{}: {} inputs measured anew kept at the save's own average and spread (their measured spread would put values past the "
+          "normaliser's clip of 10 where the save's did not): {}; starting at zero weight (card C): {}".format(
+              name, len(r["kept"]), ["{} / {}".format(*x) for x in r["kept"]] or "none", ["{} / {}".format(*x) for x in r["zeroed"]]), flush=True)
 
 
 def prove(name, ck, new, xc, xd, tmp):
@@ -263,7 +266,7 @@ def main():
     import settings
     from teacher.train import save30
     src, dst = (os.path.join(main_root, *p.split("/")) for p in (o.src, o.dst))
-    bk = dst.rstrip("/\\") + "_backup"                     # (beside the start folder: d30b's policy.pt before its block, if it had none)
+    bk = dst.rstrip("/\\") + "_backup"                     # (beside the start folder: what a rebuild replaces, by time)
     tmp = tempfile.mkdtemp(prefix="start30d_")
     xc, xd = capture(main_root, o.recordings.split(","), o.frames, o.every, tmp)
     print("recorded rows: {} seat-frames".format(len(xc)), flush=True)
@@ -275,76 +278,62 @@ def main():
     rep["block_3_0c"], rep["block_3_0d"] = b30c, b30d
     rep["block_3_0c_vs_file_old_names"] = {k: [b30c[k], b30d[k]] for k in b30c if b30c[k] != b30d[k]}
     print("3.0c's block against the file's (3.0d's) where they differ: {}".format(rep["block_3_0c_vs_file_old_names"]), flush=True)
-    # the learner's start: d30b's file checked against this conversion, then written with 3.0d's block
+    # every file is converted first, then the start folder's files it replaces are copied to <dst>_backup/<time>/ (each copy checked
+    # by its size) before anything in --dst is written; 3.0c's end (--src) is only read
     new_end, r_end = convert(ck_end, xc)
-    old_d30b = torch.load(os.path.join(dst, "policy.pt"), weights_only=False, map_location="cpu")
-    same = sorted(set(new_end["model"]) ^ set(old_d30b["model"])) == [] and all(
-        torch.equal(new_end["model"][k], old_d30b["model"][k]) for k in new_end["model"])
-    rest_same = all(json.dumps(new_end.get(k), sort_keys=True, default=str) == json.dumps(old_d30b.get(k), sort_keys=True, default=str)
-                    for k in ("inputs", "input_names", "statement", "attn", "belief", "rule_fade", "btoken"))
-    if not (same and rest_same):
-        raise SystemExit("d30b's policy.pt in {} is not this tool's conversion of 3.0c's end (weights equal: {}, layouts equal: {}): stopped".format(
-            dst, same, rest_same))
-    if old_d30b.get("player") is None:
-        os.makedirs(bk, exist_ok=True)
-        shutil.copy2(os.path.join(dst, "policy.pt"), os.path.join(bk, "start_30d_policy_d30b_without_block.pt"))
     osd = torch.load(os.path.join(src, "opt.pt"), weights_only=False, map_location="cpu")
     nopt, _ = __import__("teacher.train.inputs_30d", fromlist=["opt_from_30c"]).opt_from_30c(osd, ck_end, new_end)
-    od30b = torch.load(os.path.join(dst, "opt.pt"), weights_only=False, map_location="cpu")
-    opt_same = all(torch.equal(nopt["state"][i][m], od30b["state"][i][m]) for i in nopt["state"] for m in nopt["state"][i]
-                   if torch.is_tensor(nopt["state"][i][m]))
-    if not opt_same:
-        raise SystemExit("d30b's opt.pt is not this tool's conversion of 3.0c's opt.pt: stopped")
     new_end["player"] = dict(b30d)
-    torch.save(new_end, os.path.join(dst, "policy.pt"))
-    rep["saves"]["policy.pt"] = dict(block="3.0d's (settings/game.toml)", kept=[list(x) for x in r_end["kept"]],
-                                     deleted_values=r_end["deleted_values"], equal_to_d30b=True, opt_equal_to_d30b=True)
-    print("policy.pt: d30b's conversion equal to this one (every weight, the layouts, the optimiser); written with 3.0d's block", flush=True)
-    if not os.path.exists(os.path.join(dst, "metrics.jsonl")):
-        shutil.copy2(os.path.join(src, "metrics.jsonl"), os.path.join(dst, "metrics.jsonl"))
-    print("metrics.jsonl: {} lines".format(sum(1 for x in open(os.path.join(dst, "metrics.jsonl"), encoding="utf-8") if x.strip())), flush=True)
-    # the control and the league
-    jobs = [("control_30c_end.pt", os.path.join(src, "policy.pt"), os.path.join(dst, "control_30c_end.pt"))]
-    os.makedirs(os.path.join(dst, "snapshots"), exist_ok=True)
-    for f in sorted(os.listdir(os.path.join(src, "snapshots"))):
-        jobs.append((f, os.path.join(src, "snapshots", f), os.path.join(dst, "snapshots", f)))
+    kept_note(r_end, "policy.pt")
     want = set(o.prove.split(",")) if o.prove else set()
-    for name, p_src, p_dst in jobs:
-        league = name != "control_30c_end.pt"
+    outs = [("policy.pt", new_end), ("opt.pt", nopt)]
+    jobs = [("control_30c_end.pt", None)] + [(os.path.join("snapshots", f), os.path.join(src, "snapshots", f))
+                                             for f in sorted(os.listdir(os.path.join(src, "snapshots")))]
+    for name, p_src in jobs:
+        league = p_src is not None
         ck = torch.load(p_src, weights_only=False, map_location="cpu") if league else ck_end
         ck_c = league_hybrid(ck, ck_end) if league else ck          # (a league file: as the trainer plays it; the control: its own)
         new, r = convert(ck_c, xc)
         new["player"] = dict(b30c)
         out = league_out(ck, new) if league else new
         out["player"] = dict(b30c)
-        if os.path.exists(p_dst):                            # (nothing overwritten: a file already there must be this conversion; the one
-            had = torch.load(p_dst, weights_only=False, map_location="cpu")   # exception: this tool's own earlier file of the same weights
-            if had.get("player") is None and same_save(out, dict(had, player=out["player"])):   # written without its block, given it)
-                torch.save(out, p_dst)
-                print("{}: there without its block (this tool's first run): the block added, the weights equal".format(name), flush=True)
-            elif not same_save(out, had):
-                raise SystemExit("{} exists and is not this conversion: stopped (nothing is overwritten)".format(p_dst))
-            else:
-                print("{}: already there, equal to this conversion".format(name), flush=True)
-            rep["saves"][name] = dict(block="3.0c's", as_played="his layouts and normaliser" if league else "its own",
-                                      kept=[list(x) for x in r["kept"]], deleted_values=r["deleted_values"], already=True)
-            continue
-        if name in want:
-            pr = prove(name, ck_c, new, xc, xd, tmp)
-            rep["proofs"][name] = pr
+        base = os.path.basename(name)
+        if base in want:
+            pr = prove(base, ck_c, new, xc, xd, tmp)
+            rep["proofs"][base] = pr
             worst = max(v[1] for v in pr.values() if isinstance(v[1], float))
-            print("{}: proof: largest relative difference {:.3g}; {}".format(name, worst, "; ".join(
+            print("{}: proof: largest relative difference {:.3g}; {}".format(base, worst, "; ".join(
                 "{} {}".format(k, "{:.3g}".format(v[0]) if len(v) == 2 else v[2]) for k, v in pr.items())), flush=True)
             if not worst < 1e-4:
-                raise SystemExit("{}: the converted save is not the original on the recorded frames: stopped".format(name))
-        torch.save(out, p_dst)
+                raise SystemExit("{}: the converted save is not the original on the recorded frames: stopped (nothing written)".format(base))
+        outs.append((name, out))
         rep["saves"][name] = dict(block="3.0c's", as_played="his layouts and normaliser" if league else "its own",
-                                  kept=[list(x) for x in r["kept"]], deleted_values=r["deleted_values"])
-        print("{}: written ({} inputs kept at the save's averages)".format(name, len(r["kept"])), flush=True)
+                                  kept=[list(x) for x in r["kept"]], deleted_values=r["deleted_values"], zeroed=[list(x) for x in r["zeroed"]])
+        kept_note(r, name)
+    rep["saves"]["policy.pt"] = dict(block="3.0d's (settings/game.toml)", kept=[list(x) for x in r_end["kept"]],
+                                     deleted_values=r_end["deleted_values"], zeroed=[list(x) for x in r_end["zeroed"]])
+    replaced = [n for n, _ in outs if os.path.exists(os.path.join(dst, n))]
+    if replaced:
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        bdir = os.path.join(bk, stamp)
+        for n in replaced:
+            os.makedirs(os.path.dirname(os.path.join(bdir, n)), exist_ok=True)
+            shutil.copy2(os.path.join(dst, n), os.path.join(bdir, n))
+            if os.path.getsize(os.path.join(bdir, n)) != os.path.getsize(os.path.join(dst, n)):
+                raise SystemExit("the backup of {} is not whole: stopped (nothing written)".format(n))
+        rep["backup"] = dict(folder=bdir, files=replaced)
+        print("backup: {} files the start folder held copied to {} (sizes checked)".format(len(replaced), bdir), flush=True)
+    os.makedirs(os.path.join(dst, "snapshots"), exist_ok=True)
+    for n, obj in outs:
+        torch.save(obj, os.path.join(dst, n))
+        print("{}: written{}".format(n, " (3.0d's block)" if n == "policy.pt" else ""), flush=True)
+    if not os.path.exists(os.path.join(dst, "metrics.jsonl")):
+        shutil.copy2(os.path.join(src, "metrics.jsonl"), os.path.join(dst, "metrics.jsonl"))
+    print("metrics.jsonl: {} lines".format(sum(1 for x in open(os.path.join(dst, "metrics.jsonl"), encoding="utf-8") if x.strip())), flush=True)
     rep["missing_proofs"] = sorted(want - set(rep["proofs"]))
     if o.report:
         json.dump(rep, open(o.report, "w", encoding="utf-8"), indent=1, default=str)
-    print("done: {} saves converted into {}; proofs on {}".format(len(jobs), dst, sorted(rep["proofs"])), flush=True)
+    print("done: {} files written into {}; proofs on {}".format(len(outs), dst, sorted(rep["proofs"])), flush=True)
 
 
 if __name__ == "__main__":
