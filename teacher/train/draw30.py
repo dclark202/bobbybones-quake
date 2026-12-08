@@ -4,7 +4,9 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
   1. each network's part adds to the three keys' scores, read from its memory (move_aim.with_keys); every output of each network drawn
      from its scores, one draw each in the outputs' order (torch's Categorical, as the rollout's d.sample()), each network in turn;
      each seat plays its own network's draws
-  2. the keys that will play (game/keys_will_play.py: the game's own finger rule on the fingers' state before the frame)
+  2. the keys that will play (game/keys_will_play.py: the game's own finger rule on the fingers' state before the frame), asked only for
+     the seats a network with the part plays (only those read them; a seat of a network without the part, e.g. a 3.0c-era league file
+     or control with its own KEY_EVERY, is not asked)
   3. each network's part adds to the turn's and the pitch's scores, reading its memory and those keys (move_aim.with_aim)
   4. turn and pitch through the dice with a memory (game/aim_dice.py): every seat's two leans moved one frame, each by its own network's
      keep share, fresh where the seat starts a new life or round; the steps picked from the final odds where the leans fall
@@ -84,7 +86,7 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
     before this frame; reset: [N] bool, the lean starts fresh (a new life or round). turn_table, pitch_table: the steps in degrees a
     frame (the game's TURN, PITCH) as tensors on the scores' device.
-    -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play (None without a part in the frame),
+    -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play on the seats a network with the part plays (None without a part in the frame),
             lean [N, 2] after this frame, groups (each with .logits its final scores, .ds their distributions, .own its draws with its
             played rows as played, .lps [13 x n] their log-probabilities))"""
     AD, KWP = _game_modules()
@@ -100,7 +102,11 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
     any_part = any(g.part is not None for g in groups)
     kp = p11 = None
     if any_part:                                             # 2. the keys that will play; 3. the part's add to turn and pitch
-        kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=np.asarray(who, bool))
+        with_part = np.zeros(N, bool)                        # (the seats a network with the part plays: only they are asked)
+        for g in groups:
+            if g.part is not None:
+                with_part[g.rows[g.plays].cpu().numpy()] = True
+        kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=np.asarray(who, bool) & with_part)
         p11 = MA.eleven(torch.from_numpy(kp)).to(dev)
         for g in groups:
             if g.part is not None:

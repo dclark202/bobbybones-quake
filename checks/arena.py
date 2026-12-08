@@ -1,15 +1,16 @@
 """The arena: games between two saved players on one map, in one process (one game a process: the engine keeps state between worlds of
 a process). The first repository's check, tools/duel_eval.py play() at 3.0c's code (47f2017), written for this repository: the game is
 built from a settings file (settings.use: the file, and the per-player block laid over it), its inputs are its named groups, each
-side is a teacher.Teacher driven by teacher/play.py's SeatsDriver (the calls the first repository's check made for a network's seats),
-and the counters and readouts are duel_eval's, unchanged in meaning.
+side is a save played by the checks' one player (checks/torch_seats.py: torch_policy's network and the rollout's draw), each side's
+seats under its own save's whole [player] block (game/game_seats.py set_seat_block; CLAUDE.md rule 10), and the counters and readouts
+are duel_eval's, unchanged in meaning.
 
     python -m checks.arena <job.json> <out.json>
 
 A job (json): settings (a settings file's path), player (the [player] block laid over it, or null: the file's own), map, games (two-seat
 matches in the game), minutes, seed, he / opp (save paths), swap (he on the odd seats), seat_settings (each side's own target hold,
-free contact, weapon choice and delays: {"he": {...}, "opp": {...}}, as the first repository's check gave them per seat), seat_aim
-(each side's own eyes' names the game takes a seat: {"he": {...}, "opp": {...}} or null).
+free contact, weapon choice and delays: {"he": {...}, "opp": {...}}, as the first repository's check gave them per seat), blocks
+(each side's save's whole [player] block as one table: {"he": {...}, "opp": {...}}), device (the torch player's: none, the card when free).
 
 What the first repository's play() did that is not here: the scripted opponents (a check here is two saved players), the measuring hooks
 (BRANCH_HOOK, CY_REC), the per-seat weapon push (no save of 3.0c's line uses it), the instruction, near-row and via-point calls (the
@@ -108,16 +109,12 @@ def play(job):
 
     mp, games, minutes, seed, swap = job["map"], int(job["games"]), float(job["minutes"]), int(job["seed"]), bool(job["swap"])
     zones = settings.repo("sim/zones")
-    if job.get("torch"):                                     # (W-059) the checks' one player: torch_policy's network and the rollout's draw
-        from checks.torch_seats import TorchSeats as Driver, TorchSide as Side
-        import torch
-        torch.set_num_threads(1)                             # (one core a game process, as the numpy player's OPENBLAS_NUM_THREADS 1)
-        from checks.torch_seats import device as device_
-        DEV_ = device_(job.get("device"))
-    else:                                                    # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
-        from teacher.teacher import Teacher as Side
-        from teacher.play import SeatsDriver as Driver
-    dkw_ = dict(device=DEV_[0]) if job.get("torch") else {}
+    from checks.torch_seats import TorchSeats as Driver, TorchSide as Side   # (the checks' one player: torch_policy's network, the rollout's draw)
+    import torch
+    torch.set_num_threads(1)                                 # (one core a game process)
+    from checks.torch_seats import device as device_
+    DEV_ = device_(job.get("device"))
+    dkw_ = dict(device=DEV_[0])
     pol = Side(job["he"], 1, zones, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
     opp_pol = Side(job["opp"], 2, zones, **dkw_)
     ss = job["seat_settings"]
@@ -131,15 +128,9 @@ def play(job):
         v_ = np.full(env.n, float(base), np.float32)
         v_[he_s], v_[op_s] = float(ss["he"][key]), float(ss["opp"][key])
         setattr(env, attr, v_)
-    if job.get("seat_aim"):
-        sa_ = {}
-        for side_, seats_ in (("he", he_s), ("opp", op_s)):
-            for k_, x_ in (job["seat_aim"].get(side_) or {}).items():
-                assert k_ in env.SEAT_AIM, "not a per-seat name of the eyes: " + k_
-                if k_ not in sa_:
-                    sa_[k_] = np.full(env.n, float(np.asarray(env._sa(k_)).ravel()[0]), np.float64)
-                sa_[k_][seats_] = float(x_)
-        env.seat_aim = sa_
+    alike_ = {}
+    for side_, seats_ in (("he", he_s), ("opp", op_s)):      # (rule 10) each side's seats under its own save's whole block
+        alike_[side_] = env.set_seat_block(seats_, job["blocks"][side_])
     env.seat_wc = np.zeros((env.n, len(E.WEAPONS), 2))
     env.seat_keys = np.zeros((env.n, 2))
     env.arena_stack = False
@@ -191,9 +182,8 @@ def play(job):
     SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in env.stats]
     st0 = {k: np.array(env.stats[k], np.float64).copy() for k in SK}
     side = (np.arange(n) + int(swap)) % 2
-    if job.get("torch"):                                     # (3.0d) the card's readouts at every check, both sides (checks/d30_readouts.py)
-        from checks.d30_readouts import Watch
-        drv.watch = Watch(E, env, side)
+    from checks.d30_readouts import Watch                     # (3.0d) the card's readouts at every check, both sides (checks/d30_readouts.py)
+    drv.watch = Watch(E, env, side)
     SN_ = list(E.STYLES) if hasattr(env, "style") else ["general"]
     NS_, SZ_ = len(SN_), np.zeros(n, np.int64)
     sty = dict(alive=np.zeros((2, NS_)), vis=np.zeros((2, NS_)), hand=np.zeros((2, NS_, 3)), frags=np.zeros((2, NS_)), deaths=np.zeros((2, NS_)),
@@ -218,7 +208,7 @@ def play(job):
         VR_.add_turn(od, opp_pol.last_logits, opp_pol.dims, E.TURN)
         sty0 = sty_hold["sty0"]
         groups, r, done, info = env.step(a)
-        if job.get("torch") and final is None:
+        if final is None:
             drv.watch.after(env, info["events"])
         c["restarts"][0] += int(done.any())
         died = np.zeros(n, bool)
@@ -332,14 +322,14 @@ def play(job):
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
                 swc=[np.asarray(env.seat_wc)[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 view=VR_.result(side, vr_keys),
-                **(dict(device=DEV_[1], d30=drv.watch.result()) if job.get("torch") else {}))
+                device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 
 
 def main():
     job = json.load(open(sys.argv[1]))
     if job.get("pin"):
         from checks.run import lower_priority
-        lower_priority(card=bool(job.get("torch")))
+        lower_priority(card=True)
     res = play(job)
     with open(sys.argv[2], "w") as fh:
         json.dump(res, fh, default=_plain)

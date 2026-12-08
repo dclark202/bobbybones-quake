@@ -1,19 +1,18 @@
 """A check: N games between two saved players on every map, each map's games split over two processes (the second with him on the odd
 seats), every process one game (checks/arena.py). The first repository's check at 3.0c's code: tools/run/watch.py games() calling
 tools/duel_eval.py with --games 20 --minutes 10 --procs 2 --swap --round 600 --opp-round 600 on each of the ten maps, written for this
-repository: the game's settings from the settings file, each save's per-player block from the save (teacher.Teacher.player_block).
+repository: the game's settings from the settings file, each save's per-player block from the save (teacher/train/save30.py player_block).
 
     python -m checks.run --he <save> --opp <save> --out <folder> [--maps a,b,...] [--games 20] [--minutes 10] [--seed 100]
-                         [--settings <file>] [--player he|file] [--opp-eyes] [--procs 8] [--label <text>] [--numpy]
+                         [--settings <file>] [--player he|file] [--procs 8] [--label <text>] [--device cuda|cpu] [--resume]
 
-The player (W-059): every save through checks/torch_seats.py (torch_policy's network, the trainer's draw, each side's own saved
-settings, the other side's eyes always its own where the game seats them); --numpy: the numpy player of the first repository's checks
-(teacher/policy.py), kept for the proof against it.
+The player (W-059; the one player since the integration, d30i): every save through checks/torch_seats.py (torch_policy's network, the
+trainer's draw, each side under its own saved settings).
 
---player he (the default): the file with his save's [player] block laid over it (rule 10: his own game); the opponent plays under the same
-block, as the first repository's checks played the control. --opp-eyes: the opponent's own eyes where the game takes them a seat
-(SEAT_AIM); the names of its block the game does not take a seat are listed in the result as not played. --player file: the file's own
-block (the proofs against the first repository's checks use a file made by checks/proof/check_settings_ref.py).
+Each side's seats play under its own save's whole [player] block (CLAUDE.md rule 10): the game's set_seat_block on each side's seats
+(game/game_seats.py; every name the game takes a seat). --player he (the default): the file with his save's block laid over it, for the
+names the game takes for every seat alike; --player file: the file's own values for those. The opponent's names the game takes for every
+seat alike whose value differs are listed in the result as not played (its delays are played per seat: set_delays).
 
 Writes <out>/chk_<map>.json (duel_eval's per-map result), <out>/check.json (the ten maps and the summary), <out>/check.log (the lines the
 first repository's check printed for a map, and its watcher's summary lines). Every process starts with no window, below normal."""
@@ -264,13 +263,8 @@ def build_jobs(a, work):
     sys.path.insert(0, HERE)
     sys.path.insert(0, os.path.join(HERE, "game"))
     import settings
-    zones = settings.repo("sim/zones")
-    if a.numpy:                                              # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
-        from teacher.teacher import Teacher
-        he_t, op_t = Teacher(a.he, 1, zones), Teacher(a.opp, 2, zones)
-    else:                                                    # (W-059: the checks' one player, checks/torch_seats.py; the saves' records only here)
-        from checks.torch_seats import Record
-        he_t, op_t = Record(a.he), Record(a.opp)
+    from checks.torch_seats import Record                    # (the checks' one player, checks/torch_seats.py; the saves' records only here)
+    he_t, op_t = Record(a.he), Record(a.opp)
     S = settings.read(a.settings)
     he_blk, _ = he_t.player_block()
     op_blk, _ = op_t.player_block()
@@ -278,17 +272,12 @@ def build_jobs(a, work):
     ss = dict(he=seat_settings(he_t, S), opp=seat_settings(op_t, S))
     base = {k: v for part in (player or {}).values() for k, v in part.items()} if player else \
         {k: v for part in S.parts if part.startswith("player.") for k in S.parts[part] for v in [getattr(S, k)]}
-    seat_aim, not_played = None, {}
-    op_flat = {k: v for part in op_blk.values() for k, v in part.items()}
-    diff = {k: v for k, v in op_flat.items() if base.get(k) != v}
-    if a.opp_eyes or not a.numpy:                            # (rule 10: the torch check always plays the other side's own eyes where the game seats them)
-        import ast
-        src = open(os.path.join(HERE, "game", "duel_env_ffa.py"), encoding="utf-8").read()
-        seat_names = ast.literal_eval(src.split("SEAT_AIM = ", 1)[1].split(")", 1)[0] + ")")
-        seat_aim = dict(he={}, opp={k: v for k, v in diff.items() if k in seat_names})
-        not_played = {k: [base.get(k), v] for k, v in diff.items() if k not in seat_names and k not in ("REACT_MS", "ACQUIRE_MS")}
-    else:
-        not_played = {k: [base.get(k), v] for k, v in diff.items() if k not in ("REACT_MS", "ACQUIRE_MS")}
+    import ast                                               # (rule 10: each side's whole block on its seats, game/game_seats.py set_seat_block;
+    src = open(os.path.join(HERE, "game", "duel_env_ffa.py"), encoding="utf-8").read()   # the names the game takes a seat: DuelEnv.SEAT_AIM)
+    seat_names = ast.literal_eval(src.split("SEAT_AIM = ", 1)[1].split(")", 1)[0] + ")")
+    blocks = dict(he={k: v for part in he_blk.values() for k, v in part.items()}, opp={k: v for part in op_blk.values() for k, v in part.items()})
+    not_played = {side: {k: [base.get(k), v] for k, v in blocks[side].items() if base.get(k) != v and k not in seat_names
+                         and k not in ("REACT_MS", "ACQUIRE_MS")} for side in ("he", "opp")}
     jobs = []
     for mp in a.maps.split(","):
         per = [a.games // 2 + (1 if k < a.games % 2 else 0) for k in range(2)]
@@ -296,14 +285,13 @@ def build_jobs(a, work):
             if g <= 0:
                 continue
             jobs.append(dict(settings=os.path.abspath(a.settings), player=player, map=mp, games=g, minutes=a.minutes, seed=a.seed + 17 * k,
-                             swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp), seat_settings=ss, seat_aim=seat_aim,
-                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True, torch=not a.numpy, device=a.device,
+                             swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp), seat_settings=ss, blocks=blocks,
+                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True, device=a.device,
                              _out=os.path.join(work, "job_{}_{}.json".format(mp, k))))
     told = dict(settings=os.path.abspath(a.settings), player="his save's block" if player else "the file's", seat_settings=ss,
-                opponent_seat_aim=(seat_aim or {}).get("opp"), opponent_block_not_played=not_played,
-                player_code="numpy (teacher/policy.py)" if a.numpy else "torch (checks/torch_seats.py, teacher/train/draw30.py)",
-                **({} if a.numpy else dict(network_settings=dict(he=dict(he_t.player_settings, part=he_t.has_part),
-                                                                 opp=dict(op_t.player_settings, part=op_t.has_part)))))
+                seat_blocks="each side's own, whole (set_seat_block)", block_not_played=not_played,
+                player_code="torch (checks/torch_seats.py, teacher/train/draw30.py)",
+                network_settings=dict(he=dict(he_t.player_settings, part=he_t.has_part), opp=dict(op_t.player_settings, part=op_t.has_part)))
     return jobs, told
 
 
@@ -314,11 +302,10 @@ def run_jobs(jobs, procs, log):
             j = pend.pop(0)
             jf = j["_out"][:-5] + "_in.json"
             json.dump({k: v for k, v in j.items() if k != "_out"}, open(jf, "w"))
-            env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1")
-            if j.get("torch"):                               # (the torch check plays as the rollout: on the card when it is free)
-                env_.pop("CUDA_VISIBLE_DEVICES")
-                if CARD_ENV is not None:
-                    env_["CUDA_VISIBLE_DEVICES"] = CARD_ENV
+            env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
+            env_.pop("CUDA_VISIBLE_DEVICES", None)           # (the torch check plays as the rollout: on the card when it is free)
+            if CARD_ENV is not None:
+                env_["CUDA_VISIBLE_DEVICES"] = CARD_ENV
             p = subprocess.Popen([sys.executable, "-m", "checks.arena", jf, j["_out"]], cwd=HERE, creationflags=NO_WINDOW | BELOW_NORMAL,
                                  stdout=open(j["_out"] + ".log", "w"), stderr=subprocess.STDOUT, env=env_)
             live.append((j, p))
@@ -343,11 +330,9 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=100)
     ap.add_argument("--settings", default=os.path.join(HERE, "settings", "game.toml"))
     ap.add_argument("--player", choices=("he", "file"), default="he")
-    ap.add_argument("--opp-eyes", action="store_true")
     ap.add_argument("--procs", type=int, default=8)
     ap.add_argument("--label", default="")
     ap.add_argument("--device", default=None, choices=("cuda", "cpu"), help="the torch check's device (none: the card when free, as the rollout)")
-    ap.add_argument("--numpy", action="store_true", help="the numpy player (teacher/policy.py) in place of the torch one: the proof against it only")
     ap.add_argument("--resume", action="store_true", help="play only the jobs of --out that have no result yet (a job that failed)")
     a = ap.parse_args(argv)
     lower_priority()

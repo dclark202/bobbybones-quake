@@ -6,7 +6,7 @@ window and returned from at once (CLAUDE.md rule 21: 200 games every 20 updates 
 
 What the check plays is read from <run_dir>/checks.json, written by the run's start (no default: a run without it is refused):
     {"control": <the control's save>, "label": <its name in the log>, "settings": <the run's settings file; absent: settings/game.toml>,
-     "games": 20, "minutes": 10, "procs": 8, "opp_eyes": false, "maps": <absent: the ten>}
+     "games": 20, "minutes": 10, "procs": 8, "maps": <absent: the ten>}
 Every save, the control included, plays through the checks' torch player (checks/torch_seats.py; checks/run.py).
 The save is copied first (<run_dir>/checks/u<update>/he.pt), so the trainer may overwrite its own file. Each check waits for the checks
 started before it (one check at a time, in update order; a check that has not ended after 12 hours no longer holds the next).
@@ -90,8 +90,6 @@ def _one(R, cfg, run_dir, he, update, ctl, label, out, say):
         argv += ["--settings", cfg["settings"]]
     if cfg.get("maps"):
         argv += ["--maps", ",".join(cfg["maps"]) if isinstance(cfg["maps"], list) else cfg["maps"]]
-    if cfg.get("opp_eyes"):
-        argv += ["--opp-eyes"]
     s = R.main(argv)
     if s is None:
         say("check update", update, "against", label, "gave no result: see", os.path.join(out, "check.log"))

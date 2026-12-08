@@ -221,6 +221,9 @@ def worker(remote, map_name, matches, seed):
         elif cmd == "curriculum":
             env.close_p, env.round_len, env.dmg_reward, env.intent_seek = data
             remote.send(True)
+        elif cmd == "seat_block":                            # (3.0d, CLAUDE.md rule 10) the seats `data[0]` (this worker's) play under a network's
+            remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))   # saved [player] block (game/game_seats.py);
+            #                                                  the reply: the block's names the game takes for every seat alike
         elif cmd == "head_events":                           # (--head) the head's events since the last call, on its ticks
             remote.send(np.asarray(env.head_events(), np.float32))
         elif cmd == "close":
@@ -2052,6 +2055,13 @@ def main(run_path, settings_path=None):
             sd_["pi.bias"][idx_] += float(np.log(max(TURN_MID_G[0], 1e-13)))
         return sd_
 
+    def learner_block():
+        """(3.0d, CLAUDE.md rule 10) his per-player block in force, as one table: the game's settings file's [player] block whole (his
+        seats play it: the workers' games are built from the file), with the network's own two in force: the dice memory of the rollout
+        he last learnt from (the run's schedule) and HOLD_TARGETS (the file's)"""
+        return dict({k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.") for k_ in ns_},
+                    AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T))
+
     def save(path, minutes):
         uni_sv_ = UNI_SAVE
         if UNI_SAVE:
@@ -2124,9 +2134,8 @@ def main(run_path, settings_path=None):
                         react_ms=S.REACT_MS, acquire_ms=S.ACQUIRE_MS, no_walk=bool(S.NO_WALK),
                         env_vars={"NO_SWITCH": "1"},  # (--no-switch) the network's legs' switch retired: what the league's loader and
                         #                               the save's check (teacher/train/save30.py check_config) reads of a save, at a restart too
-                        player=dict({k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.")
-                                     for k_ in ns_},         # (CLAUDE.md rule 10) the per-player block it trained with, whole; (3.0d) and the
-                                    AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T)),   # network's own two, in force
+                        player=learner_block(),     # (CLAUDE.md rule 10) the per-player block it trained with, whole; (3.0d) and the
+                        #                             network's own two, in force
                         **({"move_aim": MA_.save(pol.move_aim)["config"]} if MA_ON else {}),   # (3.0d, B: its shape; its weights in "model")
                         statement=[list(x_) for x_ in E_.STATEMENT],                     # its inputs by name (list 30d, the game's)
                         round_secs=ROUND_SECS_CK, 
@@ -2173,6 +2182,15 @@ def main(run_path, settings_path=None):
     SNAP_MELD = {}                                                     # (3.1a, --meld-body) ... and of the fades LEGS_G, DOOR_G (a file without them: 1, 1)
     SNAP_TMG = {}                                                      # (3.0a, --turn-mid30) ... and of the 61/35 steps' opening (an anchor: its file's, 0)
     SNAP_DICE, SNAP_HOLD = {}, {}                                      # (3.0d, rule 10) ... and its own aim dice memory and holding places (its player block)
+    SNAP_BLOCK, SNAP_PART = {}, {}                                     # (3.0d, rule 10) ... and its whole player block {name: value} (its seats play
+    #                                                                    under it: the workers' set_seat_block), and whether it has the part
+
+    def league_block(ck_, f_):
+        """(3.0d, rule 10) a league file's saved [player] block, as one table (teacher/train/save30.py: a name 3.0d added that the file
+        lacks takes 3.0c's value)"""
+        from teacher.train import save30 as save30_
+        _, lst_ = save30_.statement_of(ck_, f_)
+        return save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])
     SNAP_VG = {}                                                       # (2.4b) ... and of VIA_G
     SNAP_NS = {}                                                       # (--no-switch) id(state dict) -> its switch is retired (a step-6 network)
     LG_NAME = {}                                                       # (1.4b, --pfsp) id(state dict) -> its league file's name
@@ -2209,6 +2227,7 @@ def main(run_path, settings_path=None):
         SNAP_MBL[id(snaps[-1])] = float(ck_.get("mid_bias_level", 0.0))
         SNAP_TMG[id(snaps[-1])] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
         SNAP_DICE[id(snaps[-1])], SNAP_HOLD[id(snaps[-1])] = TP.player_settings(ck_)["aim_dice_memory_ms"], TP.player_settings(ck_)["hold_targets"]
+        SNAP_BLOCK[id(snaps[-1])], SNAP_PART[id(snaps[-1])] = league_block(ck_, f), TP.has_move_aim(ck_["model"])
         SNAP_MELD[id(snaps[-1])] = (float((ck_.get("meld") or {}).get("legs_g", 1.0)), float((ck_.get("meld") or {}).get("door_g", 1.0)))   # (3.1a: its own fades; none: 1)
         SNAP_UF[id(snaps[-1])] = float(ck_.get("unmap_fade", (ck_.get("legs_unify") or {}).get("unmap_fade", 0.0)))
         SNAP_LPY[id(snaps[-1])] = float(ck_.get("legs_pos_yaw", (ck_.get("legs_unify") or {}).get("pos_yaw", 0.0)))
@@ -2235,6 +2254,7 @@ def main(run_path, settings_path=None):
         SNAP_MBL[id(anchors[-1])] = float(ck_.get("mid_bias_level", 0.0))
         SNAP_TMG[id(anchors[-1])] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
         SNAP_DICE[id(anchors[-1])], SNAP_HOLD[id(anchors[-1])] = TP.player_settings(ck_)["aim_dice_memory_ms"], TP.player_settings(ck_)["hold_targets"]
+        SNAP_BLOCK[id(anchors[-1])], SNAP_PART[id(anchors[-1])] = league_block(ck_, f), TP.has_move_aim(ck_["model"])
         SNAP_MELD[id(anchors[-1])] = (float((ck_.get("meld") or {}).get("legs_g", 1.0)), float((ck_.get("meld") or {}).get("door_g", 1.0)))   # (3.1a)
         assert "turn_mid30" in ck_, "--turn-mid30 1: a league file not converted by tools/init_30a.py: {}".format(f)
         SNAP_UF[id(anchors[-1])] = float(ck_.get("unmap_fade", (ck_.get("legs_unify") or {}).get("unmap_fade", 0.0)))
@@ -3532,6 +3552,7 @@ def main(run_path, settings_path=None):
             SNAP_MBL[id(snaps[-1])] = float(MID_BIAS_LEVEL_G[0])         # (2.4i: and its MID_BIAS_LEVEL dial)
             SNAP_TMG[id(snaps[-1])] = float(TURN_MID_G[0])               # (3.0a: and its opening of the 61/35 steps)
             SNAP_DICE[id(snaps[-1])], SNAP_HOLD[id(snaps[-1])] = float(DICE_IN_FORCE[0]), HOLD_T   # (3.0d: and its dice memory, its targets)
+            SNAP_BLOCK[id(snaps[-1])], SNAP_PART[id(snaps[-1])] = learner_block(), MA_ON             # (3.0d: his whole block in force, his part)
             SNAP_MELD[id(snaps[-1])] = (float(LEGS_G_[0]), float(DOOR_G_[0]))   # (3.1a: and the fades it played at)
             SNAP_UF[id(snaps[-1])] = float(UNMAP_FADE_G[0])              # (2.4i: and its UNMAP_FADE dial)
             SNAP_LPY[id(snaps[-1])] = float(LEGS_POS_YAW_G[0])           # (2.4i: and its LEGS_POS_YAW dial)
@@ -3558,6 +3579,18 @@ def main(run_path, settings_path=None):
             _opp_t.turn_mid_g = float(SNAP_TMG.get(id(sd_o_), 0.0))
             _opp_t.hold_targets = bool(SNAP_HOLD.get(id(sd_o_), True))   # (3.0d, rule 10) its own holding places and its own dice memory
             OPP_DICE[0] = float(SNAP_DICE.get(id(sd_o_), 0.0))
+            OPP_PART[0] = bool(SNAP_PART.get(id(sd_o_), False))      # (3.0d) its own part (none: its seats are not asked the keys that will play)
+            blk_o_ = SNAP_BLOCK[id(sd_o_)]                           # (3.0d, rule 10) its seats play under its own saved block; his, the file's
+            if blk_o_ != OPP_BLOCK_SENT[0]:
+                for w_, p in enumerate(pipes):
+                    p.send(("seat_block", (np.nonzero((league & is_odd)[w_off[w_]:w_off[w_ + 1]])[0], blk_o_)))
+                alike_ = [p.recv() for p in pipes][0]
+                OPP_BLOCK_SENT[0] = blk_o_
+                nw_ = {k_: v_ for k_, v_ in alike_.items() if hasattr(S, k_) and v_ != getattr(S, k_)}
+                if nw_ and OPP_NAME[0] not in OPP_BLOCK_TOLD:
+                    OPP_BLOCK_TOLD.add(OPP_NAME[0])
+                    print("the league's {}: its block's values the game takes for every seat alike, not played on its seats (the file's "
+                          "are): {}".format(OPP_NAME[0], {k_: [getattr(S, k_), v_] for k_, v_ in nw_.items()}), flush=True)
             k_ = id(sd_o_)
             fixed_dials("the league's {}".format(OPP_NAME[0]), legs_g=SNAP_MELD.get(k_, (1.0, 1.0))[0], door_g=SNAP_MELD.get(k_, (1.0, 1.0))[1],
                         legs_yaw_g=SNAP_LYG.get(k_, 1.0), legs_yaw_gate=SNAP_LYG_GATE.get(k_, 0.0), legs_look_fade=SNAP_LLF.get(k_, 0.0),
@@ -3843,6 +3876,8 @@ def main(run_path, settings_path=None):
     DGEN = torch.Generator().manual_seed(int(a.seed) + 3005)             # (3.0d) the dice's own stream: the leans' fresh numbers, the fire's coupling
     DICE_IN_FORCE = [float(a.aim_dice_memory_ms)]                       # (3.0d) the dice memory of the rollout the network last learnt from
     OPP_DICE = [0.0]                                                     # (3.0d) the league file of this rollout: its own dice memory (its player block)
+    OPP_PART = [False]                                                   # (3.0d) ... whether it has the movement-and-aim part
+    OPP_BLOCK_SENT, OPP_BLOCK_TOLD = [None], set()                       # (3.0d, rule 10) the block its seats play under now; the files told about
 
     def turn_mean(lg):
         """[N] the average of his turn odds (degrees a frame, the steps clipped at the cap)"""
@@ -4304,6 +4339,7 @@ def main(run_path, settings_path=None):
         DZ_, DRES_ = C["dice_z"], C["dice_reset"]                        # the turn's and pitch's lean of every seat [N, 2]; a new life or round
         DMEM_ = (float(a.aim_dice_memory_ms), float(OPP_DICE[0]) if has_snaps else 0.0)   # his memory (the schedule's), the league file's own
         DR_ = (AD_.keep_share(DMEM_[0]), AD_.keep_share(DMEM_[1]))
+        OPP_PART_R = bool(OPP_PART[0]) if has_snaps else False             # (3.0d) the league file of this rollout has its own part
         h2cpg_ = float(a.h2_cpay)                                        # (3.0d, F) the item picker's share of the fight pay in this rollout
         b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if MA_ON else None   # (B2) the keys that played, each frame
         D30_ = torch.zeros(24, dtype=torch.float64, device=dev)         # (3.0d) this rollout's readouts' sums (d30_record)
@@ -4562,7 +4598,7 @@ def main(run_path, settings_path=None):
                 # league seat his own draws, as before: weightless there)
                 G30_ = [DRAW30_.Group(logits, net.zl, net.move_aim if MA_ON else None, ALLN_, ~snap_players if has_snaps else ALLT_, DR_[0])]
                 if has_snaps:
-                    G30_.append(DRAW30_.Group(lo, onet.zl, onet.move_aim if MA_ON else None, ALLN_, snap_players, DR_[1]))
+                    G30_.append(DRAW30_.Group(lo, onet.zl, onet.move_aim if (MA_ON and OPP_PART_R) else None, ALLN_, snap_players, DR_[1]))
                 D30O_ = DRAW30_.frame(G30_, FING_, np.asarray(FING_.script) == 0, DZ_, DRES_, DGEN, TURN_T, PITCH_T)
                 act, DZ_ = D30O_["act"], D30O_["lean"]
                 if MA_ON:
