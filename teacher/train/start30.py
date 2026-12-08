@@ -84,7 +84,7 @@ def main():
             try:                                             # any other at its start too)
                 import torch
                 from teacher import torch_policy as TP
-                from teacher.teacher import check_config
+                from teacher.train.save30 import check_config
                 ck_ = torch.load(need[0], weights_only=False, map_location="cpu")
                 nb_ = [w_ for w_, ok_ in list(check_config(ck_)) + list(TP.check_torch(ck_)) if not ok_]
                 print("the start's save: {} ({})".format(need[0], "3.0c's network" if not nb_ else "NOT 3.0c's network"))

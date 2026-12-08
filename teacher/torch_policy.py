@@ -11,7 +11,7 @@ THE API
     from teacher import torch_policy as TP
     net, wv, ck = TP.load(path_or_checkpoint, device="cpu")
         the save's network (Policy, every weight by load_state_dict(strict=True)) and its shadow win value (win_value's module, the save's
-        top-level "win_value", strict); refuses a save outside 3.0c's configuration (teacher.teacher.check_config and check_torch here);
+        top-level "win_value", strict); refuses a save outside 3.0c's configuration (teacher/train/save30.py check_config and check_torch here);
         the layouts (ATT, TRK_L, ...) are the save's own (set_layouts). ck: the checkpoint dict.
     net.step(x, h, xl=None, bt=None, g2=None, rd=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
         x   [n, 907] the normalised inputs (the trainer's norm(): rounded to half precision); the rule fade is applied inside (hx)
@@ -181,7 +181,7 @@ def _eq(a, b):
 
 
 def check_torch(ck):
-    """[(what, holds)] the conditions the trims here keep decided beyond teacher.teacher.check_config"""
+    """[(what, holds)] the conditions the trims here keep decided beyond teacher/train/save30.py check_config"""
     lu = ck.get("legs_unify") or {}
     rf = ck.get("rule_fade") or {}
     live = (ck.get("live") or {}).get("trainer") or {}
@@ -212,7 +212,7 @@ def check_torch(ck):
 def load(src, device="cpu"):
     """(net, wv, ck): the save at path src (or a checkpoint dict), checked, its network and its win value, every weight strict"""
     ck = torch.load(src, weights_only=False, map_location="cpu") if not isinstance(src, dict) else src
-    from teacher.teacher import check_config
+    from teacher.train.save30 import check_config
     bad = [w for w, ok in list(check_config(ck)) + list(check_torch(ck)) if not ok]
     if bad:
         raise ValueError("torch_policy: the save is outside 3.0c's configuration: {}".format("; ".join(bad)))

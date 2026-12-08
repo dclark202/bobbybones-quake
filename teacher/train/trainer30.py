@@ -570,7 +570,7 @@ def main(run_path, settings_path=None):
     import torch
     import torch.nn as nn
     from teacher import torch_policy as TP                   # 3.0c's network (W-039): its Policy, its helpers, its layouts from the save
-    from teacher.teacher import check_config as TP_check_config
+    from teacher.train.save30 import check_config as TP_check_config
     gru_seq, gru_layout = TP.gru_seq, TP.gru_layout
     torch.manual_seed(a.seed)                                # (the trainer's own random streams; the games are seeded 3000 + worker)
     np.random.seed(a.seed)
@@ -2113,7 +2113,7 @@ def main(run_path, settings_path=None):
                         **({}),      # (1.7c) trained under the pros' weapon table: the checks play the save under it
                         react_ms=S.REACT_MS, acquire_ms=S.ACQUIRE_MS, no_walk=bool(S.NO_WALK),
                         env_vars={"NO_SWITCH": "1"},  # (--no-switch) the network's legs' switch retired: what the league's loader and
-                        #                               the teacher's check (teacher.teacher.check_config) read of a save, at a restart too
+                        #                               the save's check (teacher/train/save30.py check_config) reads of a save, at a restart too
                         player=dict({k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.")
                                      for k_ in ns_},         # (CLAUDE.md rule 10) the per-player block it trained with, whole; (3.0d) and the
                                     AIM_DICE_MEMORY_MS=float(DICE_IN_FORCE[0]), HOLD_TARGETS=bool(HOLD_T)),   # network's own two, in force

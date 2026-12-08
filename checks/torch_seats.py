@@ -59,22 +59,10 @@ def device(want=None):
 
 
 def load(path, device="cpu"):
-    """(net, ck): a save of 3.0c's line through torch_policy's pieces in TP.load's order (its checks, its layouts, Policy, the part,
-    HOLD_TARGETS, the weights strict), the checks read from teacher/train/save30.py, not through the numpy player's module (TP.load reads
-    them from teacher/teacher.py, which imports the numpy player: the edit that points it at save30 is in W-059's report)"""
-    from teacher.train import save30
-    ck = torch.load(path, weights_only=False, map_location="cpu") if not isinstance(path, dict) else path
-    bad = [w for w, ok in list(save30.check_config(ck)) + list(TP.check_torch(ck)) if not ok]
-    if bad:
-        raise ValueError("the torch check: {} is outside 3.0c's configuration: {}".format(path if isinstance(path, str) else "the save", "; ".join(bad)))
-    TP.set_layouts(ck)
-    net = TP.Policy()
-    if TP.has_move_aim(ck["model"]):
-        TP.add_move_aim(net, ck["move_aim"])
-    net.hold_targets = TP.player_settings(ck)["hold_targets"]
-    TP.load_net(net, ck["model"])
-    net.load_state_dict(ck["model"], strict=True)
-    return net.to(device).eval(), ck
+    """(net, ck): a save of 3.0c's line through the one loader of the torch path, teacher/torch_policy.py load() (its checks, its layouts,
+    Policy, the part, HOLD_TARGETS, the weights strict), the network made ready to play (eval)"""
+    net, _, ck = TP.load(path, device)
+    return net.eval(), ck
 
 
 class Record:
