@@ -3,7 +3,8 @@
 Status: **swapped onto this repository's network and proven equal again with no path into the first repository** (P1, two updates
 from 3.0c's end, every quantity of the learning; the only differences are the cut parts' own numbers); **the checks wired** (every
 `check_every` updates and at the end, against the run file's control); **the start's dry run passes** on a copy of the start folder
-(P2); **two updates at full size** (P3, below). Left: the rest of rule 7 (section 4). What is done, what is proven, and what is left are
+(P2); **two updates at full size** (P3, below). Then (carry 13 to 16, W-045's last part): the schedules on the run's own clock, rule 7 further (227 -> 169 settings), folded.json,
+a second control in [checks], each proven by P1 (163 equal). Left: the rest of rule 7 (section 4). What is done, what is proven, and what is left are
 below; the left list is exact so a fresh worker can continue.
 
 ## 1. Inventory: what runs when 3.0c trains
@@ -105,7 +106,37 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
    records `env_vars` NO_SWITCH=1 (the league's loader and the teacher's check read it); teacher/teacher.py plays a save's `player`
    block whole when it holds one (on 3.0c's end save and a carried save the 54 names are equal).
 
-`teacher/train/trainer30.py` is now 7,834 lines (from 14,950).
+9. **The schedule's clock** (carry 13, after merging d30 at 8c7fb26, a fast-forward). Before: a schedule was read at the trainer
+   PROCESS's update (`pre_rollout(upd)`, `upd` from 1), so the first rollout already played the value at 1 (5.08 ms, h2_cpay 0.1 in
+   3.0d's file) and a restart began every schedule again; `apply_schedules` wrote the value into the settings for every thread, so
+   with the overlap the learning of update n read the value of rollout n+1 (no scheduled name of 3.0d's is read by the learner, but
+   any trainer setting may be scheduled). Now: the run's own clock, run-update = the run folder's records (metrics.jsonl) minus those
+   its start brought (`<run>/start.json`, written by start30.py at the copy; the trainer refuses a run folder without it); the
+   rollout of run-update n plays every schedule's value at n (the first rollout of a run the from-value) and across a restart goes on
+   from the records; the scheduled values are held per thread (`settings30.in_force`): the rollout's thread reads its run-update's,
+   the learning of that update the same (asserted in the record). The run's length (`updates`) and the checks' period
+   (`check_every`) count the run's own updates too. Printed at the start (`the run's own clock: ...`) and after every update
+   (`update u done: run-update n, name = value ...`); the record holds `run_update` and `schedule` {name: value in force}.
+   Not changed, the same fault: `h2_choice_warm`'s window (and H2FZ's `done0`, `lev_from`) count the lineage's records
+   (UPD_DONE0, 145 from 3.0c's start), so a window of 10 is never open in a run started from 3.0c's end; the checks' folder names
+   (`u<UPD_DONE0 + update>`) too. And the save is written every 10 updates while a record is written every update: a run stopped
+   between saves restarts from the older weights with the newer record count.
+10. **Rule 7, more** (carry 14, 15): 55 settings nothing acted on cut with their reads (the 53 marked "NOTHING ACTS ON IT HERE" but
+    `lever` (named in 3.0d's card) and `h2_fpg` (see 4); `head2` and `head2_gamma`, read only by the cut new-head2 branch); with them
+    the demo loaders, `wrule_act`, `rj_copy_w`, the rocket-jump window, the new-head2 and new-plan branches (the save holds both:
+    asserted), the readout's memory-share branch without a belief (3.0c's network has the belief: asserted). The pass-odds part
+    (no `passr`: torch_policy) with pass_odds, pass_w, pass_warm; the h2vc branches; EN_I, TG_I. `settings/train30.toml`: 169 names
+    (227 at 8c7fb26).
+11. **folded.json** (carry 16): `proof/make_folded.py` from the fold logs (fold1.json, fold2.json): every folded test that reads a kept
+    setting and whose other names have plain values in the log: 46 tests of 38 settings, each with the value the setting is fixed at;
+    `settings30.load` and `run_file` (its [settings] and every value along a schedule) refuse a value that takes a test the other way,
+    naming the setting and its fixed value; the loader refuses to run without folded.json. One fold is contradicted by the settings
+    file (fold1 line 2894, `a.clean_fade >= 0` kept False at the command's -1; the file holds 0.0, the save's value, which the
+    carried code reads directly since the hand edits): left out, listed in folded.json "contradicted". 1,243 folds read no setting.
+12. **A second control** (carry 13): `[checks]` may name `control2`, `label2`, `every2` (all three or none; the file must exist, at
+    the start and in the dry run); checks.json holds them. The checks' side (playing it every every2-th check) is checks/'s.
+
+`teacher/train/trainer30.py` is now 7,933 lines (8,070 at 8c7fb26; 14,950 the first repository's).
 
 ## 3. Proofs
 
@@ -122,27 +153,33 @@ Made by `teacher/train/proof/inventory.py` (`data/carry/proof/w045/carry/invento
 | P2 | `tools/train30_start.ps1 -Run p3_w045 -DryRun` on a copy of the start folder (`data/carry/proof/w045/p3_start`) | Every check passes; prints the copies, the run folder, the checks, the dials, the cores (C03C3) and the command; nothing copied or started (`p2c_dryrun.log`). A missing control is refused (`p2c_refused_control.log`); the trainer without checks.json is refused at its start |
 | P3 | Full size (30 workers, 168 matches, 360 minibatches, the card, cores C03C3, hidden) from the proof copy, 2 updates, other workers' 20 or so python processes (replays, checks) running | **Not completed: the machine ran out of memory** (commit charge down to 3.5 GB free of 103). Run `p3_run`: the trainer died in torch's c10.dll (access violation, 16:27, in the first rollout). Run `p3b_run`: workers died of numpy allocation failures, update 1 completed (rollout 269.9 s, learning 257.6 s, 7,327 frames a second over both, not overlapped: the first update of a process), the next rollout failed. The card's peak: 14.3 GB used (about 13 GB the trainer's). 3.0c's last 10 updates: rollout 302.6 s, learning 387.8 s, an update 388.1 s (overlapped), 9,931 frames a second. The stop script (`p3c_run`): stopped the trainer, its 30 workers and the launcher; no process of it left |
 
+| P1g | After merging d30 (8c7fb26) and after each of carry 13 to 16, every 3.0d change off, the reference's turn and pitch steps fed in (`--feed ref/p1i/probe`: the dice's draw order changed, DEVIATIONS row 2) against `ref/p1i` (`x0c_base`, `x1_clock`, `x3_cut1`, `x4_cut2`, `x6_final`) | **163 equal** each time; the others: `ik_l` (twice) and `hb_acc` (twice), the cut parts', and four arrays only here, `b_hrc`, `d30`, `fg.mine`, `fg.pay` (3.0d's) |
+| Clock | `x2_sched`: h2_cpay 0 -> 1 over run-updates 0 to 10, 2 updates, then a restart on the same run folder to 12 (`restart_here.py`) | Records: run-update 0..11 played h2_cpay 0.0, 0.1, then (restart) 0.2, 0.3, ... 0.9, 1.0, 1.0; the rollout's own (d30.h2_cpay) equal to the learning's (schedule) in every update |
+| Loader | `proof/test_settings30.py` (`x5_tests`) | The clock's values, the run's own count, per thread (0.4 / 0.3), scheduled-and-set refused, the second control (checks.json; control2 alone refused; a missing file refused), 34 settings refusing a value off their kept branch with the fixed value named, 3.0d's run file passes |
+| 3.0d on | `x7_d30settings`: 3.0d's run file's [settings] and schedules, 2 updates, small size | Runs to the end, no error, the end check started; update 1: run-update 0, aim_dice_memory_ms 0.0, h2_cpay 0.0; update 2: run-update 1, 5.08, 0.1 (the schedule's at 1); move_aim on, hold_targets off |
+| P2d | start30.py --dry-run on 3.0d's run file with `until` set and the start and control absolute (`x8_p2/run_p2.log`), and with a second control (`run_p2b.log`) | Both pass; the second control printed |
+
 ## 4. Left, in order
 
-1. **P3 at full size on a machine with the memory free** (the other jobs' processes held about 19 GB; a full-size start needs the commit
-   charge 3.0c had). Then seconds per update beside 3.0c's (rollout 302.6 s, learning 387.8 s, update 388.1 s, 9,931 frames a second).
-2. **Rule 7, the rest** (each a cut with its code, P1 after; hold back what 3.0d's card names, at least `h2_cpay` and the item picker's
-   pay dial):
-   - the 56 settings still marked "NOTHING ACTS ON IT HERE" in `settings/train30.toml`;
-   - the pass-odds part (PASS_ON False: torch_policy has no `passr`), the dead branches on flags torch_policy decides (HEADL, SLOW,
-     ORDER, KEEP, KQ, INSL, OUT_PLAY, SH_PLAY, O22_PLAY, FOD_ON, SPR_ON, W24_ON, MOVE25_ON, VP_ON) and the attributes of the cut parts
-     still named in dead code (`h2vc`, `h2vw`, `vr`, `vwm`, `w24_*`, `near`, `via`, `head`, `slow`, `passr`, `fight`, `space`, `order`);
-     the WR_*, near23_, via24_ names dead code still reads (undefined: pyflakes);
-   - the weapon-ratio buffers that fed only cut terms (b_lpw, LPW_PX, WP_ACC), EN_I/TG_I;
-   - the rail drill's zeros (rdr_np, b_rdr, b_rdx, b_rce, b_rcr, FRD_, B_RDR*/B_HO, RDR_NF, RDR_SKIP, RDR_ACC); `pol.rdr_emb` and its
-     Adam stay (the save's state dict and `rdr_opt`);
-   - the zero-multiplied terms: aux_trunk 0, h2_wadd 0, head2_cap/head2_gate 0, track_parts' vel 0, ent_heads' eight zero weights.
-3. **`folded.json`**: from the fold logs, each kept setting's folded tests, so `settings30.check_folded` refuses a value that would take a
-   deleted branch, with a test. Until then the loader checks names only; the dials torch_policy plays at one value are refused by the
-   trainer's `fixed_dials` at its start.
-4. **H2_CPAY** (3.0d asks it live): in the first repository it exists only with `--value-parts` (separate value outputs for the pay
-   parts: vpi, vpw, h2vw) and its own critic `h2vc`, network parts 3.0c's network (torch_policy) does not have. Not restored: a design
-   question (see the W-045 report).
+1. **Rule 7, the rest** (each a cut with its code, P1 after):
+   - `h2_fpg` with `head2_fpg` (-1: FCR False): fold FCR's ten places (the fire key's credit split) and cut both;
+   - the dead branches on flags torch_policy decides (HEADL, SLOW, ORDER, KEEP, KQ, INSL, OUT_PLAY, SH_PLAY, O22_PLAY, FOD_ON, SPR_ON,
+     W24_ON, MOVE25_ON, VP_ON) and the attributes of the cut parts still named in dead code (`h2vw`, `vr`, `vwm`, `w24_*`, `near`,
+     `via`, `head`, `slow`, `fight`, `space`, `order`); the WR_* names and near23_, via24_ dead code still reads (undefined: pyflakes);
+     `demo_coef` (only recorded, 0);
+   - the weapon-ratio buffers (b_lpw, LPW_PX, WP_ACC): NOT only fed by cut terms: WCR = H2 and head2_wpg >= 0 is True at 3.0c's
+     head2_wpg 0.0, so they feed the head's weapon term at share 0 (a zero-multiplied term, with head2_wpg); `b_lpw[t] = lps[HAND_HEAD]`
+     is a line of 3.0d's draw (d30), which teacher/train/draw30.py will replace: cut with that change;
+   - the rail drill's zeros (rdr_np, b_rdr, b_rdx, b_rce, b_rcr, FRD_, B_RDR*/B_HO, RDR_NF, RDR_SKIP, RDR_ACC, the workers' delta "rdr");
+     `pol.rdr_emb` and RDR_OPT stay (the save's state dict and `rdr_opt`); its masks reach the draw's `_rd_hm` (3.0d's draw: with
+     draw30.py);
+   - the zero-multiplied terms: aux_trunk 0, h2_wadd 0, head2_cap/head2_gate 0 (and head2_open/delay), track_parts' vel 0, ent_heads'
+     eight zero weights (a sum over the heads: removing zero entries may change the order of the sum: P1 decides).
+2. **`lever`**: marked "NOTHING ACTS ON IT HERE" (only in an assertion's message) but its name is in 3.0d's card (as the fight lever,
+   a network part, not the setting): kept by the brief's rule; cut on the owner's word.
+3. **The lineage's count** (section 2, 9): h2_choice_warm's window, H2FZ, lev_from and the checks' folder names count the 145 records
+   of 3.0c too; the save every 10 updates against a record every update at a restart.
+4. **H2_CPAY**: built by 3.0d (W-059) as a pay part of the item picker's pay learnt by head2's own value (no h2vc).
 
 ## 5. Found in the old trainer that does not do what its name says (not changed)
 
