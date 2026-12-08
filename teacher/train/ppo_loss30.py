@@ -227,11 +227,10 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
                 rc_ = ho2_["raw"] * (ho2_["k"] + ho2_["a"]) if u.H2ADD else ho2_["raw"]
                 u.h2_acc[18] += ((rc_ - rc_.mean(-1, keepdim=True)).norm(dim=-1) * m2_).sum()
                 u.h2_acc[6] += m2_.sum()
-                if bool((m2_ > 0).any()):
-                    mm2_ = m2_ > 0
-                    u.h2_acc[25] = torch.maximum(u.h2_acc[25], ho2_["raw"][mm2_].abs().max().double())
-                    u.h2_acc[26] = torch.maximum(u.h2_acc[26], ho2_["hands_int"][mm2_].abs().max().double())
-                    u.h2_acc[27] = torch.maximum(u.h2_acc[27], ((1.0 - ho2_["k"]) * ho2_["hands_int"])[mm2_].abs().max().double())
+                mm2_ = (m2_ > 0)[..., None]                   # (the largest sizes on his counted frames; 0 where there are none)
+                u.h2_acc[25] = torch.maximum(u.h2_acc[25], torch.where(mm2_, ho2_["raw"].abs(), 0.0).max().double())
+                u.h2_acc[26] = torch.maximum(u.h2_acc[26], torch.where(mm2_, ho2_["hands_int"].abs(), 0.0).max().double())
+                u.h2_acc[27] = torch.maximum(u.h2_acc[27], torch.where(mm2_, ((1.0 - ho2_["k"]) * ho2_["hands_int"]).abs(), 0.0).max().double())
                 if "gin_share" in ho2_:
                     u.h2_acc[9] += ho2_["gin_share"]
                     u.h2_acc[10] += 1.0

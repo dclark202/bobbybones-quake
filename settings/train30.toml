@@ -186,7 +186,6 @@ move_maps                    = ""                       # one extra movement-onl
 move_matches                 = 0                        # games per extra movement worker (0 = matches / 2); unused with no move_maps [count of games]
 norm_sum_l2                  = 0                        # 1 = the lever net's L2 decay on all layers; 0 = its first and last layers only [on/off]
 out22_lr                     = 0.001                    # Adam rate of head2's tracker (trk), set again at each lesson [learning rate (Adam)]
-practice_secs                = 4.0                      # practice trip time limit (frames = secs / 0.025); practice is off (its share is 0) [seconds]
 runs_dir                     = "data/runs"              # the folder the run's own folder is made in [path (from the repository root)]
 seed                         = 0                        # seed of the trainer's own torch and numpy random streams [integer]
 sfade                        = 0.0                      # the strategy columns of the hands' inputs are x (1 - g), set every rollout; 0 = unfaded (guarded g > 0) [share 0..1]

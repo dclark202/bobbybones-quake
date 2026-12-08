@@ -49,7 +49,7 @@ def _clip_and_step(ctx, u):
     if ctx.AH:
         nn.utils.clip_grad_norm_(pol.ahead.parameters(), 0.5)
     if ctx.MA_ON:
-        u.MA_ACC[5] += float(nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5))
+        u.MA_ACC[5] += nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5).double()
         u.MA_ACC[6] += 1.0
     _main_excl = ("w24_mot.", TP.MOVE_AIM_PFX)
     _main_ps = [
@@ -65,8 +65,6 @@ def _clip_and_step(ctx, u):
             p_.grad = g_
     ctx.opt.step()
     if ctx.RDR_OPT is not None and pol.rdr_emb.grad is not None:
-        u.RDR_ACC[0] += float(pol.rdr_emb.grad.norm())
-        u.RDR_ACC[1] += 1.0
         for g_ in ctx.RDR_OPT.param_groups:
             g_["lr"] = ctx.opt.param_groups[0]["lr"]
         ctx.RDR_OPT.step()
@@ -156,8 +154,7 @@ def run_ppo_epochs(ctx, u):
                 with torch.no_grad():
                     u.ug_first[0] = ctx30.FV_(((lp - u.LP_PX[:, chunk]).abs() * (wgt > 0)).max())
             wsum = wgt.sum().clamp(min=1.0)
-            if not bool(u.WP_H[:, ctx30.hchunk(ctx, chunk)].any()):
-                u.RDR_SKIP[0] += 1
+            if not bool(u.WP_H[:, ctx30.hchunk(ctx, chunk)].any()):   # (no frame of his in these players: nothing to learn)
                 continue
             ad = u.adv[:, chunk]
             ad = (ad - (ad * wgt).sum() / wsum) / (ad.reshape(-1).index_select(0, ctx30.up_(ctx, u.WP_H[:, ctx30.hchunk(ctx, chunk)].reshape(-1).nonzero().squeeze(1))).std() + 1e-8)
@@ -180,9 +177,10 @@ def run_ppo_epochs(ctx, u):
             vl = vl + (0.5 * (v2_all - u.ret2[:, chunk]).pow(2).sum(-1) * wgt).sum() / wsum
             u.en = (ent * wgt).sum() / wsum
             loss = pg + 0.5 * vl - ctx.ent_coef * u.en
-            if u.B_HOF is not None and bool(u.B_HO[:, chunk].any()):
-                wgt = wgt * (1.0 - u.B_HOF[:, chunk])
-                wsum = wgt.sum().clamp(min=1.0)
+            if epoch == 2:
+                u.loss_acc += torch.stack([pg.detach(), vl.detach(), u.en.detach(), torch.ones((), device=dev)]).double()
+            wgt = wgt * (1.0 - u.B_HOF[:, chunk])            # (the other terms: not on a drill's frames)
+            wsum = wgt.sum().clamp(min=1.0)
             loss = loss + head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch)
             loss = loss + aux_loss(ctx, u, chunk, hs_all, wgt, epoch)
             loss = belief_track_loss(ctx, u, chunk, wgt, loss, epoch)

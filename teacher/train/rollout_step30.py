@@ -154,24 +154,11 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.FGO_ = bool(has_snaps and ctx.FN_OPP_ON[0])
     rs.FG_ = C.get("fg")
     if rs.FG_ is None:
-        rs.FG_ = dict(
-            S=torch.zeros(N, 4, device=dev), W=torch.zeros(N, ctx.HAND_D, device=dev), V=torch.zeros(N, 2, device=dev),
-            valid=torch.zeros(N, 4, dtype=torch.bool, device=dev), cand=torch.zeros(N, dtype=torch.long, device=dev),
-            gf=-torch.log(-torch.log(torch.rand(N, 4, generator=ctx.FGEN, device=dev).clamp(1e-12, 1.0 - 1e-7))),
-            on=torch.zeros(N, dtype=torch.bool, device=dev), prac=torch.zeros(N, dtype=torch.bool, device=dev),
-            pk=torch.zeros(N, dtype=torch.long, device=dev), pc=torch.zeros(N, dtype=torch.long, device=dev),
-            pt=torch.zeros(N, dtype=torch.long, device=dev), pw=torch.full((N,), -1, dtype=torch.long, device=dev),
-            pout=torch.zeros(N, dtype=torch.bool, device=dev), met=torch.zeros(N, dtype=torch.bool, device=dev),
-            st=torch.zeros(N, 7, device=dev), F=None, japp=torch.full((N,), -1, dtype=torch.long, device=dev),
-            pe=torch.full((N,), -1, dtype=torch.long, device=dev), has=torch.zeros(N, 9, dtype=torch.bool, device=dev),
-            pvp=torch.zeros(N, 4, dtype=torch.bool, device=dev), parr=torch.zeros(N, dtype=torch.bool, device=dev),
-            ph=torch.zeros(N, dtype=torch.long, device=dev),
-        )
+        rs.FG_ = dict(st=torch.zeros(N, 7, device=dev), F=None)   # (the fight part's seat state: the game's fight numbers, its features)
     if rs.FG_.get("lev") is None:
         rs.FG_["lev"] = torch.zeros(N, device=dev)
         rs.FG_["levadd"] = torch.zeros(N, device=dev)
         rs.FG_["fsince"] = torch.full((N,), 1e9, device=dev)
-    rs.PFR_F = int(round(a.practice_secs / 0.025))
     rs.J_F = T // BK
     rs.FX_ = torch.zeros(rs.J_F, rs.NM_F, int(ctx.FL["width"]), dtype=torch.float16)
     rs.FV_ = torch.zeros(rs.J_F + 1, rs.NM_F, 2, device=dev)
@@ -182,7 +169,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.FPS_ = dict(t=[], i=[], tin=[], G=[], pts=[], ok=[])
     rs.b_fpr = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.FC_ = torch.zeros(64, dtype=torch.float64, device=dev)
-    rs.FCW_ = torch.zeros(4, ctx.HAND_D, dtype=torch.float64, device=dev)
     rs.FSZ_ = torch.zeros(8, dtype=torch.float64, device=dev)
     rs.b_lev = torch.zeros(T, N, dtype=torch.float16, device=dev)
     rs.LV_G = float(ctx.LEV_GV[0]) if (ctx.UPD_DONE0 + upd) > int(a.lev_from) else 0.0
@@ -340,12 +326,11 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
                                        rs.h[:, :ctx.H], kfp_[:, 2].long(), kfp_[:, 0], torch)
             xn_f = fightnet_.norm_in(ctx.FL, xr_f, torch)
             L_f, V_f = ctx.FN_ACT(xn_f)
-            rs.FC_[46] += float((~torch.isfinite(L_f)).sum() + (~torch.isfinite(V_f)).sum())
+            rs.FC_[46] += (~torch.isfinite(L_f)).sum() + (~torch.isfinite(V_f)).sum()
             if not bool(torch.isfinite(L_f).all()):
                 print("MAJOR PROBLEM: the lever is not finite on {} seats".format(int((~torch.isfinite(L_f)).sum())), flush=True)
                 L_f, V_f = torch.nan_to_num(L_f), torch.nan_to_num(V_f)
             rs.FG_["lev"] = torch.where(rs.MINE_F, L_f.float(), torch.zeros_like(rs.FG_["lev"]))
-            rs.FG_["V"] = V_f.float()
             rs.FG_["xo"] = (xr_f, None, None, trr_f)
             rs.FX_[j_f] = xn_f[rs.MI_F].half().cpu()
             rs.FV_[j_f] = V_f[rs.MI_F].float()

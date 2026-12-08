@@ -97,18 +97,13 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         if u.HO_[2]:
             with torch.no_grad():
                 ho2_["gin_share"] = ho2_["gin"].float().norm(dim=-1).mean() / (eg_.float().norm(dim=-1).mean() + 1e-8)
-        _has_ho = bool(u.B_HO[:, chunk].any()) if u.B_HOF is not None else False
-        if _has_ho:
-            rdm_ = u.B_HO[:, chunk][..., None]
-            eg_ = eg_ + torch.where(rdm_, ho2_["gin"].detach(), ho2_["gin"])
-        else:
-            eg_ = eg_ + ho2_["gin"]
+        eg_ = eg_ + torch.where(u.B_HO[:, chunk][..., None], ho2_["gin"].detach(), ho2_["gin"])   # (not through a drill's frames)
         ho2_["pull"] = u.B_PULL[:, chunk].float() if u.B_PULL is not None else None
         ho2_["fw"] = None
         ho2_["out"] = None
         ho2_["lev"] = fightnet_.lever_vec(u.B_LEV[:, chunk].float(), ctx.ACTION_DIMS[ctx.I_HEAD], torch) if u.B_LEV is not None else None
         u.HO2_[0] = ho2_
-    if u.B_RDRF is not None and bool(u.B_RDR[:, chunk].any()):
+    if bool(u.B_RDR_H[:, ctx30.hchunk(ctx, chunk)].any()):   # (the drill vector only where a drill played: its Adam steps only then)
         eg_ = eg_ + pol.rdr_emb.to(eg_.dtype) * u.B_RDR[:, chunk][..., None].float().to(eg_.dtype)
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
     lg_in_ = h2pi_(ctx, u, hs_a)
@@ -184,9 +179,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         setattr(u, k_, R[k_])
     u.B_RDR = R["b_rdr"]                                     # (the drill frames: held out of the target's and the weapon key's terms)
     u.B_RDRF = u.B_RDR.float()
-    u.B_HO, u.B_HOF = u.B_RDR, u.B_RDRF
-    u.RDR_ACC = [0.0, 0.0]
-    u.RDR_SKIP = [0]
+    u.B_HO, u.B_HOF, u.B_RDR_H = u.B_RDR, u.B_RDRF, u.B_RDR.cpu()
     with torch.no_grad():
         ir_m_ = (u.b_iteach >= 0) & (u.b_live > 0) & (u.b_w > 0)
         u.IR_AGREE = [float(((u.b_act[..., ctx.I_HEAD] == u.b_iteach) & ir_m_).sum()), float(ir_m_.sum())]
@@ -339,6 +332,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.ug_acc, u.ug_first = torch.zeros(len(ctx.L_TAKES), 3, dtype=torch.float64, device=ctx.ADEV), [None]
     u.wy_acc = torch.zeros(8, dtype=torch.float64, device=dev)
     u.kl_sum, u.cf_sum, u.kl_n, u.OVK_ = 0.0, 0.0, 0, [0.0]
+    u.loss_acc = torch.zeros(4, dtype=torch.float64, device=dev)   # (the last epoch's PPO term, value loss, entropy, minibatches)
     u.klh = torch.zeros(len(ctx.ACTION_DIMS), dtype=torch.float64, device=dev)
     return u
 

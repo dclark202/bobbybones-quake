@@ -271,7 +271,7 @@ def fg_record_lever(ctx, FGR, agg):
         played=dict(FGR["dials"], h2_wadd=float(ctx.pol.head2.wadd), gate=float(ctx.FGT_GATE_V[0])),
         lever=dict(by_state=by_, sizes=sizes_), play=play_, contest=con_, rail=rail_, pay_terms=terms_,
         projectiles=proj_, near_miss=dict(bursts_near_unhurt=int(nm_[0]), paid=int(nm_[1]), pay_sum=round(float(nm_[3]), 5)),
-        nonfinite=int(np.asarray(FGR["cnt"])[46]), lesson=ctx.FG_ST[0], tracker_pass=(ctx.O22_ST[0] or {}).get("pass"),
+        nonfinite=FGR["nonfinite"], lesson=ctx.FG_ST[0], tracker_pass=(ctx.O22_ST[0] or {}).get("pass"),
     )
     if rw_ is not None:
         out_["rail_would"] = rw_

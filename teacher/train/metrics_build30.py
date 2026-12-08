@@ -32,6 +32,7 @@ def build_base_rec(ctx, u, t_end):
         contest=dict(rounds=int(agg.get("contest_rounds", 0)),
                      taken=round(float(agg.get("contest_taken", 0) / max(1, agg.get("contest_rounds", 0))), 2)),
         kl=round(u.kl_sum / max(1, u.kl_n), 5), clip_frac=round(u.cf_sum / max(1, u.kl_n), 4), lr=u.lr_now, lam=ctx.lam,
+        ppo={k_: round(float(v_), 6) for k_, v_ in zip(("pg", "value_loss", "entropy"), (u.loss_acc[:3] / u.loss_acc[3].clamp(min=1.0)).tolist())},
         know=round(float(agg.get("know", 0.0) / max(1, agg.get("know_frames", 0))), 3),
         drops=dict(per_player_min=round(float(agg.get("drops", 0) / max(1e-9, NP * T * DT_MIN)), 3),
                    taken=round(float(agg.get("pick_drop", 0) / max(1, agg.get("drops", 0))), 3),

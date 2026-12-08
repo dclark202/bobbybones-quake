@@ -112,7 +112,6 @@ def _setup_slowplan_and_fight(ctx):
     ctx.FN_OPT = torch.optim.Adam(FN.parameters(), lr=a.fight22_lr, eps=1e-8)
     if ctx.FG_CK.get("opt") is not None:
         ctx.FN_OPT.load_state_dict(ctx.FG_CK["opt"])
-    ctx.FGEN = torch.Generator(device=dev).manual_seed(2222)
     ctx.FGT_GATE_V[0] = float(a.fgt_gate)
     ctx.FGT_BIAS_APPLIED[0] = ctx.FG_CK.get("applied_bias")
     ctx.TRK_L = ctx.H2L["trk22"]

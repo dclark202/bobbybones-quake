@@ -40,66 +40,11 @@ def _gather(ctx, res):
     return g
 
 
-def _update_fight_and_practice(ctx, rs, pay4_, fd_, t):
-    dev = ctx.dev
-    st_f = rs.FG_["st"]
-    mv_ = rs.MINE_F & (st_f[:, 5] > 0)
-    rs.FC_[8] += float(mv_.sum())
-    rs.FC_[9:13] += torch.bincount(st_f[:, 0].long()[mv_].clamp(0, 4), minlength=5)[1:5].double()
-    rs.FC_[13] += float((mv_ & rs.FG_["prac"]).sum())
-    outv_ = mv_ & (st_f[:, 2] <= 0)
-    kk_ = st_f[:, 0].long().clamp(0, 4)
-    rs.FCW_.index_put_((kk_[outv_].clamp(max=3), (st_f[:, 6].long()[outv_] + 1).clamp(0, ctx.HAND_D - 1)),
-                       torch.ones(int(outv_.sum()), dtype=torch.float64, device=dev), accumulate=True)
-    pr_ = rs.FG_["prac"]
-    if bool(pr_.any()):
-        rs.FG_["pt"] = torch.where(pr_, rs.FG_["pt"] + 1, rs.FG_["pt"])
-        vis_n = st_f[:, 2] > 0
-        rs.FG_["met"] = rs.FG_["met"] | (pr_ & vis_n & rs.FG_["pout"])
-        rs.FG_["pout"] = rs.FG_["pout"] | (pr_ & ~vis_n)
-        arr_n = pr_ & (st_f[:, 1] > 0) & (st_f[:, 0].long() == rs.FG_["pk"] + 1)
-        ang_ = pr_ & (rs.FG_["pk"] == 2)
-        na_ = ang_ & arr_n & ~rs.FG_["parr"] & ~rs.FG_["met"]
-        rs.FC_[52] += float((na_ & rs.MINE_F).sum())
-        rs.FG_["ph"] = torch.where(ang_ & rs.FG_["parr"] & ~rs.FG_["met"], rs.FG_["ph"] + 1, rs.FG_["ph"])
-        rs.FG_["parr"] = rs.FG_["parr"] | na_
-        arr_n = arr_n & ~ang_
-        died_n = pr_ & ((fd_ > 0) | (st_f[:, 5] <= 0))
-        to_n = pr_ & (rs.FG_["pt"] >= rs.PFR_F)
-        end_n = (arr_n | rs.FG_["met"] | died_n | to_n) & pr_
-        mn_ = rs.MINE_F & pr_
-        rs.FC_[14] += float((mn_ & (pay4_[:, 4] > 0)).sum())
-        rs.FC_[15] += float(pay4_[:, 4][mn_].sum())
-        rs.FC_[16] += float(pay4_[:, 5][mn_].sum())
-        rs.FC_[17] += float(mn_.sum())
-        if bool(end_n.any()):
-            me_ = end_n & rs.MINE_F
-            mt_e = rs.FG_["met"] & pr_
-            for o_, m_e in ((20, arr_n & ~mt_e), (24, mt_e), (28, died_n & ~arr_n & ~mt_e), (32, to_n & ~arr_n & ~mt_e & ~died_n)):
-                rs.FC_[o_:o_ + 4] += torch.bincount(rs.FG_["pk"][me_ & m_e], minlength=4)[:4].double()
-            rs.FC_[36:40] += torch.bincount(rs.FG_["pk"][me_ & (st_f[:, 3] > 0)], minlength=4)[:4].double()
-            ae_ = me_ & (rs.FG_["pk"] == 2)
-            rs.FC_[53] += float(rs.FG_["ph"][ae_].sum())
-            rs.FC_[54] += float((ae_ & rs.FG_["parr"] & mt_e).sum())
-            rs.FC_[55] += float((ae_ & rs.FG_["parr"] & ~mt_e).sum())
-            rs.FG_["prac"] = rs.FG_["prac"] & ~end_n
-            rs.FG_["met"] = rs.FG_["met"] & ~end_n
-            rs.FG_["pw"] = torch.where(end_n, torch.full_like(rs.FG_["pw"], -1), rs.FG_["pw"])
-            rs.FG_["pend"] = end_n
-        else:
-            rs.FG_["pend"] = torch.zeros_like(pr_)
-    else:
-        rs.FG_["pend"] = torch.zeros_like(pr_)
-    mo_ = rs.MINE_F & ~rs.FG_["prac"]
-    rs.FC_[18] += float(pay4_[:, 4][mo_].sum())
-    rs.FC_[19] += float(pay4_[:, 5][mo_].sum())
-    rs.FC_[44] += float(mo_.sum())
-    rs.FC_[45] += float(pay4_[:, 6][rs.MINE_F].sum())
-    if rs.b_hrc is not None:
-        rs.b_hrc[t] = float(rs.h2cpg_) * pay4_[:, 1].float()
-        rs.b_hr[t] = pay4_[:, 0].float() + rs.b_hrc[t] + float(ctx.a.win_scale_items) * pay4_[:, 2].float()
-    else:
-        rs.b_hr[t] = pay4_[:, 0].float() + float(ctx.a.win_scale_items) * pay4_[:, 2].float()
+def _item_picker_pay(ctx, rs, pay4_, t):
+    """the item picker's pay this frame (its own value learns it): the items' part, h2_cpay x the fight part, win_scale_items x the
+    win part (pay4_: the workers' pay parts a seat)"""
+    rs.b_hrc[t] = float(rs.h2cpg_) * pay4_[:, 1].float()
+    rs.b_hr[t] = pay4_[:, 0].float() + rs.b_hrc[t] + float(ctx.a.win_scale_items) * pay4_[:, 2].float()
 
 
 def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
@@ -161,7 +106,7 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
     live = torch.where(rs.b_hon[t], live * dec_h.float(), live)
     live = torch.where(rs.b_fpr[t], torch.zeros_like(live), live)
     rs.HD_["kf"] = kf_n
-    rs.HD_["te"] = torch.from_numpy(g["trip_end"]).to(dev) | rs.FG_["pend"]
+    rs.HD_["te"] = torch.from_numpy(g["trip_end"]).to(dev)
     rs.b_live[t] = live
 
 
@@ -237,14 +182,13 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
         pay4_ = torch.from_numpy(g["pay4"]).to(dev)
         rs.FPAY_[t] = pay4_[rs.MI_F][:, :3]
-        rs.LVF_[2] += float(pay4_[rs.MI_F][:, 4].sum())
+        rs.LVF_[2] += pay4_[rs.MI_F][:, 4].sum()
         if "fgf" in res[0]["delta"]:
             rs.FG_["F"] = fight22_.cat([r["delta"]["fgf"][0] for r in res])
-            rs.FG_["has"] = torch.from_numpy(rs.FG_["F"]["has"][:, :9]).to(dev)
         rs.O22_NOW = g["o22"]
         fd_ = torch.from_numpy(g["done"].astype(np.float32)).to(dev)
         rs.FDN_[t] = fd_[rs.MI_F]
-        _update_fight_and_practice(ctx, rs, pay4_, fd_, t)
+        _item_picker_pay(ctx, rs, pay4_, t)
         if tpay_ is not None:
             rs.b_rew[t] += tpay_
         rs.b_rl[t] = torch.from_numpy(g["r_long"]).to(dev)
@@ -269,9 +213,9 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         rs.rjl = g["rj_lab"]
         fr_l = torch.from_numpy(np.ascontiguousarray(rs.aux[:, list(E_.AUX_COLS).index("frag")] > 0.5)).to(dev)
         rs.FG_["fsince"] = torch.where(fr_l, torch.zeros_like(rs.FG_["fsince"]), rs.FG_["fsince"] + 1.0)
-        rs.LVF_[0] += float((rs.MINE_F & (rs.FG_["st"][:, 5] > 0)).sum())
-        rs.LVF_[1] += float((rs.MINE_F & fr_l).sum())
-        rs.LVF_[3] += float((rs.MINE_F & (rs.FG_["st"][:, 5] > 0) & (rs.HD_["kf"][:, 2].long() == int(E_.EN_INTENT))).sum())
+        rs.LVF_[0] += (rs.MINE_F & (rs.FG_["st"][:, 5] > 0)).sum()
+        rs.LVF_[1] += (rs.MINE_F & fr_l).sum()
+        rs.LVF_[3] += (rs.MINE_F & (rs.FG_["st"][:, 5] > 0) & (rs.HD_["kf"][:, 2].long() == int(E_.EN_INTENT))).sum()
         rs.h = rs.h * (1.0 - d)[:, None]
         rs.h_opp = rs.h_opp * (1.0 - d)[:, None]
         if rs.BS_ is not None:
@@ -396,7 +340,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         X=rs.FX_, V=rs.FV_.cpu(), pay=rs.FPAY_.cpu(), done=rs.FDN_.cpu(),
         ev=({k_: (torch.cat([torch.full((len(e_["i"]),), e_["t"], dtype=torch.long) for e_ in rs.FEV_]) if k_ == "t" else torch.cat([e_[k_] for e_ in rs.FEV_]).cpu()) for k_ in rs.FEV_[0]} | {"seat": rs.SI_F[torch.cat([e_["i"] for e_ in rs.FEV_])].cpu()}) if rs.FEV_ else {},
         mine=rs.MI_F.cpu(), nm=rs.NM_F, lever=True, rdr=rs.FRD_,
-        pas={k_: (torch.cat(v_) if v_ else None) for k_, v_ in rs.FPS_.items()}, cnt=rs.FC_.cpu().numpy(), sz=rs.FSZ_.cpu().numpy(),
+        pas={k_: (torch.cat(v_) if v_ else None) for k_, v_ in rs.FPS_.items()}, nonfinite=int(rs.FC_[46]), sz=rs.FSZ_.cpu().numpy(),
         lvc=rs.LVC_.cpu().numpy(), lvf=rs.LVF_.cpu().numpy(), lvmax=float(rs.LVMAX_),
         dials=dict(LEV_G=rs.LV_G, league_fight=bool(rs.FGO_), league_lev_g=float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0), b_lev=rs.b_lev,
     )
