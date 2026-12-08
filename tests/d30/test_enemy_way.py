@@ -123,6 +123,11 @@ def one_map(name, out, seed=3):
             bl = int(np.asarray(WL.nearest_point(nodes[b][None]))[0])
             al, dl = Lf.locate(env.state[0:1, :3].astype(np.float32))
             al, dl = int(al[0]), float(dl[0])
+            if WL.T[bl, al] >= 1e8:                          # (out of his legs' reach: the nearest point they reach, game/enemy_way.py)
+                reach = WL.T[:, al] < 1e8
+                ln = np.asarray(Lf.nodes, np.float64)
+                if reach.any():
+                    bl = int(np.argmin(np.where(reach, (((ln - nodes[b]) * np.array([1.0, 1.0, 2.0])) ** 2).sum(1), np.inf)))
             if WL.T[bl, al] >= 1e8:
                 chk(not env.legs_xok[0], "{}: {}: his legs' own field has no way to the believed place's point: none given ({})".format(
                     name, label, not env.legs_xok[0]))
