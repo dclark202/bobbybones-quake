@@ -46,6 +46,18 @@ league file's seats play under its own saved block. The trainer prints every val
 
 The reaper then ends the rest as above.
 
+## Continuing a stopped run
+
+    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run 3.0d -Resume
+
+The trainer saves `policy.pt` and `opt.pt` after every update's record, each written whole and then put in place, so a stop loses at
+most the update in flight. `-Resume` copies nothing: the trainer continues in `data\runs\duel_gru_3_0d` from its save, at the save's
+run-update (`run_updates` in `policy.pt`; `teacher\train\settings30.py` run_clock), the schedules at that run-update's values, the
+optimisers from the save. The records are the save's count, or one more when the stop came between an update's record and its save
+(that update is played again under the same run-update, and the trainer says so); anything else is refused. In a record, `update`
+and `steps` are the process's own counts and `run_update` is the run's; `minutes` continue from the save. The games and the fight
+part's in-game state start fresh; the league is read again from `snapshots\`.
+
 ## The checks
 
 Every 20 updates and at the end: 200 games on the ten maps against 3.0c's end (`data\runs\start_30d_from_30c\control_30c_end.pt`,

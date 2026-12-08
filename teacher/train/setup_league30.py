@@ -41,8 +41,10 @@ def league_block(ck_, f_):
     return save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])
 
 
-def save_checkpoint(ctx, path, minutes):
-    """Save policy.pt (and opt.pt atomically alongside policy.pt)."""
+def save_checkpoint(ctx, path, minutes, run_updates=None):
+    """Save a network: policy.pt (and opt.pt beside it) or a league file. Each file is written whole and then put in place, so a stop
+    never leaves half a file. run_updates: the run-updates the network has learnt (policy.pt; the clock a restart continues from,
+    settings30.run_clock)."""
     a, pol = ctx.a, ctx.pol
     uni_sv_ = ctx.UNI_SAVE
     if ctx.UNI_SAVE:
@@ -90,12 +92,14 @@ def save_checkpoint(ctx, path, minutes):
         round_secs=600.0, game_secs=float(getattr(ctx.E_, "GAME_LEN", 0.0)),
         cells=0, cell_dim=0, **ctx.AUX_SAVE,
         **({"schedules": ctx.RUN["schedules"]} if ctx.RUN["schedules"] else {}),
-    ), path)
+        **({"run_updates": int(run_updates)} if run_updates is not None else {}),
+    ), path + ".tmp")
     if os.path.basename(path) == "policy.pt":
         osd_ = ctx.opt.state_dict()
         osd_["names"] = list(ctx.GROUP_NAMES)
         torch.save(osd_, os.path.join(os.path.dirname(path), "opt.pt.tmp"))
         os.replace(os.path.join(os.path.dirname(path), "opt.pt.tmp"), os.path.join(os.path.dirname(path), "opt.pt"))
+    os.replace(path + ".tmp", path)
 
 
 def _record_snap_meta(ctx, sd_, ck_, name, path_):

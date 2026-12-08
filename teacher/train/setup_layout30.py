@@ -91,7 +91,14 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     cj_ = os.path.join(out, "checks.json")
     if not os.path.isfile(cj_) or not os.path.isfile(json.load(open(cj_, encoding="utf-8")).get("control", "")):
         raise SystemExit("{}: no checks.json naming a control that exists (the run file's [checks]; start30.py writes it)".format(out))
-    ctx.RU0 = settings30.run_updates_done(out)
+    sv_ = os.path.join(out, "policy.pt")                    # (the clock is the saved network's: settings30.run_clock)
+    sv_ru_ = torch.load(sv_, weights_only=False, map_location="cpu").get("run_updates") if os.path.isfile(sv_) else None
+    try:
+        ctx.RU0, note_ = settings30.run_clock(settings30.run_updates_done(out), sv_ru_)
+    except ValueError as e_:
+        raise SystemExit("NOT STARTED: {}: {}".format(out, e_))
+    if note_:
+        print(note_, flush=True)
     print("the run's own clock: run-update {} at this process's first rollout ({} updates of the run completed before it; the run's length "
           "{}); in force there: {}".format(ctx.RU0, ctx.RU0, RUN_UPDATES, ", ".join("{} = {!r}".format(k_, v_) for k_, v_ in
                                                                            settings30.schedules_at(RUN, ctx.RU0).items()) or "no schedule"), flush=True)

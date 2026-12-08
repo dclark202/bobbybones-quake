@@ -72,6 +72,18 @@ def main():
     print("ok run clock: 145 records brought -> run-update 0; two more records -> 2 (a restart plays run-update 2's values: {})".format(
         settings30.schedules_at(R, 2)))
 
+    # (a restart continues where the saved network is) the clock is the save's: records equal to it, or one more when the stop came
+    # between an update's record and its save (that update is played again); a save no update wrote only at 0 records; else refused
+    assert settings30.run_clock(0, None) == (0, None)
+    assert settings30.run_clock(5, 5) == (5, None)
+    ru, note = settings30.run_clock(6, 5)
+    assert ru == 5 and "run-update 5" in note, (ru, note)
+    refused(settings30.run_clock, 4, 5, has=("after 5 run-updates", "4 update records"))
+    refused(settings30.run_clock, 7, 5, has=("after 5 run-updates", "7 update records"))
+    refused(settings30.run_clock, 2, None, has=("no run-update count",))
+    assert settings30.start_records(rd) == 145
+    print("ok restart clock: (records, save) (0, none) -> 0; (5, 5) -> 5; (6, 5) -> 5 with its note; (4, 5), (7, 5), (2, none) refused")
+
     # (the learning reads the values its rollout played) the scheduled values are per thread
     settings30.apply_schedules(T, R, 3)
     seen = {}

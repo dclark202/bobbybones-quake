@@ -74,7 +74,8 @@ def train(run_path, settings_path=None):
             ctx.STOP.set()
             PEND["th"].join()
             print("overlap: the rollout of update {} was stopped unlearnt at the end".format(PEND["upd"]), flush=True)
-        save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), ctx.elapsed0 + (time.time() - ctx.t_start) / 60)
+        save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), ctx.elapsed0 + (time.time() - ctx.t_start) / 60,
+                        run_updates=ctx.RU0 + ctx.update)
         if ctx.update > upd0_ and ctx.update not in ctx.CHECKED:
             run_check(ctx, ctx.update)
     finally:

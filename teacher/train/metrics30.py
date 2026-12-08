@@ -113,10 +113,7 @@ def emit_metrics(ctx, u):
         u.update, rec["run_update"], "".join(", {} = {!r}".format(k_, v_) for k_, v_ in (u.LIVE_REC or {}).items())), flush=True)
     if u.update % 5 == 1:
         print(" ".join("{}={}".format(k, v) for k, v in rec.items()), flush=True)
-    if u.update % 10 == 0:
-        save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), u.mins)
-    if (ctx.RU0 + u.update) % a.check_every == 0:
-        if u.update % 10 != 0:
-            save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), u.mins)
+    save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), u.mins, run_updates=ctx.RU0 + u.update)   # (every update, after its
+    if (ctx.RU0 + u.update) % a.check_every == 0:          # record: a stop loses at most the update in flight; settings30.run_clock)
         run_check(ctx, u.update)
     return t_end

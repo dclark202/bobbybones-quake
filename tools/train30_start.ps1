@@ -1,14 +1,16 @@
 # Starts a run of 3.0c's trainer (teacher/train/trainer30.py, W-045). RUNS ONLY ON THE OWNER'S WORD (CLAUDE.md rule 17).
 # Usage (PowerShell, from the checkout that holds data\):
-#   powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> [-DryRun]
+#   powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> [-DryRun] [-Resume]
 # The run's own file: docs\runs\<run>\run.toml (its name, its start save folder, its most updates, its stop time, its schedules).
 # teacher\train\start30.py does every check and makes the run folder (<runs_dir>\<name>, outside git): it refuses a wrong interpreter,
 # a settings file or run file that does not load, a run folder that already holds a policy.pt, a missing start, a missing module of
 # the network, missing checks. -DryRun: every check, and what a start would do (the copies, the command, the cores) is printed;
 # nothing is copied and nothing starts. The log of this script: docs\runs\<run>\start.log (start_dryrun.log for a dry run).
+# -Resume: a run stopped by tools\train30_stop.ps1 continues in its own folder from its last save (start30.py --resume: nothing copied,
+# the save's run-update is the clock); its trainer and reaper are launched as at a start.
 # The trainer is launched hidden (no window: a hidden cmd that starts python on the settings' cores, trainer_cpu_mask), its own output
 # to <run folder>\trainer.log; its workers are its children, on the same cores, with no window of their own.
-param([Parameter(Mandatory = $true)][string]$Run, [switch]$DryRun)
+param([Parameter(Mandatory = $true)][string]$Run, [switch]$DryRun, [switch]$Resume)
 $ErrorActionPreference = "Stop"
 $ROOT = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..")).Path
 $RF = Join-Path $ROOT ("docs\runs\" + $Run + "\run.toml")
@@ -20,10 +22,10 @@ if ($null -eq $PYW_) { "settings\interpreter.toml names no interpreter ([where] 
 $PY = Join-Path $env:USERPROFILE (([regex]::Match($PYW_, '"([^"]+)"')).Groups[1].Value -replace '/', '\')   # (the pinned interpreter: settings\interpreter.toml)
 if (-not (Test-Path $PY)) { "THE PINNED INTERPRETER IS NOT AT $PY (settings\interpreter.toml [where]): not started"; exit 1 }
 if (-not (Test-Path $RF)) { "NO RUN FILE $RF : not started"; exit 1 }
-Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + " (" + $PYI + ")")
+Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + $(if ($Resume) { " (RESUME)" } else { "" }) + " (" + $PYI + ")")
 $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*trainer30.py*" -and $_.Name -like "python*" })
 if ($busy.Count -gt 0) { Log ("A TRAINER IS RUNNING (pid " + (($busy | ForEach-Object { $_.ProcessId }) -join ", ") + "): not started"); exit 1 }
-$args_ = @((Join-Path $ROOT "teacher\train\start30.py"), $RF) + $(if ($DryRun) { @("--dry-run") } else { @() })
+$args_ = @((Join-Path $ROOT "teacher\train\start30.py"), $RF) + $(if ($DryRun) { @("--dry-run") } else { @() }) + $(if ($Resume) { @("--resume") } else { @() })
 $out = @(& $PY @args_ 2>&1 | ForEach-Object { "$_" })
 $ok = $LASTEXITCODE
 $out | ForEach-Object { Log ("start30: " + $_) } | Out-Null

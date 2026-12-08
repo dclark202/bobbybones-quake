@@ -9,6 +9,7 @@ and the start script's logs (`start.log`, `start_dryrun.log`). The run's own fol
 
     powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> [-DryRun]
     powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run <run> [-DryRun]
+    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -Resume     # a stopped run continues from its last save (3.0d/START.md)
 
 Only on the owner's word (CLAUDE.md rules 17 and 18). The start script runs `teacher/train/start30.py`'s checks, then starts the
 trainer hidden on the settings' cores and the reaper beside it.

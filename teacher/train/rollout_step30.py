@@ -364,7 +364,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
             sm_ = rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
             if bool(sm_.any()):
                 cz_ = lambda z_: (z_.float() - z_.float().mean(-1, keepdim=True)).norm(dim=-1)[sm_].sum().double()
-                rs.FSZ_ += torch.stack([cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H][:, rs.KEPT_H]),lva_[sm_].abs().sum().double(),
+                rs.FSZ_ += torch.stack([cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H][:, rs.KEPT_H]), lva_[sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), torch.zeros((), dtype=torch.float64, device=dev),
                                         sm_.sum().double(), rs.FG_["lev"][sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), rs.FG_["lev"][sm_].sum().double()])

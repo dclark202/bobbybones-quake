@@ -1,6 +1,6 @@
 """A run of 3.0c's trainer, made ready (W-045): every check a start needs, then the run folder, then the command to launch.
 
-    python teacher/train/start30.py docs/runs/<run>/run.toml [--dry-run]
+    python teacher/train/start30.py docs/runs/<run>/run.toml [--dry-run] [--resume]
 
 Called by tools/train30_start.ps1, which launches the command it prints (hidden, on the settings' cores). Refuses (exit 1) when:
 the interpreter is not the pinned one; settings/game.toml, settings/train30.toml or the run's file do not load; the run folder
@@ -9,7 +9,10 @@ repository's root holding policy.pt, opt.pt and snapshots/) is not there; a modu
 modules are W-039's, in teacher/); the checks' entry point (checks/trainer_entry.py, W-039) is missing; SPEC.md is stale
 (tools/spec_writer.py --check). Then, unless --dry-run: the
 start's policy.pt, opt.pt, metrics.jsonl and snapshots/ copied into the new run folder. Prints every step, and on its last line
-`COMMAND <python> <trainer> <run file>` and `MASK <hex>`. --dry-run prints the same and copies and starts nothing."""
+`COMMAND <python> <trainer> <run file>` and `MASK <hex>`. --dry-run prints the same and copies and starts nothing.
+--resume: the run folder already holds the run (a run stopped by tools/train30_stop.ps1): nothing is copied and nothing in it is
+written; refused when it lacks policy.pt, opt.pt, start.json or checks.json, or when its save and its records do not go together
+(settings30.run_clock). The trainer then continues from the run folder's save at the save's run-update."""
 import argparse
 import importlib.util
 import os
@@ -27,6 +30,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run_file")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--resume", action="store_true")
     o = ap.parse_args()
     bad = []
     import settings
@@ -79,12 +83,16 @@ def main():
         run_dir = os.path.normpath(os.path.join(ROOT, a.runs_dir, R["run"]["name"]))
         start = os.path.normpath(R["run"]["start"] if os.path.isabs(R["run"]["start"]) else os.path.join(ROOT, *R["run"]["start"].split("/")))
         print("the run folder: {}".format(run_dir))
-        if os.path.exists(os.path.join(run_dir, "policy.pt")):
-            bad.append("{} already holds a policy.pt (nothing is overwritten)".format(run_dir))
-        need = [os.path.join(start, f) for f in ("policy.pt", "opt.pt")] + [os.path.join(start, "snapshots")]
-        for p in need:
-            if not os.path.exists(p):
-                bad.append("the start is missing {}".format(p))
+        if o.resume:                                         # (a stopped run continued: its own folder is its start)
+            need = [os.path.join(run_dir, f) for f in ("policy.pt", "opt.pt", settings30.START_FILE, "checks.json")]
+            bad += ["--resume: the run folder has no {}".format(p) for p in need if not os.path.exists(p)]
+        elif os.path.exists(os.path.join(run_dir, "policy.pt")):
+            bad.append("{} already holds a policy.pt (nothing is overwritten; a stopped run continues with -Resume)".format(run_dir))
+        if not o.resume:
+            need = [os.path.join(start, f) for f in ("policy.pt", "opt.pt")] + [os.path.join(start, "snapshots")]
+            for p in need:
+                if not os.path.exists(p):
+                    bad.append("the start is missing {}".format(p))
         cj = None
         try:                                                 # (CLAUDE.md rule 21) the control the run is checked against: named and there
             cj = settings30.checks_json(R, ROOT)
@@ -99,13 +107,23 @@ def main():
                 from teacher.train.save30 import check_config
                 ck_ = torch.load(need[0], weights_only=False, map_location="cpu")
                 nb_ = [w_ for w_, ok_ in list(check_config(ck_)) + list(TP.check_torch(ck_)) if not ok_]
-                print("the start's save: {} ({})".format(need[0], "3.0c's network" if not nb_ else "NOT 3.0c's network"))
+                print("{}: {} ({})".format("the run folder's save" if o.resume else "the start's save", need[0],
+                                           "3.0c's network" if not nb_ else "NOT 3.0c's network"))
                 bad += ["the start's save is outside 3.0c's configuration: {}".format(w_) for w_ in nb_]
+                if o.resume:                                 # (its clock: the save's run-updates against the run's records)
+                    try:
+                        ru_, note_ = settings30.run_clock(settings30.run_updates_done(run_dir), ck_.get("run_updates"))
+                        print("resume: the run folder's save has learnt {} run-updates; the trainer continues at run-update {}{}".format(
+                            ck_.get("run_updates"), ru_, "; " + note_ if note_ else ""))
+                        for s in R["schedules"]:
+                            print("  at run-update {} (the next rollout): {} = {!r}".format(ru_, s["name"], settings30.value_at(s, ru_)))
+                    except ValueError as e:
+                        bad.append("--resume: {}".format(e))
             except Exception as e:                           # noqa: BLE001
                 bad.append("the start's save does not load: {}".format(e))
         if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
             bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
-        if not bad:
+        if not bad and not o.resume:
             files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
             snaps = sorted(os.listdir(os.path.join(start, "snapshots")))
             n_rec = settings30.count_records(os.path.join(start, "metrics.jsonl"))

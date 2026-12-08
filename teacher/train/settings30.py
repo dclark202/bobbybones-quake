@@ -281,14 +281,40 @@ def count_records(path):
         return sum(1 for x in fh if x.strip())
 
 
-def run_updates_done(run_dir):
-    """the run's own clock: the updates this run has completed = the run folder's records minus those its start brought
-    (<run>/start.json); an error when start.json is missing or the records are fewer than the start's"""
+def start_records(run_dir):
+    """the update records the run's start brought into its folder (<run>/start.json); an error when start.json is missing"""
     p = os.path.join(run_dir, START_FILE)
     if not os.path.isfile(p):
         raise ValueError("{}: no {} (the number of records the start brought; start30.py writes it): the run's own update count "
                          "cannot be read".format(run_dir, START_FILE))
-    brought = int(json.load(open(p, encoding="utf-8"))["records"])
+    return int(json.load(open(p, encoding="utf-8"))["records"])
+
+
+def run_clock(recorded, saved):
+    """the run's own clock at a (re)start: the run-updates its saved network has learnt -> (clock, note).
+    recorded: the run's update records (metrics.jsonl's lines past the start's); saved: the run-update count policy.pt holds (None: a
+    save no update of this run wrote, the start's copy). The network, its optimiser and the clock go together: the clock is the save's.
+    A save is written after every update's record (emit_metrics), so the records are the save's count, or one more when a stop came
+    between the two: that update's learning is lost, its record stays, and the run plays it again under the same run-update (note says
+    so). Anything else cannot be the run folder's own history: an error."""
+    if saved is None:
+        if recorded != 0:
+            raise ValueError("the run's policy.pt holds no run-update count but the run has {} update records: it is not a save this "
+                             "trainer wrote after an update".format(recorded))
+        return 0, None
+    saved = int(saved)
+    if recorded == saved:
+        return saved, None
+    if recorded == saved + 1:
+        return saved, ("the last update record (run-update {}) is of an update whose learning was not saved (stopped between its record "
+                       "and its save): the run continues from the save, at run-update {}, and records it again".format(saved, saved))
+    raise ValueError("the run's policy.pt holds the network after {} run-updates but the run has {} update records".format(saved, recorded))
+
+
+def run_updates_done(run_dir):
+    """the updates this run has recorded = the run folder's records minus those its start brought (<run>/start.json); an error when
+    start.json is missing or the records are fewer than the start's (the clock itself: run_clock, against the save)"""
+    brought = start_records(run_dir)
     have = count_records(os.path.join(run_dir, "metrics.jsonl"))
     if have < brought:
         raise ValueError("{}: metrics.jsonl holds {} records, fewer than the {} its start brought".format(run_dir, have, brought))
