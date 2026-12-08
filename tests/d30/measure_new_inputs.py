@@ -1,8 +1,10 @@
 """(3.0d stage 2b, edit 6) The averages and spreads of the nine new inputs (the seven slide inputs, hearing's 'coming or going' made live
 and 'trend known') and of the 54 inputs 3.0a added whose averages 3.0c's save holds at 0 and 1, not measured (3.0c's columns 840 to 893,
 its save's inputs "b24h": the sight rays, close walls and cover, and the splash places), measured on 3.0c's end playing itself in this game with 3.0d's settings on (the settings file as it is), through
-the checks' numpy arena as it is (checks/arena.py play(): its game, its player, its jobs), the game's step() wrapped only to add up the
+the checks' arena as it is (checks/arena.py play(): its game, its player, its jobs), the game's step() wrapped only to add up the
 nine inputs of every seat on every frame. Feeds the decision: the declared averages and spreads the new network's inputs are scaled by.
+(Measured at stage 2b through the numpy player, which the integration removed (d30i); since then the checks' one player, torch, plays
+3.0c's end converted to list 30d, data/runs/start_30d_from_30c/control_30c_end.pt, every seat under the file's block as before.)
 
     python -m tests.d30.measure_new_inputs [--maps all] [--games 2] [--minutes 2] [--jobs 8] [--out <json>] [--write]
 
@@ -25,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
-SAVE = r"C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30c_end\policy.pt"
+SAVE = ("data", "runs", "start_30d_from_30c", "control_30c_end.pt")    # (under the main checkout: 3.0c's end, converted to list 30d)
 NINE = [("hearing", "coming or going"), ("hearing", "trend known")] + [("slide", n) for n in (
     "slide left-right: the enemy's part", "slide left-right: his own part", "slide up-down: the enemy's part",
     "slide up-down: his own part", "his sideways speed to the line", "his closing speed", "time until he lands")]
@@ -38,7 +40,7 @@ def names():
 
 
 def one(mp, games, minutes, seed, out):
-    C.setup()
+    save = os.path.join(C.setup(), *SAVE)
     import numpy as np
     sys.path.insert(0, os.path.join(ROOT, "game"))
     import settings
@@ -60,14 +62,15 @@ def one(mp, games, minutes, seed, out):
         acc["nz"] += (x != 0).sum(0)
         return out_
     E.DuelEnv.step = step
-    from teacher.teacher import Teacher
+    from checks.torch_seats import Record
     from checks.run import seat_settings
     S = settings.read(settings.DEFAULT)
-    zones = settings.repo("sim/zones")
-    t = Teacher(SAVE, 1, zones)
+    t = Record(save)
     ss = seat_settings(t, S)
-    job = dict(settings=settings.DEFAULT, player=None, map=mp, games=games, minutes=minutes, seed=seed, swap=False, he=SAVE, opp=SAVE,
-               seat_settings=dict(he=ss, opp=ss), seat_aim=None, rounds=[float(t.round_secs)] * 2, pin=True)
+    file_block = {k: getattr(S, k) for part in S.parts if part.startswith("player.") for k in S.parts[part]}   # (every seat the file's, as measured)
+    job = dict(settings=settings.DEFAULT, player=None, map=mp, games=games, minutes=minutes, seed=seed, swap=False, he=save, opp=save,
+               seat_settings=dict(he=ss, opp=ss), blocks=dict(he=file_block, opp=file_block), rounds=[float(t.round_secs)] * 2, pin=True,
+               device="cpu")
     t0 = time.time()
     A.play(job)
     json.dump(dict(map=mp, n=int(acc["n"]), s=acc["s"].tolist(), q=acc["q"].tolist(), nz=acc["nz"].tolist(), secs=time.time() - t0),

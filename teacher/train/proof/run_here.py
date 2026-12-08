@@ -40,7 +40,8 @@ def main():
     ap.add_argument("--normal", action="store_true", help="normal priority (P3)")
     ap.add_argument("--probe", action="store_true", help="the probe's lines patched in (P1)")
     ap.add_argument("--python", default=sys.executable)
-    ap.add_argument("--control", default=os.path.join(REPO, "data", "runs", "start_30c_end", "control_22e.pt"), help="the checks' control")
+    ap.add_argument("--control", default=os.path.join(REPO, "data", "runs", "start_30d_from_30c", "control_30c_end.pt"),
+                    help="the checks' control (the one control: 3.0c's end, converted to list 30d)")
     ap.add_argument("--check-games", type=int, default=1, help="the proof's checks: games a map (a run's: 20)")
     ap.add_argument("--check-minutes", type=float, default=1.0)
     ap.add_argument("--check-maps", default="bloodrun")
@@ -92,8 +93,9 @@ def main():
     rf = os.path.join(out, "run.toml")
     open(rf, "w", encoding="utf-8", newline="\n").write(
         '[run]\nname = "{}"\nstart = "3.0c\'s end (policy.pt at update 146)"\nupdates = {}\nuntil = "2099-01-01 00:00"\n'.format(a.run, a.updates)
-        + '\n[checks]\ncontrol = {}\nlabel = "control_22e"\ngames = {}\nminutes = {}\nprocs = 1\nmaps = ["{}"]\n'.format(
-            json.dumps(os.path.abspath(a.control).replace("\\", "/")), a.check_games, a.check_minutes, a.check_maps))
+        + '\n[checks]\ncontrol = {}\nlabel = "{}"\ngames = {}\nminutes = {}\nprocs = 1\nmaps = ["{}"]\n'.format(
+            json.dumps(os.path.abspath(a.control).replace("\\", "/")), os.path.splitext(os.path.basename(a.control))[0], a.check_games,
+            a.check_minutes, a.check_maps))
     if a.run_settings:
         with open(rf, "a", encoding="utf-8", newline="\n") as fh_:
             fh_.write("\n" + open(a.run_settings, encoding="utf-8").read())

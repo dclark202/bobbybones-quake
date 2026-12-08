@@ -165,7 +165,6 @@ SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
 RUN_KEYS = ("name", "start", "updates", "until")
 CHECK_KEYS = ("control", "label")                           # [checks]: the control the run is checked against, its name in the log
 CHECK_OPTS = ("games", "minutes", "procs", "maps")          # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8, the ten)
-CHECK_SECOND = ("control2", "label2", "every2")             # ... and a second control, played on every every2-th check: all three or none
 
 
 def run_file(path, T):
@@ -192,16 +191,9 @@ def run_file(path, T):
         for k, v in own.items():
             T._set(k, v)
     c = doc["checks"]
-    if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS) - set(CHECK_SECOND):
-        raise ValueError("run file {}: [checks] must name {} and may name {} and {} (it names {})".format(
-            path, CHECK_KEYS, CHECK_OPTS, CHECK_SECOND, sorted(c)))
-    sec = [k for k in CHECK_SECOND if k in c]
-    if sec and len(sec) != len(CHECK_SECOND):
-        raise ValueError("run file {}: [checks] a second control needs all of {} (it names {})".format(path, CHECK_SECOND, sec))
-    if sec and not (isinstance(c["every2"], int) and not isinstance(c["every2"], bool) and c["every2"] >= 1
-                    and isinstance(c["control2"], str) and isinstance(c["label2"], str) and c["label2"] != c["label"]):
-        raise ValueError("run file {}: [checks] control2 a path, label2 a name other than label, every2 a whole number 1 or more "
-                         "(the second control on every every2-th check): {}".format(path, {k: c[k] for k in CHECK_SECOND}))
+    if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS):
+        raise ValueError("run file {}: [checks] must name {} and may name {} (it names {}; one control: the run is checked against it "
+                         "alone)".format(path, CHECK_KEYS, CHECK_OPTS, sorted(c)))
     r = doc["run"]
     if set(r) != set(RUN_KEYS):
         raise ValueError("run file {}: [run] must name exactly {} (it names {})".format(path, RUN_KEYS, sorted(r)))
@@ -233,15 +225,11 @@ def run_file(path, T):
 
 def checks_json(R, root):
     """the run folder's checks.json (checks/trainer_entry.py reads it) from the run file's [checks]: the control as an absolute path, which
-    must exist (refused here, at the start, never at the first check); a second control (control2, label2, every2) the same way"""
+    must exist (refused here, at the start, never at the first check)"""
     c = dict(R["checks"])
-    for k in ("control", "control2"):
-        if k not in c:
-            continue
-        c[k] = os.path.normpath(c[k] if os.path.isabs(c[k]) else os.path.join(root, *str(c[k]).split("/")))
-        if not os.path.isfile(c[k]):
-            raise ValueError("the run's {} {} is missing (the run file's [checks] {})".format(
-                "control" if k == "control" else "second control", c[k], k))
+    c["control"] = os.path.normpath(c["control"] if os.path.isabs(c["control"]) else os.path.join(root, *str(c["control"]).split("/")))
+    if not os.path.isfile(c["control"]):
+        raise ValueError("the run's control {} is missing (the run file's [checks] control)".format(c["control"]))
     return c
 
 

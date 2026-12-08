@@ -76,8 +76,6 @@ def main():
             cj = settings30.checks_json(R, ROOT)
             print("the checks: every {} updates and at the end, {} games a map against {} ({})".format(
                 a.check_every, cj.get("games", 20), cj["label"], cj["control"]))
-            if "control2" in cj:
-                print("the second control: on every {}th check, {} ({})".format(cj["every2"], cj["label2"], cj["control2"]))
         except Exception as e:                               # noqa: BLE001
             bad.append("the checks: {}".format(e))
         if os.path.exists(need[0]):                          # the start's save is 3.0c's network (teacher.torch_policy: the trainer refuses

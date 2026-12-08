@@ -1,4 +1,4 @@
-"""The settings loader's and the run file's tests (W-045): the run's own clock, the refusals, the second control, folded.json.
+"""The settings loader's and the run file's tests (W-045): the run's own clock, the refusals, one control, folded.json.
 
     python teacher/train/proof/test_settings30.py <a new scratch folder>
 
@@ -86,17 +86,15 @@ def main():
                 has=("both in [settings] and scheduled",))
     print("ok refused, scheduled and set: " + e)
 
-    # (the second control) all three or none; the file must exist; checks.json holds them
-    two = rf("two.toml", run_text(ctl, extra_checks='control2 = {}\nlabel2 = "c2"\nevery2 = 4\n'.format(json.dumps(ctl))))
-    cj = settings30.checks_json(settings30.run_file(two, settings30.load()), ROOT)
-    assert cj["control2"] == os.path.normpath(ctl) and cj["label2"] == "c2" and cj["every2"] == 4, cj
-    print("ok second control: checks.json {}".format({k: cj[k] for k in ("control2", "label2", "every2")}))
-    e = refused(settings30.run_file, rf("only2.toml", run_text(ctl, extra_checks='control2 = {}\n'.format(json.dumps(ctl)))),
-                settings30.load(), has=("needs all of",))
-    print("ok refused, control2 alone: " + e)
-    miss = rf("miss2.toml", run_text(ctl, extra_checks='control2 = {}\nlabel2 = "c2"\nevery2 = 4\n'.format(json.dumps(ctl + ".none"))))
-    e = refused(settings30.checks_json, settings30.run_file(miss, settings30.load()), ROOT, has=("second control",))
-    print("ok refused, control2 missing: " + e)
+    # (one control, owner 12-07 W-063: checks against 3.0c only) a second control is refused; a missing control is refused
+    e = refused(settings30.run_file, rf("two.toml", run_text(ctl, extra_checks='control2 = {}\nlabel2 = "c2"\nevery2 = 4\n'.format(
+        json.dumps(ctl)))), settings30.load(), has=("must name",))
+    print("ok refused, a second control: " + e)
+    cj = settings30.checks_json(settings30.run_file(rf("one.toml", run_text(ctl)), settings30.load()), ROOT)
+    assert cj["control"] == os.path.normpath(ctl) and set(cj) == {"control", "label"}, cj
+    miss = rf("miss.toml", run_text(ctl + ".none"))
+    e = refused(settings30.checks_json, settings30.run_file(miss, settings30.load()), ROOT, has=("control",))
+    print("ok one control in checks.json; refused, the control missing: " + e)
 
     # (folded.json) a value that would take a branch the fold or the cuts deleted is refused; 3.0d's run file passes
     fj = json.load(open(settings30.FOLDED, encoding="utf-8"))
