@@ -1,6 +1,6 @@
 """The trainer's start, last part (setup_heads): the win value and the control's rings, the slow plan and its pull, the
 fight lever and the tracker inside the item picker, the item picker's state streams and held draw, the freeze of its weapon scores, the
-attention gates set apart, the overlap's stream and copies, and the first carry C. Writes ctx."""
+overlap's stream and copies, and the first carry C. Writes ctx."""
 import copy
 import os
 import sys
@@ -88,10 +88,10 @@ def _setup_slowplan_and_fight(ctx):
             return copy.deepcopy(ctx.PLAN_OPT.state_dict())
 
     ctx.plan_fail, ctx.ck_fail, ctx.o22_fail, ctx.plan_save = plan_fail, ck_fail, o22_fail, plan_save
-    ctx.FN_OPP_ON, ctx.FN_OPP_D, ctx.SNAP_FN = [False], [0.0, 0.0], {}
-    ctx.FGT_GV, ctx.FGT_WV, ctx.PRACT_V, ctx.FGT_GATE_V = [0.0], [0.0], [0.0], [-30.0]
-    ctx.FGT_BIAS_APPLIED, ctx.FG_ST = [None], [None]
+    ctx.FN_OPP_ON, ctx.FN_OPP_D, ctx.SNAP_FN = [False], [0.0], {}
+    ctx.FG_ST = [None]
     ctx.LEV_GV = [float(a.lev_g)]
+    require(ctx.LEV_GV[0] > 0, "NOT STARTED: lev_g {}: the fight lever plays and learns at a strength above 0 only".format(a.lev_g))
     require(ctx.FG_CK is not None and ctx.FG_CK["layout"].get("norm") is not None,
             "the save has no fight network with its measured norm (fight22)")
     require(ctx.HELD and ctx.H2 and ctx.BEL and ctx.BTOK_ON and ctx.PIH,
@@ -112,8 +112,8 @@ def _setup_slowplan_and_fight(ctx):
     ctx.FN_OPT = torch.optim.Adam(FN.parameters(), lr=a.fight22_lr, eps=1e-8)
     if ctx.FG_CK.get("opt") is not None:
         ctx.FN_OPT.load_state_dict(ctx.FG_CK["opt"])
-    ctx.FGT_GATE_V[0] = float(a.fgt_gate)
-    ctx.FGT_BIAS_APPLIED[0] = ctx.FG_CK.get("applied_bias")
+    require(float(ctx.E_.DODGE_G) == 1.0, "NOT STARTED: DODGE_G {} (settings/game.toml): the dodge token's gate is the save's (0, open), "
+            "set for DODGE_G 1 only".format(ctx.E_.DODGE_G))
     ctx.TRK_L = ctx.H2L["trk22"]
     ctx.TRK_OPT = torch.optim.Adam(pol.head2.trk.parameters(), lr=a.out22_lr)
     if ctx.TRK22_OPT_CK is not None:
@@ -131,7 +131,6 @@ def _setup_slowplan_and_fight(ctx):
                 {k_: torch.as_tensor(np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_)).to(dev)
                  for k_, v_ in fk_["model"].items()},
                 float(dl_.get("LEV_G", 0.0)),
-                float(dl_.get("FGT_W", 0.0)),
             )
 
 
@@ -154,29 +153,6 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.H2FZ = h2frz_.Freeze(pol.head2, window=a.h2_choice_warm, done0=ctx.UPD_DONE0, freeze=bool(a.h2_freeze),
                              wfreeze=True, seed=4057)        # (the head's weapon scores held for good: their add, head2.wadd, is 0)
     ctx.log = open(os.path.join(out, "metrics.jsonl"), "a", encoding="utf-8")
-    ctx.GATE_M, ctx.DEAD_ROWS = None, []
-    if pol.attn is not None and getattr(pol.attn, "gate", None) is not None:
-        ctx.GATE_M = pol.attn.gate < 0
-        r_d_ = 0
-        for k_ in ctx.ATT["kinds"]:
-            nr_d_ = len(k_["idx"])
-            if k_["name"] in ("emerge", "prefire"):
-                ctx.DEAD_ROWS.extend(range(r_d_, r_d_ + nr_d_))
-            r_d_ += nr_d_
-        if ctx.DEAD_ROWS:
-            ctx.GATE_M[ctx.DEAD_ROWS] = False
-    ctx.DEAD_ROWS_T = torch.tensor(ctx.DEAD_ROWS, dtype=torch.long, device=dev) if ctx.DEAD_ROWS else None
-    ctx.FGTK_M = ctx.DGT_M = None                            # (the fight network's and the dodge's attention rows: their gates are set apart)
-    for attr_name, kind_name in (("FGTK_M", "fight22"), ("DGT_M", "dodge")):
-        if ctx.GATE_M is not None and any(k_["name"] == kind_name for k_ in ctx.ATT["kinds"]):
-            m_ = torch.zeros_like(ctx.GATE_M)
-            r_ = 0
-            for k_ in ctx.ATT["kinds"]:
-                if k_["name"] == kind_name:
-                    m_[r_:r_ + len(k_["idx"])] = True
-                r_ += len(k_["idx"])
-            ctx.GATE_M = ctx.GATE_M & ~m_
-            setattr(ctx, attr_name, m_)
     ctx.WAY_STORE, ctx.WAY_KEEP, ctx.WAY_MIN = {}, 50, int(a.way_trips_min)
     ctx.MAP_KEYS = ("players", "visible", "frags", "suicides", "pick_wp", "pick_mega", "pick_ra", "pick_ar", "stack_frames",
                     "stack_bare", "stack_big", "stack_over", "first_wp", "fire_frames", "play_frames",
@@ -210,7 +186,6 @@ def _setup_h2_gates_and_carry(ctx):
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
-                     lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
                      tmg=ctx.TURN_MID_G[0],
                      bs=belief_.State(ctx.N, ctx.BEL_L, dev))
 

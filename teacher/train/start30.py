@@ -121,7 +121,7 @@ def main():
                         bad.append("--resume: {}".format(e))
             except Exception as e:                           # noqa: BLE001
                 bad.append("the start's save does not load: {}".format(e))
-        if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
+        if os.path.exists(need[0]):                          # (W-045) the turn's opening the start's save holds: its value plays, so the
             bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
         if not bad and not o.resume:
             files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
@@ -150,10 +150,8 @@ def main():
     print("COMMAND {} {} {}".format(sys.executable, os.path.join(HERE, "trainer30.py"), os.path.abspath(o.run_file)))
 
 
-SAVE_DIALS = (("turn_mid_g", "turn_mid30.g"), ("turn_mid_g", "turn_mid_g"), ("legs_smooth_m", "legs_smooth_m"),
-              ("dead_tok_fade", "dead_tok_fade"), ("mid_bias_level", "mid_bias_level"), ("unmap_fade", "unmap_fade"),
-              ("legs_pos_yaw", "legs_pos_yaw"), ("legs_soft_floor", "legs_soft_floor"), ("legs_yaw", "legs_yaw_g"),
-              ("legs_yaw_gate", "legs_yaw_gate"), ("legs_look_fade", "legs_look_fade"))   # (the trainer's resume: SAVE_DIAL_NAMES)
+SAVE_DIALS = (("turn_mid_g", "turn_mid30.g"), ("turn_mid_g", "turn_mid_g"))   # (the trainer's resume checks the same; the legs' other
+#                                                                                settings are neutral in every save it plays: save30.check_config)
 
 
 def save_dials(path, a):

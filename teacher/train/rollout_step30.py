@@ -53,7 +53,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.TOK_ = C.get("tok")
     rs.b_btok, rs.btg_ = None, float(C.get("btg", 0.0))
     rs.rfg_ = float(C.get("rfg", 0.0))
-    rs.lyg_, rs.lygg_, rs.llfg_ = float(C.get("lyg", 1.0)), float(C.get("lygg", 0.0)), float(C.get("llf", 0.0))
     if ctx.RF:
         net.rfg = rs.rfg_
     net.turn_mid_g = float(C.get("tmg", 1.0))
@@ -166,7 +165,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.FC_ = torch.zeros(64, dtype=torch.float64, device=dev)
     rs.FSZ_ = torch.zeros(8, dtype=torch.float64, device=dev)
     rs.b_lev = torch.zeros(T, N, dtype=torch.float16, device=dev)
-    rs.LV_G = float(ctx.LEV_GV[0]) if (ctx.UPD_DONE0 + upd) > int(a.lev_from) else 0.0
+    rs.LV_G = float(ctx.LEV_GV[0])
     rs.LVC_ = torch.zeros(5, 6, dtype=torch.float64, device=dev)
     rs.LVF_ = torch.zeros(4, dtype=torch.float64, device=dev)
     rs.LVMAX_ = torch.zeros((), dtype=torch.float64, device=dev)
@@ -239,8 +238,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
         bt16_ = torch.from_numpy(rs.TOK_.features(pose_, zm_))
         rs.b_btok[:, t] = bt16_
         bt_t = bt16_.to(dev).float()
-    xlu_ = torch.from_numpy(rs.legs_x).to(dev) if ctx.UNI_ON else None
-    xlu_o_ = xlu_ if xlu_ is not None else (torch.from_numpy(rs.legs_x).to(dev) if (has_snaps and getattr(onet, "_uni_on", False) and rs.legs_x is not None) else None)
+    xlu_ = torch.from_numpy(rs.legs_x).to(dev)
     O22_FR = rs.O22_NOW
     with torch.no_grad():
         logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, rd=rd_t)
@@ -363,7 +361,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
         if has_snaps and len(SNAP_IDX) > 0:
             g2_o_ = tuple(t_[SNAP_IDX] if t_ is not None else None for t_ in ctx.H2O.adds(onet.head2)) if (ctx.H2 and onet.h2_open) else None
             lo_s, _, h_o_ = onet.step(x[SNAP_IDX], rs.h_opp[SNAP_IDX],
-                                      xl=(xlu_o_[SNAP_IDX] if xlu_o_ is not None else None),
+                                      xl=xlu_[SNAP_IDX],
                                       bt=(bt_t[SNAP_IDX] if bt_t is not None else None), g2=g2_o_)
             rs.h_opp[SNAP_IDX] = h_o_
             if rs.PIH_PLAY and rs.PO_ON:

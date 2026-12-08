@@ -1,5 +1,5 @@
 """The trainer's start, second part (setup_net): the network (its layouts must be the save's), its optimizer and named
-groups, the dials it plays at, the resume from policy.pt and opt.pt. Writes ctx."""
+groups, the turn's opening it plays at (the legs' other settings are neutral in every save: save30.check_config), the resume from policy.pt and opt.pt. Writes ctx."""
 import os
 import warnings
 
@@ -46,14 +46,6 @@ def _make_load_net(ctx):
         if getattr(net, "legs", None) is not None and "legs.0.weight" not in sd:
             sd = dict(sd)
             sd.update({k_: torch.from_numpy(np.asarray(v_)) for k_, v_ in ctx.LEGS_SD.items()})
-        if ctx.UNI_ON:
-            add_ = {}
-            if getattr(net, "legs_door", None) is not None and "legs_door.weight" not in sd:
-                add_.update({"legs_door." + k_: torch.zeros_like(v_) for k_, v_ in net.legs_door.state_dict().items()})
-            add_.update({k_: torch.zeros_like(v_) for k_, v_ in net.state_dict().items()
-                         if k_.startswith(("legs_gate.", "legs_motor.", "legs_res_a.", "legs_res.")) and k_ not in sd})
-            if add_:
-                sd = dict(sd, **add_)
         if getattr(net, "legs", None) is not None and "legs.0.weight" in sd and sd["legs.0.weight"].shape[1] < ctx.LEGS_D:
             sd = dict(sd)
             w_ = sd["legs.0.weight"]
@@ -78,20 +70,6 @@ def _make_load_net(ctx):
 
 def group_lr(ctx, name):
     return ctx.opt.param_groups[ctx.LEGS_GROUP + 1 + ctx.GROUP_NAMES.index(name)]["lr"]
-
-
-def fixed_dials(ctx, where, **d):
-    bad_ = {k_: v_ for k_, v_ in d.items() if float(v_) != float(ctx.FIXED_DIALS[k_])}
-    if bad_:
-        raise SystemExit("{}: dials at values 3.0c's network (teacher.torch_policy) does not play: {} (it plays {})".format(
-            where, bad_, {k_: ctx.FIXED_DIALS[k_] for k_ in bad_}))
-
-
-def learner_dials(ctx, where):
-    fixed_dials(ctx, where, legs_g=ctx.LEGS_G_[0], door_g=ctx.DOOR_G_[0], legs_yaw_g=ctx.LEGS_YAW_G[0],
-                legs_yaw_gate=ctx.LEGS_YAW_GATE_G[0], legs_look_fade=ctx.LEGS_LOOK_FADE_G[0], legs_smooth_m=ctx.LEGS_SMOOTH_M[0],
-                mid_bias_level=ctx.MID_BIAS_LEVEL_G[0], unmap_fade=ctx.UNMAP_FADE_G[0], legs_pos_yaw=ctx.LEGS_POS_YAW_G[0],
-                legs_soft_floor=ctx.LEGS_SOFT_FLOOR_G[0])
 
 
 def _setup_opt_groups(ctx):
@@ -165,29 +143,10 @@ def _resume_checkpoint(ctx):
     ctx.load_net(pol, ck["model"])
     assert "turn_mid30" in ck
     ctx.TURN_MID_G[0] = min(1.0, max(0.0, float(dict(ck["turn_mid30"]).get("g", 0.0))))
-    SAVE_DIALS = [("turn_mid_g", "turn_mid30.g", ctx.TURN_MID_G[0])]
-    pol.turn_mid_g = ctx.TURN_MID_G[0]
-    dial_map = (
-        ("legs_smooth_m", "legs_smooth_m", ctx.LEGS_SMOOTH_M, "legs_smooth_m"),
-        ("dead_tok_fade", "dead_tok_fade", ctx.DEAD_TOK_FADE_G, None),
-        ("mid_bias_level", "mid_bias_level", ctx.MID_BIAS_LEVEL_G, "mid_bias_level"),
-        ("unmap_fade", "unmap_fade", ctx.UNMAP_FADE_G, "unmap_fade"),
-        ("legs_pos_yaw", "legs_pos_yaw", ctx.LEGS_POS_YAW_G, "legs_pos_yaw"),
-        ("legs_soft_floor", "legs_soft_floor", ctx.LEGS_SOFT_FLOOR_G, "legs_soft_floor"),
-        ("legs_yaw", "legs_yaw_g", ctx.LEGS_YAW_G, "legs_yaw_g"),
-        ("legs_yaw_gate", "legs_yaw_gate", ctx.LEGS_YAW_GATE_G, "legs_yaw_gate"),
-        ("legs_look_fade", "legs_look_fade", ctx.LEGS_LOOK_FADE_G, "legs_look_fade"),
-    )
-    for n_, k_, cell_, attr_ in dial_map:
-        if k_ in ck:
-            cell_[0] = min(1.0, max(0.0, float(ck[k_])))
-            if attr_ is not None:
-                setattr(pol, attr_, cell_[0])
-            SAVE_DIALS.append((n_, k_, cell_[0]))
-    bad_ = [(n_, v_, getattr(a, n_)) for n_, k_, v_ in SAVE_DIALS if min(1.0, max(0.0, float(getattr(a, n_)))) != v_]
-    if bad_:
-        raise SystemExit("REFUSED: the save {} holds dials the settings file {} names with other values: {}".format(
-            os.path.join(out, "policy.pt"), a.path, ", ".join("{} save {} file {}".format(*b_) for b_ in bad_)))
+    pol.turn_mid_g = ctx.TURN_MID_G[0]                       # (the legs' other dials are neutral in the save: save30.check_config)
+    if min(1.0, max(0.0, float(a.turn_mid_g))) != ctx.TURN_MID_G[0]:
+        raise SystemExit("REFUSED: the save {} holds turn_mid30.g {} and the settings file {} names turn_mid_g {}".format(
+            os.path.join(out, "policy.pt"), ctx.TURN_MID_G[0], a.path, a.turn_mid_g))
     ctx.obs_mean, ctx.obs_var, ctx.obs_count = ck["obs_mean"], ck["obs_var"], ck["obs_count"]
     ctx.elapsed0 = ck.get("minutes", 0.0)
     if ctx.RDR_OPT is not None and ck.get("rdr_opt") is not None:
@@ -225,8 +184,7 @@ def _resume_checkpoint(ctx):
 def setup_net(ctx):
     """Build Policy, optimizer, named groups, and resume policy.pt / opt.pt."""
     a, dev = ctx.a, ctx.dev
-    if ctx.UNI_GUIDE or ctx.UNI_GATE:
-        ctx.UGM = TP.ugm_for(dev)
+    ctx.UGM = TP.ugm_for(dev)
     ctx.load_net = _make_load_net(ctx)
     for k_ in ("ATT", "TRK_L", "BEL_L", "TRZ_L", "AH_L", "CTL_L", "H2L", "RF_L", "UNI"):   # the trainer's layouts are the network's
         t_ = getattr(TP, k_)                                 # (the save's; its legs_unify holds three dials torch_policy plays at 0 only)
@@ -260,37 +218,22 @@ def setup_net(ctx):
     ctx.opt = torch.optim.Adam([
         p_ for n_, p_ in pol.named_parameters()
         if not n_.startswith("legs.")
-        and not (ctx.UNI_ON and n_.startswith(ctx.UNI_PFX)) and not n_.startswith(ctx.BRAIN_PFX)
+        and not n_.startswith(ctx.UNI_PFX) and not n_.startswith(ctx.BRAIN_PFX)
         and not n_.startswith("attn.btok_") and not (ctx.H2 and n_.startswith("head2."))
         and n_ != "rdr_emb" and not n_.startswith("vr.")
         and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "vwm."))
         and not n_.startswith(TP.MOVE_AIM_PFX)
     ], lr=a.lr, eps=1e-5)
     ctx.RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5)
-    if ctx.UNI_ON:
-        ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],
-                                 "lr": a.lr * a.legs_door_lr_scale, "lr_scale": a.legs_door_lr_scale})
+    ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],
+                             "lr": a.lr * a.legs_door_lr_scale, "lr_scale": a.legs_door_lr_scale})
     if dev.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = False
     ctx.opt.add_param_group({"params": list(pol.legs.parameters()), "lr": a.lr * a.legs_learn, "lr_scale": a.legs_learn})
     ctx.LEGS_GROUP = len(ctx.opt.param_groups) - 1
     ctx.GROUP_NAMES = []
     _setup_opt_groups(ctx)
-    ctx.LEGS_YAW_G = [min(1.0, max(0.0, float(a.legs_yaw)))]
-    ctx.LEGS_YAW_GATE_G = [min(1.0, max(0.0, float(a.legs_yaw_gate)))]
-    ctx.LEGS_LOOK_FADE_G = [min(1.0, max(0.0, float(a.legs_look_fade)))]
     ctx.TURN_MID_G = [min(1.0, max(0.0, float(a.turn_mid_g)))]
-    ctx.LEGS_SMOOTH_M = [min(1.0, max(0.0, float(a.legs_smooth_m)))]
-    ctx.DEAD_TOK_FADE_G = [min(1.0, max(0.0, float(a.dead_tok_fade)))]
-    ctx.MID_BIAS_LEVEL_G = [min(1.0, max(0.0, float(a.mid_bias_level)))]
-    ctx.UNMAP_FADE_G = [min(1.0, max(0.0, float(a.unmap_fade)))]
-    ctx.LEGS_POS_YAW_G = [min(1.0, max(0.0, float(a.legs_pos_yaw)))]
-    ctx.LEGS_SOFT_FLOOR_G = [min(1.0, max(0.0, float(a.legs_soft_floor)))]
-    ctx.LEGS_G_, ctx.DOOR_G_ = [1.0], [1.0]
-    ctx.FIXED_DIALS = dict(legs_g=1.0, door_g=1.0, legs_yaw_g=1.0, legs_yaw_gate=0.0, legs_look_fade=0.0,
-                           legs_smooth_m=TP.LEGS_SMOOTH_M, mid_bias_level=0.0, unmap_fade=0.0, legs_pos_yaw=0.0,
-                           legs_soft_floor=0.0)
-    learner_dials(ctx, "the start")
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     _resume_checkpoint(ctx)
     ctx.trk_group()

@@ -17,9 +17,7 @@ def fg_save(ctx):
             layout=ctx.FL,
             model={k_: v_.detach().cpu().clone() for k_, v_ in ctx.FN.state_dict().items()},
             opt=copy.deepcopy(ctx.FN_OPT.state_dict()),
-            applied_bias=ctx.FGT_BIAS_APPLIED[0],
-            dials=dict(FGT_G=float(ctx.FGT_GV[0]), FGT_W=float(ctx.FGT_WV[0]), PRACTICE_P=float(ctx.PRACT_V[0]),
-                       H2_WADD=float(ctx.pol.head2.wadd), LEV_G=float(ctx.LEV_GV[0])),
+            dials=dict(H2_WADD=float(ctx.pol.head2.wadd), LEV_G=float(ctx.LEV_GV[0])),
         )
 
 
@@ -74,10 +72,6 @@ def fg_learn_lever(ctx, FGR, update):
         items_ratio=round(float(a.win_scale_items) * wl_ / max(il_, 1e-9), 4),
         flat_fight=round(fl_, 4), flat_items=round(il_, 4), win=round(wl_, 4),
     )
-    if (ctx.UPD_DONE0 + update) >= int(a.lev_from) and float(ctx.LEV_GV[0]) == 0.0 and float((FGR.get("dials") or {}).get("LEV_G", ctx.LEV_GV[0])) == 0.0:
-        rec_.update(skipped_zero_lev_g=True, lev_g=0.0, loss_value=0.0, loss_pg=0.0, clip_share=0.0,
-                    approx_kl=0.0, sizes=None, secs=round(time.time() - t0_, 2), decay=float(a.h2_l2), win_scale=ws_rec)
-        return rec_
     L_ = dict(v=0.0, pg=0.0, clip=0.0, n=0, kl=0.0)
     SH_ = None
     with ctx.PLAN_LOCK, torch.enable_grad():
@@ -268,7 +262,7 @@ def fg_record_lever(ctx, FGR, agg):
         fs_ = dict(with_line=int(FS_[0]), with_line_distance=round(float(FS_[1] / max(1.0, FS_[0])), 1),
                    without_line=int(FS_[2]), without_line_distance=round(float(FS_[3] / max(1.0, FS_[2])), 1), dead=int(FS_[4]))
     out_ = dict(
-        played=dict(FGR["dials"], h2_wadd=float(ctx.pol.head2.wadd), gate=float(ctx.FGT_GATE_V[0])),
+        played=dict(FGR["dials"], h2_wadd=float(ctx.pol.head2.wadd)),
         lever=dict(by_state=by_, sizes=sizes_), play=play_, contest=con_, rail=rail_, pay_terms=terms_,
         projectiles=proj_, near_miss=dict(bursts_near_unhurt=int(nm_[0]), paid=int(nm_[1]), pay_sum=round(float(nm_[3]), 5)),
         nonfinite=FGR["nonfinite"], lesson=ctx.FG_ST[0], tracker_pass=(ctx.O22_ST[0] or {}).get("pass"),

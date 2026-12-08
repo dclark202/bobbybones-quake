@@ -148,25 +148,18 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
     """Populate unify, rj_teach, item_floor, ways, legs, aware, rail, preaim, schedule, overlap, d30."""
     a, pol, dev, agg = ctx.a, ctx.pol, ctx.dev, u.agg
     T, DT_MIN, NP, E_ = ctx.T, ctx30.DT_MIN, ctx.NP, ctx.E_
-    if ctx.UNI_ON:
-        with torch.no_grad():
-            rec_u = dict(first_err=u.ug_first[0])
-            if ctx.UNI_FEAT:
-                xs_ = u.b_obs[:2048, T - 1].to(dev).float()
-                e_ = pol.enc(xs_) + (pol.attn(xs_) if pol.attn is not None else 0.0)
-                xl_ = u.b_lx[T - 1, :2048].to(dev)
-                d_ = pol.uni_parts(xl_)[0]
-                vd_, vt_ = float(d_.var(0).sum()), float((e_ + d_).var(0).sum())
-                rec_u.update(door_norm=round(float(pol.legs_door.weight.norm()), 6),
-                             door_bias=round(float(pol.legs_door.bias.norm()), 6),
-                             door_share=round(vd_ / max(vt_, 1e-12), 6), way=round(float(LU_.t_way(xl_).mean()), 4))
-            if ctx.UNI_GUIDE:
-                ua_ = u.ug_acc.numpy()
-                rec_u.update(w=[round(float(x_), 5) for x_ in pol.legs_guide], outs=list(ctx.L_TAKES),
-                             frames=[int(x_) for x_ in ua_[:, 0]], agree=[round(float(x_), 4) for x_ in ua_[:, 1] / np.maximum(1.0, ua_[:, 0])],
-                             p_same=[round(float(x_), 4) for x_ in ua_[:, 2] / np.maximum(1.0, ua_[:, 0])])
-            rec_u["moved"] = round(max(float((p_ - ctx.UNI_W0[n_]).abs().max()) for n_, p_ in pol.named_parameters() if n_ in ctx.UNI_W0), 7)
-            rec["unify"] = rec_u
+    with torch.no_grad():
+        rec_u = dict(first_err=u.ug_first[0])
+        xs_ = u.b_obs[:2048, T - 1].to(dev).float()
+        e_ = pol.enc(xs_) + (pol.attn(xs_) if pol.attn is not None else 0.0)
+        xl_ = u.b_lx[T - 1, :2048].to(dev)
+        d_ = pol.uni_parts(xl_)[0]
+        vd_, vt_ = float(d_.var(0).sum()), float((e_ + d_).var(0).sum())
+        rec_u.update(door_norm=round(float(pol.legs_door.weight.norm()), 6),
+                     door_bias=round(float(pol.legs_door.bias.norm()), 6),
+                     door_share=round(vd_ / max(vt_, 1e-12), 6), way=round(float(LU_.t_way(xl_).mean()), 4))
+        rec_u["moved"] = round(max(float((p_ - ctx.UNI_W0[n_]).abs().max()) for n_, p_ in pol.named_parameters() if n_ in ctx.UNI_W0), 7)
+        rec["unify"] = rec_u
     tr_n_, ov_n_ = float(np.sum(agg.get("rj_tries", 0))), float(np.sum(agg.get("rj_over", 0)))
     ra_ = u.rj_acc.cpu().numpy()
     rn_ = np.asarray(agg["rj_near"], np.float64) if np.size(agg.get("rj_near", 0)) == 7 else np.zeros(7)
@@ -287,16 +280,13 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
     if "stagger" in agg:
         SG_ = np.atleast_1d(agg["stagger"]).astype(np.float64)
         rec["stagger"] = dict(games=int(SG_[0]), start_s_mean=round(float(SG_[1] / max(1.0, SG_[0])), 1))
-    if ctx.UNI_GATE or ctx.UNI_RES:
-        with torch.no_grad():
-            rec["gate"] = {n_: round(float(sum(p_.abs().max() for p_ in getattr(pol, n_).parameters())), 6)
-                           for n_ in ("legs_gate", "legs_motor", "legs_res_a", "legs_res") if getattr(pol, n_, None) is not None}
-    if ctx.UNI_ON:
-        mva_ = dict(door=(rec.get("unify") or {}).get("door_norm"),
-                    gate=(rec.get("gate") or {}).get("legs_gate"), motor=(rec.get("gate") or {}).get("legs_motor"))
-        rec["mvadd"] = dict(mva_, flags=[k_ for k_, v_ in mva_.items() if v_ is not None and v_ > 40.0])
-        for k_ in rec["mvadd"]["flags"]:
-            print("FLAG (rule 13): the movement network's add, {} = {:.2f}, is over 40.0".format(k_, mva_[k_]), flush=True)
+    with torch.no_grad():
+        rec["gate"] = {n_: round(float(sum(p_.abs().max() for p_ in getattr(pol, n_).parameters())), 6) for n_ in ("legs_gate", "legs_motor")}
+    mva_ = dict(door=(rec.get("unify") or {}).get("door_norm"),
+                gate=(rec.get("gate") or {}).get("legs_gate"), motor=(rec.get("gate") or {}).get("legs_motor"))
+    rec["mvadd"] = dict(mva_, flags=[k_ for k_, v_ in mva_.items() if v_ is not None and v_ > 40.0])
+    for k_ in rec["mvadd"]["flags"]:
+        print("FLAG (rule 13): the movement network's add, {} = {:.2f}, is over 40.0".format(k_, mva_[k_]), flush=True)
     rec["run_update"] = ctx.RU0 + u.update - 1
     if ctx.RUN["schedules"]:
         rec["schedule"] = {k_: getattr(a, k_) for k_ in u.LIVE_REC}

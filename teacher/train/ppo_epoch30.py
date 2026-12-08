@@ -31,8 +31,7 @@ def _clip_and_step(ctx, u):
             ctx.LEGS_SAID[0], len(list(pol.legs.parameters()))), flush=True)
     u.ll_acc[6] += ctx30.FV_(nn.utils.clip_grad_norm_(pol.legs.parameters(), 0.5))
     u.ll_acc[7] += 1.0
-    if ctx.UNI_ON:
-        nn.utils.clip_grad_norm_([p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)], 0.5)
+    nn.utils.clip_grad_norm_([p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)], 0.5)
     if ctx.TRK:
         nn.utils.clip_grad_norm_(pol.track.parameters(), 0.5)
     if ctx.BEL:
@@ -47,7 +46,7 @@ def _clip_and_step(ctx, u):
     _main_ps = [
         p_ for n_, p_ in pol.named_parameters()
         if not n_.startswith(TP.MOVE_AIM_PFX) and not n_.startswith("aux.")
-        and not (ctx.UNI_ON and n_.startswith(ctx.UNI_PFX)) and not n_.startswith("legs.")
+        and not n_.startswith(ctx.UNI_PFX) and not n_.startswith("legs.")
         and not n_.startswith(ctx.BRAIN_PFX)
     ]
     nn.utils.clip_grad_norm_(_main_ps, 0.5)
@@ -86,18 +85,6 @@ def run_ppo_epochs(ctx, u):
             ctx.CHK_[:] = [perm_h[k_mb], chunk]
             lg, v, hs_all, v2_all = seq_pass(ctx, u, chunk, u.h0[chunk])
             ds = TP.dists(lg)
-            if ctx.UNI_GUIDE and epoch == 0:
-                with torch.no_grad():
-                    hmu_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk], rd=rd_of(u, chunk))
-                    for i_, (o_, mp_) in enumerate(ctx.UGM.mapped(
-                        u.UG_[1], smooth_s=float(getattr(pol, "legs_smooth_m", 0.0)),
-                        unmap_fade=float(getattr(pol, "unmap_fade", 0.0)), soft_floor=float(getattr(pol, "legs_soft_floor", 0.0)),
-                    )):
-                        m_ = (1.0 if hmu_[o_] is None else hmu_[o_]) * u.UG_[2] * u.b_w[:, chunk]
-                        u.ug_acc[i_] += ctx30.HC_(torch.stack([
-                            m_.sum(), ((mp_.argmax(-1) == u.b_act[:, chunk, o_]).float() * m_).sum(),
-                            ((ds[o_].probs * mp_.exp()).sum(-1) * m_).sum(),
-                        ]).double())
             A, lv, dc = u.b_act[:, chunk], u.b_live[:, chunk], u.b_dec[:, chunk]
             hm = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, rd=rd_of(u, chunk))
             lp = sum(dd.log_prob(A[..., j]) * (1.0 if hm[j] is None else hm[j]) for j, dd in enumerate(ds))
@@ -110,8 +97,6 @@ def run_ppo_epochs(ctx, u):
             wgt = u.b_w[:, chunk]
             lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
             lpl_, dsl_, msl_ = TP.legs_lp(lgl_, u.b_lr[:, chunk], dc, u.b_lo[:, chunk])
-            if ctx.UNI_RES and a.legs_residual_ent > 0:
-                ent = ent + a.legs_residual_ent * sum(w_ * d_.entropy() * m_ for w_, d_, m_ in zip(ctx.ent_heads[:4], dsl_, msl_))
             lp = lp + lpl_
             enl_ = sum(d_.entropy() * m_ for d_, m_ in zip(dsl_, msl_))
             with torch.no_grad():
@@ -125,7 +110,7 @@ def run_ppo_epochs(ctx, u):
                 if epoch == 2:
                     u.ll_acc[2] += ctx30.FV_(((u.b_llp[:, chunk] - lpl_) * wgt).sum() / wgt.sum().clamp(min=1.0))
                     u.ll_acc[3] += 1.0
-            if ctx.UNI_ON and u.ug_first[0] is None:
+            if u.ug_first[0] is None:
                 with torch.no_grad():
                     u.ug_first[0] = ctx30.FV_(((lp - u.LP_PX[:, chunk]).abs() * (wgt > 0)).max())
             wsum = wgt.sum().clamp(min=1.0)

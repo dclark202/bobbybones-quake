@@ -1,7 +1,6 @@
 """Between two updates: the schedules and gates of the coming rollout, the curriculum sent to the workers, a league
 snapshot on the clock, the league opponent drawn (pre_rollout); the rollout started in its thread (launch) and joined (join); a check
-started (run_check). Reads and writes ctx (the gates, the league's network) and C's dials."""
-import math as math_
+started (run_check). Reads and writes ctx (the brain token's and the rule fade's gates, the league's network) and C's gates."""
 import os
 import threading
 import time
@@ -9,11 +8,9 @@ import time
 import numpy as np
 import torch
 
-from teacher import attn as attn_
 from teacher import btoken as btoken_
 from teacher.train import ctx30, settings30
 from teacher.train.setup_league30 import export_sd, learner_block, save_checkpoint
-from teacher.train.setup_net30 import fixed_dials, learner_dials
 
 
 def trz_lesson_w(ctx, mins):
@@ -50,8 +47,7 @@ def hold_lsm(lg_, sl_):
 
 def pre_rollout(ctx, upd):
     """Apply run-update schedules, step gates, send curriculum, snapshot & select opponent."""
-    a, pol, S, E_ = ctx.a, ctx.pol, ctx.S, ctx.E_
-    learner_dials(ctx, "rollout {}".format(upd))
+    a, pol, S = ctx.a, ctx.pol, ctx.S
     mins = ctx.elapsed0 + (time.time() - ctx.t_start) / 60
     LIVE_REC = settings30.apply_schedules(a, ctx.RUN, ctx.RU0 + upd - 1)
     if ctx.TRK_ON:
@@ -69,24 +65,11 @@ def pre_rollout(ctx, upd):
         ctx.RF_LAST[0] = mins
         pol.rfg = ctx.RF_G[0]
         ctx.CARRY["rfg"] = ctx.RF_G[0]
-    ctx.CARRY.update(
-        lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
-        tmg=ctx.TURN_MID_G[0],
-    )
+    ctx.CARRY["tmg"] = ctx.TURN_MID_G[0]
     pol.turn_mid_g = ctx.TURN_MID_G[0]
-    if ctx.DEAD_ROWS_T is not None:
-        with torch.no_grad():
-            pol.attn.gate[ctx.DEAD_ROWS_T] = -30.0 * float(ctx.DEAD_TOK_FADE_G[0])
-        ctx.CARRY["dtf"] = float(ctx.DEAD_TOK_FADE_G[0])
     with torch.no_grad():
-        if ctx.FGTK_M is not None:
-            pol.attn.gate[ctx.FGTK_M] = float(ctx.FGT_GATE_V[0])
         for p_, q_ in zip(ctx.FN_ACT.parameters(), ctx.FN.parameters()):
             p_.copy_(q_)
-    if ctx.DGT_M is not None:
-        dgv_ = float(E_.DODGE_G)
-        with torch.no_grad():
-            pol.attn.gate[ctx.DGT_M] = max(float(attn_.GATE_SHUT), math_.log(dgv_)) if dgv_ > 0.0 else float(attn_.GATE_SHUT)
     close_p, round_len, dmg_reward = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD
     seek_now = a.intent_seek_w * S.INTENT_SEEK
     for p in ctx.pipes:
@@ -98,18 +81,13 @@ def pre_rollout(ctx, upd):
         sd_new = export_sd(ctx, pol, to_cpu=False)
         ctx.snaps.append(sd_new)
         k_new = id(sd_new)
-        ctx.SNAP_HAS_LEGS[k_new] = "legs.0.weight" in sd_new
         ctx.SNAP_G[k_new] = float(ctx.BTOK_G[0])
         ctx.SNAP_FG[k_new] = float(ctx.RF_G[0])
-        ctx.SNAP_LYG[k_new], ctx.SNAP_LYG_GATE[k_new] = float(ctx.LEGS_YAW_G[0]), float(ctx.LEGS_YAW_GATE_G[0])
-        ctx.SNAP_LLF[k_new], ctx.SNAP_LSM[k_new] = float(ctx.LEGS_LOOK_FADE_G[0]), float(ctx.LEGS_SMOOTH_M[0])
-        ctx.SNAP_MBL[k_new], ctx.SNAP_TMG[k_new] = float(ctx.MID_BIAS_LEVEL_G[0]), float(ctx.TURN_MID_G[0])
+        ctx.SNAP_TMG[k_new] = float(ctx.TURN_MID_G[0])
         ctx.SNAP_DICE[k_new], ctx.SNAP_HOLD[k_new] = float(ctx.DICE_IN_FORCE[0]), ctx.HOLD_T
         ctx.SNAP_BLOCK[k_new], ctx.SNAP_PART[k_new] = learner_block(ctx), ctx.MA_ON
-        ctx.SNAP_MELD[k_new] = (float(ctx.LEGS_G_[0]), float(ctx.DOOR_G_[0]))
-        ctx.SNAP_UF[k_new], ctx.SNAP_LPY[k_new], ctx.SNAP_LSF[k_new] = float(ctx.UNMAP_FADE_G[0]), float(ctx.LEGS_POS_YAW_G[0]), float(ctx.LEGS_SOFT_FLOOR_G[0])
-        ctx.SNAP_VG[k_new], ctx.SNAP_NS[k_new] = 0.0, True
-        ctx.SNAP_FN[k_new] = ({k_: v_.detach().clone() for k_, v_ in ctx.FN.state_dict().items()}, float(ctx.LEV_GV[0]), float(ctx.FGT_WV[0]))
+        ctx.SNAP_NS[k_new] = True
+        ctx.SNAP_FN[k_new] = ({k_: v_.detach().clone() for k_, v_ in ctx.FN.state_dict().items()}, float(ctx.LEV_GV[0]))
         ctx.snaps = ctx.snaps[-8:]
         snap_name = "snap_{:04d}.pt".format(int(mins))
         save_checkpoint(ctx, os.path.join(ctx.out, "snapshots", snap_name), mins)
@@ -142,21 +120,14 @@ def pre_rollout(ctx, upd):
                 ctx.OPP_BLOCK_TOLD.add(ctx.OPP_NAME[0])
                 print("the league's {}: block values shared across seats: {}".format(
                     ctx.OPP_NAME[0], {kn_: [getattr(S, kn_), vn_] for kn_, vn_ in nw_.items()}), flush=True)
-        fixed_dials(ctx, "the league's {}".format(ctx.OPP_NAME[0]),
-                    legs_g=ctx.SNAP_MELD.get(k_, (1.0, 1.0))[0], door_g=ctx.SNAP_MELD.get(k_, (1.0, 1.0))[1],
-                    legs_yaw_g=ctx.SNAP_LYG.get(k_, 1.0), legs_yaw_gate=ctx.SNAP_LYG_GATE.get(k_, 0.0),
-                    legs_look_fade=ctx.SNAP_LLF.get(k_, 0.0), legs_smooth_m=ctx.SNAP_LSM.get(k_, 0.0),
-                    mid_bias_level=ctx.SNAP_MBL.get(k_, 0.0), unmap_fade=ctx.SNAP_UF.get(k_, 0.0),
-                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0))
-        ctx.OPP_VG[0] = 0.0
         ctx.OPP_NS[0] = bool(ctx.SNAP_NS.get(k_, False))
         fo_ = ctx.SNAP_FN.get(k_)
         ctx.FN_OPP_ON[0] = fo_ is not None
         if fo_ is not None:
             ctx.FN_OPP.load_state_dict(fo_[0])
-            ctx.FN_OPP_D[:] = [fo_[1], fo_[2]]
+            ctx.FN_OPP_D[0] = fo_[1]
         else:
-            ctx.FN_OPP_D[:] = [0.0, 0.0]
+            ctx.FN_OPP_D[0] = 0.0
         if not float(_opp_t.attn.door.weight.abs().sum()) > 0:
             raise SystemExit("the league's {}: attention door is shut".format(ctx.OPP_NAME[0]))
     gs_ = np.where(ctx.league & ctx.is_odd, ctx.RF_OPP[0] if ctx.snaps else ctx.RF_G[0], ctx.RF_G[0]).astype(np.float32)
@@ -166,7 +137,7 @@ def pre_rollout(ctx, upd):
         p.recv()
     return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, seek_now=seek_now, vs_anchor=ctx.vs_anchor,
                 has_snaps=bool(ctx.snaps), n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),
-                opp_vg=float(ctx.OPP_VG[0]), opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
+                opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
 
 
 def launch(ctx, upd):

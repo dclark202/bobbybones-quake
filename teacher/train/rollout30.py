@@ -2,7 +2,7 @@
 (rollout_step30.run_net_and_draw_step), the actions go to the workers, their replies are gathered (_gather) and booked into the
 rollout's buffers; at the end the bootstrap values, the side lessons' rows, and the carry for the next rollout.
 
-Reads ctx (the network copies, the league, the rings, the dials), C (the carry; see ctx30) and rs (made by init_rollout_state).
+Reads ctx (the network copies, the league, the rings, the gates), C (the carry; see ctx30) and rs (made by init_rollout_state).
 Writes C (the carry for the next rollout: inputs, memories, held draw, plan, fight part, fingers and leans) and returns R (see ctx30)."""
 import time
 
@@ -253,7 +253,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
             btT_ = torch.from_numpy(rs.TOK_.features(*btoken_.pose_from_aux(rs.aux, rs.AUXC_))).to(dev).float()
             rs.TOK_.load(st_)
         xT_ = torch.from_numpy(PR_.norm(ctx, rs.obs)).to(dev)
-        lgT_, vT_, hT_ = net.step(xT_, rs.h, xl=torch.from_numpy(rs.legs_x).to(dev) if ctx.UNI_ON else None,
+        lgT_, vT_, hT_ = net.step(xT_, rs.h, xl=torch.from_numpy(rs.legs_x).to(dev),
                                   bt=btT_, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None)
         if rs.FG_["F"] is not None:
             htr_f = net.head2.trk.trunk(tracker_.inp(ctx.TRK_L, rs.BS_.s, xT_))
@@ -351,6 +351,5 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         plan=PLAN_R, held=HELD_R, b_pull=rs.b_pull, pull=PULL_R, plan_rows=PLAN_ROWS, b_xp=rs.b_xp,
         trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT, b_hfr=rs.b_hfr if ctx.HELD else None,
         b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
-        lyg=rs.lyg_, lygg=rs.lygg_, llf=rs.llfg_,
-        tmg=float(C.get("tmg", 1.0)), dtf=C.get("dtf"), b_kp=rs.b_kp, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_,
+        tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_,
     )

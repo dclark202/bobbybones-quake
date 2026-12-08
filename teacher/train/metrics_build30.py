@@ -1,5 +1,5 @@
 """The update's record (metrics.jsonl), first part: the game's counters by map, the item picker's, the held draw's, the
-fight part's, the plan's and the pull's blocks, the brain readouts', the gates' and the win value's. Reads ctx and u."""
+fight part's, the plan's and the pull's blocks, the brain readouts' and the win value's. Reads ctx and u."""
 import numpy as np
 import torch
 
@@ -24,7 +24,7 @@ def build_base_rec(ctx, u, t_end):
     WEAPONS, PERSONAS, E_ = ctx.WEAPONS, ctx.PERSONAS, ctx.E_
     rec = dict(
         update=u.update, steps=ctx.total, minutes=round(u.mins, 2), sps=int(ctx.total / (t_end - ctx.t_start)),
-        lp_check=u.LP0[0], dials_played=dict(tmg=u.TMG_R, dtf=u.DTF_R),
+        lp_check=u.LP0[0], dials_played=dict(tmg=u.TMG_R),
         fire_in_view=round(float(agg.get("fire_vis", 0) / max(1, agg.get("vis_frames_h", 0))), 3),
         shot_cost_per_player_min=round(float(agg.get("shot_cost", 0.0) / max(1e-9, NP * T * DT_MIN)), 3),
         shot_price=round(float(agg.get("shot_fac", 0.0) / max(1, agg.get("shot_n", 0))), 2),
@@ -232,9 +232,6 @@ def build_base_rec(ctx, u, t_end):
 def add_head2_pull_rec(ctx, u, rec):
     """Populate head2 (with fixed h2_cpay & group_lr('h2')), weapon, held, fight, plan, pull, track, btoken, and control."""
     a, pol, dev, RM = ctx.a, ctx.pol, ctx.dev, u.RM
-    if ctx.GATE_M is not None:
-        rec["gate"] = dict(value=round(float(pol.attn.gate[ctx.GATE_M].min()), 4) if bool(ctx.GATE_M.any()) else 0.0,
-                           tokens=int(ctx.GATE_M.sum()), start=None)
     if ctx.H2FZ is not None:
         try:
             rec["h2_freeze"] = ctx.H2FZ.record()
@@ -270,8 +267,6 @@ def add_head2_pull_rec(ctx, u, rec):
         )
         for fl_13 in rec["head2"].get("rule13_flags") or ():
             print("FLAG (rule 13): head2 {} = {:.2f} is over 40.0".format(fl_13, rec["head2"][fl_13]), flush=True)
-        if ctx.DGT_M is not None:
-            rec["dodge_gate"] = dict(cols=float(ctx.E_.DODGE_G), token=round(float(pol.attn.gate[ctx.DGT_M].max()), 3))
         if ctx.HELD and ctx.HELD_ST[0] is not None:
             HG_R, hc_ = ctx.HELD_ST[0]
             rec["held"] = dict(g=round(HG_R, 5), g_next=round(ctx.HELD_GV[0], 5), share=round(hc_[1] / max(1.0, hc_[0]), 4),
@@ -324,7 +319,7 @@ def add_head2_pull_rec(ctx, u, rec):
 
 
 def add_aux_and_track_rec(ctx, u, rec):
-    """Populate track, ahead, btoken, rule_fade, control, legs_yaw, win_value, and aux."""
+    """Populate track, ahead, btoken, rule_fade, control, win_value, and aux."""
     a, agg = ctx.a, u.agg
     if ctx.TRK_ON:
         rec["track"] = dict(w=round(u.trk_w, 4), parts=ctx.TRK_PARTS, every=ctx.TRK_EVERY, rollout=u.R["trk"],
@@ -371,9 +366,6 @@ def add_aux_and_track_rec(ctx, u, rec):
         )
     if u.CTL_REC is not None:
         rec["control"] = u.CTL_REC
-    rec["legs_yaw"] = dict(g=round(u.LYG_R, 5), g_next=round(float(ctx.LEGS_YAW_G[0]), 5),
-                           yaw_gate=round(u.LYGG_R, 5), yaw_gate_next=round(float(ctx.LEGS_YAW_GATE_G[0]), 5),
-                           look_fade=round(u.LLFG_R, 5), look_fade_next=round(float(ctx.LEGS_LOOK_FADE_G[0]), 5))
     if u.WV_REC is not None:
         rec["win_value"] = u.WV_REC
     if ctx.AUX_W > 0 and u.ax_w > 0:

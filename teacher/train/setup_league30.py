@@ -1,5 +1,6 @@
-"""The league (setup_league: which seats the league plays, its snapshots and anchors with their own dials) and the save
-(save_checkpoint: policy.pt with every layout and dial, opt.pt beside it). Reads and writes ctx."""
+"""The league (setup_league: which seats the league plays, its snapshots and anchors with their own gates and turn's
+opening, each refused at load if it holds a part 3.0c's network does not play) and the save (save_checkpoint: policy.pt with every layout
+and gate, opt.pt beside it). Reads and writes ctx."""
 import copy
 import glob
 import os
@@ -9,11 +10,9 @@ import time
 import numpy as np
 import torch
 
-from teacher import legs_unify as LU_
 from teacher import torch_policy as TP
 from teacher.train.aux_fight30 import fg_save, trk22_save
 from teacher.train.ctx30 import require
-from teacher.train.setup_net30 import fixed_dials
 
 
 def export_sd(ctx, net, to_cpu=True):
@@ -47,23 +46,13 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
     never leaves half a file. run_updates: the run-updates the network has learnt (policy.pt; the clock a restart continues from,
     settings30.run_clock)."""
     a, pol = ctx.a, ctx.pol
-    uni_sv_ = ctx.UNI_SAVE
-    if ctx.UNI_SAVE:
-        u_ = dict(ctx.UNI_SAVE["legs_unify"])
-        if ctx.UGM is not None and ctx.UGM.M3_exact is not None:
-            u_["M"] = list(u_["M"])
-            u_["M"][3] = ctx.UGM.m3_of(ctx.LEGS_SMOOTH_M[0]).detach().cpu().tolist()
-        u_["unmap_fade"] = float(ctx.UNMAP_FADE_G[0])
-        u_["pos_yaw"] = float(ctx.LEGS_POS_YAW_G[0])
-        u_["soft_floor"] = float(ctx.LEGS_SOFT_FLOOR_G[0])
-        uni_sv_ = {"legs_unify": u_}
     from teacher.train import move_aim as MA_
     torch.save(dict(
         model=export_sd(ctx, pol, to_cpu=True),
         obs_mean=ctx.obs_mean, obs_var=ctx.obs_var, obs_count=ctx.obs_count, map=a.map,
         obs_dim=ctx.OBS_DIM, action_dims=ctx.ACTION_DIMS, env="duel",
         arch="gru" if ctx.ATT is None else "gru+attn", attn=ctx.ATT, hidden=ctx.H, minutes=minutes,
-        **ctx.H2_SAVE, **uni_sv_, **ctx.TRK_SAVE,
+        **ctx.H2_SAVE, **ctx.UNI_SAVE, **ctx.TRK_SAVE,
         **ctx.BEL_SAVE,
         **({"btoken": dict(ctx.BTOK_L, gate=float(ctx.BTOK_G[0]))} if ctx.BTOK else {}),
         **({"rule_fade": dict(ctx.RF_L, g=float(ctx.RF_G[0]))} if ctx.RF else {}),
@@ -72,12 +61,7 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
         **({"fight22": fg_save(ctx), "trk22_opt": trk22_save(ctx)}),
         **({"plan_opt": ctx.plan_save()}),
         **({"rdr_opt": ctx.RDR_OPT.state_dict()} if ctx.RDR_OPT is not None else {}),
-        legs_yaw_g=float(ctx.LEGS_YAW_G[0]), legs_yaw_gate=float(ctx.LEGS_YAW_GATE_G[0]),
-        legs_look_fade=float(ctx.LEGS_LOOK_FADE_G[0]), turn_mid_g=float(ctx.TURN_MID_G[0]),
-        turn_mid30=dict(g=float(ctx.TURN_MID_G[0]), fixed=False),
-        legs_smooth_m=float(ctx.LEGS_SMOOTH_M[0]), dead_tok_fade=float(ctx.DEAD_TOK_FADE_G[0]),
-        mid_bias_level=float(ctx.MID_BIAS_LEVEL_G[0]), unmap_fade=float(ctx.UNMAP_FADE_G[0]),
-        legs_pos_yaw=float(ctx.LEGS_POS_YAW_G[0]), legs_soft_floor=float(ctx.LEGS_SOFT_FLOOR_G[0]),
+        turn_mid_g=float(ctx.TURN_MID_G[0]), turn_mid30=dict(g=float(ctx.TURN_MID_G[0]), fixed=False),
         group=ctx.groups[0], groups=ctx.groups,
         **({"inputs": ctx.INPUTS_CK, "input_names": ctx.INPUT_NAMES_CK} if ctx.INPUTS_CK else {}),
         react_ms=ctx.S.REACT_MS, acquire_ms=ctx.S.ACQUIRE_MS, no_walk=bool(ctx.S.NO_WALK),
@@ -99,11 +83,6 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
 
 
 def _record_snap_meta(ctx, sd_, ck_, name, path_):
-    ctx.SNAP_HAS_LEGS[id(sd_)] = "legs.0.weight" in sd_
-    if ctx.SNAP_HAS_LEGS[id(sd_)] and ck_.get("legs_unify") is not None:
-        lu_ = LU_.as_layout(ck_["legs_unify"])
-        if lu_ is not None and (ctx.OPP_UNI_LAYOUT[0] is None or (lu_.get("gate") and not ctx.OPP_UNI_LAYOUT[0].get("gate"))):
-            ctx.OPP_UNI_LAYOUT[0] = dict(lu_)
     k_ = id(sd_)
     ctx.LG_NAME[k_] = name
     ctx.SNAP_G[k_] = float((ck_.get("btoken") or {}).get("gate", 0.0)) if any(x_.startswith("attn.btok_") for x_ in sd_) else 0.0
@@ -114,20 +93,19 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
             and ck_.get("w24") is None and not any(str(x_).startswith(("w24_emb.", "w24_mot.")) for x_ in sd_),
             "the league's {}: a strategy or clean fade above 0, a brain fade, the attention's memory query or the weapon timing (w24): "
             "3.0c's network plays none of them".format(name))
-    ctx.SNAP_LYG[k_] = float(ck_.get("legs_yaw_g", 1.0))
-    ctx.SNAP_LYG_GATE[k_] = float(ck_.get("legs_yaw_gate", 0.0))
-    ctx.SNAP_LLF[k_] = float(ck_.get("legs_look_fade", 0.0))
-    ctx.SNAP_LSM[k_] = float(ck_.get("legs_smooth_m", 0.0))
-    ctx.SNAP_MBL[k_] = float(ck_.get("mid_bias_level", 0.0))
+    lu_ = ck_.get("legs_unify") or {}                        # (the legs' settings 3.0c's network plays at their neutral values only)
+    dl_ = dict(legs_yaw_g=(float(ck_.get("legs_yaw_g", 1.0)), 1.0), legs_g=(float((ck_.get("meld") or {}).get("legs_g", 1.0)), 1.0),
+               door_g=(float((ck_.get("meld") or {}).get("door_g", 1.0)), 1.0), legs_smooth_m=(float(ck_.get("legs_smooth_m", 0.0)), TP.LEGS_SMOOTH_M),
+               **{k_d: (float(ck_.get(k_d, lu_.get(k_l, 0.0) if k_l else 0.0) or 0.0), 0.0)
+                  for k_d, k_l in (("legs_yaw_gate", None), ("legs_look_fade", None), ("mid_bias_level", None), ("unmap_fade", "unmap_fade"),
+                                   ("legs_pos_yaw", "pos_yaw"), ("legs_soft_floor", "soft_floor"))})
+    bad_ = {k_d: v_[0] for k_d, v_ in dl_.items() if v_[0] != float(v_[1])}
+    require(not bad_ and not lu_.get("guide") and not lu_.get("residual") and "via.v.weight" not in sd_,
+            "the league's {}: the legs' settings {} (3.0c's network plays them neutral only), a legs guide or residual, or via points".format(name, bad_))
     ctx.SNAP_TMG[k_] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
     ps_ = TP.player_settings(ck_)
     ctx.SNAP_DICE[k_], ctx.SNAP_HOLD[k_] = ps_["aim_dice_memory_ms"], ps_["hold_targets"]
     ctx.SNAP_BLOCK[k_], ctx.SNAP_PART[k_] = league_block(ck_, path_), TP.has_move_aim(sd_)
-    ctx.SNAP_MELD[k_] = (float((ck_.get("meld") or {}).get("legs_g", 1.0)), float((ck_.get("meld") or {}).get("door_g", 1.0)))
-    ctx.SNAP_UF[k_] = float(ck_.get("unmap_fade", (ck_.get("legs_unify") or {}).get("unmap_fade", 0.0)))
-    ctx.SNAP_LPY[k_] = float(ck_.get("legs_pos_yaw", (ck_.get("legs_unify") or {}).get("pos_yaw", 0.0)))
-    ctx.SNAP_LSF[k_] = float(ck_.get("legs_soft_floor", (ck_.get("legs_unify") or {}).get("soft_floor", 0.0)))
-    ctx.SNAP_VG[k_] = float(ck_.get("via_g", 0.0)) if "via.v.weight" in sd_ else 0.0
     ctx.SNAP_NS[k_] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
 
 
@@ -146,11 +124,9 @@ def setup_league(ctx):
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
     ctx.learn = (~ctx.snap_players).float()
-    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_LYG", "SNAP_LYG_GATE", "SNAP_LLF",
-                 "SNAP_LSM", "SNAP_MBL", "SNAP_UF", "SNAP_LPY", "SNAP_LSF", "SNAP_MELD", "SNAP_TMG", "SNAP_DICE",
-                 "SNAP_HOLD", "SNAP_BLOCK", "SNAP_PART", "SNAP_VG", "SNAP_NS", "LG_NAME", "SNAP_HAS_LEGS"):
+    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_BLOCK", "SNAP_PART", "SNAP_NS", "LG_NAME"):
         setattr(ctx, name, [] if name == "snaps" else {})
-    ctx.OPP_NAME, ctx.OPP_NS, ctx.OPP_VG, ctx.OPP_UNI_LAYOUT = [None], [False], [0.0], [None]
+    ctx.OPP_NAME, ctx.OPP_NS = [None], [False]
     from teacher.train.setup_layout30 import TP_input_list
     for f in sorted(glob.glob(os.path.join(out, "snapshots", "snap_*.pt")),
                     key=lambda f_: (int((re_.findall(r"\d+", os.path.basename(f_)) or ["0"])[0]), f_))[-8:]:
@@ -168,12 +144,6 @@ def setup_league(ctx):
     print("league anchors: {} (in {:.0%} of the rollouts)".format(len(ctx.anchors), a.anchor_p), flush=True)
     for sd_l_ in ctx.snaps + ctx.anchors:
         k_ = id(sd_l_)
-        fixed_dials(ctx, "the league's {}".format(ctx.LG_NAME.get(k_)),
-                    legs_g=ctx.SNAP_MELD.get(k_, (1.0, 1.0))[0], door_g=ctx.SNAP_MELD.get(k_, (1.0, 1.0))[1],
-                    legs_yaw_g=ctx.SNAP_LYG.get(k_, 1.0), legs_yaw_gate=ctx.SNAP_LYG_GATE.get(k_, 0.0),
-                    legs_look_fade=ctx.SNAP_LLF.get(k_, 0.0), legs_smooth_m=ctx.SNAP_LSM.get(k_, 0.0),
-                    mid_bias_level=ctx.SNAP_MBL.get(k_, 0.0), unmap_fade=ctx.SNAP_UF.get(k_, 0.0),
-                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0))
         if not float(sd_l_["attn.door.weight"].abs().sum()) > 0:
             raise SystemExit("the league's {}: its attention part's door is shut".format(ctx.LG_NAME.get(k_)))
     ctx.opp = copy.deepcopy(ctx.pol).eval()

@@ -13,7 +13,6 @@ import torch
 from teacher import ahead as ahead_
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
-from teacher import legs_unify as LU_
 from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
@@ -37,9 +36,6 @@ def played_at(ctx, u):
     if ctx.RF:
         pol.rfg = u.RFG_R
     pol.turn_mid_g = u.TMG_R
-    if ctx.DEAD_ROWS_T is not None and u.DTF_R is not None:
-        with torch.no_grad():
-            pol.attn.gate[ctx.DEAD_ROWS_T] = -30.0 * float(u.DTF_R)
 
 
 def h2pi_(ctx, u, hs_):
@@ -75,13 +71,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     if pol.attn is not None:
         btc_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).contiguous().reshape(-1, u.B_BTOK.shape[-1]).float() if (u.B_BTOK is not None and u.BTG_R > 0) else None
         e_ = e_ + pol.attn(xs_.reshape(-1, ctx.OBS_DIM), bt=btc_, bg=u.BTG_R).view(T, len(chunk), -1)
-    dadd_ = gadd_ = None
-    if ctx.UNI_ON:
-        xlc_ = ctx30.legs_x_of(ctx, u.b_lx, chunk)
-        dadd_, gadd_ = pol.uni_parts(xlc_)
-        if ctx.UNI_GUIDE:
-            u.UG_[1], u.UG_[2] = LU_.t_branch(pol.legs, pol.legs_x(xlc_))[1], LU_.t_way(xlc_)
-    eg_ = e_ if dadd_ is None else e_ + dadd_
+    dadd_, gadd_ = pol.uni_parts(ctx30.legs_x_of(ctx, u.b_lx, chunk))
+    eg_ = e_ + dadd_
     if ctx.H2:
         ho2_ = head2_.seq(pol.head2, ctx.H2L, ctx30.hsel(ctx, u.B_U2, 1, chunk).float(), 1.0 - u.b_done[:, chunk],
                           u.H2_S0V0[0][chunk], u.H2_S0V0[1][chunk], plan_grad=ctx.a.h2_plan_grad)
@@ -98,8 +89,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         eg_ = eg_ + pol.rdr_emb.to(eg_.dtype) * u.B_RDR[:, chunk][..., None].float().to(eg_.dtype)
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
     lg_in_ = h2pi_(ctx, u, hs_a)
-    u.UG_[0] = gadd_(hs_a) if gadd_ is not None else None
-    lg_out_ = pol.out_(lg_in_, hs_a, (lambda _: u.UG_[0]) if u.UG_[0] is not None else None)
+    u.UG_[0] = gadd_(hs_a)
+    lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
     if ctx.MA_ON:
         ac_ = u.b_act[:, chunk]
         lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
@@ -174,11 +165,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.b_rj = R["b_rj"]
     u.CTL_B, u.WV_B, u.BS0 = R.pop("ctl_b", None), R.pop("wv", None), R.get("bs0")
     u.B_U2, u.B_VH, u.B_LPI, u.H2_S0V0 = R["b_u2"], R["b_vh"], R["b_lpi"], R["h2s0"]
-    u.LYG_R = float(R["lyg"]) if R.get("lyg") is not None else 1.0
-    u.LYGG_R = float(R["lygg"]) if R.get("lygg") is not None else 0.0
-    u.LLFG_R = float(R["llf"]) if R.get("llf") is not None else 0.0
     u.TMG_R = float(R["tmg"]) if R.get("tmg") is not None else float(ctx.TURN_MID_G[0])
-    u.DTF_R = R.get("dtf")
     u.D30_R = (R["d30"].clone(), tuple(R["dice_ms"]), float(R["h2_cpay"]))
     ctx.DICE_IN_FORCE[0] = float(R["dice_ms"][0])
     if ctx.HELD:
@@ -234,7 +221,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.lt_fr = torch.zeros(3, dtype=torch.float64, device=dev)
     u.rj_acc = torch.zeros(12, dtype=torch.float64, device=dev)
     u.HO_, u.HO2_, u.H2ADD = [None, [], False], [None], bool(ctx.H2 and a.head2_add)
-    u.UG_, u.XS_ = [None, None, None], [None]
+    u.UG_, u.XS_ = [None], [None]
     _px_merges = max(1, u.n_mb // max(1, a.overlap_prox_merge))
     with torch.no_grad():
         LP_PX = torch.zeros(T, N, device=dev)
@@ -315,7 +302,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                     played_at(ctx, u)
     _prepare_aux_and_track(ctx, u)
     u.ll_acc, u.ll_first = torch.zeros(8, dtype=torch.float64, device=ctx.ADEV), [True]
-    u.ug_acc, u.ug_first = torch.zeros(len(ctx.L_TAKES), 3, dtype=torch.float64, device=ctx.ADEV), [None]
+    u.ug_first = [None]
     u.wy_acc = torch.zeros(8, dtype=torch.float64, device=dev)
     u.kl_sum, u.cf_sum, u.kl_n, u.OVK_ = 0.0, 0.0, 0, [0.0]
     u.loss_acc = torch.zeros(4, dtype=torch.float64, device=dev)   # (the last epoch's PPO term, value loss, entropy, minibatches)

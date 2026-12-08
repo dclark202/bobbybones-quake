@@ -289,19 +289,16 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.H2_SAVE = {"head2": ctx.H2L}
     ctx.H2_PG_ = [a.head2_pg]
     import movement_env as M_
-    UNI = LU_.as_layout(ctx.UNI_CK)
-    UNI = LU_.layout(ctx.ACTION_DIMS, E_.TURN, M_.TURN_BINS, (UNI or {}).get("feat", 0) or a.legs_feat,
-                     (UNI or {}).get("guide", 0) or a.legs_guide, gate=(UNI or {}).get("gate", 0) or a.legs_gate,
-                     residual=(UNI or {}).get("residual", 0) or a.legs_residual, mem=ctx.H)
+    uc_ = LU_.as_layout(ctx.UNI_CK) or {}                   # (the save's: the door and the gate on, no guide, no residual; check_config)
+    require(bool(uc_.get("feat")) and bool(uc_.get("gate")) and not uc_.get("guide") and not uc_.get("residual"),
+            "NOT STARTED: the save lacks the legs' door and gate (legs_unify feat 1, gate 1, no guide, no residual)")
+    UNI = LU_.layout(ctx.ACTION_DIMS, E_.TURN, M_.TURN_BINS, 1, 0, gate=1, residual=0, mem=ctx.H)
     UNI["M"][3] = LU_.mid30_turn_map(np.asarray(LU_.layout(list(ctx.ACTION_DIMS[:3]) + [23, 15] + list(ctx.ACTION_DIMS[5:]),
                                                            E_.TURN_23, M_.TURN_BINS, 0, 1)["M"][3], np.float32)).tolist()
     ctx.UNI = UNI                                            # (read by setup_net30's layout match)
-    ctx.UNI_FEAT, ctx.UNI_GUIDE = bool(UNI and UNI["feat"]), bool(UNI and UNI["guide"])
-    ctx.UNI_GATE, ctx.UNI_RES = bool(UNI and UNI.get("gate")), bool(UNI and UNI.get("residual"))
-    ctx.UNI_ON = (ctx.UNI_FEAT or ctx.UNI_GUIDE or ctx.UNI_GATE or ctx.UNI_RES)
-    assert a.legs_learn > 0 and (ctx.UNI_FEAT or ctx.UNI_GATE)
-    ctx.UNI_SAVE = {"legs_unify": UNI} if ctx.UNI_ON else {}
-    ctx.UNI_PFX = ("legs_door.", "legs_guide", "legs_gate.", "legs_motor.", "legs_res_a.", "legs_res.")
+    assert a.legs_learn > 0
+    ctx.UNI_SAVE = {"legs_unify": UNI}
+    ctx.UNI_PFX = ("legs_door.", "legs_gate.", "legs_motor.")
     ctx.UGM = None
     ctx.FADE = [0.0]
     ctx.HD_I0 = sum(ctx.ACTION_DIMS[:ctx.I_HEAD])

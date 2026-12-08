@@ -59,7 +59,7 @@ def post_epoch_learners(ctx, u):
     ctx.XL_[:] = [None, None]
     u.kl_sum, u.cf_sum, u.OVK_[0] = float(u.kl_sum), float(u.cf_sum), float(u.OVK_[0])
     u.klh = u.klh.cpu().numpy()
-    u.ll_acc, u.ug_acc = u.ll_acc.cpu(), u.ug_acc.cpu()
+    u.ll_acc = u.ll_acc.cpu()
     if torch.is_tensor(u.ug_first[0]):
         u.ug_first[0] = float(u.ug_first[0])
     if u.trk_w > 0:
