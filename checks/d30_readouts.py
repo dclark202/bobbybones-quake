@@ -126,7 +126,7 @@ class Watch:
             g = out["groups"][i]
             cs = contact[seats]
             if cs.any():
-                with torch.no_grad(), pol.L:
+                with torch.no_grad():
                     xl = torch.from_numpy(np.ascontiguousarray(np.asarray(drv.last[i]["xl"], np.float32))).to(g.z.device)
                     _, gfn = pol.net.uni_parts(xl)
                     la = gfn(g.z).float().cpu().numpy()

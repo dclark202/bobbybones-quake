@@ -104,8 +104,6 @@ def play(job):
     settings.use(job["settings"], player=job.get("player"))
     sys.path.insert(0, os.path.join(HERE, "game"))
     import duel_env_ffa as E
-    from teacher.teacher import Teacher
-    from teacher.play import SeatsDriver
     from checks import view_readouts as VR_m
 
     mp, games, minutes, seed, swap = job["map"], int(job["games"]), float(job["minutes"]), int(job["seed"]), bool(job["swap"])
@@ -117,7 +115,8 @@ def play(job):
         from checks.torch_seats import device as device_
         DEV_ = device_(job.get("device"))
     else:                                                    # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
-        Driver, Side = SeatsDriver, Teacher
+        from teacher.teacher import Teacher as Side
+        from teacher.play import SeatsDriver as Driver
     dkw_ = dict(device=DEV_[0]) if job.get("torch") else {}
     pol = Side(job["he"], 1, zones, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
     opp_pol = Side(job["opp"], 2, zones, **dkw_)

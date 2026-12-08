@@ -9,7 +9,7 @@ What a frame does, for every side in turn and then for all seats at once (teache
 specification of what is not the draw; their order is kept):
   his inputs taken by name (the save's statement) and normalised (the trainer's norm: clipped, rounded to half precision); the brain's
   token turned to his pose (btoken.Token, numpy, as the rollout's); the network's step (torch_policy.Policy.step: the hands with the
-  movement network's door, gate and motor layer, the item picker's adds and mix, the turn's opening at the save's own g, the zoom mask,
+  movement network's door, gate and motor layer, the item picker's adds and mix, the turn's opening, the zoom mask,
   the holding-place mask where the save's HOLD_TARGETS is false); at a keep reading the lever (fightnet's torch module on the tracker's
   readouts, as the rollout makes it); the brain's frame and, at its tick, the token's answer, the places ahead and the item picker's tick;
   the held draw's numbers (Gumbel numbers from the side's own torch stream, as the rollout's) and the pull (the slow plan's odds); then
@@ -36,7 +36,6 @@ from teacher import tracker as tracker_
 from teacher import zonemap
 
 N_ACTIONS = 13
-TURN_OPENING = "the turn's opening at g 1"                   # (torch_policy.check_torch's condition the checks play at the save's own g instead)
 LEGS_IN, BRAIN_READ, AHEAD_IN = True, True, True             # (teacher/play.py's constants: the values 3.0c's end check played)
 
 
@@ -60,83 +59,39 @@ def device(want=None):
 
 
 def load(path, device="cpu"):
-    """(net, ck, its layouts): a save through torch_policy's pieces in TP.load's order (its checks, its layouts, Policy, the part,
-    HOLD_TARGETS, the weights strict), two differences: the turn's opening plays at the save's own g (turn_mid30), as the trainer's league
-    seats play a file (trainer30.py 3652), where TP.load refuses a g other than 1 (2.2e's end has 0); the layouts are the save's own for its
-    network only (Layouts), where TP.load allows one configuration a process. The numpy player's checks are not asked"""
-    from teacher.teacher import check_config
+    """(net, ck): a save of 3.0c's line through torch_policy's pieces in TP.load's order (its checks, its layouts, Policy, the part,
+    HOLD_TARGETS, the weights strict), the checks read from teacher/train/save30.py, not through the numpy player's module (TP.load reads
+    them from teacher/teacher.py, which imports the numpy player: the edit that points it at save30 is in W-059's report)"""
+    from teacher.train import save30
     ck = torch.load(path, weights_only=False, map_location="cpu") if not isinstance(path, dict) else path
-    bad = [w for w, ok in list(check_config(ck)) + list(TP.check_torch(ck)) if not ok and not w.startswith(TURN_OPENING)]
+    bad = [w for w, ok in list(save30.check_config(ck)) + list(TP.check_torch(ck)) if not ok]
     if bad:
         raise ValueError("the torch check: {} is outside 3.0c's configuration: {}".format(path if isinstance(path, str) else "the save", "; ".join(bad)))
-    lay = TP.layouts_of(ck)
-    with Layouts(lay):
-        net = TP.Policy()
-        if TP.has_move_aim(ck["model"]):
-            TP.add_move_aim(net, ck["move_aim"])
-        net.hold_targets = TP.player_settings(ck)["hold_targets"]
-        TP.load_net(net, ck["model"])
-        net.load_state_dict(ck["model"], strict=True)
-        net.turn_mid_g = float(dict(ck["turn_mid30"]).get("g", 0.0))
-        net = net.to(device).eval()
-    return net, ck, lay
-
-
-class Layouts:
-    """torch_policy's layouts (its module's globals, one configuration a process) set to a save's own while its network is made and
-    stepped, and put back after: each side of a check plays its own list (3.0c's end reads list 30c, the control 2.2e's end list 30a).
-    What a Policy reads of them at a frame: hx's rule-fade columns (RF_L) and the guide's maps (UNI); the rest is made into the
-    network at its making"""
-    NAMES = ("ATT", "TRK_L", "BEL_L", "TRZ_L", "AH_L", "CTL_L", "H2L", "RF_L", "UNI", "INPUTS_CK")
-
-    def __init__(self, lay):
-        self.lay = lay
-
-    def __enter__(self):
-        self.old = {k: getattr(TP, k) for k in self.NAMES}
-        for k in self.NAMES:
-            setattr(TP, k, self.lay[k])
-        if TP.UGM is None:
-            TP.UGM = {}
-        return self
-
-    def __exit__(self, *exc):
-        for k, v in self.old.items():
-            setattr(TP, k, v)
-        return False
-
-
-def statement_of(ck, path=""):
-    """the save's input statement (teacher/teacher.py's STATEMENTS, the same checks as the Teacher's load)"""
-    from teacher.teacher import STATEMENTS
-    lst = (ck.get("inputs") or {}).get("list")
-    if lst not in STATEMENTS:
-        raise ValueError("the torch check: {} reads list {}; statements exist for {}".format(path, lst, sorted(STATEMENTS)))
-    st = STATEMENTS[lst]
-    if [tuple(x) for x in ck["input_names"]] != [tuple(x) for x in st.TEACHER_NAMES]:
-        raise ValueError("the torch check: {}'s input names are not list {}'s statement's run-era names, in order".format(path, lst))
-    if int(ck["inputs"]["n_brain"]) != st.N_BRAIN or int(ck["inputs"]["n_hands"]) != st.N_HANDS:
-        raise ValueError("the torch check: the save's brain / hands widths differ from the statement's")
-    return st.statement(), lst
+    TP.set_layouts(ck)
+    net = TP.Policy()
+    if TP.has_move_aim(ck["model"]):
+        TP.add_move_aim(net, ck["move_aim"])
+    net.hold_targets = TP.player_settings(ck)["hold_targets"]
+    TP.load_net(net, ck["model"])
+    net.load_state_dict(ck["model"], strict=True)
+    return net.to(device).eval(), ck
 
 
 class Record:
-    """what checks/run.py reads of a save without playing it (the numpy Teacher refuses a 3.0d save): its record for
-    teacher.Teacher.player_block, its clock"""
+    """what checks/run.py reads of a save without playing it: its [player] block (teacher/train/save30.py), its clock, its own settings"""
 
     def __init__(self, path):
-        from teacher.teacher import Teacher
+        from teacher.train import save30
         ck = torch.load(path, weights_only=False, map_location="cpu")
-        _, self.list_name = statement_of(ck, path)
-        self._ck_record = dict(env_vars=dict(ck.get("env_vars") or {}), live=dict(ck.get("live") or {}), react_ms=ck.get("react_ms"),
-                               acquire_ms=ck.get("acquire_ms"), no_walk=ck.get("no_walk"), player=ck.get("player"))
+        _, self.list_name = save30.statement_of(ck, path)
+        self._ck_record = save30.record_of(ck)
         self.round_secs = float(ck.get("round_secs") or 120.0)
         self.player_settings = TP.player_settings(ck)
         self.has_part = TP.has_move_aim(ck["model"])
-        self._block = Teacher.player_block
 
     def player_block(self):
-        return self._block(self)
+        from teacher.train import save30
+        return save30.player_block(self._ck_record, self.list_name)
 
 
 class TorchSide:
@@ -145,14 +100,14 @@ class TorchSide:
     def __init__(self, path, seed, zones_dir, device="cpu"):
         import aim_dice as AD
         self.path, self.seed, self.dev = path, int(seed), torch.device(device)
-        self.net, ck, self.lay = load(path, device)
-        self.L = Layouts(self.lay)
-        self.statement, self.list_name = statement_of(ck, path)
+        from teacher.train import save30
+        self.net, ck = load(path, device)
+        self.statement, self.list_name = save30.statement_of(ck, path)
         zonemap.set_folder(zones_dir)
         self.dims = [int(x) for x in ck["action_dims"]]
         assert tuple(self.dims) == tuple(TP.ACTION_DIMS)
         self.mean, self.var = np.asarray(ck["obs_mean"]), np.asarray(ck["obs_var"])
-        self.H2L, self.BEL_L = self.lay["H2L"], self.lay["BEL_L"]
+        self.H2L, self.BEL_L = TP.H2L, TP.BEL_L
         self.TRK_L = self.H2L["trk22"]
         self.btokL = ck["btoken"]
         rf = ck.get("rule_fade") or {}
@@ -232,7 +187,7 @@ class TorchSide:
         self.TOK.see(obs)
         bt = T_(self.TOK.features(np.asarray(pose, np.float32), np.asarray(zmap))).float()
         kft = T_(np.asarray(kf, np.float32))
-        with torch.no_grad(), self.L:
+        with torch.no_grad():
             lg, _, h = net.step(x, self.h, xl=T_(np.asarray(xl, np.float32)), bt=bt, g2=self.H2S.adds(net.head2))
             zl = net.zl
             s_keep = self.H2S.s
@@ -311,7 +266,7 @@ class TorchSide:
 
     def legs_logits(self, xl):
         x = torch.from_numpy(np.ascontiguousarray(np.asarray(xl, np.float32)[:, :self.net.legs[0].in_features])).to(self.dev)
-        with torch.no_grad(), self.L:
+        with torch.no_grad():
             return TP.legs_fwd(self.net, x).cpu().numpy()
 
 

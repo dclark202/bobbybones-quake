@@ -264,9 +264,9 @@ def build_jobs(a, work):
     sys.path.insert(0, HERE)
     sys.path.insert(0, os.path.join(HERE, "game"))
     import settings
-    from teacher.teacher import Teacher
     zones = settings.repo("sim/zones")
     if a.numpy:                                              # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
+        from teacher.teacher import Teacher
         he_t, op_t = Teacher(a.he, 1, zones), Teacher(a.opp, 2, zones)
     else:                                                    # (W-059: the checks' one player, checks/torch_seats.py; the saves' records only here)
         from checks.torch_seats import Record
