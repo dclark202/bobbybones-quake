@@ -2,8 +2,8 @@
 each with the function that takes the game before the change to what the game after it must hold.
 
 A replay compares every attribute of the game's state with the reference recording's hash; a narrowed attribute's hash differs from
-it by construction. Its proof is a second replay of the game before the change, alongside: that game's attribute, put through the
-function here, must hash like the new game's on every frame (play.py --watch, with --project on the game before; compare_watch.py).
+it by construction, so play.py lists it as narrowed instead of failing it. (Each was proven at the carry by a second replay of the
+game before the change, its attribute put through the function here: docs/design/CARRY_REPORT.md.)
 
     NARROWED[name] = (what was cut, old value -> the new game's value)"""
 import numpy as np
@@ -44,11 +44,3 @@ NARROWED = {
     "evd_hist": ("the enemy's believed stack's delay history: 6 columns -> 1 (the pickups' clock)", _evd),
 }
 
-
-# The changes after part 1 (the moment bank's cut, the frame's record, the inputs declared by name), proven against part 1's game
-# (commit 9f4996a, git archive under data/carry/tree_9f4996a) replayed alongside: play.py --states --project puts that game's
-# attributes named here through their function, and compare_states.py compares every attribute of the two games, frame by frame.
-#     SINCE_PART1[name] = (what changed, part 1's value -> the new game's value)
-SINCE_PART1 = {
-    "stats": ("the moment bank's counters (moments), cut with the bank", lambda d: {k: v for k, v in d.items() if k != "moments"}),
-}

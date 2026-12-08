@@ -1,9 +1,9 @@
-"""The replay proof's shared parts: the light-load pin, the state digest, the coverage recorder.
+"""The replay's shared parts: the light-load pin (also the names' suite's runner's), the state digest.
 
-The proof (docs/design/CARRY_PLAN.md, stages 0 to 4): the same seeds and the same action stream fed to the reference game (the
-first repository's code at 47f2017 with 3.0c's settings) and to this repository's game, compared on every frame: the full state
-(every attribute of the game object, hashed; the random generators' states), every input column a player is given, the movement
-network's inputs, and the pay."""
+The replay (tests/replay/play.py): the same seeds and the same action stream fed to the reference game's recording (the first
+repository's code at 47f2017 with 3.0c's settings) and to this repository's game, compared on every frame: the full state (every
+attribute of the game object, hashed; the random generators' states), every input column a player is given, the movement network's
+inputs, and the pay."""
 import ctypes
 import hashlib
 import os
@@ -127,74 +127,4 @@ def state_digest(env, slow=None, full=True):
         out[k] = digest(v)
         if full and slow is not None and time.perf_counter() - t > 0.005:
             slow.add(k)
-    return out
-
-
-def moments_digest(bank, obs_cols=None):
-    """the saved moments (the game's mom_bank: two banks of moments) hashed by name: {"b<bank>.<k>.<field>.<name>": hash}. A moment's
-    inputs (obs) are taken at obs_cols first when given (a game that saved all its columns: list 30c's are compared)"""
-    import numpy as np
-    out = {}
-    for bi, b in enumerate(bank):
-        for k, mo in enumerate(b):
-            for f, v in mo.items():
-                if f == "obs":
-                    v = np.asarray(v)
-                    if obs_cols is not None and v.shape[1] != len(obs_cols):
-                        v = v[:, obs_cols]
-                    out["b{}.{}.obs".format(bi, k)] = digest(v)
-                elif isinstance(v, dict):
-                    for nm, x in v.items():
-                        out["b{}.{}.{}.{}".format(bi, k, f, nm)] = digest(x)
-                else:
-                    out["b{}.{}.{}".format(bi, k, f)] = digest(v)
-    return out
-
-
-class Coverage:
-    """the lines of chosen source files executed at least once (sys.monitoring: each line reported once, then switched off)"""
-    TOOL = 4
-
-    def __init__(self, files):
-        self.files = {os.path.normcase(os.path.abspath(f)) for f in files}
-        self.hit = {f: set() for f in self.files}
-        self._known = {}
-
-    def _line(self, code, line):
-        f = self._known.get(code.co_filename)
-        if f is None:
-            f = os.path.normcase(os.path.abspath(code.co_filename))
-            self._known[code.co_filename] = f
-        if f in self.hit:
-            self.hit[f].add(line)
-        return sys.monitoring.DISABLE
-
-    def start(self):
-        mon = sys.monitoring
-        mon.use_tool_id(self.TOOL, "carry-coverage")
-        mon.register_callback(self.TOOL, mon.events.LINE, self._line)
-        mon.set_events(self.TOOL, mon.events.LINE)
-
-    def stop(self):
-        mon = sys.monitoring
-        mon.set_events(self.TOOL, 0)
-        mon.register_callback(self.TOOL, mon.events.LINE, None)
-        mon.free_tool_id(self.TOOL)
-
-    def result(self):
-        return {f: sorted(v) for f, v in self.hit.items()}
-
-
-def executable_lines(path):
-    """the line numbers of a source file that hold code (the lines a coverage run can report)"""
-    src = open(path, encoding="utf-8").read()
-    code = compile(src, path, "exec")
-    out = set()
-    stack = [code]
-    while stack:
-        c = stack.pop()
-        for _, _, ln in c.co_lines():
-            if ln is not None:
-                out.add(ln)
-        stack.extend(k for k in c.co_consts if hasattr(k, "co_lines"))
     return out

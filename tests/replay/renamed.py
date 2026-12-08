@@ -1,6 +1,6 @@
 """The game's state attributes renamed for plain names (W-038), old name -> new name. The replay compares a game's state with a
 recording's (or with an older game's) by attribute name: an attribute of the game under its new name is compared with the
-recording's under its old one (play.py, compare_states.py)."""
+recording's under its old one (play.py)."""
 RENAMED = {
     "_a2_dang": "_aim_vs_world_deg",
     "_air_land_f": "_frames_since_landing",
