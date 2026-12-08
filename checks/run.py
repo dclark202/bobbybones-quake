@@ -4,7 +4,7 @@ tools/duel_eval.py with --games 20 --minutes 10 --procs 2 --swap --round 600 --o
 repository: the game's settings from the settings file, each save's per-player block from the save (teacher/train/save30.py player_block).
 
     python -m checks.run --he <save> --opp <save> --out <folder> [--maps a,b,...] [--games 20] [--minutes 10] [--seed 100]
-                         [--settings <file>] [--player he|file] [--procs 8] [--label <text>] [--device cuda|cpu] [--resume]
+                         [--settings <file>] [--player he|file] [--procs 8] [--label <text>] [--resume]
 
 The player (W-059; the one player since the integration, d30i): every save through checks/torch_seats.py (torch_policy's network, the
 trainer's draw, each side under its own saved settings).
@@ -32,13 +32,9 @@ BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
 PEOPLE = "people: the owner 0.91 / 2%; the pros 1.37 / 7%"
 
 
-CARD_ENV = os.environ.get("CUDA_VISIBLE_DEVICES")          # (W-059) the card as this process was given it: the torch check's games may use it
-
-
-def lower_priority(card=False):
-    """this process below normal (Windows); no graphics card unless card (the torch check's game processes: checks/torch_seats.py device())"""
-    if not card:
-        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+def lower_priority():
+    """this process below normal (Windows), no graphics card (the check's games play on the CPU: checks/torch_seats.py device())"""
+    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -286,7 +282,7 @@ def build_jobs(a, work):
                 continue
             jobs.append(dict(settings=os.path.abspath(a.settings), player=player, map=mp, games=g, minutes=a.minutes, seed=a.seed + 17 * k,
                              swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp), seat_settings=ss, blocks=blocks,
-                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True, device=a.device,
+                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True,
                              _out=os.path.join(work, "job_{}_{}.json".format(mp, k))))
     told = dict(settings=os.path.abspath(a.settings), player="his save's block" if player else "the file's", seat_settings=ss,
                 seat_blocks="each side's own, whole (set_seat_block)", block_not_played=not_played,
@@ -302,10 +298,8 @@ def run_jobs(jobs, procs, log):
             j = pend.pop(0)
             jf = j["_out"][:-5] + "_in.json"
             json.dump({k: v for k, v in j.items() if k != "_out"}, open(jf, "w"))
-            env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
-            env_.pop("CUDA_VISIBLE_DEVICES", None)           # (the torch check plays as the rollout: on the card when it is free)
-            if CARD_ENV is not None:
-                env_["CUDA_VISIBLE_DEVICES"] = CARD_ENV
+            env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",
+                        CUDA_VISIBLE_DEVICES="-1")           # (one thread a game, no card: checks/torch_seats.py device())
             p = subprocess.Popen([sys.executable, "-m", "checks.arena", jf, j["_out"]], cwd=HERE, creationflags=NO_WINDOW | BELOW_NORMAL,
                                  stdout=open(j["_out"] + ".log", "w"), stderr=subprocess.STDOUT, env=env_)
             live.append((j, p))
@@ -332,7 +326,6 @@ def main(argv=None):
     ap.add_argument("--player", choices=("he", "file"), default="he")
     ap.add_argument("--procs", type=int, default=8)
     ap.add_argument("--label", default="")
-    ap.add_argument("--device", default=None, choices=("cuda", "cpu"), help="the torch check's device (none: the card when free, as the rollout)")
     ap.add_argument("--resume", action="store_true", help="play only the jobs of --out that have no result yet (a job that failed)")
     a = ap.parse_args(argv)
     lower_priority()

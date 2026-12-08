@@ -69,8 +69,7 @@ def one(mp, games, minutes, seed, out):
     ss = seat_settings(t, S)
     file_block = {k: getattr(S, k) for part in S.parts if part.startswith("player.") for k in S.parts[part]}   # (every seat the file's, as measured)
     job = dict(settings=settings.DEFAULT, player=None, map=mp, games=games, minutes=minutes, seed=seed, swap=False, he=save, opp=save,
-               seat_settings=dict(he=ss, opp=ss), blocks=dict(he=file_block, opp=file_block), rounds=[float(t.round_secs)] * 2, pin=True,
-               device="cpu")
+               seat_settings=dict(he=ss, opp=ss), blocks=dict(he=file_block, opp=file_block), rounds=[float(t.round_secs)] * 2, pin=True)
     t0 = time.time()
     A.play(job)
     json.dump(dict(map=mp, n=int(acc["n"]), s=acc["s"].tolist(), q=acc["q"].tolist(), nz=acc["nz"].tolist(), secs=time.time() - t0),

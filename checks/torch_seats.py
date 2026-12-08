@@ -5,6 +5,8 @@ network and through the frame's draw the trainer's rollout uses (teacher/train/d
     drv = TorchSeats([(seats, side, seed), ...], mapname)        the arena's driver, in place of teacher/play.py's SeatsDriver
     drv.start(env); a = drv.frame(env, groups, clock=...)        the calls before env.step(a) of one frame -> a [n, 13 + 1]
 
+Where (d30i): on the CPU, one torch thread a game process (device(): measured faster than the card for this shape).
+
 What a frame does, for every side in turn and then for all seats at once (teacher/play.py's frame and teacher/policy.py's act are the
 specification of what is not the draw; their order is kept):
   his inputs taken by name (the save's statement) and normalised (the trainer's norm: clipped, rounded to half precision); the brain's
@@ -39,23 +41,18 @@ N_ACTIONS = 13
 LEGS_IN, BRAIN_READ, AHEAD_IN = True, True, True             # (teacher/play.py's constants: the values 3.0c's end check played)
 
 
-CARD_FREE_GB = 3.0                                           # (the card is used when at least this much of its memory is free at the game's start)
+THREADS = 1                                                  # (torch's threads a game process: one; a check plays its games side by side)
+DEVICE = ("cpu", "the CPU, one thread a game (d30i: measured faster than the card for one game's seats a frame, alone 33.4 against 20.9 "
+                 "frames a second, eight at once 29.7 against 4.7)")
 
 
-def device(want=None):
-    """(the device, why) the torch check plays on: as the trainer's rollout plays, on the graphics card, where the attention part runs at
-    bfloat16 (teacher/attn.py ATTN_AMP, on unless ATTN_AMP=0) and TF32 is off (trainer30.py 1444, 1471); the CPU (32-bit floats) when
-    there is no card or less than CARD_FREE_GB of it is free (a running trainer holds most of it). want: "cuda" or "cpu" to force"""
-    if want == "cpu" or not torch.cuda.is_available():
-        return "cpu", "asked" if want == "cpu" else "no card"
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    free, total = torch.cuda.mem_get_info()
-    if want != "cuda" and free < CARD_FREE_GB * 2 ** 30:
-        return "cpu", "the card has {:.1f} of {:.1f} GB free (under {} GB)".format(free / 2 ** 30, total / 2 ** 30, CARD_FREE_GB)
-    import os
-    return "cuda", "the card, {:.1f} of {:.1f} GB free; attention at {}".format(free / 2 ** 30, total / 2 ** 30,
-                                                                          "bfloat16" if os.environ.get("ATTN_AMP", "1") == "1" else "float32")
+def device():
+    """(the device, why) the torch check plays on: the CPU, one torch thread a game process. Measured at the integration (d30i): a game
+    process steps its own 20 seats a frame, batches too small for the card (alone 20.9 frames a second on the card against 33.4 on the
+    CPU), and eight game processes sharing the card each fall to 4.7 frames a second (29.7 on the CPU): the card is never the faster
+    one for this shape, and the trainer holds most of it during a run"""
+    torch.set_num_threads(THREADS)
+    return DEVICE
 
 
 def load(path, device="cpu"):

@@ -49,7 +49,7 @@ def start(run_dir, save, update):
     p = subprocess.Popen([_quiet_python(), "-m", "checks.trainer_entry", run_dir, he, str(int(update))], cwd=HERE,
                          creationflags=NO_WINDOW | BELOW_NORMAL, stdin=subprocess.DEVNULL, stdout=open(os.path.join(out, "start.log"), "w"),
                          stderr=subprocess.STDOUT, close_fds=True,
-                         env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1"))   # (the card: the torch check's games, checks/torch_seats.py device())
+                         env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))   # (the games on the CPU)
     return p.pid
 
 

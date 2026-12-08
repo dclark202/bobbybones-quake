@@ -53,5 +53,6 @@ The reaper then ends the rest as above.
 
 Every 20 updates and at the end: 200 games on the ten maps against 3.0c's end (`data\runs\start_30d_from_30c\control_30c_end.pt`,
 label `control_30c_end`), the one control. Both sides play through the checks' one player (`checks\torch_seats.py`: torch_policy's
-network and the rollout's own draw, `teacher\train\draw30.py`), each side's seats under its own save's whole player block; on the
-graphics card when 3 GB of it is free, else on the CPU. Results: `data\runs\duel_gru_3_0d\checks\`.
+network and the rollout's own draw, `teacher\train\draw30.py`), each side's seats under its own save's whole player block; every
+game on the CPU, one thread a game process, 8 at a time (`checks\torch_seats.py` device(): measured faster than the card for this
+shape). Results: `data\runs\duel_gru_3_0d\checks\`.

@@ -10,7 +10,7 @@ are duel_eval's, unchanged in meaning.
 A job (json): settings (a settings file's path), player (the [player] block laid over it, or null: the file's own), map, games (two-seat
 matches in the game), minutes, seed, he / opp (save paths), swap (he on the odd seats), seat_settings (each side's own target hold,
 free contact, weapon choice and delays: {"he": {...}, "opp": {...}}, as the first repository's check gave them per seat), blocks
-(each side's save's whole [player] block as one table: {"he": {...}, "opp": {...}}), device (the torch player's: none, the card when free).
+(each side's save's whole [player] block as one table: {"he": {...}, "opp": {...}}). The games play on the CPU (checks/torch_seats.py device()).
 
 What the first repository's play() did that is not here: the scripted opponents (a check here is two saved players), the measuring hooks
 (BRANCH_HOOK, CY_REC), the per-seat weapon push (no save of 3.0c's line uses it), the instruction, near-row and via-point calls (the
@@ -110,10 +110,8 @@ def play(job):
     mp, games, minutes, seed, swap = job["map"], int(job["games"]), float(job["minutes"]), int(job["seed"]), bool(job["swap"])
     zones = settings.repo("sim/zones")
     from checks.torch_seats import TorchSeats as Driver, TorchSide as Side   # (the checks' one player: torch_policy's network, the rollout's draw)
-    import torch
-    torch.set_num_threads(1)                                 # (one core a game process)
     from checks.torch_seats import device as device_
-    DEV_ = device_(job.get("device"))
+    DEV_ = device_()                                         # (the CPU, one torch thread a game process)
     dkw_ = dict(device=DEV_[0])
     pol = Side(job["he"], 1, zones, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
     opp_pol = Side(job["opp"], 2, zones, **dkw_)
@@ -182,7 +180,7 @@ def play(job):
     SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in env.stats]
     st0 = {k: np.array(env.stats[k], np.float64).copy() for k in SK}
     side = (np.arange(n) + int(swap)) % 2
-    from checks.d30_readouts import Watch                     # (3.0d) the card's readouts at every check, both sides (checks/d30_readouts.py)
+    from checks.d30_readouts import Watch                     # (3.0d) the card's readouts (docs/runs/3.0d/CARD.md) at every check, both sides (checks/d30_readouts.py)
     drv.watch = Watch(E, env, side)
     SN_ = list(E.STYLES) if hasattr(env, "style") else ["general"]
     NS_, SZ_ = len(SN_), np.zeros(n, np.int64)
@@ -329,7 +327,7 @@ def main():
     job = json.load(open(sys.argv[1]))
     if job.get("pin"):
         from checks.run import lower_priority
-        lower_priority(card=True)
+        lower_priority()
     res = play(job)
     with open(sys.argv[2], "w") as fh:
         json.dump(res, fh, default=_plain)
