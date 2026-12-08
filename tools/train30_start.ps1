@@ -15,7 +15,10 @@ $RF = Join-Path $ROOT ("docs\runs\" + $Run + "\run.toml")
 $LOG = Join-Path $ROOT ("docs\runs\" + $Run + "\" + $(if ($DryRun) { "start_dryrun.log" } else { "start.log" }))
 function Log($m) { $l = (Get-Date -Format "MM-dd HH:mm:ss ") + $m; Add-Content -Path $LOG -Value $l; $l }
 $PYI = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object { $_ -match '^python\s*=' })
-$PY = Join-Path $env:USERPROFILE "anaconda3\python.exe"          # (the pinned interpreter: settings\interpreter.toml says its versions)
+$PYW_ = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object { $_ -match '^\s*windows\s*=\s*"([^"]+)"' } | Select-Object -First 1)
+if ($null -eq $PYW_) { "settings\interpreter.toml names no interpreter ([where] windows): not started"; exit 1 }
+$PY = Join-Path $env:USERPROFILE (([regex]::Match($PYW_, '"([^"]+)"')).Groups[1].Value -replace '/', '\')   # (the pinned interpreter: settings\interpreter.toml)
+if (-not (Test-Path $PY)) { "THE PINNED INTERPRETER IS NOT AT $PY (settings\interpreter.toml [where]): not started"; exit 1 }
 if (-not (Test-Path $RF)) { "NO RUN FILE $RF : not started"; exit 1 }
 Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + " (" + $PYI + ")")
 $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*trainer30.py*" -and $_.Name -like "python*" })

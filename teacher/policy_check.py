@@ -6,16 +6,8 @@ import torch
 from teacher import legs_unify as LU_
 from teacher import win_value as win_value_
 
-H = 512
-ACTION_DIMS = (3, 3, 3, 61, 35, 2, 10, 2, 2, 2, 17, 2, 3)
-LEGS_D = 66
-RULE_FADE_G = 1.0
-TURN_MID_G = 1.0
-BTOK_GATE = 1.0
-HOLD_OUT = -1e4
-LEGS_SMOOTH_M = 0.0
-BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")
-MOVE_AIM_PFX = "move_aim."
+from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M, MOVE_AIM_PFX,
+                                    RULE_FADE_G, TURN_MID_G)
 
 
 def _eq(a, b):

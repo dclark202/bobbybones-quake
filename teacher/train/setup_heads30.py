@@ -18,6 +18,7 @@ from teacher import slowplan as slowplan_
 from teacher import tracker as tracker_
 from teacher import win_value as wv_
 from teacher.train import settings30
+from teacher.train.ctx30 import require
 from teacher.train.worker30 import Fingers
 
 
@@ -31,8 +32,9 @@ def _setup_win_value_and_rings(ctx):
     ctx.SPR_GEN, ctx.SPR_RING, ctx.SPR_G, ctx.SPR_G0 = torch.Generator().manual_seed(4052), [None], [0], {}
     ctx.R24 = ctx.R24_OPT = ctx.R24_L = ctx.R24_IX = None
     ctx.R24_RING, ctx.R24_HIST, ctx.R24_G, ctx.R24_G0 = [None], [None], [0], {}
-    assert ctx.BEL and set(ctx.groups) == {2}
-    assert a.steps % (ctx.BK * a.win_value_every) == 0
+    require(ctx.BEL and set(ctx.groups) == {2}, "the win value reads the brain's state, in duels only (group 2)")
+    require(a.steps % (ctx.BK * a.win_value_every) == 0, "steps {} is not a whole number of the win value's kept ticks ({} x {})".format(
+        a.steps, ctx.BK, a.win_value_every))
     ctx.WV_L = (ctx.WV_CK["layout"] if ctx.WV_CK is not None
                 else wv_.layout(bel=int(ctx.BEL_L["hid"]), mem=ctx.H, hid=a.win_value_hid, every=a.win_value_every,
                                 tick=ctx.BK, gamma=a.win_value_gamma, lam=a.win_value_lam, cal_every=a.win_value_cal_every))
@@ -57,7 +59,7 @@ def _setup_slowplan_and_fight(ctx):
     ctx.PLAN_ST, ctx.PLAN_LOCK = [None], threading.Lock()
     ctx.PIH = bool(ctx.H2 and head2_.has_slowplan(ctx.H2L))
     ctx.PULL_GV, ctx.PLAY_SD = [0.0], {}
-    assert a.plan and ctx.HELD and ctx.PIH
+    require(a.plan and ctx.HELD and ctx.PIH, "the pull needs the slow plan inside the head (plan 1, held 1, a head with its plan)")
     ctx.H2L["slowplan"] = dict(ctx.H2L["slowplan"], every=int(a.plan_every), floor=float(a.pull_floor))
     ctx.PLAN_L = head2_.slowplan_layout(ctx.H2L)
     ctx.PLAN = pol.head2.plan
@@ -101,7 +103,15 @@ def _setup_slowplan_and_fight(ctx):
     ctx.FGT_GV, ctx.FGT_WV, ctx.PRACT_V, ctx.H2_WADD_V, ctx.FGT_GATE_V = [0.0], [0.0], [0.0], [1.0], [-30.0]
     ctx.FGT_BIAS_APPLIED, ctx.FG_ST = [None], [None]
     ctx.LEV_GV = [float(a.lev_g)]
-    assert ctx.FG_CK is not None and ctx.FG_CK["layout"].get("norm") is not None
+    require(ctx.FG_CK is not None and ctx.FG_CK["layout"].get("norm") is not None,
+            "the save has no fight network with its measured norm (fight22)")
+    require(ctx.HELD and ctx.H2 and ctx.BEL and ctx.BTOK_ON and ctx.PIH,
+            "the fight network needs held 1, the pull, the strategy head, the brain and its token")
+    require(bool(ctx.H2L.get("trk22")) and bool(ctx.H2L["trk22"].get("pass")), "the save's head has no tracker with its pass odds (trk22)")
+    require(set(ctx.groups) == {2} and ctx.CTL_ON, "the fight network needs duels and the control lesson (its rows ride on its ring)")
+    miss_ = [c_ for c_ in ("died", "en_in_view", "en_alive", "fo_win", "fo_lose", "ctl_lab", "x", "y", "z", "yaw", "en_fwd", "en_left",
+                           "en_up", "frag", "fragged", "trk_on") if c_ not in ctx.E_.AUX_COLS]
+    require(not miss_, "the game's truth lacks {} (FIGHT_TRUTH, CONTROL_TRUTH, TRACK_TRUTH)".format(miss_))
     assert not (a.demo_coef > 0) and not (a.head2_copy > 0)
     FL = ctx.FG_CK["layout"]
     ctx.FL = FL
@@ -239,7 +249,7 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.CHECKED = set()
     ctx.CARRY = dict(obs=ctx.obs, teach=ctx.teach, hand=ctx.hand, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
                      h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl, rjc=ctx.rjc,
-                     fing=Fingers([f_[8] for f_ in ctx.first]),
+                     fing=Fingers([f_["fingers"] for f_ in ctx.first]),
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],

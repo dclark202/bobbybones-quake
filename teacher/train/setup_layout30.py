@@ -78,13 +78,6 @@ def head_masks(ctx, dc, lv, ll, lo, act=None, so=None, ent=False, lt=None, wl=No
     return out
 
 
-def legs_cat(parts, legs_d):
-    return np.concatenate([
-        p_ if p_ is not None and p_.ndim == 2 and p_.shape[1] == legs_d else np.zeros((len(o_), legs_d), np.float32)
-        for p_, o_ in parts
-    ]).astype(np.float32)
-
-
 def bel_check(ctx, o):
     bo_ = o[:, ctx.BEL_IX]
     nb_ = bo_[:, 0] == 0
@@ -138,15 +131,17 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     ctx.first = first
     worker_specs = []
     for w, f in enumerate(first):
-        n_w = len(f[0])
-        lx_dim = int(f[4].shape[1]) if (f[4] is not None and f[4].ndim == 2) else ctx.LEGS_D
+        n_w = len(f["obs"])
+        if f["aux"] is None or f["legs_x"] is None or f["legs_x"].shape != (n_w, ctx.LEGS_D):
+            raise SystemExit("NOT STARTED: worker {} ({}) gives no aux table or a movement input of shape {} (the movement "
+                             "network reads {} a seat)".format(w, ctx.w_map[w], getattr(f["legs_x"], "shape", None), ctx.LEGS_D))
         worker_specs.append([
-            ShmArraySpec("obs", f[0].shape, f[0].dtype),
-            ShmArraySpec("legs_x", (n_w, lx_dim), np.float32),
+            ShmArraySpec("obs", f["obs"].shape, f["obs"].dtype),
+            ShmArraySpec("legs_x", (n_w, ctx.LEGS_D), np.float32),
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
-            ShmArraySpec("teach", f[1].shape, f[1].dtype),
-            ShmArraySpec("aux", f[2].shape, f[2].dtype),
+            ShmArraySpec("teach", f["teach"].shape, f["teach"].dtype),
+            ShmArraySpec("aux", f["aux"].shape, f["aux"].dtype),
         ])
     ctx.shm_pool = ShmPool(worker_specs)
     for p, desc in zip(pipes, ctx.shm_pool.descriptors):
@@ -213,9 +208,9 @@ def _setup_aux(ctx, a, E_):
     ctx.AUX_KO = (("target", 0, ctx.AUX_NN["target"]), ("strength", 0, 4), ("strength", 4, ctx.AUX_NN["strength"]), ("first", 0, 3), ("first", 3, 6))
     ctx.AUX_KN = tuple(hi_ - lo_ for _, lo_, hi_ in ctx.AUX_KO) + (ctx.AUX_NN["target"],)
     ctx.AUX_COLS = getattr(E_, "AUX_COLS", None)
-    assert ctx.AUX_COLS is not None and all(len(f) > 2 and f[2] is not None for f in ctx.first), "--aux: the game gives no info['aux']"
+    assert ctx.AUX_COLS is not None, "the game names no aux columns (AUX_COLS)"
     ctx.AUX_IX = {k_: i_ for i_, k_ in enumerate(ctx.AUX_COLS)}
-    ctx.aux = np.concatenate([f[2] for f in ctx.first])
+    ctx.aux = np.concatenate([f["aux"] for f in ctx.first])
     fr_ = [int(x_) for x_ in a.aux_frames.split(",")]
     ctx.AUX_FR = (min(fr_[0], a.steps), min(fr_[1], a.steps - a.steps // 4), min(fr_[2], a.steps - a.steps // 4))
     ctx.AUX_SAVE = dict(aux_heads=dict(place=3, appear=2, fight=4, items=2, place_units=1500.0, angle_degrees=90.0, damage_points=100.0,
@@ -394,20 +389,18 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.CMB_ROWS, ctx.CMB_F, ctx.CMB_NCTX = head2_.CMB_ROWS, head2_.CMB_F, head2_.CMB_NCTX
     _setup_workers(ctx, a, ctx.S, RUN, ctx.RUN_UPDATES)
     first = ctx.first
-    ctx.obs = np.concatenate([f[0] for f in first])
-    ctx.teach = np.concatenate([f[1] for f in first])
+    ctx.obs = np.concatenate([f["obs"] for f in first])
+    ctx.teach = np.concatenate([f["teach"] for f in first])
     ctx.hand, ctx.rjl, ctx.rjc = None, np.zeros(len(ctx.obs), np.int8), None
-    ctx.legs_x = legs_cat([(f[4], f[0]) for f in first], ctx.LEGS_D)
+    ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
     ctx.w24_np = None
     ctx.N, ctx.H = len(ctx.obs), a.hidden
     ctx.IF_MAPS = sorted(set(ctx.w_map))
-    ctx.IF_PM = np.concatenate([np.full(len(f[0]), ctx.IF_MAPS.index(ctx.w_map[w]), np.int64) for w, f in enumerate(first)])
+    ctx.IF_PM = np.concatenate([np.full(len(f["obs"]), ctx.IF_MAPS.index(ctx.w_map[w]), np.int64) for w, f in enumerate(first)])
     ctx.IF_OK = np.zeros((len(ctx.IF_MAPS), len(getattr(E_, "INTENTS", ()))), bool)
     for w, f in enumerate(first):
-        for k_ in (f[5] if len(f) > 5 else ()):
+        for k_ in f["route_items"]:
             ctx.IF_OK[ctx.IF_MAPS.index(ctx.w_map[w]), int(k_)] = True
-    ctx.TGT_OK = np.concatenate([np.repeat((np.asarray(f[6], bool) if (len(f) > 6 and f[6] is not None)
-                                            else np.ones(len(getattr(E_, "INTENTS", ())), bool))[None], len(f[0]), 0) for f in first])
     _inspect_ck0(ctx)
     _setup_aux(ctx, a, E_)
     _setup_brain_and_legs(ctx, a, ctx.S, E_)

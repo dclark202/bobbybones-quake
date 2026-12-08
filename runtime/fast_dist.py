@@ -1,7 +1,7 @@
-"""Lightweight categorical distribution without torch.distributions validation overhead."""
+"""A categorical distribution over logits (log_softmax, gather): what the trainer and the checks draw and score with, in place of
+torch.distributions.Categorical and its per-call argument checks. Nothing in the trainer or the checks makes a torch.distributions
+object, so no process-wide switch is needed or set."""
 import torch
-
-torch.distributions.Distribution.set_default_validate_args(False)
 
 
 class FastCat:

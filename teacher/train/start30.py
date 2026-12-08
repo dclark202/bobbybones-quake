@@ -6,7 +6,8 @@ Called by tools/train30_start.ps1, which launches the command it prints (hidden,
 the interpreter is not the pinned one; settings/game.toml, settings/train30.toml or the run's file do not load; the run folder
 (<runs_dir>/<name>) already holds a policy.pt (nothing is overwritten); the start (the run file's `start`: a folder under the
 repository's root holding policy.pt, opt.pt and snapshots/) is not there; a module the trainer imports is missing (the network's
-modules are W-039's, in teacher/); the checks' entry point (checks/trainer_entry.py, W-039) is missing. Then, unless --dry-run: the
+modules are W-039's, in teacher/); the checks' entry point (checks/trainer_entry.py, W-039) is missing; SPEC.md is stale
+(tools/spec_writer.py --check). Then, unless --dry-run: the
 start's policy.pt, opt.pt, metrics.jsonl and snapshots/ copied into the new run folder. Prints every step, and on its last line
 `COMMAND <python> <trainer> <run file>` and `MASK <hex>`. --dry-run prints the same and copies and starts nothing."""
 import argparse
@@ -64,6 +65,13 @@ def main():
     if missing:
         bad.append("the trainer imports modules this repository does not have: {} (the network's modules: W-039's, in teacher/)".format(
             ", ".join(missing)))
+    import subprocess                                        # SPEC.md is what the code and the settings give (tools/spec_writer.py --check)
+    sp_ = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "spec_writer.py"), "--check"], cwd=ROOT, capture_output=True,
+                         text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    print("SPEC.md: {}".format("what the code and the settings give" if sp_.returncode == 0 else "STALE"))
+    if sp_.returncode != 0:
+        bad.append("SPEC.md is not what the code and the settings give (tools/spec_writer.py --check): {}".format(
+            " ".join((sp_.stdout + sp_.stderr).split())[:600]))
     if not os.path.exists(os.path.join(ROOT, "checks", "trainer_entry.py")):
         bad.append("the checks are missing: checks/trainer_entry.py; a run is checked every {} updates".format(
             a.check_every if a is not None else "?"))

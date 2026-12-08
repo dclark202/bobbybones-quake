@@ -17,7 +17,7 @@ from teacher.train import aux_track30 as AT_
 from teacher.train import ctx30
 from teacher.train import draw30 as DRAW30_
 from teacher.train import pre_rollout30 as PR_
-from teacher.train.setup_layout30 import bel_check, head_masks, legs_cat
+from teacher.train.setup_layout30 import bel_check, head_masks
 from teacher.train.worker30 import Fingers
 
 

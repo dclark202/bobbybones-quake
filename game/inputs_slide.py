@@ -19,10 +19,8 @@ import numpy as np
 
 try:                                                         # (the declarations' own form; inputs_declared is the game's module)
     from input_kinds import Input, Group
-    from game_base1 import VIEW_H, VIEW_H_DUCK
 except ImportError:                                          # pragma: no cover
     from game.input_kinds import Input, Group
-    from game.game_base1 import VIEW_H, VIEW_H_DUCK
 
 DT = 0.025                                                   # a frame [s]
 GRAVITY = 800.0                                              # the game's gravity [units/s^2] (a fall's speed grows by 20 a frame)
@@ -135,6 +133,7 @@ class GameSlidePart:
     def _in_slide(self, F):
         """the seven inputs from the frame's record: the enemy group's values (known_for_aim, enemy_vel, visible) and his own (eye, vel, yaw,
         ground); his eye's height kept from the last call (slide_eye_h) for its crouch speed; the floor under him by one ray down"""
+        from game_base1 import VIEW_H, VIEW_H_DUCK           # (here, not at the top: importing the declarations loads no settings or engine)
         n = F.seats
         eh = np.where(np.asarray(self.duck[:n], bool), VIEW_H_DUCK, VIEW_H).astype(np.float64)
         was = getattr(self, "slide_eye_h", None)

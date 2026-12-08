@@ -2,8 +2,8 @@
 counts its failures, and the flags for a child process (no window, below-normal priority).
 
 The game's data folder: QLBOT2_DATA if set, else `data/game` of the main checkout (a worktree has no data folder of its own); the
-engine's library: QLBOT2_QSIM if set, else `data/carry/qsim.dll` of the main checkout (the first repository's library, the one every
-proof of the carry ran with). The interpreter is the pinned one (settings/interpreter.toml): the settings loader refuses another."""
+engine's library: the settings loader's one default (settings/__init__.py: qsim.dll in that data folder), or QLBOT2_QSIM where set.
+The interpreter is the pinned one (settings/interpreter.toml): the settings loader refuses another."""
 import os
 import subprocess
 import sys
@@ -26,7 +26,6 @@ def setup():
     """paths, data folder and priority for a test process; returns the main checkout's root"""
     main = main_checkout()
     os.environ.setdefault("QLBOT2_DATA", os.path.join(main, "data", "game"))
-    os.environ.setdefault("QLBOT2_QSIM", os.path.join(main, "data", "carry", "qsim.dll"))
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     sys.dont_write_bytecode = True

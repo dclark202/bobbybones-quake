@@ -20,9 +20,7 @@ import os
 import sys
 
 import numpy as np
-import torch
 
-torch.distributions.Distribution.set_default_validate_args(False)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

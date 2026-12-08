@@ -107,7 +107,7 @@ def interpreter_differences():
     with open(INTERPRETER, "rb") as fh:
         want = tomllib.load(fh)
     have = interpreter_versions()
-    return ["{} {} here, {} pinned".format(k, have.get(k), v) for k, v in want.items() if have.get(k) != v]
+    return ["{} {} here, {} pinned".format(k, have[k], want[k]) for k in have if have[k] != want[k]]
 
 
 def check_interpreter():

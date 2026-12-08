@@ -6,3 +6,6 @@
 python = "3.12.7"
 numpy = "2.0.2"
 scipy = "1.13.1"
+
+[where]                                 # where the pinned interpreter is on this machine (read by tools/train30_start.ps1), under the user's
+windows = "anaconda3/python.exe"        # home folder (%USERPROFILE%); pythonw.exe beside it runs the hidden helpers

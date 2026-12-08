@@ -8,6 +8,7 @@ import torch
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import torch_policy as TP
+from teacher.train.ctx30 import require
 
 
 def _make_load_net(ctx):
@@ -261,17 +262,24 @@ def setup_net(ctx):
     if ctx.UNI_GUIDE or ctx.UNI_GATE:
         ctx.UGM = TP.ugm_for(dev)
     ctx.load_net = _make_load_net(ctx)
-    for k_ in ("ATT", "TRK_L", "BEL_L", "TRZ_L", "AH_L", "CTL_L", "H2L", "RF_L", "UNI"):
-        t_ = getattr(TP, k_)
+    for k_ in ("ATT", "TRK_L", "BEL_L", "TRZ_L", "AH_L", "CTL_L", "H2L", "RF_L", "UNI"):   # the trainer's layouts are the network's
+        t_ = getattr(TP, k_)                                 # (the save's; its legs_unify holds three dials torch_policy plays at 0 only)
         if k_ == "UNI":
+            require(all(float(t_.get(d_) or 0.0) == 0.0 for d_ in ("pos_yaw", "soft_floor", "unmap_fade")),
+                    "the save's legs_unify dials pos_yaw, soft_floor, unmap_fade are not all 0: {}".format(
+                        {d_: t_.get(d_) for d_ in ("pos_yaw", "soft_floor", "unmap_fade")}))
             t_ = {d_: v_ for d_, v_ in t_.items() if d_ not in ("pos_yaw", "soft_floor", "unmap_fade")}
-        assert TP._eq(getattr(ctx, k_), t_), "the trainer's {} is not the network's (teacher.torch_policy)".format(k_)
-    assert tuple(ctx.AUX_NEW) == tuple(TP.AUX_NEW) and ctx.H == TP.H
+        require(TP._eq(getattr(ctx, k_), t_), "the trainer's {} is not the network's (teacher.torch_policy)".format(k_))
+    require(tuple(ctx.AUX_NEW) == tuple(TP.AUX_NEW) and ctx.H == TP.H and tuple(ctx.ACTION_DIMS) == tuple(TP.ACTION_DIMS)
+            and ctx.LEGS_D == TP.LEGS_D,
+            "the game's or the save's shapes are not the network's: aux questions {} / {}, memory {} / {}, outputs {} / {}, movement "
+            "inputs {} / {}".format(tuple(ctx.AUX_NEW), tuple(TP.AUX_NEW), ctx.H, TP.H, tuple(ctx.ACTION_DIMS), tuple(TP.ACTION_DIMS),
+                                    ctx.LEGS_D, TP.LEGS_D))
     pol = TP.Policy()
     if ctx.MA_ON:
         TP.add_move_aim(pol, ctx.MA_CK[0])
     elif ctx.MA_CK[1]:
-        raise SystemExit("the start save has the movement-and-aim part and the settings say move_aim false")
+        raise SystemExit("NOT STARTED: the start save has the movement-and-aim part and the settings say move_aim false")
     pol.hold_targets = ctx.HOLD_T
     pol = pol.to(dev)
     with torch.no_grad():

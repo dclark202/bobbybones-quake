@@ -16,6 +16,12 @@ class TrainCtx(SimpleNamespace):
     """Explicit state container passed across trainer30 modules."""
 
 
+def require(ok, reason):
+    """A start or resume that does not fit 3.0d's configuration stops here with its reason (never an assert: those can be off)."""
+    if not ok:
+        raise SystemExit("NOT STARTED: " + reason)
+
+
 def FV_(t_):
     """Leave scalar counter on device in float64."""
     return t_.detach().double()

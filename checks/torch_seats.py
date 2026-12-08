@@ -28,7 +28,6 @@ The 3.0d readouts the check adds (checks/d30_readouts.py) read each frame throug
 import numpy as np
 import torch
 
-torch.distributions.Distribution.set_default_validate_args(False)
 
 from teacher import belief as belief_
 from teacher import btoken
@@ -178,18 +177,9 @@ class TorchSide:
         kft = T_(np.asarray(kf, np.float32))
         with torch.no_grad():
             xl_t = T_(np.asarray(xl, np.float32))
-            dadd, gfn = net.uni_parts(xl_t)
-            g2 = self.H2S.adds(net.head2)
-            xf = net.hx(x)
-            e = net.enc(xf) + net.attn(xf, bt=bt)
-            ein = (e if dadd is None else e + dadd) + g2[0]
-            h = net.gru(ein, self.h)
-            net.zl = zl = h
-            lg_ = head2_.mix_in(net.pi(h), g2, TP.HD_I0)
-            if len(g2) > 5 and g2[5] is not None:
-                lg_ = TP.wkey_add(lg_, g2[5])
-            self.last_legs_add = gfn(h) if gfn is not None else None
-            lg = net.out_(lg_, h, (lambda _: self.last_legs_add) if self.last_legs_add is not None else None)
+            lg, _, h = net.step(x, self.h, xl=xl_t, bt=bt, g2=self.H2S.adds(net.head2), value=False)   # (the trainer's own step)
+            zl = h
+            self.last_legs_add = net.legs_add
             s_keep = self.H2S.s
             if bool(self.k_r.any()):                          # the lever at a keep reading (the frame after the item picker's tick), as the
                 r_ = torch.nonzero(self.k_r).squeeze(1)        # rollout: the brain's state of its tick, the tracker's readouts, his inputs,

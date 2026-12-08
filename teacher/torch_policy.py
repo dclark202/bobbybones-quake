@@ -105,41 +105,34 @@ from teacher import belief as belief_
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
+from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M,  # noqa: F401 (the network's
+                                    MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G)                     # shape, read as TP.<name>)
 from teacher.policy_check import (
-    MOVE_AIM_PFX, _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
+    _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
     layouts_of, load, load_net, player_settings, set_layouts, ugm_for, zero_move_aim,
 )
 from teacher import track as track_
 from teacher import track_z as trz_
 from teacher import win_value as win_value_
 
-ACTION_DIMS = (3, 3, 3, 61, 35, 2, 10, 2, 2, 2, 17, 2, 3)
 OBS_DIM = 907
 V_HEAD = 2
 JE = True
 KS_ON = True
 KS_HEADS = (0, 1, 2, 5, 6, 7)
 I_HEAD = 10
-LEGS_D = 66
 LEGS_DIMS = (3, 3, 2, 9)
 LEGS_KEYS = (True, True, True, False)
 HAND_O, HAND_D = 107, 10
-H = 512
 LONG = True
 AUX = True
 AUX_NEW = ("near",)
 AUX_NN = dict(target=17, strength=13, first=6, near=34)
 TRK_IN = 256
-RULE_FADE_G = 1.0
-TURN_MID_G = 1.0
-BTOK_GATE = 1.0
 NO_SW = True
 HD_I0, HD_W0 = 123, 142
 ZM_O = 119
 HOLD_I0, HOLD_N = 9, 8                                       # (3.0d, A3) the pros' eight holding places among the 17 targets (the game's HOLD_INTENT, HOLD_SLOTS)
-HOLD_OUT = -1e4                                              # ... their scores when the network's HOLD_TARGETS is false: "never", as the zoom's mask
-LEGS_SMOOTH_M = 0.0
-BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")
 # the layouts: the save's own (set_layouts), as main() read them on --resume
 ATT = TRK_L = BEL_L = TRZ_L = AH_L = CTL_L = H2L = RF_L = UNI = INPUTS_CK = UGM = None
 MID30_CACHE = {}
@@ -337,7 +330,10 @@ class Policy(nn.Module):                                     # [3246-3562]
         assert uni_["gate"]
         return dadd, gfn
 
-    def step(self, x, h, xl=None, bt=None, g2=None, rd=None):
+    def step(self, x, h, xl=None, bt=None, g2=None, rd=None, value=True):
+        """one frame of his hands, the one code path of the trainer's rollout and the checks' seats: (his logits, his value [n] or None
+        when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
+        and motor added to his logits, or None) for the readers of the frame."""
         dadd, gadd = self.uni_parts(xl)                      # (--legs-feat, --legs-gate; xl: the branch's inputs of this frame)
         x = self.hx(x)                                       # (--rule-fade) the hands' inputs (the brain is given its own, unfaded)
         e = self.enc(x)
@@ -354,7 +350,9 @@ class Policy(nn.Module):                                     # [3246-3562]
             lg_ = head2_.mix_in(lg_, g2, HD_I0)              # (b1.4a: and the mix)
             if len(g2) > 5 and g2[5] is not None:            # (1.5a) ... and its weapon scores on the weapon key's
                 lg_ = wkey_add(lg_, g2[5])
-        return self.out_(lg_, h, gadd), self.v(h).squeeze(-1), h
+        self.legs_add = gadd(h) if gadd is not None else None
+        lg = self.out_(lg_, h, (lambda _: self.legs_add) if self.legs_add is not None else None)
+        return lg, (self.v(h).squeeze(-1) if value else None), h
 
 
 class JumpCat(FastCat):                                      # [3592-3602]

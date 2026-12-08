@@ -134,11 +134,12 @@ def _num(x):
 
 def write(table):
     """each measured input's average and spread into its declaration (the Input's last two arguments), found by the syntax tree: in
-    game/inputs_declared.py inside its group, else in the module that declares the group (game/hearing_trend.py, game/inputs_slide.py)"""
+    the module that declares its group (game/inputs_declared.py and the two it gathers, game/inputs_decl_own.py and
+    game/inputs_decl_world.py; game/hearing_trend.py and game/inputs_slide.py for theirs)"""
     import ast
     want = {(r["group"], r["input"]): (r["mean"], r["spread"]) for r in table}
     found = set()
-    for f in ("inputs_declared.py", "hearing_trend.py", "inputs_slide.py"):
+    for f in ("inputs_declared.py", "inputs_decl_own.py", "inputs_decl_world.py", "hearing_trend.py", "inputs_slide.py"):
         path = os.path.join(ROOT, "game", f)
         text = open(path, encoding="utf-8").read()
         lines = text.splitlines(keepends=True)

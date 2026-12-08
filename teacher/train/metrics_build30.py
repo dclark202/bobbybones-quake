@@ -326,6 +326,10 @@ def add_head2_pull_rec(ctx, u, rec):
             q_ = lambda x_, y_, d_=4: round(float(x_) / max(1.0, float(y_)), d_)
             rec["weapon"] = dict(frames=int(wa_[0]), pg=q_(wa_[1], wa_[0], 6), clip_share=q_(wa_[2], wa_[0]), kl=q_(wa_[3], wa_[4], 6))
         rec["pay_of"] = dict(hands="the pay table + the win part as today", head_old="his whole pay (the table + the win part)", head_ins=None)
+        if u.agg.get("ji_n"):                                # (JUDGE_ITEMS) the head's win stream a game seat-frame: its size, the judge's
+            jn_ = float(u.agg["ji_n"])                       # without the items, and the items' part (|head - judge|), summed by the workers
+            rec["judge_items"] = dict(head_abs=round(float(u.agg["ji_h"]) / jn_, 7), judge_abs=round(float(u.agg["ji_w"]) / jn_, 7),
+                                      items_abs=round(float(u.agg["ji_d"]) / jn_, 7))
 
 
 def add_aux_and_track_rec(ctx, u, rec):

@@ -15,31 +15,27 @@ from teacher import tracker as tracker_
 from teacher.train import aux_track30 as AT_
 from teacher.train import pre_rollout30 as PR_
 from teacher.train.rollout_step30 import init_rollout_state, run_net_and_draw_step
-from teacher.train.setup_layout30 import head_masks, legs_cat
+from teacher.train.setup_layout30 import head_masks
 from teacher.train.worker30 import Fingers
 
 
-def _gather_shm_steps(ctx, res):
-    """Assemble obs, legs_x, rew, done, teach, aux from ShmPool slots (falling back to pipe payloads)."""
+SHM_FIELDS = ("obs", "legs_x", "rew", "done", "teach", "aux")       # (each worker's large arrays: in its shared-memory slot)
+REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_live", "legs_on", "r_long", "legs_lab", "legs_raw", "solo",
+                "rj_lab", "win_pack", "keep_feat")                    # (each worker's small arrays: in its pipe reply, worker30.worker)
+DELTA_FIELDS = ("rdr", "fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
+
+
+def _gather(ctx, res):
+    """This frame's per-seat arrays of every worker, joined in seat order: {name: array [N, ...]}. The large ones are read from the
+    workers' shared-memory slots (copied out, as the workers write the next frame there), the rest from their pipe replies."""
     slots = ctx.shm_pool.slots
-    obs_list = [slots[w]["obs"] if r[0] is None else r[0] for w, r in enumerate(res)]
-    obs = np.concatenate(obs_list)
-    legs_x = legs_cat(
-        [(slots[w]["legs_x"] if r[15] is None else r[15], obs_list[w]) for w, r in enumerate(res)],
-        ctx.LEGS_D,
-    )
-    rew = np.concatenate([slots[w]["rew"] if r[1] is None else r[1] for w, r in enumerate(res)])
-    done = np.concatenate([slots[w]["done"] if r[2] is None else r[2] for w, r in enumerate(res)]).astype(np.float32)
-    teach = np.concatenate([slots[w]["teach"] if r[5] is None else r[5] for w, r in enumerate(res)])
-    aux_list = [
-        slots[w]["aux"] if r[12] is None else (r[12] if isinstance(r[12], np.ndarray) else np.zeros((len(obs_list[w]), 0), np.float32))
-        for w, r in enumerate(res)
-    ]
-    aux = np.concatenate(aux_list)
-    return obs, legs_x, rew, done, teach, aux
+    g = {k_: np.concatenate([s_[k_] for s_ in slots]) for k_ in SHM_FIELDS}
+    g.update({k_: np.concatenate([r_[k_] for r_ in res]) for k_ in REPLY_FIELDS})
+    g.update({k_: np.concatenate([r_["delta"][k_][0] for r_ in res]) for k_ in DELTA_FIELDS})
+    return g
 
 
-def _update_fight_and_practice(ctx, rs, res, pay4_, fd_, t):
+def _update_fight_and_practice(ctx, rs, pay4_, fd_, t):
     dev, E_ = ctx.dev, ctx.E_
     st_f = rs.FG_["st"]
     mv_ = rs.MINE_F & (st_f[:, 5] > 0)
@@ -101,12 +97,12 @@ def _update_fight_and_practice(ctx, rs, res, pay4_, fd_, t):
         rs.b_hr[t] = pay4_[:, 0].float() + float(ctx.a.win_scale_items) * pay4_[:, 2].float()
 
 
-def _update_held_and_plan_post(ctx, rs, res, live, d, has_snaps, t):
+def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
     dev = ctx.dev
     if not ctx.HELD:
         rs.b_live[t] = live
         return
-    kf_n = torch.from_numpy((np.concatenate([r[23] for r in res])).astype(np.float32)).to(dev)
+    kf_n = torch.from_numpy(g["keep_feat"].astype(np.float32)).to(dev)
     chg_ = kf_n[:, 2] != rs.HD_["kf"][:, 2]
     rs.b_hchg[t] = chg_ & ~rs.b_hfr[t]
     dec_h = rs.b_hfr[t] | chg_
@@ -160,13 +156,13 @@ def _update_held_and_plan_post(ctx, rs, res, live, d, has_snaps, t):
     live = torch.where(rs.b_hon[t], live * dec_h.float(), live)
     live = torch.where(rs.b_fpr[t], torch.zeros_like(live), live)
     rs.HD_["kf"] = kf_n
-    rs.HD_["te"] = torch.from_numpy(np.concatenate([r[3]["trip_end"][0] for r in res])).to(dev) | rs.FG_["pend"]
+    rs.HD_["te"] = torch.from_numpy(g["trip_end"]).to(dev) | rs.FG_["pend"]
     rs.b_live[t] = live
 
 
-def _finalize_logp_and_masks(ctx, rs, res, act, ds, lps, has_snaps, t):
+def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
     dev = ctx.dev
-    ks_ = torch.from_numpy((np.concatenate([r[3]["key_set"][0] for r in res])).astype(np.int64)).to(dev)
+    ks_ = torch.from_numpy(g["key_set"].astype(np.int64)).to(dev)
     dec, live, ll, lo = rs.b_dec[t], rs.b_live[t], rs.b_ll[t], rs.b_lo[t]
     jcode = rs._jcode
     av_ = TP.jump_only(act[:, ctx.V_HEAD], jcode)
@@ -193,7 +189,7 @@ def _finalize_logp_and_masks(ctx, rs, res, act, ds, lps, has_snaps, t):
         lp_ if m_ is None else lp_ * m_
         for lp_, m_ in zip(lps, head_masks(ctx, dec, live, ll, lo, act, rs.b_so[t], lt=live, wl=None, wd=None, rd=_rd_hm))
     )
-    rs.b_lr[t] = torch.from_numpy(np.concatenate([r[16] for r in res])).to(dev)
+    rs.b_lr[t] = torch.from_numpy(g["legs_raw"]).to(dev)
     with torch.no_grad():
         rs.b_llp[t] = TP.legs_lp(rs._lgl, rs.b_lr[t], dec, lo)[0]
     rs.b_logp[t] = rs.b_logp[t] + rs.b_llp[t]
@@ -233,44 +229,45 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         res = [p.recv() for p in pipes]
         tp4_ = time.perf_counter()
         rs.RP_["wait"] += tp4_ - tp3_
-        rs.obs, rs.legs_x, rew_np, done_np, rs.teach, rs.aux = _gather_shm_steps(ctx, res)
-        rs.rdr_np = np.concatenate([r[3]["rdr"][0] for r in res]).astype(np.int8)
+        g = _gather(ctx, res)
+        rs.obs, rs.legs_x, rs.teach, rs.aux = g["obs"], g["legs_x"], g["teach"], g["aux"]
+        rs.rdr_np = g["rdr"].astype(np.int8)
         if ctx.W24_ON:
-            rs.w24_np = np.concatenate([r[3]["w24"][0] for r in res]) if "w24" in res[0][3] else np.zeros((ctx.N, ctx.W24_N), np.float16)
-        rs.b_rew[t] = torch.from_numpy(rew_np).to(dev)
-        rs.FG_["st"] = torch.from_numpy(np.concatenate([r[3]["fg"][0] for r in res])).to(dev)
-        pay4_ = torch.from_numpy(np.concatenate([r[3]["pay4"][0] for r in res])).to(dev)
+            rs.w24_np = np.concatenate([r["delta"]["w24"][0] for r in res]) if "w24" in res[0]["delta"] else np.zeros((ctx.N, ctx.W24_N), np.float16)
+        rs.b_rew[t] = torch.from_numpy(g["rew"]).to(dev)
+        rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
+        pay4_ = torch.from_numpy(g["pay4"]).to(dev)
         rs.FPAY_[t] = pay4_[rs.MI_F][:, :3]
         rs.LVF_[2] += float(pay4_[rs.MI_F][:, 4].sum())
-        if "fgf" in res[0][3]:
-            rs.FG_["F"] = fight22_.cat([r[3]["fgf"][0] for r in res])
+        if "fgf" in res[0]["delta"]:
+            rs.FG_["F"] = fight22_.cat([r["delta"]["fgf"][0] for r in res])
             rs.FG_["has"] = torch.from_numpy(rs.FG_["F"]["has"][:, :9]).to(dev)
-        rs.O22_NOW = np.concatenate([r[3]["o22"][0] for r in res])
-        fd_ = torch.from_numpy(done_np).to(dev)
+        rs.O22_NOW = g["o22"]
+        fd_ = torch.from_numpy(g["done"].astype(np.float32)).to(dev)
         rs.FDN_[t] = fd_[rs.MI_F]
-        _update_fight_and_practice(ctx, rs, res, pay4_, fd_, t)
+        _update_fight_and_practice(ctx, rs, pay4_, fd_, t)
         if tpay_ is not None:
             rs.b_rew[t] += tpay_
-        rs.b_rl[t] = torch.from_numpy(np.concatenate([r[11] for r in res])).to(dev)
+        rs.b_rl[t] = torch.from_numpy(g["r_long"]).to(dev)
         d = fd_
         rs.b_done[t] = d
-        rs.FING_ = Fingers([r[3]["fingers"][0] for r in res])
+        rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
-        wp_ = torch.from_numpy(np.concatenate([r[20] if r[20] is not None else np.zeros((len(r[2]), 3), np.float32) for r in res]))
+        wp_ = torch.from_numpy(g["win_pack"])
         ctx.WV_ST[0].frame(wp_[:, 0], wp_[:, 1], wp_[:, 2] > 0)
-        live = torch.from_numpy((np.concatenate([r[6] for r in res])).astype(np.float32)).to(dev)
-        _update_held_and_plan_post(ctx, rs, res, live, d, has_snaps, t)
-        rs.b_iteach[t] = torch.from_numpy(np.concatenate([r[7] for r in res])).to(dev)
-        jcode = torch.from_numpy((np.concatenate([r[8] for r in res])).astype(np.float32)).to(dev).long()
+        live = torch.from_numpy(g["intent_live"].astype(np.float32)).to(dev)
+        _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t)
+        rs.b_iteach[t] = torch.from_numpy(g["intent_teach"]).to(dev)
+        jcode = torch.from_numpy(g["key_dec"].astype(np.int64)).to(dev)
         rs._jcode = jcode
         rs.b_dec[t] = (jcode == 1).float()
-        rs.b_ll[t] = torch.from_numpy((np.concatenate([r[9] for r in res])).astype(np.float32)).to(dev)
-        rs.b_lo[t] = torch.from_numpy((np.concatenate([r[10] for r in res])).astype(np.float32)).to(dev)
-        rs.b_so[t] = torch.from_numpy((np.concatenate([r[17] for r in res])).astype(np.float32)).to(dev)
-        rs.b_lab[t] = torch.from_numpy(np.concatenate([r[13] for r in res])).to(dev)
-        _finalize_logp_and_masks(ctx, rs, res, act, ds, lps, has_snaps, t)
-        rs.scr = torch.from_numpy((np.concatenate([r[4] for r in res])).astype(np.float32)).to(dev)
-        rs.rjl = np.concatenate([r[18] if r[18] is not None else np.zeros(len(r[2]), np.int8) for r in res]).astype(np.int8)
+        rs.b_ll[t] = torch.from_numpy(g["legs_live"].astype(np.float32)).to(dev)
+        rs.b_lo[t] = torch.from_numpy(g["legs_on"].astype(np.float32)).to(dev)
+        rs.b_so[t] = torch.from_numpy(g["solo"].astype(np.float32)).to(dev)
+        rs.b_lab[t] = torch.from_numpy(g["legs_lab"]).to(dev)
+        _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t)
+        rs.scr = torch.from_numpy(g["script"].astype(np.float32)).to(dev)
+        rs.rjl = g["rj_lab"]
         fr_l = torch.from_numpy(np.ascontiguousarray(rs.aux[:, list(E_.AUX_COLS).index("frag")] > 0.5)).to(dev)
         rs.FG_["fsince"] = torch.where(fr_l, torch.zeros_like(rs.FG_["fsince"]), rs.FG_["fsince"] + 1.0)
         rs.LVF_[0] += float((rs.MINE_F & (rs.FG_["st"][:, 5] > 0)).sum())
@@ -288,7 +285,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         if rs.PIH_PLAY:
             rs.PL_ = torch.where((d > 0)[:, None, None], rs.PU_, rs.PL_)
         for w_, r in enumerate(res):
-            for k, v in r[3].items():
+            for k, v in r["delta"].items():
                 if isinstance(v, list):
                     continue
                 if not ctx.w_move[w_]:
@@ -296,9 +293,9 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
                 if k in ctx.MAP_KEYS:
                     am_ = rs.agg_map.setdefault(ctx.w_map[w_], {})
                     am_[k] = am_.get(k, 0) + v
-            for tr_ in r[3].get("way_trips", ()):
+            for tr_ in r["delta"].get("way_trips", ()):
                 rs.trips.append((ctx.w_map[w_], int(tr_[0]), int(tr_[1]), tr_[2:]))
-            for mk, ek in zip(r[3]["match_of_kill"], r[3]["even_kill"]):
+            for mk, ek in zip(r["delta"]["match_of_kill"], r["delta"]["even_kill"]):
                 if mk >= ctx.w_match[w_] // 2:
                     rs.lk[0 if ek else 1] += 1
         rs.RP_["gather"] += time.perf_counter() - tp4_
@@ -346,6 +343,7 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
             ctx.o22_fail()
     ctx.TRK_G0.pop(upd, None)
     C["o22now"] = rs.O22_NOW
+    C["fg"] = rs.FG_
     ctl_b = None
     if ctx.CTL_ON:
         ctx.CTL_G[0] = ctx.CTL_G0[upd] + T

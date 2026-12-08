@@ -23,9 +23,6 @@ def main():
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--logs", default=None, help="a folder for each file's pytest output (made if missing)")
     a = ap.parse_args()
-    for k in ("QLBOT2_DATA", "QLBOT2_QSIM"):
-        if not os.environ.get(k):
-            raise SystemExit("set {} (tests/names/__init__.py)".format(k))
     pin()
     files = sorted(glob.glob(os.path.join(HERE, "test_*.py")))
     if a.files:
