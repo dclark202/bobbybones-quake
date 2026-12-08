@@ -107,7 +107,7 @@ The length is the owner's. Nothing holds or steps back on its own.
 ## Checks
 
 200 games every 20 updates on the ten maps against **3.0c's end under its own saved settings** (fresh dice, its own targets and
-movement network): the start is the control. Every fourth also against 2.2e's end. At the end, unasked: 3.0d's end in 3.0c's own
+movement network): the start is the control. At the end, unasked: 3.0d's end in 3.0c's own
 game, and each seat under its own hand.
 
 ## Read at every check, both seats, beside the record
@@ -222,7 +222,7 @@ game, and each seat under its own hand.
 1. **The dice's memory: 127 ms, ramped over updates 0 to 25** ("agree").
 2. **The holding places leave his target list now** ("out now").
 3. **The item picker is paid his whole pay, fights included** ("yes"): 0 to 1 over updates 0 to 10.
-4. **The control for the checks is 3.0c's end under its own settings, 2.2e's end every fourth** ("yes").
+4. **The control for the checks is 3.0c's end under its own settings** ("yes"). No check against 2.2e's end: owner 12-07, "I don't need a fourth check against 2.2e, checks against 3.0c only" (W-063).
 5. **Length: "100 / 12 hrs"**: 100 updates, 12 hours at the most (3.0c made 146 updates in 15 hours 43 minutes).
 
 6. **The movement network stays exactly as in 3.0c** (owner 12-07, W-057: "keep 3.0c as is, and simply add on this
