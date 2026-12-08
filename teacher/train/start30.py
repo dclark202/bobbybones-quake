@@ -1,0 +1,144 @@
+"""A run of 3.0c's trainer, made ready (W-045): every check a start needs, then the run folder, then the command to launch.
+
+    python teacher/train/start30.py docs/runs/<run>/run.toml [--dry-run]
+
+Called by tools/train30_start.ps1, which launches the command it prints (hidden, on the settings' cores). Refuses (exit 1) when:
+the interpreter is not the pinned one; settings/game.toml, settings/train30.toml or the run's file do not load; the run folder
+(<runs_dir>/<name>) already holds a policy.pt (nothing is overwritten); the start (the run file's `start`: a folder under the
+repository's root holding policy.pt, opt.pt and snapshots/) is not there; a module the trainer imports is missing (the network's
+modules are W-039's, in teacher/); the checks' entry point (checks/trainer_entry.py, W-039) is missing. Then, unless --dry-run: the
+start's policy.pt, opt.pt, metrics.jsonl and snapshots/ copied into the new run folder. Prints every step, and on its last line
+`COMMAND <python> <trainer> <run file>` and `MASK <hex>`. --dry-run prints the same and copies and starts nothing."""
+import argparse
+import importlib.util
+import os
+import re
+import shutil
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run_file")
+    ap.add_argument("--dry-run", action="store_true")
+    o = ap.parse_args()
+    bad = []
+    import settings
+    try:
+        settings.check_interpreter()
+        S = settings.game()
+        print("the game's settings: {} ({} names)".format(S.path, len(list(S.items()))))
+    except Exception as e:                                   # noqa: BLE001
+        bad.append("the game's settings: {}".format(e))
+    import settings30
+    a = R = None                                           # (the trainer's settings: read as a.<name>, as the trainer reads them)
+    try:
+        a = settings30.load()
+        print("the trainer's settings: {} ({} names)".format(a.path, len(list(a.items()))))
+        R = settings30.run_file(o.run_file, a)
+        print("the run's file: {}: run {}, start {}, at most {} updates, until {}; {} schedules".format(
+            o.run_file, R["run"]["name"], R["run"]["start"], R["run"]["updates"], R["run"]["until"], len(R["schedules"])))
+        for k, v in R.get("settings", {}).items():
+            print("  the run's own setting: {} = {!r}".format(k, v))
+        for s in R["schedules"]:
+            print("  schedule: {name} {from_value} -> {to_value} over updates {from_update} to {to_update}".format(**s))
+        if settings30.minutes_to(R["run"]["until"]) < 60:
+            bad.append("under 60 minutes to the run's stop time {}".format(R["run"]["until"]))
+    except Exception as e:                                   # noqa: BLE001
+        bad.append("the trainer's settings or the run's file: {}".format(e))
+    src = open(os.path.join(HERE, "trainer30.py"), encoding="utf-8").read()
+    mods = sorted(set(re.findall(r"(?m)^\s*import ([a-z_0-9]+)(?: as |$)", src)) | set(re.findall(r"(?m)^\s*from ([a-z_0-9]+) import", src)))
+    sys.path.insert(0, os.path.join(ROOT, "game"))
+    missing = [m for m in mods if importlib.util.find_spec(m) is None]
+    if missing:
+        bad.append("the trainer imports modules this repository does not have: {} (the network's modules: W-039's, in teacher/)".format(
+            ", ".join(missing)))
+    if not os.path.exists(os.path.join(ROOT, "checks", "trainer_entry.py")):
+        bad.append("the checks are missing: checks/trainer_entry.py; a run is checked every {} updates".format(
+            a.check_every if a is not None else "?"))
+    if R is not None:
+        run_dir = os.path.normpath(os.path.join(ROOT, a.runs_dir, R["run"]["name"]))
+        start = os.path.normpath(R["run"]["start"] if os.path.isabs(R["run"]["start"]) else os.path.join(ROOT, *R["run"]["start"].split("/")))
+        print("the run folder: {}".format(run_dir))
+        if os.path.exists(os.path.join(run_dir, "policy.pt")):
+            bad.append("{} already holds a policy.pt (nothing is overwritten)".format(run_dir))
+        need = [os.path.join(start, f) for f in ("policy.pt", "opt.pt")] + [os.path.join(start, "snapshots")]
+        for p in need:
+            if not os.path.exists(p):
+                bad.append("the start is missing {}".format(p))
+        cj = None
+        try:                                                 # (CLAUDE.md rule 21) the control the run is checked against: named and there
+            cj = settings30.checks_json(R, ROOT)
+            print("the checks: every {} updates and at the end, {} games a map against {} ({})".format(
+                a.check_every, cj.get("games", 20), cj["label"], cj["control"]))
+        except Exception as e:                               # noqa: BLE001
+            bad.append("the checks: {}".format(e))
+        if os.path.exists(need[0]):                          # the start's save is 3.0c's network (teacher.torch_policy: the trainer refuses
+            try:                                             # any other at its start too)
+                import torch
+                from teacher import torch_policy as TP
+                from teacher.train.save30 import check_config
+                ck_ = torch.load(need[0], weights_only=False, map_location="cpu")
+                nb_ = [w_ for w_, ok_ in list(check_config(ck_)) + list(TP.check_torch(ck_)) if not ok_]
+                print("the start's save: {} ({})".format(need[0], "3.0c's network" if not nb_ else "NOT 3.0c's network"))
+                bad += ["the start's save is outside 3.0c's configuration: {}".format(w_) for w_ in nb_]
+            except Exception as e:                           # noqa: BLE001
+                bad.append("the start's save does not load: {}".format(e))
+        if os.path.exists(need[0]):                          # (W-045) the blend dials the start's save holds: its value plays, so the
+            bad += save_dials(need[0], a)                    # settings file must name the same (the trainer refuses too, later)
+        if not bad:
+            files = ["policy.pt", "opt.pt"] + (["metrics.jsonl"] if os.path.exists(os.path.join(start, "metrics.jsonl")) else [])
+            snaps = sorted(os.listdir(os.path.join(start, "snapshots")))
+            n_rec = settings30.count_records(os.path.join(start, "metrics.jsonl"))
+            print("{}copy into the run folder: {} and snapshots/ ({} files: the league) from {}; write checks.json there, and start.json "
+                  "(the start brings {} update records: the run's own clock is at run-update 0 before its first rollout)".format(
+                      "(dry run, not done) " if o.dry_run else "", ", ".join(files), len(snaps), start, n_rec))
+            for s in R["schedules"]:
+                print("  at run-update 0 (the first rollout): {} = {!r}".format(s["name"], settings30.value_at(s, 0)))
+            if not o.dry_run:
+                os.makedirs(os.path.join(run_dir, "snapshots"))
+                import json
+                json.dump(cj, open(os.path.join(run_dir, "checks.json"), "w", encoding="utf-8"), indent=1)
+                for f in files:
+                    shutil.copy2(os.path.join(start, f), os.path.join(run_dir, f))
+                for f in snaps:
+                    shutil.copy2(os.path.join(start, "snapshots", f), os.path.join(run_dir, "snapshots", f))
+                settings30.write_start(run_dir, R["run"]["start"], settings30.count_records(os.path.join(run_dir, "metrics.jsonl")))
+    for b in bad:
+        print("REFUSED: " + b)
+    if bad:
+        sys.exit(1)
+    print("LOG {}".format(os.path.join(run_dir, "trainer.log")))
+    print("MASK {}".format(a.trainer_cpu_mask))
+    print("COMMAND {} {} {}".format(sys.executable, os.path.join(HERE, "trainer30.py"), os.path.abspath(o.run_file)))
+
+
+SAVE_DIALS = (("turn_mid_g", "turn_mid30.g"), ("turn_mid_g", "turn_mid_g"), ("legs_smooth_m", "legs_smooth_m"),
+              ("dead_tok_fade", "dead_tok_fade"), ("mid_bias_level", "mid_bias_level"), ("unmap_fade", "unmap_fade"),
+              ("legs_pos_yaw", "legs_pos_yaw"), ("legs_soft_floor", "legs_soft_floor"), ("legs_yaw", "legs_yaw_g"),
+              ("legs_yaw_gate", "legs_yaw_gate"), ("legs_look_fade", "legs_look_fade"))   # (the trainer's resume: SAVE_DIAL_NAMES)
+
+
+def save_dials(path, a):
+    """each blend dial the save holds, printed beside the settings file's value -> the refusals (a value that differs)"""
+    import torch
+    ck = torch.load(path, weights_only=False, map_location="cpu")
+    out = []
+    for n, k in SAVE_DIALS:
+        v = dict(ck["turn_mid30"]).get("g") if k == "turn_mid30.g" and "turn_mid30" in ck else ck.get(k)
+        if v is None:
+            continue
+        v, s = min(1.0, max(0.0, float(v))), getattr(a, n)
+        print("dial {}: the save {} ({}), the settings file {}".format(n, v, k, s))
+        if min(1.0, max(0.0, float(s))) != v:
+            out.append("the save {} holds {} {} and the settings file names {}: set the settings file to the save's value".format(path, k, v, s))
+    return out
+
+
+if __name__ == "__main__":
+    main()

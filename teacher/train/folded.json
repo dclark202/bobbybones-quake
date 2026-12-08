@@ -1,0 +1,414 @@
+{
+ "about": "the folds' tests a kept trainer setting decides (teacher/train/proof/make_folded.py from fold1.json, fold2.json); settings30.check_folded refuses a value that changes one",
+ "by_setting": {
+  "ahead": [
+   [
+    "a.ahead",
+    true,
+    {}
+   ]
+  ],
+  "ahead_start": [
+   [
+    "a.ahead_start >= 0",
+    true,
+    {}
+   ]
+  ],
+  "ahead_warm": [
+   [
+    "a.ahead_warm > 0",
+    true,
+    {}
+   ]
+  ],
+  "anchor_p": [
+   [
+    "a.anchor_p > 0",
+    true,
+    {}
+   ]
+  ],
+  "aux_trunk": [
+   [
+    "a.aux_trunk >= 1.0",
+    false,
+    {}
+   ]
+  ],
+  "belief_lr_scale": [
+   [
+    "a.belief_lr_scale >= 0",
+    true,
+    {}
+   ]
+  ],
+  "btoken_start": [
+   [
+    "a.btoken_start >= 0",
+    true,
+    {}
+   ]
+  ],
+  "control_start": [
+   [
+    "a.control_start >= 0",
+    true,
+    {}
+   ],
+   [
+    "a.control_start < 0",
+    false,
+    {}
+   ]
+  ],
+  "control_warm": [
+   [
+    "a.control_warm > 0",
+    true,
+    {}
+   ]
+  ],
+  "demo_coef": [
+   [
+    "a.demo_coef > 0",
+    false,
+    {}
+   ],
+   [
+    "a.demo_coef <= 0",
+    true,
+    {}
+   ]
+  ],
+  "ent_heads": [
+   [
+    "a.ent_heads",
+    true,
+    {}
+   ]
+  ],
+  "fade_start": [
+   [
+    "a.fade_start >= 0",
+    true,
+    {}
+   ]
+  ],
+  "h2_wadd": [
+   [
+    "a.h2_wadd >= 0",
+    true,
+    {}
+   ]
+  ],
+  "head2_add": [
+   [
+    "a.head2_add",
+    true,
+    {}
+   ]
+  ],
+  "head2_copy": [
+   [
+    "a.head2_copy > 0",
+    false,
+    {}
+   ]
+  ],
+  "head2_gate": [
+   [
+    "a.head2_gate >= 0",
+    true,
+    {}
+   ]
+  ],
+  "head2_lam": [
+   [
+    "a.head2_lam > 0",
+    true,
+    {}
+   ]
+  ],
+  "head2_open": [
+   [
+    "a.head2_open > 0",
+    false,
+    {}
+   ]
+  ],
+  "head2_wpg": [
+   [
+    "not (WMED and WCR and (float(a.head2_wpg) > 0))",
+    true,
+    {
+     "WMED": false
+    }
+   ]
+  ],
+  "held": [
+   [
+    "not NR_ON or (H2 and a.held)",
+    true,
+    {
+     "NR_ON": false
+    }
+   ]
+  ],
+  "held_g": [
+   [
+    "a.held_g >= 0",
+    true,
+    {}
+   ]
+  ],
+  "kl_heads": [
+   [
+    "not DEC and a.kl_heads and (update % a.kl_heads == 0 or update <= 20)",
+    false,
+    {
+     "DEC": true
+    }
+   ]
+  ],
+  "learn_nosync": [
+   [
+    "a.learn_nosync",
+    true,
+    {}
+   ]
+  ],
+  "legs_learn": [
+   [
+    "a.legs_learn <= 0 or LEGS_IN",
+    true,
+    {
+     "LEGS_IN": true
+    }
+   ],
+   [
+    "a.legs_learn > 0",
+    true,
+    {}
+   ]
+  ],
+  "lever": [
+   [
+    "not a.lever or FGT",
+    true,
+    {
+     "FGT": true
+    }
+   ]
+  ],
+  "lever_fix24": [
+   [
+    "a.lever_fix24 and FGR.get('it_px') is not None and (NE_ > 0)",
+    false,
+    {}
+   ],
+   [
+    "int(a.lever_fix24) == 1",
+    false,
+    {}
+   ]
+  ],
+  "lr_minutes": [
+   [
+    "a.lr_minutes > 0",
+    true,
+    {}
+   ]
+  ],
+  "lr_warm": [
+   [
+    "a.lr_warm > 0",
+    true,
+    {}
+   ]
+  ],
+  "lr_warm_start": [
+   [
+    "a.lr_warm_start >= 0",
+    true,
+    {}
+   ]
+  ],
+  "norm_sum_l2": [
+   [
+    "a.norm_sum_l2",
+    false,
+    {}
+   ],
+   [
+    "a.norm_sum_l2 and UNI_ON and (H2_L2_[0] > 0) and (not VW_ON)",
+    false,
+    {}
+   ]
+  ],
+  "plan": [
+   [
+    "not OUTL or (OUT_HAS and PULL and PIH and a.plan and HELD)",
+    true,
+    {
+     "OUTL": false,
+     "PULL": true
+    }
+   ],
+   [
+    "not SHALF or (SH_HAS and PULL and PIH and a.plan and HELD and head2_.has_goal(H2L))",
+    true,
+    {
+     "PULL": true,
+     "SHALF": false
+    }
+   ],
+   [
+    "a.plan",
+    true,
+    {}
+   ]
+  ],
+  "pull_g": [
+   [
+    "a.pull_g >= 0",
+    true,
+    {}
+   ]
+  ],
+  "pull_h": [
+   [
+    "a.pull_h >= 0",
+    true,
+    {}
+   ]
+  ],
+  "rj_teach_trunk": [
+   [
+    "0.0 <= a.rj_teach_trunk <= 1.0",
+    true,
+    {}
+   ]
+  ],
+  "rule_fade_start": [
+   [
+    "a.rule_fade_start >= 0",
+    true,
+    {}
+   ]
+  ],
+  "track_z": [
+   [
+    "a.track_z",
+    true,
+    {}
+   ]
+  ],
+  "win_value_start": [
+   [
+    "a.win_value_start >= 0",
+    true,
+    {}
+   ],
+   [
+    "a.win_value_start < 0",
+    false,
+    {}
+   ]
+  ],
+  "win_value_warm": [
+   [
+    "a.win_value_warm > 0",
+    true,
+    {}
+   ]
+  ]
+ },
+ "contradicted": [
+  {
+   "file": {
+    "clean_fade": 0.0
+   },
+   "kept": false,
+   "line": 2894,
+   "log": "fold1.json",
+   "test": "a.clean_fade >= 0"
+  }
+ ],
+ "fixed": {
+  "ahead": "default",
+  "ahead_start": 17278.807862214246,
+  "ahead_warm": 60.0,
+  "anchor_p": 0.24,
+  "aux_trunk": 0.0,
+  "belief_lr_scale": 2.5,
+  "btoken_start": 17278.807862214246,
+  "control_start": 19593.9,
+  "control_warm": 60.0,
+  "demo_coef": 0.0,
+  "ent_heads": "0,0,0.25,0,0,0,0.5,0,1,1,0.1,0.1,0",
+  "fade_start": 7214.898282571636,
+  "h2_wadd": 0.0,
+  "head2_add": 1,
+  "head2_copy": 0.0,
+  "head2_gate": 0.0,
+  "head2_lam": 0.998,
+  "head2_open": 0.0,
+  "head2_wpg": 0.0,
+  "held": 1,
+  "held_g": 1.0,
+  "kl_heads": 1,
+  "learn_nosync": 1,
+  "legs_learn": 1.0,
+  "lever": 1,
+  "lever_fix24": 0,
+  "lr_minutes": 1440.0,
+  "lr_warm": 60.0,
+  "lr_warm_start": 27088.03,
+  "norm_sum_l2": 0,
+  "plan": 1,
+  "pull_g": 2.0,
+  "pull_h": 0,
+  "rj_teach_trunk": 0.05,
+  "rule_fade_start": 18411.038983547685,
+  "track_z": "zone:0.5,spd:0.25,dir:0.25",
+  "win_value_start": 19593.9,
+  "win_value_warm": 60.0
+ },
+ "refuse_example": {
+  "ahead": "",
+  "ahead_start": -1,
+  "ahead_warm": 0,
+  "anchor_p": 0,
+  "aux_trunk": 1,
+  "belief_lr_scale": -1,
+  "btoken_start": -1,
+  "control_start": -1,
+  "control_warm": 0,
+  "demo_coef": 1,
+  "ent_heads": "",
+  "fade_start": -1,
+  "h2_wadd": -1,
+  "head2_add": 0,
+  "head2_copy": 1,
+  "head2_gate": -1,
+  "head2_lam": 0,
+  "head2_open": 1,
+  "held_g": -1,
+  "learn_nosync": 0,
+  "legs_learn": 0,
+  "lever_fix24": 1,
+  "lr_minutes": 0,
+  "lr_warm": 0,
+  "lr_warm_start": -1,
+  "norm_sum_l2": 1,
+  "plan": 0,
+  "pull_g": -1,
+  "pull_h": -1,
+  "rj_teach_trunk": -1,
+  "rule_fade_start": -1,
+  "track_z": "",
+  "win_value_start": -1,
+  "win_value_warm": 0
+ }
+}

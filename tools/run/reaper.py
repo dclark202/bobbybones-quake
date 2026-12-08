@@ -91,6 +91,16 @@ def main():
         else:
             log("helper {} had already ended".format(pid))
 
+    # (3.0d, W-059) the run's checks the trainer started itself (checks/trainer_entry.py, its end check among them: their pids are not
+    # known at the start) are finishing helpers too: given the same grace, never stopped as "naming the run" while it lasts
+    rn_ = os.path.basename(run_dir.rstrip("\\/")).lower()
+    for q in psutil.process_iter(["pid", "cmdline"]):
+        cq_ = " ".join(q.info["cmdline"] or []).lower()
+        if "checks.trainer_entry" in cq_ and re.search(r"[/\\]" + re.escape(rn_) + r"(?=[/\\.\"' ]|$)", cq_):
+            pq_ = proc(q.info["pid"])
+            if pq_[0] is not None:
+                finishing.append((q.info["pid"],) + pq_)
+                log("the run's check {} is a finishing helper".format(q.info["pid"]))
     deadline = time.time() + a.end_grace * 60
     while any(alive(p, t0) for _, p, t0 in finishing) and time.time() < deadline:
         time.sleep(a.poll)
