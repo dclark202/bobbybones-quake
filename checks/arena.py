@@ -112,10 +112,15 @@ def play(job):
     zones = settings.repo("sim/zones")
     if job.get("torch"):                                     # (W-059) the checks' one player: torch_policy's network and the rollout's draw
         from checks.torch_seats import TorchSeats as Driver, TorchSide as Side
+        import torch
+        torch.set_num_threads(1)                             # (one core a game process, as the numpy player's OPENBLAS_NUM_THREADS 1)
+        from checks.torch_seats import device as device_
+        DEV_ = device_(job.get("device"))
     else:                                                    # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
         Driver, Side = SeatsDriver, Teacher
-    pol = Side(job["he"], 1, zones)                          # (the check's streams: his player made with seed 1, the opponent's with 2)
-    opp_pol = Side(job["opp"], 2, zones)
+    dkw_ = dict(device=DEV_[0]) if job.get("torch") else {}
+    pol = Side(job["he"], 1, zones, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
+    opp_pol = Side(job["opp"], 2, zones, **dkw_)
     ss = job["seat_settings"]
     nav_ = settings.repo("data/maps/nav_{}_sim.json".format(mp))
     env = E.DuelEnv(settings.repo("data/maps/{}.bsp".format(mp)), n_matches=games, seed=seed, loadout="all",
@@ -156,7 +161,7 @@ def play(job):
     ev, od = np.arange(0, n, 2), np.arange(1, n, 2)
     if swap:
         ev, od = od, ev
-    drv = Driver([(ev, pol, seed), (od, opp_pol, seed + 1)], mp)
+    drv = Driver([(ev, pol, seed), (od, opp_pol, seed + 1)], mp, **dkw_)
     drv.start(env)                                           # (each side's lives at its own fade; the sides' streams and memories: the
     #                                                          check set the fade before its first step and the streams after it, and the
     #                                                          step reads neither stream nor memory)
@@ -187,6 +192,9 @@ def play(job):
     SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in env.stats]
     st0 = {k: np.array(env.stats[k], np.float64).copy() for k in SK}
     side = (np.arange(n) + int(swap)) % 2
+    if job.get("torch"):                                     # (3.0d) the card's readouts at every check, both sides (checks/d30_readouts.py)
+        from checks.d30_readouts import Watch
+        drv.watch = Watch(E, env, side)
     SN_ = list(E.STYLES) if hasattr(env, "style") else ["general"]
     NS_, SZ_ = len(SN_), np.zeros(n, np.int64)
     sty = dict(alive=np.zeros((2, NS_)), vis=np.zeros((2, NS_)), hand=np.zeros((2, NS_, 3)), frags=np.zeros((2, NS_)), deaths=np.zeros((2, NS_)),
@@ -211,6 +219,8 @@ def play(job):
         VR_.add_turn(od, opp_pol.last_logits, opp_pol.dims, E.TURN)
         sty0 = sty_hold["sty0"]
         groups, r, done, info = env.step(a)
+        if job.get("torch") and final is None:
+            drv.watch.after(env, info["events"])
         c["restarts"][0] += int(done.any())
         died = np.zeros(n, bool)
         for e in info["events"]:
@@ -322,14 +332,15 @@ def play(job):
                 sty={k: v.tolist() for k, v in sty.items()}, styles=SN_, delays=set_, fw=fw_.tolist(),
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
                 swc=[np.asarray(env.seat_wc)[side == s_].sum(0).tolist() for s_ in (0, 1)],
-                view=VR_.result(side, vr_keys))
+                view=VR_.result(side, vr_keys),
+                **(dict(device=DEV_[1], d30=drv.watch.result()) if job.get("torch") else {}))
 
 
 def main():
     job = json.load(open(sys.argv[1]))
     if job.get("pin"):
         from checks.run import lower_priority
-        lower_priority()
+        lower_priority(card=bool(job.get("torch")))
     res = play(job)
     with open(sys.argv[2], "w") as fh:
         json.dump(res, fh, default=_plain)

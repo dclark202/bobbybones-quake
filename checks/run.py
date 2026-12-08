@@ -4,7 +4,11 @@ tools/duel_eval.py with --games 20 --minutes 10 --procs 2 --swap --round 600 --o
 repository: the game's settings from the settings file, each save's per-player block from the save (teacher.Teacher.player_block).
 
     python -m checks.run --he <save> --opp <save> --out <folder> [--maps a,b,...] [--games 20] [--minutes 10] [--seed 100]
-                         [--settings <file>] [--player he|file] [--opp-eyes] [--procs 8] [--label <text>]
+                         [--settings <file>] [--player he|file] [--opp-eyes] [--procs 8] [--label <text>] [--numpy]
+
+The player (W-059): every save through checks/torch_seats.py (torch_policy's network, the trainer's draw, each side's own saved
+settings, the other side's eyes always its own where the game seats them); --numpy: the numpy player of the first repository's checks
+(teacher/policy.py), kept for the proof against it.
 
 --player he (the default): the file with his save's [player] block laid over it (rule 10: his own game); the opponent plays under the same
 block, as the first repository's checks played the control. --opp-eyes: the opponent's own eyes where the game takes them a seat
@@ -29,9 +33,13 @@ BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
 PEOPLE = "people: the owner 0.91 / 2%; the pros 1.37 / 7%"
 
 
-def lower_priority():
-    """this process below normal (Windows), no graphics card"""
-    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+CARD_ENV = os.environ.get("CUDA_VISIBLE_DEVICES")          # (W-059) the card as this process was given it: the torch check's games may use it
+
+
+def lower_priority(card=False):
+    """this process below normal (Windows); no graphics card unless card (the torch check's game processes: checks/torch_seats.py device())"""
+    if not card:
+        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -109,6 +117,11 @@ def aggregate(mp, res, minutes):
         if vw_ is not None:
             row[who].update(VRM.finish_side(vw_, al * 0.025))
             row[who]["view_raw"] = vw_
+        if res[0].get("d30"):                                # (3.0d, the torch check) the card's readouts (checks/d30_readouts.py)
+            from checks import d30_readouts as D30_
+            row[who]["d30_raw"] = D30_.merge([r["d30"][who] for r in res])
+            row[who]["d30"] = D30_.finish(row[who]["d30_raw"])
+            row[who]["device"] = sorted(set(str(r.get("device")) for r in res))
     st = {k: np.sum([np.array(r["st"][k]) for r in res], 0) for k in res[0].get("st", {})}
     if "key_changes" in st:
         row["keys_all_seats"] = dict(changes=float(st["key_changes"]), blocked=float(st["key_blocked"]),
@@ -205,6 +218,9 @@ def summary(res):
                 sm_ = VR_.merge_side(sm_, raw_)
                 al_ += float(raw_["target"][1] + raw_["target"][3]) * VR_.DT
         d_.update(VR_.finish_side(sm_, al_) if sm_ is not None else {})
+        if all(v[w_].get("d30_raw") for v in ok.values()):    # (3.0d) the card's readouts, the maps pooled
+            from checks import d30_readouts as D30_
+            d_["d30"] = D30_.finish(D30_.merge([v[w_]["d30_raw"] for v in ok.values()]))
         seats[w_] = d_
     out["seats"] = seats
     return out
@@ -237,6 +253,9 @@ def summary_lines(s, label):
                                                             op["target_changes_per_min"]["contact"], op["target_changes_per_min"]["out_of_contact"],
                                                             he["keys_per_s"]["asked"], he["keys_per_s"]["made"], he["keys_per_s"]["refused"],
                                                             op["keys_per_s"]["asked"], op["keys_per_s"]["made"], op["keys_per_s"]["refused"]))
+    if he.get("d30") and op.get("d30"):
+        from checks import d30_readouts as D30_
+        L += [D30_.line("he", he["d30"]), D30_.line("opponent", op["d30"])]
     return L
 
 
@@ -247,7 +266,11 @@ def build_jobs(a, work):
     import settings
     from teacher.teacher import Teacher
     zones = settings.repo("sim/zones")
-    he_t, op_t = Teacher(a.he, 1, zones), Teacher(a.opp, 2, zones)
+    if a.numpy:                                              # (the numpy player: kept for the proof against it; it refuses a 3.0d save)
+        he_t, op_t = Teacher(a.he, 1, zones), Teacher(a.opp, 2, zones)
+    else:                                                    # (W-059: the checks' one player, checks/torch_seats.py; the saves' records only here)
+        from checks.torch_seats import Record
+        he_t, op_t = Record(a.he), Record(a.opp)
     S = settings.read(a.settings)
     he_blk, _ = he_t.player_block()
     op_blk, _ = op_t.player_block()
@@ -258,7 +281,7 @@ def build_jobs(a, work):
     seat_aim, not_played = None, {}
     op_flat = {k: v for part in op_blk.values() for k, v in part.items()}
     diff = {k: v for k, v in op_flat.items() if base.get(k) != v}
-    if a.opp_eyes:
+    if a.opp_eyes or not a.numpy:                            # (rule 10: the torch check always plays the other side's own eyes where the game seats them)
         import ast
         src = open(os.path.join(HERE, "game", "duel_env_ffa.py"), encoding="utf-8").read()
         seat_names = ast.literal_eval(src.split("SEAT_AIM = ", 1)[1].split(")", 1)[0] + ")")
@@ -274,10 +297,13 @@ def build_jobs(a, work):
                 continue
             jobs.append(dict(settings=os.path.abspath(a.settings), player=player, map=mp, games=g, minutes=a.minutes, seed=a.seed + 17 * k,
                              swap=(k % 2 == 1), he=os.path.abspath(a.he), opp=os.path.abspath(a.opp), seat_settings=ss, seat_aim=seat_aim,
-                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True,
+                             rounds=[float(he_t.round_secs), float(op_t.round_secs)], pin=True, torch=not a.numpy, device=a.device,
                              _out=os.path.join(work, "job_{}_{}.json".format(mp, k))))
     told = dict(settings=os.path.abspath(a.settings), player="his save's block" if player else "the file's", seat_settings=ss,
-                opponent_seat_aim=(seat_aim or {}).get("opp"), opponent_block_not_played=not_played)
+                opponent_seat_aim=(seat_aim or {}).get("opp"), opponent_block_not_played=not_played,
+                player_code="numpy (teacher/policy.py)" if a.numpy else "torch (checks/torch_seats.py, teacher/train/draw30.py)",
+                **({} if a.numpy else dict(network_settings=dict(he=dict(he_t.player_settings, part=he_t.has_part),
+                                                                 opp=dict(op_t.player_settings, part=op_t.has_part)))))
     return jobs, told
 
 
@@ -288,9 +314,13 @@ def run_jobs(jobs, procs, log):
             j = pend.pop(0)
             jf = j["_out"][:-5] + "_in.json"
             json.dump({k: v for k, v in j.items() if k != "_out"}, open(jf, "w"))
+            env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1")
+            if j.get("torch"):                               # (the torch check plays as the rollout: on the card when it is free)
+                env_.pop("CUDA_VISIBLE_DEVICES")
+                if CARD_ENV is not None:
+                    env_["CUDA_VISIBLE_DEVICES"] = CARD_ENV
             p = subprocess.Popen([sys.executable, "-m", "checks.arena", jf, j["_out"]], cwd=HERE, creationflags=NO_WINDOW | BELOW_NORMAL,
-                                 stdout=open(j["_out"] + ".log", "w"), stderr=subprocess.STDOUT,
-                                 env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))
+                                 stdout=open(j["_out"] + ".log", "w"), stderr=subprocess.STDOUT, env=env_)
             live.append((j, p))
         time.sleep(2.0)
         for j, p in list(live):
@@ -316,6 +346,8 @@ def main(argv=None):
     ap.add_argument("--opp-eyes", action="store_true")
     ap.add_argument("--procs", type=int, default=8)
     ap.add_argument("--label", default="")
+    ap.add_argument("--device", default=None, choices=("cuda", "cpu"), help="the torch check's device (none: the card when free, as the rollout)")
+    ap.add_argument("--numpy", action="store_true", help="the numpy player (teacher/policy.py) in place of the torch one: the proof against it only")
     a = ap.parse_args(argv)
     lower_priority()
     os.makedirs(a.out, exist_ok=True)

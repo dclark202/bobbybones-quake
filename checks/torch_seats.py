@@ -40,6 +40,25 @@ TURN_OPENING = "the turn's opening at g 1"                   # (torch_policy.che
 LEGS_IN, BRAIN_READ, AHEAD_IN = True, True, True             # (teacher/play.py's constants: the values 3.0c's end check played)
 
 
+CARD_FREE_GB = 3.0                                           # (the card is used when at least this much of its memory is free at the game's start)
+
+
+def device(want=None):
+    """(the device, why) the torch check plays on: as the trainer's rollout plays, on the graphics card, where the attention part runs at
+    bfloat16 (teacher/attn.py ATTN_AMP, on unless ATTN_AMP=0) and TF32 is off (trainer30.py 1444, 1471); the CPU (32-bit floats) when
+    there is no card or less than CARD_FREE_GB of it is free (a running trainer holds most of it). want: "cuda" or "cpu" to force"""
+    if want == "cpu" or not torch.cuda.is_available():
+        return "cpu", "asked" if want == "cpu" else "no card"
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    free, total = torch.cuda.mem_get_info()
+    if want != "cuda" and free < CARD_FREE_GB * 2 ** 30:
+        return "cpu", "the card has {:.1f} of {:.1f} GB free (under {} GB)".format(free / 2 ** 30, total / 2 ** 30, CARD_FREE_GB)
+    import os
+    return "cuda", "the card, {:.1f} of {:.1f} GB free; attention at {}".format(free / 2 ** 30, total / 2 ** 30,
+                                                                          "bfloat16" if os.environ.get("ATTN_AMP", "1") == "1" else "float32")
+
+
 def load(path, device="cpu"):
     """(net, ck, its layouts): a save through torch_policy's pieces in TP.load's order (its checks, its layouts, Policy, the part,
     HOLD_TARGETS, the weights strict), two differences: the turn's opening plays at the save's own g (turn_mid30), as the trainer's league
@@ -307,7 +326,7 @@ class TorchSeats:
         self.mp = mapname
         self.dev = torch.device(device)
         self.gen = torch.Generator(device=self.dev).manual_seed(self.sides[0][2])
-        self.dgen = torch.Generator(device=self.dev).manual_seed(self.sides[0][2] + 3005)
+        self.dgen = torch.Generator().manual_seed(self.sides[0][2] + 3005)   # (on the CPU, as the trainer's DGEN: draw30 moves its numbers)
         self.TT = torch.tensor(np.asarray(B.TURN, np.float32), device=self.dev)
         self.PT = torch.tensor(np.asarray(B.PITCH, np.float32), device=self.dev)
         self.last = [None] * len(self.sides)
@@ -354,7 +373,7 @@ class TorchSeats:
             a[seats] = pol.post(out["act"][g.rows])
             self.last[i].update(out=a[seats].copy(), logits=pol.last_logits)
         if self.watch is not None:
-            self.watch.frame(env, self, out, lean0, reset)
+            self.watch.frame(env, self, out, kf_)
         fs_ = np.zeros((n, 4), np.float32)
         for i, (seats, pol, _) in enumerate(self.sides):
             fs_[seats] = pol.fight_scores()

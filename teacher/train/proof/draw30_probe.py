@@ -53,7 +53,8 @@ def before(upd, t, logits, zl, part, DZ, DRES, DR, FING, DGEN, snap):
         REC["parts"] = dict(his=_part_state(part), his_cfg=None if part is None else part.config())
     REC["cur"] = dict(t=t, logits=_c(logits), zl=_c(zl), lean=_c(DZ), reset=_c(DRES), r=tuple(float(x) for x in DR),
                       fingers={nm: (None if getattr(FING, nm, None) is None else getattr(FING, nm).copy()) for nm in tuple(_KeyState.NAMES) + ("script",)},
-                      rng=torch.get_rng_state().clone(), dgen=DGEN.get_state().clone(), snap=_c(snap), part_same=True)
+                      rng=torch.get_rng_state().clone(), dgen=DGEN.get_state().clone(), snap=_c(snap), part_same=True,
+                      cuda_rng=torch.cuda.get_rng_state(logits.device).clone() if logits.is_cuda else None, device=str(logits.device))
     if part is not None:                                     # (the part's weights do not move within a rollout: checked on every frame)
         st = part.state_dict()
         REC["cur"]["part_same"] = all(torch.equal(st[k].cpu(), REC["parts"]["his"][k]) for k in st)
