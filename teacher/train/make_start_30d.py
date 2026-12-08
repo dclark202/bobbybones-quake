@@ -257,16 +257,16 @@ def main():
     ap.add_argument("--frames", type=int, default=1500)
     ap.add_argument("--every", type=int, default=3)
     ap.add_argument("--report", default=None)
-    a = ap.parse_args()
+    o = ap.parse_args()                                     # (not `a`: teacher/train/settings30.py reads every a.<name> here as a trainer setting)
     main_root = C.setup()
     import torch
     import settings
     from teacher.train import save30
-    src, dst = (os.path.join(main_root, *p.split("/")) for p in (a.src, a.dst))
+    src, dst = (os.path.join(main_root, *p.split("/")) for p in (o.src, o.dst))
     bk = os.path.join(main_root, "data", "carry", "proof", "d30i")
     os.makedirs(bk, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="start30d_", dir=bk)
-    xc, xd = capture(main_root, a.recordings.split(","), a.frames, a.every, tmp)
+    xc, xd = capture(main_root, o.recordings.split(","), o.frames, o.every, tmp)
     print("recorded rows: {} seat-frames".format(len(xc)), flush=True)
     rep = dict(seat_frames=int(len(xc)), saves={}, proofs={})
     ck_end = torch.load(os.path.join(src, "policy.pt"), weights_only=False, map_location="cpu")
@@ -308,7 +308,7 @@ def main():
     os.makedirs(os.path.join(dst, "snapshots"), exist_ok=True)
     for f in sorted(os.listdir(os.path.join(src, "snapshots"))):
         jobs.append((f, os.path.join(src, "snapshots", f), os.path.join(dst, "snapshots", f)))
-    want = set(a.prove.split(",")) if a.prove else set()
+    want = set(o.prove.split(",")) if o.prove else set()
     for name, p_src, p_dst in jobs:
         league = name != "control_30c_end.pt"
         ck = torch.load(p_src, weights_only=False, map_location="cpu") if league else ck_end
@@ -336,8 +336,8 @@ def main():
                                   kept=[list(x) for x in r["kept"]], deleted_values=r["deleted_values"])
         print("{}: written ({} inputs kept at the save's averages)".format(name, len(r["kept"])), flush=True)
     rep["missing_proofs"] = sorted(want - set(rep["proofs"]))
-    if a.report:
-        json.dump(rep, open(a.report, "w", encoding="utf-8"), indent=1, default=str)
+    if o.report:
+        json.dump(rep, open(o.report, "w", encoding="utf-8"), indent=1, default=str)
     print("done: {} saves converted into {}; proofs on {}".format(len(jobs), dst, sorted(rep["proofs"])), flush=True)
 
 
