@@ -1,5 +1,7 @@
 # 3.0c: the monitoring session's brief
 
+> **2026-12-08:** the scripts this folder held (`start.ps1`, `stop_30c.ps1`, `train.cmd`, `aim2_env.cmd`, `ramp_30c.py`, `played_30c.py` and the other `.py` files) were removed from this repository: they ran in the first repository (its `docs/runs/3.0/3.0c/` keeps them) and cannot run here. They stay in this repository's git history before the clean-up commit. The written records here are unchanged.
+
 You watch run **3.0c** (`duel_gru_3_0c`) for the owner. You never stop it, never change its files, never start anything (`CLAUDE.md` rules 17, 18, 23).
 Read `CLAUDE.md`, `STATE.md`, the card (`CARD.md` in this folder; its "The owner's decisions" 1 to 9 win over its text) and `BUILD.md` first.
 

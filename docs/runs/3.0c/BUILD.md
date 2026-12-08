@@ -1,5 +1,7 @@
 # 3.0c: the build record
 
+> **2026-12-08:** the scripts this folder held (`start.ps1`, `stop_30c.ps1`, `train.cmd`, `aim2_env.cmd`, `ramp_30c.py`, `played_30c.py` and the other `.py` files) were removed from this repository: they ran in the first repository (its `docs/runs/3.0/3.0c/` keeps them) and cannot run here. They stay in this repository's git history before the clean-up commit. The written records here are unchanged.
+
 Built 2026-12-06 in the main tree (branch `main`, on 0fea19a: the code 3.0b ran) by an Opus worker from the planning session's brief
 (qlbot2 `docs/runs/3.0c/CARD.md`, decisions 1 to 9; qlbot2 `WORKLOG.csv` W-028). **Not started; nothing committed.** The start command:
 `powershell -ExecutionPolicy Bypass -File docs\runs\3.0\3.0c\start.ps1` (it stops after the first save at or past 06:00 on 2026-12-07:

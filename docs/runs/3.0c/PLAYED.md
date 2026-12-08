@@ -1,5 +1,7 @@
 # 3.0c: what played, against what its command says (written 2026-12-07 06:00 by played_30c.py)
 
+> **2026-12-08:** the scripts this folder held (`start.ps1`, `stop_30c.ps1`, `train.cmd`, `aim2_env.cmd`, `ramp_30c.py`, `played_30c.py` and the other `.py` files) were removed from this repository: they ran in the first repository (its `docs/runs/3.0/3.0c/` keeps them) and cannot run here. They stay in this repository's git history before the clean-up commit. The written records here are unchanged.
+
 `train.cmd` is the record of how 3.0c was started and carries the ramp's START values (`ramp_30c.py`, linear over updates 0 to 25).
 The trainer read `live.json` before every rollout; the values in force are on every `metrics.jsonl` row (`live.in_force`). This page
 is made from the command and the run's final `live.json` (77 names), 145 metrics rows. A later run that starts from 3.0c's end, or a check

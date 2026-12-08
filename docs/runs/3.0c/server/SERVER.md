@@ -1,5 +1,7 @@
 # 3.0c's local play-test server (WORKLOG W-053)
 
+> **2026-12-08:** the four check scripts named below (`fresh_ident_30c.py`, `served_settings_30c.py`, `module_values_30c.py`, `srvcheck_30c.py`) were removed from this repository: they read the first repository's tree and ran there. They stay in this repository's git history before the clean-up commit. `Dockerfile.30c`, the recipe of the running server's image (built with the first repository as its context), is kept.
+
 Built 2026-12-07 by an Opus worker on the owner's word ("please put 3.0c up on a local play test server"). Local and unlisted only: no
 public deploy, no weights release, no push.
 
