@@ -13,6 +13,9 @@ What it does, in order, writing every step to <run folder>/watch/reaper.log:
 4. Stops every other process whose command line names the run folder or the trainer's log (a monitoring session's
    `tail -f`, an `until grep` wait loop, a stray helper), except itself and its own parents.
 Every stop takes the process's children with it. Nothing here opens a window.
+A run continued after a stop (tools/train30_start.ps1 -Resume) starts a reaper of its own for the same folder: from then on that one
+has the run, and this one ends at its next look without stopping anything (it would otherwise stop the continued run's reaper and
+checks, which name the run's folder).
 """
 import argparse
 import os
@@ -73,6 +76,19 @@ def main():
                 pass
         log("stopped ({}): {}".format(why, desc))
 
+    me_t0 = psutil.Process().create_time()
+    rn_me = os.path.basename(run_dir.rstrip("\\/")).lower()
+
+    def taken_over():
+        """a later reaper of this run's folder runs (the run was continued): it has the run now"""
+        pat = re.compile(r"[/\\]" + re.escape(rn_me) + r"(?=[/\\.\"' ]|$)")
+        for q in psutil.process_iter(["pid", "cmdline", "create_time"]):
+            cq = " ".join(q.info["cmdline"] or []).lower()
+            if q.info["pid"] != os.getpid() and "reaper.py" in cq and pat.search(cq) and (q.info["create_time"] or 0) > me_t0:
+                log("a later reaper of the run ({}) has the run now (it was continued): this one ends, stopping nothing".format(q.info["pid"]))
+                return True
+        return False
+
     trainer = proc(a.trainer_pid)
     helpers = [(pid,) + proc(pid) for pid in a.helper]
     finishing = [(pid,) + proc(pid) for pid in a.finishing]
@@ -84,6 +100,8 @@ def main():
     while alive(*trainer):
         time.sleep(a.poll)
     log("the trainer exited")
+    if taken_over():
+        return 0
 
     for pid, p, t0 in helpers:
         if alive(p, t0):
@@ -103,7 +121,11 @@ def main():
                 log("the run's check {} is a finishing helper".format(q.info["pid"]))
     deadline = time.time() + a.end_grace * 60
     while any(alive(p, t0) for _, p, t0 in finishing) and time.time() < deadline:
+        if taken_over():
+            return 0
         time.sleep(a.poll)
+    if taken_over():
+        return 0
     for pid, p, t0 in finishing:
         if alive(p, t0):
             stop(p, "finishing helper, {} min grace over".format(a.end_grace))
