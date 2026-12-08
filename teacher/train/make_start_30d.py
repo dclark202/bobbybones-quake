@@ -316,10 +316,16 @@ def main():
         new, r = convert(ck_c, xc)
         new["player"] = dict(b30c)
         out = league_out(ck, new) if league else new
-        if os.path.exists(p_dst):                            # (nothing overwritten: a file already there must be this conversion)
-            if not same_save(out, torch.load(p_dst, weights_only=False, map_location="cpu")):
+        out["player"] = dict(b30c)
+        if os.path.exists(p_dst):                            # (nothing overwritten: a file already there must be this conversion; the one
+            had = torch.load(p_dst, weights_only=False, map_location="cpu")   # exception: this tool's own earlier file of the same weights
+            if had.get("player") is None and same_save(out, dict(had, player=out["player"])):   # written without its block, given it)
+                torch.save(out, p_dst)
+                print("{}: there without its block (this tool's first run): the block added, the weights equal".format(name), flush=True)
+            elif not same_save(out, had):
                 raise SystemExit("{} exists and is not this conversion: stopped (nothing is overwritten)".format(p_dst))
-            print("{}: already there, equal to this conversion".format(name), flush=True)
+            else:
+                print("{}: already there, equal to this conversion".format(name), flush=True)
             rep["saves"][name] = dict(block="3.0c's", as_played="his layouts and normaliser" if league else "its own",
                                       kept=[list(x) for x in r["kept"]], deleted_values=r["deleted_values"], already=True)
             continue
