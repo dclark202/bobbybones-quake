@@ -13,7 +13,7 @@ from teacher.train.setup_net30 import group_lr
 
 
 def _clip_and_step(ctx, u):
-    """Clip per-component gradients cleanly, restore head2/w24 grads, step optimizers, and apply h2_l2 decay."""
+    """Clip per-component gradients cleanly, restore head2 grads, step optimizers, and apply h2_l2 decay."""
     a, pol = ctx.a, ctx.pol
     H2GR_ = None
     if ctx.H2:
@@ -24,13 +24,6 @@ def _clip_and_step(ctx, u):
         u.h2_acc[8] += 1.0
         H2GR_ = [p_.grad for p_ in pol.head2.parameters()]
         for p_ in pol.head2.parameters():
-            p_.grad = None
-    W24GR_ = None
-    _w24_m = (pol.w24_mot if ctx.W24_MOTOR else pol.w24_emb) if ctx.W24_OPT is not None else None
-    if _w24_m is not None and any(p_.grad is not None for p_ in _w24_m.parameters()):
-        nn.utils.clip_grad_norm_(_w24_m.parameters(), 0.5)
-        W24GR_ = [p_.grad for p_ in _w24_m.parameters()]
-        for p_ in _w24_m.parameters():
             p_.grad = None
     if not ctx.LEGS_SAID:
         ctx.LEGS_SAID.append(sum(int(p_.grad is not None and bool(p_.grad.abs().sum() > 0)) for p_ in pol.legs.parameters()))
@@ -51,10 +44,9 @@ def _clip_and_step(ctx, u):
     if ctx.MA_ON:
         u.MA_ACC[5] += nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5).double()
         u.MA_ACC[6] += 1.0
-    _main_excl = ("w24_mot.", TP.MOVE_AIM_PFX)
     _main_ps = [
         p_ for n_, p_ in pol.named_parameters()
-        if not n_.startswith(_main_excl) and not n_.startswith("aux.")
+        if not n_.startswith(TP.MOVE_AIM_PFX) and not n_.startswith("aux.")
         and not (ctx.UNI_ON and n_.startswith(ctx.UNI_PFX)) and not n_.startswith("legs.")
         and not n_.startswith(ctx.BRAIN_PFX)
     ]
@@ -69,23 +61,6 @@ def _clip_and_step(ctx, u):
             g_["lr"] = ctx.opt.param_groups[0]["lr"]
         ctx.RDR_OPT.step()
         pol.rdr_emb.grad = None
-    if ctx.W24_OPT is not None:
-        if W24GR_ is not None:
-            for p_, g_ in zip(_w24_m.parameters(), W24GR_):
-                p_.grad = g_
-            if any(p_.grad is not None for p_ in _w24_m.parameters()):
-                _w24_gn_r = torch.stack([p_.grad.detach().norm().double().pow(2) for p_ in _w24_m.parameters() if p_.grad is not None]).sum().sqrt()
-                u.W24_ACC[0] += float(_w24_gn_r)
-                u.W24_ACC[1] += 1.0
-                for g_ in ctx.W24_OPT.param_groups:
-                    g_["lr"] = ctx.opt.param_groups[0]["lr"]
-                ctx.W24_OPT.step()
-        ctx.W24_OPT.zero_grad(set_to_none=True)
-        if a.h2_l2 > 0 and u.W24G_R > 0:
-            with torch.no_grad():
-                _w24_mult = float(a.via_l2_mult) if ctx.W24_MOTOR else 1.0
-                for p_ in _w24_m.parameters():
-                    p_.mul_(1.0 - float(ctx.opt.param_groups[0]["lr"]) * float(a.h2_l2) * _w24_mult)
     if u.H2ADD and a.h2_l2 > 0:
         with torch.no_grad():
             n2_ = int(ctx.H2L["n_target"])
@@ -187,7 +162,5 @@ def run_ppo_epochs(ctx, u):
             ctx.opt.zero_grad()
             if ctx.RDR_OPT is not None:
                 pol.rdr_emb.grad = None
-            if ctx.W24_OPT is not None:
-                ctx.W24_OPT.zero_grad(set_to_none=True)
             loss.backward()
             _clip_and_step(ctx, u)

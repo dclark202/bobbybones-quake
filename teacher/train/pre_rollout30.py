@@ -69,12 +69,6 @@ def pre_rollout(ctx, upd):
         ctx.RF_LAST[0] = mins
         pol.rfg = ctx.RF_G[0]
         ctx.CARRY["rfg"] = ctx.RF_G[0]
-    if ctx.SF:
-        ctx.CARRY["sfg"] = a.sfade
-    if ctx.CF:
-        ctx.CARRY["cfg"] = a.clean_fade
-    if ctx.W24_ON:
-        ctx.CARRY["w24g"] = ctx.W24_GV[0]
     ctx.CARRY.update(
         lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
         tmg=ctx.TURN_MID_G[0],
@@ -84,8 +78,6 @@ def pre_rollout(ctx, upd):
         with torch.no_grad():
             pol.attn.gate[ctx.DEAD_ROWS_T] = -30.0 * float(ctx.DEAD_TOK_FADE_G[0])
         ctx.CARRY["dtf"] = float(ctx.DEAD_TOK_FADE_G[0])
-    if ctx.BF:
-        ctx.CARRY["bfg"] = ctx.BF_G[0]
     with torch.no_grad():
         if ctx.FGTK_M is not None:
             pol.attn.gate[ctx.FGTK_M] = float(ctx.FGT_GATE_V[0])
@@ -109,9 +101,6 @@ def pre_rollout(ctx, upd):
         ctx.SNAP_HAS_LEGS[k_new] = "legs.0.weight" in sd_new
         ctx.SNAP_G[k_new] = float(ctx.BTOK_G[0])
         ctx.SNAP_FG[k_new] = float(ctx.RF_G[0])
-        ctx.SNAP_SG[k_new] = float(a.sfade)
-        ctx.SNAP_CG[k_new] = float(a.clean_fade)
-        ctx.SNAP_WG[k_new] = float(ctx.W24_GV[0])
         ctx.SNAP_LYG[k_new], ctx.SNAP_LYG_GATE[k_new] = float(ctx.LEGS_YAW_G[0]), float(ctx.LEGS_YAW_GATE_G[0])
         ctx.SNAP_LLF[k_new], ctx.SNAP_LSM[k_new] = float(ctx.LEGS_LOOK_FADE_G[0]), float(ctx.LEGS_SMOOTH_M[0])
         ctx.SNAP_MBL[k_new], ctx.SNAP_TMG[k_new] = float(ctx.MID_BIAS_LEVEL_G[0]), float(ctx.TURN_MID_G[0])
@@ -158,8 +147,7 @@ def pre_rollout(ctx, upd):
                     legs_yaw_g=ctx.SNAP_LYG.get(k_, 1.0), legs_yaw_gate=ctx.SNAP_LYG_GATE.get(k_, 0.0),
                     legs_look_fade=ctx.SNAP_LLF.get(k_, 0.0), legs_smooth_m=ctx.SNAP_LSM.get(k_, 0.0),
                     mid_bias_level=ctx.SNAP_MBL.get(k_, 0.0), unmap_fade=ctx.SNAP_UF.get(k_, 0.0),
-                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0),
-                    sfade=ctx.SNAP_SG.get(k_, 0.0), clean_fade=ctx.SNAP_CG.get(k_, 0.0), w24=ctx.SNAP_WG.get(k_, 0.0))
+                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0))
         ctx.OPP_VG[0] = 0.0
         ctx.OPP_NS[0] = bool(ctx.SNAP_NS.get(k_, False))
         fo_ = ctx.SNAP_FN.get(k_)

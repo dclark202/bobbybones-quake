@@ -131,6 +131,8 @@ def make_module(lay, out_dim=256, seed=0):
     import torch.nn.functional as F_
 
     D, H_ = lay["D"], lay["heads"]
+    if lay.get("mem"):                                       # (W-073: the memory query is cut; no save 3.0d plays has it)
+        raise ValueError("the attention layout has the memory query (mem): 3.0c's network has none")
     AMP = os.environ.get("ATTN_AMP", "1") == "1"            # on the card the attention part is worked out at half precision (bfloat16):
                                                              # with whole sequences of 384 frames in an update it is what fills the card
 
@@ -143,12 +145,10 @@ def make_module(lay, out_dim=256, seed=0):
             self.q, self.k, self.v, self.o = (nn.Linear(D, D, bias=False) for _ in range(4))
             self.f1, self.f2 = nn.Linear(D, 2 * D, bias=False), nn.Linear(2 * D, D, bias=False)
 
-        def forward(self, xq, xall, gate=None, qadd=None):
+        def forward(self, xq, xall, gate=None):
             B, Q, T = xq.shape[0], xq.shape[1], xall.shape[1]
             hd = D // H_
             q = self.q(norm(xq))
-            if qadd is not None:                             # ("mem") the query's part from his memory of the frame before
-                q = q + qadd
             q = q.view(B, Q, H_, hd).transpose(1, 2)
             na = norm(xall)
             k = self.k(na).view(B, T, H_, hd).transpose(1, 2)
@@ -215,10 +215,6 @@ def make_module(lay, out_dim=256, seed=0):
                     with torch.no_grad():
                         self.btok_emb.weight.copy_(torch.randn(self.btok_emb.weight.shape) / max(1.0, float(lay["btok"])) ** 0.5)
                     self.btok_mark = nn.Parameter(torch.randn(D) * 0.1)
-            if lay.get("mem"):                                   # ("mem", see there) zeros: the exact start
-                self.mq = nn.Linear(int(lay["mem"]), len(lay["read"]) * D)
-                nn.init.zeros_(self.mq.weight)
-                nn.init.zeros_(self.mq.bias)
 
         def kept(self):
             """(1.7, DROP_SHUT) the rows kept and the read rows among them; looked at again only when the gate was changed (its
@@ -233,7 +229,7 @@ def make_module(lay, out_dim=256, seed=0):
                 self._read_k, self._kv = rd, kv
             return self._keep, self._read_k
 
-        def forward(self, x, hm=None, bt=None, bg=None):
+        def forward(self, x, bt=None, bg=None):
             """bt [B, F]: the brain's token's numbers (a layout with "btok"); bg: its gate (default: self.bgate). With the gate
             at 0 or no bt the token is left out: exactly the sums without it"""
             g_b = float(self.bgate if bg is None else bg)
@@ -262,10 +258,7 @@ def make_module(lay, out_dim=256, seed=0):
                     g0 = gate if gate is not None else t.new_zeros(t.shape[1] - 1, dtype=torch.float32)
                     gate = torch.cat([g0.float(), g0.new_full((1,), math.log(g_b), dtype=torch.float32)])
                 t = self.b1(t, t, gate)
-                qa = None
-                if hm is not None and getattr(self, "mq", None) is not None:
-                    qa = self.mq(hm.half().float()).view(x.shape[0], len(self.read), D)
-                r = self.b2(t[:, read], t, gate, qa)
+                r = self.b2(t[:, read], t, gate)
                 out = self.door(norm(r.reshape(x.shape[0], 2 * D)))
             return out.float()
 

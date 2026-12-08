@@ -240,17 +240,7 @@
    ]
   ]
  },
- "contradicted": [
-  {
-   "file": {
-    "clean_fade": 0.0
-   },
-   "kept": false,
-   "line": 2894,
-   "log": "fold1.json",
-   "test": "a.clean_fade >= 0"
-  }
- ],
+ "contradicted": [],
  "fixed": {
   "ahead": "default",
   "ahead_start": 17278.807862214246,

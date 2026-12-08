@@ -324,8 +324,8 @@ def add_head2_pull_rec(ctx, u, rec):
 
 
 def add_aux_and_track_rec(ctx, u, rec):
-    """Populate track, ahead, btoken, brain_fade, rule_fade, control, w24, legs_yaw, win_value, and aux."""
-    a, pol, agg = ctx.a, ctx.pol, u.agg
+    """Populate track, ahead, btoken, rule_fade, control, legs_yaw, win_value, and aux."""
+    a, agg = ctx.a, u.agg
     if ctx.TRK_ON:
         rec["track"] = dict(w=round(u.trk_w, 4), parts=ctx.TRK_PARTS, every=ctx.TRK_EVERY, rollout=u.R["trk"],
                             **({"src": "belief", "iso": u.BEL_ISO if u.trk_w > 0 else None} if ctx.BEL else {}))
@@ -345,13 +345,7 @@ def add_aux_and_track_rec(ctx, u, rec):
             vi_ = ctx.BTOK_L["feats"].index("valid")
             rec["btoken"]["valid"] = round(float(bb_[..., vi_].mean()), 4)
             rec["btoken"]["abs_mean"] = round(float(bb_.abs().mean()), 4)
-    if ctx.BF:
-        rec["brain_fade"] = dict(g=round(u.BFG_R, 5), cols=len(ctx.BEL_L["fade"]["cols"]), live=False)
     if ctx.RF:
-        if ctx.SF:
-            rec["sfade"] = dict(g=round(float(u.R.get("sfg") or 0.0), 5), cols=len(ctx.SF_COLS))
-        if ctx.CF:
-            rec["clean_fade"] = dict(g=round(u.CFG_R, 5), g_next=round(float(a.clean_fade), 5), cols=len(ctx.CLEAN_COLS))
         rec["rule_fade"] = dict(g=round(u.RFG_R, 5), cap=a.rule_fade_cap, open_min=a.rule_fade_open,
                                 opp_g=round(ctx.RF_OPP[0], 5), readers=True, blind=bool(ctx.RF_L["blind"]))
         if "brain_lives" in agg:
@@ -377,10 +371,6 @@ def add_aux_and_track_rec(ctx, u, rec):
         )
     if u.CTL_REC is not None:
         rec["control"] = u.CTL_REC
-    if ctx.W24_ON:
-        rec["w24"] = dict(g=round(u.W24G_R, 5), g_next=round(float(ctx.W24_GV[0]), 5),
-                          w_norm=round(float(pol.w24_mot[2].weight.norm() if ctx.W24_MOTOR else pol.w24_emb.weight.norm()), 5),
-                          grad=round(float(u.W24_ACC[0]) / max(1.0, u.W24_ACC[1]), 6), l2=a.h2_l2 if ctx.H2 else 0.0, motor=int(ctx.W24_MOTOR))
     rec["legs_yaw"] = dict(g=round(u.LYG_R, 5), g_next=round(float(ctx.LEGS_YAW_G[0]), 5),
                            yaw_gate=round(u.LYGG_R, 5), yaw_gate_next=round(float(ctx.LEGS_YAW_GATE_G[0]), 5),
                            look_fade=round(u.LLFG_R, 5), look_fade_next=round(float(ctx.LEGS_LOOK_FADE_G[0]), 5))

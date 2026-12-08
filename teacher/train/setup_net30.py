@@ -88,11 +88,10 @@ def fixed_dials(ctx, where, **d):
 
 
 def learner_dials(ctx, where):
-    a = ctx.a
     fixed_dials(ctx, where, legs_g=ctx.LEGS_G_[0], door_g=ctx.DOOR_G_[0], legs_yaw_g=ctx.LEGS_YAW_G[0],
                 legs_yaw_gate=ctx.LEGS_YAW_GATE_G[0], legs_look_fade=ctx.LEGS_LOOK_FADE_G[0], legs_smooth_m=ctx.LEGS_SMOOTH_M[0],
                 mid_bias_level=ctx.MID_BIAS_LEVEL_G[0], unmap_fade=ctx.UNMAP_FADE_G[0], legs_pos_yaw=ctx.LEGS_POS_YAW_G[0],
-                legs_soft_floor=ctx.LEGS_SOFT_FLOOR_G[0], sfade=a.sfade, clean_fade=a.clean_fade, w24=ctx.W24_GV[0])
+                legs_soft_floor=ctx.LEGS_SOFT_FLOOR_G[0])
 
 
 def _setup_opt_groups(ctx):
@@ -194,8 +193,6 @@ def _resume_checkpoint(ctx):
     if ctx.RDR_OPT is not None and ck.get("rdr_opt") is not None:
         ctx.RDR_OPT.load_state_dict(ck["rdr_opt"])
         print("rail drill: the drill vector's Adam loaded from policy.pt (|vector| {:.4g})".format(float(pol.rdr_emb.norm())), flush=True)
-    if ctx.W24_OPT is not None and ck.get("w24_opt") is not None:
-        ctx.W24_OPT.load_state_dict(ck["w24_opt"])
     op_ = os.path.join(out, "opt.pt")
     if os.path.exists(op_):
         os_ = torch.load(op_, weights_only=False, map_location=dev)
@@ -266,10 +263,9 @@ def setup_net(ctx):
         and not (ctx.UNI_ON and n_.startswith(ctx.UNI_PFX)) and not n_.startswith(ctx.BRAIN_PFX)
         and not n_.startswith("attn.btok_") and not (ctx.H2 and n_.startswith("head2."))
         and n_ != "rdr_emb" and not n_.startswith("vr.")
-        and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "w24_emb.", "w24_mot.", "vwm."))
+        and not n_.startswith(("near.", "via.", "vpi.", "vpw.", "h2vw.", "h2vc.", "vwm."))
         and not n_.startswith(TP.MOVE_AIM_PFX)
     ], lr=a.lr, eps=1e-5)
-    ctx.W24_OPT = torch.optim.Adam(list((pol.w24_mot if ctx.W24_MOTOR else pol.w24_emb).parameters()), lr=a.lr, eps=1e-5) if ctx.W24_ON else None
     ctx.RDR_OPT = torch.optim.Adam([pol.rdr_emb], lr=a.lr, eps=1e-5)
     if ctx.UNI_ON:
         ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],
@@ -293,7 +289,7 @@ def setup_net(ctx):
     ctx.LEGS_G_, ctx.DOOR_G_ = [1.0], [1.0]
     ctx.FIXED_DIALS = dict(legs_g=1.0, door_g=1.0, legs_yaw_g=1.0, legs_yaw_gate=0.0, legs_look_fade=0.0,
                            legs_smooth_m=TP.LEGS_SMOOTH_M, mid_bias_level=0.0, unmap_fade=0.0, legs_pos_yaw=0.0,
-                           legs_soft_floor=0.0, sfade=0.0, clean_fade=0.0, w24=0.0)
+                           legs_soft_floor=0.0)
     learner_dials(ctx, "the start")
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     _resume_checkpoint(ctx)

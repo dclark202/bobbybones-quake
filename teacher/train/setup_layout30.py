@@ -154,7 +154,6 @@ def _inspect_ck0(ctx):
         raise SystemExit("the save is outside 3.0c's configuration (teacher.torch_policy): {}".format("; ".join(bad_)))
     TP_input_list(ck0_, p_path, ctx.E_)
     TP.set_layouts(ck0_)
-    ctx.W24_CK = ck0_.get("w24")
     ctx.MA_CK = (ck0_.get("move_aim"), TP.has_move_aim(ck0_["model"]))
     ctx.ATT = ck0_.get("attn")
     require(ck0_.get("head") is None and ck0_.get("slow") is None, "the save has a v0.4 head or slow halves: 3.0c's network has neither")
@@ -182,7 +181,6 @@ def _inspect_ck0(ctx):
 
 
 def _setup_aux(ctx, a, E_):
-    ctx.ATT_MEM = bool(ctx.ATT is not None and ctx.ATT.get("mem"))
     if ctx.ATT is not None:
         assert ctx.ATT["obs_dim"] == ctx.OBS_DIM
         print("attention: " + attn_.describe(ctx.ATT), flush=True)
@@ -258,12 +256,6 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.RF_L = dict(ctx.RF_L, readers=True, blind=bool(getattr(E_, "BLIND_BRAIN", False)))
     ctx.RF_G = [float(ctx.RF_L.get("g", 0.0)) if ctx.RF_ON else 0.0]
     assert ctx.RF_ON and ctx.BTOK_ON
-    ctx.SF_COLS = [int(c_) for c_ in ((ctx.RF_L or {}).get("more") or {}).get("cols", ())]
-    ctx.SF = bool(ctx.SF_COLS)
-    ctx.CLEAN_COLS = [int(c_) for c_ in ((ctx.RF_L or {}).get("clean") or {}).get("cols", ())]
-    ctx.CF = bool(ctx.CLEAN_COLS)
-    ctx.BF = bool((ctx.BEL_L.get("fade") or {}).get("cols"))
-    ctx.BF_G = [float(ctx.BEL_L["fade"]["g"]) if ctx.BF else 0.0]
     ctx.AH_PARTS = ahead_.parse_weights(a.ahead)
     ctx.AH_L = ctx.AH_CK if ctx.AH_CK is not None else (ahead_.layout(ctx.ACTION_DIMS[ctx.I_HEAD], inp=int(ctx.BEL_L["hid"]), weights=ctx.AH_PARTS,
                                                                       race="race_me_mh" in tuple(getattr(E_, "AUX_COLS", ()))) if a.ahead else None)
@@ -315,10 +307,6 @@ def _setup_brain_and_legs(ctx, a, S, E_):
     ctx.HD_I0 = sum(ctx.ACTION_DIMS[:ctx.I_HEAD])
     ctx.OFFS = np.concatenate([[0], np.cumsum(ctx.ACTION_DIMS)]).astype(int)
     ctx.MID_IDX_T = None
-    ctx.W24_ON = bool(a.w24 or (ctx.W24_CK is not None))
-    ctx.W24_MOTOR = bool(ctx.W24_ON and (a.w24_motor or (ctx.W24_CK or {}).get("motor")))
-    ctx.W24_N = int((ctx.W24_CK or {}).get("n", getattr(E_, "N_W24", 20)))
-    ctx.W24_GV = [float((ctx.W24_CK or {}).get("g", 0.0)) if (a.w24 or ctx.W24_CK is not None) else 0.0]
 
 
 def setup_layout(ctx, run_path, settings_path=None):
@@ -361,7 +349,6 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.obs = np.concatenate([f["obs"] for f in first])
     ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
-    ctx.w24_np = None
     ctx.N, ctx.H = len(ctx.obs), a.hidden
     ctx.IF_MAPS = sorted(set(ctx.w_map))
     ctx.IF_PM = np.concatenate([np.full(len(f["obs"]), ctx.IF_MAPS.index(ctx.w_map[w]), np.int64) for w, f in enumerate(first)])

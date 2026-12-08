@@ -210,12 +210,9 @@ def _setup_h2_gates_and_carry(ctx):
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
-                     sfg=a.sfade, cfg=a.clean_fade, bfg=ctx.BF_G[0],
                      lyg=ctx.LEGS_YAW_G[0], lygg=ctx.LEGS_YAW_GATE_G[0], llf=ctx.LEGS_LOOK_FADE_G[0],
                      tmg=ctx.TURN_MID_G[0],
                      bs=belief_.State(ctx.N, ctx.BEL_L, dev))
-    if ctx.W24_ON:
-        ctx.CARRY.update(w24=ctx.w24_np, w24g=ctx.W24_GV[0])
 
 
 def setup_heads(ctx):

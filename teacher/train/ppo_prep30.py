@@ -40,8 +40,6 @@ def played_at(ctx, u):
     if ctx.DEAD_ROWS_T is not None and u.DTF_R is not None:
         with torch.no_grad():
             pol.attn.gate[ctx.DEAD_ROWS_T] = -30.0 * float(u.DTF_R)
-    if ctx.BF:
-        pol.belief.fade_g = u.BFG_R
 
 
 def h2pi_(ctx, u, hs_):
@@ -75,13 +73,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     xs_ = pol.hx(xs_)
     e_ = pol.enc(xs_)
     if pol.attn is not None:
-        if ctx.ATT_MEM:
-            btm_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).contiguous().reshape(-1, u.B_BTOK.shape[-1]).float() if (u.B_BTOK is not None and u.BTG_R > 0) else None
-            e_ = e_ + pol.attn(xs_.reshape(-1, ctx.OBS_DIM), hm=ctx30.hsel(ctx, u.b_hq, 1, chunk).float().reshape(-1, ctx.H),
-                               bt=btm_, bg=u.BTG_R).view(T, len(chunk), -1)
-        else:
-            btc_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).contiguous().reshape(-1, u.B_BTOK.shape[-1]).float() if (u.B_BTOK is not None and u.BTG_R > 0) else None
-            e_ = e_ + pol.attn(xs_.reshape(-1, ctx.OBS_DIM), bt=btc_, bg=u.BTG_R).view(T, len(chunk), -1)
+        btc_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).contiguous().reshape(-1, u.B_BTOK.shape[-1]).float() if (u.B_BTOK is not None and u.BTG_R > 0) else None
+        e_ = e_ + pol.attn(xs_.reshape(-1, ctx.OBS_DIM), bt=btc_, bg=u.BTG_R).view(T, len(chunk), -1)
     dadd_ = gadd_ = None
     if ctx.UNI_ON:
         xlc_ = ctx30.legs_x_of(ctx, u.b_lx, chunk)
@@ -89,8 +82,6 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         if ctx.UNI_GUIDE:
             u.UG_[1], u.UG_[2] = LU_.t_branch(pol.legs, pol.legs_x(xlc_))[1], LU_.t_way(xlc_)
     eg_ = e_ if dadd_ is None else e_ + dadd_
-    if ctx.W24_ON and not ctx.W24_MOTOR and u.B_W24 is not None and float(getattr(pol, "w24_g", 0.0)) > 0.0:
-        eg_ = eg_ + float(pol.w24_g) * pol.w24_emb(u.B_W24[:, chunk].to(eg_.dtype))
     if ctx.H2:
         ho2_ = head2_.seq(pol.head2, ctx.H2L, ctx30.hsel(ctx, u.B_U2, 1, chunk).float(), 1.0 - u.b_done[:, chunk],
                           u.H2_S0V0[0][chunk], u.H2_S0V0[1][chunk], plan_grad=ctx.a.h2_plan_grad)
@@ -107,9 +98,6 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         eg_ = eg_ + pol.rdr_emb.to(eg_.dtype) * u.B_RDR[:, chunk][..., None].float().to(eg_.dtype)
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
     lg_in_ = h2pi_(ctx, u, hs_a)
-    if ctx.W24_MOTOR and u.B_W24 is not None and float(getattr(pol, "w24_g", 0.0)) > 0.0:
-        w_add_ = float(pol.w24_g) * pol.w24_mot(u.B_W24[:, chunk].to(lg_in_.dtype))
-        lg_in_ = torch.cat([lg_in_[..., :ctx.HD_I0] + w_add_, lg_in_[..., ctx.HD_I0:]], -1)
     u.UG_[0] = gadd_(hs_a) if gadd_ is not None else None
     lg_out_ = pol.out_(lg_in_, hs_a, (lambda _: u.UG_[0]) if u.UG_[0] is not None else None)
     if ctx.MA_ON:
@@ -173,7 +161,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     """Unpack rollout `R`, overlap-launch next rollout, compute IS weights, GAE, and aux/track labels."""
     a, pol, dev, T, N = ctx.a, ctx.pol, ctx.dev, ctx.T, ctx.N
     u = SimpleNamespace(update=update, R=R, RM=RM, t_prev=t_prev, ovl_wait=ovl_wait)
-    for k_ in ("b_obs", "b_hq", "b_rl", "b_val2", "b_act", "b_logp", "b_val", "b_rew", "b_done", "b_w", "b_live",
+    for k_ in ("b_obs", "b_rl", "b_val2", "b_act", "b_logp", "b_val", "b_rew", "b_done", "b_w", "b_live",
                "b_dec", "b_lo", "b_lx", "b_lr", "b_llp", "b_lab", "b_iteach", "b_aux",
                "b_ht", "b_bel", "h0", "raw", "agg", "agg_map", "lk", "keep_raw", "t_roll"):
         setattr(u, k_, R[k_])
@@ -186,7 +174,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.b_rj = R["b_rj"]
     u.CTL_B, u.WV_B, u.BS0 = R.pop("ctl_b", None), R.pop("wv", None), R.get("bs0")
     u.B_U2, u.B_VH, u.B_LPI, u.H2_S0V0 = R["b_u2"], R["b_vh"], R["b_lpi"], R["h2s0"]
-    u.B_W24, u.CFG_R, u.W24G_R = R.get("b_w24"), float(R.get("cfg") or 0.0), float(R.get("w24g") or 0.0)
     u.LYG_R = float(R["lyg"]) if R.get("lyg") is not None else 1.0
     u.LYGG_R = float(R["lygg"]) if R.get("lygg") is not None else 0.0
     u.LLFG_R = float(R["llf"]) if R.get("llf") is not None else 0.0
@@ -194,7 +181,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.DTF_R = R.get("dtf")
     u.D30_R = (R["d30"].clone(), tuple(R["dice_ms"]), float(R["h2_cpay"]))
     ctx.DICE_IN_FORCE[0] = float(R["dice_ms"][0])
-    u.W24_ACC = [0.0, 0.0]
     if ctx.HELD:
         ctx.HELD_ST[0] = R.get("held")
     if ctx.PLAN is not None:
@@ -205,7 +191,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.PULL_WORST, u.PULL_ERR = [None, None], [None, None]
     u.FGR = R.get("fg")
     u.B_LEV = u.FGR["b_lev"] if (u.FGR is not None and u.FGR.get("lever")) else None
-    u.B_BTOK, u.BTG_R, u.RFG_R, u.BFG_R = R.get("b_btok"), float(R.get("btg") or 0.0), float(R.get("rfg") or 0.0), float(R.get("bfg") or 0.0)
+    u.B_BTOK, u.BTG_R, u.RFG_R = R.get("b_btok"), float(R.get("btg") or 0.0), float(R.get("rfg") or 0.0)
     played_at(ctx, u)
     for m_, f_, t_, p_ in R["trips"]:
         l_ = ctx.WAY_STORE.setdefault(m_, {}).setdefault((f_, t_), [])

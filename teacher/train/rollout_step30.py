@@ -50,19 +50,13 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_obs = ctx.OBS_POOL[upd % 2]
     if rs.b_obs is None:
         rs.b_obs = ctx.OBS_POOL[upd % 2] = torch.empty(N, T, ctx.OBS_DIM, dtype=torch.float16)
-    rs.b_hq = torch.zeros(T, N, ctx.H, dtype=torch.float16) if ctx.ATT_MEM else None
     rs.TOK_ = C.get("tok")
     rs.b_btok, rs.btg_ = None, float(C.get("btg", 0.0))
-    rs.rfg_, rs.cfg_, rs.w24g_ = float(C.get("rfg", 0.0)), float(C.get("cfg", 0.0)), float(C.get("w24g", 0.0))
+    rs.rfg_ = float(C.get("rfg", 0.0))
     rs.lyg_, rs.lygg_, rs.llfg_ = float(C.get("lyg", 1.0)), float(C.get("lygg", 0.0)), float(C.get("llf", 0.0))
-    rs.w24_np = C.get("w24")
-    rs.b_w24 = torch.zeros(T, N, ctx.W24_N, dtype=torch.float16, device=dev) if ctx.W24_ON else None
     if ctx.RF:
         net.rfg = rs.rfg_
     net.turn_mid_g = float(C.get("tmg", 1.0))
-    rs.bfg_ = float(C.get("bfg", 0.0))
-    if ctx.BF:
-        net.belief.fade_g = rs.bfg_
     if rs.TOK_ is not None:
         net.attn.bgate = rs.btg_
         rs.b_btok = torch.zeros(N, T, ctx.BTOK_L["dim"], dtype=torch.float16)
@@ -233,15 +227,10 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, keep_raw, has_snaps, opp_n
         rs.raw.append(rs.obs if ctx.obs_count < 2e9 else rs.obs[np.random.rand(len(rs.obs)) < 0.005].copy())
     xc_ = torch.from_numpy(PR_.norm(ctx, rs.obs))
     x = xc_.to(dev)
-    w24_t = torch.from_numpy(rs.w24_np).to(dev) if (ctx.W24_ON and rs.w24_np is not None) else None
-    if rs.b_w24 is not None and w24_t is not None:
-        rs.b_w24[t] = w24_t.half()
     rdh_ = np.asarray(rs.rdr_np) == 1
     rs.b_rdx[t] = torch.from_numpy(np.asarray(rs.rdr_np) > 0).to(dev)
     rs.b_rdr[t] = torch.from_numpy(rdh_).to(dev)
     rd_t = rs.b_rdr[t].float() if bool(rdh_.any()) else None
-    if ctx.ATT_MEM:
-        rs.b_hq[t] = rs.h.half().cpu()
     bt_t = None
     if rs.TOK_ is not None:
         from teacher import btoken as btoken_

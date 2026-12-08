@@ -176,8 +176,6 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         g = _gather(ctx, res)
         rs.obs, rs.legs_x, rs.aux = g["obs"], g["legs_x"], g["aux"]
         rs.rdr_np = g["rdr"].astype(np.int8)
-        if ctx.W24_ON:
-            rs.w24_np = np.concatenate([r["delta"]["w24"][0] for r in res]) if "w24" in res[0]["delta"] else np.zeros((ctx.N, ctx.W24_N), np.float16)
         rs.b_rew[t] = torch.from_numpy(g["rew"]).to(dev)
         rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
         pay4_ = torch.from_numpy(g["pay4"]).to(dev)
@@ -290,8 +288,6 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
     t_done = time.time()
     C.update(obs=rs.obs, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
              rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_, rdr=rs.rdr_np)
-    if ctx.W24_ON:
-        C["w24"] = rs.w24_np
     HELD_R = (rs.HG_PLAY, [float(x_) for x_ in rs.HD_CNT.cpu()]) if ctx.HELD else None
     if ctx.HELD:
         C["hd"] = rs.HD_
@@ -343,18 +339,18 @@ def rollout(ctx, net, onet, C, upd, keep_raw, has_snaps, opp_ns, stop=None, opp_
         dials=dict(LEV_G=rs.LV_G, league_fight=bool(rs.FGO_), league_lev_g=float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0), b_lev=rs.b_lev,
     )
     return dict(
-        b_hr=rs.b_hr, b_obs=rs.b_obs, b_hq=rs.b_hq, b_rl=rs.b_rl, b_val2=rs.b_val2, b_act=rs.b_act, b_logp=rs.b_logp,
+        b_hr=rs.b_hr, b_obs=rs.b_obs, b_rl=rs.b_rl, b_val2=rs.b_val2, b_act=rs.b_act, b_logp=rs.b_logp,
         b_val=rs.b_val, b_rew=rs.b_rew, b_done=rs.b_done, b_w=rs.b_w, b_live=rs.b_live, b_dec=rs.b_dec,
         b_lo=rs.b_lo, b_lx=rs.b_lx, b_lr=rs.b_lr, b_rdr=rs.b_rdr,
         b_llp=rs.b_llp, b_lab=rs.b_lab, b_iteach=rs.b_iteach, b_aux=rs.b_aux, b_ht=rs.b_ht,
         b_bel=rs.b_bel, b_rj=rs.b_rj, ctl_b=ctl_b, h0=rs.h0, raw=rs.raw, agg=rs.agg, agg_map=rs.agg_map, lk=rs.lk, trips=rs.trips,
         keep_raw=keep_raw, t_roll=t_roll, t_done=t_done, RP=RP_, trk=AT_.trk_stats_end(ctx, rs.TS_, rs.TK_),
-        bs0=rs.bs0, b_btok=rs.b_btok, btg=rs.btg_, rfg=rs.rfg_, sfg=float(C.get("sfg", 0.0)), bfg=rs.bfg_,
+        bs0=rs.bs0, b_btok=rs.b_btok, btg=rs.btg_, rfg=rs.rfg_,
         b_u2=rs.b_u2, b_vh=rs.b_vh, b_lpi=rs.b_lpi, h2s0=rs.h2s0,
         wv=ctx.WV_ST[0].take(),
         plan=PLAN_R, held=HELD_R, b_pull=rs.b_pull, pull=PULL_R, plan_rows=PLAN_ROWS, b_xp=rs.b_xp,
         trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT, b_hfr=rs.b_hfr if ctx.HELD else None,
-        b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc, b_w24=rs.b_w24,
-        cfg=rs.cfg_, w24g=rs.w24g_, lyg=rs.lyg_, lygg=rs.lygg_, llf=rs.llfg_,
+        b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
+        lyg=rs.lyg_, lygg=rs.lygg_, llf=rs.llfg_,
         tmg=float(C.get("tmg", 1.0)), dtf=C.get("dtf"), b_kp=rs.b_kp, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_,
     )

@@ -12,6 +12,7 @@ import torch
 from teacher import legs_unify as LU_
 from teacher import torch_policy as TP
 from teacher.train.aux_fight30 import fg_save, trk22_save
+from teacher.train.ctx30 import require
 from teacher.train.setup_net30 import fixed_dials
 
 
@@ -63,19 +64,14 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
         obs_dim=ctx.OBS_DIM, action_dims=ctx.ACTION_DIMS, env="duel",
         arch="gru" if ctx.ATT is None else "gru+attn", attn=ctx.ATT, hidden=ctx.H, minutes=minutes,
         **ctx.H2_SAVE, **uni_sv_, **ctx.TRK_SAVE,
-        **({"belief": dict(ctx.BEL_L, fade=dict(ctx.BEL_L["fade"], g=float(ctx.BF_G[0])))} if ctx.BF else ctx.BEL_SAVE),
+        **ctx.BEL_SAVE,
         **({"btoken": dict(ctx.BTOK_L, gate=float(ctx.BTOK_G[0]))} if ctx.BTOK else {}),
-        **({"rule_fade": dict(ctx.RF_L, g=float(ctx.RF_G[0]),
-                              **({"more": dict(ctx.RF_L["more"], g=float(a.sfade))} if ctx.SF else {}),
-                              **({"clean": dict(name="clean24", cols=ctx.CLEAN_COLS, g=float(a.clean_fade))} if ctx.CF else {}))} if ctx.RF else {}),
+        **({"rule_fade": dict(ctx.RF_L, g=float(ctx.RF_G[0]))} if ctx.RF else {}),
         **({"win_value": dict(layout=ctx.WV_L, model={k_: v_.detach().cpu() for k_, v_ in ctx.WV.state_dict().items()})} if ctx.WV is not None
            else ({"win_value": ctx.WV_CK} if ctx.WV_CK is not None else {})),
         **({"fight22": fg_save(ctx), "trk22_opt": trk22_save(ctx)}),
         **({"plan_opt": ctx.plan_save()}),
         **({"rdr_opt": ctx.RDR_OPT.state_dict()} if ctx.RDR_OPT is not None else {}),
-        **({"w24": (dict(version=2, n=ctx.W24_N, g=float(ctx.W24_GV[0]), motor=1, hd=ctx.HD_I0)
-                    if ctx.W24_MOTOR else dict(n=ctx.W24_N, g=float(ctx.W24_GV[0]))),
-            "w24_opt": ctx.W24_OPT.state_dict()} if ctx.W24_OPT is not None else ({"w24": ctx.W24_CK} if ctx.W24_CK is not None else {})),
         legs_yaw_g=float(ctx.LEGS_YAW_G[0]), legs_yaw_gate=float(ctx.LEGS_YAW_GATE_G[0]),
         legs_look_fade=float(ctx.LEGS_LOOK_FADE_G[0]), turn_mid_g=float(ctx.TURN_MID_G[0]),
         turn_mid30=dict(g=float(ctx.TURN_MID_G[0]), fixed=False),
@@ -112,9 +108,12 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ctx.LG_NAME[k_] = name
     ctx.SNAP_G[k_] = float((ck_.get("btoken") or {}).get("gate", 0.0)) if any(x_.startswith("attn.btok_") for x_ in sd_) else 0.0
     ctx.SNAP_FG[k_] = float((ck_.get("rule_fade") or {}).get("g", 0.0))
-    ctx.SNAP_SG[k_] = float(((ck_.get("rule_fade") or {}).get("more") or {}).get("g", 0.0))
-    ctx.SNAP_CG[k_] = float(((ck_.get("rule_fade") or {}).get("clean") or {}).get("g", 0.0))
-    ctx.SNAP_WG[k_] = float((ck_.get("w24") or {}).get("g", 0.0)) if (("w24_mot.2.weight" if ctx.W24_MOTOR else "w24_emb.weight") in sd_) else 0.0
+    rf_ = ck_.get("rule_fade") or {}                         # (parts 3.0c's network does not play: a league file holding one live is refused)
+    require(not float((rf_.get("more") or {}).get("g", 0.0)) > 0 and not (rf_.get("clean") or {}).get("cols")
+            and not float(((ck_.get("belief") or {}).get("fade") or {}).get("g", 0.0)) > 0 and not (ck_.get("attn") or {}).get("mem")
+            and ck_.get("w24") is None and not any(str(x_).startswith(("w24_emb.", "w24_mot.")) for x_ in sd_),
+            "the league's {}: a strategy or clean fade above 0, a brain fade, the attention's memory query or the weapon timing (w24): "
+            "3.0c's network plays none of them".format(name))
     ctx.SNAP_LYG[k_] = float(ck_.get("legs_yaw_g", 1.0))
     ctx.SNAP_LYG_GATE[k_] = float(ck_.get("legs_yaw_gate", 0.0))
     ctx.SNAP_LLF[k_] = float(ck_.get("legs_look_fade", 0.0))
@@ -147,7 +146,7 @@ def setup_league(ctx):
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
     ctx.learn = (~ctx.snap_players).float()
-    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_SG", "SNAP_CG", "SNAP_WG", "SNAP_LYG", "SNAP_LYG_GATE", "SNAP_LLF",
+    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_LYG", "SNAP_LYG_GATE", "SNAP_LLF",
                  "SNAP_LSM", "SNAP_MBL", "SNAP_UF", "SNAP_LPY", "SNAP_LSF", "SNAP_MELD", "SNAP_TMG", "SNAP_DICE",
                  "SNAP_HOLD", "SNAP_BLOCK", "SNAP_PART", "SNAP_VG", "SNAP_NS", "LG_NAME", "SNAP_HAS_LEGS"):
         setattr(ctx, name, [] if name == "snaps" else {})
@@ -174,8 +173,7 @@ def setup_league(ctx):
                     legs_yaw_g=ctx.SNAP_LYG.get(k_, 1.0), legs_yaw_gate=ctx.SNAP_LYG_GATE.get(k_, 0.0),
                     legs_look_fade=ctx.SNAP_LLF.get(k_, 0.0), legs_smooth_m=ctx.SNAP_LSM.get(k_, 0.0),
                     mid_bias_level=ctx.SNAP_MBL.get(k_, 0.0), unmap_fade=ctx.SNAP_UF.get(k_, 0.0),
-                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0),
-                    sfade=ctx.SNAP_SG.get(k_, 0.0), clean_fade=ctx.SNAP_CG.get(k_, 0.0), w24=ctx.SNAP_WG.get(k_, 0.0))
+                    legs_pos_yaw=ctx.SNAP_LPY.get(k_, 0.0), legs_soft_floor=ctx.SNAP_LSF.get(k_, 0.0))
         if not float(sd_l_["attn.door.weight"].abs().sum()) > 0:
             raise SystemExit("the league's {}: its attention part's door is shut".format(ctx.LG_NAME.get(k_)))
     ctx.opp = copy.deepcopy(ctx.pol).eval()
