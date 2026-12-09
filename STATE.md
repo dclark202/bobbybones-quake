@@ -1,14 +1,14 @@
 # State
 
 **The one current place.** Updated in the same commit as anything that changes it. Other documents point here and never restate
-it. Last updated: 2026-12-08.
+it. Last updated: 2026-12-09.
 
 ## Now
 
 | | |
 |---|---|
 | **Running** | Nothing. **3.0d** ran 2026-12-08 20:17 to 2026-12-09 06:23 (`WORKLOG.csv` W-075, W-076): 100 updates, no errors, everything of the run stopped. Its end save: `data/runs/duel_gru_3_0d/policy.pt`. Against 3.0c's end (200 games): update 20 81-119, 40 128-72, 60 159-41, 80 164-36, 100 172-28 (86.0%, frag share 68.3%). He chooses "the enemy" 12.1% of the time (3.8% for 3.0c's end), 19.0% when ahead on stack; the aim did not smooth: turn spread 5.30 (control 4.45), the view's change of speed 1.66 (1.26). No server is up |
-| **Next** | 3.0d's two end comparisons (3.0d's end in 3.0c's own game; each seat under its own hand: rule 21), which nothing runs by itself and which wait for the owner's word on when. Then 3.1, the meld, with 3.0d's end as teacher: the brain, head, hands and critic pages come first. The hand (the shake) is the next thing to look at, on his word (`WORKLOG.csv` W-076) |
+| **Next** | 3.0d's two end comparisons are played (`WORKLOG.csv` W-077, 200 games each against 3.0c's end): in 3.0c's own game 175-25 (87.5%, frag share 71.1%); each seat under its own settings 171-29 (85.5%, 69.2%). The aim shakes as much with fresh dice (turn spread 5.30 against 4.40; the view's change of speed 1.91 against 1.23). Found on the way: the run's five checks played 3.0d's seats with the free contact at 0 and weapon-own off, because the trainer's saves do not carry those two values and `checks/run.py` `seat_settings` falls back to off (`BACKLOG.md` B-11). The owner's play test of the aim is open. Then 3.1, the meld, with 3.0d's end as teacher: the brain, head, hands and critic pages come first. The hand (the shake) is the next thing to look at, on his word (`WORKLOG.csv` W-076) |
 | **Being built** | Nothing. The tree on `main` after W-073: 288 tracked files, 192 `.py`, 41,160 lines; `game/` (declares the 907 inputs the network reads), `teacher/` (the 3.0c-shape network and its trainer in `teacher/train/`, entry `trainer30.py`, loop `train_loop30.py`), `runtime/`, `checks/`, `tests/`, `tools/`. What was run before the start, with its logs: `docs/runs/3.0d/pre_start/` (`accept_*` is the last: the tests, the dry run, two updates at full size under the warm-up, the rebuilt start save 110-90 against the control). The trainer was accepted by running, not by an off = identical comparison (`DEVIATIONS.md` 3). A check beside the trainer peaked at 93.8 GB of the machine's 103.4 GB commit limit (W-072) |
 | **Waiting on the owner** | The meld's page: its seven forks decided 12-06 (`docs/design/MELD.md` section 7; `WORKLOG.csv` W-036); hearing's "coming or going" decided 12-07 as a live input of the new network (section 7; W-042); the gauntlet's ammo decided 12-07; two points open (section 8: the key budget, a pay line that reads the enemy's target). Next for him: the brain, head, hands and critic pages. No code for a part before its page is approved |
 | **Limits** | The running run has priority (rule 23): no side job on the machine without the owner's word. The page file is 80 GB (commit limit 143.4 GB); the trainer with a check beside it peaked at 93.8 GB in the tests |
