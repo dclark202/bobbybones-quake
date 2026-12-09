@@ -1,0 +1,60 @@
+{
+ "end": "C:\\Users\\%USERNAME%\\Documents\\gh\\qlbot2\\data\\runs\\duel_gru_3_0d\\policy.pt",
+ "end_sha256": "c2fb4b87ceb06c53e47a4891cac639c3fcce1591c1c31f2dc1fd91b29d0e12fa",
+ "control": "C:\\Users\\%USERNAME%\\Documents\\gh\\qlbot2\\data\\runs\\start_30d_from_30c\\control_30c_end.pt",
+ "control_sha256": "fa8742d98167200a3f3865e9de34cefd12e09e1443519fc5397d11991ab91891",
+ "rules_from_control": {
+  "INTENT_HOLD": "8.0",
+  "CONTACT_FREE": "1.0",
+  "WEAPON_OWN": "1"
+ },
+ "copies": {
+  "30c_game": {
+   "path": "C:\\Users\\%USERNAME%\\Documents\\gh\\qlbot2\\data\\runs\\duel_gru_3_0d\\checks\\end_compare_30c_game\\he_30c_game.pt",
+   "sha256": "e924e7e04cf535f0d1a257a4d1cb09f7291090ed9d23fdf0252ccf06133581d0",
+   "player_block_changed": {
+    "AIM_DICE_MEMORY_MS": [
+     127.0,
+     0.0
+    ],
+    "ENEMY_ITEM_SEEN": [
+     true,
+     false
+    ],
+    "ENEMY_WAY": [
+     true,
+     false
+    ],
+    "HEAR_TREND": [
+     true,
+     false
+    ],
+    "HOLD_TARGETS": [
+     false,
+     true
+    ],
+    "NOISE_DELAYED": [
+     true,
+     false
+    ]
+   },
+   "env_vars": {
+    "NO_SWITCH": "1",
+    "INTENT_HOLD": "8.0",
+    "CONTACT_FREE": "1.0",
+    "WEAPON_OWN": "1"
+   }
+  },
+  "own": {
+   "path": "C:\\Users\\%USERNAME%\\Documents\\gh\\qlbot2\\data\\runs\\duel_gru_3_0d\\checks\\end_compare_own_hands\\he_own.pt",
+   "sha256": "bae0a7fa3b38120e0a09615a5cdf95a75dafcef6013d90a628201ef91793d279",
+   "player_block_changed": {},
+   "env_vars": {
+    "NO_SWITCH": "1",
+    "INTENT_HOLD": "8.0",
+    "CONTACT_FREE": "1.0",
+    "WEAPON_OWN": "1"
+   }
+  }
+ }
+}
