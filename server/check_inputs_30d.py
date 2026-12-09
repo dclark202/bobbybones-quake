@@ -73,7 +73,7 @@ def main():
                 break
         if a.frames and n_frames >= a.frames:
             break
-    print("recording {} ({} files): {} frames replayed on the PC in {:.0f} s (map {}, aim {}, seed {})".format(
+    print("recording {} ({} files): {} frames replayed here in {:.0f} s (map {}, aim {}, seed {})".format(
         tag, len(files), n_frames, time.time() - t0, first["map"], first["aim"], first["seed"]))
     print("the server's interpreter {}; here {}".format(desc.get("interpreter"), g.describe()["interpreter"]))
     print("his inputs: {} of {} equal to the bit ({:.4%}); frames with any difference {} of {}; the largest difference {:.3g}".format(
