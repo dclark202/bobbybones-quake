@@ -1,0 +1,19 @@
+12-08 19:03:42 3.0c's trainer, run 3.0d: DRY RUN (python = "3.12.7")
+12-08 19:03:45 start30: the game's settings: C:\Users\%USERNAME%\Documents\gh\qlbot2\settings\game.toml (311 names)
+12-08 19:03:45 start30: the trainer's settings: C:\Users\%USERNAME%\Documents\gh\qlbot2\settings\train30.toml (107 names)
+12-08 19:03:45 start30: the run's file: C:\Users\%USERNAME%\Documents\gh\qlbot2\docs\runs\3.0d\run.toml: run duel_gru_3_0d, start data/runs/start_30d_from_30c, at most 100 updates, until 2026-12-07 00:00; 2 schedules
+12-08 19:03:45 start30:   the run's own setting: move_aim = True
+12-08 19:03:45 start30:   the run's own setting: move_aim_cost = 0.01
+12-08 19:03:45 start30:   the run's own setting: h2_choice_warm = 0
+12-08 19:03:45 start30:   the run's own setting: lr_warm_start = 28030.05
+12-08 19:03:45 start30:   schedule: aim_dice_memory_ms 0.0 -> 127.0 over updates 0 to 25
+12-08 19:03:45 start30:   schedule: h2_cpay 0.0 -> 1.0 over updates 0 to 10
+12-08 19:03:45 start30: SPEC.md: what the code and the settings give
+12-08 19:03:45 start30: the run folder: C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d
+12-08 19:03:45 start30: the checks: every 20 updates and at the end, 20 games a map against control_30c_end (C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\control_30c_end.pt)
+12-08 19:03:45 start30: the start's save: C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\policy.pt (3.0c's network)
+12-08 19:03:45 start30: the learning rate at the save's minute 28030.05: 0.100 x lr (warm-up from minute 28030.05 over 60.0 minutes; full lr from minute 28090.05)
+12-08 19:03:45 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-08 19:03:45 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-08 19:03:45 start30: REFUSED: under 60 minutes to the run's stop time 2026-12-07 00:00
+12-08 19:03:45 REFUSED by start30.py: not started

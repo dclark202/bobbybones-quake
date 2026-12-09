@@ -1,0 +1,54 @@
+env: QLBOT2_DATA=unset QLBOT2_QSIM=unset
+test_inputs_declared exit 0 1s
+test_aim_dice exit 0 5s
+test_dice_in_save exit 0 1s
+test_draw30 exit 0 4s
+test_enemy_way exit 0 6s
+test_faults_30d exit 0 1s
+test_hearing_trend exit 0 1s
+test_hold_mask exit 0 2s
+test_inputs_slide exit 0 35s
+test_item_picker_pay exit 0 1s
+test_keys_will_play exit 0 43s
+test_legs_add exit 0 2s
+test_move_aim exit 0 3s
+test_seat_settings exit 0 3s
+test_settings30 exit 0 1s
+test_start_30d exit 0 35s
+test_start_card_c exit 0 1s
+test_ways_between exit 0 12s
+spec_writer --check exit 0 2s
+tests.names exit 0 327s
+replay_30c exit 0 139s
+DONE
+
+--- tests.names (tail)
+test_claims                                   2.6 s  3 passed in 1.95s
+test_claim_enemy_has_item                     2.8 s  2 passed in 2.22s
+test_inputs_fight                            10.7 s  25 passed in 10.18s
+test_inputs_enemy                            11.5 s  19 passed in 10.99s
+test_inputs_hazards                          10.9 s  16 passed in 10.18s
+test_inputs_rest                              4.8 s  23 passed, 1 xfailed in 4.31s
+test_inputs_own                               8.4 s  87 passed, 1 xfailed in 7.84s
+test_inputs_memory                           13.3 s  50 passed in 12.67s
+test_inputs_map                              24.8 s  84 passed in 24.09s
+test_pay                                     18.1 s  15 passed, 1 xfailed in 17.43s
+test_ranges_aerowalk                         30.8 s  909 passed in 30.16s
+test_outputs                                 46.8 s  133 passed, 1 skipped, 3 xfailed in 46.15s
+test_spec                                     3.3 s  2 passed in 2.72s
+test_ranges_lostworld                        32.0 s  909 passed in 31.40s
+test_ranges_toxicity                         33.9 s  909 passed in 33.31s
+test_names_30d                              307.2 s  12 passed in 306.78s (0:05:06)
+ALL: 3198 passed, 1 skipped, 6 xfailed; 326.3 s on 4 processes at a time
+
+--- replay_30c (tail)
+every seat at 3.0c's values of: {'ENEMY_WAY': False, 'HEAR_TREND': False, 'NOISE_DELAYED': False, 'ENEMY_ITEM_SEEN': False, 'AIM_DICE_MEMORY_MS': 0.0, 'HOLD_TARGETS': True}
+n_aerowalk.npz (aerowalk): 3000 frames x 16 seats = 48000 seat-frames; IDENTICAL; largest difference inputs 0.0 pay 0.0 legs inputs 0.0; 112 s (49 s stepping)
+  attributes the game no longer has: 104: _in_step, _late_m, _rf_known0, acq_extra, acq_extra2, arena, arena_ar, arena_full_p, arena_hp, arena_len, arena_rooms, arena_sets, arena_stack, c_cp_idx, c_h, c_phi, c_t, c_top, cf_side, cf_t, collect_fight_p, course, course_len, courses, emg_links, emg_ok, emg_pt, emg_tick, ffa_hist, fixed_kind, g_end, g_snap, gen_bias, gen_bm, gen_bt, gen_heat, gen_map, gen_mean, gen_near, gen_pl, gun, gun_courses, gun_tp, gun_w, h6, h7, hurt_zones, items_room, lab, lab_aim_len, lab_course_ids, lab_force, lab_gun_p, lab_home, lab_items_p, lab_jump, lab_len, lab_p, lab_subj, lab_zone, mom_bank, mom_first, mom_n, mom_put, pf_lists, ppl_mo, prog, rail_m, rail_pairs, rc, rc_arr, rc_down, rc_g, rc_i, rc_jmp, rc_live, rc_ph, rc_r, rc_rng, rc_side, rc_tg, rc_vz, rdr_bands, rdr_d, rdr_dir, rdr_first, rdr_home, rdr_jump, rdr_k, rdr_lane, rdr_lines, rdr_m, rdr_m0, rdr_on, rdr_pat, rdr_prev, rdr_rng, rdr_tmr, rdr_u, rdr_v, seg, t_ways, ta_add, v02_big
+  attributes narrowed on purpose (tests/replay/narrowed.py): _ld_ang, _ud_ang, evd_hist, long_dirs, stats, up_dirs
+  attributes the reference does not have: ear_trend, seat_settings, slide_eye_h, trend_mem, trend_rng
+n_bloodrun.npz (bloodrun): 3000 frames x 16 seats = 48000 seat-frames; IDENTICAL; largest difference inputs 0.0 pay 0.0 legs inputs 0.0; 135 s (51 s stepping)
+  attributes the game no longer has: 104: _in_step, _late_m, _rf_known0, acq_extra, acq_extra2, arena, arena_ar, arena_full_p, arena_hp, arena_len, arena_rooms, arena_sets, arena_stack, c_cp_idx, c_h, c_phi, c_t, c_top, cf_side, cf_t, collect_fight_p, course, course_len, courses, emg_links, emg_ok, emg_pt, emg_tick, ffa_hist, fixed_kind, g_end, g_snap, gen_bias, gen_bm, gen_bt, gen_heat, gen_map, gen_mean, gen_near, gen_pl, gun, gun_courses, gun_tp, gun_w, h6, h7, hurt_zones, items_room, lab, lab_aim_len, lab_course_ids, lab_force, lab_gun_p, lab_home, lab_items_p, lab_jump, lab_len, lab_p, lab_subj, lab_zone, mom_bank, mom_first, mom_n, mom_put, pf_lists, ppl_mo, prog, rail_m, rail_pairs, rc, rc_arr, rc_down, rc_g, rc_i, rc_jmp, rc_live, rc_ph, rc_r, rc_rng, rc_side, rc_tg, rc_vz, rdr_bands, rdr_d, rdr_dir, rdr_first, rdr_home, rdr_jump, rdr_k, rdr_lane, rdr_lines, rdr_m, rdr_m0, rdr_on, rdr_pat, rdr_prev, rdr_rng, rdr_tmr, rdr_u, rdr_v, seg, t_ways, ta_add, v02_big
+  attributes narrowed on purpose (tests/replay/narrowed.py): _ld_ang, _ud_ang, evd_hist, long_dirs, stats, up_dirs
+  attributes the reference does not have: ear_trend, seat_settings, slide_eye_h, trend_mem, trend_rng
+REPLAY: IDENTICAL on every recording
