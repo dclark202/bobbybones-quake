@@ -50,7 +50,8 @@ def main():
                          "--watch", "60"], "local_games")):
         o = open(os.path.join(data, name + ".log"), "a")
         e = open(os.path.join(data, name + ".err"), "a")
-        kids.append((name, subprocess.Popen([py] + args, stdout=o, stderr=e, cwd=FIRST, creationflags=NO_WINDOW)))
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")  # (nothing written into the first repository: no bytecode beside its tools)
+        kids.append((name, subprocess.Popen([py] + args, stdout=o, stderr=e, cwd=FIRST, creationflags=NO_WINDOW, env=env)))
         log("started {} (pid {}): {}".format(name, kids[-1][1].pid, " ".join(args)))
     down = None
     while True:
