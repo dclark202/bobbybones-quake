@@ -7,11 +7,11 @@ it. Last updated: 2026-12-08.
 
 | | |
 |---|---|
-| **Running** | No run and no server. 3.0c ended 2026-12-07 06:00:55 after 146 updates, exit 0; its end 177-23 against 2.2e's end in 3.0c's game, lightning 42%, but the view not smooth (1.23 / 4.27 deg/frame against 2.4i's 0.61 / 2.2). Report `docs/runs/3.0c/REPORT.md`; `WORKLOG.csv` W-029 |
-| **Next** | 3.0d: 3.0c's network for 100 updates or 12 hours (`docs/runs/3.0d/CARD.md`, `run.toml`, `START.md`; `WORKLOG.csv` W-046, W-052, W-057 to W-059, W-069, W-072, W-073). Able to start: the owner sets `until` in `run.toml` and gives the word. Its learning rate warms up over the first 60 minutes (owner 12-08). A stopped run resumes with `-Resume`. Then 3.1, the meld, with 3.0d's end as teacher |
+| **Running** | **3.0d**, started 2026-12-08 20:17 (`WORKLOG.csv` W-075): 3.0c's network from 3.0c's end for 100 updates or until 2026-12-09 08:20, whichever comes first. Run folder `data/runs/duel_gru_3_0d`; card `docs/runs/3.0d/CARD.md`; how to stop and continue it `docs/runs/3.0d/START.md`. Checks every 20 updates against 3.0c's end. No server is up |
+| **Next** | 3.0d's end report and its end comparisons (rule 21, rule 22). Then 3.1, the meld, with 3.0d's end as teacher: the brain, head, hands and critic pages come first |
 | **Being built** | Nothing. The tree on `main` after W-073: 288 tracked files, 192 `.py`, 41,160 lines; `game/` (declares the 907 inputs the network reads), `teacher/` (the 3.0c-shape network and its trainer in `teacher/train/`, entry `trainer30.py`, loop `train_loop30.py`), `runtime/`, `checks/`, `tests/`, `tools/`. What was run before the start, with its logs: `docs/runs/3.0d/pre_start/` (`accept_*` is the last: the tests, the dry run, two updates at full size under the warm-up, the rebuilt start save 110-90 against the control). The trainer was accepted by running, not by an off = identical comparison (`DEVIATIONS.md` 3). A check beside the trainer peaked at 93.8 GB of the machine's 103.4 GB commit limit (W-072) |
 | **Waiting on the owner** | The meld's page: its seven forks decided 12-06 (`docs/design/MELD.md` section 7; `WORKLOG.csv` W-036); hearing's "coming or going" decided 12-07 as a live input of the new network (section 7; W-042); the gauntlet's ammo decided 12-07; two points open (section 8: the key budget, a pay line that reads the enemy's target). Next for him: the brain, head, hands and critic pages. No code for a part before its page is approved |
-| **Limits** | None from a run: nothing runs |
+| **Limits** | The running run has priority (rule 23): no side job on the machine without the owner's word. The page file is 80 GB (commit limit 143.4 GB); the trainer with a check beside it peaked at 93.8 GB in the tests |
 
 ## The best network
 
