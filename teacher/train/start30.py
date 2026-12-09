@@ -110,6 +110,10 @@ def main():
                 print("{}: {} ({})".format("the run folder's save" if o.resume else "the start's save", need[0],
                                            "3.0c's network" if not nb_ else "NOT 3.0c's network"))
                 bad += ["the start's save is outside 3.0c's configuration: {}".format(w_) for w_ in nb_]
+                m_ = float(ck_.get("minutes", 0.0))          # (the lr warm-up as ppo_prep30 computes it, at the save's minute: the clock goes on from it)
+                print("the learning rate at the save's minute {:.2f}: {:.3f} x lr (warm-up from minute {} over {} minutes; full lr from minute "
+                      "{:.2f})".format(m_, min(1.0, 0.1 + 0.9 * max(0.0, m_ - a.lr_warm_start) / a.lr_warm), a.lr_warm_start, a.lr_warm,
+                                       a.lr_warm_start + a.lr_warm))
                 if o.resume:                                 # (its clock: the save's run-updates against the run's records)
                     try:
                         ru_, note_ = settings30.run_clock(settings30.run_updates_done(run_dir), ck_.get("run_updates"))
