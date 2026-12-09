@@ -19,7 +19,7 @@ STATEMENTS = {"30d": inputs_30d}                             # (one input list i
 #                                                              teacher/train/make_start_30d.py)
 
 # the first repository's code defaults at 3.0c's code (47f2017, sim/duel_env_ffa.py) for the per-player names a save's record leaves unset
-DEFAULTS_47F2017 = dict(AIM2_SMOOTH_K=1.0, AIM5_LEAD=0.0, PERCEPT_SPEED_MAX=1.5, PERCEPT_SPEED_MAX_LG=0.0, PERCEPT_SPEED_MAX_RG=0.001, HB_CODIR=0.0,
+DEFAULTS_47F2017 = dict(AIM5_LEAD=0.0, PERCEPT_SPEED_MAX=1.5, PERCEPT_SPEED_MAX_LG=0.0, PERCEPT_SPEED_MAX_RG=0.001, HB_CODIR=0.0,
                         KEY_SETS=False, FIRE_HOLD=7)
 # 3.0c's final values the save's record does not carry (docs/runs/3.0c/PLAYED.md: "Set in the command only")
 RUN_30C_FINAL = dict(KEY_SETS=True)
@@ -40,13 +40,18 @@ INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS")
 
 
-def before_30d():
-    """{name: value} of every per-player name 3.0d added, at the value it had in 3.0c's game (game/settings_30c.py BEFORE_30D): what a
-    save made before 3.0d plays when its block lacks the name"""
+def _settings_30c():
     game_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "game")
     if game_dir not in sys.path:
         sys.path.append(game_dir)
-    from settings_30c import BEFORE_30D
+    import settings_30c
+    return settings_30c
+
+
+def before_30d():
+    """{name: value} of every per-player name 3.0d added, at the value it had in 3.0c's game (game/settings_30c.py BEFORE_30D): what a
+    save made before 3.0d plays when its block lacks the name"""
+    BEFORE_30D = _settings_30c().BEFORE_30D
     assert set(BEFORE_30D) == {k for names in PLAYER_NAMES.values() for k in names} - set(_OLD_NAMES), "BEFORE_30D is not 3.0d's names"
     return dict(BEFORE_30D)
 
@@ -150,6 +155,11 @@ def player_block(record, list_name):
         miss = [k for names in PLAYER_NAMES.values() for k in names if k not in pl and k not in b30]
         if miss:
             raise ValueError("the save's player block lacks {}".format(miss))
+        known = {k for names in PLAYER_NAMES.values() for k in names} | set(_settings_30c().RETIRED)
+        unknown = sorted(k for k in pl if k not in known)
+        if unknown:                                      # (a name nothing plays: refused, never ignored; a retired one is dropped by name)
+            raise ValueError("the save's player block holds {}: not a per-player name (PLAYER_NAMES) nor a retired one "
+                             "(game/settings_30c.py RETIRED)".format(unknown))
         block = {part: {k: _typed(k, pl[k] if k in pl else b30[k]) for k in names} for part, names in PLAYER_NAMES.items()}
         return block, {k: ("the save's player block" if k in pl else "3.0c's value (game/settings_30c.py): not in the save's block")
                        for names in PLAYER_NAMES.values() for k in names}
