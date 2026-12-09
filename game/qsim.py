@@ -16,7 +16,7 @@ import sys
 import numpy as np
 
 HERE = _paths.SIM
-LIB = _paths.QSIM_DLL if sys.platform == "win32" else os.path.join(HERE, "libqsim.so")   # not qsim.so: Python would import it
+LIB = _paths.QSIM_DLL                                       # (the settings loader names it: qsim.dll on Windows, libqsim.so elsewhere)
 F32 = np.ctypeslib.ndpointer(np.float32, flags="C_CONTIGUOUS")
 I8 = np.ctypeslib.ndpointer(np.int8, flags="C_CONTIGUOUS")
 

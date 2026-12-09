@@ -1,0 +1,182 @@
+"""The brain process of the play-test server (WORKLOG W-081): server/seat.py's game and network for one map and one aim level, under the
+pinned interpreter (settings/interpreter.toml; in the image /opt/py/bin/python3.12). The plugin (server/plugin/duelbot.py, in minqlx's own
+Python) starts one per map and aim level and speaks to it over its standard input and output:
+
+    python server/brain.py --save <policy.pt> [--run <name>] --map <name> --aim default|max --data <folder> [--record] [--mind]
+
+A message is 4 bytes of length (big-endian) and a pickle of plain Python values. The brain writes ("ready", describe()) once its game is
+built; then for each ("frame", snapshot) it answers ("cmd", {cmd, ...}) or ("error", text); ("mind", on) turns the mind view's log
+(mind.jsonl in the data folder) on or off; ("close", None) ends it. It ends by itself when its input closes (the plugin, or the server,
+is gone). Its own log: brain_<map>_<aim>.log in the data folder (the plugin opens it as the process's standard error).
+
+--record: every frame's snapshot, the actions played, his 907 inputs as the network read them (before the norm) and his output scores, into
+record/<start>_<map>_<k>.pkl in the data folder (2,000 frames a file): what server/check_inputs_30d.py replays."""
+import argparse
+import json
+import os
+import pickle
+import struct
+import sys
+import time
+import traceback
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+
+def read_msg(f):
+    head = f.read(4)
+    if len(head) < 4:
+        return None
+    n = struct.unpack(">I", head)[0]
+    body = f.read(n)
+    if len(body) < n:
+        return None
+    return pickle.loads(body)
+
+
+def write_msg(f, obj):
+    body = pickle.dumps(obj, protocol=4)
+    f.write(struct.pack(">I", len(body)) + body)
+    f.flush()
+
+
+def log(msg):
+    sys.stderr.write("{} {}\n".format(time.strftime("%H:%M:%S"), msg))
+    sys.stderr.flush()
+
+
+def plain(o):
+    """numpy values as plain Python ones (the plugin's Python has another numpy: nothing of numpy crosses the pipe)"""
+    if isinstance(o, dict):
+        return {str(k): plain(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [plain(v) for v in o]
+    if isinstance(o, np.ndarray):
+        return plain(o.tolist())
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return float(o)
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    if isinstance(o, str):                                   # (a str of another type, torch's version: a plain one)
+        return str.__str__(o)
+    return o
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--save", required=True)
+    ap.add_argument("--run", default=None, help="the run's name (its folder's)")
+    ap.add_argument("--map", required=True)
+    ap.add_argument("--aim", default="default")
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--record", action="store_true")
+    ap.add_argument("--mind", action="store_true")
+    ap.add_argument("--seed", type=int, default=int(time.time()) % 100000)
+    a = ap.parse_args()
+    fin, fout = sys.stdin.buffer, sys.stdout.buffer
+    sys.stdout = sys.stderr                                  # (nothing but messages on the pipe)
+    import torch
+    torch.set_num_threads(1)
+    from server.seat import ServerGame
+    t0 = time.time()
+    try:
+        g = ServerGame(a.save, a.map, aim=a.aim, seed=a.seed, run=a.run)
+        desc = plain(g.describe())
+    except Exception:                                        # noqa: BLE001
+        log("could not build the game: " + traceback.format_exc())
+        write_msg(fout, ("failed", traceback.format_exc()[-2000:]))
+        return
+    desc["build_s"] = round(time.time() - t0, 2)
+    desc["seed"] = a.seed
+    log("ready: {}".format(json.dumps(desc)))
+    write_msg(fout, ("ready", desc))
+    try:                                                     # (what this brain plays under, for server/check_settings_30d.py)
+        with open(os.path.join(a.data, "served_{}_{}.json".format(a.map, a.aim)), "w") as f:
+            json.dump(plain(dict(g.served(), t=round(time.time(), 2), desc=desc)), f, indent=1)
+    except Exception:                                        # noqa: BLE001 - never in the way of play
+        log("served settings not written: " + traceback.format_exc())
+    mind = None
+    if a.mind:
+        mind = open(os.path.join(a.data, "mind.jsonl"), "a")
+        mind.write(json.dumps(g.mind_meta()) + "\n")
+        mind.flush()
+    rec_dir = os.path.join(a.data, "record")
+    rec, rec_k, rec_tag = [], 0, "{}_{}_{}".format(time.strftime("%Y%m%d-%H%M%S"), a.map, a.aim)
+    if a.record:
+        os.makedirs(rec_dir, exist_ok=True)
+
+    def flush_rec():
+        nonlocal rec, rec_k
+        if rec:
+            with open(os.path.join(rec_dir, "{}_{:03d}.pkl".format(rec_tag, rec_k)), "wb") as f:
+                pickle.dump(dict(rec=rec, desc=desc, save=g.save, map=a.map, aim=a.aim, seed=a.seed), f, protocol=4)
+            rec_k += 1
+            rec = []
+    times, nf, errs = [], 0, 0
+    every = int(g.side.BEL_L["every"])
+    while True:
+        msg = read_msg(fin)
+        if msg is None or msg[0] == "close":
+            break
+        kind, body = msg
+        if kind == "mind":
+            if body and mind is None:
+                mind = open(os.path.join(a.data, "mind.jsonl"), "a")
+                mind.write(json.dumps(g.mind_meta()) + "\n")
+                mind.flush()
+            elif not body and mind is not None:
+                mind.close()
+                mind = None
+            write_msg(fout, ("ok", mind is not None))
+            continue
+        if kind != "frame":
+            write_msg(fout, ("error", "unknown message {}".format(kind)))
+            continue
+        ts = time.perf_counter()
+        try:
+            out = g.frame(body)
+        except Exception:                                    # noqa: BLE001 - the frame is lost, the game goes on
+            errs += 1
+            tb = traceback.format_exc()
+            if errs <= 20 or errs % 400 == 0:
+                log("frame error {}: {}".format(errs, tb))
+            write_msg(fout, ("error", tb[-1500:]))
+            continue
+        dt = time.perf_counter() - ts
+        reply = dict(cmd=list(out["cmd"]), visible=out["visible"], intent=out["intent"], events=plain(out["events"]), ms=round(1000 * dt, 2))
+        write_msg(fout, ("cmd", reply))
+        nf += 1
+        times.append(dt)
+        if a.record:
+            obs = g.side.statement.flatten(out["groups"])[0].astype(np.float32)
+            rec.append(dict(snap=body, a=np.asarray(out["a"], np.int64), obs=obs,
+                            logits=None if out["logits"] is None else np.asarray(out["logits"], np.float32)))
+            if len(rec) >= 2000:
+                flush_rec()
+        if mind is not None and g.side.gv % every == 0:
+            try:
+                mind.write(json.dumps(plain(g.mind_line(body["t"], out))) + "\n")
+                mind.flush()
+            except Exception as e:                           # noqa: BLE001 - never in the way of play
+                log("mind view: {!r}; off".format(e))
+                mind.close()
+                mind = None
+        if len(times) >= 2400:
+            t_ = np.array(times) * 1000.0
+            log("frames {}: the brain's time a frame median {:.2f} ms, p99 {:.2f}, max {:.2f}; errors {}".format(
+                nf, float(np.median(t_)), float(np.percentile(t_, 99)), float(t_.max()), errs))
+            times = []
+    if a.record:
+        flush_rec()
+    if mind is not None:
+        mind.close()
+    log("closed after {} frames, {} errors".format(nf, errs))
+
+
+if __name__ == "__main__":
+    main()
