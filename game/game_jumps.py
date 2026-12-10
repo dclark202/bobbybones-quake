@@ -92,6 +92,7 @@ class GameJumpsPart(GameJumpsPlanPart):
         self.item_up[match_idx, self.route_item[goal]], self.item_t[match_idx, self.route_item[goal]] = True, 0.0
         if goal < self.bel_t.shape[1]:
             self.bel_t[i, goal] = 99.0                       # ... and he knows it is there
+        self.item_rows.told_up(i, self.route_item[goal])      # (3.1, W-102: the same, in the item rows' belief)
         if self.route_goal[goal] in ("MH", "RA"):
             self.it_t[i, 0 if self.route_goal[goal] == "MH" else 1] = 99.0
         self.jrun_it[i], self.jrun_paid[i], self._replaced = self.route_item[goal], 0.0, True
@@ -250,6 +251,7 @@ class GameJumpsPart(GameJumpsPlanPart):
         self.rjrun_air[i], self.rjrun_from[i] = 0, False
         if goal < self.bel_t.shape[1]:
             self.bel_t[i, goal] = 99.0                         # ... and he knows the row's item is there (its inputs say "up")
+        self.item_rows.told_up(i, self.route_item[goal])        # (3.1, W-102: the same, in the item rows' belief)
         self._replaced = True
         if self._counted(i):
             self.stats["rj_tries"][min(rocket_jump, 63)] += 1

@@ -166,6 +166,7 @@ class GameRoundsEndPart:
         pro_counts[0] += 1
         pro_counts[13] += abs(float(score_diff))
         pro_counts[16] += tick * DT
+        self.item_rows.pro_start(m, seat_arr)                # (3.1, W-102: what the item rows' belief is told at a pro start)
 
     def _moment_game(self, m):
         """a whole game begins in match m: the draw that once picked its frames for the mid-game moments (the moment bank, cut),
@@ -316,6 +317,7 @@ class GameRoundsEndPart:
             if self.sm_bel is not None:
                 self.sm_bel[rec.done] = 99.0
             self._v02_round(rec.done)
+            self.item_rows.new_round(rec.done)               # (3.1, W-102: the item rows' belief begins again)
         for contest_match in contest_matches:                # ... but for the rounds that start as a race for a big item
             self._contest_start(contest_match)
         if PRO_START_P > 0 and self._pro_put:                # ... and for the pro starts: the moment of a pros' duel

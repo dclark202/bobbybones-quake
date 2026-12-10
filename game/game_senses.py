@@ -3,6 +3,7 @@ from game_base3 import *  # noqa: F401,F403
 from game_senses_sight import GameSensesSightPart
 from game_senses_hearing import GameSensesHearingPart
 from game_senses_hunt import GameSensesHuntPart
+import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
 class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntPart):
@@ -155,4 +156,5 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
             np.add.at(self.stats["w_dist"], (np.digitize(dist[normal_aiming], [300.0, 700.0]), self.weapon[normal_aiming]), 1)
             self._note_close(aiming, rec.state, to_other, dist)
         self._teach_update()
+        _events.keeper(self).tick()                         # (W-101) the frame's end for the lists: meetings opened and closed
         rec.info = dict(events=rec.events)

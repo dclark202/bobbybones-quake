@@ -130,6 +130,7 @@ class GameDrillsPart:
         resp = float(self.item_def[it][2])
         self.item_up[m, it], self.item_t[m, it] = False, t0
         self.bel_t[q, g_] = resp - t0                        # everybody knows when it is back, as if he had heard it taken
+        self.item_rows.told_taken(q, it, resp - t0)          # (3.1, W-102: the same, in the item rows' belief)
         if self.route_goal[g_] in ("MH", "RA"):
             self.it_t[q, 0 if self.route_goal[g_] == "MH" else 1] = resp - t0
         self.contest_it[m], self.contest_t[m] = it, t0 + 10.0

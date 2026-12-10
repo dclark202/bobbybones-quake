@@ -1,6 +1,7 @@
 """(carry stage 4) the rounds: whole games, overtime, the pros' starts and the other starts: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_rounds_end import GameRoundsEndPart  # noqa: E402
+import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
 class GameRoundsPart(GameRoundsEndPart):
@@ -401,6 +402,7 @@ class GameRoundsPart(GameRoundsEndPart):
                 self.stats["suicides"] += 1
             rec.events.append(dict(victim=int(seat), killer=int(killer), weapon=int(rec.kill_weapon.get(seat, -1))))
             self.note_death(int(seat), int(killer))
+            _events.keeper(self).death(int(seat), int(killer), int(rec.kill_weapon.get(seat, -1)))     # (W-101) his death, the killer's frag
         for seat in rec.dead:
             if self.jrun[seat]:                                # (a jump run: the next try)
                 self._jump_place(int(seat))
@@ -430,6 +432,7 @@ class GameRoundsPart(GameRoundsEndPart):
                 self._pt("death", seat, -1.0)
                 rec.died[seat] = True
                 self.stats["suicides"] += 1
+                _events.keeper(self).death(int(seat), -1, -1, fell=True)     # (W-101) a death out of the map
                 if self._wait_on(int(seat)):                   # (RESPAWN_QL) out of play for the game's respawn wait
                     continue
                 self._spawn(int(seat), avoid=rec.state[self.foe[seat], :3])

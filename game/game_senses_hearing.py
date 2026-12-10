@@ -1,5 +1,6 @@
 """Hearing, sound event perception, and dodge tracking."""
 from game_base3 import *  # noqa: F401,F403
+import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
 class GameSensesHearingPart:
@@ -70,6 +71,7 @@ class GameSensesHearingPart:
         self.v02_hp[listeners, self._slot(source)] = state[listeners, :3] + _stack(
             [np.cos(dir_rad) * flat_dist, np.sin(dir_rad) * flat_dist, rise], 1
         )
+        _events.keeper(self).sensed(listeners[~only_hum], source[~only_hum], self.v02_hp[listeners, self._slot(source)][~only_hum])   # (W-101)
 
     def _hf_steps(self, ground, ground_was, vel, duck, alive):
         """(HEAR_FIX) this frame's footsteps and jumps, for every player: a footstep every HF_STEP_FRAMES frames while on
@@ -223,6 +225,7 @@ class GameSensesHearingPart:
         idx = np.arange(self.n) if who is None else np.asarray(who)
         near = _norm(self.state[idx, :3] - self.item_pos[k][None, :], axis=1) < HEAR_EVT
         near &= self._hear_ok(idx, pos=self.item_pos[k])
+        self.item_rows.came_back(k, idx, near)               # (3.1, W-102: heard coming back, the item rows' belief corrected)
         self.resp_t[idx[near], cat] = 0.0
 
     def note_shots(self, src):
@@ -245,6 +248,7 @@ class GameSensesHearingPart:
         self.shot_t[listeners[notes]] = 0.0
         self.shot_w[listeners[notes]] = self.weapon[src[notes]]
         self.shot_seen[listeners[notes]] = seen[notes]
+        _events.keeper(self).sensed(listeners[notes], src[notes])     # (W-101) his shot noted: a mark of the meeting, no place
         # the line of a hitscan shot (not rockets, grenades, plasma: those are projectiles he sees anyway)
         hitscan = np.isin(self.weapon[src], (RG, LG)) & ~alone & (self.hp[listeners] > 0)
         if hitscan.any():
@@ -269,6 +273,7 @@ class GameSensesHearingPart:
                 ):
                     self.trail_t[lookers[row]] = 0.0
                     self.trail_p[lookers[row]] = nearest_point[row]
+                    _events.keeper(self).sensed(lookers[row:row + 1], shooters[row:row + 1])     # (W-101) his shot's line seen
                     if TRAIL_RELOAD >= 0.5 and self.hp[lookers[row]] > 0:
                         self.shot_t[lookers[row]] = 0.0
                         self.shot_w[lookers[row]] = int(self.weapon[shooters[row]])
@@ -299,6 +304,7 @@ class GameSensesHearingPart:
             self.snd_kind[lis] = np.asarray(kind)[ok] if np.ndim(kind) else kind
         self.v02_ht[lis, self._slot(src)] = 0.0              # (his belief of the enemy: when and about where he last heard that player)
         self.v02_hp[lis, self._slot(src)] = self.snd_pos[lis, cat]
+        _events.keeper(self).sensed(lis, src, self.snd_pos[lis, cat])   # (W-101) heard: a mark of the meeting, where the sound put him
 
     def _in_dodge(self, F):
         """(DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside

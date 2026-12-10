@@ -1,6 +1,7 @@
 """(carry stage 4) fire, hits, splash, missiles, knockback, dropped weapons: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_weapons_proj import GameWeaponsProjPart  # noqa: E402
+import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
 class GameWeaponsPart(GameWeaponsProjPart):
@@ -57,6 +58,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             self.stats["pick_wp"] += 1
             self.stats["pick_wpnew"] += int(not had_it)
             self._hear(0, np.array([taker]), 3)
+            _events.keeper(self).took_drop(taker, weapon, self.drop_pos[match, slot])     # (W-101) the dropped weapon's pickup, as perceived
             if not self.first_wp[taker]:
                 self.first_wp[taker] = True
                 self.stats["first_wp"] += np.array([float(self.life_t[taker]), 1.0])

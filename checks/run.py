@@ -46,13 +46,45 @@ def lower_priority():
 
 def seat_settings(t, S):
     """a save's own settings a seat (the first repository's watcher's hold_args and the check's delays): its target hold, its chance of
-    a free contact, whether it may choose to own a weapon, its reaction and notice delays"""
+    a free contact, whether it may choose to own a weapon, its reaction and notice delays.
+
+    (B-11, CLAUDE.md rule 10) The free contact and weapon-own: a value the save's env_vars hold wins (a first-repository save, 3.0c's end:
+    its env_vars name both; an empty string there is the first repository's unset environment variable, read as it read it: 0 and off).
+    A save whose env_vars do not name one (the carried trainer's saves hold only NO_SWITCH there: 3.0d's) plays what training in this
+    repository plays: the trainer sets no value a seat (env.contact_seat and env.wown_seat stay None), so its seats play the game's own,
+    CONTACT_FREE from the settings file (S, the file the check's games load; the game reads S.CONTACT_FREE) and the game's WEAPON_OWN
+    (game/game_base1_aim.py, read from the source: game_weapon_own)"""
     ev = t._ck_record["env_vars"]
     blk, _ = t.player_block()
     v = ev.get("INTENT_HOLD")
-    return dict(hold=float(v) if v not in (None, "") else float(S.INTENT_HOLD), contact=float(ev.get("CONTACT_FREE") or 0),
-                wown=1.0 if str(ev.get("WEAPON_OWN") or "0") not in ("0", "", "0.0") else 0.0,
+    contact = float(ev["CONTACT_FREE"] or 0) if "CONTACT_FREE" in ev else float(S.CONTACT_FREE)
+    wown = (1.0 if str(ev["WEAPON_OWN"] or "0") not in ("0", "", "0.0") else 0.0) if "WEAPON_OWN" in ev else \
+        (1.0 if game_weapon_own() else 0.0)
+    return dict(hold=float(v) if v not in (None, "") else float(S.INTENT_HOLD), contact=contact, wown=wown,
                 react_ms=float(blk["eyes"]["REACT_MS"]), acquire_ms=float(blk["eyes"]["ACQUIRE_MS"]))
+
+
+def game_weapon_own():
+    """the game's WEAPON_OWN (a constant of the game's code, not in the settings file), read from game/*.py's source without importing
+    game/ (this process has loaded no settings for the game): its one module-level assignment, a literal; an error if there is none, more
+    than one, or not a literal"""
+    import ast
+    import glob
+    found = []
+    for path in sorted(glob.glob(os.path.join(HERE, "game", "*.py"))):
+        with open(path, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read(), filename=path)
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(x, ast.Name) and x.id == "WEAPON_OWN" for x in node.targets):
+                found.append((path, node))
+    if len(found) != 1:
+        raise RuntimeError("the game's WEAPON_OWN: {} module-level assignments in game/*.py ({}), one expected".format(
+            len(found), [os.path.basename(p) for p, _ in found]))
+    path, node = found[0]
+    try:
+        return bool(ast.literal_eval(node.value))
+    except ValueError:
+        raise RuntimeError("the game's WEAPON_OWN in {} is not a literal".format(path))
 
 
 def aggregate(mp, res, minutes):

@@ -1,7 +1,7 @@
 """(carry stage 4) the game's set-up (its build) and a seat's new life: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_setup_arena import GameSetupArenaPart  # noqa: E402
-
+from item_rows import ItemRows  # noqa: E402  (3.1: the map's items as rows, W-102)
 
 
 class SetUp:
@@ -73,6 +73,7 @@ class GameSetupPart(GameSetupArenaPart):
         self._setup_counters(su)
         self._setup_hand_and_hops(su)
         self._setup_pay_parts_and_first_spawns(su)
+        self.item_rows = ItemRows(self)                 # (3.1, W-102: the map's items as rows and each seat's belief of them)
 
     # ---------------------------------------------------------------- spawning / helpers
     def _acq_need(self):

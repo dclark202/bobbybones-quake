@@ -89,6 +89,7 @@ class GameInputsPart:
         n_seats = self.n
         self._en_reset()                                     # (ENEMY_WAY: the hunting seats' slots and rows are made anew each frame)
         self._belief_update()
+        self.item_rows.update()                              # (3.1, W-102: every item's belief, kept by the same rule; read by nothing here)
         yaw, pitch = np.radians(self.yaw), np.radians(self.pitch)
         yaw_cos, yaw_sin = np.cos(yaw), np.sin(yaw)
 

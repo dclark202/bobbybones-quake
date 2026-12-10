@@ -53,6 +53,7 @@ SPEED_LOS = true                         # (code's note) teleporter's, his damag
 HEAR_TREND_ERROR = 80.0                  # (3.0d) the error of hearing's "coming or going": a fresh bell-curve number of this spread per heard sound (W-042, set by hand: nothing measured from people) [units a second]
 HEAR_TREND_WINDOW = 1.0                  # (3.0d) hearing's "coming or going" has a trend only when the same player made a sound at most this long before (docs/design/MELD.md section 7) [s]
 TRAIL_RELOAD = 1.0                       # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+MEET_GAP = 3.0                           # (3.1) a meeting in his list of events (game/events.py, docs/design/TABLES.md 6) opens when he sees or hears the enemy after this long of neither, and closes after this long of neither (W-085, set by hand: 2 s gives 5.4 meetings a minute, 5 s 2.6, W-086) [s]
 
 [player.eyes]
 # His eyes (a part of the per-player block a save carries): delays and the error in where he sees the enemy

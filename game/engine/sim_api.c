@@ -79,11 +79,22 @@ void Z_Free(void *ptr) { free(ptr); }
 void *Hunk_AllocateTempMemory(int size) { return malloc(size); }
 void Hunk_FreeTempMemory(void *buf) { free(buf); }
 unsigned Com_BlockChecksum(const void *buffer, int length) { (void)buffer; (void)length; return 0; }
-static cvar_t cvars[16];
+/* The engine's settings by name, as the game's Cvar_Get keeps them: a name asked for again gets the same setting back, its value
+   untouched. (Until W-103 every call took a new slot and all calls past the 15th shared the last one: CM_LoadMap asks for three
+   names a load, so from the fifth or sixth map loaded in one process cm_noCurves read the 1 of cm_playerCurveClip and every
+   trace went through the map's curved surfaces: BACKLOG B-17.) The vendored code asks for five names in all. */
+#define MAX_SIM_CVARS 16
+static cvar_t cvars[MAX_SIM_CVARS];
 static int ncvars;
 cvar_t *Cvar_Get(const char *name, const char *value, int flags) {
-    cvar_t *c = &cvars[ncvars < 15 ? ncvars++ : 15];
-    (void)name; (void)flags;
+    cvar_t *c;
+    int i;
+    (void)flags;
+    for (i = 0; i < ncvars; i++)
+        if (!strcmp(cvars[i].name, name)) return &cvars[i];
+    if (ncvars == MAX_SIM_CVARS) Com_Error(ERR_FATAL, "Cvar_Get: more than %d settings (%s)", MAX_SIM_CVARS, name);
+    c = &cvars[ncvars++];
+    c->name = (char *)name;                                  /* (the vendored code passes string literals) */
     c->value = (float)atof(value);
     c->integer = atoi(value);
     return c;

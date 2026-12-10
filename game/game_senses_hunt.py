@@ -1,5 +1,6 @@
 """Small-item/enemy beliefs, v02 hunt visibility, and enemy stack tracking."""
 from game_base3 import *  # noqa: F401,F403
+import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
 class GameSensesHuntPart:
@@ -257,6 +258,7 @@ class GameSensesHuntPart:
         for q_ in self.v02_q:                                # (the sightings of the round before, still on their way)
             q_[0][done] = False
         self._es_set(done, slice(None), spawn=True)
+        _events.keeper(self).clear(done)                     # (W-101) a new round: the lists of what they perceived start empty
 
     # ---- B-257: the enemy's stack, believed (see EN_STACK)
     def _es_init(self):
@@ -418,7 +420,9 @@ class GameSensesHuntPart:
         """player i took item it: he knows when (his belief of the enemy: since he last took it); a mega, a red, a yellow or a green armor is
         counted by every other player who hears it (as the pickup sound: HEAR_EVT) or has him in view. A game server's
         plugin calls it at every pickup."""
+        _events.keeper(self).took(i, it)                     # (W-101) his pickup and the enemy's, as perceived, into the lists
         self.v02_took[i, it] = 0.0
+        self.item_rows.took(i, it)                           # (3.1, W-102: his own pickup, for the item rows' belief)
         lab = self.item_def[it][4]
         if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) != MOVE:
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack
