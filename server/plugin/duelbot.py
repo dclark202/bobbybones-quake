@@ -3,7 +3,7 @@ docs/runs/3.0d/server/SERVER.md).
 
 It is the game's side only: it reads the real game every frame (both players' place, speed, view, health, armor, weapons, ammo, crouch,
 the keys that ran, their scores and damage counts; the projectiles in flight; the items; the game's clock) and hands it, as plain values,
-to the brain process (server/brain.py under this repository's pinned interpreter in /opt/py), which plays it through this repository's
+to the brain process (server/brain.py under this repository's pinned interpreter, the image's one Python), which plays it through this repository's
 game, network and draw (server/seat.py: game/, teacher/torch_policy.py, teacher/train/draw30.py, checks/torch_seats.py) and answers the
 command, which it plays (minqlx.set_bot_input). Nothing of the game's rules or of the network is here. The plumbing around a play test
 (Bobby added and kept in the game, F3 starting a real ten-minute game, the map list, the session logs the games site reads) is 3.0c's
@@ -53,7 +53,7 @@ except Exception:                                           # noqa: BLE001 - loa
     _ra = importlib.import_module("ratings")
 
 D = "/tmp/practice"                                          # the data folder (qlbot2 data/duellive_v30d)
-PY = "/opt/py/bin/python3.12"                                # the pinned interpreter (server/Dockerfile.30d)
+PY = "/usr/local/bin/python3.12"                            # the pinned interpreter, the one Python of the image (server/Dockerfile)
 BRAIN = "/qlbot2/server/brain.py"
 SAVE = os.environ.get("BOBBY_SAVE", "/save/policy.pt")
 RUN = os.environ.get("BOBBY_RUN", "").strip()

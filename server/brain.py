@@ -1,5 +1,5 @@
 """The brain process of the server (WORKLOG W-081): server/seat.py's game and network for one map, under the pinned interpreter
-(settings/interpreter.toml; in the image /opt/py/bin/python3.12). He plays with the save's own per-player block, whole. The plugin
+(settings/interpreter.toml; in the image /usr/local/bin/python3.12). He plays with the save's own per-player block, whole. The plugin
 (server/plugin/duelbot.py, in minqlx's own Python) starts one per map and speaks to it over its standard input and output:
 
     python server/brain.py --save <policy.pt> [--run <name>] --map <name> --data <folder> [--record] [--mind]
@@ -20,7 +20,7 @@ thousands of objects, inside a frame the game waits for. It changes no number he
 collections since (by generation), the longest and the total.
 
 --record: every frame's snapshot, the actions played, his 907 inputs as the network read them (before the norm) and his output scores, into
-record/<start>_<map>_<k>.pkl in the data folder (2,000 frames a file): what server/check_inputs_30d.py replays."""
+record/<start>_<map>_<k>.pkl in the data folder (2,000 frames a file): what server/check_inputs.py replays."""
 import argparse
 import gc
 import json
@@ -180,7 +180,7 @@ def main():
     desc["seed"] = a.seed
     log("ready: {}".format(json.dumps(desc)))
     write_msg(fout, ("ready", desc))
-    try:                                                     # (what this brain plays under, for server/check_settings_30d.py)
+    try:                                                     # (what this brain plays under, for server/check_settings.py)
         with open(os.path.join(a.data, "served_{}.json".format(a.map)), "w") as f:
             json.dump(plain(dict(g.served(), t=round(time.time(), 2), desc=desc)), f, indent=1)
     except Exception:                                        # noqa: BLE001 - never in the way of play

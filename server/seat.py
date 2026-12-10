@@ -212,7 +212,7 @@ class ServerGame:
                     interpreter=_interp())
 
     def served(self):
-        """what this game and network play under, read back from the running objects (server/check_settings_30d.py compares it with
+        """what this game and network play under, read back from the running objects (server/check_settings.py compares it with
         the save): every per-player name of the settings as loaded, each seat's own values (seat()) and the eyes' per-seat ones
         (seat_aim), the delays in frames, the network's own settings and its dice keep share, the code's files (sha256)"""
         env, S = self.env, self.S
@@ -277,7 +277,7 @@ class ServerGame:
 
     # ------------------------------------------------------------------ one frame
     def frame(self, snap, forced=None):
-        """one frame of the real game (snap: the plugin's snapshot) -> dict(cmd, ...). forced: (a replay, server/check_inputs_30d.py) the
+        """one frame of the real game (snap: the plugin's snapshot) -> dict(cmd, ...). forced: (a replay, server/check_inputs.py) the
         actions to play in place of the network's draw [2, 14]"""
         E, env = self.E, self.env
         S = snap["seats"]
