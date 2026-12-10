@@ -43,6 +43,7 @@ def main():
     with open(files[0], "rb") as f:
         first = pickle.load(f)
     desc = first["desc"]
+    import torch
     from server.seat import ServerGame
     g = ServerGame(a.save, first["map"], seed=int(first["seed"]), run=desc.get("run"))
     names = ["{} / {}".format(gr, nm) for gr, nm in g.side.statement.names]
@@ -55,7 +56,8 @@ def main():
         with open(fpath, "rb") as f:
             part = pickle.load(f)
         for r in part["rec"]:
-            out = g.frame(r["snap"], forced=r["a"])
+            with torch.inference_mode():                     # (as the server's brain runs a frame: server/brain.py)
+                out = g.frame(r["snap"], forced=r["a"])
             obs = g.side.statement.flatten(out["groups"])[0].astype(np.float32)
             d = np.abs(obs.astype(np.float64) - np.asarray(r["obs"], np.float64))
             eq = obs.view(np.uint32) == np.asarray(r["obs"], np.float32).view(np.uint32)

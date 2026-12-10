@@ -14,6 +14,9 @@ The mind view's log is written as the first repository's servers wrote it (plugi
 line; a thread writes it (a stuck disk drops lines, never a frame), and a file over 64 MB is renamed mind.<date-time>.jsonl and kept (the
 owner: keep everything), a new mind.jsonl begun with the meta line. The games site's reports read mind*.jsonl.
 
+Every frame (and the mind view's line) runs under torch.inference_mode: torch keeps no record for gradients and no version counts; no
+number he computes changes (server/check_inputs.py replays under it too).
+
 Once the game is built, what is alive is moved out of the garbage collector's sight (gc.freeze: as the first repository's servers did with
 DUEL_GC_FREEZE=1 since 2026-10-30): a full collection then looks only at what was made since, not at the game's and the network's tens of
 thousands of objects, inside a frame the game waits for. It changes no number he computes. Its log line every 2,400 frames gives the
@@ -232,7 +235,8 @@ def main():
             continue
         ts = time.perf_counter()
         try:
-            out = g.frame(body)
+            with torch.inference_mode():                     # (no number changes: torch keeps no record for gradients)
+                out = g.frame(body)
         except Exception:                                    # noqa: BLE001 - the frame is lost, the game goes on
             errs += 1
             tb = traceback.format_exc()
@@ -254,7 +258,9 @@ def main():
                 flush_rec()
         if mind is not None and g.side.gv % every == 0:
             try:
-                mind.write(plain(g.mind_line(body["t"], out)))
+                with torch.inference_mode():
+                    line = g.mind_line(body["t"], out)
+                mind.write(plain(line))
             except Exception as e:                           # noqa: BLE001 - never in the way of play
                 log("mind view: {!r}; off".format(e))
                 mind.close()

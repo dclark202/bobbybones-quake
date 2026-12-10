@@ -185,7 +185,7 @@ class ServerGame:
         if not (env.game > 0).all():
             raise RuntimeError("the server's game did not begin a whole game")
         env.round_len = env.arena_len = 1e9
-        self.side = TorchSide(self.save, 1, device=self.device[0])
+        self.side = TorchSide(self.save, 1, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
         self.side.ahead_L = dict(ck["ahead"])                  # (the mind view's readout ahead: its layout)
         self.null = NullSide(self.side.statement, self.side.dims, len(E.TURN) // 2, len(E.PITCH) // 2, device=self.device[0])
         self.drv = TorchSeats([(np.array([0]), self.side, int(seed)), (np.array([1]), self.null, int(seed) + 1)], self.mapname,

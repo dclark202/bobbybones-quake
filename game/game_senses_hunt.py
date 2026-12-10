@@ -47,6 +47,30 @@ class GameSensesHuntPart:
             since_s = self.sm_bel[seers, slot]
             self.sm_bel[seers, slot] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
+    def _sm_facts(self):
+        """the small items' places' fixed facts on this map, worked out once a map (from item_pos, item_def, sm_ids and sm_places as
+        _setup_items made them; made again when any of the four is another object): (each place's point: its member nearest its
+        middle [places, 3], read-only; each place's kind [places]; per place: its first member's item_def entry, each member's respawn
+        seconds, each member's item number)"""
+        key = (self.item_pos, self.item_def, self.sm_ids, self.sm_places)
+        held = getattr(self, "_sm_facts_held", None)
+        if held is not None and all(a is b for a, b in zip(held[0], key)):
+            return held[1]
+        item_ids, places = self.sm_ids, self.sm_places
+        place_points = []
+        for members in places:
+            member_pos = self.item_pos[[item_ids[member] for member in members]]
+            place_points.append(member_pos[np.linalg.norm(member_pos - member_pos.mean(0), axis=1).argmin()])
+        place_points = np.array(place_points, np.float32)
+        place_points.flags.writeable = False
+        kinds = np.array([SM_KINDS[self.item_def[item_ids[place_members[0]]][:2]] for place_members in places])
+        kinds.flags.writeable = False
+        per_place = tuple((self.item_def[item_ids[members[0]]], tuple(float(self.item_def[item_ids[member]][2]) for member in members),
+                           [item_ids[member] for member in members]) for members in places)
+        facts = (place_points, kinds, per_place)
+        self._sm_facts_held = (key, facts)                   # (the four objects held with the facts: an object's id is never reused)
+        return facts
+
     def _in_small_items(self, F):
         """the inputs of the small items (N_ITEMS), place by place, nearest first; zeros on a map without them"""
         n_seats = self.n
@@ -56,11 +80,7 @@ class GameSensesHuntPart:
             return out
         route = self.route
         seats = np.arange(n_seats)
-        place_points = []                                    # a place's point: its member nearest its middle
-        for members in places:
-            member_pos = self.item_pos[[item_ids[member] for member in members]]
-            place_points.append(member_pos[np.linalg.norm(member_pos - member_pos.mean(0), axis=1).argmin()])
-        place_points = np.array(place_points, np.float32)
+        place_points, kinds, per_place = self._sm_facts()     # (a place's point: its member nearest its middle; see _sm_facts)
         if route is not None and self.sm_g0 is None:
             self.sm_g0 = route.add_goals(place_points)
         if route is not None:
@@ -73,23 +93,22 @@ class GameSensesHuntPart:
         is_up = np.zeros((len(places), n_seats), bool)
         gives = np.zeros((len(places), n_seats), np.float32)
         for place_idx, members in enumerate(places):
-            kind, amount, respawn_s, cap, _ = self.item_def[item_ids[members[0]]]
-            member_up = np.stack([self.sm_bel[:, member] >= float(self.item_def[item_ids[member]][2]) for member in members], 0)
+            (kind, amount, respawn_s, cap, _), member_respawn_s, _ = per_place[place_idx]
+            member_up = np.stack([self.sm_bel[:, member] >= member_respawn_s[j] for j, member in enumerate(members)], 0)
             is_up[place_idx] = member_up.any(0)
             own = self.hp if kind == "hp" else self.armor
             gives[place_idx] = np.minimum(np.maximum(float(cap) - own, 0.0), float(amount) * member_up.sum(0)) / 50.0
-        kinds = np.array([SM_KINDS[self.item_def[item_ids[place_members[0]]][:2]] for place_members in places])
         if SM_PASS:                                          # (SM_PASS, a counter) by the truth, not by what he knows
             if self.sm_open is None or self.sm_open.shape != (len(places), n_seats):
                 self.sm_open, self.sm_took = np.zeros((len(places), n_seats), bool), np.zeros((n_seats, len(places)), bool)
             group_size = self._others_arr().shape[1] + 1
             items_up_truth = self.item_up[seats // group_size]
             gives_truth = np.zeros((len(places), n_seats), np.float32)
-            for place_idx, members in enumerate(places):
-                kind, amount, respawn_s, cap, _ = self.item_def[item_ids[members[0]]]
+            for place_idx in range(len(places)):
+                (kind, amount, respawn_s, cap, _), _, member_items = per_place[place_idx]
                 own = self.hp[:n_seats] if kind == "hp" else self.armor[:n_seats]
                 gives_truth[place_idx] = np.minimum(
-                    np.maximum(float(cap) - own, 0.0), float(amount) * items_up_truth[:, [item_ids[member] for member in members]].sum(1)
+                    np.maximum(float(cap) - own, 0.0), float(amount) * items_up_truth[:, member_items].sum(1)
                 )
             alive = (self.hp[:n_seats] > 0)[None, :]
             new_open = ~self.sm_open & (way_s < 1.0) & (gives_truth > 0) & alive
