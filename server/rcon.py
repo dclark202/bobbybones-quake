@@ -1,6 +1,6 @@
-"""A console command to the play-test server, from inside its container (the game's zmq rcon on 127.0.0.1, entrypoint.sh's password):
+"""A console command to the play-test server, from inside its container (the game's zmq rcon on 127.0.0.1, server/config/entrypoint.sh's password):
 
-    docker exec <container> python3 /qlbot2/server/rcon_30d.py "set timelimit 5" "allready"
+    docker exec <container> python3 /qlbot2/server/rcon.py "set timelimit 5" "allready"
 
 Used by check (c) to start a real game against the game's own bot (the plugin's F3 waits for a person). Prints what the game answers for
 two seconds after the last command."""

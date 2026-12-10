@@ -1,7 +1,7 @@
 # State
 
 **The one current place.** Updated in the same commit as anything that changes it. Other documents point here and never restate
-it. Last updated: 2026-12-09.
+it. Last updated: 2026-12-10.
 
 ## Now
 
@@ -22,7 +22,7 @@ it. Last updated: 2026-12-09.
 | **How it was judged** | 175-25 against 2.2e's end in 3.0a's game; 45-155 with each under its own hand; 31-169 in 2.2e's game. Each wins only in the game it trained in |
 | **The meld's teacher** | 3.0d's end: `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`, a second copy on `T:\qlbot2_backup\2026-12-09_policy_end_30d` (owner 12-07, `WORKLOG.csv` W-046; closed as a success by the owner 12-09, W-078, his play test still to confirm). 3.0d trained in this repository from 3.0c's end (first repository, `data/sim_runs/duel_gru_3_0c/keep/policy_end_30c.pt`) with the fixes of W-046 and the changes of its card (`docs/runs/3.0d/CARD.md`) |
 | **The control for 3.0c** | 2.2e's end |
-| **On the public servers** | As the first repository's records have it; nothing from this repository |
+| **On the public servers** | **3.0d** on the public US Chicago server since 2026-12-10, image `qlbot:e3fe1e0` since 18:52 UTC (`WORKLOG.csv` W-S02 to W-S05; `docs/runs/3.0d/server/PUBLIC_CHECKS.md`): one aim, no `!version`, versions shown by number on the leaderboard; the EU server is gone (its games a frozen copy on the board). The server's brain is faster on one core with his numbers equal to the bit (W-S03: the frame's median on one PC core 8.15 to 8.48 ms against 9.99 to 10.36), and plays Lost World as trained (W-S04: the movement field's nearest point found by training's numpy search on every machine; before, the image's scipy broke one tie, the brain restarted every few seconds there and his scores differed from training's). Late frames: the first image live with people 3.39% over 25 ms (57 minutes, frame median 18.87 ms); the new image's live numbers to come (W-S05). The owner accepts late frames on this server (no faster server is possible); updates go straight on, never back to 2.2e. Backups: `T:\qlbot2_backup\2026-12-10_chicago` (2.2e and the old server), `2026-12-09_server_3_0d`, `2026-12-10_server_3_0d_fast`, `2026-12-10_server_3_0d_fast2` (`qlbot:e3fe1e0`) |
 
 ## The game in force
 

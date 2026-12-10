@@ -23,19 +23,64 @@ import sys
 import zlib
 
 import numpy as np
-try:
-    from scipy.spatial import cKDTree
-except Exception:                                           # scipy missing or broken: plain numpy nearest-point search
-    class cKDTree:
-        def __init__(self, pts):
-            self.pts = np.asarray(pts, np.float32)
-            self.sq = (self.pts ** 2).sum(1)
 
-        def query(self, x):
-            x = np.asarray(x, np.float32)
-            d2 = (x ** 2).sum(1)[:, None] - 2.0 * x @ self.pts.T + self.sq[None, :]
-            k = d2.argmin(1)
-            return np.sqrt(np.maximum(d2[np.arange(len(x)), k], 0.0)), k
+
+def _fma32(a, b, c):
+    """a * b + c rounded once to float32 (a fused multiply-add), for float32 arrays, in plain numpy on every machine: the product is
+    exact in float64 (24 + 24 bits), the sum is rounded to odd in float64 (its exact error found by the two-sum, the last bit set where
+    it was not exact), and that rounds to float32 as the one rounding of the exact value would (53 bits >= 24 + 2)"""
+    p = a.astype(np.float64) * b.astype(np.float64)
+    c = c.astype(np.float64)
+    s = p + c
+    bb = s - p
+    err = (p - (s - bb)) + (c - bb)
+    fix = (err != 0.0) & ((s.view(np.int64) & 1) == 0)
+    if fix.any():
+        s = np.where(fix, np.nextafter(s, np.where(err > 0.0, np.inf, -np.inf)), s)
+    return s.astype(np.float32)
+
+
+class NearestPoint:
+    """the nearest of fixed points to each query and its distance: the movement network's field's nearest standing point (its points
+    with height counted double). Plain numpy, the same answers to the bit on every platform and processor.
+
+    This is the search the game has always taken in training: the pinned interpreter's scipy does not load there (Anaconda's
+    scipy 1.13.1 under numpy 2.0.2: "numpy.dtype size changed"), so the old import of scipy's cKDTree fell back to this squared distance,
+    |x|^2 - 2 x.p + |p|^2 in float32, with its dot product by numpy's matrix product (BLAS). The server's image has a scipy that loads,
+    and took cKDTree's answers instead (W-S04: on Lost World one jump's landing, an exact tie between two points, went to the other
+    point, and the ways' check sum named a table the data does not hold). Here the matrix product is written out in the two orders
+    the pinned interpreter's numpy took on the training PC, so the answers depend on no BLAS and no processor:
+      - one query (numpy's matrix-vector product): x0 p0 + x1 p1, then + x2 p2, every product and sum rounded to float32;
+      - more than one (its matrix product): x0 p0 rounded, then two fused multiply-adds, x1 p1 + that, then x2 p2 + that.
+    tests/d30/test_nearest_point.py holds both to the pinned interpreter's matrix product on every map's points."""
+
+    CHUNK = 256                                              # (queries a pass: the many-query products in float64 are [chunk, points])
+
+    def __init__(self, pts):
+        self.pts = np.asarray(pts, np.float32)
+        self.sq = (self.pts ** 2).sum(1)
+        self.pt = np.ascontiguousarray(self.pts.T)           # [3, points]
+
+    def dot(self, x):
+        """x [k, 3] float32 -> x . p for every point [k, points] float32, in the pinned interpreter's order (see the class)"""
+        p0, p1, p2 = self.pt[0][None, :], self.pt[1][None, :], self.pt[2][None, :]
+        x0, x1, x2 = x[:, 0:1], x[:, 1:2], x[:, 2:3]
+        if len(x) == 1:
+            return (x0 * p0 + x1 * p1) + x2 * p2
+        out = np.empty((len(x), self.pts.shape[0]), np.float32)
+        for i in range(0, len(x), self.CHUNK):
+            s_ = slice(i, i + self.CHUNK)
+            a = (x0[s_].astype(np.float64) * p0.astype(np.float64)).astype(np.float32)
+            a = _fma32(np.broadcast_to(x1[s_], a.shape), np.broadcast_to(p1, a.shape), a)
+            out[s_] = _fma32(np.broadcast_to(x2[s_], a.shape), np.broadcast_to(p2, a.shape), a)
+        return out
+
+    def query(self, x):
+        """x [k, 3] -> (distance [k] float32, index of the nearest point [k]; the first of equals)"""
+        x = np.asarray(x, np.float32)
+        d2 = (x ** 2).sum(1)[:, None] - self.dot(2.0 * x) + self.sq[None, :]
+        k = d2.argmin(1)
+        return np.sqrt(np.maximum(d2[np.arange(len(x)), k], 0.0)), k
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fastnp import norm as _norm, stack as _stack  # noqa: E402  (the frame budget, 2026-10-30)
@@ -193,7 +238,7 @@ class NavField:
             if kind == "walk" and (dst, src) not in linked and abs(self.nodes[src][2] - self.nodes[dst][2]) < 18:
                 links_into[src].append((dst, float(_norm(self.nodes[src] - self.nodes[dst])) / RUN, "walk"))
         self.kd_idx = np.nonzero(self.valid)[0]
-        self._kd = cKDTree(self.nodes[self.kd_idx] * np.array([1, 1, 2.0], np.float32))   # vertical counts double
+        self._kd = NearestPoint(self.nodes[self.kd_idx] * np.array([1, 1, 2.0], np.float32))   # vertical counts double
         self.jumps = list(jumps or [])                        # the pros' jumps as links (jump_links.py)
         jump_of_link = {}                                               # (from, to) -> the jump's index
         for src, dst, time_s, jump_idx in (

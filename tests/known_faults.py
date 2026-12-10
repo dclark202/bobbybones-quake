@@ -49,8 +49,9 @@ FAULTS = {
         does="the game is built with close_p 1.0 and set to CLOSE_P 0 a moment later, so the spawns drawn during the build use 1.0",
         test="none: kept as 3.0c played it (whether those spawns survive the first frame's new rounds was not read)"),
     "the numbers depend on numpy and scipy": dict(
-        where="the nav fields' nearest-point tree (scipy.spatial.cKDTree)",
-        does="another numpy / scipy answers other distances and nodes: the game is not the same game",
+        where="the game's float math in numpy (the movement field's nearest point, game/movement_nav.py NearestPoint, is plain numpy "
+              "with no BLAS and the same on every machine: the pinned interpreter's scipy never loads, W-S04)",
+        does="another numpy may answer other numbers: the game is not the same game",
         test="settings/__init__.py refuses another interpreter (settings/interpreter.toml)"),
 }
 

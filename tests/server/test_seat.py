@@ -1,15 +1,17 @@
-"""(W-081) The play-test server's names do what they say (CLAUDE.md rule 8): server/seat.py's aim levels, game clock and ServerGame, on
-Blood Run with frames made here (no game server). Feeds the decision: may 3.0d's server be handed to the owner as "3.0d as trained"?
+"""(W-081) The server's game side does what its names say (CLAUDE.md rule 8): server/seat.py's game clock and ServerGame, on Blood Run with
+frames made here (no game server). Feeds the decision: may 3.0d's server go to the owner and the public server as "3.0d as trained"?
 
-    python -m tests.server.test_seat_30d [--save data/runs/duel_gru_3_0d/policy.pt]
+    python -m tests.server.test_seat [--save data/runs/duel_gru_3_0d/policy.pt]
 
-  aim_block      "default" is the save's block, whole; "max" changes exactly server/seat.py AIM_MAX's names, nothing else
+  the block      he plays the save's own per-player block, whole (one aim: no level lays anything over it); the version name of his run
   GameClock      a real game's clock as he is shown it (a ten-minute game, a shorter one shown as a game's last minutes, overtime folded),
                  outside a game a clock that holds at ten minutes, the score counted from the clock's start outside a real game
   ServerGame     the game under the save's block (served(): every name as the save holds it, the dice's memory 127 ms); a forced
                  action row becomes the command (forward and jump keys through the fingers, fire, a turn to the right side); an item
-                 taken next to him is his pickup (note_take); a death of the other seat is noted (his knowledge of the death, the
-                 respawn wait) and its respawn ends the wait; the person's seat plays no network (its row is the row of no keys)"""
+                 taken next to him is his pickup (note_take) and is in the frame's "pickups" as his; a death of the other seat is noted
+                 (his knowledge of the death, the respawn wait) and its respawn ends the wait; the person's seat plays no network (its
+                 row is the row of no keys); the frame's "ms_inputs" and "ms_network" are the times of observe() and of the network; the
+                 mind view's meta line names the version of his run"""
 import argparse
 import math
 import os
@@ -27,14 +29,10 @@ def main():
     a = ap.parse_args()
     import numpy as np
     from server import seat as SE
-    # ---- aim_block
+    # ---- the block
     block, ck = SE.save_block(a.save)
-    d = SE.aim_block(block, "default")
-    C.check(d == block, "aim default: the save's block, whole ({} names)".format(sum(len(v) for v in block.values())))
-    m = SE.aim_block(block, "max")
-    changed = sorted(k for p in block for k in block[p] if m[p][k] != block[p][k])
-    want = sorted(k for p, v in SE.AIM_MAX.items() for k in v if k in block.get(p, {}) and block[p][k] != v[k])
-    C.check(changed == want, "aim max: changes exactly {} (changed {})".format(want, changed))
+    C.check(not any(hasattr(SE, n) for n in ("AIM_LEVELS", "AIM_MAX", "aim_block")), "no aim level is left in server/seat.py")
+    C.check(SE.version_of("duel_gru_3_0d") == "3.0d", "the version name of duel_gru_3_0d is 3.0d (got {})".format(SE.version_of("duel_gru_3_0d")))
     # ---- GameClock
     c = SE.GameClock(("game", 0.0), 0.0, 600.0, True, 120.0)
     C.check(abs(c.fed(c.elapsed(30.0)) - 30.0) < 1e-9, "a ten-minute game at 30 s is shown 30 s")
@@ -46,7 +44,10 @@ def main():
     cf.score(7, 3)
     C.check(cf.score(7, 5) == 2.0, "outside a real game the score is counted from the clock's start")
     # ---- ServerGame
-    g = SE.ServerGame(a.save, "bloodrun", seed=5)
+    g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")
+    C.check(g.block == block, "the game's block is the save's own, whole ({} names)".format(sum(len(v) for v in block.values())))
+    C.check("aim" not in g.describe() and "aim" not in g.served(), "describe() and served() name no aim level")
+    C.check(g.mind_meta()["version"] == "3.0d", "the mind view's meta line names version 3.0d (got {})".format(g.mind_meta()["version"]))
     sv = g.served()
     flat = {k: v for p in block.values() for k, v in p.items()}
     bad = [k for k, v in flat.items() if sv["settings"].get(k) != v]
@@ -78,6 +79,8 @@ def main():
                     game=dict(t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False))
         return g.frame(snap, forced=forced)
     out = frame()
+    C.check(out["ms_inputs"] > 0.0 and out["ms_network"] > 0.0,
+            "the frame's times: inputs {:.2f} ms, network {:.2f} ms".format(out["ms_inputs"], out["ms_network"]))
     C.check(out["a"][1].tolist()[:5] == [1, 1, 0, len(E.TURN) // 2, len(E.PITCH) // 2], "the person's seat plays no network: its row is no keys, no turn")
     row = np.zeros((2, len(E.ACTION_DIMS) + 1), np.int64)
     row[:, 0], row[:, 1], row[:, 3], row[:, 4], row[:, -1] = 1, 1, len(E.TURN) // 2, len(E.PITCH) // 2, -1
@@ -92,10 +95,12 @@ def main():
     frame(forced=row)
     took_before = float(env.v02_took[0, near])
     p0[:] = env.item_pos[near]
-    frame(forced=row)
-    frame(forced=row, item_down=near)
+    before = frame(forced=row)
+    took = frame(forced=row, item_down=near)
     C.check(float(env.v02_took[0, near]) < 0.1 and took_before > 1.0,
             "an item taken next to him is his pickup: since he took it {:.2f} s (was {:.0f})".format(float(env.v02_took[0, near]), took_before))
+    C.check(before["pickups"] == [] and took["pickups"] == [(0, "item_armor_shard")],
+            "the frame's pickups: none before, his own of the item then ({} / {})".format(before["pickups"], took["pickups"]))
     alive1[0] = False
     kills[0] = 1
     frame(forced=row)

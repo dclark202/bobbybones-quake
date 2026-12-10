@@ -97,7 +97,35 @@ class GameEnemyWayPart:
         ew["ext"] = {}
         return k
 
-    def _en_tables(self, field):
+    def ways_ready(self, make=True):
+        """(a server's load, before the game plays) the fields a seat whose ENEMY_WAY is on takes the way of "the enemy" from outside
+        jump runs, and their ways' tables, made or read now so that no frame makes one: the field his ways come from (game_field:
+        route_o, else route); his legs' way (_move_teach): the route field it is read on and the movement network's own field (route_o
+        and t_field_o, the network's field with the open jumps, where the map opens jumps and the network was trained on them; else
+        route and t_field). Nothing when no seat has ENEMY_WAY on. make False: a table the data folder lacks is not made
+        (FileNotFoundError names it: server/check_ways.py).
+        -> [(the field's name, the table's file, made here, why it was not saved or None)]"""
+        import ways_between as WB
+        if not np.asarray(self.seat("ENEMY_WAY"), bool).any():
+            return []
+        F = WB.game_field(self)
+        fields = [("route_o" if F is getattr(self, "route_o", None) else "route", F)]
+        teacher = getattr(self, "teacher", None)
+        if teacher is not None:
+            if self.route_o is not None and getattr(teacher, "jump_obs", False):
+                fields += [("route_o", self.route_o), ("t_field_o", self._legs_field_o())]
+            else:
+                fields += [("route", self.route), ("t_field", self.t_field)]
+        out, seen = [], set()
+        for name, field in fields:
+            if field is None or id(field) in seen:
+                continue
+            seen.add(id(field))
+            W, _ = self._en_tables(field, make=make)
+            out.append((name, W.path, W.made, W.unsaved))
+        return out
+
+    def _en_tables(self, field, make=True):
         """the ways between any two standing points of a field (game/ways_between.Ways, read from the data folder or made once) and its
         link table, kept on the game for its life"""
         tab = getattr(self, "_en_ways_tables", None)
@@ -107,7 +135,7 @@ class GameEnemyWayPart:
         if got is None or got[0] is not field:
             import ways_between as WB
             name = os.path.splitext(os.path.basename(self.bsp_path))[0].lower() + ("" if hasattr(field, "_special") else "_legs")
-            got = tab[id(field)] = (field, WB.Ways(field, name), _LinkTable(field))
+            got = tab[id(field)] = (field, WB.Ways(field, name, make=make), _LinkTable(field))
         return got[1], got[2]
 
     def _en_rows(self, field, places, seats):

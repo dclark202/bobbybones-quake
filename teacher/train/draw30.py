@@ -12,7 +12,10 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
      keep share, fresh where the seat starts a new life or round; the steps picked from the final odds where the leans fall
   5. with a part in the frame: each part adds to the fire score, reading its memory, the keys that will play and the steps just drawn
      (move_aim.with_fire); fire drawn from its final odds by the exact coupling with the draw of step 1 (fire_couple)
-  6. every output's log-probability under its network's final scores, of that network's own draws (on a seat it plays: what was played)
+  6. every output's log-probability under its network's final scores, of that network's own draws (on a seat it plays: what was played);
+     only the trainer reads them: a caller that reads none (checks/torch_seats.py, the checks' and the server's one player) passes
+     log_probs=False and step 6 is not computed (each group's .ds and .lps None; its .own its draws with its played rows as played, as with
+     step 6; every other number the same, the random streams included)
 
 A network is a Group: its scores [n, all outputs] (every add of today in: the hands, the movement network, the item picker, the turn's
 opening, the zoom and holding-place masks, the pull and the lever), the memory its outputs read [n, 512], its part (or None: no adds), the
@@ -83,15 +86,16 @@ def _place(N, groups, part_of, like):
     return out
 
 
-def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, sample_gen=None):
+def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, sample_gen=None, log_probs=True):
     """one frame's draw for N seats (N = len(who)). groups: [Group] in the order their outputs are drawn (the rollout: his network, then
     the league file's). fingers: the game's finger state before the frame (the game itself, or the trainer's Fingers of the workers').
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
     before this frame; reset: [N] bool, the lean starts fresh (a new life or round). turn_table, pitch_table: the steps in degrees a
-    frame (the game's TURN, PITCH) as tensors on the scores' device.
+    frame (the game's TURN, PITCH) as tensors on the scores' device. log_probs: step 6 computed (the trainer's; False for a caller that
+    reads no log-probability, see the module's note).
     -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play on the seats a network with the part plays (None without a part in the frame),
             lean [N, 2] after this frame, groups (each with .logits its final scores, .ds their distributions, .own its draws with its
-            played rows as played, .lps [13 x n] their log-probabilities))"""
+            played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False))"""
     AD, KWP = _game_modules()
     N = len(who)
     dev = groups[0].logits.device
@@ -136,10 +140,13 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
         pf1 = torch.softmax(lgf[:, FIRE_SL].double(), -1)[:, 1]
         act[:, 5] = fire_couple(act[:, 5], pf0, pf1, torch.rand(N, generator=dice_gen, dtype=torch.float64).to(dev))
     for g in groups:                                         # 6. the log-probabilities of each network's own draws under its final odds
-        g.ds = TP.dists(g.logits)
         played = act[g.rows]
         g.own = torch.where(g.plays[:, None], played, g.own)
-        g.lps = [d.log_prob(g.own[:, i]) for i, d in enumerate(g.ds)]
+        if log_probs:
+            g.ds = TP.dists(g.logits)
+            g.lps = [d.log_prob(g.own[:, i]) for i, d in enumerate(g.ds)]
+        else:
+            g.ds = g.lps = None
     return dict(act=act, keys=kp, lean=zn, groups=groups)
 
 
