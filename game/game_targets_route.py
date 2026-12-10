@@ -99,18 +99,23 @@ class GameTargetsRoutePart:
                 finally:
                     teacher.field, teacher.goal_pos = self.t_field, goal_pos_before
         if len(ri) and self.route_o is not None and getattr(teacher, "jump_obs", False):   # (JUMP_OPEN: its ways with the open jumps)
-            import movement_env as M
-            if getattr(self, "t_field_o", None) is None:
-                self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
-                                            drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
-                                            jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
-            teacher.field = self.t_field_o
+            teacher.field = self._legs_field_o()
             try:
                 self._move_ways(ri, self.route_o, k, into)
             finally:
                 teacher.field = self.t_field
         elif len(ri):
             self._move_ways(ri, self.route, k, into)
+
+    def _legs_field_o(self):
+        """(JUMP_OPEN) the movement network's own field with the map's open jumps: its ways outside jump runs where the map opens
+        jumps (made once a game: here at its first use in a frame, or by ways_ready at a server's load)"""
+        if getattr(self, "t_field_o", None) is None:
+            import movement_env as M
+            self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
+                                        drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
+                                        jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
+        return self.t_field_o
 
     def _move_ways(self, ri, R, k, into):
         """_move_labels() for players ri whose ways are R's, every one on the shortest way (the second and third ways' fields

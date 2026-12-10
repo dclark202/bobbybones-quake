@@ -19,6 +19,7 @@ again when the graph's links change. A map's standing points are its route field
 unreachable from every spawn) included: no way leads into or out of a dead point."""
 import heapq
 import os
+import sys
 import zlib
 
 import numpy as np
@@ -92,6 +93,7 @@ class Ways:
         self.folder = folder or os.path.join(settings.DATA, FOLDER)
         self.path = os.path.join(self.folder, "{}_{}.npz".format(map_name, self.key))
         self.made = False
+        self.unsaved = None                                  # (made here and not kept on disk: why)
         if os.path.exists(self.path):
             with np.load(self.path) as z:
                 assert str(z["key"]) == self.key
@@ -99,10 +101,17 @@ class Ways:
         elif make:
             self.T, self.step = build(field)
             self.made = True
-            os.makedirs(self.folder, exist_ok=True)
             tmp = "{}.{}.tmp.npz".format(self.path[:-4], os.getpid())
-            np.savez_compressed(tmp, T=self.T, step=self.step, key=self.key)
-            os.replace(tmp, self.path)
+            try:
+                os.makedirs(self.folder, exist_ok=True)
+                np.savez_compressed(tmp, T=self.T, step=self.step, key=self.key)
+                os.replace(tmp, self.path)
+            except OSError as e:                             # (a data folder that cannot be written, as a server's read-only one:
+                self.unsaved = "{}: {}".format(type(e).__name__, e)     # the tables are kept in memory, said loudly)
+                sys.stderr.write("WAYS TABLE MISSING: {} is not in the data folder; made in memory ({:.0f} MB), not saved ({}). A table "
+                                 "the data lacks means the data sent lacks it or this field is not the one the data was made "
+                                 "from\n".format(self.path, (self.T.nbytes + self.step.nbytes) / 1e6, self.unsaved))
+                sys.stderr.flush()
         else:
             raise FileNotFoundError(self.path)
         self.n = len(field.nodes)

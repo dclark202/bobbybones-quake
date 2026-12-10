@@ -143,7 +143,7 @@ class ServerGame:
     """seat 0: the save, played as the checks play a save (checks/arena.py, checks/torch_seats.py), under the save's own per-player block;
     seat 1: the person (or the game's own bot), filled from the real game. See the module's note."""
 
-    def __init__(self, save, mapname, seed=1, run=None):
+    def __init__(self, save, mapname, seed=1, run=None, ways_make=True):
         import settings
         self.save, self.mapname = os.path.abspath(save), mapname.lower()
         block, ck = save_block(self.save)
@@ -168,6 +168,8 @@ class ServerGame:
         self.delays = arena_.set_delays(E, env, [(np.arange(2), eyes["REACT_MS"], eyes["ACQUIRE_MS"])])
         flat = {k: v for part in self.block.values() for k, v in part.items()}
         self.block_alike = env.set_seat_block(np.arange(2), flat)    # (both seats: his values; seat 1's are never read for his inputs)
+        self.ways = env.ways_ready(make=ways_make)           # (the ways' tables "the enemy" is read on, made or read now: never in a frame;
+        #                                                      ways_make False: a table the data lacks is refused, server/check_ways.py)
         env.arena_stack = False                              # (as a check's game, checks/arena.py: one whole game, nothing drawn)
         env.arena_sets = [(E.MG,)]
         env.loadout_p = (0.0, 1.0, 0.0, 0.0)
@@ -209,6 +211,7 @@ class ServerGame:
                                  ammo={self.weapons[k]: int(min(E.AMMO_MAX[k], v)) for k, v in ammo.items() if k in owned or self.weapons[k] == "mg"},
                                  hold=self.weapons[owned[0]] if owned else "mg"),
                     bsp_sha256=_sha256(self.bsp), device=self.device[1], block_alike=self.block_alike, delays=self.delays,
+                    ways=[dict(field=f, file=os.path.basename(p), made=bool(m), unsaved=u) for f, p, m, u in self.ways],
                     interpreter=_interp())
 
     def served(self):
