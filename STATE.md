@@ -22,7 +22,7 @@ it. Last updated: 2026-12-09.
 | **How it was judged** | 175-25 against 2.2e's end in 3.0a's game; 45-155 with each under its own hand; 31-169 in 2.2e's game. Each wins only in the game it trained in |
 | **The meld's teacher** | 3.0d's end: `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`, a second copy on `T:\qlbot2_backup\2026-12-09_policy_end_30d` (owner 12-07, `WORKLOG.csv` W-046; closed as a success by the owner 12-09, W-078, his play test still to confirm). 3.0d trained in this repository from 3.0c's end (first repository, `data/sim_runs/duel_gru_3_0c/keep/policy_end_30c.pt`) with the fixes of W-046 and the changes of its card (`docs/runs/3.0d/CARD.md`) |
 | **The control for 3.0c** | 2.2e's end |
-| **On the public servers** | As the first repository's records have it; nothing from this repository |
+| **On the public servers** | **3.0d** on the public US Chicago server since 2026-12-10 (`WORKLOG.csv` W-S02): image `qlbot:7de29d0` from this repository's `server/`, one aim, no `!version`, versions shown by number on the leaderboard; the EU server is gone (its games kept as a frozen copy on the board). Its 20-minute spar failed the smoothness mark (W-S01: 1.4% of frames over 25 ms against 2.2e's 0.07%; the brain 18 ms a frame on the server's one 2.0 GHz core); the owner put it up anyway (no faster server is possible); a faster brain on one core is for later. Backups: `T:\qlbot2_backup\2026-12-10_chicago` (2.2e and the old server), `2026-12-09_server_3_0d` (3.0d) |
 
 ## The game in force
 
