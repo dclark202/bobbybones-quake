@@ -1,7 +1,7 @@
 """board_page.py: the public leaderboard page from the shared board (owner, 2026-10-23).
 
     python3 tools/board/board_page.py board.json <out folder> [--history history.json --games <summaries> [--games <more>]
-                                                         --maps data/maps --items tools/board/duel_items.json]
+                                                         --maps <nav_<map>_sim.json folder> --items server/plugin/duel_items.json]
         writes <out folder>/index.html, README.md and .nojekyll and, with --history, the game history and the game reports
         (tools/board/board_games.py: history/, games/, maps/, assets/); prints the site's content hash (without its times) on
         the last line
@@ -172,9 +172,14 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--history", default=None, help="tools/board/board_merge.py --history-out")
     ap.add_argument("--games", action="append", default=[], help="folders of game summaries (tools/board/game_summary.py)")
-    ap.add_argument("--maps", default=None, help="the walking graphs (data/maps/nav_<map>_sim.json)")
-    ap.add_argument("--items", default=None, help="tools/board/duel_items.json (the maps' big items)")
+    ap.add_argument("--maps", default=None, help="the walking graphs' folder (nav_<map>_sim.json: the game's data/game/repo/data/maps; on the server /root/board/maps)")
+    ap.add_argument("--items", default=None, help="the maps' big items (default: duel_items.json beside this tool on the server, "
+                                                  "else the repo's server/plugin/duel_items.json, the one copy the plugins read)")
     a = ap.parse_args()
+    if a.items is None:
+        a.items = next((p for p in (os.path.join(HERE, "duel_items.json"),
+                                    os.path.join(os.path.dirname(os.path.dirname(HERE)), "server", "plugin", "duel_items.json"))
+                        if os.path.exists(p)), None)
     src, out_dir = a.board, a.out
     b = R.load_board(src)
     if b is None:

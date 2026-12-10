@@ -173,8 +173,8 @@ def version_of(net):
 
 
 def line_version(d):
-    """the version of a frag or duel line, as version_of names it: its "version" (written from 2026-11-22, !version), else
-    its network's run"""
+    """the version of a frag or duel line, as version_of names it: its "version" (written from 2026-11-22: the version Bobby
+    played), else its network's run"""
     if not isinstance(d, dict):
         return ""
     return version_of(d.get("version") or d.get("net") or "")

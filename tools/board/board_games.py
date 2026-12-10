@@ -6,7 +6,7 @@
     games/<id>.html                              a game's report: the game's data inline, drawn by assets/report.js; a
                                                  game without its summary (tools/board/game_summary.py) gets the header only
     maps/<map>.json                              a map's floor (the walking graph's nodes, data/maps/nav_<map>_sim.json)
-                                                 and its big items (tools/board/duel_items.json), in units of 8
+                                                 and its big items (server/plugin/duel_items.json), in units of 8
     players/<page id>.html                       a person's page: everything against Bobby (ratings.page_id; none after !anonymous)
     players/bobby.html                           Bobby's own page: his strengths and weaknesses now, his opponents
     assets/site.css, site.js, report.js          (tools/board/board_site/)
