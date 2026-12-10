@@ -9,6 +9,8 @@
 # settings are the save's own, and the version's name is read by the plugin from the save's run.
 # It refuses when the image's code has changes not committed (the tag names the commit), when the container exists (look at it
 # first: docker start <name> brings a stopped one back), or when another container holds the port. It never stops anything.
+# On a server without this repository's checkout (this file copied alone, e.g. to /root/qlbot2/server/start.sh, the image already
+# loaded): IMAGE and DATA_ROOT must be given and the image must be there; nothing is built and git is not needed (private/deploy.sh).
 # The mind log (the plugin's record of each game, DUEL_MIND=1) is on in both (the owner, 2026-10-25: "we need the mind log").
 # Options:
 #   DATA_ROOT  the data folder, absolute (default: the main checkout's data/, found by git: a worktree has none); it holds game/ (the
@@ -18,7 +20,8 @@
 #              files (the ladder, the bans, the brain's logs); mounted at /tmp/practice, where the ladder and the plugin read it
 #   NAME (qlduel), PORT (27970), HOSTNAME_QL (local default "BobbyBones playtest"; required with PUBLIC=1), QLX_OWNER (else read
 #   from $DATA_ROOT/owner.env, a file outside git), IMAGE (default qlbot:<commit>), BOBBY_UPDATED (YYYY-MM-DD: the day the welcome
-#   says he was updated; default the save's file date, server/plugin/duelbot.py)
+#   says he was updated; default the save's file date, server/plugin/duelbot.py), PASSWORD (the game's password, g_password;
+#   default none: a private spar sets one)
 #   local only: MIND_PORT (8765), GAMES_PORT (8766: the next free pair from there), NO_HELPERS=1, HELPERS_ONLY=1 (the helpers alone,
 #   for a running container), DUEL_OPP=bot (the game's own bot when nobody is on), DUEL_BOT_SKILL (5), BOBBY_RECORD=1 (the brain
 #   records every frame: server/check_inputs.py), RM=1 (a check's container: gone when stopped), PY (the Python that runs the helpers)
@@ -27,6 +30,12 @@ export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 winpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else echo "$1"; fi; }   # (docker on Windows: C:/...)
 MAP="${1:-${MAP:-bloodrun}}"
+CHECKOUT=1                                                    # (this repository's checkout here, or this file copied alone)
+{ command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; } || CHECKOUT=0
+if [ "$CHECKOUT" = 0 ]; then
+    [ -n "$IMAGE" ] && [ -n "$DATA_ROOT" ] || { echo "REFUSED: no checkout here: IMAGE and DATA_ROOT must be given"; exit 1; }
+    docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "REFUSED: no checkout here and no image $IMAGE (load it first)"; exit 1; }
+fi
 DATA_ROOT="${DATA_ROOT:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/data}"
 SAVE="${SAVE:-$DATA_ROOT/runs/duel_gru_3_0d/policy.pt}"
 RUN="$(basename "$(dirname "$SAVE")")"
@@ -38,6 +47,7 @@ fi
 [ -f "$SAVE" ] || { echo "REFUSED: no save at $SAVE"; exit 1; }
 [ -d "$DATA_ROOT/game" ] || { echo "REFUSED: no $DATA_ROOT/game (the walking maps and their tables)"; exit 1; }
 start_helpers() {                                             # (the mind view and the games site, hidden; they end with the container)
+    command -v powershell >/dev/null 2>&1 || { echo "no helpers here (they run on the PC)"; return 0; }
     PY="${PY:-$USERPROFILE/anaconda3/python.exe}"
     free_port() { p=$1; while netstat -an | grep -qE "[:.]$p +.*LISTENING"; do p=$((p + 2)); done; echo "$p"; }
     MV=$(free_port "${MIND_PORT:-8765}"); LG=$(free_port "${GAMES_PORT:-8766}")
@@ -52,9 +62,11 @@ if [ -n "$HELPERS_ONLY" ]; then                               # HELPERS_ONLY=1: 
     exit 0
 fi
 CODE="game settings teacher checks runtime server"
-DIRTY="$(git status --porcelain -- $CODE)"
-[ -z "$DIRTY" ] || { echo "REFUSED: changes not committed in the image's code:"; echo "$DIRTY"; exit 1; }
-IMAGE="${IMAGE:-qlbot:$(git rev-parse --short HEAD)}"
+if [ "$CHECKOUT" = 1 ]; then
+    DIRTY="$(git status --porcelain -- $CODE)"
+    [ -z "$DIRTY" ] || { echo "REFUSED: changes not committed in the image's code:"; echo "$DIRTY"; exit 1; }
+    IMAGE="${IMAGE:-qlbot:$(git rev-parse --short HEAD)}"
+fi
 [ -z "$(docker ps -aq -f "name=^${NAME}$")" ] || { echo "REFUSED: container $NAME exists; look at it first (docker start $NAME brings it back)"; exit 1; }
 BUSY="$(docker ps --format '{{.Names}} {{.Ports}}' | grep ":$PORT->" || true)"
 [ -z "$BUSY" ] || { echo "REFUSED: port $PORT is held by: $BUSY"; exit 1; }
@@ -81,8 +93,8 @@ docker run -d --name "$NAME" "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_O
     -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" -e BOBBY_UPDATED="${BOBBY_UPDATED:-}" \
     -p "$PORT:$PORT/udp" -v "$(winpath "$DATA"):/tmp/practice" -v "$(winpath "$DATA_ROOT/game"):/qlbot2data:ro" \
     -v "$(winpath "$SAVE"):/save/policy.pt:ro" \
-    "$IMAGE" +set net_port "$PORT" +set sv_master "$LISTED" +set sv_hostname "$HOST_NAME" +set g_password "" >/dev/null
-echo "container $NAME from $IMAGE: port $PORT, map $MAP, $([ "$LISTED" = 1 ] && echo "listed as \"$HOST_NAME\"" || echo unlisted), no password; run $RUN; data $DATA"
+    "$IMAGE" +set net_port "$PORT" +set sv_master "$LISTED" +set sv_hostname "$HOST_NAME" +set g_password "${PASSWORD:-}" >/dev/null
+echo "container $NAME from $IMAGE: port $PORT, map $MAP, $([ "$LISTED" = 1 ] && echo "listed as \"$HOST_NAME\"" || echo unlisted), $([ -n "$PASSWORD" ] && echo "a password" || echo "no password"); run $RUN; data $DATA"
 [ "$PUBLIC" != "1" ] && [ -z "$NO_HELPERS" ] && start_helpers
 for i in $(seq 1 60); do                                     # (the lines this start wrote: the log is kept across starts)
     tail -n +"$((LOG0 + 1))" "$DATA/duelbot.log" 2>/dev/null | grep -q "brain ready\|brain failed" && break
