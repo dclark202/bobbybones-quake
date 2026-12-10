@@ -1,0 +1,20 @@
+# BobbyBones: what the simulator, the trainer and the checks need (Windows).
+# Python must be exactly 3.12.7: the game refuses to load under any other interpreter or any other numpy / scipy
+# (settings/interpreter.toml says why: the game's numbers depend on these versions).
+#
+#   py -3.12 -m venv .venv            (a Python 3.12.7 install)
+#   .venv\Scripts\pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126
+#
+# The extra index gives torch's CUDA 12.6 build (what training ran on); without it pip installs the CPU build, which plays and
+# checks but trains slowly.
+#
+# Also needed, outside pip:
+#   - Microsoft C++ Build Tools 2022 (or Visual Studio 2022 with "Desktop development with C++"): game/engine/build.bat builds the
+#     physics engine's library, data/game/qsim.dll
+#   - Quake Live from Steam: tools/setup/maps.py copies the ten duel maps out of its pak00.pk3
+#   - for a local game server: Docker Desktop and Git Bash (server/start.sh); the server's image installs its own Python and packages
+numpy==2.0.2
+scipy==1.13.1
+torch==2.7.1
+psutil==5.9.0
+pytest==7.4.4

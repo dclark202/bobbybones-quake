@@ -1,0 +1,7 @@
+# Line ends in a checkout: shell scripts and the server's build files LF on every machine (bash and make refuse CRLF);
+# Windows' own scripts CRLF. Everything else as Git's core.autocrlf has it.
+*.sh text eol=lf
+server/minqlx/Makefile text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

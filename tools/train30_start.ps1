@@ -20,6 +20,7 @@ $PYI = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object
 $PYW_ = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object { $_ -match '^\s*windows\s*=\s*"([^"]+)"' } | Select-Object -First 1)
 if ($null -eq $PYW_) { "settings\interpreter.toml names no interpreter ([where] windows): not started"; exit 1 }
 $PY = Join-Path $env:USERPROFILE (([regex]::Match($PYW_, '"([^"]+)"')).Groups[1].Value -replace '/', '\')   # (the pinned interpreter: settings\interpreter.toml)
+if ($env:QLBOT2_PY) { $PY = $env:QLBOT2_PY }                  # (another machine's Python 3.12.7, e.g. .venv\Scripts\python.exe: start30.py still checks its versions)
 if (-not (Test-Path $PY)) { "THE PINNED INTERPRETER IS NOT AT $PY (settings\interpreter.toml [where]): not started"; exit 1 }
 if (-not (Test-Path $RF)) { "NO RUN FILE $RF : not started"; exit 1 }
 Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + $(if ($Resume) { " (RESUME)" } else { "" }) + " (" + $PYI + ")")

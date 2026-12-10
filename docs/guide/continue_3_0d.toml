@@ -1,0 +1,26 @@
+# A run that continues 3.0d's end with 3.0d's own trainer values (docs/guide/TRAIN.md). Copy this file to
+# docs/runs/<your run>/run.toml, change the name and the stop time, then start it with tools/train30_start.ps1 -Run <your run>.
+# The trainer's other values are settings/train30.toml's, the game's settings/game.toml's: change the game only there.
+# Every key in [run] and [checks] is required (teacher/train/settings30.py run_file).
+
+[run]
+name = "my_run"                         # your run's folder: data/runs/my_run (made by the start; it must not hold a policy.pt)
+start = "data/runs/duel_gru_3_0d"       # the bobbybones-3.0d download: 3.0d's end, its optimizer, its league
+updates = 100                           # the most updates the run trains
+until = "2030-01-01 00:00"              # the local time it stops at, after the first save at or past it (at least an hour away)
+
+[checks]                                # 200 games every check_every updates and at the end, against this control (checks/trainer_entry.py)
+control = "data/runs/duel_gru_3_0d/control_30c_end.pt"
+label = "control_30c_end"
+
+[settings]                              # 3.0d's values where they differ from settings/train30.toml (3.0d's card, docs/runs/3.0d/CARD.md)
+move_aim = true                         # the movement-and-aim part beside the hands
+move_aim_cost = 0.01
+h2_choice_warm = 0                      # the item picker is not held still at the start
+aim_dice_memory_ms = 127.0              # where 3.0d's schedule ended
+h2_cpay = 1.0                           # where 3.0d's schedule ended
+lr_warm_start = 28635.88                # 3.0d's end save's clock ('minutes'): the learning rate warms up again from here over lr_warm minutes
+# The machine: settings/train30.toml's workers (30 simulator processes) and trainer_cpu_mask ("C03C3": the trainer on logical cores
+# 0, 1, 6-9, 18 and 19) are the owner's PC's. On another, set both here, e.g. for a PC with 8 logical cores:
+# workers = 6
+# trainer_cpu_mask = "FF"
