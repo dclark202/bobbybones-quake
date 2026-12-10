@@ -10,6 +10,10 @@ built; then for each ("frame", snapshot) it answers ("cmd", {cmd, ...}) or ("err
 is gone). Its own log: brain_<map>.log in the data folder (the plugin opens it as the process's standard error). A frame's answer carries
 the items taken that frame (pickups: [seat, item class]) and the time of his inputs (observe) and of the network, in ms (timing.txt).
 
+The mind view's log is written as the first repository's servers wrote it (plugins/mindlog.py Writer at c4a9827): a frame only queues its
+line; a thread writes it (a stuck disk drops lines, never a frame), and a file over 64 MB is renamed mind.<date-time>.jsonl and kept (the
+owner: keep everything), a new mind.jsonl begun with the meta line. The games site's reports read mind*.jsonl.
+
 Once the game is built, what is alive is moved out of the garbage collector's sight (gc.freeze: as the first repository's servers did with
 DUEL_GC_FREEZE=1 since 2026-10-30): a full collection then looks only at what was made since, not at the game's and the network's tens of
 thousands of objects, inside a frame the game waits for. It changes no number he computes. Its log line every 2,400 frames gives the
@@ -22,8 +26,10 @@ import gc
 import json
 import os
 import pickle
+import queue
 import struct
 import sys
+import threading
 import time
 import traceback
 
@@ -53,6 +59,79 @@ def write_msg(f, obj):
 def log(msg):
     sys.stderr.write("{} {}\n".format(time.strftime("%H:%M:%S"), msg))
     sys.stderr.flush()
+
+
+MIND_ROTATE = 64 * 1024 * 1024                               # bytes: a full mind log is renamed mind.<date-time>.jsonl and kept
+
+
+class MindLog:
+    """the mind view's log (mind.jsonl in the data folder): write() queues a line (plain values) and returns at once; a thread writes it,
+    flushes every fifth line and the meta line, and renames a file over MIND_ROTATE bytes to mind.<date-time>.jsonl (a rename that fails,
+    a reader holding the file: written on in the same file, the limit doubled). A write that fails turns it off, said once in the log."""
+
+    def __init__(self, folder, meta, rotate=MIND_ROTATE):
+        self.path, self.meta, self.rotate = os.path.join(folder, "mind.jsonl"), meta, int(rotate)
+        self.fh, self.dead, self.n = None, False, 0
+        self.q = queue.Queue(maxsize=2000)                  # (about 7 minutes of lines: a stuck disk drops lines, never a frame)
+        self.th = threading.Thread(target=self._run, name="mind-log", daemon=True)
+        self.th.start()
+        self.write(meta)
+
+    def write(self, rec):
+        if self.dead:
+            return False
+        try:
+            self.q.put_nowait(rec)
+            return True
+        except queue.Full:
+            return False
+
+    def close(self):
+        """the queued lines are written, then the file closed, by the thread (nothing waited for here)"""
+        try:
+            self.q.put_nowait(None)
+        except queue.Full:
+            pass
+
+    def _run(self):
+        while True:
+            rec = self.q.get()
+            if rec is None:
+                if self.fh is not None:
+                    self.fh.close()
+                    self.fh = None
+                return
+            self._write(rec)
+
+    def _write(self, rec):
+        if self.dead:
+            return
+        try:
+            if self.fh is None:
+                new = not os.path.exists(self.path) or os.path.getsize(self.path) == 0
+                self.fh = open(self.path, "a", encoding="utf-8")
+                if new and rec is not self.meta:             # (a file begun after a rotation opens with the meta line)
+                    self.fh.write(json.dumps(self.meta) + "\n")
+            self.fh.write(json.dumps(rec) + "\n")
+            self.n += 1
+            if rec.get("k") == "meta" or self.n % 5 == 0:
+                self.fh.flush()
+            if self.fh.tell() > self.rotate:
+                self.fh.close()
+                self.fh = None
+                base, ext = os.path.splitext(self.path)
+                to, i = "{}.{}{}".format(base, time.strftime("%Y%m%d-%H%M%S"), ext), 1
+                while os.path.exists(to):
+                    to, i = "{}.{}-{}{}".format(base, time.strftime("%Y%m%d-%H%M%S"), i, ext), i + 1
+                try:
+                    os.replace(self.path, to)
+                    log("mind view: {} kept as {}".format(os.path.basename(self.path), os.path.basename(to)))
+                except OSError as e:
+                    self.rotate *= 2
+                    log("mind view: could not rename {} ({!r}); writing on in it".format(self.path, e))
+        except Exception as e:                               # noqa: BLE001 - never in the way of play
+            self.dead = True
+            log("mind view: writing {} failed ({!r}); the mind log is off".format(self.path, e))
 
 
 def plain(o):
@@ -106,11 +185,7 @@ def main():
             json.dump(plain(dict(g.served(), t=round(time.time(), 2), desc=desc)), f, indent=1)
     except Exception:                                        # noqa: BLE001 - never in the way of play
         log("served settings not written: " + traceback.format_exc())
-    mind = None
-    if a.mind:
-        mind = open(os.path.join(a.data, "mind.jsonl"), "a")
-        mind.write(json.dumps(g.mind_meta()) + "\n")
-        mind.flush()
+    mind = MindLog(a.data, plain(g.mind_meta())) if a.mind else None
     rec_dir = os.path.join(a.data, "record")
     rec, rec_k, rec_tag = [], 0, "{}_{}".format(time.strftime("%Y%m%d-%H%M%S"), a.map)
     if a.record:
@@ -146,9 +221,7 @@ def main():
         kind, body = msg
         if kind == "mind":
             if body and mind is None:
-                mind = open(os.path.join(a.data, "mind.jsonl"), "a")
-                mind.write(json.dumps(g.mind_meta()) + "\n")
-                mind.flush()
+                mind = MindLog(a.data, plain(g.mind_meta()))
             elif not body and mind is not None:
                 mind.close()
                 mind = None
@@ -181,8 +254,7 @@ def main():
                 flush_rec()
         if mind is not None and g.side.gv % every == 0:
             try:
-                mind.write(json.dumps(plain(g.mind_line(body["t"], out))) + "\n")
-                mind.flush()
+                mind.write(plain(g.mind_line(body["t"], out)))
             except Exception as e:                           # noqa: BLE001 - never in the way of play
                 log("mind view: {!r}; off".format(e))
                 mind.close()

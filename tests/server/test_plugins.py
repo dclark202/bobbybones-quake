@@ -14,7 +14,9 @@ the version named from the save's run, the public welcome, the frame-time file t
   timing.txt         2,400 frames make one line in the first repository's format (plugins/duelbot.py time_note at c4a9827), its numbers
                      the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms)
   ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
-  EU                 no plugin's text says a second (EU) server is live"""
+  EU                 no plugin's text says a second (EU) server is live
+  mind log           the brain's mind log (server/brain.py MindLog): a file over its limit is kept as mind.<date-time>.jsonl, every
+                     line written once and in order, every file opening with the meta line"""
 import json
 import os
 import re
@@ -173,6 +175,23 @@ def main():
     dl = [json.loads(x) for x in open(os.path.join(tmp, "duels.jsonl"), encoding="utf-8")]
     C.check(len(dl) == 1 and dl[0]["version"] == "3.0d" and dl[0]["net"] == "duel_gru_3_0d" and "aim" not in dl[0],
             "a finished duel's line: version 3.0d, net duel_gru_3_0d, no aim field ({})".format(sorted(dl[0]) if dl else None))
+    # ---- the brain's mind log (server/brain.py MindLog)
+    from server import brain as BR
+    md = tempfile.mkdtemp(prefix="qlbot2_test_mind_")
+    meta = dict(k="meta", map="bloodrun", version="3.0d")
+    ml = BR.MindLog(md, meta, rotate=4000)
+    for k in range(200):
+        ml.write(dict(k="f", t=float(k), map="bloodrun", pad="x" * 40))
+    ml.close()
+    ml.th.join(timeout=20)
+    files = sorted(os.listdir(md))
+    recs = {f: [json.loads(x) for x in open(os.path.join(md, f), encoding="utf-8")] for f in files}
+    kept = [f for f in files if re.match(r"^mind\.\d{8}-\d{6}(-\d+)?\.jsonl$", f)]
+    frames = sorted(r["t"] for v in recs.values() for r in v if r["k"] == "f")
+    C.check("mind.jsonl" in files and len(kept) >= 2, "a mind log over its limit is kept as mind.<date-time>.jsonl ({} kept)".format(len(kept)))
+    C.check(frames == [float(k) for k in range(200)], "every line written once, in order across the files ({} lines)".format(len(frames)))
+    C.check(all(v[0]["k"] == "meta" for v in recs.values()), "every file opens with the meta line")
+    C.check(all(os.path.getsize(os.path.join(md, f)) <= 4000 + 200 for f in kept), "no kept file runs past the limit by more than a line")
     C.finish()
 
 
