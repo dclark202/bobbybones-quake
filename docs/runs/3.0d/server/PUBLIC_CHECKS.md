@@ -91,3 +91,109 @@ game was built on each of the other nine maps: 151 files of `data/game/repo/` (t
 Blood Run's three files were; all 33 files of the ten maps are sent). 184 files, 230,148,664 bytes. Not read by any code of this image:
 `places/`, `spot_facts/`, 43 files of `repo/` (0.85 MB); `qsim.dll` and `qsim_fix_b17.dll` are Windows-only. A copy of exactly these 184
 files mounted as the data folder: the replay again 12,074,891 of 12,074,891 equal to the bit, and a game built on all nine other maps.
+
+# The faster brain: image `qlbot:4777141` checked on the PC (2026-12-10, `WORKLOG.csv` W-S03)
+
+Run by an Opus worker on the owner's word of 2026-12-10 ("Build this, again be careful to do this in a worktree and leave the 3.1
+discuss as is"), in the worktree of branch `server-public`. Not deployed: nothing touched the Chicago server.
+
+## What changed (commit 4777141)
+
+| Change | Where | What it does |
+|---|---|---|
+| The draw without its log-probabilities | `teacher/train/draw30.py` `frame(log_probs=False)`; `checks/torch_seats.py` | Step 6 of the frame's draw (every output's log-probability, read only by the trainer) is not computed where nothing reads it: the checks' and the server's one player (`TorchSeats`; the readouts and the server read none). The trainer keeps it (the default) |
+| The network's step traced | `checks/torch_seats.py` `TracedStep`; `server/seat.py` (`TorchSide(..., trace=True)`) | `net.step` as a TorchScript trace (`torch.jit.trace`, not frozen), on the server only (the checks and the trainer play the eager step). On a game's first 80 frames the eager step plays and the trace runs beside it on the same inputs, its logits, memory and the movement part's add compared to the bit; one difference drops it for good. Every later call reads the choices the trace holds as fixed (the rule fade's g, the brain token's gate, the attention's kept rows and embedding path, the turn's opening, the holding places' mask, the layouts, the inputs' shapes and types, grad and inference mode); one not as it was drops it for good. Both are said in the brain's log. On the server none of them changes after the save is loaded (only the trainer sets them). Not at load: `DEVIATIONS.md` 8 |
+| Inference mode | `server/brain.py` (each frame and the mind view's line), `server/check_inputs.py` (each replayed frame) | `torch.inference_mode`: torch keeps no record for gradients |
+| The fast draw | `runtime/fast_dist.py` `FastCat.sample` | One row on the CPU with a generator: argmax(p / q), q from Exp(1) out of the same generator, which is how `torch.multinomial` draws one sample, without its argument checks. Checked once a process against `torch.multinomial` itself (2,000 distributions); a torch that draws otherwise turns it off, said on the standard error. Several rows, the card and the trainer's global stream stay on `torch.multinomial` |
+| The small items' fixed facts | `game/game_senses_hunt.py` `_sm_facts` | Each place's point, kind, members' respawn times and item numbers worked out once a map (again when the map's items are other objects) |
+
+Tests (`python -m tests.server.test_fast_paths`: 25 checks in its process and 12 in its three children, 0 failures on the PC; the parts that need no git, 22 checks, 0 failures in
+the image under torch 2.7.1+cpu): the switch off skips step 6 (no distribution made twice, no log-probability asked) and changes no
+action, key, lean, score or random stream, on 60,000 seats and on the server's shape with the movement-and-aim part; the trace plays
+after its 80 checked calls and its next 120 answers equal the eager step's to the bit, it reads the network's own weights, a difference
+while checked drops it, the brain token's gate changed drops it; the fast draw equals `torch.multinomial` on 52,000 draws of the 13
+outputs' sizes with the generators equal after; the small items' inputs with the facts held equal those with the facts afresh on 300
+frames of Blood Run, Aerowalk and Campgrounds. The suites that touch the changed files: `tests.server.test_seat` 0 failures,
+`tests.server.test_plugins` 0 failures, `tests.d30.test_draw30` 0 failures, `tests.d30.test_hold_mask` 0 failures, the names' suite
+(`python -m tests.names`, the twelve 3.0d name tests in it) 3,198 passed, 1 skipped, 6 expected failures, 0 failed.
+
+## Equal to the bit, every map
+
+Each recording replayed through `ServerGame.frame(snapshot, forced=the recorded actions)` twice: in the live image `qlbot:7de29d0` (the
+code of commit 46ec1e8) as its brain ran, and in `qlbot:4777141` under inference mode as its brain runs. Compared every frame: his 907
+inputs, his 145 output scores, the hands' memory (512), the brain's state (256), all to the bit, and the actions his own draw made before
+the recorded ones were played. The recordings: the check game of W-S01 on Blood Run, the new check game below, and a short game against
+the Nightmare bot on each other map of the pool (`server/config/mappool_lab_duel.txt`), recorded by the new image on an unlisted port
+(27972).
+
+| Map | Recording | Frames | Inputs, scores, memory, brain's state, drawn actions |
+|---|---|---|---|
+| Blood Run | 20261210-023801 (W-S01's check game) | 13,313 | all equal |
+| Blood Run | 20261210-163255 (this check game) | 13,313 | all equal |
+| Aerowalk | 20261210-163939 | 4,000 | all equal |
+| Lost World | 20261210-164211 and 20261210-164510 | 1,289 and 4,017 | all equal |
+| Sinister | 20261210-165036 | 4,000 | all equal |
+| Furious Heights | 20261210-165308 | 4,000 | all equal |
+| Battleforged | 20261210-165542 | 4,000 | all equal |
+| Campgrounds | 20261210-165809 | 4,000 | all equal |
+| Hektik | 20261210-170035 | 4,000 | all equal |
+| Toxicity | 20261210-170306 | 4,000 | all equal |
+| Cure | 20261210-170539 | 4,000 | all equal |
+
+64,932 frames, 0 differences. On every replay of the new image the trace was on after its 80 checked frames.
+
+## The time a frame, one CPU
+
+W-S01's Blood Run recording, 13,313 frames, each image on one PC core (`--cpus=1 --cpuset-cpus=2`), nothing else of the check running,
+two runs each in turn (old, new, old, new), the whole `ServerGame.frame` timed:
+
+| | Median | Mean | 99th percentile | Over 15 ms |
+|---|---|---|---|---|
+| `qlbot:7de29d0` (live) | 9.99 and 10.36 ms | 10.39 and 10.77 ms | 14.04 and 14.48 ms | 0.16% and 0.62% |
+| `qlbot:4777141` | 8.48 and 8.15 ms | 8.91 and 8.59 ms | 12.61 and 12.16 ms | 0.03% and 0.03% |
+
+The median 1.5 to 2.2 ms less a frame (15% to 21%). The Chicago server's core is slower than the PC's (W-S01: 18.1 ms median there
+against 12.4 ms on the PC); its own numbers come only from a spar there.
+
+## The image and its checks
+
+| | |
+|---|---|
+| Tag | `qlbot:4777141`, built by `server/start.sh`'s own build path from commit 4777141, the tree's code clean |
+| Size, id | 3,660,370,265 bytes unpacked; `sha256:8b989c075a94227c24e67c1019ac47b0228f9ecc5786f91943303b809d992ba5`; label `commit=4777141` |
+| Interpreter | Python 3.12.7, numpy 2.0.2, scipy 1.13.1, torch 2.7.1+cpu |
+| Backup | `T:\qlbot2_backup\2026-12-10_server_3_0d_fast\` (`qlbot_4777141.tar.gz`, 1,336,411,243 bytes, `gzip -t` passed; `image_id.txt`) |
+
+The check game: `DATA_ROOT=<main checkout>/data DATA=<scratch>/s03/data_bloodrun NAME=qls03_bloodrun PORT=27972 NO_HELPERS=1
+DUEL_OPP=bot DUEL_BOT_SKILL=5 BOBBY_RECORD=1 bash server/start.sh bloodrun`, the time limit set to 5 minutes after the match began.
+
+| Check | Result |
+|---|---|
+| (a) settings (`server/check_settings.py --commit 4777141`) | **0 differences**: 57 per-player names, 39 seat-0 values, 14 delays / network / target-rule checks (dice memory 127 ms, keep share 0.821313); the image's 215 code files equal commit 4777141's |
+| (b) inputs (`server/check_inputs.py` in the image, recording 20261210-163255_bloodrun) | 13,313 frames replayed in 117 s: **12,074,891 of 12,074,891 inputs equal to the bit**, 0 frames with a difference, his output scores' largest difference 0 |
+| (c) a real game (`server/check_game.py`) | **12-0 to Bobby** by the game's own table (`player_stats`: kills 12, deaths 0, damage dealt 2,112, taken 1,285; lightning gun 910 shots, 357 hits, 39.2%, 12 kills), 299 s. A minute on average: the enemy in his view 13.7% of frames, firing 13.7%; lightning gun in hand 92%. Error lines: 0 in `duelbot.log`, 0 in the container's log (434 lines); the check's one hit is the brain's line "closed after 13313 frames, 0 errors" |
+| The brain's time a frame (`brain_bloodrun.log`) | median 8.72 to 9.40 ms, 99th percentile 12.10 to 13.14 ms; the longest 249 ms in the first 2,400 frames (the start, the trace made and checked) and 211 ms in the next 2,400 (while two replay containers were being started on the PC), at most 18.37 ms after |
+| The plugin's whole frame (`timing.txt`, 5 lines) | median 9.20 to 10.04 ms, 99th percentile 12.81 to 14.82 ms, over 15 ms 0.3% to 0.9%, over 25 ms 0.0% to 0.1% (before, 7de29d0's check with another server beside it: median 12.77 to 13.17 ms) |
+| The public outputs | `timing.txt`: 5 lines, all in the live format (`tests/server/test_plugins.py`'s pattern); the session's `events.jsonl`: 162 `pickup` events, 2 `player_stats` (the end table, `warmup` false, `version` "3.0d"); `mind.jsonl`'s first line the meta line, `"version": "3.0d"`, `"note": "duel_gru_3_0d"` |
+
+## Found on the way: Lost World breaks the brain on this data, in the live image too
+
+On Lost World the brain asks for the ways table `ways_between/lostworld_legs_1272_b3febd52.npz`; the data folder (the main checkout's
+`data/game`, and the same 33 tables copied to the public server) holds only `lostworld_legs_1272_305812e1.npz`. The game then makes the
+table and tries to save it into the data folder, which every server mounts read-only: the frame fails (`OSError: Read-only file
+system`), it took over a second, the plugin stops the brain and starts another, and that one fails the same way when the table is next
+needed. In 8 minutes the check server's brain was restarted 22 times (its games 7 to 4,017 frames). The live image `qlbot:7de29d0` does
+the same (a probe of 100 s on port 27974: 5 restarts, the same file named). Not changed here: it is the game's data, not this brief's;
+whether the public server shows it on Lost World is to be read from its `brain_lostworld.log`.
+
+## The board's cron jobs
+
+`private/board/install.sh` (git-ignored) already writes both board jobs under the idle scheduling class, nice 19 and the idle I/O class
+(`chrt -i 0 nice -n 19 ionice -c3`), and they start no process outside that tree (no `docker` in `sync.sh` or `publish.sh`): nothing
+was changed. The cron text, unchanged:
+
+```
+SHELL=/bin/bash
+*/5 * * * * root chrt -i 0 nice -n 19 ionice -c3 /root/board/sync.sh
+2-59/5 * * * * root chrt -i 0 nice -n 19 ionice -c3 /root/board/publish.sh
+```
