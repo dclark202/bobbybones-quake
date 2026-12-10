@@ -1,0 +1,8706 @@
+{
+ "bsp": {
+  "aerowalk": [
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "776 -520 368"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "64 -352 -56"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "400 -128 136"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "436 -128 368"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "492 -128 368"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-136 296 136"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "668 -512 64"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "612 -512 64"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "640 -512 96"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "400 -128 172"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "64 -352 -24"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-136 296 168"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "464 -128 400"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "776 -520 400"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      32,
+      "",
+      ""
+     ]
+    ]
+   }
+  ],
+  "battleforged": [
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "192 -736 -216"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "-944 -288 32",
+     "angle": "-90"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "288 -256 -296"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-264 528 -72",
+     "angle": "-90"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "356 608 -288",
+     "gametype": "duel"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "duel",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "864 144 -336",
+     "spawnflags": "1"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      1,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "192 -736 -180"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "288 -256 -260"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "spawnflags": "1",
+     "origin": "864 144 -335"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      1,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "angle": "-90",
+     "origin": "-944 -288 68"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "angle": "-90",
+     "origin": "-264 528 -36"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "gametype": "duel",
+     "origin": "356 608 -252"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      36,
+      "duel",
+      ""
+     ]
+    ]
+   }
+  ],
+  "bloodrun": [
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "608 -384 80"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "608 -432 80"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "592 848 592",
+     "gametype": "duel"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_quad",
+      68,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      48,
+      "duel",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "-160 -536 400"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_grenades",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "-456 208 48"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_slugs",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "496 848 592",
+     "gametype": "duel"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_quad",
+      68,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_lightning",
+      82,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      48,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_pack",
+      93,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "-504 208 48"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "256 -1248 272"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_health",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "256 -400 528"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "-160 -488 400"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "352 -1344 272"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_health",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "416 832 592",
+     "not_gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      82,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      64,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "416 768 592",
+     "not_gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      64,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "256 -1248 308"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "item_health",
+      77,
+      "",
+      ""
+     ],
+     [
+      "ammo_bullets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "352 -1344 308"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "item_health",
+      77,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-160 -512 436"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_grenades",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "256 -400 564"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "608 -408 116"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-480 208 84"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_slugs",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "544 848 592",
+     "gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      48,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      48,
+      "duel",
+      ""
+     ],
+     [
+      "item_quad",
+      49,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "not_gametype": "duel",
+     "origin": "416 800 592"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      93,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_lightning",
+      32,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_rockets",
+      32,
+      "",
+      "duel"
+     ]
+    ]
+   }
+  ],
+  "campgrounds": [
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "208 -848 16"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      68,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "304 -848 16"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      68,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "256 -896 16"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_slugs",
+      68,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      75,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      75,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "256 -800 16"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      68,
+      "",
+      ""
+     ],
+     [
+      "ammo_slugs",
+      68,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      75,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      75,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "164 -66 272"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_grenades",
+      50,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      26,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "-1216 -320 144"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "-1472 -320 144"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": []
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "-1344 -64 80"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": []
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "-672 1104 144"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "448 -32 528"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": []
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "164 -16 272"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      50,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      24,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "928 -640 400"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "notfree": "1",
+     "origin": "-992 -240 272"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "notfree": "1",
+     "origin": "-992 -304 272"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "notfree": "1",
+     "origin": "-320 96 272"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "notfree": "1",
+     "origin": "-256 96 272"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-288 96 272"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      32,
+      "",
+      ""
+     ],
+     [
+      "ammo_lightning",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "164 -40 272"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      26,
+      "",
+      ""
+     ],
+     [
+      "ammo_grenades",
+      24,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "208 -848 48"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      32,
+      "",
+      ""
+     ],
+     [
+      "ammo_cells",
+      75,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      75,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      58,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "304 -848 48"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_slugs",
+      32,
+      "",
+      ""
+     ],
+     [
+      "ammo_cells",
+      75,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      75,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      58,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "928 -640 432"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-672 1104 176"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      32,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-992 -272 308"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_grenades",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-1216 -320 176"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      32,
+      "",
+      ""
+     ]
+    ]
+   }
+  ],
+  "cure": [
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "480.000000 768.000000 -32.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "160.000000 672.000000 368.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_slugs",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "angle": "-90.000000",
+     "origin": "-360.000000 304.000000 -24.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      44,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "angle": "-90.000000",
+     "origin": "-360.000000 260.000000 -24.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      44,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "160.000000 608.000000 368.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_grenades",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "-24.000000 -448.000000 96.000000",
+     "not_gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      64,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "-24.000000 -512.000000 96.000000",
+     "not_gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      64,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "792.000000 -608.000000 -48.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      46,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "848.000000 -608.000000 -48.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      46,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "1528.000000 128.000000 -16.000000",
+     "notfree": "1",
+     "angle": "-90.000000"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "item_health",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "1376.000000 -160.000000 192.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "1376.000000 -96.000000 192.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "200.000000 32.000000 408.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "not_gametype": "duel",
+     "origin": "-24 -480 132"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      48,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_bullets",
+      48,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "820 -608 -12"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      46,
+      "",
+      ""
+     ],
+     [
+      "ammo_bullets",
+      46,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "1376 -128 228"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "angle": "-90.000000",
+     "notfree": "1",
+     "origin": "1528 128 20"
+    },
+    "placed": false,
+    "why": [
+     "notfree (qsim.py:174)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      36,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      73,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-360 284 12",
+     "angle": "-90.000000"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "480 768 4"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "160 640 404"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_slugs",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "200 32 444"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      36,
+      "",
+      ""
+     ]
+    ]
+   }
+  ],
+  "furiousheights": [
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-664 504 0"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "-664 456 0"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "-1344 192 472"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "-1192 960 440"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "not_gametype": "ffa race tdm",
+     "origin": "-1624 1376 448"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "weapon_railgun",
+      32,
+      "tdm",
+      ""
+     ],
+     [
+      "ammo_pack",
+      61,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-1344 192 508"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-664 480 36"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_cells",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-1192 960 476"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-1624 1324 416"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      61,
+      "",
+      "ffa race tdm"
+     ],
+     [
+      "weapon_railgun",
+      52,
+      "tdm",
+      ""
+     ]
+    ]
+   }
+  ],
+  "hektik": [
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "gametype": "duel",
+     "origin": "160 392 -160"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "duel",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "gametype": "duel",
+     "origin": "112 392 -160"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      48,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "duel",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_slugs",
+    "keys": {
+     "origin": "480 568 112",
+     "gametype": "ffa tdm ft"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "item_health",
+      88,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "ffa tdm ft",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "96 -160 272"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      56,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      46,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "-56 760 48"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "96 -104 272",
+     "not_gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      56,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      46,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-168 936 48"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "",
+      "duel"
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "gametype": "ffa tdm ft",
+     "origin": "-400 160 256"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      64,
+      "ffa tdm ft",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "ffa tdm ft",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "-336 160 256",
+     "gametype": "ffa tdm ft"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      64,
+      "ffa tdm ft",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "ffa tdm ft",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "not_gametype": "duel",
+     "origin": "-168 888 48"
+    },
+    "placed": false,
+    "why": [
+     "not_gametype holds duel (qsim.py:172)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "gametype": "ffa tdm ft",
+     "origin": "-984 480 152"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "item_health_small",
+      40,
+      "duel",
+      ""
+     ],
+     [
+      "item_health_small",
+      69,
+      "duel",
+      ""
+     ],
+     [
+      "item_health_small",
+      69,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "ffa tdm ft",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "96 -132 308"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      46,
+      "",
+      ""
+     ],
+     [
+      "ammo_lightning",
+      46,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "gametype": "ffa tdm ft",
+     "origin": "480 568 148"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "ammo_slugs",
+      36,
+      "ffa tdm ft",
+      ""
+     ],
+     [
+      "item_health",
+      95,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-984 480 188",
+     "gametype": "ffa tdm ft"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      36,
+      "ffa tdm ft",
+      ""
+     ],
+     [
+      "item_health_small",
+      4,
+      "duel",
+      ""
+     ],
+     [
+      "item_health_small",
+      56,
+      "duel",
+      ""
+     ],
+     [
+      "item_health_small",
+      56,
+      "duel",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-56 760 84"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_grenades",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-168 912 84"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      43,
+      "",
+      "duel"
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-368 160 292",
+     "gametype": "ffa tdm ft"
+    },
+    "placed": false,
+    "why": [
+     "gametype lacks duel (qsim.py:173)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "ffa tdm ft",
+      ""
+     ],
+     [
+      "ammo_shells",
+      48,
+      "ffa tdm ft",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "136 392 -124",
+     "gametype": "duel"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      43,
+      "duel",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      43,
+      "duel",
+      ""
+     ]
+    ]
+   }
+  ],
+  "lostworld": [
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "560 1000 168"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_grenades",
+      72,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      51,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "820 736 336"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      76,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      54,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_grenades",
+    "keys": {
+     "origin": "560 1072 168"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      72,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      51,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "904 -96 208"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "820 812 336"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      76,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      51,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "3 1021 465"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "840 -96 208"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      64,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "820 776 372"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      54,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      51,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "560 1036 204"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      51,
+      "",
+      ""
+     ],
+     [
+      "ammo_grenades",
+      51,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "3 1021 501"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "872 -96 244"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_shells",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_cells",
+      48,
+      "",
+      ""
+     ]
+    ]
+   }
+  ],
+  "sinister": [
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "128.000000 332.000000 32.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "632.000000 704.000000 32.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_shells",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "672.000000 704.000000 32.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_bullets",
+    "keys": {
+     "origin": "1120.000000 224.000000 16.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "240.000000 1232.000000 128.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "1160.000000 224.000000 16.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      80,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      70,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_shells",
+    "keys": {
+     "origin": "1080.000000 224.000000 16.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_bullets",
+      40,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      80,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      70,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "80.000000 176.000000 352.000000"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "128 332 68"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "80 176 388"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_lightning",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "652 704 68"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      41,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "240 1232 164"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "1140 224 52"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      70,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      40,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "1100 224 52"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_bullets",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      70,
+      "",
+      ""
+     ],
+     [
+      "ammo_shells",
+      41,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      40,
+      "",
+      ""
+     ]
+    ]
+   }
+  ],
+  "toxicity": [
+   {
+    "cls": "ammo_cells",
+    "keys": {
+     "origin": "-472 1712 1232"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-520 1712 1232"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_cells",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      43,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "96 2048 1104"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "-344 976 992"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_lightning",
+      57,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      48,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_rockets",
+    "keys": {
+     "origin": "-1104 1576 992"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "item_health",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_lightning",
+    "keys": {
+     "origin": "-384 936 992"
+    },
+    "placed": true,
+    "why": [],
+    "near_96": [
+     [
+      "ammo_rockets",
+      57,
+      "",
+      ""
+     ],
+     [
+      "ammo_pack",
+      44,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-368 956 1028"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      48,
+      "",
+      ""
+     ],
+     [
+      "ammo_lightning",
+      44,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-1104 1576 1028"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ],
+     [
+      "item_health",
+      60,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "96 2048 1140"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "item_health",
+      60,
+      "",
+      ""
+     ],
+     [
+      "ammo_rockets",
+      36,
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "cls": "ammo_pack",
+    "keys": {
+     "origin": "-496 1712 1268"
+    },
+    "placed": false,
+    "why": [
+     "kind deleted from ITEM_DEFS (game_base3_instr.py:314)"
+    ],
+    "near_96": [
+     [
+      "ammo_cells",
+      43,
+      "",
+      ""
+     ],
+     [
+      "ammo_lightning",
+      43,
+      "",
+      ""
+     ]
+    ]
+   }
+  ]
+ },
+ "demos": {
+  "aerowalk": [
+   {
+    "demo": "0Overqill-vs-kgb-aerowalk-2025_11_09-11_10_44.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 4,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "LazarebacK(POV)-vs-shitcatapult-aerowalk-2025_03_02-12_22_02.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoBullets": 7,
+     "AmmoShells": 9,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "SV(POV)-vs-MAGA-aerowalk-2025_05_08-19_38_58.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoBullets": 3,
+     "AmmoRockets": 1,
+     "AmmoShells": 2
+    },
+    "gpicks": {},
+    "n_items": 37
+   },
+   {
+    "demo": "cherrypuff(POV)-vs-mstshambler-aerowalk-2025_03_02-13_21_17.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 2,
+     "AmmoLightning": 4,
+     "AmmoBullets": 2,
+     "AmmoShells": 3
+    },
+    "gpicks": {},
+    "n_items": 38
+   },
+   {
+    "demo": "fog-vs-baksteen-aerowalk-2026_01_25-12_26_05.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoLightning": 2,
+     "AmmoBullets": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoRockets": 4,
+     "AmmoShells": 6,
+     "AmmoBullets": 3
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "mstshambler(POV)-vs-p1vash-aerowalk-2025_03_02-14_17_28.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 4,
+     "AmmoShells": 7,
+     "AmmoBullets": 3,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "clawz(POV)-vs-avgDEM0N-aerowalk-2015_06_29-20_42_15.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 3,
+     "AmmoBullets": 3,
+     "AmmoShells": 5,
+     "AmmoLightning": 6
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "evil(POV)-vs-[iG]cYpheR-aerowalk-2015_07_03-22_28_59.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 8,
+     "AmmoLightning": 7,
+     "AmmoRockets": 7,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "evil(POV)-vs-]S[p0ni-aerowalk-2015_07_02-20_10_05.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 7,
+     "AmmoRockets": 7,
+     "AmmoShells": 4
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "(SpecPOV)Cooller-vs-Spart1e_aerowalk_(QCon10_QuarterF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "aerowalk",
+     "version": "QuakeLive  0.1.0.386 linux-i386 Aug  5 2010 18:28:00"
+    },
+    "item_flags": "001111101111111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoShells": 5,
+     "AmmoLightning": 3,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "DaHang(POV)-vs-Cypher_aerowalk_(Qcon12_GrandF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "QuakeLive  0.1.0.591 linux-i386 Jul 10 2012 16:56:49"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoLightning": 2,
+     "AmmoBullets": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 7,
+     "AmmoRockets": 7,
+     "AmmoBullets": 3,
+     "AmmoShells": 5
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "Lukelawlz(POV)-vs-dkt_aerowalk_(DHS12_GroupF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "QuakeLive  0.1.0.578 linux-i386 May 16 2012 17:52:57"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoRockets": 5,
+     "AmmoShells": 5,
+     "AmmoBullets": 8
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "Sc00T(POV)-vs-dkt_aerowalk_(DHS12_QuarterF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "QuakeLive  0.1.0.578 linux-i386 May 16 2012 17:52:57"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoShells": 3,
+     "AmmoBullets": 1,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "[R]noctis(POV)-vs-EMPRevil-aerowalk-2011_06_18-11_30_11.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "aerowalk",
+     "version": "QuakeLive  0.1.0.457 linux-i386 May 26 2011 13:18:09"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoShells": 5,
+     "AmmoBullets": 3,
+     "AmmoLightning": 5
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "lelarslarslars-vs-swsbpatela-aerowalk-2013_11_29-20_34_19.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "aerowalk",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.799 linux-i386 Oct  3 2013 10:19:38"
+    },
+    "item_flags": "001111101010111100011001100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 27
+   }
+  ],
+  "battleforged": [
+   {
+    "demo": "2x2Tvprox1mo-vs-Cypher-battleforged-2026_02_15-11_35_15.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoCells": 3,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "AGENT-vs-EGBPAVEL-battleforged-2025_09_14-13_03_35.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoCells": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "AGENT-vs-chr-battleforged-2026_07_05-12_03_56.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoRockets": 1,
+     "AmmoBullets": 1,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "ARSENY-vs-SV-battleforged-2025_06_28-16_57_53.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "ARSENY-vs-daz-battleforged-2025_09_28-15_49_32.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 3,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "Cypher-vs-chr-battleforged-2025_11_30-11_21_30.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 1,
+     "AmmoCells": 3,
+     "AmmoLightning": 3
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "EGBPAVEL-vs-Dispyrosebnum-battleforged-2025_07_20-15_27_07.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 5,
+     "AmmoRockets": 1,
+     "AmmoLightning": 3,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "KOLENO_TAURENASLON-vs-sCoopY_-battleforged-2025_06_07-11_39_11.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 1,
+     "AmmoLightning": 6,
+     "AmmoBullets": 2,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "PROX1MO-vs-h3lldown-battleforged-2026_05_03-12_51_13.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 2,
+     "AmmoBullets": 2,
+     "AmmoGrenades": 2,
+     "AmmoLightning": 6,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "Raisy-vs-swex-battleforged-2025_11_16-13_31_30.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoLightning": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 6,
+     "AmmoShells": 1,
+     "AmmoGrenades": 3,
+     "AmmoBullets": 1,
+     "AmmoLightning": 4,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "SV-vs-AGENT-battleforged-2025_12_14-11_32_08.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 1,
+     "AmmoLightning": 5,
+     "AmmoRockets": 2,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "Siberiz-vs-whoissosick-battleforged-2026_05_10-14_21_57.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 3,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 40
+   },
+   {
+    "demo": "ashEGB-vs-Cypher-battleforged-2026_02_01-16_04_54.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 4,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "chr-vs-Raisy-battleforged-2026_02_01-12_18_30.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 2,
+     "AmmoGrenades": 2,
+     "AmmoCells": 2,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "fire_bot-vs-St0n3-battleforged-2025_11_02-07_02_28.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 1,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "fog-vs-pavel-battleforged-2025_05_25-18_40_39.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 1,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 2,
+     "AmmoCells": 5,
+     "AmmoBullets": 1,
+     "AmmoLightning": 4,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "h3lldown-vs-sCoopY_-battleforged-2025_05_31-14_12_47.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoBullets": 3,
+     "AmmoLightning": 4,
+     "AmmoCells": 2,
+     "AmmoGrenades": 2,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "k1llsen-vs-SPART1E-battleforged-2026_02_08-13_40_56.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoCells": 2,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "pavel(POV)-vs-ash-battleforged-2025_05_08-19_30_25.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 1,
+     "AmmoCells": 2,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "sCoopY_-vs-fog-battleforged-2025_05_18-13_35_47.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "battleforged",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1,
+     "AmmoCells": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoBullets": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   }
+  ],
+  "bloodrun": [
+   {
+    "demo": "0Overqill-vs-kgb-bloodrun-2025_11_09-11_20_10.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 7,
+     "AmmoGrenades": 7,
+     "AmmoBullets": 6,
+     "AmmoShells": 5,
+     "AmmoRockets": 10,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "ARSENY-vs-zanes-bloodrun-2025_05_11-14_33_57.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 3,
+     "AmmoGrenades": 2,
+     "AmmoRockets": 7,
+     "AmmoBullets": 5,
+     "AmmoShells": 2,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 55
+   },
+   {
+    "demo": "FOLLA(POV)-vs-WiseGenie-bloodrun-2025_03_02-12_35_46.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 5,
+     "AmmoGrenades": 5,
+     "AmmoRockets": 5,
+     "AmmoBullets": 4,
+     "AmmoShells": 3
+    },
+    "gpicks": {},
+    "n_items": 55
+   },
+   {
+    "demo": "SV-vs-EGBPAVEL-bloodrun-2025_12_14-11_05_11.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoBullets": 5,
+     "AmmoShells": 3,
+     "AmmoRockets": 11,
+     "AmmoSlugs": 2,
+     "AmmoGrenades": 5,
+     "AmmoLightning": 4,
+     "AmmoCells": 4
+    },
+    "gpicks": {},
+    "n_items": 58
+   },
+   {
+    "demo": "baksteen-vs-AGENT-bloodrun-2025_12_14-12_58_32.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 9,
+     "AmmoCells": 6,
+     "AmmoBullets": 8,
+     "AmmoRockets": 12,
+     "AmmoShells": 7,
+     "AmmoSlugs": 2,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "pavel(POV)-vs-AGENT-bloodrun-2025_03_02-16_44_49.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 7,
+     "AmmoCells": 6,
+     "AmmoBullets": 3,
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 6,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "105649-102RCPAVEl(POV)-vs-AGENT-bloodrun-201.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 10,
+     "AmmoBullets": 6,
+     "AmmoShells": 3,
+     "AmmoGrenades": 4,
+     "AmmoLightning": 2,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "evil(POV)-vs-[iG]cYpheR-bloodrun-2015_07_03-22_40_38.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoRockets": 3,
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 7,
+     "AmmoCells": 8,
+     "AmmoBullets": 8,
+     "AmmoShells": 4,
+     "AmmoRockets": 6
+    },
+    "gpicks": {},
+    "n_items": 56
+   },
+   {
+    "demo": "#caretyryl(POV)-vs-Nxw0nk0-bloodrun-2011_03_15-20_11_30.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "bloodrun",
+     "version": "QuakeLive  0.1.0.442 linux-i386 Mar 14 2011 14:50:34"
+    },
+    "item_flags": "011101111111111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoCells": 4,
+     "AmmoShells": 6,
+     "AmmoRockets": 13,
+     "AmmoBullets": 7,
+     "AmmoLightning": 2,
+     "AmmoSlugs": 1
+    },
+    "gpicks": {},
+    "n_items": 57
+   },
+   {
+    "demo": "Chance(POV)-vs-Rapha_bloodrun_(IEM4AF_SemiF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "ztntourney1",
+     "version": "QuakeLive  0.1.0.284 linux-i386 Dec  8 2009 23:28:39"
+    },
+    "item_flags": "01110111111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 3,
+     "AmmoBullets": 2,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 11,
+     "AmmoLightning": 2,
+     "AmmoGrenades": 8,
+     "AmmoCells": 7,
+     "AmmoBullets": 10,
+     "AmmoShells": 6
+    },
+    "gpicks": {},
+    "n_items": 56
+   },
+   {
+    "demo": "FienD(POV)-vs-Stermy_bloodrun_(QCon09_WB_R1).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "ztntourney1",
+     "version": "QuakeLive  0.1.0.256 linux-i386 Aug 10 2009 19:56:10"
+    },
+    "item_flags": "01110111111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 7,
+     "AmmoLightning": 4,
+     "AmmoBullets": 5,
+     "AmmoShells": 5,
+     "AmmoGrenades": 2,
+     "AmmoSlugs": 1,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 55
+   },
+   {
+    "demo": "Rapha(POV)-vs-Madix_bloodrun_(IEM4D_QuarterF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "ztntourney1",
+     "version": "QuakeLive  0.1.0.263 linux-i386 Oct  8 2009 17:40:26"
+    },
+    "item_flags": "01110111111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 5,
+     "AmmoRockets": 7,
+     "AmmoBullets": 8,
+     "AmmoCells": 4,
+     "AmmoShells": 5,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "[DrK]Aeol(POV)-vs-wilcygienon-bloodrun-2013_11_29-13_07_54.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.799 linux-i386 Oct  3 2013 10:19:38"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 3,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 5,
+     "AmmoBullets": 5,
+     "AmmoRockets": 8,
+     "AmmoShells": 2,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 3
+    },
+    "gpicks": {},
+    "n_items": 56
+   },
+   {
+    "demo": "matr0x_pl(POV)-vs-no_il-bloodrun-2013_11_28-20_45_53.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "bloodrun",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.799 linux-i386 Oct  3 2013 10:19:38"
+    },
+    "item_flags": "011101111010111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoCells": 2,
+     "AmmoRockets": 9,
+     "AmmoSlugs": 2,
+     "AmmoLightning": 4,
+     "AmmoBullets": 4,
+     "AmmoShells": 5
+    },
+    "gpicks": {},
+    "n_items": 55
+   }
+  ],
+  "campgrounds": [
+   {
+    "demo": "R35_ILY4-vs-Juicy-campgrounds-2025_04_12-15_24_11.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 7,
+     "AmmoCells": 5,
+     "AmmoBullets": 4,
+     "AmmoSlugs": 4,
+     "AmmoShells": 2,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 11
+   },
+   {
+    "demo": "TDM-shitcatapult-campgrounds-2025_01_25-15_10_08.dm_91",
+    "server": {
+     "g_gametype": "3",
+     "g_factory": "ses_tdm",
+     "g_factorytitle": "HoQ TDM",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "30",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011100110010111110011111110001000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 3,
+     "AmmoRockets": 3,
+     "AmmoShells": 1,
+     "AmmoGrenades": 2,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 12,
+     "AmmoCells": 18,
+     "AmmoSlugs": 26,
+     "AmmoBullets": 10,
+     "AmmoShells": 6,
+     "AmmoGrenades": 10,
+     "AmmoLightning": 9
+    },
+    "gpicks": {},
+    "n_items": 73
+   },
+   {
+    "demo": "daz(POV)-vs-ash-campgrounds-2024_12_22-16_01_07.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 9,
+     "AmmoRockets": 6,
+     "AmmoCells": 5,
+     "AmmoBullets": 2,
+     "AmmoLightning": 3,
+     "AmmoShells": 2,
+     "AmmoGrenades": 4
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "kRoNic[POV]-vs-GaRpY-Map-5-Camgrounds.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "b1039 win-x86 Aug 26 2015 17:24:18"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 7,
+     "AmmoSlugs": 10,
+     "AmmoRockets": 4,
+     "AmmoGrenades": 6,
+     "AmmoShells": 5,
+     "AmmoBullets": 3,
+     "AmmoLightning": 3
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "kRoNic[POV]-vs-nerVzzz-Map-3-Campgrounds.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "b1039 win-x86 Aug 26 2015 17:24:18"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 2,
+     "AmmoRockets": 2,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 5,
+     "AmmoLightning": 1,
+     "AmmoCells": 4,
+     "AmmoRockets": 4,
+     "AmmoBullets": 2,
+     "AmmoGrenades": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "pavel(POV)-vs-1n-campgrounds-2024_12_22-14_16_09.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 7,
+     "AmmoCells": 7,
+     "AmmoRockets": 8,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 5,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "(SpecPOV)Av3k-vs-Cooller_campgrounds_(DHW09_SemiF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.277 linux-i386 Nov 20 2009 21:30:30"
+    },
+    "item_flags": "01110010111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoGrenades": 1,
+     "AmmoShells": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 9,
+     "AmmoBullets": 5,
+     "AmmoCells": 7,
+     "AmmoSlugs": 10,
+     "AmmoShells": 1,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 55
+   },
+   {
+    "demo": "Cypher(POV)-vs-Av3k_campgrounds_(DHS10_GrandF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.350 linux-i386 May 23 2010 18:25:08"
+    },
+    "item_flags": "011100101111111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoCells": 2,
+     "AmmoRockets": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 11,
+     "AmmoSlugs": 9,
+     "AmmoBullets": 8,
+     "AmmoCells": 7,
+     "AmmoLightning": 2,
+     "AmmoGrenades": 2,
+     "AmmoShells": 2
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "F-MSIstrenx-vs-DRzmadix-qzdm6-2010_05_02-17_36_21.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.330 linux-i386 Apr 26 2010 13:35:00"
+    },
+    "item_flags": "011100101111111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 9,
+     "AmmoSlugs": 10,
+     "AmmoCells": 7,
+     "AmmoBullets": 4,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "ND_Cny-vs-agent-map3-dm6.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.288 linux-i386 Dec 19 2009 17:55:02"
+    },
+    "item_flags": "01110010111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoGrenades": 1,
+     "AmmoShells": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 7,
+     "AmmoLightning": 2,
+     "AmmoBullets": 3,
+     "AmmoCells": 5,
+     "AmmoShells": 1,
+     "AmmoSlugs": 4
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "SQLZenAku-vs-zlr-qzdm6-2010_06_06-14_47_18.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.350 linux-i386 May 23 2010 18:25:08"
+    },
+    "item_flags": "011100101111111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 2,
+     "AmmoSlugs": 3,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoCells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 10,
+     "AmmoRockets": 12,
+     "AmmoCells": 6,
+     "AmmoBullets": 4,
+     "AmmoGrenades": 3,
+     "AmmoShells": 3,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "agentJkezooR-vs-raZercypher-qzdm6-2010_02_07-19_43_49.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.288 linux-i386 Dec 19 2009 17:55:02"
+    },
+    "item_flags": "01110010111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoCells": 2,
+     "AmmoLightning": 1,
+     "AmmoRockets": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 5,
+     "AmmoSlugs": 8,
+     "AmmoBullets": 6,
+     "AmmoRockets": 9
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "dx-matr0x_pl(POV)-vs-102evil-campgrounds-2013_01_27-18_33_02.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "campgrounds",
+     "g_weaponrespawn": "5",
+     "version": "QuakeLive  0.1.0.677 linux-i386 Jan 18 2013 14:07:40"
+    },
+    "item_flags": "011100101010111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoCells": 2,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 1,
+     "AmmoCells": 6,
+     "AmmoSlugs": 8,
+     "AmmoBullets": 3,
+     "AmmoRockets": 7,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 50
+   },
+   {
+    "demo": "l1nkje(POV)-vs-LCDstrenx-qzdm6-2009_10_28-22_14_57.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.264 linux-i386 Oct 27 2009 00:05:13"
+    },
+    "item_flags": "01110010111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoRockets": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoSlugs": 3,
+     "AmmoBullets": 2,
+     "AmmoCells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 8,
+     "AmmoLightning": 4,
+     "AmmoRockets": 8,
+     "AmmoCells": 6,
+     "AmmoBullets": 3,
+     "AmmoShells": 2,
+     "AmmoGrenades": 2
+    },
+    "gpicks": {},
+    "n_items": 55
+   },
+   {
+    "demo": "noctis-vs-fooki_qzdm6.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.232 linux-i386 May 22 2009 21:39:16"
+    },
+    "item_flags": "01110010111111111001111111000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoSlugs": 3,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 2,
+     "AmmoCells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 7,
+     "AmmoCells": 7,
+     "AmmoRockets": 6,
+     "AmmoBullets": 7,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "stermy-vs-evil-qzdm6-2010_06_27-18_07_05.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm6",
+     "version": "QuakeLive  0.1.0.350 linux-i386 May 23 2010 18:25:08"
+    },
+    "item_flags": "011100101111111110011111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoSlugs": 3,
+     "AmmoShells": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 2,
+     "AmmoCells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoSlugs": 15,
+     "AmmoRockets": 9,
+     "AmmoBullets": 5,
+     "AmmoCells": 8,
+     "AmmoShells": 2,
+     "AmmoGrenades": 2
+    },
+    "gpicks": {},
+    "n_items": 53
+   }
+  ],
+  "cure": [
+   {
+    "demo": "8PLAYevil(POV)-vs-GaRpY-cure-2015_12_24-19_27_55.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1066 linux-i386 Dec 17 2015 15:36:16"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoShells": 3,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 2,
+     "AmmoGrenades": 2,
+     "AmmoSlugs": 3,
+     "AmmoShells": 2,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 64
+   },
+   {
+    "demo": "AGENT-vs-Cypher-cure-2025_10_05-16_08_41.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 2,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "ARSENY-vs-SPART1E-cure-2026_07_12-14_02_41.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 3,
+     "AmmoCells": 2,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 4,
+     "AmmoGrenades": 2,
+     "AmmoLightning": 4,
+     "AmmoCells": 3,
+     "AmmoShells": 4,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 56
+   },
+   {
+    "demo": "Cypher-vs-AGENT-cure-2025_09_21-13_45_17.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 3,
+     "AmmoLightning": 5,
+     "AmmoGrenades": 7,
+     "AmmoShells": 2,
+     "AmmoSlugs": 6,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "FOLLA(POV)-vs-WiseGenie-cure-2025_03_02-12_29_28.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 3,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 56
+   },
+   {
+    "demo": "NekoRanger01(POV)-vs-real_grubby-cure-2025_03_02-12_54_50.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 5,
+     "AmmoLightning": 1,
+     "AmmoSlugs": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 61
+   },
+   {
+    "demo": "PROX1MO-vs-ARSENY-cure-2026_05_03-15_22_16.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoShells": 3,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoGrenades": 3,
+     "AmmoSlugs": 4,
+     "AmmoShells": 3,
+     "AmmoCells": 3
+    },
+    "gpicks": {},
+    "n_items": 62
+   },
+   {
+    "demo": "RELL(POV)-vs-1n-cure-2026_04_05-19_26_12.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 6,
+     "AmmoCells": 1,
+     "AmmoLightning": 1,
+     "AmmoSlugs": 2,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 58
+   },
+   {
+    "demo": "SV(POV)-vs-sesen-cure-2025_03_02-13_49_57.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoGrenades": 1,
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoSlugs": 4,
+     "AmmoGrenades": 3,
+     "AmmoLightning": 5,
+     "AmmoShells": 2,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "SV-vs-fire_bot-cure-2025_07_06-11_03_14.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1,
+     "AmmoSlugs": 5,
+     "AmmoGrenades": 2,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "St0n3(POV)-vs-fire_bot-cure-2024_12_22-11_49_35.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 3,
+     "AmmoShells": 4,
+     "AmmoCells": 1,
+     "AmmoSlugs": 2,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "ash(POV)-vs-WiseGenie-CURE-2025_03_02-13_34_56.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "CURE",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 3,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoSlugs": 5,
+     "AmmoLightning": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "chr(POV)-vs-daz-cure-2024_12_22-19_23_29.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 2
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "fire_bot(POV)-vs-PepCo-cure-2025_03_02-12_39_01.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 win-x86 Jun  3 2016 16:09:18"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoSlugs": 4,
+     "AmmoLightning": 4,
+     "AmmoCells": 2,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 59
+   },
+   {
+    "demo": "fog-vs-ARSENY-cure-2026_06_21-12_56_49.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 5,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 57
+   },
+   {
+    "demo": "fog-vs-SV-cure-2025_08_17-13_53_24.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 2,
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 2,
+     "AmmoCells": 3,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 2,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 60
+   },
+   {
+    "demo": "h3lldown-vs-Siberiz-cure-2026_05_10-14_00_05.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoBullets": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 50
+   },
+   {
+    "demo": "k1llsen-vs-fog-cure-2025_07_13-13_18_13.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoCells": 2,
+     "AmmoShells": 3,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 3,
+     "AmmoBullets": 1,
+     "AmmoSlugs": 5,
+     "AmmoGrenades": 6,
+     "AmmoLightning": 5,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "prox1mo-vs-ARSENY-cure-2026_06_14-12_18_24.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 3,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoRockets": 1,
+     "AmmoCells": 2,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 2,
+     "AmmoGrenades": 2,
+     "AmmoSlugs": 2,
+     "AmmoCells": 1,
+     "AmmoShells": 4
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "prox1mo-vs-fog-cure-2026_07_26-15_01_00.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "cure",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110011111110000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoShells": 3,
+     "AmmoGrenades": 1,
+     "AmmoSlugs": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1,
+     "AmmoBullets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoShells": 7,
+     "AmmoRockets": 1,
+     "AmmoSlugs": 3,
+     "AmmoGrenades": 4,
+     "AmmoCells": 3
+    },
+    "gpicks": {},
+    "n_items": 53
+   }
+  ],
+  "furiousheights": [
+   {
+    "demo": "2x2Tvprox1mo-vs-ARSENY-furiousheights-2026_02_15-12_43_53.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 4,
+     "AmmoGrenades": 4,
+     "AmmoLightning": 3,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "AGENT-vs-chr-FuriousHeights-2026_07_05-11_52_41.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "FuriousHeights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 2,
+     "AmmoLightning": 4,
+     "AmmoCells": 2,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 38
+   },
+   {
+    "demo": "ARSENY-vs-Raisy-furiousheights-2026_05_03-15_07_18.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 6,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "ARSENY-vs-chr-furiousheights-2025_11_30-13_14_13.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoRockets": 3,
+     "AmmoGrenades": 2,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 40
+   },
+   {
+    "demo": "ARSENY-vs-swex-furiousheights-2025_11_16-11_34_07.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoRockets": 3,
+     "AmmoLightning": 7,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "Cypher-vs-baksteen-furiousheights-2025_12_14-12_20_14.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 7,
+     "AmmoRockets": 2,
+     "AmmoCells": 4,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "EGBPAVEL-vs-AGENT-furiousheights-2026_02_08-13_54_36.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 3,
+     "AmmoLightning": 6,
+     "AmmoRockets": 3,
+     "AmmoCells": 3
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "Liquidrapha-vs-SV-furiousheights-2026_01_25-15_00_19.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoLightning": 5,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "PRIXODh3lldown-vs-SPART1E-furiousheights-2025_09_28-15_08_39.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 5,
+     "AmmoRockets": 1,
+     "AmmoLightning": 3,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "Raisy-vs-baksteen-furiousheights-2025_11_23-13_38_37.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 11,
+     "AmmoCells": 4,
+     "AmmoRockets": 3,
+     "AmmoGrenades": 3
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "SPART1E-vs-chr-furiousheights-2026_07_05-12_22_01.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 6,
+     "AmmoCells": 2,
+     "AmmoGrenades": 6,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 39
+   },
+   {
+    "demo": "SV-vs-SPART1E-furiousheights-2025_11_23-11_58_24.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoRockets": 2,
+     "AmmoGrenades": 5,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "YanabGabla-vs-fire_bot-furiousheights-2025_09_14-11_34_15.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 7,
+     "AmmoCells": 3,
+     "AmmoLightning": 7
+    },
+    "gpicks": {},
+    "n_items": 38
+   },
+   {
+    "demo": "baksteen-vs-ARSENY-furiousheights-2026_01_25-11_01_20.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 3,
+     "AmmoLightning": 4,
+     "AmmoCells": 2,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "baksteen-vs-prox1mo-furiousheights-2026_01_11-11_30_58.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoCells": 2,
+     "AmmoLightning": 3,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 38
+   },
+   {
+    "demo": "fire_bot-vs-swex-furiousheights-2026_02_15-14_59_15.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 5,
+     "AmmoCells": 2,
+     "AmmoLightning": 3,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "fog-vs-baksteen-furiousheights-2026_08_09-11_10_29.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 2,
+     "AmmoLightning": 5,
+     "AmmoRockets": 2
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "h3lldown-vs-chr-furiousheights-2026_05_24-16_31_23.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoRockets": 1,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoRockets": 2,
+     "AmmoGrenades": 3,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "k1llsen-vs-Cypher-furiousheights-2026_06_14-12_53_00.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 3,
+     "AmmoRockets": 2,
+     "AmmoLightning": 3,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "prox1mo-vs-ARSENY-furiousheights-2026_06_14-12_30_57.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "furiousheights",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 32
+   }
+  ],
+  "hektik": [
+   {
+    "demo": "AGENT-vs-ARSENY-hektik-2025_07_13-11_14_47.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 7,
+     "AmmoCells": 3
+    },
+    "gpicks": {},
+    "n_items": 50
+   },
+   {
+    "demo": "AGENT-vs-ashEGB-hektik-2026_03_07-17_10_29.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 7,
+     "AmmoGrenades": 11,
+     "AmmoRockets": 6,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "AGENT-vs-k1llsen-hektik-2025_09_21-12_58_06.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 8,
+     "AmmoGrenades": 5,
+     "AmmoRockets": 3,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "ARSENY-vs-ashEGB-hektik-2025_12_07-15_17_01.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 6,
+     "AmmoGrenades": 6,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "EGBPAVEL-vs-Liquidrapha-hektik-2026_01_25-17_21_27.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 6,
+     "AmmoLightning": 1,
+     "AmmoRockets": 4,
+     "AmmoCells": 6
+    },
+    "gpicks": {},
+    "n_items": 58
+   },
+   {
+    "demo": "Liquidrapha-vs-ashEGB-hektik-2026_03_07-17_49_43.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoCells": 8,
+     "AmmoGrenades": 7,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "Nitrino-vs-k1llsen-hektik-2025_09_07-16_01_47.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 8,
+     "AmmoRockets": 2,
+     "AmmoGrenades": 5,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "RELL(POV)-vs-ILY4_35reg-hektik-2024_11_17-16_26_51.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 8,
+     "AmmoGrenades": 9,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "RELL(POV)-vs-sesen-hektik-2025_04_20-16_11_50.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 4,
+     "AmmoCells": 11,
+     "AmmoRockets": 5
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "SPART1E(POV)-vs-R35_ILY4-hektik-2025_04_12-12_48_39.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 7,
+     "AmmoRockets": 4,
+     "AmmoGrenades": 4
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "WhizzingArrow(POV)-vs-mSTRiv-hektik-2025_04_20-11_26_36.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 8,
+     "AmmoCells": 7,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "ashEGB-vs-SPART1E-hekTik-2025_09_14-13_55_51.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hekTik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 21
+   },
+   {
+    "demo": "daz(POV)-vs-AGENT-hektik-2024_12_22-17_44_34.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 6,
+     "AmmoRockets": 2,
+     "AmmoCells": 10
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "dem0n-vs-Rell-hektik-2025_06_28-14_30_08.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 6,
+     "AmmoGrenades": 2,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "fire_bot-vs-Dispyrosebnum-hektik-2025_11_09-15_34_32.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoLightning": 1,
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 7,
+     "AmmoCells": 8,
+     "AmmoRockets": 3
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "fire_bot-vs-baksteen-hektik-2025_12_21-13_57_58.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 10,
+     "AmmoRockets": 6,
+     "AmmoCells": 10,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "fog-vs-Liquidrapha-hektik-2026_01_25-16_37_32.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 8,
+     "AmmoGrenades": 8,
+     "AmmoLightning": 4,
+     "AmmoCells": 9
+    },
+    "gpicks": {},
+    "n_items": 58
+   },
+   {
+    "demo": "h3lldown-vs-RELL-hektik-2025_04_19-17_56_54.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoGrenades": 8,
+     "AmmoCells": 12,
+     "AmmoRockets": 8,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "k1llsen-vs-AGENT-hektik-2026_01_18-14_34_10.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 4,
+     "AmmoGrenades": 3,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "mkobets(POV)-vs-mSTRiv-hektik-2025_04_12-13_00_04.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "hektik",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011111111010111110000111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 2,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 11,
+     "AmmoRockets": 6,
+     "AmmoGrenades": 3
+    },
+    "gpicks": {},
+    "n_items": 45
+   }
+  ],
+  "lostworld": [
+   {
+    "demo": "0Overqill-vs-kgb-lostworld-2025_11_09-11_30_46.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 6,
+     "AmmoCells": 4,
+     "AmmoBullets": 4,
+     "AmmoRockets": 4,
+     "AmmoLightning": 6,
+     "AmmoGrenades": 1
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "Cypher-vs-AGENT-lostworld-2025_09_21-14_16_18.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 14,
+     "AmmoShells": 7,
+     "AmmoCells": 6,
+     "AmmoRockets": 7,
+     "AmmoGrenades": 5,
+     "AmmoBullets": 4
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "Fancje(POV)-vs-SV-lostworld-2025_05_08-18_39_04.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoGrenades": 3,
+     "AmmoRockets": 4,
+     "AmmoCells": 4,
+     "AmmoShells": 1,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 52
+   },
+   {
+    "demo": "SPART1E-vs-fire_bot-lostworld-2026_02_15-15_24_08.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 9,
+     "AmmoShells": 4,
+     "AmmoCells": 4,
+     "AmmoRockets": 6,
+     "AmmoGrenades": 4,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "chr(POV)-vs-AGENT-lostworld-2024_12_22-20_03_45.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 7,
+     "AmmoCells": 4,
+     "AmmoBullets": 3,
+     "AmmoGrenades": 5,
+     "AmmoRockets": 4,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 57
+   },
+   {
+    "demo": "h3lldown-vs-pavel-lostworld-2025_05_11-16_52_46.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 10,
+     "AmmoRockets": 3,
+     "AmmoGrenades": 4,
+     "AmmoShells": 5,
+     "AmmoCells": 5,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "104999-dLbase_(POV)-vs-102pavel-lostworld-20.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.967 linux-i386 Dec 10 2014 16:33:20"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 6,
+     "AmmoRockets": 3,
+     "AmmoBullets": 1,
+     "AmmoCells": 3,
+     "AmmoShells": 3,
+     "AmmoGrenades": 2
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "105651-102RCPAVEl(POV)-vs-AGENT-lostworld-20.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 4,
+     "AmmoShells": 5,
+     "AmmoCells": 5,
+     "AmmoGrenades": 3,
+     "AmmoLightning": 6,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "evil(POV)-vs-[iG]cYpheR-lostworld-2015_07_03-23_02_00.dm_90",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "lostworld",
+     "g_weaponrespawn": "5",
+     "version": "Quake Live  0.1.0.1013 linux-i386 Apr 28 2015 09:14:25"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 12,
+     "AmmoBullets": 6,
+     "AmmoRockets": 10,
+     "AmmoCells": 5,
+     "AmmoShells": 5,
+     "AmmoGrenades": 6
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "(SpecPOV)Av3k-vs-Cooller_lostworld_(DHW09_SemiF).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm13",
+     "version": "QuakeLive  0.1.0.277 linux-i386 Nov 20 2009 21:30:30"
+    },
+    "item_flags": "01110111111111101001111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 8,
+     "AmmoRockets": 4,
+     "AmmoGrenades": 3,
+     "AmmoCells": 2,
+     "AmmoShells": 1,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "Cooller(POV)-vs-Rapha_lostworld_(IEM4WC_GroupA).dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm13",
+     "version": "QuakeLive  0.1.0.305 linux-i386 Feb 25 2010 20:23:54"
+    },
+    "item_flags": "01110111111111101001111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 5,
+     "AmmoGrenades": 5,
+     "AmmoBullets": 2,
+     "AmmoRockets": 7,
+     "AmmoShells": 3,
+     "AmmoCells": 3
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "GSins-vs-jetro-lostworld-2012_03_11-15_30_51.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "ruleset": "1",
+     "mapname": "lostworld",
+     "version": "QuakeLive  0.1.0.495 linux-i386 Dec 14 2011 16:09:15"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoCells": 1,
+     "AmmoGrenades": 2
+    },
+    "gpicks": {},
+    "n_items": 40
+   },
+   {
+    "demo": "SPARTiE-qzdm13-090717-223557.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm13",
+     "version": "QuakeLive  0.1.0.241 linux-i386 Jul 14 2009 00:11:23"
+    },
+    "item_flags": "01110111111111101001111110000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoGrenades": 1,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 5,
+     "AmmoShells": 1,
+     "AmmoLightning": 4,
+     "AmmoBullets": 2
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "agentJkezooR(POV)-vs-amai-qzdm13-2010_05_22-14_47_55.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "qzdm13",
+     "version": "QuakeLive  0.1.0.333 linux-i386 May 10 2010 10:16:39"
+    },
+    "item_flags": "011101111111111010011111100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoLightning": 2,
+     "AmmoShells": 1,
+     "AmmoCells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 2,
+     "AmmoCells": 2,
+     "AmmoLightning": 7,
+     "AmmoGrenades": 3,
+     "AmmoRockets": 4,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 53
+   },
+   {
+    "demo": "msi-strenx(POV)-vs-WinF!SPART1E-lostworld-2011_11_26-17_35_14.dm_73",
+    "server": {
+     "g_gametype": "1",
+     "mapname": "lostworld",
+     "version": "QuakeLive  0.1.0.491 linux-i386 Oct 20 2011 17:00:55"
+    },
+    "item_flags": "011101111010111010011111100000000000000000000000000000",
+    "pack_flag": null,
+    "on_map": {
+     "AmmoBullets": 1,
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 2,
+     "AmmoCells": 1,
+     "AmmoGrenades": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 3,
+     "AmmoShells": 3,
+     "AmmoRockets": 3,
+     "AmmoLightning": 5,
+     "AmmoGrenades": 3,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   }
+  ],
+  "sinister": [
+   {
+    "demo": "2x2Tvprox1mo-vs-SPART1E-sinister-2026_08_16-13_44_45.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 51
+   },
+   {
+    "demo": "AGENT-vs-SPART1E-sinister-2025_08_31-11_21_09.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "ARSENY-vs-SPART1E-sinister-2025_09_28-18_27_51.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "ARSENY-vs-fire_bot-sinister-2025_11_09-15_12_15.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 44
+   },
+   {
+    "demo": "Cypher-vs-Liquidrapha-sinister-2026_03_07-19_55_36.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 1,
+     "AmmoShells": 2,
+     "AmmoLightning": 1,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "EGBPAVEL-vs-SPART1E-sinister-2025_08_10-14_26_26.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 2,
+     "AmmoCells": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "Nitrino-vs-Dispyrosebnum-sinister-2025_08_17-12_08_38.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1,
+     "AmmoShells": 1,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "PROX1MO-vs-Raisy-sinister-2026_05_17-14_03_36.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 2,
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoShells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "SPART1E-vs-ABCPAVEL-sinister-2026_08_02-13_56_33.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1,
+     "AmmoBullets": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "SPART1E-vs-baksteen-sinister-2026_08_16-12_57_44.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3,
+     "AmmoBullets": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "SV-vs-Raisy-sinister-2025_11_23-12_53_22.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 1,
+     "AmmoShells": 2,
+     "AmmoBullets": 2,
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "SV-vs-k1llsen-sinister-2025_09_07-15_08_54.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "ashEGB-vs-fire_bot-sinister-2026_01_25-15_27_14.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoCells": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 30
+   },
+   {
+    "demo": "baksteen-vs-prox1mo-sinister-2026_01_11-11_16_52.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 4,
+     "AmmoShells": 1,
+     "AmmoBullets": 1,
+     "AmmoRockets": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "daz-vs-Dispyrosebnum-sinister-2025_07_27-16_04_31.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoCells": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 1
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "fire_bot-vs-ashEGB-sinister-2025_11_23-12_17_05.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoShells": 1,
+     "AmmoRockets": 1,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 22
+   },
+   {
+    "demo": "fog-vs-ashEGB-sinister-2025_11_23-15_52_45.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoBullets": 2,
+     "AmmoShells": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 2,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 50
+   },
+   {
+    "demo": "h3lldown-vs-Andjey-sinister-2026_05_03-14_23_53.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoBullets": 2,
+     "AmmoShells": 2,
+     "AmmoRockets": 2,
+     "AmmoLightning": 1,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoBullets": 2,
+     "AmmoLightning": 3,
+     "AmmoRockets": 1,
+     "AmmoShells": 1
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "prox1mo-vs-AGENT-sinister-2025_12_07-12_44_17.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 3
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "prox1mo-vs-fog-sinister-2026_01_11-12_01_05.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "sinister",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111010111110011011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoBullets": 2,
+     "AmmoRockets": 2,
+     "AmmoShells": 2,
+     "AmmoLightning": 1
+    },
+    "pos_packs": [],
+    "picks": {},
+    "gpicks": {},
+    "n_items": 46
+   }
+  ],
+  "toxicity": [
+   {
+    "demo": "0serious-vs-baksteen-toxicity-2025_05_11-14_54_11.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 13,
+     "AmmoLightning": 11,
+     "AmmoCells": 6
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "ARSENY(POV)-vs-Dispyrosebnum-toxicity-2025_04_13-15_27_17.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 6,
+     "AmmoLightning": 10,
+     "AmmoRockets": 14
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "ARSENY-vs-serious-toxicity-2025_06_14-12_56_35.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 8,
+     "AmmoLightning": 12,
+     "AmmoRockets": 14
+    },
+    "gpicks": {},
+    "n_items": 47
+   },
+   {
+    "demo": "Cypher-vs-ash-toxicity-2025_05_18-14_05_43.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 16,
+     "AmmoLightning": 11,
+     "AmmoCells": 5
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "Dispyrosebnum-vs-1n-toxicity-2025_04_13-13_58_55.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 10,
+     "AmmoCells": 5,
+     "AmmoRockets": 17
+    },
+    "gpicks": {},
+    "n_items": 33
+   },
+   {
+    "demo": "Fancje(POV)-vs-FOLLA-toxicity-2025_04_13-17_24_19.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoLightning": 4,
+     "AmmoCells": 2
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "KOLENO_TAURENASLON-vs-SV-toxicity-2025_05_10-16_21_01.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 11,
+     "AmmoCells": 5,
+     "AmmoLightning": 9
+    },
+    "gpicks": {},
+    "n_items": 50
+   },
+   {
+    "demo": "RELL(POV)-vs-1n-toxicity-2026_04_05-19_09_55.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 3,
+     "AmmoCells": 2,
+     "AmmoLightning": 2
+    },
+    "gpicks": {},
+    "n_items": 36
+   },
+   {
+    "demo": "RELL(POV)-vs-eL1k-toxicity-2025_04_20-15_20_04.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoCells": 9,
+     "AmmoLightning": 9,
+     "AmmoRockets": 8
+    },
+    "gpicks": {},
+    "n_items": 43
+   },
+   {
+    "demo": "RELL(POV)-vs-sCoopY_-toxicity-2024_12_22-14_06_35.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 15,
+     "AmmoLightning": 12,
+     "AmmoCells": 5
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "SPART1E-vs-SV-toxicity-2025_04_12-14_22_37.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoLightning": 2,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 14,
+     "AmmoLightning": 8,
+     "AmmoCells": 4
+    },
+    "gpicks": {},
+    "n_items": 40
+   },
+   {
+    "demo": "SV(POV)-vs-baksteen-toxicity-2025_05_03-13_00_20.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 16,
+     "AmmoLightning": 9,
+     "AmmoCells": 5
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "SV-vs-fog-toxicity-2025_06_08-15_55_41.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 10,
+     "AmmoRockets": 13,
+     "AmmoCells": 4
+    },
+    "gpicks": {},
+    "n_items": 42
+   },
+   {
+    "demo": "baksteen-vs-KOLENO_TAURENASLON-toxicity-2025_06_01-16_03_08.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoLightning": 2,
+     "AmmoCells": 1
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 7,
+     "AmmoRockets": 14,
+     "AmmoCells": 7
+    },
+    "gpicks": {},
+    "n_items": 41
+   },
+   {
+    "demo": "daz(POV)-vs-ash-toxicity-2024_12_22-15_49_11.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 11,
+     "AmmoRockets": 9,
+     "AmmoCells": 6
+    },
+    "gpicks": {},
+    "n_items": 54
+   },
+   {
+    "demo": "h3lldown-vs-ARSENY-toxicity-2025_05_31-14_36_41.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 11,
+     "AmmoLightning": 14,
+     "AmmoCells": 5
+    },
+    "gpicks": {},
+    "n_items": 46
+   },
+   {
+    "demo": "h3lldown-vs-SV-toxicity-2025_05_31-16_40_23.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 13,
+     "AmmoLightning": 13,
+     "AmmoCells": 7
+    },
+    "gpicks": {},
+    "n_items": 45
+   },
+   {
+    "demo": "h3lldown-vs-fog-toxicity-2025_04_19-18_14_42.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoRockets": 3,
+     "AmmoCells": 1,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 10,
+     "AmmoCells": 8,
+     "AmmoRockets": 10
+    },
+    "gpicks": {},
+    "n_items": 48
+   },
+   {
+    "demo": "mkobets(POV)-vs-h3lldown-toxicity-2025_04_12-16_29_50.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoRockets": 3,
+     "AmmoLightning": 2
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoLightning": 11,
+     "AmmoCells": 5,
+     "AmmoRockets": 12
+    },
+    "gpicks": {},
+    "n_items": 49
+   },
+   {
+    "demo": "sCoopY_(POV)-vs-SV-toxicity-2025_04_12-18_33_47.dm_91",
+    "server": {
+     "g_gametype": "1",
+     "g_factory": "duel",
+     "g_factorytitle": "Duel",
+     "mapname": "toxicity",
+     "g_weaponrespawn": "5",
+     "version": "1069 linux-x64 Jun  3 2016 20:53:50"
+    },
+    "item_flags": "011101111000111110000011100000000000000000000000000000000000",
+    "pack_flag": "0",
+    "on_map": {
+     "AmmoCells": 1,
+     "AmmoLightning": 2,
+     "AmmoRockets": 3
+    },
+    "pos_packs": [],
+    "picks": {
+     "AmmoRockets": 6,
+     "AmmoCells": 3,
+     "AmmoLightning": 7
+    },
+    "gpicks": {},
+    "n_items": 51
+   }
+  ]
+ }
+}

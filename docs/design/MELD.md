@@ -117,7 +117,9 @@ frozen teacher playing a seat of its own.
   student's fingers, then compared. A locked finger gives one set and no pull.
 - **Turn and pitch carry no width bonus in 3.0c**, so the teacher's odds there are as sharp as hitting made them. The student's
   learning settings are 3.0c's.
-- **The game's own target rule is the teacher's and lives in `teacher/`.** Besides the kept random numbers, the game reads a
+- **STALE, and never to return (owner 12-09, `WORKLOG.csv` W-090: "I don't want to see the 8s lock ever again"): the once-a-second
+  reading and the 8-second hold below were read from 3.0c's game code; 3.0d's seats re-decide 5 times a second and the hold never
+  decides (W-088). No hold or lock is part of any design here.** The game's own target rule is the teacher's and lives in `teacher/`. Besides the kept random numbers, the game reads a
   target once a second and holds a choice for up to 8 s outside contact (`INTENT_EVERY` 40 frames, `INTENT_HOLD` 8.0,
   `CONTACT_FREE` 1.0). The student has none of it. For a shadowing teacher the target is set from outside each head tick
   (`force_intent`, `game_targets.py` 980-984, which passes the hold). How the once-a-second rule and the trainer's kept draw
@@ -236,6 +238,54 @@ they differ, this block wins.
 8. **Seven new inputs** (the enemy's slide across his view in two parts each way, his sideways and closing speed against the
    line to the enemy, the time until he lands): the student has them by name from its first update.
 
+### Decided 12-09 (`WORKLOG.csv` W-082, W-083; the two reviews in `docs/runs/3.1/`)
+
+1. **The hands weigh the rows themselves.** Each frame the hands look over the rows with their own attention, starting from
+   the head's shares. This replaces point 2's "the hands are given the shares as well as the mix" and section 3.5's mix: no
+   pre-mixed row is made. The pull on the head's shares is unchanged. Read at every check: how far the hands' weights stand
+   from the head's shares (flat shares with the hands doing the choosing is the wrong-if sign).
+2. **The weapon inputs are made for every weapon he owns with ammo,** a row a weapon, from update 0: the rocket's burst and
+   floor point, the lead point, the grenade's arc. Today they are zero unless that weapon is in his hand
+   (`game/game_inputs_belief.py` 16, `game/inputs_groups.py` 193, 264). The teacher keeps reading zeros inside `teacher/`; pay
+   alone teaches their use. Cost, stated: the record against the teacher cannot say how much came from them.
+3. **The hand does not wait.** The meld runs under `aim_1.0`; the shake is fixed after it by a retrain on pay (W-043, said
+   again 12-09).
+4. **On the enemy row, no pull on his movement while the enemy is in view** (W-083). The student always plays its own draw;
+   this is only the teaching term. Aim, fire and weapon are still pulled there; movement is pulled while the enemy is out of
+   view. Replaces point 3 of section 7 and closes open point 4 of section 8. Why: the teacher's movement network adds 39.5 to
+   his scores in contact (3.0d's end comparison, `check.log`; the readout's code not re-read).
+5. **Who is given what** (W-083): the hands see each row's place and route, the enemy's believed place and the weapon rows;
+   only the head sees the item timers, the race and fight forecasts and the event list. The owner: "this forces the head to
+   decide and pass that decision to the hands".
+6. **The tables:** items, the enemy (one row), weapons, the last 256 events (W-092), the places drawn from the spot facts, 22 to 64 a map (W-104, W-107). The places are live for the brain in
+   3.1; the head's "where" weighing over them opens in 3.2 with the pay change. No masked part is kept.
+7. **The brain answers per row:** the teacher's brain lessons, the enemy's seconds to each item, one fight forecast (not split
+   by weapon), the enemy's health and armor as separate ranges. The student reads these in place of the "where the brain
+   expects the enemy" inputs, whose yaw is converted twice (`tests/names/findings.py` 33).
+8. **Head and hands learn from one loss,** the critic's parts summed into the one number. The hands' chain: the body as one
+   choice of 54, then the weapon key, then aim, then fire (closes open points 3 and 5 of section 8 in outline; the hands' page
+   has the form). The head's signal also has a direct path to the hands' outputs. The head reads the rows with attention
+   among them. Brain and head tick on a game's first frame. No key budget (closes open point 1).
+9. **The fade's order:** the values first, then the head's shares and turn and pitch, then the rest of the hands. Lengths when
+   the code is built. The two measurements on 3.0d's end are a go; `BACKLOG.md` B-11 is fixed before 3.1's first check.
+
+### Measured on 3.0d's end, 12-09 (`WORKLOG.csv` W-088; `docs/runs/3.1/measure/teacher_targets.*`)
+
+The two measurements of section 6, by a worker; its numbers, not re-derived here. 10 games, one a map, 61,880 target readings.
+
+- **The target odds without the random numbers are sharply peaked.** The top target's probability: median 0.990, mean 0.895,
+  above 0.5 on 95.7% of readings, above 0.95 on 63.0%. With the enemy in view: median 0.958. The target the game holds with
+  the random numbers is the top one without them on 89.6% of readings. So the shares have something clear to be pulled to.
+- **The hands' odds depend strongly on the target.** On the same frames with the second-ranked target forced (6,460 readings,
+  8 frames each; the copies equal to the bit before the forced reading): the mean distance between the two odds (0 the same,
+  1 nothing in common) is turn 0.51, pitch 0.39, strafe 0.29, forward or back 0.21, weapon key 0.15, jump 0.03, fire 0.02,
+  walk 0.00. The most likely turn step differs on 61% of frames. So "carry out the row on top" is something the teacher's
+  hands show.
+- **Much of that is the movement network.** With only its add swapped: strafe 0.23, forward or back 0.14, turn 0.31. With only
+  the hands' own scores swapped: 0.08, 0.09, 0.39. Following a way is taught to the student largely by the part that leaves.
+- **3.0d's seats read their target 5 times a second,** at every item-picker tick; the once-a-second reading and the 8-second
+  hold of section 3.11 never decide for them. The teacher beside a seat is set at the same rate as the student's head ticks.
+
 ## 8. Open
 
 1. **The key budget** (section 3.11): proposed that the student has neither the budget nor its input.
@@ -247,8 +297,8 @@ they differ, this block wins.
    it is pulled to the teacher's 27 odds with walk summed out, and walk to the teacher's walk key. The teacher's aim and fire
    odds are read with the student's played body and drawn steps. A locked finger: the pull is over the set of combinations
    that would play the same.
-4. **Movement keys on the enemy row** (proposed: pulled, in and out of sight, now that the way the teacher's movement network
-   adds toward on that row is the way to the enemy). Replaces decided point 3 of section 7 if he agrees.
+4. ~~Movement keys on the enemy row~~ **Closed 12-09 (W-083, decided point 4 above):** no pull on his movement on the enemy
+   row while the enemy is in view.
 5. **The hands' page**: the form of the joint choice in the new network (the owner continues that discussion here).
 6. **The gauntlet** (owner 12-07: "if what's keeping him from using it is an ammo issue it should be fixed"). Read on `carry`:
    the game does not hold him back by ammo. The weapon key needs only that he owns the weapon (`game/game_hand.py` 346-347; he

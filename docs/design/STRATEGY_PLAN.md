@@ -6,6 +6,30 @@ Sources, all in the first repository (`C:\Users\dacla\Documents\gh\BobbyBones`):
 its status block; `docs/PLAN.md`, "Generation 3: the order, and what 3.2a has to carry"; the other agent's plan it summarises
 (`docs/runs/2.6/BRIEF.md`, `docs/design/NO_SPAGHETTI_ROADMAP.md`); `docs/HISTORY.md`, entries of 2026-12-05; `docs/research/`.
 
+## Decided 2026-12-09: the shape strategy is built in, and the order after the meld (`WORKLOG.csv` W-082 to W-096). Where the text below differs, this wins.
+
+From two reviews (`docs/runs/3.1/CLAUDE_REVIEW.md`, `GEMINI_REVIEW.md`, `CLAUDE_REVIEW_ref.md`) and the owner's answers. The
+network's shape is `STUDENT.md`; what it reads is `TABLES.md`.
+
+- **What holds strategy back, in order:** who he plays (copies of himself), what pays (the judge is 41% of his pay), what the
+  head is told (nothing about what a choice leads to, nothing lasting about this opponent), and how he tries things that last.
+  Only the last two are the network's.
+- **Built into the meld's network so that none of what follows needs another meld:** everything read as tables of rows; the
+  brain answering per row; the hands weighing the rows themselves from the head's shares; the body as one joint choice with
+  aim and fire read after it; a list of the game's events, 256 rows, read as a sequence with the brain taught to forecast what
+  happens next; map knowledge as facts for every standing point; the critic apart.
+- **The head names no intents.** Holding, denying and cutting off are a kind of row plus the brain's forecasts on it.
+- **The stages.** 3.1, the meld: the shape, the teacher's game and pay; the place rows live for the brain. 3.2: the judge
+  deleted, the win pay the result, the item pay the stack difference (decided 12-05), and with it the head's "where" weighing
+  over the places and the brain's forecast of what follows at a place; `RAIL_FAR_PAY` deleted. 3.3: an opponent trained only
+  to beat him first (the owner: "We should ty to train exploiters, but it hasn't worked in the past": the earlier attempts are
+  read before one is designed), opponents with tilted pay only in checks, the critic told who he plays. Later, his call and not
+  decided: a slow random lean on the head's signal; the event list carried across games.
+- **A place's value** is an answer the brain gives on each place row from 3.2, from the fixed facts of the spot and the state of
+  the game, taught from what happened. It is not a separate network.
+- **Stated with it:** no published agent has been shown to learn one opponent's habits inside a real-time game at this scale;
+  an opponent's rhythm exists only once opponents differ.
+
 ## Decided 2026-12-06: the head weighs the rows; no target is drawn (`WORKLOG.csv` W-022). Where the text below differs, this wins.
 
 The owner: "Let's try it. This decides the strategy plan, and if it backfires we'll go back to what we had before."
@@ -99,7 +123,7 @@ it differs:
 | A choice over places, not 17 slots (regions and item places with geometry: height, cover, exits, sightlines) | The candidate list. Zones and item places are in from the start; the geometry features of each row are for the head's design page | Decided in outline |
 | An intent passed to the body (contest, hold, push, back off, watch an angle; the weapon to have ready) | A learnt signal beside the goal, not named intents. No study tests named against learnt intents in a competitive game | Differs; decided in outline |
 | Forecasts as heads of the one network | Kept in the brain, a separate part trained on truth | Differs; decided |
-| He sees his own last goal | The head reads its last goal and its age | Decided |
+| He sees his own last choice | The head reads its own last shares and last signal (`HEAD.md`; no goal is drawn and nothing has an age to hold to, W-090) | Decided |
 | Pickups on the way without a route part | A cue to the hands for small items close to his path | Not yet placed: a fork for the hands' design page |
 | One value for the game, one for the body, one optimizer | One critic that sees the truth, with a part for each kind of pay; one optimizer for head and hands | Differs; decided |
 | The judge retired for win or loss alone | Step 2, row 5 | Open |

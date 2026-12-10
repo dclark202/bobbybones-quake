@@ -1,0 +1,1457 @@
+{
+ "seats": 40,
+ "games": 20,
+ "game_minutes_per_seat": 10.0,
+ "seat_minutes": 400.0,
+ "maps": [
+  "aerowalk",
+  "battleforged",
+  "bloodrun",
+  "campgrounds",
+  "cure",
+  "furiousheights",
+  "hektik",
+  "lostworld",
+  "sinister",
+  "toxicity"
+ ],
+ "rates_per_min": {
+  "took_mega": {
+   "mean": 0.8300000000000001,
+   "lowest_map": [
+    "cure",
+    0.775
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.8500000000000001
+   ]
+  },
+  "enemy_seen_mega": {
+   "mean": 0.15999999999999998,
+   "lowest_map": [
+    "toxicity",
+    0.05
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.39999999999999997
+   ]
+  },
+  "enemy_heard_mega": {
+   "mean": 0.27999999999999997,
+   "lowest_map": [
+    "lostworld",
+    0.1
+   ],
+   "highest_map": [
+    "hektik",
+    0.475
+   ]
+  },
+  "took_red": {
+   "mean": 0.9824999999999999,
+   "lowest_map": [
+    "aerowalk",
+    0.1
+   ],
+   "highest_map": [
+    "sinister",
+    1.15
+   ]
+  },
+  "enemy_seen_red": {
+   "mean": 0.1525,
+   "lowest_map": [
+    "lostworld",
+    0.0
+   ],
+   "highest_map": [
+    "furiousheights",
+    0.35
+   ]
+  },
+  "enemy_heard_red": {
+   "mean": 0.225,
+   "lowest_map": [
+    "campgrounds",
+    0.05
+   ],
+   "highest_map": [
+    "hektik",
+    0.675
+   ]
+  },
+  "took_yellow": {
+   "mean": 1.35,
+   "lowest_map": [
+    "campgrounds",
+    0.8
+   ],
+   "highest_map": [
+    "toxicity",
+    2.075
+   ]
+  },
+  "enemy_seen_yellow": {
+   "mean": 0.14250000000000002,
+   "lowest_map": [
+    "campgrounds",
+    0.0
+   ],
+   "highest_map": [
+    "toxicity",
+    0.3
+   ]
+  },
+  "enemy_heard_yellow": {
+   "mean": 0.29500000000000004,
+   "lowest_map": [
+    "cure",
+    0.07500000000000001
+   ],
+   "highest_map": [
+    "toxicity",
+    0.8
+   ]
+  },
+  "took_green": {
+   "mean": 0.195,
+   "lowest_map": [
+    "bloodrun",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    1.05
+   ]
+  },
+  "enemy_seen_green": {
+   "mean": 0.025,
+   "lowest_map": [
+    "battleforged",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.22499999999999998
+   ]
+  },
+  "enemy_heard_green": {
+   "mean": 0.0775,
+   "lowest_map": [
+    "battleforged",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.42500000000000004
+   ]
+  },
+  "took_weapon": {
+   "mean": 4.4825,
+   "lowest_map": [
+    "lostworld",
+    2.35
+   ],
+   "highest_map": [
+    "aerowalk",
+    7.8999999999999995
+   ]
+  },
+  "enemy_seen_weapon": {
+   "mean": 0.8724999999999999,
+   "lowest_map": [
+    "campgrounds",
+    0.5
+   ],
+   "highest_map": [
+    "hektik",
+    1.625
+   ]
+  },
+  "enemy_heard_weapon": {
+   "mean": 1.5074999999999998,
+   "lowest_map": [
+    "lostworld",
+    0.35
+   ],
+   "highest_map": [
+    "aerowalk",
+    3.8
+   ]
+  },
+  "took_h50": {
+   "mean": 0.05,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "furiousheights",
+    0.275
+   ]
+  },
+  "enemy_seen_h50": {
+   "mean": 0.015000000000000003,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "furiousheights",
+    0.1
+   ]
+  },
+  "enemy_heard_h50": {
+   "mean": 0.0125,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "furiousheights",
+    0.05
+   ]
+  },
+  "took_h25": {
+   "mean": 0.34249999999999997,
+   "lowest_map": [
+    "bloodrun",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.675
+   ]
+  },
+  "enemy_seen_h25": {
+   "mean": 0.0775,
+   "lowest_map": [
+    "battleforged",
+    0.0
+   ],
+   "highest_map": [
+    "hektik",
+    0.15000000000000002
+   ]
+  },
+  "enemy_heard_h25": {
+   "mean": 0.1375,
+   "lowest_map": [
+    "battleforged",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.45
+   ]
+  },
+  "took_bubble": {
+   "mean": 0.6950000000000001,
+   "lowest_map": [
+    "campgrounds",
+    0.0
+   ],
+   "highest_map": [
+    "battleforged",
+    2.1
+   ]
+  },
+  "enemy_seen_bubble": {
+   "mean": 0.0475,
+   "lowest_map": [
+    "bloodrun",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.175
+   ]
+  },
+  "enemy_heard_bubble": {
+   "mean": 0.30999999999999994,
+   "lowest_map": [
+    "campgrounds",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.975
+   ]
+  },
+  "took_shard": {
+   "mean": 0.8825000000000001,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "cure",
+    3.525
+   ]
+  },
+  "enemy_seen_shard": {
+   "mean": 0.1325,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "hektik",
+    0.5
+   ]
+  },
+  "enemy_heard_shard": {
+   "mean": 0.28500000000000003,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "cure",
+    1.225
+   ]
+  },
+  "took_ammo": {
+   "mean": 0.6950000000000001,
+   "lowest_map": [
+    "furiousheights",
+    0.15000000000000002
+   ],
+   "highest_map": [
+    "campgrounds",
+    1.875
+   ]
+  },
+  "enemy_seen_ammo": {
+   "mean": 0.14750000000000002,
+   "lowest_map": [
+    "cure",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.375
+   ]
+  },
+  "enemy_heard_ammo": {
+   "mean": 0.21750000000000003,
+   "lowest_map": [
+    "cure",
+    0.025
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.625
+   ]
+  },
+  "resp_mega": {
+   "mean": 1.0375,
+   "lowest_map": [
+    "toxicity",
+    0.55
+   ],
+   "highest_map": [
+    "aerowalk",
+    1.525
+   ]
+  },
+  "resp_red": {
+   "mean": 1.145,
+   "lowest_map": [
+    "aerowalk",
+    0.2
+   ],
+   "highest_map": [
+    "hektik",
+    1.9249999999999998
+   ]
+  },
+  "resp_weapon": {
+   "mean": 4.0175,
+   "lowest_map": [
+    "lostworld",
+    0.875
+   ],
+   "highest_map": [
+    "aerowalk",
+    8.974999999999998
+   ]
+  },
+  "resp_other": {
+   "mean": 3.6824999999999997,
+   "lowest_map": [
+    "furiousheights",
+    1.3499999999999999
+   ],
+   "highest_map": [
+    "aerowalk",
+    6.725
+   ]
+  },
+  "resp_item_mega": {
+   "mean": 1.0375,
+   "lowest_map": [
+    "toxicity",
+    0.55
+   ],
+   "highest_map": [
+    "aerowalk",
+    1.525
+   ]
+  },
+  "resp_item_red": {
+   "mean": 1.145,
+   "lowest_map": [
+    "aerowalk",
+    0.2
+   ],
+   "highest_map": [
+    "hektik",
+    1.9249999999999998
+   ]
+  },
+  "resp_item_yellow": {
+   "mean": 1.035,
+   "lowest_map": [
+    "cure",
+    0.4
+   ],
+   "highest_map": [
+    "toxicity",
+    2.3
+   ]
+  },
+  "resp_item_green": {
+   "mean": 0.23249999999999998,
+   "lowest_map": [
+    "bloodrun",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    1.525
+   ]
+  },
+  "resp_item_weapon": {
+   "mean": 4.0175,
+   "lowest_map": [
+    "lostworld",
+    0.875
+   ],
+   "highest_map": [
+    "aerowalk",
+    8.974999999999998
+   ]
+  },
+  "resp_item_h50": {
+   "mean": 0.045,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "furiousheights",
+    0.25
+   ]
+  },
+  "resp_item_h25": {
+   "mean": 0.29500000000000004,
+   "lowest_map": [
+    "bloodrun",
+    0.0
+   ],
+   "highest_map": [
+    "aerowalk",
+    0.75
+   ]
+  },
+  "resp_item_bubble": {
+   "mean": 0.6674999999999999,
+   "lowest_map": [
+    "campgrounds",
+    0.0
+   ],
+   "highest_map": [
+    "battleforged",
+    1.8749999999999998
+   ]
+  },
+  "resp_item_shard": {
+   "mean": 0.8324999999999999,
+   "lowest_map": [
+    "aerowalk",
+    0.0
+   ],
+   "highest_map": [
+    "cure",
+    3.4749999999999996
+   ]
+  },
+  "resp_item_ammo": {
+   "mean": 0.575,
+   "lowest_map": [
+    "cure",
+    0.025
+   ],
+   "highest_map": [
+    "aerowalk",
+    1.65
+   ]
+  },
+  "frag": {
+   "mean": 1.355,
+   "lowest_map": [
+    "lostworld",
+    0.9000000000000001
+   ],
+   "highest_map": [
+    "hektik",
+    2.275
+   ]
+  },
+  "death": {
+   "mean": 1.3975000000000002,
+   "lowest_map": [
+    "lostworld",
+    1.0499999999999998
+   ],
+   "highest_map": [
+    "hektik",
+    2.3
+   ]
+  },
+  "took_dropped_weapon": {
+   "mean": 0.7375,
+   "lowest_map": [
+    "bloodrun",
+    0.525
+   ],
+   "highest_map": [
+    "hektik",
+    1.1500000000000001
+   ]
+  },
+  "enemy_dropped_weapon": {
+   "mean": 0.5775,
+   "lowest_map": [
+    "bloodrun",
+    0.375
+   ],
+   "highest_map": [
+    "hektik",
+    0.95
+   ]
+  },
+  "took_weapon_new": {
+   "mean": 2.5875,
+   "lowest_map": [
+    "lostworld",
+    1.2000000000000002
+   ],
+   "highest_map": [
+    "aerowalk",
+    5.125
+   ]
+  },
+  "took_weapon_held": {
+   "mean": 1.95,
+   "lowest_map": [
+    "lostworld",
+    1.1500000000000001
+   ],
+   "highest_map": [
+    "aerowalk",
+    3.325
+   ]
+  },
+  "meet_G2": {
+   "mean": 5.3675,
+   "lowest_map": [
+    "cure",
+    4.625
+   ],
+   "highest_map": [
+    "aerowalk",
+    6.1
+   ]
+  },
+  "meet_heard_only_G2": {
+   "mean": 1.6350000000000002,
+   "lowest_map": [
+    "hektik",
+    0.6749999999999999
+   ],
+   "highest_map": [
+    "battleforged",
+    2.3750000000000004
+   ]
+  },
+  "meet_G2_hum": {
+   "mean": 5.36,
+   "lowest_map": [
+    "cure",
+    4.625
+   ],
+   "highest_map": [
+    "aerowalk",
+    6.074999999999999
+   ]
+  },
+  "meet_heard_only_G2_hum": {
+   "mean": 1.6350000000000002,
+   "lowest_map": [
+    "hektik",
+    0.6749999999999999
+   ],
+   "highest_map": [
+    "battleforged",
+    2.3750000000000004
+   ]
+  },
+  "meet_G3": {
+   "mean": 4.0075,
+   "lowest_map": [
+    "aerowalk",
+    3.0
+   ],
+   "highest_map": [
+    "battleforged",
+    4.875
+   ]
+  },
+  "meet_heard_only_G3": {
+   "mean": 1.0125,
+   "lowest_map": [
+    "hektik",
+    0.175
+   ],
+   "highest_map": [
+    "battleforged",
+    1.75
+   ]
+  },
+  "meet_G3_hum": {
+   "mean": 3.9975,
+   "lowest_map": [
+    "aerowalk",
+    2.9749999999999996
+   ],
+   "highest_map": [
+    "battleforged",
+    4.875
+   ]
+  },
+  "meet_heard_only_G3_hum": {
+   "mean": 1.0074999999999998,
+   "lowest_map": [
+    "hektik",
+    0.175
+   ],
+   "highest_map": [
+    "battleforged",
+    1.75
+   ]
+  },
+  "meet_G5": {
+   "mean": 2.575,
+   "lowest_map": [
+    "hektik",
+    0.7500000000000001
+   ],
+   "highest_map": [
+    "sinister",
+    3.325
+   ]
+  },
+  "meet_heard_only_G5": {
+   "mean": 0.48250000000000004,
+   "lowest_map": [
+    "hektik",
+    0.0
+   ],
+   "highest_map": [
+    "lostworld",
+    1.025
+   ]
+  },
+  "meet_G5_hum": {
+   "mean": 2.5725000000000002,
+   "lowest_map": [
+    "hektik",
+    0.7500000000000001
+   ],
+   "highest_map": [
+    "sinister",
+    3.325
+   ]
+  },
+  "meet_heard_only_G5_hum": {
+   "mean": 0.48250000000000004,
+   "lowest_map": [
+    "hektik",
+    0.0
+   ],
+   "highest_map": [
+    "lostworld",
+    1.025
+   ]
+  },
+  "raw_frames_any_sound": {
+   "mean": 202.305,
+   "lowest_map": [
+    "campgrounds",
+    141.0
+   ],
+   "highest_map": [
+    "hektik",
+    309.725
+   ]
+  },
+  "raw_hear_event": {
+   "mean": 191.09499999999997,
+   "lowest_map": [
+    "campgrounds",
+    133.5
+   ],
+   "highest_map": [
+    "hektik",
+    292.45
+   ]
+  },
+  "raw_hum_only_frames": {
+   "mean": 62.55499999999999,
+   "lowest_map": [
+    "campgrounds",
+    17.25
+   ],
+   "highest_map": [
+    "hektik",
+    151.275
+   ]
+  },
+  "raw_hear_cat_events": {
+   "mean": 148.0375,
+   "lowest_map": [
+    "campgrounds",
+    111.875
+   ],
+   "highest_map": [
+    "hektik",
+    213.45
+   ]
+  },
+  "raw_shots_noted": {
+   "mean": 134.65749999999997,
+   "lowest_map": [
+    "campgrounds",
+    102.1
+   ],
+   "highest_map": [
+    "hektik",
+    189.725
+   ]
+  },
+  "raw_shots_noted_not_seen": {
+   "mean": 24.28,
+   "lowest_map": [
+    "campgrounds",
+    15.1
+   ],
+   "highest_map": [
+    "toxicity",
+    38.475
+   ]
+  },
+  "raw_seen_frames": {
+   "mean": 407.59000000000003,
+   "lowest_map": [
+    "campgrounds",
+    290.1
+   ],
+   "highest_map": [
+    "hektik",
+    620.425
+   ]
+  }
+ },
+ "meeting_seconds": {
+  "G2": {
+   "n": 2147,
+   "median": 3.625,
+   "p10": 0.05,
+   "p90": 10.710000000000003
+  },
+  "G2_hum": {
+   "n": 2144,
+   "median": 3.625,
+   "p10": 0.05,
+   "p90": 10.692500000000003
+  },
+  "G3": {
+   "n": 1603,
+   "median": 4.6000000000000005,
+   "p10": 0.325,
+   "p90": 16.064999999999987
+  },
+  "G3_hum": {
+   "n": 1599,
+   "median": 4.625,
+   "p10": 0.325,
+   "p90": 16.130000000000003
+  },
+  "G5": {
+   "n": 1030,
+   "median": 7.5125,
+   "p10": 0.925,
+   "p90": 26.810000000000002
+  },
+  "G5_hum": {
+   "n": 1029,
+   "median": 7.5,
+   "p10": 0.9650000000000006,
+   "p90": 26.910000000000004
+  }
+ },
+ "list_total_per_min": {
+  "G2": {
+   "mean_per_min": 29.6575,
+   "min_seat": 18.5,
+   "max_seat": 46.7,
+   "lowest_map": [
+    "lostworld",
+    19.049999999999997
+   ],
+   "highest_map": [
+    "aerowalk",
+    45.125
+   ]
+  },
+  "G3": {
+   "mean_per_min": 28.297500000000003,
+   "min_seat": 17.7,
+   "max_seat": 44.1,
+   "lowest_map": [
+    "lostworld",
+    18.25
+   ],
+   "highest_map": [
+    "aerowalk",
+    42.025
+   ]
+  },
+  "G5": {
+   "mean_per_min": 26.865000000000002,
+   "min_seat": 16.7,
+   "max_seat": 41.5,
+   "lowest_map": [
+    "lostworld",
+    17.05
+   ],
+   "highest_map": [
+    "aerowalk",
+    39.849999999999994
+   ]
+  },
+  "G2_with_h25": {
+   "mean_per_min": 30.214999999999996,
+   "min_seat": 19.1,
+   "max_seat": 48.0,
+   "lowest_map": [
+    "lostworld",
+    19.575000000000003
+   ],
+   "highest_map": [
+    "aerowalk",
+    46.375
+   ]
+  },
+  "G3_with_h25": {
+   "mean_per_min": 28.855,
+   "min_seat": 18.1,
+   "max_seat": 45.4,
+   "lowest_map": [
+    "lostworld",
+    18.775
+   ],
+   "highest_map": [
+    "aerowalk",
+    43.275000000000006
+   ]
+  },
+  "G5_with_h25": {
+   "mean_per_min": 27.422500000000003,
+   "min_seat": 17.2,
+   "max_seat": 42.9,
+   "lowest_map": [
+    "lostworld",
+    17.575
+   ],
+   "highest_map": [
+    "aerowalk",
+    41.1
+   ]
+  },
+  "G2_respawns_listed_only": {
+   "mean_per_min": 27.2875,
+   "min_seat": 17.9,
+   "max_seat": 42.2,
+   "lowest_map": [
+    "lostworld",
+    18.424999999999997
+   ],
+   "highest_map": [
+    "aerowalk",
+    40.900000000000006
+   ]
+  },
+  "G3_respawns_listed_only": {
+   "mean_per_min": 25.9275,
+   "min_seat": 16.9,
+   "max_seat": 39.5,
+   "lowest_map": [
+    "lostworld",
+    17.625
+   ],
+   "highest_map": [
+    "aerowalk",
+    37.8
+   ]
+  },
+  "G5_respawns_listed_only": {
+   "mean_per_min": 24.494999999999997,
+   "min_seat": 16.0,
+   "max_seat": 37.5,
+   "lowest_map": [
+    "lostworld",
+    16.425
+   ],
+   "highest_map": [
+    "aerowalk",
+    35.625
+   ]
+  },
+  "G2_with_h25_respawns_listed_only": {
+   "mean_per_min": 28.139999999999997,
+   "min_seat": 18.5,
+   "max_seat": 44.4,
+   "lowest_map": [
+    "lostworld",
+    19.200000000000003
+   ],
+   "highest_map": [
+    "aerowalk",
+    42.9
+   ]
+  },
+  "G3_with_h25_respawns_listed_only": {
+   "mean_per_min": 26.78,
+   "min_seat": 17.5,
+   "max_seat": 41.8,
+   "lowest_map": [
+    "lostworld",
+    18.400000000000002
+   ],
+   "highest_map": [
+    "aerowalk",
+    39.800000000000004
+   ]
+  },
+  "G5_with_h25_respawns_listed_only": {
+   "mean_per_min": 25.347500000000004,
+   "min_seat": 16.6,
+   "max_seat": 39.7,
+   "lowest_map": [
+    "lostworld",
+    17.2
+   ],
+   "highest_map": [
+    "aerowalk",
+    37.625
+   ]
+  },
+  "G2_respawns_listed_only_own_weapons_new_only": {
+   "mean_per_min": 25.352500000000003,
+   "min_seat": 16.6,
+   "max_seat": 39.1,
+   "lowest_map": [
+    "lostworld",
+    17.275000000000002
+   ],
+   "highest_map": [
+    "aerowalk",
+    37.724999999999994
+   ]
+  },
+  "G3_respawns_listed_only_own_weapons_new_only": {
+   "mean_per_min": 23.9925,
+   "min_seat": 16.0,
+   "max_seat": 36.5,
+   "lowest_map": [
+    "lostworld",
+    16.475
+   ],
+   "highest_map": [
+    "aerowalk",
+    34.625
+   ]
+  },
+  "G5_respawns_listed_only_own_weapons_new_only": {
+   "mean_per_min": 22.56,
+   "min_seat": 14.9,
+   "max_seat": 33.7,
+   "lowest_map": [
+    "lostworld",
+    15.274999999999999
+   ],
+   "highest_map": [
+    "aerowalk",
+    32.45
+   ]
+  }
+ },
+ "spans_of_last_64": {
+  "G2": {
+   "samples": 320,
+   "list_not_full": 7,
+   "median_s": 135.1875,
+   "p10_s": 88.33000000000001,
+   "min_s": 70.0
+  },
+  "G3": {
+   "samples": 320,
+   "list_not_full": 9,
+   "median_s": 138.22500000000002,
+   "p10_s": 93.15,
+   "min_s": 74.275
+  },
+  "G5": {
+   "samples": 320,
+   "list_not_full": 13,
+   "median_s": 148.8,
+   "p10_s": 97.5725,
+   "min_s": 77.55000000000001
+  },
+  "G2_with_h25": {
+   "samples": 320,
+   "list_not_full": 7,
+   "median_s": 134.1125,
+   "p10_s": 87.525,
+   "min_s": 65.275
+  },
+  "G3_with_h25": {
+   "samples": 320,
+   "list_not_full": 8,
+   "median_s": 137.35000000000002,
+   "p10_s": 90.3675,
+   "min_s": 70.15
+  },
+  "G5_with_h25": {
+   "samples": 320,
+   "list_not_full": 12,
+   "median_s": 147.375,
+   "p10_s": 96.5125,
+   "min_s": 74.275
+  },
+  "G2_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 8,
+   "median_s": 147.6125,
+   "p10_s": 97.40500000000002,
+   "min_s": 75.0
+  },
+  "G3_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 10,
+   "median_s": 153.55,
+   "p10_s": 106.28500000000001,
+   "min_s": 82.5
+  },
+  "G5_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 16,
+   "median_s": 161.88750000000002,
+   "p10_s": 112.47500000000001,
+   "min_s": 86.25
+  },
+  "G2_with_h25_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 8,
+   "median_s": 142.97500000000002,
+   "p10_s": 94.52250000000001,
+   "min_s": 72.025
+  },
+  "G3_with_h25_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 8,
+   "median_s": 149.7375,
+   "p10_s": 101.03750000000001,
+   "min_s": 75.3
+  },
+  "G5_with_h25_respawns_listed_only": {
+   "samples": 320,
+   "list_not_full": 15,
+   "median_s": 158.3,
+   "p10_s": 107.98,
+   "min_s": 83.15
+  },
+  "G2_respawns_listed_only_own_weapons_new_only": {
+   "samples": 320,
+   "list_not_full": 14,
+   "median_s": 160.2375,
+   "p10_s": 106.4625,
+   "min_s": 83.15
+  },
+  "G3_respawns_listed_only_own_weapons_new_only": {
+   "samples": 320,
+   "list_not_full": 18,
+   "median_s": 166.6875,
+   "p10_s": 114.76750000000001,
+   "min_s": 92.05000000000001
+  },
+  "G5_respawns_listed_only_own_weapons_new_only": {
+   "samples": 320,
+   "list_not_full": 25,
+   "median_s": 176.4375,
+   "p10_s": 122.4975,
+   "min_s": 98.2
+  }
+ },
+ "minute_marks": [
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "checks": {
+  "job_aerowalk_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 212,
+   "note_take_calls": 255,
+   "respawn_calls": 248,
+   "shots_calls": 24000
+  },
+  "job_aerowalk_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 263,
+   "note_take_calls": 322,
+   "respawn_calls": 313,
+   "shots_calls": 28800
+  },
+  "job_battleforged_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 142,
+   "note_take_calls": 203,
+   "respawn_calls": 199,
+   "shots_calls": 24000
+  },
+  "job_battleforged_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 165,
+   "note_take_calls": 192,
+   "respawn_calls": 190,
+   "shots_calls": 24000
+  },
+  "job_bloodrun_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 153,
+   "note_take_calls": 198,
+   "respawn_calls": 190,
+   "shots_calls": 24000
+  },
+  "job_bloodrun_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 163,
+   "note_take_calls": 224,
+   "respawn_calls": 217,
+   "shots_calls": 24000
+  },
+  "job_campgrounds_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 114,
+   "note_take_calls": 144,
+   "respawn_calls": 140,
+   "shots_calls": 24000
+  },
+  "job_campgrounds_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 128,
+   "note_take_calls": 168,
+   "respawn_calls": 159,
+   "shots_calls": 24000
+  },
+  "job_cure_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 151,
+   "note_take_calls": 223,
+   "respawn_calls": 215,
+   "shots_calls": 24000
+  },
+  "job_cure_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 157,
+   "note_take_calls": 249,
+   "respawn_calls": 234,
+   "shots_calls": 24000
+  },
+  "job_furiousheights_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 142,
+   "note_take_calls": 147,
+   "respawn_calls": 143,
+   "shots_calls": 24000
+  },
+  "job_furiousheights_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 137,
+   "note_take_calls": 151,
+   "respawn_calls": 144,
+   "shots_calls": 24000
+  },
+  "job_hektik_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 183,
+   "note_take_calls": 243,
+   "respawn_calls": 239,
+   "shots_calls": 24000
+  },
+  "job_hektik_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 167,
+   "note_take_calls": 234,
+   "respawn_calls": 228,
+   "shots_calls": 24000
+  },
+  "job_lostworld_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 115,
+   "note_take_calls": 134,
+   "respawn_calls": 130,
+   "shots_calls": 24000
+  },
+  "job_lostworld_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 121,
+   "note_take_calls": 132,
+   "respawn_calls": 130,
+   "shots_calls": 24000
+  },
+  "job_sinister_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 147,
+   "note_take_calls": 148,
+   "respawn_calls": 141,
+   "shots_calls": 24000
+  },
+  "job_sinister_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 164,
+   "note_take_calls": 168,
+   "respawn_calls": 161,
+   "shots_calls": 24000
+  },
+  "job_toxicity_0.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 177,
+   "note_take_calls": 206,
+   "respawn_calls": 197,
+   "shots_calls": 24000
+  },
+  "job_toxicity_1.json": {
+   "hear_event_not_marked": 0,
+   "respawn_not_marked": 0,
+   "drop_unmatched": 0,
+   "h0_calls": 175,
+   "note_take_calls": 214,
+   "respawn_calls": 211,
+   "shots_calls": 24000
+  }
+ },
+ "scores": {
+  "job_aerowalk_0.json": [
+   [
+    16.0,
+    21.0
+   ]
+  ],
+  "job_aerowalk_1.json": [
+   [
+    22.0,
+    19.0
+   ]
+  ],
+  "job_battleforged_0.json": [
+   [
+    8.0,
+    9.0
+   ]
+  ],
+  "job_battleforged_1.json": [
+   [
+    15.0,
+    18.0
+   ]
+  ],
+  "job_bloodrun_0.json": [
+   [
+    4.0,
+    17.0
+   ]
+  ],
+  "job_bloodrun_1.json": [
+   [
+    19.0,
+    6.0
+   ]
+  ],
+  "job_campgrounds_0.json": [
+   [
+    1.0,
+    21.0
+   ]
+  ],
+  "job_campgrounds_1.json": [
+   [
+    14.0,
+    6.0
+   ]
+  ],
+  "job_cure_0.json": [
+   [
+    15.0,
+    8.0
+   ]
+  ],
+  "job_cure_1.json": [
+   [
+    17.0,
+    6.0
+   ]
+  ],
+  "job_furiousheights_0.json": [
+   [
+    13.0,
+    9.0
+   ]
+  ],
+  "job_furiousheights_1.json": [
+   [
+    6.0,
+    22.0
+   ]
+  ],
+  "job_hektik_0.json": [
+   [
+    29.0,
+    18.0
+   ]
+  ],
+  "job_hektik_1.json": [
+   [
+    13.0,
+    30.0
+   ]
+  ],
+  "job_lostworld_0.json": [
+   [
+    7.0,
+    8.0
+   ]
+  ],
+  "job_lostworld_1.json": [
+   [
+    6.0,
+    9.0
+   ]
+  ],
+  "job_sinister_0.json": [
+   [
+    16.0,
+    3.0
+   ]
+  ],
+  "job_sinister_1.json": [
+   [
+    9.0,
+    18.0
+   ]
+  ],
+  "job_toxicity_0.json": [
+   [
+    11.0,
+    16.0
+   ]
+  ],
+  "job_toxicity_1.json": [
+   [
+    10.0,
+    17.0
+   ]
+  ]
+ },
+ "game_seconds_each_process": {
+  "job_aerowalk_0.json": 468.7969319820404,
+  "job_aerowalk_1.json": 569.8597357273102,
+  "job_battleforged_0.json": 514.1694848537445,
+  "job_battleforged_1.json": 516.7503335475922,
+  "job_bloodrun_0.json": 496.403523683548,
+  "job_bloodrun_1.json": 496.1588134765625,
+  "job_campgrounds_0.json": 517.2843427658081,
+  "job_campgrounds_1.json": 514.297759771347,
+  "job_cure_0.json": 507.32461524009705,
+  "job_cure_1.json": 496.3986294269562,
+  "job_furiousheights_0.json": 523.9763357639313,
+  "job_furiousheights_1.json": 522.3009629249573,
+  "job_hektik_0.json": 528.8347985744476,
+  "job_hektik_1.json": 503.5572316646576,
+  "job_lostworld_0.json": 496.83766865730286,
+  "job_lostworld_1.json": 497.28838992118835,
+  "job_sinister_0.json": 520.3126952648163,
+  "job_sinister_1.json": 520.6255729198456,
+  "job_toxicity_0.json": 502.59856843948364,
+  "job_toxicity_1.json": 500.96425127983093
+ }
+}

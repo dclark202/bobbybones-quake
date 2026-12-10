@@ -1,0 +1,29 @@
+{
+ "toxicity": {
+  "rays": 5800,
+  "box_longer_gt1": 71,
+  "point_longer_gt8": 88,
+  "causes": {
+   "point starts in solid / box starts in solid": 25,
+   "point starts clear / box starts in solid": 46
+  }
+ },
+ "aerowalk": {
+  "rays": 5216,
+  "box_longer_gt1": 100,
+  "point_longer_gt8": 66,
+  "causes": {
+   "point starts clear / box starts in solid": 63,
+   "point starts in solid / box starts in solid": 37
+  }
+ },
+ "bloodrun": {
+  "rays": 8896,
+  "box_longer_gt1": 169,
+  "point_longer_gt8": 133,
+  "causes": {
+   "point starts clear / box starts in solid": 116,
+   "point starts in solid / box starts in solid": 53
+  }
+ }
+}
