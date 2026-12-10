@@ -1,5 +1,5 @@
-"""The leaderboard's arithmetic and its file. Not a plugin: plugins/ladder.py keeps it on a server, tools/elo.py reads it
-on the PC.
+"""The leaderboard's arithmetic and its file. Not a plugin: server/plugin/ladder.py keeps it on the server, and the board's
+tools (tools/board/: board_merge.py, board_page.py, board_games.py, game_summary.py) import it from here.
 
 What counts (owner, 2026-10-30: "it should just be win loss"): a full game between a person and BobbyBones, and a quit by
 a person who is behind after more than FORFEIT_WIN_MIN minutes, which is that person's loss (duel_result). Any other quit
@@ -13,11 +13,12 @@ last one's number with RD 150, so that it is Bobby's number that moves when he h
 Every person meets only Bobby here, so a person's number says how he does against Bobby, and Bobby's says how he does
 against the people who come.
 
-One board for several servers (owner, 2026-10-23: the US and EU servers share one board). Each server only appends to its
-own frags.jsonl and duels.jsonl (a line carries "srv": the server's name). tools/board_merge.py, run every few minutes on
-one server, reads every server's files, takes each frag once (a frag is its time, killer and victim: the history the
-servers started from is in every copy) and works the table out again from all frags in time order: board.json, which
-it gives to every server with "upto", how far into each server's own files it read. A server's plugin plays on that
+One board for several servers (owner, 2026-10-23: the US and EU servers shared one board; 2026-12-09: the EU server is
+gone, its past lines keep counting from their last copy). Each server only appends to its own frags.jsonl and duels.jsonl
+(a line carries "srv": the server's name). tools/board/board_merge.py, run every few minutes on one server, reads every
+server's files, takes each frag once (a frag is its time, killer and victim: the history the servers started from is in
+every copy) and works the table out again from all frags in time order: board.json, which it gives to every server with
+"upto", how far into each server's own files it read. A server's plugin plays on that
 board plus its own lines after "upto" (read_tail, replay); it never writes board.json. The functions for both are here.
 """
 import hashlib
@@ -53,8 +54,8 @@ def update(r, rd, r_j, rd_j, s):
 
 
 def label(run):
-    """duel_gru_v13 -> v13"""
-    return str(run).replace("duel_gru_", "")
+    """a network's name as people see it: the same as version_of (the in-game lines call it by this name)"""
+    return version_of(run)
 
 
 class Table:
@@ -139,22 +140,44 @@ class Table:
 BOARD_SCHEMA = 1
 
 
+RUN_PREFIX = "duel_gru_"
+RELEASED = {"b1.1a": "b1.1"}            # a version released under another name than its run's (owner, 2026-12-09)
+
+
 def version_of(net):
-    """the docs' version name of a run (as sim/export_duel.py: duel_gru_v0_3_1b -> v0.3.1, duel_gru_v15c -> v0.1; the families'
-    runs, 2026-11-22: duel_gru_2_2e -> 2.2e, as the servers' version line names them)"""
-    m = re.match(r"duel_gru_v(\d+(?:_\d+)+)[a-z]?$", str(net))
+    """the name a version of Bobby is shown by, from its run's name or from a version name already stored (owner,
+    2026-12-09). Idempotent: version_of(version_of(x)) == version_of(x), so a stored name passes through unchanged.
+        duel_gru_v0_3_1b -> v0.3.1     the first networks keep their "v" (v0.2 ... v0.6.0)
+        duel_gru_v15c    -> v0.1
+        duel_gru_2_2e    -> 2.2e       the families' runs: duel_gru_<a>_<b><letter> -> <a>.<b><letter>
+        duel_gru_b1_2d   -> b1.2d      (the same with the b family)
+        duel_gru_b1_1a   -> b1.1       (released under that name: RELEASED)
+        v3.0d            -> 3.0d       (a family's version is never written with a "v")
+    The run's prefix is optional (2_2e -> 2.2e); a name that fits none of these loses the prefix only (duel_gru_v14end ->
+    v14end). Never returns a name with "duel_gru_" in it."""
+    s = str(net or "").strip()
+    if s.startswith(RUN_PREFIX):
+        s = s[len(RUN_PREFIX):]
+    if s == "v15c":
+        return "v0.1"
+    m = re.match(r"v(\d+(?:_\d+)+)[a-z]?$", s)
     if m:
         return "v" + m.group(1).replace("_", ".")
-    m = re.match(r"duel_gru_(\d+)_(\d+)([a-z])$", str(net))
+    m = re.match(r"(b?\d+)_(\d+)([a-z])$", s)
     if m:
-        return "{}.{}{}".format(*m.groups())
-    return "v0.1" if net == "duel_gru_v15c" else str(net)
+        s = "{}.{}{}".format(*m.groups())
+    m = re.match(r"v(b?[1-9]\d*\.\d+[a-z])$", s)
+    if m:
+        s = m.group(1)
+    return RELEASED.get(s, s)
 
 
 def line_version(d):
-    """the version of a frag or duel line: its "version" (written from 2026-11-22, !version), else from its network's run"""
-    v = d.get("version") if isinstance(d, dict) else None
-    return str(v) if v else version_of(d.get("net", "") if isinstance(d, dict) else "")
+    """the version of a frag or duel line, as version_of names it: its "version" (written from 2026-11-22, !version), else
+    its network's run"""
+    if not isinstance(d, dict):
+        return ""
+    return version_of(d.get("version") or d.get("net") or "")
 
 
 FORFEIT_WIN_MIN = 5.0                                  # minutes (owner, 2026-10-24)

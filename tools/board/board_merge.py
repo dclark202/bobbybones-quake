@@ -1,21 +1,22 @@
-"""board_merge.py: one leaderboard from several servers' files (owner, 2026-10-23: the US and EU servers share one board).
+"""board_merge.py: one leaderboard from several servers' files (owner, 2026-10-23: the US and EU servers share one board; 2026-12-09:
+    the EU server is gone: its last copy is merged as it stands, so its past games keep counting).
 
-    python3 tools/board_merge.py --server us=<folder> --server eu=<folder> --out board.json
+    python3 tools/board/board_merge.py --server us=<folder> --server eu=<folder> --out board.json
         [--history us] [--prev board.json] [--merged <folder>]
 
-Each <folder> holds a server's frags.jsonl, duels.jsonl and ratings.json as plugins/ladder.py writes them (a copy is fine).
+Each <folder> holds a server's frags.jsonl, duels.jsonl and ratings.json as server/plugin/ladder.py writes them (a copy is fine).
 Every frag is taken once: a frag is its time, killer and victim, so the history that every server started from (the same
 lines in every copy) counts once. A line's server is its "srv"; a line without one is the --history server's when it is
 in more than one copy (the common history: the old Chicago server), else the server whose file it is in. The table is
-worked out again from nothing, all frags in time order (plugins/ratings.py: replay), so the result does not depend on
+worked out again from nothing, all frags in time order (server/plugin/ratings.py: replay), so the result does not depend on
 when or how often this runs. Names: the name on the newest row for a key among the servers' ratings.json and the last
 board (frag lines carry keys only).
 
-board.json (plugins/ratings.py BOARD_SCHEMA): {schema, saved, n_frags, n_duels, upto: {server: {frags, duels}} (the byte
+board.json (server/plugin/ratings.py BOARD_SCHEMA): {schema, saved, n_frags, n_duels, upto: {server: {frags, duels}} (the byte
 offset of the last complete line read in each server's files: a server plays on the board plus its own lines after it),
 players (as ratings.json), duels: {"all" | version: [Bobby won, lost, drawn]} (full games, no forfeits), people: {key:
 {frags: {server: [made, taken]}, duels: {server: [won, lost, drawn]}}} (the person's side), bobby: Bobby's current key}.
-Keys are anonymous (plugins/ladder.py key()); no Steam id is in any of these files.
+Keys are anonymous (server/plugin/ladder.py key()); no Steam id is in any of these files.
 
 Safety: a board with fewer frags than --prev is not written (a copy that went missing or short must not shrink the
 board); exit 2 then. --merged writes the merged frags.jsonl and duels.jsonl (every line once, "srv" filled in, time
@@ -29,14 +30,14 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p_ in (HERE, os.path.join(os.path.dirname(HERE), "plugins")):      # (a copy beside ratings.py, or the repo's tools/)
+for p_ in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "server", "plugin")):   # (a copy beside ratings.py on the server, or the repo's server/plugin/)
     if os.path.exists(os.path.join(p_, "ratings.py")):
         sys.path.insert(0, p_)
         break
 import ratings as R  # noqa: E402
 
 
-rated = R.rated                                              # (a live game's frags only: plugins/ratings.py)
+rated = R.rated                                              # (a live game's frags only: server/plugin/ratings.py)
 
 
 def write_atomic(path, text):
@@ -116,7 +117,7 @@ def merge(servers, history, prev=None):
 
 
 def private_keys(servers):
-    """the people who said !anonymous (plugins/ladder.py: private.json in each server's folder, {"keys": {key: {"on", "t"}}}):
+    """the people who said !anonymous (server/plugin/ladder.py: private.json in each server's folder, {"keys": {key: {"on", "t"}}}):
     the newest word of each person on any server counts ("!anonymous off" on one server undoes it on both)"""
     last = {}
     for srv, folder in servers:
@@ -186,7 +187,7 @@ def main():
     ap.add_argument("--prev", default=None)
     ap.add_argument("--out", required=True)
     ap.add_argument("--merged", default=None)
-    ap.add_argument("--history-out", default=None, help="the game history (history.json for tools/board_page.py)")
+    ap.add_argument("--history-out", default=None, help="the game history (history.json for tools/board/board_page.py)")
     a = ap.parse_args()
     servers = [tuple(s.split("=", 1)) for s in a.server]
     history = a.history or servers[0][0]

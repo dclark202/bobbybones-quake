@@ -1,11 +1,11 @@
 """game_summary.py: one small JSON per finished duel, for the leaderboard site's game history and game reports (owner,
 2026-10-25: "a separate Game history tab ... each game gets a unique id ... the row links to its detailed report").
 
-    python3 tools/game_summary.py --data <server data folder> --srv us [--sessions <dir> ...] [--out <dir>]
-        [--frags <frags.jsonl>] [--maps <data/maps>] [--win sim/win_chance.json] [--mind <mind.jsonl>] [--days 7] [--all]
+    python3 tools/board/game_summary.py --data <server data folder> --srv us [--sessions <dir> ...] [--out <dir>]
+        [--frags <frags.jsonl>] [--maps <data/maps>] [--win tools/board/win_chance.json] [--mind <mind.jsonl>] [--days 7] [--all]
 
-Reads the server's duels.jsonl (plugins/ladder.py: one line per finished duel); for every real game (kind "game") of the
-last --days days that has no summary yet, finds its session (plugins/duelbot.py: <data>/sessions/<UTC>_<map>_human/, or its
+Reads the server's duels.jsonl (server/plugin/ladder.py: one line per finished duel); for every real game (kind "game") of the
+last --days days that has no summary yet, finds its session (server/plugin/duelbot.py: <data>/sessions/<UTC>_<map>_human/, or its
 packed copy <data>/archive/<name>.tar.gz, or any folder named with --sessions) and writes <out>/<game id>.json (default
 <data>/games). The id is ratings.game_id: <server>-<UTC start yyyymmdd-hhmmss>-<map>, the same on every machine.
 
@@ -15,17 +15,17 @@ places twice a second, flat [x, y, x, y, ...] / Q: "b" Bobby, "p" the person), f
 x / Q, y / Q, the killing weapon (the game's numbers, 0 unknown), distance, 1 if the killer saw the victim, -1 if the
 death was the victim's own (a suicide or the map: the game takes a point off him)], the running score after it), items
 (the mega, red and yellow armor: [t, 0 MH | 1 RA | 2 YA, 0 Bobby | 1 person]), win (Bobby's chance of winning every 5 s
-and right after each frag by the pros' score-and-clock table, sim/win_chance.json read as duel_env.py's WIN_PAY reads it:
+and right after each frag by the pros' score-and-clock table, tools/board/win_chance.json (the first repository's sim/win_chance.json) read as its duel_env.py's WIN_PAY read it:
 a straight line between its time steps; in overtime each period is read as the last two minutes again), stats (the
 game's own end-of-game table per player: kills, deaths, damage dealt and taken, per weapon [shots, hits, kills, seconds
 held]) and, only when a mind log exists for the game (the data folder's mind files: every server records one from 2026-10-25), mind (what
-Bobby believed: tools/board_page.py draws it).
+Bobby believed: tools/board/board_page.py draws it).
 
 Nothing personal: no key, no name, no Steam id, no address (the person is "p"; the history's names come from the board).
 A game whose session is not there (played before the session logs, or its folder pulled off the server) gets no summary;
 its row in the history is the basic one. Ids tried without a session are kept in <out>/_none.json and tried again only
 for an hour after the game's end (a session still being written). Plain Python, no numpy: it runs on the servers' own
-Python at nice 19 (private/tools/board).
+Python at nice 19 (private/board).
 """
 import argparse
 import bisect
@@ -42,7 +42,7 @@ import tarfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p_ in (HERE, os.path.join(os.path.dirname(HERE), "plugins")):
+for p_ in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "server", "plugin")):   # (a copy beside ratings.py on the server, or the repo's server/plugin/)
     if os.path.exists(os.path.join(p_, "ratings.py")):
         sys.path.insert(0, p_)
         break
@@ -282,7 +282,7 @@ def summarise(line, srv, sess, frags_all, win, mind_path=None):
 
 # ---------------------------------------------------------------------- the mind log (local play tests; build_data2 of the mockup)
 def mind_section(path, mp, t0, t1, ev, fr_txt):
-    """what Bobby believed, from a mind log (plugins/duelbot.py !mind, five lines a second) beside where the person was:
+    """what Bobby believed, from a mind log (server/plugin/duelbot.py !mind, five lines a second) beside where the person was:
     his error by seconds out of sight, his guesses ahead, his reads of the person's next item, the error over the game
     and his believed place twice a second. None without lines for this game."""
     M = []
@@ -398,7 +398,7 @@ def main():
     ap.add_argument("--duels", default=None, help="duels.jsonl (default <data>/duels.jsonl)")
     ap.add_argument("--frags", default=None, help="frags.jsonl (default <data>/frags.jsonl)")
     ap.add_argument("--out", default=None, help="where the summaries go (default <data>/games)")
-    ap.add_argument("--win", default=None, help="the win-chance table (default sim/win_chance.json beside this tool)")
+    ap.add_argument("--win", default=None, help="the win-chance table (default win_chance.json beside this tool)")
     ap.add_argument("--mind", action="append", default=None, help="mind logs (plugins/mindlog.py); default: the data folder's mind.jsonl and its rotated mind.<date-time>.jsonl")
     ap.add_argument("--days", type=float, default=7.0, help="games of the last DAYS days only (the servers keep sessions 7 days)")
     ap.add_argument("--all", action="store_true", help="every game, whatever its age (a backfill)")
@@ -406,12 +406,7 @@ def main():
     a = ap.parse_args()
     out = a.out or os.path.join(a.data, "games")
     os.makedirs(out, exist_ok=True)
-    win_p = a.win
-    if not win_p:
-        for c in (os.path.join(os.path.dirname(HERE), "sim", "win_chance.json"), os.path.join(HERE, "win_chance.json")):
-            if os.path.exists(c):
-                win_p = c
-                break
+    win_p = a.win or os.path.join(HERE, "win_chance.json")      # (beside this tool, in the repo and in /root/board/lib)
     win = WinTable(win_p) if win_p and os.path.exists(win_p) else None
     minds = a.mind if a.mind is not None else sorted(glob.glob(os.path.join(a.data, "mind*.jsonl")))
     lines, _ = R.read_tail(a.duels or os.path.join(a.data, "duels.jsonl"), 0)

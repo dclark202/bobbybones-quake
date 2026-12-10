@@ -1,15 +1,15 @@
-"""board_games.py: the leaderboard site's game history and game reports (owner, 2026-10-25). Called by tools/board_page.py.
+"""board_games.py: the leaderboard site's game history and game reports (owner, 2026-10-25). Called by tools/board/board_page.py.
 
     history/index.html, history/page-<n>.html   the history: 50 games a page, newest first, the last 180 days
-                                                 (tools/board_merge.py --history-out: older games are not in it, so
+                                                 (tools/board/board_merge.py --history-out: older games are not in it, so
                                                  they leave the site at the next publish)
     games/<id>.html                              a game's report: the game's data inline, drawn by assets/report.js; a
-                                                 game without its summary (tools/game_summary.py) gets the header only
+                                                 game without its summary (tools/board/game_summary.py) gets the header only
     maps/<map>.json                              a map's floor (the walking graph's nodes, data/maps/nav_<map>_sim.json)
-                                                 and its big items (plugins/duel_items.json), in units of 8
+                                                 and its big items (tools/board/duel_items.json), in units of 8
     players/<page id>.html                       a person's page: everything against Bobby (ratings.page_id; none after !anonymous)
     players/bobby.html                           Bobby's own page: his strengths and weaknesses now, his opponents
-    assets/site.css, site.js, report.js          (tools/board_site/)
+    assets/site.css, site.js, report.js          (tools/board/board_site/)
 
 Names: the history's (the board's last name for a person); a person who said !anonymous, or one with no name known, is
 "Anonymous". Nothing else about a person leaves: no key, no Steam id, no address.
@@ -23,7 +23,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p_ in (HERE, os.path.join(os.path.dirname(HERE), "plugins")):
+for p_ in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "server", "plugin")):   # (a copy beside ratings.py on the server, or the repo's server/plugin/)
     if os.path.exists(os.path.join(p_, "ratings.py")):
         sys.path.insert(0, p_)
         break
@@ -39,6 +39,8 @@ MAPS = {"bloodrun": "Blood Run", "aerowalk": "Aerowalk", "lostworld": "Lost Worl
         "furiousheights": "Furious Heights", "battleforged": "Battleforged", "campgrounds": "Campgrounds", "hektik": "Hektik",
         "toxicity": "Toxicity", "cure": "Cure", "houseofdecay": "House of Decay", "dismemberment": "Dismemberment"}
 SERVERS = {"us": "US", "eu": "EU"}
+LIVE = ("us",)                                               # the servers that still play (owner, 2026-12-09: the EU server is
+                                                             # gone; its past games keep counting and keep their EU tag)
 BIG = {"item_health_mega": "MH", "item_armor_body": "RA", "item_armor_combat": "YA", "weapon_rocketlauncher": "RL",
        "weapon_railgun": "RG", "weapon_lightning": "LG"}
 e = html.escape
@@ -73,6 +75,47 @@ def signed(n):
 
 def pname(row):
     return row.get("name") or "Anonymous"
+
+
+def ver(row):
+    """the version of Bobby a row was played with, as it is shown (ratings.version_of: a summary or history row written
+    before 2026-12-09 may carry the run's name, duel_gru_2_2e, which shows as 2.2e)"""
+    return R.version_of(row.get("ver") or row.get("net") or "")
+
+
+def aim(row):
+    """the aim level the person picked (!aim), or "" for a game without one (the levels were removed with 3.0d's server:
+    a new game's line has no aim)"""
+    return str(row.get("aim") or "")
+
+
+def records(board):
+    """the board's full-game records, {"all" | version: [Bobby won, lost, drawn]}, under the names versions are shown by (a
+    board written before 2026-12-09 may key a version by its run's name: those records are added to the shown name's)"""
+    out = {}
+    for k, v in ((board or {}).get("duels") or {}).items():
+        c = out.setdefault(k if k == "all" else R.version_of(k), [0, 0, 0])
+        for i, x in enumerate(list(v or [])[:3]):
+            c[i] += int(x)
+    return out
+
+
+def server_name(srv):
+    return SERVERS.get(srv, str(srv or "").upper())
+
+
+def where(srvs):
+    """the servers a set of games or frags was on, in words: 'the US server', or with a closed one 'the US server and the
+    EU server (closed)'"""
+    srvs = sorted({s for s in srvs if s})
+    live = [server_name(s) for s in srvs if s in LIVE]
+    gone = [server_name(s) for s in srvs if s not in LIVE]
+    words = []
+    if live:
+        words.append("the {} server{}".format(" and ".join(live), "s" if len(live) > 1 else ""))
+    if gone:
+        words.append("the {} server{} (closed)".format(" and ".join(gone), "s" if len(gone) > 1 else ""))
+    return " and ".join(words) or "its server"
 
 
 def result(row):
@@ -118,8 +161,8 @@ def history_pages(rows, have):
     for i in range(1, n + 1):
         part = rows[(i - 1) * PER_PAGE:i * PER_PAGE]
         body = [nav("history", "../"), "<section><h1>Game history</h1>",
-                '<p class="sub">Every full game against BobbyBones on the US and EU servers, newest first, the last 180 days. '
-                "Click a game to open its report.</p>"]
+                '<p class="sub">Every full game against BobbyBones on {}, newest first, the last 180 days. '
+                "Click a game to open its report.</p>".format(e(where(r.get("srv") for r in rows)))]
         body.append('<div class="tbl"><table id="hist"><thead><tr><th>Date</th><th>Players (rating after the game, change)</th>'
                     '<th>Score</th><th>Map</th><th class="n">Length</th><th class="n">Aim</th><th>Bobby</th><th>Server</th>'
                     '<th><span class="vh">Open</span></th></tr></thead><tbody>')
@@ -135,8 +178,7 @@ def history_pages(rows, have):
                          '<td class="go" aria-hidden="true">›</td></tr>').format(
                 h=href, w=when(r["t0"]), pn=e(pname(r)), pr=num(r["r"][0]), pd=signed(r["dr"][0]), br=num(r["r"][1]),
                 bd=signed(r["dr"][1]), p=r["score"][0], b=r["score"][1], c=cls, tag=e(tag), m=e(map_name(r["map"])),
-                ln=mmss(r["len"]), aim=e(r.get("aim") or "–"), v=e(r.get("ver") or ""),
-                s=e(SERVERS.get(r.get("srv"), str(r.get("srv") or "").upper()))))
+                ln=mmss(r["len"]), aim=e(aim(r) or "–"), v=e(ver(r)), s=e(server_name(r.get("srv")))))
         body.append("</tbody></table></div>")
         pg = ['<div class="pager">']
         pg.append('<a href="{}">‹ Newer</a>'.format(name(i - 1)) if i > 1 else '<span class="off">‹ Newer</span>')
@@ -156,7 +198,7 @@ def history_pages(rows, have):
 
 # ---------------------------------------------------------------------- a game's report
 def game_page(row, g, pages=()):
-    """the report of one game: row = its history row, g = its summary (tools/game_summary.py) or None, pages = the people
+    """the report of one game: row = its history row, g = its summary (tools/board/game_summary.py) or None, pages = the people
     with a page of their own"""
     tag, cls = result(row)
     pn = pname(row)
@@ -167,14 +209,14 @@ def game_page(row, g, pages=()):
             if k in g:
                 data[k] = g[k]
     js = json.dumps(data, separators=(",", ":"), ensure_ascii=True).replace("</", "<\\/")
-    srv = SERVERS.get(row.get("srv"), str(row.get("srv") or "").upper())
+    srv = server_name(row.get("srv"))
     b = [nav("history", "../"), '<header class="score">',
          '<div class="eyebrow">Duel · {} · {} · {}</div>'.format(e(map_name(row["map"])), mmss(row["len"]), when(row["t0"])),
          '<div class="line"><div class="side p"><span class="name">{}</span><span class="n">{}</span></div><span class="dash">–</span>'
          '<div class="side b"><span class="n">{}</span><span class="name">{}</span></div></div>'.format(
              pn_html, row["score"][0], row["score"][1], '<a class="plink" href="../players/bobby.html">BobbyBones</a>' if pages else "BobbyBones"),
-         '<div class="facts"><span class="tag {}" style="margin:0">{}</span><span>Bobby {} · aim level {}</span><span>{} server</span>'
-         '<span id="dmgline"></span></div>'.format(cls, e(tag), e(row.get("ver") or ""), e(row.get("aim") or "–"), e(srv)),
+         '<div class="facts"><span class="tag {}" style="margin:0">{}</span><span>Bobby {}{}</span><span>{} server</span>'
+         '<span id="dmgline"></span></div>'.format(cls, e(tag), e(ver(row)), " · aim level {}".format(e(aim(row))) if aim(row) else "", e(srv)),
          '<div class="facts"><span>Leaderboard after this game: {}</span></div>'.format(ratings(row)),
          '<div class="facts"><span>Game {}</span><span><a href="../history/index.html">All games</a></span></div></header>'.format(e(row["id"]))]
     if not g:
@@ -368,16 +410,16 @@ def rating_chart(rows):
         a += step
     spans, start = [], 0
     for i in range(1, len(rows) + 1):
-        if i == len(rows) or rows[i].get("ver") != rows[start].get("ver"):
-            spans.append((start, i - 1, rows[start].get("ver") or ""))
+        if i == len(rows) or ver(rows[i]) != ver(rows[start]):
+            spans.append((start, i - 1, ver(rows[start])))
             start = i
-    for k, (i, j, ver) in enumerate(spans):
+    for k, (i, j, v_) in enumerate(spans):
         left = (x(i - 1) + x(i)) / 2 if i else L
         right = (x(j) + x(j + 1)) / 2 if j + 1 < len(rows) else W - Rt
         if i:
             s.append('<line class="vline" x1="{0:.1f}" x2="{0:.1f}" y1="{1}" y2="{2}"/>'.format(left, T, H - Bt))
         if right - left >= 56:
-            s.append('<text class="ax vname" x="{:.1f}" y="{}" text-anchor="middle">{}</text>'.format((left + right) / 2, H - 8, e(ver)))
+            s.append('<text class="ax vname" x="{:.1f}" y="{}" text-anchor="middle">{}</text>'.format((left + right) / 2, H - 8, e(v_)))
     s.append('<polyline class="ln p" points="{}"/>'.format(" ".join("{:.1f},{:.1f}".format(x(i), y(a)) for i, a in enumerate(v))))
     pk = v.index(max(v))
     s.append('<circle class="pt p" cx="{:.1f}" cy="{:.1f}" r="4"/><text class="val" x="{:.1f}" y="{:.1f}" text-anchor="middle">{}</text>'.format(x(pk), y(v[pk]), x(pk), y(v[pk]) - 8, v[pk]))
@@ -437,7 +479,7 @@ def games_table(rows):
         b.append('<tr><td><a href="../games/{}.html">{}</a></td><td class="{}">{}{}</td><td class="n">{}–{}</td><td>{}</td><td class="n">{}</td><td>{}</td>'
                  '<td class="n">{} <small>({})</small></td></tr>'.format(
                      e(r["id"], quote=True), when(r["t0"]), {"w": "p", "l": "b"}.get(o, "mu"), e(res), " (counts as a loss)" if r.get("forfeit") and o == "l" else "",
-                     r["score"][0], r["score"][1], e(map_name(r["map"])), e(r.get("aim") or "–"), e(r.get("ver") or ""), num(r["r"][0]), signed(r["dr"][0])))
+                     r["score"][0], r["score"][1], e(map_name(r["map"])), e(aim(r) or "–"), e(ver(r)), num(r["r"][0]), signed(r["dr"][0])))
     return "".join(b) + "</tbody></table></div>"
 
 
@@ -493,7 +535,7 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
     if rows:
         tiles.append(("{} h {} m".format(played // 3600, played % 3600 // 60), "played in {} game{}".format(len(rows), "" if len(rows) == 1 else "s")))
         tiles.append((str(best), "longest winning streak"))
-        cur = [r for r in rows if r.get("ver") == now_ver]
+        cur = [r for r in rows if ver(r) == now_ver]
         if cur:
             tiles.append((wl(tally(cur)), "against the current BobbyBones ({})".format(e(now_ver))))
     b.append('<section class="pstats"><div class="stats pl-tiles">{}</div></section>'.format(
@@ -538,9 +580,13 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
                      s["dist"], tt("dist", "{}"), s["dmin"], tt("dmin", "{:.0f}"), s["ratio"], tt("ratio", "{:.2f}")))
         b.append('<div class="two2">{}{}</div>'.format("".join(w), "".join(p)))
     if rows:
-        vers = sorted(groups_of(rows, lambda r: r.get("ver") or "–"), key=lambda kv: -max(r["t0"] for r in kv[1]))
-        left = ['<section><h2>Against each BobbyBones</h2>', record_table("Version", vers, "b"), "<h2>By aim level</h2>",
-                record_table("Aim", sorted(groups_of(rows, lambda r: r.get("aim") or "–"))), "</section>"]
+        vers = sorted(groups_of(rows, lambda r: ver(r) or "–"), key=lambda kv: -max(r["t0"] for r in kv[1]))
+        left = ['<section><h2>Against each BobbyBones</h2>', record_table("Version", vers, "b")]
+        aimed = [r for r in rows if aim(r)]                  # (the aim levels: older games only)
+        if aimed:
+            left += ["<h2>By aim level</h2>", '<p class="sub">Games before 3.0d, the level picked with !aim.</p>',
+                     record_table("Aim", sorted(groups_of(aimed, aim)))]
+        left.append("</section>")
         hl = highlights(rows, lights)
         right = []
         if hl:
@@ -615,7 +661,7 @@ def player_pages(board, rows, lights, heats, maps):
         who = R.page_id(k)
         pp = people.get(k) or {}
         fr = pp.get("frags") or {}
-        srv = " + ".join(SERVERS.get(s, s.upper()) for s in sorted(fr) if sum(fr[s])) or ""
+        srv = " + ".join(server_name(s) for s in sorted(fr) if sum(fr[s])) or ""
         rs = by_who.get(who, [])
         for r in rs:
             if r["id"] in lights:
@@ -734,14 +780,15 @@ def minutes_svg(mins):
 def bobby_page(board, rows, lights, pages, rank, now_ver):
     """Bobby's page: rows = every game, newest first; lights = light() by game id; pages = the people with a page"""
     bp = board["players"][board["bobby"]]
-    cur = [r for r in rows if r.get("ver") == now_ver]
+    cur = [r for r in rows if ver(r) == now_ver]
     cl = [lights[r["id"]] for r in cur if r["id"] in lights]
-    duels = board.get("duels") or {}
+    duels = records(board)
     rec = lambda v: "{}–{}".format(*(list(v or [0, 0, 0]) + [0, 0])[:2])
     versions = {R.version_of(k[len(R.BOT):]): p for k, p in board["players"].items() if k.startswith(R.BOT)}
     best = max(((v, p) for v, p in versions.items() if p.get("games")), key=lambda kv: kv[1]["r"], default=(now_ver, bp))
     out = [nav("board", "../"), '<header class="pl-head"><div class="eyebrow">The bot · {}</div><h1 class="pname bo">BobbyBones {}</h1><div class="facts"><span>Rating {} ±{:.0f}</span>'
-           "<span>Best version {} at {}</span><span>US + EU servers</span></div></header>".format(e(rank), e(now_ver), num(bp["r"]), 2 * bp["rd"], e(best[0]), num(best[1]["r"]))]
+           "<span>Best version {} at {}</span><span>On {}</span></div></header>".format(e(rank), e(now_ver), num(bp["r"]), 2 * bp["rd"], e(best[0]), num(best[1]["r"]),
+                                                                          e(where(r.get("srv") for r in rows)))]
     cf, ca = sum(r["score"][1] for r in cur), sum(r["score"][0] for r in cur)
     c = {"w": 0, "q": 0}
     for r in cur:
@@ -762,9 +809,9 @@ def bobby_page(board, rows, lights, pages, rank, now_ver):
     if m and m["n"] >= MIN_GAMES_READ:
         good, bad = bobby_reads(m, mind)
         card = lambda rows_: "".join('<div class="stat"><b>{}</b><span>{}</span></div>'.format(a, d) for a, d in rows_) or '<p class="note">Nothing stands out yet.</p>'
-        out.append('<div class="two2"><section class="reads"><h2 class="b-h">Strengths right now</h2><p class="sub">{} against the people he has played, {} games with a full record, all aim levels.</p><div class="pl-hl">{}</div></section>'
+        out.append('<div class="two2"><section class="reads"><h2 class="b-h">Strengths right now</h2><p class="sub">{} against the people he has played, {} games with a full record{}.</p><div class="pl-hl">{}</div></section>'
                    '<section class="reads bad"><h2 class="p-h">Weaknesses right now</h2><p class="sub">Same games. These are where people beat him most clearly.</p><div class="pl-hl">{}</div></section></div>'.format(
-                       e(now_ver), m["n"], card(good), card(bad)))
+                       e(now_ver), m["n"], ", all aim levels" if any(aim(r) for r in cur) else "", card(good), card(bad)))
     by_who = {}
     for r in rows:
         if r.get("who") in pages:
@@ -779,7 +826,7 @@ def bobby_page(board, rows, lights, pages, rank, now_ver):
         def otable(head, part):
             b = ['<div class="tbl"><table class="num"><thead><tr><th>{}</th><th class="n">Won–lost</th><th class="n">Frags</th><th class="n">Share</th><th class="n">{}</th></tr></thead><tbody>'.format(head, e(now_ver))]
             for sh, who, rs, t in part:
-                nw = [r for r in rs if r.get("ver") == now_ver]
+                nw = [r for r in rs if ver(r) == now_ver]
                 tn = tally(nw) if nw else None
                 b.append('<tr><td class="p"><a class="plink" href="{}.html">{}</a></td><td class="n">{}–{}</td><td class="n">{}–{}</td><td class="n">{:.0%}</td><td class="n">{}</td></tr>'.format(
                     who, e(rs[0].get("name") or ""), t["l"], t["w"], num(t["a"]), num(t["f"]), sh, "{}–{}".format(tn["l"], tn["w"]) if tn else "–"))
@@ -798,8 +845,11 @@ def bobby_page(board, rows, lights, pages, rank, now_ver):
         over = ""
         if m:
             over = '<h2>Over a game</h2><p class="sub">Frags by minute, {}.</p>{}<div class="legend"><span><i class="key" style="background:var(--bobby)"></i>Bobby&rsquo;s frags</span><span><i class="key" style="background:var(--player)"></i>People&rsquo;s frags</span><span>minute of the game</span></div>'.format(e(now_ver), minutes_svg(m["mins"]))
-        out.append('<div class="two2"><section><h2>By map</h2><p class="sub">{0}. A map with one or two games says little.</p>{1}</section><section><h2>By aim level</h2><p class="sub">{0}. The level the player picks with !aim.</p>{2}{3}</section></div>'.format(
-            e(now_ver), side_table("Map", groups_of(cur, lambda r: map_name(r["map"]))), side_table("Aim", groups_of(cur, lambda r: r.get("aim") or "–")), over))
+        aimed = [r for r in cur if aim(r)]                   # (the aim levels: versions before 3.0d only)
+        by_aim = '<h2>By aim level</h2><p class="sub">{}. The level the player picked with !aim.</p>{}'.format(
+            e(now_ver), side_table("Aim", groups_of(aimed, aim))) if aimed else ""
+        out.append('<div class="two2"><section><h2>By map</h2><p class="sub">{0}. A map with one or two games says little.</p>{1}</section><section>{2}{3}</section></div>'.format(
+            e(now_ver), side_table("Map", groups_of(cur, lambda r: map_name(r["map"]))), by_aim, over))
     if m:
         b_w, p_w, sec = m["w"]["b"], m["w"]["p"], float(m["sec"])
         wr = ['<section><h2>Weapons</h2><p class="sub">{}: Bobby against the people he played, whose numbers are in brackets. The bar is his share of the frags with that weapon.</p><div class="tbl"><table class="num"><thead><tr><th>Weapon</th><th class="n">Frags</th><th>His share</th><th class="n">In hand</th><th class="n">Accuracy</th></tr></thead><tbody>'.format(e(now_ver))]
@@ -838,7 +888,7 @@ def bobby_page(board, rows, lights, pages, rank, now_ver):
             kn.append("</tbody></table></div></section>")
             kn = "".join(kn)
         out.append('<div class="two2">{}{}</div>'.format("".join(wr), kn))
-    vs = sorted(groups_of(rows, lambda r: r.get("ver") or "–"), key=lambda kv: -max(r["t0"] for r in kv[1]))
+    vs = sorted(groups_of(rows, lambda r: ver(r) or "–"), key=lambda kv: -max(r["t0"] for r in kv[1]))
     if vs:
         b = ['<section><h2>Every version</h2><p class="sub">Rating against people, newest first. Share is of the frags in full games and quits.</p><div class="tbl"><table class="num"><thead><tr><th>Version</th><th class="n">Rating</th><th class="n">Games</th><th class="n">Won–lost</th><th class="n">Quit</th><th class="n">Frags</th><th class="n">Share</th></tr></thead><tbody>']
         for v, rs in vs:
@@ -847,7 +897,8 @@ def bobby_page(board, rows, lights, pages, rank, now_ver):
                 e(v), " <small>now</small>" if v == now_ver else "", num(versions[v]["r"]) if versions.get(v, {}).get("games") else "–", t["g"], t["l"], t["w"], t["q"], num(t["a"]), num(t["f"]), max(0, t["a"]) / max(1, max(0, t["a"]) + max(0, t["f"]))))
         b.append("</tbody></table></div></section>")
         out.append("".join(b))
-    out.append('<div class="notes"><p>Won&ndash;lost counts full ten-minute duels from Bobby&rsquo;s side. Numbers in brackets are the people he played, in the same games. Strengths and weaknesses are worked out afresh from the games of the version playing now, over all aim levels. Games go back 180 days.</p></div>')
+    out.append('<div class="notes"><p>Won&ndash;lost counts full ten-minute duels from Bobby&rsquo;s side. Numbers in brackets are the people he played, in the same games. Strengths and weaknesses are worked out afresh from the games of the version playing now{}. Games go back 180 days.</p></div>'.format(
+        ", over all aim levels" if any(aim(r) for r in cur) else ""))
     return page("BobbyBones – BobbyBones Player", "\n".join(out), "../", ("site.js",), "BobbyBones against everyone on its Quake Live duel servers: strengths, weaknesses and opponents")
 
 

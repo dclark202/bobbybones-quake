@@ -1,17 +1,17 @@
 """board_page.py: the public leaderboard page from the shared board (owner, 2026-10-23).
 
-    python3 tools/board_page.py board.json <out folder> [--history history.json --games <summaries> [--games <more>]
-                                                         --maps data/maps --items plugins/duel_items.json]
+    python3 tools/board/board_page.py board.json <out folder> [--history history.json --games <summaries> [--games <more>]
+                                                         --maps data/maps --items tools/board/duel_items.json]
         writes <out folder>/index.html, README.md and .nojekyll and, with --history, the game history and the game reports
-        (tools/board_games.py: history/, games/, maps/, assets/); prints the site's content hash (without its times) on
+        (tools/board/board_games.py: history/, games/, maps/, assets/); prints the site's content hash (without its times) on
         the last line
 
-board.json is tools/board_merge.py's. The page shows what the servers' !top shows, for everyone: the in-game name a
-person was last seen with, the rating (Glicko-1 per counted game, plugins/ratings.py), the frags with BobbyBones, the full duel
+board.json is tools/board/board_merge.py's. The page shows what the servers' !top shows, for everyone: the in-game name a
+person was last seen with, the rating (Glicko-1 per counted game, server/plugin/ratings.py), the frags with BobbyBones, the full duel
 games against him (won-lost, and on which server), and BobbyBones' own line. Nothing else leaves: no Steam id, no
 anonymous key, no QLStats number. A person who said !anonymous (board.json "private") is "Anonymous" here too: his rating
 after his last game is on the game history, so a name beside it on the board would give him away. The site is published
-by the server that merges the board, a few minutes after a change (private/tools/board/publish.sh).
+by the server that merges the board, a few minutes after a change (private/board/publish.sh).
 """
 import argparse
 import hashlib
@@ -22,7 +22,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for p_ in (HERE, os.path.join(os.path.dirname(HERE), "plugins")):
+for p_ in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "server", "plugin")):   # (a copy beside ratings.py on the server, or the repo's server/plugin/)
     if os.path.exists(os.path.join(p_, "ratings.py")):
         sys.path.insert(0, p_)
         break
@@ -35,15 +35,9 @@ README = ("# BobbyBones leaderboard\n\nThe public board of people against BobbyB
           "a game. The bot itself: " + REPO + "\n")
 
 def site_css():
-    """the game history's stylesheet (tools/board_site/site.css), inline so the front page stands alone"""
+    """the game history's stylesheet (tools/board/board_site/site.css), inline so the front page stands alone"""
     with open(os.path.join(BG.SITE, "site.css"), encoding="utf-8") as f:
         return f.read()
-
-
-def vname(net):
-    """v0.3.10 for duel_gru_v0_3_10; the run's short name for the old ones (v14end)"""
-    v = R.version_of(net)
-    return R.label(net) if v == str(net) else v
 
 
 def wld(r, draws=True):
@@ -52,7 +46,7 @@ def wld(r, draws=True):
 
 
 def render(b, stamp, linked=False):
-    """linked: the site has the people's pages (tools/board_games.py), so a name links to them"""
+    """linked: the site has the people's pages (tools/board/board_games.py), so a name links to them"""
     players = b["players"]
     bobby = b.get("bobby")
     rows = R.Table()
@@ -63,10 +57,10 @@ def render(b, stamp, linked=False):
     e = html.escape
     out = []
     bp = players.get(bobby) if bobby else None
-    ver = vname(bobby[len(R.BOT):]) if bobby else "-"
+    ver = R.version_of(bobby[len(R.BOT):]) if bobby else "-"
     if bp is not None:
         n, of = rows.rank(bobby, bobby)
-        rec_all, rec_now = (b.get("duels") or {}).get("all", [0, 0, 0]), (b.get("duels") or {}).get(ver, [0, 0, 0])
+        rec_all, rec_now = BG.records(b).get("all", [0, 0, 0]), BG.records(b).get(ver, [0, 0, 0])
         tot = bp["won"] + bp["lost"]
         out.append('<section class="bobby"><h2>{} {}</h2><div class="stats">'.format(
             '<a class="plink" href="players/bobby.html">BobbyBones</a>' if linked else "BobbyBones", e(ver)))
@@ -85,11 +79,12 @@ def render(b, stamp, linked=False):
     for n, k, p in ranked + unranked:
         num = n if n else '<small title="ranked from the first full game">&ndash;</small>'
         if k == bobby:
-            rec = (b.get("duels") or {}).get("all") or [0, 0, 0]
+            rec = BG.records(b).get("all") or [0, 0, 0]
             out.append('<tr class="me" data-name="bobbybones"><td class="n">{}</td><td class="nm">{} <small>{}</small></td>'
                        '<td class="n">{:.0f} <small>&plusmn;{:.0f}</small></td><td class="n">{}</td><td class="n">{} <small>(his own)</small></td>'
-                       '<td class="n"><small>the bot</small></td><td>both</td></tr>'.format(
-                           num, '<a class="plink" href="players/bobby.html">BobbyBones</a>' if linked else "BobbyBones", e(ver), p["r"], 2 * p["rd"], sum(rec), wld(rec)))
+                       '<td class="n"><small>the bot</small></td><td>{}</td></tr>'.format(
+                           num, '<a class="plink" href="players/bobby.html">BobbyBones</a>' if linked else "BobbyBones", e(ver), p["r"], 2 * p["rd"], sum(rec), wld(rec),
+                           " + ".join(BG.server_name(s) for s in sorted(b.get("servers") or [])) or "-"))
             continue
         pp = people.get(k) or {}
         nm = "Anonymous" if (k in private or not p.get("name") or p["name"] == k) else p["name"]
@@ -115,7 +110,7 @@ def render(b, stamp, linked=False):
     if unranked:
         out.append("<p>A player is ranked from their first full game; {} {} not ranked yet (# &ndash;).</p>".format(
             len(unranked), "is" if len(unranked) == 1 else "are"))
-    out.append("<p>The rating counts games won and lost against BobbyBones, on either server: Glicko-1, one update per game; everyone starts "
+    out.append("<p>The rating counts games won and lost against BobbyBones on " + e(BG.where(b.get("servers") or [])) + ": Glicko-1, one update per game; everyone starts "
                "at 1500. A quit counts as a loss if the player quitting is behind after more than 5 minutes; any other quit does not count. "
                "A difference of 100 points means the higher one wins about 64% of the games between the two. &plusmn; is twice the "
                "rating's uncertainty, which is large after only a few games. Frags are shown beside the rating and do not move it.</p>")
@@ -150,10 +145,10 @@ def trend_svg(trend, bobby):
     for i, (k, p) in enumerate(trend):
         now = k == bobby
         s.append('<circle class="{}" cx="{:.1f}" cy="{:.1f}" r="{}"><title>{} {:.0f}</title></circle>'.format(
-            "pt now" if now else "pt", x(i), y(p["r"]), 5 if now else 3.5, e(vname(k[len(R.BOT):])), p["r"]))
+            "pt now" if now else "pt", x(i), y(p["r"]), 5 if now else 3.5, e(R.version_of(k[len(R.BOT):])), p["r"]))
         s.append('<text class="val" x="{:.1f}" y="{:.1f}" text-anchor="middle">{:.0f}</text>'.format(x(i), y(p["r"]) - 10, p["r"]))
         s.append('<text class="ax{}" x="{:.1f}" y="{}" text-anchor="middle">{}</text>'.format(
-            " nowt" if now else "", x(i), H - Bt + 24, e(vname(k[len(R.BOT):]))))
+            " nowt" if now else "", x(i), H - Bt + 24, e(R.version_of(k[len(R.BOT):]))))
     s.append("</svg></div>")
     return "".join(s)
 
@@ -175,10 +170,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("board")
     ap.add_argument("out")
-    ap.add_argument("--history", default=None, help="tools/board_merge.py --history-out")
-    ap.add_argument("--games", action="append", default=[], help="folders of game summaries (tools/game_summary.py)")
+    ap.add_argument("--history", default=None, help="tools/board/board_merge.py --history-out")
+    ap.add_argument("--games", action="append", default=[], help="folders of game summaries (tools/board/game_summary.py)")
     ap.add_argument("--maps", default=None, help="the walking graphs (data/maps/nav_<map>_sim.json)")
-    ap.add_argument("--items", default=None, help="plugins/duel_items.json (the maps' big items)")
+    ap.add_argument("--items", default=None, help="tools/board/duel_items.json (the maps' big items)")
     a = ap.parse_args()
     src, out_dir = a.board, a.out
     b = R.load_board(src)
