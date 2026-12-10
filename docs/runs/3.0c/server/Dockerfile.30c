@@ -4,7 +4,7 @@
 # unchanged since 0fea19a (git diff --stat 0fea19a <commit> on them is empty), and nothing under sim/, plugins/ or tools/ was deleted since,
 # so the result is what Dockerfile.reuse would build, without fetching the base system or packages again (built with --network none).
 # The context is the first repository's root:
-#   docker build --network none -f <this file> -t qlbot:30c-<commit> C:\Users\dacla\Documents\gh\BobbyBones
+#   docker build --network none -f <this file> -t qlbot:30c-<commit> <the first repository>
 ARG BASE=qlbot:30b-0fea19a
 FROM ${BASE}
 COPY sim /sim

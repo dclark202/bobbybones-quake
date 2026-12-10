@@ -1,6 +1,6 @@
 # 3.0d: the numbers the card rests on, and where each was read
 
-"First repository" is `C:\Users\dacla\Documents\gh\BobbyBones` (3.0c ran there at commit `47f2017`). "Carry" is this repository's
+"First repository" is `../BobbyBones`, beside this repository (3.0c ran there at commit `47f2017`). "Carry" is this repository's
 branch `carry` at `01790e2`, the same game split into files. Read by the design session on 2026-12-07 unless a line says otherwise.
 
 ## 1. He does not choose the enemy

@@ -5,7 +5,7 @@ the 3.0c train session as well with whatever aim_a/b config wins. I want this ou
 this folder, so that this repository's `CLAUDE.md` is its rules.
 
 Read first: `docs/research/AIM.md` (the whole of it: the measurements, the two configs, the tests), `STATE.md`, `WORKLOG.csv`, and
-in the first repository (`C:\Users\dacla\Documents\gh\BobbyBones`) `docs/runs/3.0/3.0b/CARD.md`, `BUILD.md`, `REPORT.md`,
+in the first repository (`../BobbyBones`, beside this repository) `docs/runs/3.0/3.0b/CARD.md`, `BUILD.md`, `REPORT.md`,
 `PLAYED.md`, and `docs/runs/2.4/2.4i/CARD.md`.
 
 ## What 3.0c is

@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 OUT = os.path.join(HERE, "ammo_packs.json")
 MAPS = ("aerowalk", "battleforged", "bloodrun", "campgrounds", "cure", "furiousheights", "hektik", "lostworld", "sinister", "toxicity")
-BB = r"C:\Users\dacla\Documents\gh\BobbyBones"
+BB = os.path.join(os.path.dirname(ROOT), "BobbyBones")   # the first repository, beside this one
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 BELOW = 0x00004000
 

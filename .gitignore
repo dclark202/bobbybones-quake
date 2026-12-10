@@ -16,3 +16,7 @@ private/
 *.log
 # worktrees made by agent sessions
 .claude/worktrees/
+# internal reviews: for the owner and his sessions only, never tracked (owner 12-10, W-112)
+*GEMINI_REVIEW*
+*CLAUDE_REVIEW*
+docs/runs/*/REVIEW.md

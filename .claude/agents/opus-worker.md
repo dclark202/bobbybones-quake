@@ -13,7 +13,7 @@ to you:
 
 - **Never delete anything**: no `rm`, `Remove-Item`, `rmdir`, `git clean`, `git reset --hard`, `git checkout --`, `git worktree remove`.
   Moving tracked files with `git mv` is fine.
-- **The first repository** (`C:\Users\dacla\Documents\gh\BobbyBones`) is read-only for you unless the brief says otherwise. A run
+- **The first repository** (`../BobbyBones`, beside this repository) is read-only for you unless the brief says otherwise. A run
   may be training there: never touch its files, its processes or its cores. `STATE.md` says what you may use while it runs.
 - **Do only what the brief asks.** Do not start a training run, a server, docker or a job on the graphics card unless the brief
   says the owner's go is given for exactly that. Never stop a process you did not start; to stop one of yours, match its own

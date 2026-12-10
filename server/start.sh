@@ -1,6 +1,6 @@
 #!/bin/bash
 # The game server with Bobby, one start for the local play test and the public server (docs/runs/3.0d/server/SERVER.md).
-#   bash server/start.sh [map]                  local: unlisted, no password, port 27970, the mind view and the games site on the PC
+#   bash server/start.sh [map]                  local: unlisted, no password, port 27970
 #   PUBLIC=1 HOSTNAME_QL="<name>" bash server/start.sh [map]
 #                                               public: listed, restarts always, the QLStats lookup on
 # Builds the image qlbot:<this repository's commit> (server/Dockerfile) if it is not there, from the commit itself (git archive of the
@@ -22,9 +22,8 @@
 #   from $DATA_ROOT/owner.env, a file outside git), IMAGE (default qlbot:<commit>), BOBBY_UPDATED (YYYY-MM-DD: the day the welcome
 #   says he was updated; default the save's file date, server/plugin/duelbot.py), PASSWORD (the game's password, g_password;
 #   default none: a private spar sets one)
-#   local only: MIND_PORT (8765), GAMES_PORT (8766: the next free pair from there), NO_HELPERS=1, HELPERS_ONLY=1 (the helpers alone,
-#   for a running container), DUEL_OPP=bot (the game's own bot when nobody is on), DUEL_BOT_SKILL (5), BOBBY_RECORD=1 (the brain
-#   records every frame: server/check_inputs.py), RM=1 (a check's container: gone when stopped), PY (the Python that runs the helpers)
+#   local only: DUEL_OPP=bot (the game's own bot when nobody is on), DUEL_BOT_SKILL (5), BOBBY_RECORD=1 (the brain records every
+#   frame: server/check_inputs.py), RM=1 (a check's container: gone when stopped)
 set -e
 export MSYS_NO_PATHCONV=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -46,21 +45,6 @@ if [ "$PUBLIC" = "1" ]; then                                  # (an exact 1: Win
 fi
 [ -f "$SAVE" ] || { echo "REFUSED: no save at $SAVE"; exit 1; }
 [ -d "$DATA_ROOT/game" ] || { echo "REFUSED: no $DATA_ROOT/game (the walking maps and their tables)"; exit 1; }
-start_helpers() {                                             # (the mind view and the games site, hidden; they end with the container)
-    command -v powershell >/dev/null 2>&1 || { echo "no helpers here (they run on the PC)"; return 0; }
-    PY="${PY:-$USERPROFILE/anaconda3/python.exe}"
-    free_port() { p=$1; while netstat -an | grep -qE "[:.]$p +.*LISTENING"; do p=$((p + 2)); done; echo "$p"; }
-    MV=$(free_port "${MIND_PORT:-8765}"); LG=$(free_port "${GAMES_PORT:-8766}")
-    PYW="$(cygpath -w "$(dirname "$PY")")\\pythonw.exe"
-    powershell -NoProfile -Command "Start-Process '$PYW' -ArgumentList 'server\\helpers.py','--container','$NAME','--data','$(cygpath -w "$DATA")','--mind-port','$MV','--games-port','$LG' -WindowStyle Hidden -WorkingDirectory '$(pwd -W)'" </dev/null >/dev/null 2>&1
-    echo "mind view http://localhost:$MV/  games site http://localhost:$LG/history/ (server/helpers.py; they end ten minutes after the container stops)"
-}
-if [ -n "$HELPERS_ONLY" ]; then                               # HELPERS_ONLY=1: the helpers alone, for a container brought back by docker start
-    [ "$PUBLIC" != "1" ] || { echo "REFUSED: no helpers on a public server"; exit 1; }
-    [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" = "true" ] || { echo "REFUSED: container $NAME is not running"; exit 1; }
-    start_helpers
-    exit 0
-fi
 CODE="game settings teacher checks runtime server"
 if [ "$CHECKOUT" = 1 ]; then
     DIRTY="$(git status --porcelain -- $CODE)"
@@ -77,9 +61,9 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
 fi
 mkdir -p "$DATA"
 LOG0="$(cat "$DATA/duelbot.log" 2>/dev/null | wc -l)"
-for f in "$DATA_ROOT/owner.env" "$(dirname "$DATA_ROOT")/../BobbyBones/data/owner.env"; do   # (the owner's Steam id: his file outside
-    [ -z "$QLX_OWNER" ] && [ -f "$f" ] && QLX_OWNER="$(grep '^QLX_OWNER=' "$f" | cut -d= -f2 | tr -d '\r')"   # git; the first
-done                                                          # repository's copy read where this one has none)
+if [ -z "$QLX_OWNER" ] && [ -f "$DATA_ROOT/owner.env" ]; then   # (the owner's Steam id: his file outside git; none: no owner)
+    QLX_OWNER="$(grep '^QLX_OWNER=' "$DATA_ROOT/owner.env" | cut -d= -f2 | tr -d '\r')"
+fi
 if [ "$PUBLIC" = "1" ]; then
     # listed; back after a crash or a reboot; the QLStats lookup (server/plugin/ladder.py); Bobby counted
     # as a player in the server list (minqlx/botctl.c); the watchdog's server query (server/config/watchdog.sh)
@@ -95,7 +79,6 @@ docker run -d --name "$NAME" "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_O
     -v "$(winpath "$SAVE"):/save/policy.pt:ro" \
     "$IMAGE" +set net_port "$PORT" +set sv_master "$LISTED" +set sv_hostname "$HOST_NAME" +set g_password "${PASSWORD:-}" >/dev/null
 echo "container $NAME from $IMAGE: port $PORT, map $MAP, $([ "$LISTED" = 1 ] && echo "listed as \"$HOST_NAME\"" || echo unlisted), $([ -n "$PASSWORD" ] && echo "a password" || echo "no password"); run $RUN; data $DATA"
-[ "$PUBLIC" != "1" ] && [ -z "$NO_HELPERS" ] && start_helpers
 for i in $(seq 1 60); do                                     # (the lines this start wrote: the log is kept across starts)
     tail -n +"$((LOG0 + 1))" "$DATA/duelbot.log" 2>/dev/null | grep -q "brain ready\|brain failed" && break
     sleep 3

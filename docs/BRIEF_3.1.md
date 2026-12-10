@@ -1,7 +1,7 @@
 # The brief: build the meld (3.1) in this repository
 
 Written 2026-12-05 by the planning session of the first repository, on the owner's word. For a session started in this folder
-(`C:\Users\dacla\Documents\gh\qlbot2`), so that this repository's `CLAUDE.md` is its rules.
+(this repository), so that this repository's `CLAUDE.md` is its rules.
 
 ---
 
@@ -19,7 +19,7 @@ words, no odds. Do what he asks and no more; a question is not a go.
 
 1. `CLAUDE.md`, `STATE.md`, `WORKLOG.csv`, `BACKLOG.md` here, and the memory index. Then `docs/design/STRATEGY_PLAN.md`: the
    long-term plan for strategy, which every part's design page is read against.
-2. In the first repository (`C:\Users\dacla\Documents\gh\BobbyBones`, read only): `docs/design/PROPOSAL_2026-12-05.md`. The
+2. In the first repository (`../BobbyBones`, beside this repository, read only): `docs/design/PROPOSAL_2026-12-05.md`. The
    status block at its top holds the owner's decisions and wins over the text below it. Part 2 is this repository, Part 3 the
    student's architecture with the two literature reads, Part 4 the audit (twenty places where the old build did less than its
    name said).
