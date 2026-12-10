@@ -6,7 +6,8 @@
                             user's own Quake Live) and without anything built here (the engine library, its objects, a test's
                             folder): repo/ (the files game/DATA_FILES.tsv lists, maps left out), ways_between/, spot_facts/, places/
   bobbybones-3.0d.zip       data/runs/duel_gru_3_0d/: 3.0d's end, the save the local server plays (policy.pt) and a start a run can
-                            continue from (teacher/train/start30.py: policy.pt, opt.pt, metrics.jsonl, snapshots/ with only the league
+                            continue from as a new run (policy.pt without its run-update count; teacher/train/start30.py:
+                            policy.pt, opt.pt, metrics.jsonl, snapshots/ with only the league
                             files the trainer loads: the last 8 snap_*.pt and every anchor_*.pt), and control_30c_end.pt, the control
                             its checks play against
 
@@ -58,19 +59,24 @@ def _same_tensors(a, b, path=""):
     return True
 
 
-def scrubbed(src, tmp):
-    """src, or a copy in tmp with the owner's folders taken out of it (proved: every tensor equal, no folder left)"""
+def scrubbed(src, tmp, as_start=False):
+    """src, or a copy in tmp with the owner's folders taken out of it (proved: every tensor equal, no folder left).
+    as_start: the save made a run's start: without its run-update count (teacher/train/settings30.py run_clock: a start's copy holds
+    none, so a new run's clock begins at 0; a finished run's end holds its own count and the trainer refuses it as a start)"""
     if src.endswith(".pt"):
         with open(src, "rb") as f:
-            if not HOME.search(f.read().decode("latin-1")):
+            if not HOME.search(f.read().decode("latin-1")) and not as_start:
                 return src
         import torch
         ck = torch.load(src, weights_only=False, map_location="cpu")
         new = _swap(ck)
+        if as_start and isinstance(new, dict):
+            new.pop("run_updates", None)
         dst = os.path.join(tmp, hashlib.sha256(src.encode()).hexdigest()[:16] + ".pt")
         torch.save(new, dst)
         back = torch.load(dst, weights_only=False, map_location="cpu")
-        assert _same_tensors(ck, back), "{}: a tensor changed in the scrub".format(src)
+        ref = {k: v for k, v in ck.items() if k != "run_updates"} if as_start and isinstance(ck, dict) else ck
+        assert _same_tensors(ref, back), "{}: a tensor changed in the scrub".format(src)
         with open(dst, "rb") as f:
             assert not HOME.search(f.read().decode("latin-1")), "{}: the owner's folder still in it".format(src)
         return dst
@@ -96,7 +102,7 @@ def write(zip_path, members):
     os.makedirs(tmp, exist_ok=True)
     with zipfile.ZipFile(zip_path + ".tmp", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for src0, arc in members:
-            src = scrubbed(src0, tmp)
+            src = scrubbed(src0, tmp, as_start=arc.endswith("/duel_gru_3_0d/policy.pt"))
             n_scrub += src != src0
             h = hashlib.sha256()
             with open(src, "rb") as f:
