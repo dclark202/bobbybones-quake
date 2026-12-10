@@ -57,7 +57,6 @@ COPY server /qlbot2/server
 COPY server/plugin /ql/minqlx-plugins
 COPY server/config/duel.cfg server/config/mappool_lab_duel.txt server/config/workshop.txt /ql/baseq3/
 RUN chmod +x /ql/run_server_x64_minqlx.sh /qlbot2/server/config/entrypoint.sh /qlbot2/server/config/watchdog.sh \
- && mkdir -p /tmp/practice /opt/py/bin && ln -s /usr/local/bin/python3.12 /opt/py/bin/python3.12
-# (/opt/py/bin/python3.12: the path server/plugin/duelbot.py starts the brain with, the same one Python)
+ && mkdir -p /tmp/practice
 EXPOSE 27960/udp
 ENTRYPOINT ["/qlbot2/server/config/entrypoint.sh"]
