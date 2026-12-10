@@ -1,17 +1,24 @@
-"""The brain process of the play-test server (WORKLOG W-081): server/seat.py's game and network for one map and one aim level, under the
-pinned interpreter (settings/interpreter.toml; in the image /opt/py/bin/python3.12). The plugin (server/plugin/duelbot.py, in minqlx's own
-Python) starts one per map and aim level and speaks to it over its standard input and output:
+"""The brain process of the server (WORKLOG W-081): server/seat.py's game and network for one map, under the pinned interpreter
+(settings/interpreter.toml; in the image /opt/py/bin/python3.12). He plays with the save's own per-player block, whole. The plugin
+(server/plugin/duelbot.py, in minqlx's own Python) starts one per map and speaks to it over its standard input and output:
 
-    python server/brain.py --save <policy.pt> [--run <name>] --map <name> --aim default|max --data <folder> [--record] [--mind]
+    python server/brain.py --save <policy.pt> [--run <name>] --map <name> --data <folder> [--record] [--mind]
 
 A message is 4 bytes of length (big-endian) and a pickle of plain Python values. The brain writes ("ready", describe()) once its game is
 built; then for each ("frame", snapshot) it answers ("cmd", {cmd, ...}) or ("error", text); ("mind", on) turns the mind view's log
 (mind.jsonl in the data folder) on or off; ("close", None) ends it. It ends by itself when its input closes (the plugin, or the server,
-is gone). Its own log: brain_<map>_<aim>.log in the data folder (the plugin opens it as the process's standard error).
+is gone). Its own log: brain_<map>.log in the data folder (the plugin opens it as the process's standard error). A frame's answer carries
+the items taken that frame (pickups: [seat, item class]) and the time of his inputs (observe) and of the network, in ms (timing.txt).
+
+Once the game is built, what is alive is moved out of the garbage collector's sight (gc.freeze: as the first repository's servers did with
+DUEL_GC_FREEZE=1 since 2026-10-30): a full collection then looks only at what was made since, not at the game's and the network's tens of
+thousands of objects, inside a frame the game waits for. It changes no number he computes. Its log line every 2,400 frames gives the
+collections since (by generation), the longest and the total.
 
 --record: every frame's snapshot, the actions played, his 907 inputs as the network read them (before the norm) and his output scores, into
 record/<start>_<map>_<k>.pkl in the data folder (2,000 frames a file): what server/check_inputs_30d.py replays."""
 import argparse
+import gc
 import json
 import os
 import pickle
@@ -72,7 +79,6 @@ def main():
     ap.add_argument("--save", required=True)
     ap.add_argument("--run", default=None, help="the run's name (its folder's)")
     ap.add_argument("--map", required=True)
-    ap.add_argument("--aim", default="default")
     ap.add_argument("--data", required=True)
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--mind", action="store_true")
@@ -85,7 +91,7 @@ def main():
     from server.seat import ServerGame
     t0 = time.time()
     try:
-        g = ServerGame(a.save, a.map, aim=a.aim, seed=a.seed, run=a.run)
+        g = ServerGame(a.save, a.map, seed=a.seed, run=a.run)
         desc = plain(g.describe())
     except Exception:                                        # noqa: BLE001
         log("could not build the game: " + traceback.format_exc())
@@ -96,7 +102,7 @@ def main():
     log("ready: {}".format(json.dumps(desc)))
     write_msg(fout, ("ready", desc))
     try:                                                     # (what this brain plays under, for server/check_settings_30d.py)
-        with open(os.path.join(a.data, "served_{}_{}.json".format(a.map, a.aim)), "w") as f:
+        with open(os.path.join(a.data, "served_{}.json".format(a.map)), "w") as f:
             json.dump(plain(dict(g.served(), t=round(time.time(), 2), desc=desc)), f, indent=1)
     except Exception:                                        # noqa: BLE001 - never in the way of play
         log("served settings not written: " + traceback.format_exc())
@@ -106,7 +112,7 @@ def main():
         mind.write(json.dumps(g.mind_meta()) + "\n")
         mind.flush()
     rec_dir = os.path.join(a.data, "record")
-    rec, rec_k, rec_tag = [], 0, "{}_{}_{}".format(time.strftime("%Y%m%d-%H%M%S"), a.map, a.aim)
+    rec, rec_k, rec_tag = [], 0, "{}_{}".format(time.strftime("%Y%m%d-%H%M%S"), a.map)
     if a.record:
         os.makedirs(rec_dir, exist_ok=True)
 
@@ -114,9 +120,23 @@ def main():
         nonlocal rec, rec_k
         if rec:
             with open(os.path.join(rec_dir, "{}_{:03d}.pkl".format(rec_tag, rec_k)), "wb") as f:
-                pickle.dump(dict(rec=rec, desc=desc, save=g.save, map=a.map, aim=a.aim, seed=a.seed), f, protocol=4)
+                pickle.dump(dict(rec=rec, desc=desc, save=g.save, map=a.map, seed=a.seed), f, protocol=4)
             rec_k += 1
             rec = []
+    gcs = [0.0, [0, 0, 0], 0.0, 0.0]                         # (a collection's start, collections by generation, the longest and the total ms)
+
+    def gc_cb(phase, info):
+        if phase == "start":
+            gcs[0] = time.perf_counter()
+        else:
+            ms = (time.perf_counter() - gcs[0]) * 1000.0
+            gcs[1][info["generation"]] += 1
+            gcs[2], gcs[3] = max(gcs[2], ms), gcs[3] + ms
+    gc.callbacks.append(gc_cb)
+    t_ = time.perf_counter()
+    gc.collect()
+    gc.freeze()
+    log("gc: {} objects frozen after the build ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
     times, nf, errs = [], 0, 0
     every = int(g.side.BEL_L["every"])
     while True:
@@ -148,7 +168,8 @@ def main():
             write_msg(fout, ("error", tb[-1500:]))
             continue
         dt = time.perf_counter() - ts
-        reply = dict(cmd=list(out["cmd"]), visible=out["visible"], intent=out["intent"], events=plain(out["events"]), ms=round(1000 * dt, 2))
+        reply = dict(cmd=list(out["cmd"]), visible=out["visible"], intent=out["intent"], events=plain(out["events"]), ms=round(1000 * dt, 2),
+                     pickups=plain(out["pickups"]), ms_inputs=round(float(out["ms_inputs"]), 3), ms_network=round(float(out["ms_network"]), 3))
         write_msg(fout, ("cmd", reply))
         nf += 1
         times.append(dt)
@@ -168,9 +189,10 @@ def main():
                 mind = None
         if len(times) >= 2400:
             t_ = np.array(times) * 1000.0
-            log("frames {}: the brain's time a frame median {:.2f} ms, p99 {:.2f}, max {:.2f}; errors {}".format(
-                nf, float(np.median(t_)), float(np.percentile(t_, 99)), float(t_.max()), errs))
+            log("frames {}: the brain's time a frame median {:.2f} ms, p99 {:.2f}, max {:.2f}; errors {} | gc {}/{}/{} max {:.1f} total {:.0f} ms frozen".format(
+                nf, float(np.median(t_)), float(np.percentile(t_, 99)), float(t_.max()), errs, *gcs[1], gcs[2], gcs[3]))
             times = []
+            gcs[1], gcs[2], gcs[3] = [0, 0, 0], 0.0, 0.0
     if a.record:
         flush_rec()
     if mind is not None:

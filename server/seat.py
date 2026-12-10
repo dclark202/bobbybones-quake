@@ -4,8 +4,10 @@ are the checks' one player (checks/torch_seats.py: teacher/torch_policy.py's net
 plugin (server/plugin/duelbot.py) sends the real game's state each frame (a "snapshot", plain Python values) and plays the command this
 returns. The brain process (server/brain.py) runs this under the pinned interpreter (settings/interpreter.toml).
 
-    g = ServerGame(save, mapname, aim="default")      the game built under the save's own per-player block (rule 10)
-    out = g.frame(snap)                                 one frame: out["cmd"] = (forward, side, up, buttons, weapon (the game's number), pitch, yaw)
+    g = ServerGame(save, mapname)                       the game built under the save's own per-player block, whole (rule 10)
+    out = g.frame(snap)                                 one frame: out["cmd"] = (forward, side, up, buttons, weapon (the game's number), pitch, yaw);
+                                                        out["pickups"] = [(seat, item class)] taken this frame; out["ms_inputs"] the time of
+                                                        observe() (his inputs), out["ms_network"] of the network and its draw, in ms
 
 One frame, in step()'s own order (game/game_step.py), with the real game in place of the phases that move the world:
   his respawn (the game's own _fresh) and every seat filled from the real game (place, speed, ground, view, health, armor, weapons, ammo,
@@ -25,6 +27,7 @@ import json
 import math
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -34,14 +37,10 @@ for _p in (ROOT, os.path.join(ROOT, "game")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from server.plugin.ratings import version_of               # noqa: E402 - the version name of a run (duel_gru_3_0d -> 3.0d), the board's one rule
+
 QLNUM = {"rl": 5, "rg": 7, "lg": 6, "mg": 2, "sg": 3, "gl": 4, "pg": 8, "hmg": 14, "g": 1}     # the game's weapon numbers
 GAME_SECS = 600.0                                            # a whole game as he trained on them (the game's GAME_LEN; checked at start)
-AIM_LEVELS = ("default", "max")
-# "max" (as 3.0c's server's, first repository tools/aim2_levels.py TABLE10_MAX): every perception and reaction limit of his per-player
-# block that can be taken off, taken off; the hand as trained. Names of TABLE10_MAX that are not in a 3.0d save's block (AIM_LEVEL, a
-# first-repository switch; SM_FACE_DEG, a game setting of the settings file, not a per-player one) are not changed.
-AIM_MAX = {"eyes": dict(REACT_MS=25.0, ACQUIRE_MS=25.0, PERCEPT_SIGMA=0.0, FLINCH_PER_DMG=0.0, FLINCH_MAX=0.0, VEL_DELAY_MS=25.0,
-                        PROJ_NOTICE_MS=25.0, PROJ_READ_MS=25.0, AIM3_SIZE_A=1.0, AIM3_SIZE_B=0.0)}
 
 
 class GameClock:
@@ -100,19 +99,6 @@ def save_block(path):
     return block, ck
 
 
-def aim_block(block, aim):
-    """the per-player block a level plays under: "default" the save's own, whole; "max" the save's own with AIM_MAX laid over it"""
-    if aim not in AIM_LEVELS:
-        raise ValueError("aim level {}: one of {}".format(aim, AIM_LEVELS))
-    out = {part: dict(v) for part, v in block.items()}
-    if aim == "max":
-        for part, vals in AIM_MAX.items():
-            for k, v in vals.items():
-                if k in out.get(part, {}):
-                    out[part][k] = type(out[part][k])(v)
-    return out
-
-
 class NullSide:
     """The person's seat in the checks' one player (TorchSeats): draw30.frame needs every seat of the frame drawn by a group, and this
     seat is the real game's person, played by nobody here. Scores of zero (every value even odds), no memory, no part, no adds; its draws are
@@ -157,12 +143,11 @@ class ServerGame:
     """seat 0: the save, played as the checks play a save (checks/arena.py, checks/torch_seats.py), under the save's own per-player block;
     seat 1: the person (or the game's own bot), filled from the real game. See the module's note."""
 
-    def __init__(self, save, mapname, aim="default", seed=1, run=None):
+    def __init__(self, save, mapname, seed=1, run=None):
         import settings
-        self.save, self.mapname, self.aim = os.path.abspath(save), mapname.lower(), aim
+        self.save, self.mapname = os.path.abspath(save), mapname.lower()
         block, ck = save_block(self.save)
-        self.block_saved = block
-        self.block = aim_block(block, aim)
+        self.block = block                                   # (the save's own per-player block, whole: he plays with his own eyes and hand)
         settings.use(settings.DEFAULT, player=self.block)    # (rule 10: every name of his block, the ones the game takes for all seats too)
         self.S = settings.game()
         import duel_env_ffa as E
@@ -216,7 +201,7 @@ class ServerGame:
         E, env = self.E, self.env
         owned, ammo = E.LOADOUTS["all"]
         owned = tuple(k for k in owned if k in env.map_weapons)
-        return dict(run=self.run, aim=self.aim, map=self.mapname, inputs=len(self.side.statement.names), list=self.side.list_name,
+        return dict(run=self.run, map=self.mapname, inputs=len(self.side.statement.names), list=self.side.list_name,
                     react_ms=float(self.block["eyes"]["REACT_MS"]), acquire_ms=float(self.block["eyes"]["ACQUIRE_MS"]),
                     dice_memory_ms=float(self.block["hand"]["AIM_DICE_MEMORY_MS"]), part=self.side.part is not None,
                     auto_hop=bool(E.AUTO_HOP), weapons=list(self.weapons),
@@ -240,7 +225,7 @@ class ServerGame:
                     if f.endswith((".py", ".toml", ".json", ".c", ".h", ".tsv")) and "__pycache__" not in base:
                         p = os.path.join(base, f)
                         code[os.path.relpath(p, ROOT).replace(os.sep, "/")] = _sha256(p, text=True)
-        return dict(aim=self.aim, save=self.save, block=self.block, settings={k: getattr(S, k) for k in names},
+        return dict(save=self.save, block=self.block, settings={k: getattr(S, k) for k in names},
                     seat_own={k: np.asarray(env.seat(k)).tolist() for k in SEAT_OWN},
                     seat_aim={k: np.asarray(v).tolist() for k, v in (getattr(env, "seat_aim", None) or {}).items()},
                     react_frames=int(env.react_frames), acquire_frames=int(env.acquire_frames), vel_frames=int(env.vel_frames),
@@ -409,6 +394,7 @@ class ServerGame:
         env.out_qt = np.where(engaged, 0.0, np.minimum(env.out_qt + E.DT, 99.0)).astype(np.float32)
         # ---- step's _step_items: items back (heard), pickups; the dropped weapons; the projectiles in flight
         took = self.sync_items(snap)
+        pickups = [(int(i), str(cls)) for i, k, cls in took]
         for i, k, cls in took:
             self.pickup(i, k)
         self.sync_projectiles(snap, now)
@@ -440,10 +426,13 @@ class ServerGame:
         rec = self._record()
         rec.events = events
         env._step_sight_and_hearing(rec)
+        t_in = time.perf_counter()
         groups = env.observe()
+        t_net = time.perf_counter()
         # ---- the network and the frame's draw (the checks' one player)
         done = np.zeros(n, np.int64)
         a = self.drv.frame(env, groups, clock=None, done=done)
+        t_end = time.perf_counter()
         if forced is not None:
             a = np.asarray(forced, np.int64).copy()
         logits = None if self.side.last_logits is None else self.side.last_logits[0].copy()
@@ -479,7 +468,7 @@ class ServerGame:
         self.alive = alive
         self.first = False
         return dict(cmd=cmd, a=a, logits=logits, groups=groups, events=events, visible=bool(np.asarray(env.visible)[0]),
-                    intent=int(env.intent[0]))
+                    intent=int(env.intent[0]), pickups=pickups, ms_inputs=1000.0 * (t_net - t_in), ms_network=1000.0 * (t_end - t_net))
 
     # ------------------------------------------------------------------ the parts of a frame
     def _record(self):
@@ -728,7 +717,7 @@ class ServerGame:
         """the meta line (mindlog's meta()): the map's items and holding places, the version"""
         pl = self.mind_places()
         return dict(k="meta", t=round(__import__("time").time(), 3), map=self.mapname, items={k: v for k, v in pl.items() if not k.startswith("H")},
-                    holds=[pl["H{}".format(i + 1)] for i in range(8) if "H{}".format(i + 1) in pl], version="v3.0d", note=self.run)
+                    holds=[pl["H{}".format(i + 1)] for i in range(8) if "H{}".format(i + 1) in pl], version=version_of(self.run), note=self.run)
 
 
 def _squash(x, lo, hi):

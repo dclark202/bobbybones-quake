@@ -27,7 +27,7 @@ A person's key for the session logs: person_key() (duelbot.note_person writes it
 
 Finished duels: duels.jsonl, one line per finished duel between one person and Bobby in 1v1 mode, a real game (F3) or a
 timed one (!duel): {t, map, net, version, key, owner, minutes, score: [person, bobby], forfeit, kind: game | timed}. "version" (from
-2026-11-22, !version): the version Bobby played the game with, read at its start; frags.jsonl lines carry it too.
+2026-11-22): the version Bobby played the game with, read at its start; frags.jsonl lines carry it too.
 
 QLStats (docs/design/QLSTATS.md, section 4; owner, 2026-10-12: "Build the qlstats lookup"). OFF unless the server is
 started with QLSTATS=1; QLSTATS_URL sets the service's address (default https://qlstats.net). At a person's first join of
@@ -38,7 +38,7 @@ qlstats.jsonl (every answer, appended). The Steam id is in the request and nowhe
 (an error is kept by its class name only: its text and the address hold the id). "!qlstats off" drops a person's stored
 answers and stops the lookups for him (qlstats_off.json, by key).
 
-One board for both public servers (owner, 2026-10-23; plugins/ratings.py has the scheme): a server that knows its name
+One board for the public servers (owner, 2026-10-23; plugins/ratings.py has the scheme; since 2026-12-09 one server, US Chicago): a server that knows its name
 (LADDER_SRV, or one word in srv.txt in the data folder, e.g. "us") tags its frag and duel lines with it ("srv") and plays
 on board.json, the shared board that tools/board_merge.py writes into its data folder every few minutes, plus its own
 lines after the board's "upto" mark for it. The plugin never writes board.json; it looks for a new one every 30 s and at
@@ -51,7 +51,7 @@ game's start (its id is ratings.game_id). After a recorded game Bobby names the 
 report_lines), and the welcome names it with the opt-out. "!anonymous" (and "!anonymous off"):
 the person shows as "Anonymous" on the site, past games too, from its next update. The choice is kept by key in
 private.json in the data folder ({"keys": {key: {"on": 0|1, "t": time}}}, never in the repo); the board's sync takes every
-server's file and the newest word of a person counts on both servers.
+server's file and the newest word of a person counts on every server.
 
 Load with QLX_PLUGINS="botctl, banlist, ladder, botmode, <duelbot|ffabot>". LADDER_TEST=1 (tests without a person) counts
 the second Bobby of a free-for-all as a person.
@@ -236,8 +236,8 @@ class ladder(minqlx.Plugin):
 
     @staticmethod
     def version_now(pl):
-        """(!version, owner 2026-11-22) the version of Bobby playing now, as the welcome names it (duelbot.bot_version: the
-        version folder's name when versions are served, else the network's own)"""
+        """(owner 2026-11-22) the version of Bobby playing now, as the welcome names it (duelbot.bot_version: the version name of
+        the save's run, ratings.version_of)"""
         try:
             return str(pl.bot_version()) if pl is not None and hasattr(pl, "bot_version") else ""
         except Exception:                                    # noqa: BLE001
@@ -512,7 +512,7 @@ class ladder(minqlx.Plugin):
             if "key" not in d:
                 if len(people) == 1 and len(bots) == 1 and len(playing) == 2:
                     d.update(key=self.key(people[0][0]), owner=int(self.is_owner(people[0][0])), net=str(pl.P["run"]),
-                             version=self.version_now(pl), left=False)     # (the version at the game's start: !version changes only in warmup)
+                             version=self.version_now(pl), left=False)     # (the version at the game's start)
                 return
             mine = [(p, sc) for p, sc in people if self.key(p) == d["key"]]
             d["left"] = not mine
@@ -546,15 +546,11 @@ class ladder(minqlx.Plugin):
             pl = self.bot_plugin()
             if net is None:
                 net = str(pl.P["run"]) if pl is not None else ""
-            if version is None:                              # (!version) the version Bobby played the game with
+            if version is None:                              # the version Bobby played the game with
                 version = self.version_now(pl)
-            try:                                             # (owner, 2026-10-23) the aim level the duel was played at
-                aim = pl.aim_level() if pl is not None and hasattr(pl, "aim_level") else ""
-            except Exception:                                # noqa: BLE001
-                aim = ""
             line = dict(t=round(time.time(), 2), map=(minqlx.get_cvar("mapname") or "").lower(), net=net, key=key,
                         owner=int(bool(owner)), minutes=round(float(minutes), 2), score=[int(person), int(bobby)],
-                        forfeit=int(bool(forfeit)), kind=kind, aim=str(aim), version=str(version or ""))
+                        forfeit=int(bool(forfeit)), kind=kind, version=str(version or ""))
             if t0 is not None:
                 line["t0"] = round(float(t0), 2)             # (the game's start: its id on the site, ratings.game_id)
             if SRV:
@@ -609,8 +605,8 @@ class ladder(minqlx.Plugin):
     QL_WELCOME = ("I look up your public ^5QLStats^7 rating (your Steam id goes to qlstats.net) to see how strong my "
                   "opponents are. ^2!qlstats off^7 stops it.")
 
-    SHARED_WELCOME = ("^3Both BobbyBones servers (US and EU) share one leaderboard:^7 see my rank ^2!bobby^7 (^2!top^7 for the "
-                      "whole board). Every frag between you and me in a game counts")
+    SHARED_WELCOME = ("^3The BobbyBones leaderboard:^7 see my rank ^2!bobby^7 (^2!top^7 for the whole board). "
+                      "Every frag between you and me in a game counts")
     PAGE_LINE = "^3The leaderboard on the web^7 (updated a few minutes after a game): ^5" + PAGE
     HISTORY_LINE = "^3Games tracked at^7 ^5" + HISTORY + "^7, ^2!anonymous^7 to opt out"
     REPORT_LINE = "See the game report at ^5" + HISTORY + "^7 (games ready in 10-15 minutes)"
@@ -865,8 +861,7 @@ class ladder(minqlx.Plugin):
             player.tell("^3The board is empty:^7 a person is ranked from their first full game with ^5BobbyBones^7.")
             return minqlx.RET_STOP_ALL
         me = None if is_bot(player) else self.key(player)
-        player.tell("^3Leaderboard^7 ({} ranked; games won and lost against ^5BobbyBones^7 count{}):".format(
-            len(rows), ", both servers" if self.board is not None else ""))
+        player.tell("^3Leaderboard^7 ({} ranked; games won and lost against ^5BobbyBones^7 count):".format(len(rows)))
         for n, (k, p) in enumerate(rows, 1):
             if n <= TOP or k in (bobby, me):
                 player.tell(("^2" if k == bobby else "^5" if k == me else "") + self.line(n, p) + "^7")

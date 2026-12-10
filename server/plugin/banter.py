@@ -180,19 +180,6 @@ class Picker:
         return s.format(**kw)
 
 
-def aim_level():
-    """BobbyBones's aim setting on a 1v1 server ("default", "max"), None elsewhere (plugins/duelbot.py, !aim)"""
-    pl = minqlx.Plugin._loaded_plugins.get("duelbot")
-    try:
-        lv = pl.aim_level() if pl is not None and hasattr(pl, "aim_level") else None
-    except Exception:                                        # noqa: BLE001
-        lv = None
-    return lv if lv in AIM_ORDER else None
-
-
-AIM_ORDER = ("default", "max")                         # (owner, 2026-10-27: the labels replace 1-5|max; 2026-11-21: default and max only)
-
-
 def clean(s):
     return str(s).replace('"', "").replace(";", "").replace("%", "").replace("\n", " ")[:24]
 
@@ -313,22 +300,6 @@ class banter(minqlx.Plugin):
             if voice(p) is not None and p.team != "spectator":
                 self.say(p.id, self.rng.choice(GLHF), delay)
                 delay += 0.8 + self.rng.random()
-                lv = aim_level() if voice(p) == 0 else None  # (!aim, owner, 2026-10-21) BobbyBones says his aim level
-                if lv:
-                    pl_ = minqlx.Plugin._loaded_plugins.get("duelbot")      # (2.2e, aim4: the settings on this server)
-                    try:
-                        here_ = pl_.aim_here() if pl_ is not None and hasattr(pl_, "aim_here") else list(AIM_ORDER)
-                    except Exception:                                        # noqa: BLE001
-                        here_ = list(AIM_ORDER)
-                    ver_ = None                              # (!version, owner 2026-11-22) and the version, when more than one is served
-                    try:
-                        if pl_ is not None and hasattr(pl_, "ver_here") and len(pl_.ver_here()) > 1:
-                            ver_ = pl_.bot_version()
-                    except Exception:                        # noqa: BLE001
-                        ver_ = None
-                    self.say(p.id, ("Version ^2{}^7, aim ^2{}^7".format(ver_, lv) if ver_ else "Aim ^2{}^7".format(lv)) +
-                             " (^2!aim {}^7 to change)".format("|".join(here_)), delay)
-                    delay += 0.8 + self.rng.random()
 
     # ------------------------------------------------------------------ a game's start and end
     def new_game(self):
@@ -359,7 +330,6 @@ class banter(minqlx.Plugin):
                         delay += 1.2 + self.rng.random()
                 except Exception:                            # noqa: BLE001
                     pass
-                # (owner, 2026-11-21) no aim line after the gg any more (it suggested another setting)
             if voice(p) == 0 and lad is not None and hasattr(lad, "report_lines"):   # (owner, 2026-10-25) the game history,
                 try:                                         # after any recorded game (a quit too), with the shared board on
                     for line_ in lad.report_lines():
