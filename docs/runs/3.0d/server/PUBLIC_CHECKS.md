@@ -197,3 +197,130 @@ SHELL=/bin/bash
 */5 * * * * root chrt -i 0 nice -n 19 ionice -c3 /root/board/sync.sh
 2-59/5 * * * * root chrt -i 0 nice -n 19 ionice -c3 /root/board/publish.sh
 ```
+
+# Lost World fixed: image `qlbot:e3fe1e0` checked on the PC (2026-12-10, `WORKLOG.csv` W-S04)
+
+Run by an Opus worker on the owner's word of 2026-12-10 ("fix the lost world problem and then do a test match"; the test match on the
+public server is the design session's), in the worktree of branch `server-public`. Not deployed: nothing touched the Chicago server.
+
+## The cause
+
+The movement network's own field (`movement_env.NavField`, the field `t_field_o` with the map's open jumps, whose ways' table is
+`<map>_legs_...`) finds a place's nearest standing point with scipy's `cKDTree` where scipy loads, and with a plain numpy search where
+it does not. **The pinned training interpreter's scipy does not load** (Anaconda's scipy 1.13.1 under numpy 2.0.2: `ValueError: numpy.dtype
+size changed`, so `from scipy.spatial import cKDTree` fails and `game/movement_nav.py` fell back to numpy). Training has therefore
+always taken the numpy search; the image, whose scipy loads, took `cKDTree`. Not Linux against Windows math, not a missing data file, not
+a setting, not a stale table: the PC's current code gives training's key `305812e1`, and the same numpy search gives the same answers in
+the image.
+
+Both fields built and dumped link by link (`field_dump.py`: the route fields `route`, `route_o` and the movement network's `t_field`,
+`t_field_o`, `t_field_j`, every link's ends, seconds and kind, the dead points, the key), the PC (pinned interpreter) against the image
+`qlbot:4777141`, on all ten maps: every field equal except Lost World's `t_field_o` and `t_field_j`. There one pro jump (number 24 of
+`pro_gaps/lostworld.json`, 1.0 s in the air, landing at (866, 279, 344)) lands exactly between two standing points: 31.89106 units (height
+counted double) from point 1056 and from point 1058. The numpy search takes 1056 (training), `cKDTree` 1058. So 3 of 17,625 links differ
+(490, 542 and 544 to 1056 at 1.0 s against to 1058), 0 dead points, 0 points; the check sum turns from `305812e1` into `b3febd52`. The
+table made from the image's field differs from training's in 12,641 of 1,617,984 entries (seconds in 12,632, first steps in 1,525; 104
+goal points from 315 start points; each by 0.15 s, the walk between the two points; no way gained or lost).
+
+His inputs on Lost World differed from training's because of it: replaying the Lost World recording 20261210-164510 (4,017 frames) in the
+old image, his output scores first differ from the new code's at frame 1479 (the movement network's add, read on the legs' table), then
+his memory and the one input that reads his own scores ("fight network's score: at him", 2,216 frames, up to 0.0156); 161 frames' drawn
+actions differ.
+
+## The fix (commit e3fe1e0)
+
+| Change | Where | What it does |
+|---|---|---|
+| One nearest-point search | `game/movement_nav.py` `NearestPoint` | The scipy import is gone. The numpy search training took, with its matrix product (BLAS) written out in the two orders the pinned interpreter's numpy took on the training PC: one query x0 p0 + x1 p1, then + x2 p2, each step rounded to float32; several queries x0 p0, then two fused multiply-adds (written in float64 with a round-to-odd, exact). No BLAS, so no processor or library changes an answer |
+| The tables at load | `game/enemy_way.py` `ways_ready`; `game/game_targets_route.py` `_legs_field_o` (the field's construction moved out of the frame code, unchanged); `server/seat.py` | The brain's game makes or reads, at its load, every ways table a seat whose `ENEMY_WAY` is on can ask for outside jump runs (route_o and t_field_o on every map of the pool); a frame never makes one. The brain's "ready" line names them (`ways`) |
+| A table it cannot save | `game/ways_between.py` `Ways` | Made in memory, kept, and said on the standard error ("WAYS TABLE MISSING ... made in memory, not saved") instead of failing. With the tables made at load this costs the start, never a frame. Chosen over refusing at load: he plays on that map with the table his field gives (the same as a saved one), and the line says the data or the field does not match |
+| The data check | `server/check_ways.py` | Each map's brain game (the save's block) with missing tables refused: lists every table it asks for, every path of the data folder it looked for and did not find, every file it opened to write |
+| Tests | `tests/d30/test_nearest_point.py`, `tests/server/test_ways_ready.py`; `tests/known_faults.py` and `SPEC.md` (the fault's text: no scipy) | Below |
+
+Training's side unchanged, proven: the fields dumped on the PC with the old code and the new are equal in every array on all ten maps
+(keys, links, seconds, kinds, dead points); the new code in the image equals the PC in every array on all ten maps (Lost World's
+`t_field_o` now `305812e1`). `NearestPoint` equals the old numpy search to the bit (index and distance) on every map's points, one query
+at a time (2,000) and in batches of 2, 3, 5, 8, 17, 255, 256, 257 and 7,000 (`test_nearest_point`: 0 failures on the PC and in the
+image; its fused multiply-add equal to the exact one on 40,000 triples).
+
+## Tests
+
+| Test | PC | Image |
+|---|---|---|
+| `tests.d30.test_nearest_point` | 0 failures (12 checks) | 0 failures |
+| `tests.server.test_ways_ready` (a table on an unwritable folder; Lost World's `ways_ready` reads `lostworld_1272_845cdbd1` and `lostworld_legs_1272_305812e1`, a hunting seat's rows in the frame's path make no table; `ways_make=False` refuses) | 0 failures (13 checks) | 0 failures (its three parts run in-process: no git in the image) |
+| `tests.d30.test_enemy_way` (aerowalk, bloodrun, campgrounds, hektik, lostworld) | 0 failures | |
+| `tests.server.test_seat`, `test_fast_paths`, `test_plugins` | 0 failures each | |
+| The names' suite (`python -m tests.names`, the data folder set) | 3,198 passed, 1 skipped, 6 expected failures, 0 failed | |
+
+## Every map's tables (`server/check_ways.py`, the data folder read-only in the image; the same on the PC)
+
+| Map | The field his ways come from (route_o) | His legs' field (t_field_o) |
+|---|---|---|
+| Blood Run | `ways_between/bloodrun_1185_89a2f0d0.npz` present | `ways_between/bloodrun_legs_1185_73b4ff40.npz` present |
+| Aerowalk | `aerowalk_906_631367de.npz` present | `aerowalk_legs_906_33b4247c.npz` present |
+| Lost World | `lostworld_1272_845cdbd1.npz` present | `lostworld_legs_1272_305812e1.npz` present |
+| Sinister | `sinister_1827_8cb44ac5.npz` present | `sinister_legs_1827_d898406c.npz` present |
+| Furious Heights | `furiousheights_1703_f59bef00.npz` present | `furiousheights_legs_1703_899bb478.npz` present |
+| Battleforged | `battleforged_1667_e8222e7d.npz` present | `battleforged_legs_1667_b9063956.npz` present |
+| Campgrounds | `campgrounds_1643_a7b93fcb.npz` present | `campgrounds_legs_1643_ae5efd37.npz` present |
+| Hektik | `hektik_1095_01114d51.npz` present | `hektik_legs_1095_9b27f69a.npz` present |
+| Toxicity | `toxicity_849_23a87bba.npz` present | `toxicity_legs_849_6af0a053.npz` present |
+| Cure | `cure_1566_5868e379.npz` present | `cure_legs_1566_c328ddaf.npz` present |
+
+20 tables, all in `data/game/ways_between/` as it is; no file written by any map's game. Looked for and not in the data on both the PC and
+in the image (training's data lacks them too: optional files the game reads where they exist): `repo/sim/pro_jump_starts/<map>.npz` for
+eight maps and `repo/sim/pro_jump/<map>.npz` for Campgrounds, Hektik, Toxicity and Cure. **No new data file is needed**: the server now
+asks for the tables already sent.
+
+## Lost World on the check server
+
+`DATA_ROOT=<main checkout>/data DATA=<scratch>/s04/data_lostworld NAME=qls04_lostworld PORT=27972 NO_HELPERS=1 DUEL_OPP=bot
+DUEL_BOT_SKILL=5 BOBBY_RECORD=1 bash server/start.sh lostworld` (the build of `qlbot:e3fe1e0` by this start), then `set timelimit 5`.
+
+| | |
+|---|---|
+| The brain's tables | its ready line: `route_o` `lostworld_1272_845cdbd1.npz` and `t_field_o` `lostworld_legs_1272_305812e1.npz`, both read (made false) |
+| The game | **7-3 to Bobby** by the game's table (`player_stats`, `play_time` 299 s, the game's five-minute limit: kills 7, deaths 3, damage dealt 2,215, taken 1,634; lightning gun 704 shots, 304 hits, 43.2%, 6 kills); 8-3 by the deaths the plugin saw. 13,313 frames recorded |
+| Brain restarts | **0** ("the brain did not answer": 0 lines; the one other brain start is the next map load after the game ended, 18:34:05) |
+| Errors | 0 lines in `duelbot.log`, `minqlx.log` and the container's log; the brain's "closed after 13313 frames, 0 errors"; no "WAYS TABLE MISSING" |
+| The brain's time a frame | median 8.54 to 9.34 ms, 99th percentile 11.78 to 13.67 ms, the longest 254 ms in the first 2,400 frames (the start, the trace checked), at most 18.64 ms after |
+| The plugin's whole frame (`timing.txt`) | median 8.94 to 9.81 ms, 99th percentile 12.58 to 15.20 ms, over 25 ms 0.0% to 0.2% |
+| (a) settings | 0 differences (57 names, 39 seat-0 values, 14 checks; 216 code files equal commit e3fe1e0's) |
+
+## Equal to the bit against `qlbot:4777141`
+
+Replayed through `ServerGame.frame(snapshot, forced=the recorded actions)` in `qlbot:e3fe1e0` under inference mode, compared with
+W-S03's replays in `qlbot:4777141` (his 907 inputs, 145 scores, memory, the brain's state, the drawn actions):
+
+| Recording | Frames | Result |
+|---|---|---|
+| Blood Run 20261210-023801 | 13,313 | **all equal** |
+| Lost World 20261210-164211 | 1,289 | all equal (it never reaches a legs row) |
+| Lost World 20261210-164510 | 4,017 | differs from frame 1479 on: inputs 3,641,203 of 3,643,419 equal (one input differs, "fight network's score: at him", which reads his own scores); scores 251,053 of 582,465 equal; memory 977,088 of 2,056,704; brain's state all equal; drawn actions equal on 3,856 of 4,017 frames |
+
+Why the Lost World difference is right: the same recording replayed on the PC under the pinned interpreter (training's game) sits with the
+new image, not the old. PC against the new image: inputs 99.065% equal to the bit, largest difference 0.00049 (the platform's float
+math, as W-081 found: 98.97%), output scores at most 0.0039 apart (median a frame 1.5e-05); on the one input above 72 frames differ, by at
+most 0.00049. PC against the old image: output scores up to 4.77 apart (median a frame 0.024), memory up to 1.32, the input up to 0.0156
+on 2,216 frames.
+
+## The image and its checks
+
+| | |
+|---|---|
+| Tag | `qlbot:e3fe1e0`, built by `server/start.sh`'s own build path from commit e3fe1e0, the tree's code clean |
+| Size, id | 3,660,390,413 bytes unpacked; `sha256:85bdd4317f4500da8fb9cbaf259cdcec572a20db09618ad6f20ba848f0bb2822`; label `commit=e3fe1e0` |
+| Backup | `T:\qlbot2_backup\2026-12-10_server_3_0d_fast2\` (`qlbot_e3fe1e0.tar.gz`, 1,336,409,880 bytes, `gzip -t` passed; `image_id.txt`) |
+
+Blood Run check game: as above with `DATA=<scratch>/s04/data_bloodrun NAME=qls04_bloodrun ... bash server/start.sh bloodrun`.
+
+| Check | Result |
+|---|---|
+| (a) settings (`server/check_settings.py --commit e3fe1e0`) | **0 differences**: 57 per-player names, 39 seat-0 values, 14 delays / network / target-rule checks (dice memory 127 ms, keep share 0.821313); 216 code files equal commit e3fe1e0's |
+| (b) inputs (`server/check_inputs.py` in the image, recording 20261210-183618_bloodrun) | 13,313 frames replayed in 114 s: **12,074,891 of 12,074,891 inputs equal to the bit**, output scores' largest difference 0 |
+| (c) a real game (`server/check_game.py`) | **8-1 to Bobby** by the game's table (`play_time` 299 s; damage dealt 2,100, taken 1,579 by Sarge's table; lightning gun 888 shots, 339 hits, 38.2%, 8 kills); 8-1 by the deaths the plugin saw. A minute on average: the enemy in his view 15.9% of frames, firing 16.3%; lightning gun in hand 89%. Error lines: 0 in `duelbot.log`, `minqlx.log` and the container's log; brain restarts 0 |
+| The brain's time a frame | median 8.48 to 9.62 ms, 99th percentile 12.16 to 13.65 ms, the longest 196 ms in the first 2,400 frames, at most 20.65 ms after |
+| The public outputs | `timing.txt`: 5 lines, all in the live format (`tests/server/test_plugins.py`'s pattern), over 25 ms 0.0% to 0.2%; `events.jsonl`: 175 `pickup` events, 2 `player_stats` (`warmup` false, `version` "3.0d"); `mind.jsonl`'s first line the meta line, `"version": "3.0d"`, `"note": "duel_gru_3_0d"` |
+
+The check containers `qls04_lostworld` and `qls04_bloodrun` are stopped (kept); their data and logs are in the session's scratch folder.
