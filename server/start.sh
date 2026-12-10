@@ -78,7 +78,7 @@ else
     LISTED=0; HOST_NAME="${HOSTNAME_QL:-BobbyBones playtest}"
 fi
 docker run -d --name "$NAME" "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_OWNER" -e DUEL_MIND=1 \
-    -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" \
+    -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" -e BOBBY_UPDATED="${BOBBY_UPDATED:-}" \
     -p "$PORT:$PORT/udp" -v "$(winpath "$DATA"):/tmp/practice" -v "$(winpath "$DATA_ROOT/game"):/qlbot2data:ro" \
     -v "$(winpath "$SAVE"):/save/policy.pt:ro" \
     "$IMAGE" +set net_port "$PORT" +set sv_master "$LISTED" +set sv_hostname "$HOST_NAME" +set g_password "" >/dev/null
