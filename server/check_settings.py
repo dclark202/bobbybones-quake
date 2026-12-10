@@ -1,12 +1,12 @@
-"""Check (a) of 3.0d's play-test server (WORKLOG W-081; docs/runs/3.0d/server/SERVER.md "The checks"): what the running brain plays under,
+"""Check (a) of the play-test server (WORKLOG W-081; docs/runs/3.0d/server/SERVER.md "The checks"): what the running brain plays under,
 against the save's own per-player block (CLAUDE.md rule 10). Decides whether the server may be handed to the owner as "3.0d as trained".
 
-    python server/check_settings_30d.py --data data/duellive_v30d [--save data/runs/duel_gru_3_0d/policy.pt] [--map bloodrun] [--aim default]
+    python server/check_settings.py --data <data root>/duellive_duel_gru_3_0d --save <data root>/runs/duel_gru_3_0d/policy.pt [--map bloodrun]
 
-Reads served_<map>_<aim>.json, which the brain writes from its running objects at its start (server/seat.py served()), and the save itself
+Reads served_<map>.json, which the brain writes from its running objects at its start (server/seat.py served()), and the save itself
 (teacher/train/save30.py player_block: the block the trainer wrote). Compares, and prints each difference:
-  1. every name of the block as the brain's settings loaded it (settings.game()), against the save's block (for "max": the save's block with
-     server/seat.py AIM_MAX laid over it);
+  1. every name of the block as the brain's settings loaded it (settings.game()), against the save's block (the server has one aim:
+     the save's own settings);
   2. each seat-0 value the game keeps a seat (game/game_seats.py SEAT_OWN through seat()) and each eyes' per-seat value (seat_aim);
   3. the delays in frames (reaction, notice, the enemy's speed), the network's own settings (its dice memory and keep share, the holding
      places), the target rules the trainer played (the item hold, the free contact, weapon-own: the settings file's, no seat override);
@@ -30,16 +30,15 @@ sys.path.insert(0, os.path.join(ROOT, "game"))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
-    ap.add_argument("--save", default=os.path.join(ROOT, "data", "runs", "duel_gru_3_0d", "policy.pt"))
+    ap.add_argument("--save", required=True)
     ap.add_argument("--map", default="bloodrun")
-    ap.add_argument("--aim", default="default")
     ap.add_argument("--commit", default=None, help="the commit the image is named after (default: from the image's tag in the brain's description, else HEAD)")
     a = ap.parse_args()
-    from server.seat import save_block, aim_block, AIM_MAX
-    with open(os.path.join(a.data, "served_{}_{}.json".format(a.map, a.aim)), encoding="utf-8") as f:
+    from server.seat import save_block
+    with open(os.path.join(a.data, "served_{}.json".format(a.map)), encoding="utf-8") as f:
         sv = json.load(f)
     block, ck = save_block(a.save)
-    want = aim_block(block, a.aim)
+    want = block
     flat = {k: v for part in want.values() for k, v in part.items()}
     diffs = []
 
@@ -103,7 +102,7 @@ def main():
     tracked = subprocess.run(["git", "ls-tree", "-r", "--name-only", commit, "game", "settings", "teacher", "checks", "runtime", "server"],
                              capture_output=True, text=True, cwd=ROOT).stdout.split()
     missing = [t for t in tracked if t.endswith((".py", ".toml", ".json", ".c", ".h", ".tsv")) and t not in sv["code"]]
-    print("served {} ({}), aim {}, map {}: brain started {}".format(os.path.basename(a.data), sv["save"], sv["aim"], a.map, sv.get("t")))
+    print("served {} ({}), map {}: brain started {}".format(os.path.basename(a.data), sv["save"], a.map, sv.get("t")))
     print("1. the per-player names as loaded: {} names, {} differences".format(n1, len([d for d in diffs if d[0] == "settings"])))
     print("2. seat 0's own and per-seat eye values: {} names, {} differences".format(n2, len([d for d in diffs if d[0] in ("seat()", "seat_aim")])))
     print("3. delays, the network's own, the target rules: {} checks, {} differences; dice memory {} ms, keep share {:.6f}; react {} / notice {} "
@@ -118,8 +117,6 @@ def main():
         print("   CODE {}: {}".format(*d))
     for m in missing[:20]:
         print("   CODE {}: in the commit, not in the image".format(m))
-    if a.aim == "max":
-        print("   (max: the save's block with {} laid over it)".format(AIM_MAX))
     bad = len(diffs) + len(code_diff) + len(missing)
     print("RESULT: {}".format("0 differences" if not bad else "{} differences".format(bad)))
     return 0 if not bad else 1

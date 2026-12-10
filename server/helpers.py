@@ -1,10 +1,10 @@
 """The play-test server's two helpers on the PC, kept alive with the server and ended with it (WORKLOG W-081; the owner 12-07: helpers end
-with what they serve). Started hidden by server/start_30d.sh with the pinned interpreter's pythonw:
+with what they serve). Started hidden by server/start.sh with the pinned interpreter's pythonw:
 
-    pythonw server/helpers_30d.py --container qlduel_v30d --data data/duellive_v30d --mind-port 8765 --games-port 8766
+    pythonw server/helpers.py --container qlduel --data <data root>/duellive_duel_gru_3_0d --mind-port 8765 --games-port 8766
 
 It starts, with no window, the first repository's mind view (tools/mind_view.py: reads the data folder's mind.jsonl) and games site
-(tools/local_games.py: builds into data/local_site_v30d of this repository, never into the first repository), as 3.0c's server had them,
+(tools/local_games.py: builds into local_site_<run> beside the server's data folder, never into the first repository), as 3.0c's server had them,
 and looks at the container every minute: when it has not been running for ten minutes (stopped, or gone), it stops the two and ends.
 Its log: helpers.log in the data folder."""
 import argparse
@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--grace", type=float, default=10.0, help="minutes the container may be down before the helpers end")
     a = ap.parse_args()
     data = os.path.abspath(a.data)
-    out = os.path.join(ROOT, "data", "local_site_" + os.path.basename(data).replace("duellive_", ""))
+    out = os.path.join(os.path.dirname(data), "local_site_" + os.path.basename(data).replace("duellive_", ""))
     logf = open(os.path.join(data, "helpers.log"), "a")
 
     def log(msg):

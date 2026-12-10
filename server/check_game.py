@@ -1,10 +1,10 @@
-"""Check (c) of 3.0d's play-test server (WORKLOG W-081; docs/runs/3.0d/server/SERVER.md "The checks"): a real game on the server, Bobby
+"""Check (c) of the play-test server (WORKLOG W-081; docs/runs/3.0d/server/SERVER.md "The checks"): a real game on the server, Bobby
 against the game's own Nightmare bot. Decides whether the server plays (he moves, fights, scores) without errors.
 
-    python server/check_game_30d.py --data data/duellive_v30d_check2 [--session <folder name>] [--container-log <file>]
+    python server/check_game.py --data <the check server's data folder> [--session <folder name>] [--container-log <file>]
 
 Reads the session's logs the plugin writes (sessions/<session>/: meta.json, frames.csv, events.jsonl), the plugin's log (duelbot.log), the
-brain's (brain_<map>_<aim>.log) and the container's log (docker logs, saved to a file): the game's length, the score by the deaths the
+brain's (brain_<map>.log) and the container's log (docker logs, saved to a file): the game's length, the score by the deaths the
 plugin saw, his hits and damage by the drops of health and armor, his share of frames with the enemy in view and firing, his weapons, the
 brain's time a frame, and every error line."""
 import argparse

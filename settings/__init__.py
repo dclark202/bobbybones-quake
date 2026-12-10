@@ -22,7 +22,7 @@ GAME_DIR = os.path.join(ROOT, "game")
 # Where the game's data files are on this machine (not a value of the game, so not in the settings file): `data/game/` at the
 # repository's root, or the folder named by QLBOT2_DATA. Inside it `repo/` holds the files at the paths the first repository kept
 # them at (its `sim/`, `data/` and `docs/` folders). The physics engine's library: `data/game/qsim.dll` (Windows) or
-# `data/game/libqsim.so` (elsewhere: the play-test server's image, server/Dockerfile.30d), or the file named by QLBOT2_QSIM.
+# `data/game/libqsim.so` (elsewhere: the play-test server's image, server/Dockerfile), or the file named by QLBOT2_QSIM.
 # A path in the settings file is written "a/b/c" in that layout and found with repo().
 DATA = os.environ.get("QLBOT2_DATA") or os.path.join(ROOT, "data", "game")
 REPO = os.path.join(DATA, "repo")
