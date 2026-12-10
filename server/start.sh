@@ -2,7 +2,7 @@
 # The game server with Bobby, one start for the local play test and the public server (docs/runs/3.0d/server/SERVER.md).
 #   bash server/start.sh [map]                  local: unlisted, no password, port 27970, the mind view and the games site on the PC
 #   PUBLIC=1 HOSTNAME_QL="<name>" bash server/start.sh [map]
-#                                               public: listed, restarts always, the QLStats lookup on, the plugin's frame times
+#                                               public: listed, restarts always, the QLStats lookup on
 # Builds the image qlbot:<this repository's commit> (server/Dockerfile) if it is not there, from the commit itself (git archive of the
 # image's code), and starts the container. Where the server runs (a host, its folders) is never written here: a deploy passes it
 # (private/, outside git). No game settings on this command line: the game is settings/game.toml in the image, the player's
@@ -17,7 +17,8 @@
 #   DATA       the server's data folder, absolute (default $DATA_ROOT/duellive_<the run>): the game's and minqlx's logs, the plugins'
 #              files (the ladder, the bans, the brain's logs); mounted at /tmp/practice, where the ladder and the plugin read it
 #   NAME (qlduel), PORT (27970), HOSTNAME_QL (local default "BobbyBones playtest"; required with PUBLIC=1), QLX_OWNER (else read
-#   from $DATA_ROOT/owner.env, a file outside git), IMAGE (default qlbot:<commit>)
+#   from $DATA_ROOT/owner.env, a file outside git), IMAGE (default qlbot:<commit>), BOBBY_UPDATED (YYYY-MM-DD: the day the welcome
+#   says he was updated; default the save's file date, server/plugin/duelbot.py)
 #   local only: MIND_PORT (8765), GAMES_PORT (8766: the next free pair from there), NO_HELPERS=1, HELPERS_ONLY=1 (the helpers alone,
 #   for a running container), DUEL_OPP=bot (the game's own bot when nobody is on), DUEL_BOT_SKILL (5), BOBBY_RECORD=1 (the brain
 #   records every frame: server/check_inputs.py), RM=1 (a check's container: gone when stopped), PY (the Python that runs the helpers)
@@ -68,9 +69,9 @@ for f in "$DATA_ROOT/owner.env" "$(dirname "$DATA_ROOT")/../BobbyBones/data/owne
     [ -z "$QLX_OWNER" ] && [ -f "$f" ] && QLX_OWNER="$(grep '^QLX_OWNER=' "$f" | cut -d= -f2 | tr -d '\r')"   # git; the first
 done                                                          # repository's copy read where this one has none)
 if [ "$PUBLIC" = "1" ]; then
-    # listed; back after a crash or a reboot; the QLStats lookup (server/plugin/ladder.py); the plugin's time a frame; Bobby counted
+    # listed; back after a crash or a reboot; the QLStats lookup (server/plugin/ladder.py); Bobby counted
     # as a player in the server list (minqlx/botctl.c); the watchdog's server query (server/config/watchdog.sh)
-    MODE=(--restart always -e QLSTATS=1 -e DUEL_TIMING=1 -e DUEL_PUBLIC=1 -e DUEL_LIST_BOT_AS_PLAYER=1)
+    MODE=(--restart always -e QLSTATS=1 -e DUEL_PUBLIC=1 -e DUEL_LIST_BOT_AS_PLAYER=1)
     LISTED=1; HOST_NAME="$HOSTNAME_QL"
 else
     MODE=(${RM:+--rm} -e DUEL_OPP="${DUEL_OPP:-}" -e DUEL_BOT_SKILL="${DUEL_BOT_SKILL:-5}" -e BOBBY_RECORD="${BOBBY_RECORD:-}")
