@@ -326,6 +326,7 @@ def play(job):
         if t + 1 == REG:                                     # the regulation's end: its readouts, as the first repository's check kept them
             import copy as _cp
             kills_reg, vr_keys = kills.copy(), np.asarray(env.seat_keys, np.float64).copy()
+            ws_reg = np.asarray(env.wsplit, np.float64).copy()   # (3.0e) the weapon readouts by kind of round (game/lgpg.py), by seat
             reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first], {k: np.array(env.stats[k], np.float64).copy() for k in SK})
     if not (game_frames >= REG).all():
         raise RuntimeError("games shorter than the regulation: {}".format(game_frames.tolist()))
@@ -337,6 +338,7 @@ def play(job):
                 sty={k: v.tolist() for k, v in sty.items()}, styles=SN_, delays=set_, fw=fw_.tolist(),
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
                 swc=[swc_final[side == s_].sum(0).tolist() for s_ in (0, 1)],
+                wsplit=[ws_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 view=VR_.result(side, vr_keys),
                 device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 

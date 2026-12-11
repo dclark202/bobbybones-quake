@@ -1,5 +1,6 @@
 """Movement/route teachers, trip goals, route inputs, and intent rules."""
 from game_base3 import *  # noqa: F401,F403
+from lgpg import LG_INTENT  # noqa: E402  (3.0e: "the lightning gun" leads nowhere where it does not exist for him)
 
 
 class GameTargetsRoutePart:
@@ -190,6 +191,9 @@ class GameTargetsRoutePart:
                 if ok_.any():
                     gi[new_[ok_]] = self._en_goal(self.route if R is None else R, q_[ok_], np.asarray(bel_)[q_[ok_]],
                                                   np.asarray(node)[new_[ok_]])
+        if who is not None or len(gi) == self.n:             # (3.0e) "the lightning gun" leads nowhere for a seat for whom it does not
+            seats_ = np.arange(self.n) if who is None else np.asarray(who)   # exist, as on a map without it (game/lgpg.py)
+            gi = np.where((np.asarray(intent) == LG_INTENT) & self.lgpg_off()[seats_], -1, gi)
         return gi
 
     def _alt(self):
@@ -242,6 +246,8 @@ class GameTargetsRoutePart:
             for seats_on, ways in other_ways:
                 secs = np.where(seats_on, ways.T[goal, node], secs)
             value, col = np.minimum((secs + off_node_s) / 10.0, 2.0) * (secs < 1e8), ROUTE_ITEMS.index(label)
+            if label == "LG":                                # (3.0e) no way to it where it does not exist for him: 0, as on a map without it
+                value = np.where(self.lgpg_off(), 0.0, value)
             if self.route_goal.index(label) == goal:
                 out[:, col] = value
             else:                                            # another item of the same kind: the nearer one's seconds

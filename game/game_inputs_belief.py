@@ -6,6 +6,14 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 class GameInputsBeliefPart:
     """the rocket aim (and with it the splash places)"""
 
+    def rocket_ready(self, n_seats=None):
+        """(3.0e, cards 6 and 12) [seats] bool: the seats the rocket inputs are live for: the rocket launcher in his hand, or, for a seat
+        whose ROCKET_INPUTS_OWNED is on, owned with a rocket or more (3.0d's game: in his hand only)"""
+        n_seats = self.n if n_seats is None else n_seats
+        in_hand = self.weapon[:n_seats] == RL
+        owned = np.asarray(self.seat("ROCKET_INPUTS_OWNED"), bool)[:n_seats] & self.has[:n_seats, RL] & (self.ammo[:n_seats, RL] >= 1.0)
+        return in_hand | owned
+
     def _in_rocket_aim(self, F):
         """the inputs of N_RAIM: with the rocket launcher in his hand, the backstop (where a rocket fired along his view would
         burst); with the enemy believed out of view, the floor aim point under the believed place (_rocket_aim_believed, which
@@ -14,7 +22,7 @@ class GameInputsBeliefPart:
         n_seats = self.n
         out = np.zeros((n_seats, N_RAIM), np.float32)
         self._splash_places = np.zeros((n_seats, 4), np.float32)
-        who = np.nonzero((self.weapon[:n_seats] == RL) & (self.hp[:n_seats] > 0))[0]
+        who = np.nonzero(self.rocket_ready(n_seats) & (self.hp[:n_seats] > 0))[0]    # (3.0e: in hand, or owned and loaded: rocket_ready)
         if not len(who):
             return out
         own_eye = F.eye[who].astype(np.float32)

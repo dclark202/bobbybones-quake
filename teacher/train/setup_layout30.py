@@ -297,6 +297,7 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.ACTION_DIMS, ctx.OBS_DIM, ctx.PERSONAS, ctx.WEAPONS = E_.ACTION_DIMS, E_.OBS_DIM, E_.PERSONAS, E_.WEAPONS
     ctx.BRAIN_PFX = AL_.BRAIN_PFX
     ctx.MA_ON, ctx.HOLD_T = bool(a.move_aim), bool(ctx.S.HOLD_TARGETS)
+    ctx.WKEY_MASK = bool(ctx.S.WEAPON_KEY_MASK)              # (3.0e, card 4) his weapon keys' mask: the settings file's value, his saves carry it
     assert int(E_.HOLD_INTENT) == TP.HOLD_I0 and int(E_.HOLD_SLOTS) == TP.HOLD_N
     print("3.0d: movement-and-aim part {}; holding places {}; aim dice memory {} ms at the start (scheduled: {}); item picker's fight pay "
           "h2_cpay {} at the start".format("ON (cost weight {})".format(a.move_aim_cost) if ctx.MA_ON else "off",

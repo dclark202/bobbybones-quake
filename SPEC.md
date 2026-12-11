@@ -5,7 +5,7 @@ Inputs, outputs, goals, pay, the hand's and the senses' limits, and the names kn
 
 ## Inputs
 
-44 groups, 907 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
+45 groups, 918 inputs (game/inputs_declared.py). Senses: sight, hearing, own state, memory, map knowledge, truth.
 
 ### self
 
@@ -272,7 +272,7 @@ the nearest big items of each kind: where, and up or taken while in view Made by
 | 37 | nearest plasma gun: forward | where the plasma gun nearest him (by straight distance) is, forward component from his origin, turned to his facing; from the map, not from sight; 0 when the map has none (game_inputs._item_blocks) | thousands of units | about -4 to 4 (not clipped) | map knowledge |  |
 | 38 | nearest plasma gun: left | where the plasma gun nearest him (by straight distance) is, left component from his origin, turned to his facing; from the map, not from sight; 0 when the map has none (game_inputs._item_blocks) | thousands of units | about -4 to 4 (not clipped) | map knowledge |  |
 | 39 | nearest plasma gun: up | where the plasma gun nearest him (by straight distance) is, up component from his origin, turned to his facing; from the map, not from sight; 0 when the map has none (game_inputs._item_blocks) | thousands of units | about -4 to 4 (not clipped) | map knowledge |  |
-| 40 | nearest plasma gun: exists | 1 when the map has one (game_inputs._item_blocks: set for every slot the map fills) | flag | 0 or 1 | map knowledge |  |
+| 40 | nearest plasma gun: exists | 1 when the map has one (game_inputs._item_blocks: set for every slot the map fills); (3.0e) 0, as the whole slot, where it does not exist for him (game/lgpg.py) | flag | 0 or 1 | map knowledge |  |
 | 41 | nearest plasma gun: seen up | 1 when the place of the plasma gun nearest him is inside his 55 deg view cone (22 deg zoomed), within 1,500 units, a clear line from his eyes, and the item is there now (game_inputs._item_blocks) | flag | 0 or 1 | sight |  |
 | 42 | nearest plasma gun: seen gone | 1 when the place of the plasma gun nearest him is in view as for 'seen up' and the item is not there now (game_inputs._item_blocks) | flag | 0 or 1 | sight |  |
 | 43 | nearest heavy machine gun: forward | where the heavy machine gun nearest him (by straight distance) is, forward component from his origin, turned to his facing; from the map, not from sight; 0 when the map has none (game_inputs._item_blocks) | thousands of units | about -4 to 4 (not clipped) | map knowledge |  |
@@ -660,12 +660,12 @@ where a rocket or plasma ball fired now would meet the enemy he sees Made by `_i
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | meeting point: crosshair error left-right, coarse | degrees from his crosshair to that meeting point, left-right (+ left), / 30, clipped; with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 30 | -1 to 1 | sight |  |
-| 1 | meeting point: crosshair error left-right, fine | degrees from his crosshair to that meeting point, left-right (+ left), / 2, clipped; with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 2 | -1 to 1 | sight |  |
-| 2 | meeting point: crosshair error up-down, coarse | degrees from his crosshair to that meeting point, up-down (+ below), / 15, clipped; with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 15 | -1 to 1 | sight |  |
-| 3 | meeting point: crosshair error up-down, fine | degrees from his crosshair to that meeting point, up-down (+ below), / 2, clipped; with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 2 | -1 to 1 | sight |  |
-| 4 | the shot's flight time | the shot's flight time to the meeting point / 1.5, clipped; with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | seconds / 1.5 | 0 to 2 | sight |  |
-| 5 | the floor under the meeting point lies below it by | degrees between the meeting point and the floor under it as seen from his eyes / 15, clipped (1 with no floor within 1,024 units); with the rocket launcher or plasma gun in his hand and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 15 | 0 to 1 | sight |  |
+| 0 | meeting point: crosshair error left-right, coarse | degrees from his crosshair to that meeting point, left-right (+ left), / 30, clipped; with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 30 | -1 to 1 | sight |  |
+| 1 | meeting point: crosshair error left-right, fine | degrees from his crosshair to that meeting point, left-right (+ left), / 2, clipped; with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 2 | -1 to 1 | sight |  |
+| 2 | meeting point: crosshair error up-down, coarse | degrees from his crosshair to that meeting point, up-down (+ below), / 15, clipped; with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 15 | -1 to 1 | sight |  |
+| 3 | meeting point: crosshair error up-down, fine | degrees from his crosshair to that meeting point, up-down (+ below), / 2, clipped; with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 2 | -1 to 1 | sight |  |
+| 4 | the shot's flight time | the shot's flight time to the meeting point / 1.5, clipped; with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | seconds / 1.5 | 0 to 2 | sight |  |
+| 5 | the floor under the meeting point lies below it by | degrees between the meeting point and the floor under it as seen from his eyes / 15, clipped (1 with no floor within 1,024 units); with the rocket launcher or plasma gun in his hand (3.0e, ROCKET_INPUTS_OWNED on: or another weapon in his hand and the rocket launcher owned with a rocket, at the rocket's speed) and the enemy noticed in view: where a rocket (1,000 u/s) or plasma ball (2,000 u/s) fired now meets the enemy, from the enemy's seen place moved on by his velocity (100 ms old) over one reaction time and the flight (falling if in the air, never through the floor), plus his sight error's offset; 0 otherwise (game_inputs_belief._v14) | degrees / 15 | 0 to 1 | sight |  |
 
 ### jump ahead (the teacher's only)
 
@@ -919,26 +919,26 @@ with the rocket launcher: the backstop, the floor aim point under the enemy, the
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | backstop: on | 1 with the rocket launcher in his hand, alive (game_inputs_belief._raim) | flag | 0 or 1 | sight |  |
-| 1 | backstop: distance | how far along his view from his eyes a rocket fired now would burst (a trace with the shots' mask, up to 4,096 units) / 2,000, capped at 2 (2: nothing within 4,096); with the rocket launcher in his hand, alive (game_inputs_belief._raim) | units / 2000 | 0 to 2 | sight |  |
-| 2 | backstop: height | that burst point's height against his eyes / 300, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | units / 300 | -1 to 1 | sight |  |
-| 3 | backstop: against the enemy | the burst's distance less the enemy's distance (his known place) / 500, clipped (below 0: it bursts before him); with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | units / 500 | -1 to 1 | sight |  |
-| 4 | backstop: splash on him | 1 - the distance from that burst point to the enemy / 120 (the splash radius), clipped, when the trace hit something; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view (his seen place, with the sight error), or, the enemy out of view, a believed place under 2.5 s old: then weighted 0.65 x exp(-age / 1.5) (to the believed place) | share | 0 to 1 | sight |  |
-| 5 | floor point: on | 1 with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view; or, the enemy out of view, a believed place under 2.5 s old: then weighted 0.65 x exp(-age / 1.5), when the floor point under the believed place is clear from his eyes | share | 0 to 1 | sight |  |
-| 6 | floor point: yaw coarse | degrees from his crosshair to the floor point, left-right / 30, clipped: in view, the floor under where the enemy's feet will be when a rocket fired now gets there (his velocity 100 ms old, falling if in the air), with the sight error's offset; believed, the floor under the believed place; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | degrees / 30 | -1 to 1 | sight |  |
-| 7 | floor point: yaw fine | the same / 2, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | degrees / 2 | -1 to 1 | sight |  |
-| 8 | floor point: pitch coarse | the same, up-down / 15, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | degrees / 15 | -1 to 1 | sight |  |
-| 9 | floor point: pitch fine | the same, up-down / 2, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | degrees / 2 | -1 to 1 | sight |  |
-| 10 | floor point: floor found | 1 when a floor lies within 1,024 units under that place; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view, or believed as for 'floor point: on' | flag | 0 or 1 | sight |  |
-| 11 | floor point: his height over it | the enemy's feet above that floor by then (in view) or the believed place's (believed) / 200, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | units / 200 | 0 to 2 | sight |  |
-| 12 | floor point: flight | the rocket's flight time to it / 1.5, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) | seconds / 1.5 | 0 to 2 | sight |  |
-| 13 | floor point: clear | 1 when the line from his eyes to the floor point is clear; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view, or believed as for 'floor point: on' | flag | 0 or 1 | sight |  |
-| 14 | wall by him: found | 1 when a wall lies within 192 units of the floor point (8 level traces at the height of the enemy's middle); with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | flag | 0 or 1 | sight |  |
-| 15 | wall by him: direction sin | sine of the bearing from that place to the nearest wall, against his own facing; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | sine | -1 to 1 | sight |  |
-| 16 | wall by him: direction cos | cosine of that bearing; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | cosine | -1 to 1 | sight |  |
-| 17 | wall by him: distance | distance from that place to the nearest wall / 192 (1: none); with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | units / 192 | 0 to 1 | sight |  |
-| 18 | wall by him: yaw | degrees from his crosshair to the wall point, left-right / 30, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | degrees / 30 | -1 to 1 | sight |  |
-| 19 | wall by him: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand, alive (game_inputs_belief._raim) and the enemy noticed in view | degrees / 15 | -1 to 1 | sight |  |
+| 0 | backstop: on | 1 with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | flag | 0 or 1 | sight |  |
+| 1 | backstop: distance | how far along his view from his eyes a rocket fired now would burst (a trace with the shots' mask, up to 4,096 units) / 2,000, capped at 2 (2: nothing within 4,096); with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | units / 2000 | 0 to 2 | sight |  |
+| 2 | backstop: height | that burst point's height against his eyes / 300, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | units / 300 | -1 to 1 | sight |  |
+| 3 | backstop: against the enemy | the burst's distance less the enemy's distance (his known place) / 500, clipped (below 0: it bursts before him); with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | units / 500 | -1 to 1 | sight |  |
+| 4 | backstop: splash on him | 1 - the distance from that burst point to the enemy / 120 (the splash radius), clipped, when the trace hit something; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view (his seen place, with the sight error), or, the enemy out of view, a believed place under 2.5 s old: then weighted 0.65 x exp(-age / 1.5) (to the believed place) | share | 0 to 1 | sight |  |
+| 5 | floor point: on | 1 with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view; or, the enemy out of view, a believed place under 2.5 s old: then weighted 0.65 x exp(-age / 1.5), when the floor point under the believed place is clear from his eyes | share | 0 to 1 | sight |  |
+| 6 | floor point: yaw coarse | degrees from his crosshair to the floor point, left-right / 30, clipped: in view, the floor under where the enemy's feet will be when a rocket fired now gets there (his velocity 100 ms old, falling if in the air), with the sight error's offset; believed, the floor under the believed place; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | degrees / 30 | -1 to 1 | sight |  |
+| 7 | floor point: yaw fine | the same / 2, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | degrees / 2 | -1 to 1 | sight |  |
+| 8 | floor point: pitch coarse | the same, up-down / 15, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | degrees / 15 | -1 to 1 | sight |  |
+| 9 | floor point: pitch fine | the same, up-down / 2, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | degrees / 2 | -1 to 1 | sight |  |
+| 10 | floor point: floor found | 1 when a floor lies within 1,024 units under that place; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view, or believed as for 'floor point: on' | flag | 0 or 1 | sight |  |
+| 11 | floor point: his height over it | the enemy's feet above that floor by then (in view) or the believed place's (believed) / 200, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | units / 200 | 0 to 2 | sight |  |
+| 12 | floor point: flight | the rocket's flight time to it / 1.5, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) | seconds / 1.5 | 0 to 2 | sight |  |
+| 13 | floor point: clear | 1 when the line from his eyes to the floor point is clear; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view, or believed as for 'floor point: on' | flag | 0 or 1 | sight |  |
+| 14 | wall by him: found | 1 when a wall lies within 192 units of the floor point (8 level traces at the height of the enemy's middle); with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | flag | 0 or 1 | sight |  |
+| 15 | wall by him: direction sin | sine of the bearing from that place to the nearest wall, against his own facing; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | sine | -1 to 1 | sight |  |
+| 16 | wall by him: direction cos | cosine of that bearing; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | cosine | -1 to 1 | sight |  |
+| 17 | wall by him: distance | distance from that place to the nearest wall / 192 (1: none); with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | units / 192 | 0 to 1 | sight |  |
+| 18 | wall by him: yaw | degrees from his crosshair to the wall point, left-right / 30, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | degrees / 30 | -1 to 1 | sight |  |
+| 19 | wall by him: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), alive (game_inputs_belief._raim) and the enemy noticed in view | degrees / 15 | -1 to 1 | sight |  |
 
 ### small items
 
@@ -1187,10 +1187,10 @@ where a rocket could splash an unseen believed enemy by a corner or a lip Made b
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
-| 0 | rocket lip: on | 0.65 x exp(-the belief's age / 1.5) when there is such a point; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | weight | 0 to 0.65 | memory |  |
-| 1 | rocket lip: yaw | degrees from his crosshair to that point, left-right / 30, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 30 | -1 to 1 | memory |  |
-| 2 | rocket lip: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 15 | -1 to 1 | memory |  |
-| 3 | rocket lip: splash overlap | 1 - its distance to the believed place / 120; with the rocket launcher in his hand, the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | share | 0 to 1 | memory |  |
+| 0 | rocket lip: on | 0.65 x exp(-the belief's age / 1.5) when there is such a point; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | weight | 0 to 0.65 | memory |  |
+| 1 | rocket lip: yaw | degrees from his crosshair to that point, left-right / 30, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 30 | -1 to 1 | memory |  |
+| 2 | rocket lip: pitch | the same, up-down / 15, clipped; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | degrees / 15 | -1 to 1 | memory |  |
+| 3 | rocket lip: splash overlap | 1 - its distance to the believed place / 120; with the rocket launcher in his hand (3.0e, ROCKET_INPUTS_OWNED on: or owned with a rocket), the enemy out of view and believed under 2.5 s ago: the best of 8 points around the believed place (toward walls within 110 units) that is clear from his eyes and within 120 units of the believed place; 0 otherwise (game_inputs_belief._raim: _splash_places) | share | 0 to 1 | memory |  |
 
 ### keys held and waits
 
@@ -1221,6 +1221,24 @@ the enemy's slide across his view, his part and the enemy's; his speed against t
 | 4 | his sideways speed to the line | his own speed now across the line to the enemy, level (left +), units a second; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | units per second / 400 | -3 to 3 | own state |  |
 | 5 | his closing speed | his own speed now along the line to the enemy (toward the enemy +), units a second; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | units per second / 400 | -3 to 3 | own state |  |
 | 6 | time until he lands | seconds until his feet reach the floor straight under him, from their height over it and his speed up or down under the game's gravity (800 units a second a second); 0 on the ground; 1 when no floor is within 1,024 units; 0 unless the enemy is noticed in view (the enemy group's speed inputs' rule: as old as his reaction time); the line runs from his eye to the place he sees the enemy at (the enemy group's aim place, 4 units up), its length d at least 50 units | seconds | 0 to 1 | own state |  |
+
+### weapon choice
+
+what he needs to choose a weapon: the enemy in the lightning gun's reach, his believed stack, how soon each big weapon could fire, whether a rail or a rocket would kill him, his hand's turn this frame, whether the lightning gun exists for him Made by `_in_weapon_choice`.
+
+| # | Name | Holds | Unit | Range | Sense | Pros' data |
+|---|---|---|---|---|---|---|
+| 0 | the enemy within the lightning gun's reach | 1 when the enemy's place is within 768 units of his eyes (the lightning gun's reach): the place he sees him at while he has him noticed in view (the enemy group's, as old as his reaction time), else the place he believes him at; 0 when he believes nothing of him, or in a round alone on the map | flag | 0 or 1 | sight |  |
+| 1 | the enemy's believed health | his belief of the enemy's health (the game's: the spawn's 125, the damage he dealt, the pain sounds he heard, the health he saw or heard the enemy take, the tick above 100, the drift toward the unseen average while unseen) / 200, as old as his reaction time; 0 in a round alone on the map | health / 200 | 0 to 1 | memory |  |
+| 2 | the enemy's believed armor | his belief of the enemy's armor (the same belief: the armor he saw or heard taken, the armor's share of the damage he dealt) / 200, as old as his reaction time; 0 in a round alone on the map | armor / 200 | 0 to 1 | memory |  |
+| 3 | rocket launcher: seconds until it could fire | seconds until he can fire it if he chooses it now: with it in his hand, the time until it can fire (the reload from his last shot, or a switch to it not yet done); else the time a switch to it would take (the reload left on the weapon in his hand, then the switch's 0.425 s; game_hand: cool = max(cool, the last shot's reload + SWITCH)); / 2 s, clipped at 1; 1 when he does not own it or has no ammo for it | seconds / 2 | 0 to 1 | own state |  |
+| 4 | railgun: seconds until it could fire | seconds until he can fire it if he chooses it now: with it in his hand, the time until it can fire (the reload from his last shot, or a switch to it not yet done); else the time a switch to it would take (the reload left on the weapon in his hand, then the switch's 0.425 s; game_hand: cool = max(cool, the last shot's reload + SWITCH)); / 2 s, clipped at 1; 1 when he does not own it or has no ammo for it | seconds / 2 | 0 to 1 | own state |  |
+| 5 | lightning gun: seconds until it could fire | seconds until he can fire it if he chooses it now: with it in his hand, the time until it can fire (the reload from his last shot, or a switch to it not yet done); else the time a switch to it would take (the reload left on the weapon in his hand, then the switch's 0.425 s; game_hand: cool = max(cool, the last shot's reload + SWITCH)); / 2 s, clipped at 1; 1 when he does not own it or has no ammo for it | seconds / 2 | 0 to 1 | own state |  |
+| 6 | a rail would kill him | a rail's hit (80) by his belief of the enemy's health and armor (the two inputs above, as old as his reaction time) and the game's armor rule (the armor takes 0.66 of a hit, rounded up, while it lasts; the rest comes off the health): 1 when the health left would be 0 or less; 0 in a round alone on the map | flag | 0 or 1 | memory |  |
+| 7 | a direct rocket would kill him | a direct rocket's hit (100) by his belief of the enemy's health and armor (the two inputs above, as old as his reaction time) and the game's armor rule (the armor takes 0.66 of a hit, rounded up, while it lasts; the rest comes off the health): 1 when the health left would be 0 or less; 0 in a round alone on the map | flag | 0 or 1 | memory |  |
+| 8 | his view's turn: left-right | the turn his view took on this frame, left-right (left +), as his hand moved it after its second stage (the hand's inertia toward the mouse's speed), its noise and the mouse pad (game_hand: what turned his view); 0 while he waits to respawn; degrees a frame / 30, not clipped | degrees per frame / 30 | not clipped | own state |  |
+| 9 | his view's turn: up-down | the same, up-down (Quake's sign: + = down) | degrees per frame / 30 | not clipped | own state |  |
+| 10 | nearest lightning gun: exists | 1 when the map has a lightning gun and it exists for him; 0 on a map without one, for a seat whose LG_PG_IN_GAME is off and in a round without lightning and plasma (game/lgpg.py; as the other slots' 'exists', game_inputs._item_blocks, which the lightning gun's slot has not) | flag | 0 or 1 | map knowledge |  |
 
 ## Outputs
 
@@ -1476,6 +1494,7 @@ Terms: `jerk`, `weapon_switch`, `hop`, `blind_fire`, `move_round`, `course`, `fi
 | JUDGE_PAY | true | (code's note) (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the hands' and ev ... [on or off] |
 | JUMP_COST | 0.0 | (code's note) that does not buy speed is a small loss. Equilibrium: hop when it makes the way faster, not otherwise (each side alone pays its own; nothing passes be ... [pay] |
 | JUMP_OVER_PAY | 0.5 | (code's note) (no note in the code) [pay] |
+| LG_DMG_PAY | 1.0 | (3.0e; owner 12-11: dealt only) the damage pay of a lightning point he deals, times this (the damage pay's dealt part, and with it the item picker's fight part); a lightning point he takes costs as every other enemy point (DMG_TAKEN_W); frags and the win pay untouched. 1 here; a run's schedule sets it in training (settings/train30.toml lg_dmg_pay) [factor] |
 | LG_QUIET_COST | 0.0 | (code's note) Counters while it is on (the counted seats): stats['lg_quiet'] (LGQ_COLS), stats['lg_quiet_w'] (quiet frames, r > 0, by the weapon in hand), stats['lg ... [pay] |
 | NEAR_MISS | true | (code's note) its shooter NEAR_PAY points of damage's pay (env.dmg_reward a point) times f, f = 1 at the splash's edge (the splash radius, its distance as the splas ... [on or off] |
 | NEAR_OUT | 300.0 | (code's note) ... the outer distance (the pay is 0 there); unset: 300 [game units]; from 3.0c's live file at its end (live_checks.json) |
@@ -1596,6 +1615,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | ENEMY_ITEM_SEEN | true | true: "enemy has the mega / red armor" is set when he sees the pickup (the enemy noticed in view) or hears it, as the count of the enemy's pickups is; false (3.0c): when he hears it only (within earshot) [on or off] |
 | HEAR_TREND | true | true: hearing's "coming or going" (how fast the distance to the last heard sound's maker changed since that player's previous sound, with an error) and "trend known" are live; false (3.0c): both read 0 [on or off] |
 | NOISE_DELAYED | true | true: "made a noise near a believed enemy" tests the noise against the enemy's last known place as old as his reaction time; false (3.0c): against that place at the end of the frame before (25 ms old) [on or off] |
+| ROCKET_INPUTS_OWNED | true | (3.0e) true: the rocket aim (24 inputs: the backstop, the floor and wall points by the enemy, the splash places on an unseen enemy) and the rocket's lead (6 inputs) are live whenever he owns a rocket launcher with a rocket, the lead at the rocket's speed when the weapon in his hand has none of its own; false (3.0d; a save made before 3.0e plays it, game/settings_30c.py BEFORE_30E): only with the rocket launcher in his hand (the lead: a projectile weapon in his hand) [on or off] |
 | SENSE_POINT | true | (3.1, W-105) true: his senses trace a thin line (a point), as the real game's sight: what he sees along his view, an item, a dropped weapon or its place as seen (the line test of the enemy's sight), the rocket aim's backstop and the walls and floors by the enemy; false (3.0c, 3.0d; a save made before 3.1 plays it, game/settings_30c.py BEFORE_31): a 2-unit box. The wall, floor, ceiling, long and hazard rays around his own body trace the box under both (game/game_sense_trace.py) [on or off] |
 
 ### [player.targets]
@@ -1604,6 +1624,13 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 |---|---|---|
 | ENEMY_WAY | true | true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off] |
 | HOLD_TARGETS | false | true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off] |
+
+### [player.weapons]
+
+| Name | Value | Description |
+|---|---|---|
+| LG_PG_IN_GAME | true | (3.0e) true: the lightning gun, the plasma gun, their pads and their ammo boxes exist for him; false: he cannot take them and his inputs, item beliefs and targets show their pads as a map without them does (game/lgpg.py); a round without them (NO_LG_PG_P) plays both seats false [on or off] |
+| WEAPON_KEY_MASK | true | (3.0e) true: a weapon key for a weapon he does not own, or owns with no ammo, is never drawn (the network's scores for it "never": teacher/torch_policy.py wkey_mask, read from his own inputs); false (3.0d and every older save): it may be drawn, a press the game throws away [on or off] |
 
 ## Limits in the code (not settings)
 
@@ -2578,6 +2605,54 @@ Each frame's pay is booked by term (above) and summed into parts (teacher/fight2
 | other | `jerk`, `weapon_switch`, `hop`, `blind_fire`, `move_round`, `course`, `fire_toggle`, `shot_price`, `blind_rocket`, `style`, `item_seek`, `way`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `drops`, `know`, `watch`, `preaim`, `lg_quiet`, `edge`, `cover`, `near_miss` |
 
 h2_cpay: 0.0 at run-update 0 to 1.0 at run-update 10, a straight line, then held (the run's schedule). win_scale_items: 1.0 (settings/train30.toml).
+
+## 3.0e: what changes from 3.0d
+
+From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/lgpg.py, game/game_pay.py, teacher/torch_policy.py, teacher/train/setup_league30.py) and the run's values (settings/train30.toml, `docs/runs/3.0e/run.toml`).
+
+### The inputs the network reads (list 30e)
+
+918 inputs a seat: list 30d's (above) with the 11 inputs of the group 'weapon choice' at columns 903 to 913, inside the hands' part: the brain reads the first 684, the hands' encoder the first 914, the last 4 no first layer reads. A save of list 30d converted to 30e reads them at weight 0.
+
+| Column | Group | Input |
+|---|---|---|
+| 903 | weapon choice | the enemy within the lightning gun's reach |
+| 904 | weapon choice | the enemy's believed health |
+| 905 | weapon choice | the enemy's believed armor |
+| 906 | weapon choice | rocket launcher: seconds until it could fire |
+| 907 | weapon choice | railgun: seconds until it could fire |
+| 908 | weapon choice | lightning gun: seconds until it could fire |
+| 909 | weapon choice | a rail would kill him |
+| 910 | weapon choice | a direct rocket would kill him |
+| 911 | weapon choice | his view's turn: left-right |
+| 912 | weapon choice | his view's turn: up-down |
+| 913 | weapon choice | nearest lightning gun: exists |
+| 914 | what he knows of the enemy | a place is believed |
+| 915 | what he knows of the enemy | believed place: forward |
+| 916 | what he knows of the enemy | believed place: left |
+| 917 | what he knows of the enemy | believed place: up |
+
+### The weapon keys he cannot use
+
+Where his network's WEAPON_KEY_MASK is true (the per-player block above: True), the weapon key's score for a weapon he does not own, or owns with less than a round, is set to -10000.0 ("never") after every add, read from his own inputs ('owns <weapon>', 'ammo: <weapon>'), in the rollout's draw, the learner's recomputation, the checks and the server alike (teacher/torch_policy.py wkey_mask): the weapons in key order rocket launcher, railgun, lightning gun, machine gun, shotgun, grenade launcher, plasma gun, heavy machine gun, gauntlet.
+
+### Games without the lightning gun and the plasma gun
+
+For a seat whose LG_PG_IN_GAME is false (True for his seats), or in a round drawn without them (both seats), the lightning and plasma items of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's NO_LG_PG_P 0.0 (the checks, the server); in 3.0e's run the trainer's no_lgpg_p: 0.5 up to run-update 40, then a straight line to 0.0 at run-update 60, then held (the run's schedule).
+
+### The damage pay
+
+A lightning point he deals pays LG_DMG_PAY x a point's damage pay; one he takes costs as every other enemy point (game/game_pay.py _step_damage_pay; the settings file's 1.0; in 3.0e's run the trainer's lg_dmg_pay: 0.25 up to run-update 40, then a straight line to 1.0 at run-update 60, then held (the run's schedule)). A point of his own splash costs DMG_TAKEN_W (0.9) x a point's pay, as a point of the enemy's damage; falls and hazards cost 1.
+
+### The league's fixed opponents
+
+At run-updates '20,40' (the run's [settings]) his save is kept as snapshots/anchor_nolgpg_u<n>.pt with LG_PG_IN_GAME false; a rollout's league opponent is one of them with the chance 0.4 (the run's [settings]) once one is kept, else an anchor with anchor_p 0.24 (settings/train30.toml), else a snapshot.
+
+### The rocket inputs
+
+Where his ROCKET_INPUTS_OWNED is true (True for his seats), the rocket aim, the splash places and the lead are live whenever he owns a rocket launcher with a rocket (the lead at the rocket's 1000 units a second with a weapon of no lead of its own in his hand); else with the rocket launcher in his hand (the lead: a projectile weapon in his hand).
+
+The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.
 
 ## Names that do not do what they say
 

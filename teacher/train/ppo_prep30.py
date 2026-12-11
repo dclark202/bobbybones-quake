@@ -60,6 +60,7 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         xs_ = xs_over.float()
     if ctx.BEL:
         u.XS_[0] = xs_
+    xs_in_ = xs_                                             # (3.0e) his inputs as stored, read by the weapon keys' mask
     xs_ = pol.hx(xs_)
     e_ = pol.enc(xs_)
     if pol.attn is not None:
@@ -83,6 +84,7 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     lg_in_ = h2pi_(ctx, u, hs_a)
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
+    lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
     if ctx.MA_ON:
         ac_ = u.b_act[:, chunk]
         lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
@@ -175,6 +177,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         del l_[:-ctx.WAY_KEEP]
     u.mins, u.LIVE_REC, u.close_p, u.seek_now = RM["mins"], RM["live_rec"], RM["close_p"], RM["seek_now"]
     u.R_VA, u.R_SN, u.R_NS = RM["vs_anchor"], RM["has_snaps"], RM["n_snaps"]
+    u.R_VN = bool(RM.get("vs_nolgpg"))                       # (3.0e, card 3) the league's opponent is a fixed one without lightning and plasma
     u.PEND = None
     if time.time() - ctx.t_start < ctx.RUN_MINUTES * 60 and not (ctx.RU0 + update >= ctx.RUN_UPDATES):
         u.PEND = launch(ctx, update + 1)

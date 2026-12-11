@@ -15,7 +15,7 @@ from teacher.train import aux_track30 as AT_
 from teacher.train.metrics_build30 import add_aux_and_track_rec, add_head2_pull_rec, build_base_rec
 from teacher.train.metrics_tail30 import add_unify_and_tail_rec
 from teacher.train.pre_rollout30 import run_check
-from teacher.train.setup_league30 import save_checkpoint
+from teacher.train.setup_league30 import keep_nolgpg_anchor, save_checkpoint
 
 
 def post_epoch_learners(ctx, u):
@@ -112,6 +112,7 @@ def emit_metrics(ctx, u):
     if u.update % 5 == 1:
         print(" ".join("{}={}".format(k, v) for k, v in rec.items()), flush=True)
     save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), u.mins, run_updates=ctx.RU0 + u.update)   # (every update, after its
+    keep_nolgpg_anchor(ctx, ctx.RU0 + u.update, u.mins)    # (3.0e, card 3) at run-updates 20 and 40: a fixed opponent without the two
     if (ctx.RU0 + u.update) % a.check_every == 0:          # record: a stop loses at most the update in flight; settings30.run_clock)
         run_check(ctx, u.update)
     return t_end

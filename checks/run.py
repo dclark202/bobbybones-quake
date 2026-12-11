@@ -144,6 +144,8 @@ def aggregate(mp, res, minutes):
         if vw_ is not None:
             row[who].update(VRM.finish_side(vw_, al * 0.025))
             row[who]["view_raw"] = vw_
+        if res[0].get("wsplit"):                             # (3.0e) the weapon readouts by kind of round (game/lgpg.py), the map's games
+            row[who]["wsplit_raw"] = np.sum([np.array(r["wsplit"][s_]) for r in res], 0).tolist()
         if res[0].get("d30"):                                # (3.0d, the torch check) the card's readouts (checks/d30_readouts.py)
             from checks import d30_readouts as D30_
             row[who]["d30_raw"] = D30_.merge([r["d30"][who] for r in res])
@@ -247,6 +249,12 @@ def summary(res):
                 sm_ = VR_.merge_side(sm_, raw_)
                 al_ += float(raw_["target"][1] + raw_["target"][3]) * VR_.DT
         d_.update(VR_.finish_side(sm_, al_) if sm_ is not None else {})
+        if all(v[w_].get("wsplit_raw") for v in ok.values()):   # (3.0e) the weapon readouts by kind of round, the maps pooled
+            sys.path.insert(0, os.path.join(HERE, "game"))
+            import lgpg as LP_
+            d_["weapons_by_round"] = LP_.weapon_split_record(np.sum([np.array(v[w_]["wsplit_raw"]) for v in ok.values()], 0),
+                                                            ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"))
+            d_["rail_by_map"] = LP_.rail_by_map({k_: v[w_]["wsplit_raw"] for k_, v in ok.items()})
         if all(v[w_].get("d30_raw") for v in ok.values()):    # (3.0d) the card's readouts, the maps pooled
             from checks import d30_readouts as D30_
             d_["d30"] = D30_.finish(D30_.merge([v[w_]["d30_raw"] for v in ok.values()]))
@@ -285,6 +293,13 @@ def summary_lines(s, label):
     if he.get("d30") and op.get("d30"):
         from checks import d30_readouts as D30_
         L += [D30_.line("he", he["d30"]), D30_.line("opponent", op["d30"])]
+    for nm_, d_ in (("he", he), ("the opponent", op)):    # (3.0e) the weapon readouts of the real game (a check plays no round without the two)
+        rg_ = (d_.get("weapons_by_round") or {}).get("real game")
+        if rg_:
+            L.append("3.0e weapons, {} ({} minutes alive): frag share {}; in hand {}; shots a minute {}; hit rate {}; rail shots a minute owning "
+                     "rail {}; lightning in hand, the enemy in view past 768 while owning rail or rockets: {} ({} frames)".format(
+                         nm_, rg_["minutes"], rg_["frag_share"], rg_["in_hand"], rg_["shots_a_minute"], rg_["hit_rate"],
+                         rg_["rail_shots_a_minute_owning_rail"], rg_["lightning_far_owning_rail_or_rockets"], rg_["far_frames"]))
     return L
 
 

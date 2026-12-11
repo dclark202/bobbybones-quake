@@ -347,5 +347,5 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         plan=PLAN_R, held=HELD_R, b_pull=rs.b_pull, pull=PULL_R, plan_rows=PLAN_ROWS, b_xp=rs.b_xp,
         trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT, b_hfr=rs.b_hfr if ctx.HELD else None,
         b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
-        tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_,
+        tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
     )

@@ -1,0 +1,73 @@
+# 3.0e: how to start and stop it
+
+Only on the owner's word (CLAUDE.md rule 17); stopped only on his word (rule 18). From the main checkout on `main`, the one that
+holds `data\` (the repository's root), in PowerShell. The card: `CARD.md` beside this file; the run's values: `run.toml`.
+
+## The shell
+
+Nothing to set. The game's data folder and its engine are the settings loader's defaults (`settings/__init__.py`): `data\game` and
+`data\game\qsim.dll` at the repository's root. `QLBOT2_DATA` and `QLBOT2_QSIM` override them only when set; leave them unset.
+
+## Before the start
+
+1. The start folder `data\runs\start_30e_from_30d` (made once, 12-11, W-119; made again only if 3.0d's end or the conversion changes):
+
+       C:\Users\<you>\anaconda3\python.exe -m teacher.train.make_start_30e
+
+   It reads `data\runs\duel_gru_3_0d` (3.0d's end, its optimiser, its record, its league) and changes nothing there.
+2. On the day of the start, in `docs\runs\3.0e\run.toml`, set `until` to the stop time, as `"YYYY-MM-DD HH:MM"` (local time). The file's
+   placeholder is in the past, and the start script refuses a stop time less than an hour away, so the run cannot start without it.
+   The run stops at 80 updates or at that time, whichever comes first.
+3. The dry run (every check; nothing is copied or started):
+
+       powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run 3.0e -DryRun
+
+   Its log: `docs\runs\3.0e\start_dryrun.log`. It must end with `DRY RUN: every check passed`.
+
+## The start
+
+    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run 3.0e
+
+What it does: `teacher\train\start30.py` checks again and copies the start folder `data\runs\start_30e_from_30d` (policy.pt, opt.pt,
+metrics.jsonl, snapshots\) into `data\runs\duel_gru_3_0e`, writes `checks.json` and `start.json` there; the trainer starts hidden on the
+settings' cores (`trainer_cpu_mask`), its log `data\runs\duel_gru_3_0e\trainer.log`; then `tools\run\reaper.py` starts hidden (pythonw)
+beside it, watching the trainer's process. When the trainer ends, the reaper gives the run's checks (the end check) up to 150 minutes
+to finish and then stops anything left that names the run's folder (its log: `data\runs\duel_gru_3_0e\watch\reaper.log`).
+The script's log: `docs\runs\3.0e\start.log`.
+
+The start folder (made by `teacher\train\make_start_30e.py` from 3.0d's end): every save in it reads input list 30e (the run's one list:
+list 30d with the eleven "weapon choice" inputs, `teacher\train\inputs_30e.py`). `policy.pt` is 3.0d's end converted, with 3.0e's player
+block (the settings file's, the dice's memory 3.0d ended at); `control_30d_end.pt` and every league file in `snapshots\` are converted with
+their own saved blocks (3.0d's end unmasked, its rocket inputs in hand only, the senses' box, the eleven new inputs at weight 0).
+
+The run's values: the settings file `settings\train30.toml`, with `run.toml`'s `[settings]` (every value 3.0d ended at: the part on, its
+cost 0.01, the dice's memory 127 ms, the item picker's whole pay, not held; the learning rate's warm-up again from the start save's minute;
+the fixed opponents kept at run-updates 20 and 40, drawn in 40% of the league's rollouts once one is kept) and its two schedules (games
+without lightning and plasma 50% held to run-update 40, then to none at 60; lightning's damage pay on the points he deals 0.25 held to
+40, then to 1 at 60; owner 12-11: dealt only, 0.25). The
+game's every other value and his per-player block: `settings\game.toml`. Each league file's seats play under its own saved block. The
+trainer prints every value at its start, and each update's record holds `d30e`: the two scheduled values, whether the league's opponent
+was a fixed one without lightning and plasma, and the weapon readouts of his seats by kind of round.
+
+## The stop
+
+    powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run 3.0e -DryRun     # what would be stopped
+    powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run 3.0e             # stops the trainer, its workers, its launcher
+
+The reaper then ends the rest as above.
+
+## Continuing a stopped run
+
+    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run 3.0e -Resume
+
+As 3.0d's (`docs\runs\3.0d\START.md`, "Continuing a stopped run"): the trainer continues from the run folder's save at its run-update,
+the schedules at that run-update's values; a fixed opponent already kept is not kept again (`snapshots\anchor_nolgpg_u<n>.pt`).
+
+## The checks
+
+Every 20 updates and at the end: 200 games on the ten maps against 3.0d's end (`data\runs\start_30e_from_30d\control_30d_end.pt`, label
+`control_30d_end`), the one control, in the real game (the settings file's NO_LG_PG_P 0 and LG_DMG_PAY 1). Both sides play through the
+checks' one player (`checks\torch_seats.py`), each side's seats under its own save's whole player block (his: masked, the rocket inputs
+for an owned launcher, the senses' thin line; the control's: 3.0d's). Results: `data\runs\duel_gru_3_0e\checks\`; each check's summary
+holds the weapon readouts of each side (`weapons_by_round`, the real game). 3.0d's own game cannot be played for card 9 (the instant
+shots' thin line is one rule for every seat: `DEVIATIONS.md` 9).

@@ -133,6 +133,7 @@ def write(G, D, F, K):
     L += ["| view cone | 55 deg each side (22 zoomed): game_hand.fov |", "| field of view | FOV_H {:g} x FOV_V {:g} deg |".format(
         float(G.math.degrees(G.FOV_H)), float(G.math.degrees(G.FOV_V))), ""]
     L += d30(G, S)
+    L += d30e(G, S)
     L += ["## Names that do not do what they say", "", "Findings of the names' suite (tests/names/findings.py):", ""]
     for key in sorted(F.FINDINGS):
         L.append("- " + cell(F.text(key)))
@@ -219,6 +220,68 @@ def d30(G, S):
     for k in ("items", "fight", "win", "other"):
         L.append("| {} | {} |".format(k, ", ".join("`{}`".format(terms[i]) for i in grp[k])))
     L += ["", "h2_cpay: {}. win_scale_items: {}.".format(val("h2_cpay"), val("win_scale_items")), ""]
+    return L
+
+
+RUN_3_0E = os.path.join("docs", "runs", "3.0e", "run.toml")
+
+
+def d30e(G, S):
+    """3.0e: what changes from 3.0d (its card, docs/runs/3.0e/CARD.md), from the code and the two trainer files"""
+    from teacher import policy_shape as PS
+    from teacher import torch_policy as TP
+    from teacher.train import inputs_30e as I
+    from teacher.train import settings30
+    import lgpg as LP
+    T = settings30.load()
+    R = settings30.run_file(os.path.join(ROOT, RUN_3_0E), T)
+    sched = {x["name"]: x for x in R["schedules"]}
+
+    def val(name):
+        if name in sched:
+            x = sched[name]
+            return "{} up to run-update {}, then a straight line to {} at run-update {}, then held (the run's schedule)".format(
+                x["from_value"], x["from_update"], x["to_value"], x["to_update"])
+        return "{!r} ({})".format(getattr(T, name), "the run's [settings]" if name in R["settings"] else "settings/train30.toml")
+
+    L = ["## 3.0e: what changes from 3.0d", "",
+         "From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/lgpg.py, game/game_pay.py, teacher/torch_policy.py, "
+         "teacher/train/setup_league30.py) and the run's values (settings/train30.toml, `{}`).".format(RUN_3_0E.replace(os.sep, "/")), "",
+         "### The inputs the network reads (list 30e)", "",
+         "{} inputs a seat: list 30d's (above) with the {} inputs of the group 'weapon choice' at columns {} to {}, inside the hands' "
+         "part: the brain reads the first {}, the hands' encoder the first {}, the last {} no first layer reads. A save of list 30d "
+         "converted to 30e reads them at weight 0.".format(I.OBS_DIM, len(I.NEW), I.N_HANDS - len(I.NEW), I.N_HANDS - 1, I.N_BRAIN,
+                                                           I.N_HANDS, I.OBS_DIM - I.N_HANDS), "",
+         "| Column | Group | Input |", "|---|---|---|"]
+    for k in range(I.N_HANDS - len(I.NEW), I.OBS_DIM):
+        g, n = I.STATEMENT[k]
+        L.append("| {} | {} | {} |".format(k, cell(g), cell(n)))
+    L += ["", "### The weapon keys he cannot use", "",
+          "Where his network's WEAPON_KEY_MASK is true (the per-player block above: {}), the weapon key's score for a weapon he does not "
+          "own, or owns with less than a round, is set to {} (\"never\") after every add, read from his own inputs ('owns <weapon>', "
+          "'ammo: <weapon>'), in the rollout's draw, the learner's recomputation, the checks and the server alike (teacher/torch_policy.py "
+          "wkey_mask): the weapons in key order {}.".format(S.WEAPON_KEY_MASK, PS.WKEY_OUT, ", ".join(TP.WKEY_WEAPONS)), "",
+          "### Games without the lightning gun and the plasma gun", "",
+          "For a seat whose LG_PG_IN_GAME is false ({} for his seats), or in a round drawn without them (both seats), the {} items "
+          "of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's "
+          "NO_LG_PG_P {} (the checks, the server); in 3.0e's run the trainer's no_lgpg_p: {}.".format(
+              S.LG_PG_IN_GAME, "lightning and plasma", S.NO_LG_PG_P, val("no_lgpg_p")), "",
+          "### The damage pay", "",
+          "A lightning point he deals pays LG_DMG_PAY x a point's damage pay; one he takes costs as every other enemy point "
+          "(game/game_pay.py _step_damage_pay; the "
+          "settings file's {}; in 3.0e's run the trainer's lg_dmg_pay: {}). A point of his own splash costs DMG_TAKEN_W ({}) x a point's "
+          "pay, as a point of the enemy's damage; falls and hazards cost 1.".format(S.LG_DMG_PAY, val("lg_dmg_pay"), S.DMG_TAKEN_W), "",
+          "### The league's fixed opponents", "",
+          "At run-updates {} his save is kept as snapshots/{}u<n>.pt with LG_PG_IN_GAME false; a rollout's league opponent is one of "
+          "them with the chance {} once one is kept, else an anchor with anchor_p {}, else a snapshot.".format(
+              val("nolgpg_anchor_at"), "anchor_nolgpg_", val("nolgpg_anchor_p"), val("anchor_p")), "",
+          "### The rocket inputs", "",
+          "Where his ROCKET_INPUTS_OWNED is true ({} for his seats), the rocket aim, the splash places and the lead are live whenever he "
+          "owns a rocket launcher with a rocket (the lead at the rocket's {} units a second with a weapon of no lead of its own in his "
+          "hand); else with the rocket launcher in his hand (the lead: a projectile weapon in his hand).".format(
+              S.ROCKET_INPUTS_OWNED, int(G.LEAD_SPEED[G.RL])), "",
+          "The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.", ""]
+    assert LP.WS_N > 0
     return L
 
 

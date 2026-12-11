@@ -155,7 +155,8 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.MAP_KEYS = ("players", "visible", "frags", "suicides", "pick_wp", "pick_mega", "pick_ra", "pick_ar", "stack_frames",
                     "stack_bare", "stack_big", "stack_over", "first_wp", "fire_frames", "play_frames",
                     "jump_tries", "jump_over", "jump_short", "jump_far", "jump_frames", "move_frames", "move_arrive", "move_speed", "move_fast",
-                    "rj_tries", "rj_over", "rj_frames", "rj_shots", "hurt_dmg", "legs", "games", "open", "overtime", "pro_start", "run_item")
+                    "rj_tries", "rj_over", "rj_frames", "rj_shots", "hurt_dmg", "legs", "games", "open", "overtime", "pro_start", "run_item",
+                    "wsplit")                                # (3.0e: the weapon readouts by kind of round, by map too)
     ctx.OBS_POOL = [None, None]
     sys.setswitchinterval(max(1e-5, a.overlap_switch_ms / 1000.0))
     ctx.ACT = copy.deepcopy(pol)

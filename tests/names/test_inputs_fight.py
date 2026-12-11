@@ -168,7 +168,9 @@ def test_enemy_pain(env, duel, hp, band):
 # ---------------------------------------------------------------- lead and grenade arc
 def test_lead_still_enemy(env, duel):
     """with the rocket launcher and the enemy noticed, standing: the meeting point is his place (the crosshair errors toward it;
-    aimed at it they read near 0), the flight time is the distance / 1,000 / 1.5; 0 with the machine gun"""
+    aimed at it they read near 0), the flight time is the distance / 1,000 / 1.5. With the machine gun in hand (3.0e, card 12): the
+    rocket's own lead while he owns the loaded rocket launcher and his ROCKET_INPUTS_OWNED is on (the settings file's); 0 with it off
+    (3.0d's), and 0 with no rocket"""
     a, b = duel
     arm(env, 0, G.RL)
     T.look_at(env, 0, env.state[1, :3] + [0, 0, 4])
@@ -185,6 +187,14 @@ def test_lead_still_enemy(env, duel):
     assert T.v(o, "lead", "meeting point: crosshair error left-right, coarse") == pytest.approx(-10 / 30, abs=0.04)
     assert T.v(o, "lead", "meeting point: crosshair error left-right, fine") == -1.0
     arm(env, 0, G.MG)
+    assert bool(env.seat("ROCKET_INPUTS_OWNED")[0]) and env.has[0, G.RL] and env.ammo[0, G.RL] >= 1
+    o = T.step(env, 2)[0]
+    assert T.v(o, "lead", "the shot's flight time") == pytest.approx(d / 1000 / 1.5, rel=0.06)
+    env.set_seat_values(np.array([0]), dict(ROCKET_INPUTS_OWNED=False))
+    o = T.step(env, 2)[0]
+    assert np.all(o["lead"][0] == 0.0)
+    env.set_seat_values(np.array([0]), dict(ROCKET_INPUTS_OWNED=True))
+    env.ammo[0, G.RL] = 0.0
     o = T.step(env, 2)[0]
     assert np.all(o["lead"][0] == 0.0)
 

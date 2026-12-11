@@ -69,13 +69,15 @@ class GameInputsPart:
             sees[in_block, in_seat] = self._sense_sees(in_seat, F.eye[in_seat], item_place[in_block, in_seat], to_item_dir[in_block, in_seat],
                                                        item_dist_eye[in_block, in_seat], 1500.0, box_call="md")
         is_up = F.items_up[rows[None, :], items]
-        for live_idx, (slot, _, _) in enumerate(live):
+        absent = self.lgpg_absent()[rows[None, :], items]   # (3.0e) [blocks, seats]: a slot whose kind does not exist for him reads 0, as
+        for live_idx, (slot, _, _) in enumerate(live):      # a slot of a kind the map has not (game/lgpg.py)
             block = out[:, starts[slot]:starts[slot + 1]]
             block[:, 0:3] = F.rot(item_place[live_idx] - F.pos) / 1000.0
             if exists[slot]:
                 block[:, 3] = 1.0
             block[:, -2] = sees[live_idx] & is_up[live_idx]
             block[:, -1] = sees[live_idx] & ~is_up[live_idx]
+            block[absent[live_idx]] = 0.0                    # (3.0e: a slot's items are of one kind, all absent for him or none)
         return out
 
     # ---------------------------------------------------------------- observation

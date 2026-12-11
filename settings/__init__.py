@@ -119,13 +119,13 @@ def check_interpreter():
 
 
 def _before_31():
-    """{name: value} of the per-player names added after 3.0d at the value each had in 3.0d's game (game/settings_30c.py BEFORE_31,
-    read from its file: nothing of the game is imported here)"""
+    """{name: value} of the per-player names added after 3.0d at the value each had in 3.0d's game (game/settings_30c.py after_30d:
+    BEFORE_31 and BEFORE_30E, read from its file: nothing of the game is imported here)"""
     import importlib.util
     spec = importlib.util.spec_from_file_location("_settings_30c_names", os.path.join(GAME_DIR, "settings_30c.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return dict(mod.BEFORE_31)
+    return dict(mod.after_30d())
 
 
 def read(path=DEFAULT, player=None):

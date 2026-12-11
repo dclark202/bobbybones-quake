@@ -2,6 +2,7 @@
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_weapons_proj import GameWeaponsProjPart  # noqa: E402
 import events as _events  # noqa: E402  (W-101: the list of what he perceived)
+from lgpg import LGPG  # noqa: E402  (3.0e: the lightning gun and the plasma gun)
 
 
 class GameWeaponsPart(GameWeaponsProjPart):
@@ -44,6 +45,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             from_weapon = state[seats, :3] - self.drop_pos[match, slot][None, :]
             near_idx = np.nonzero(
                 (np.hypot(from_weapon[:, 0], from_weapon[:, 1]) < 36) & (np.abs(from_weapon[:, 2]) < PICK_Z) & (self.hp[seats] > 0)
+                & ~(self.lgpg_off()[seats] & (int(self.drop_w[match, slot]) in LGPG))   # (3.0e) not his to take where they do not exist for him
             )[0]
             if not len(near_idx):
                 continue
@@ -104,6 +106,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         drop_dir = (to_drop / dist_units[:, :, None]).astype(np.float32)
         in_view_cone = (
             (drop_weapon >= 0) & ((drop_dir * F.view_dir[:, None, :]).sum(2) > self.fov()[2][:n_seats, None]) & (dist_units < 1500.0)
+            & ~(self.lgpg_off()[:n_seats, None] & np.isin(drop_weapon, LGPG))   # (3.0e) none such where they do not exist for him
         )
         seen = np.zeros(drop_weapon.shape, bool)
         seat_idx, slot_idx = np.nonzero(in_view_cone)
@@ -184,6 +187,8 @@ class GameWeaponsPart(GameWeaponsProjPart):
         st["dmg_taken"][v] += took_h
         if int(i) != int(v):                                # (DMG_ENEMY_ONLY)
             st["dmg_enemy"][v] += took_h
+            if wpn == LG:                                   # (3.0e, LG_DMG_PAY) a lightning point he dealt, as "by" books it
+                st["lg_dealt"][i] += float(dmg)
         self.stats["dmg_h"] += float(dmg) * (self.script[i] == 0)
         self.stats["dmg_from_script"] += float(dmg) * (self.script[v] == 0 and self.script[i] != 0)
         st["attacker"][v] = i
@@ -244,6 +249,8 @@ class GameWeaponsPart(GameWeaponsProjPart):
         rec.damage_book = dict(
             dmg_taken=np.zeros(rec.n_seats, np.float32),
             dmg_enemy=np.zeros(rec.n_seats, np.float32),
+            dmg_self=np.zeros(rec.n_seats, np.float32),     # (3.0e) his own splash on himself (priced as the enemy's damage)
+            lg_dealt=np.zeros(rec.n_seats, np.float32),     # (3.0e, LG_DMG_PAY) the lightning's points he dealt an enemy (as "by" books them)
             attacker=np.full(rec.n_seats, -1),
             kill_w={},
             kicked=False,

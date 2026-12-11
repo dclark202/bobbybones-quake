@@ -38,11 +38,16 @@ SEAT_OWN = {
     "HOLD_TARGETS": (np.bool_, S.HOLD_TARGETS, "the pros' eight holding places among his targets"),
     # (3.1, W-105) the trace his senses use (game/game_sense_trace.py)
     "SENSE_POINT": (np.bool_, S.SENSE_POINT, "his senses trace a thin line (a point), as the real game's sight; off: a 2-unit box"),
+    # (3.0e) the weapons that exist for him (game/lgpg.py), the weapon keys he may draw (the network's own: teacher/torch_policy.py
+    # wkey_mask), the rocket inputs for an owned launcher (game_inputs_belief._in_rocket_aim, inputs_groups._in_lead)
+    "LG_PG_IN_GAME": (np.bool_, S.LG_PG_IN_GAME, "the lightning gun, the plasma gun, their pads and their ammo boxes exist for him"),
+    "WEAPON_KEY_MASK": (np.bool_, S.WEAPON_KEY_MASK, "a weapon key for a weapon he does not own, or owns with no ammo, is never drawn"),
+    "ROCKET_INPUTS_OWNED": (np.bool_, S.ROCKET_INPUTS_OWNED, "the rocket inputs are live whenever he owns a rocket launcher with ammo"),
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added
 # after 3.0d at the value it had in 3.0d's game (what a save made before it plays: 3.0d's end, the teacher)
-from settings_30c import BEFORE_30D, BEFORE_31, RETIRED  # noqa: E402
+from settings_30c import BEFORE_30D, RETIRED, after_30d  # noqa: E402
 
 
 def check_values(v):
@@ -114,7 +119,7 @@ class GameSeatsPart:
         block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}), the save's whole block. Every
         name of SEAT_OWN the block gives is laid over those seats; a SEAT_OWN name the block lacks (a save made before 3.0d) takes the
         value it had in 3.0c's game (BEFORE_30D) where it has one; a name added after 3.0d that the block lacks (a save made before it:
-        3.0d's end) takes the value it had in 3.0d's game (BEFORE_31); else it stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
+        3.0d's end) takes the value it had in 3.0d's game (BEFORE_31, BEFORE_30E: after_30d); else it stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
         others) goes into env.seat_aim. Their left hand's budget starts full at their own KEY_BURST. -> the block's names the game takes
         for every seat alike (not per seat), with the block's value, for the caller to report"""
         flat = {}
@@ -129,7 +134,7 @@ class GameSeatsPart:
             raise ValueError("a network's player block names {}: neither a per-player name of the settings file nor a retired one "
                              "(game/settings_30c.py RETIRED)".format(unknown))
         flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before W-073 holds them; nothing reads them)
-        full = dict({k: v for k, v in dict(BEFORE_30D, **BEFORE_31).items() if k not in flat}, **flat)
+        full = dict({k: v for k, v in dict(BEFORE_30D, **after_30d()).items() if k not in flat}, **flat)
         return self.set_seat_values(seats, full)
 
     def set_seat_values(self, seats, values):
@@ -155,4 +160,6 @@ class GameSeatsPart:
             self.seat_aim = sa
         if "KEY_BURST" in values:
             self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
+        if "LG_PG_IN_GAME" in values and hasattr(self, "lgpg_item"):   # (3.0e) a save without the two: he owns neither from now
+            self.lgpg_strip(seats)
         return {k: v for k, v in values.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}

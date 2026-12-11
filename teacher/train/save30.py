@@ -3,7 +3,8 @@ integration, d30i): what a save must hold to be played by 3.0c's network (check_
 the run), its [player] block (eyes, hand, keys, senses, targets) from its own record.
 
     check_config(ck) -> [(what, holds)]          refuse a save for which one does not hold
-    statement_of(ck, path) -> (statement, "30d")  the save's inputs by name (teacher/train/inputs_30d.py); any other list refused
+    statement_of(ck, path) -> (statement, list)   the save's inputs by name (list 30d or 30e: teacher/train/inputs_30d.py, inputs_30e.py);
+                                                  any other list refused
     record_of(ck) -> dict                         what player_block reads of a save
     player_block(record, list_name) -> (block, sources)
     player_flat(block) -> {name: value}           the block as one table, as a save holds it and the game's set_seat_block takes it"""
@@ -13,9 +14,11 @@ import sys
 import numpy as np
 
 from teacher import head2
-from teacher.train import inputs_30d
+from teacher.train import inputs_30d, inputs_30e
 
-STATEMENTS = {"30d": inputs_30d}                             # (one input list in the run: 30d; a 3.0c-era save is converted to it first,
+STATEMENTS = {"30d": inputs_30d, "30e": inputs_30e}          # (3.0e: list 30e, 30d's with the ten "weapon choice" inputs; a 30d save plays
+#                                                              in the checks and on the server as it is, and in 3.0e's run converted to 30e by
+#                                                              teacher/train/make_start_30e.py; a 3.0c-era save is converted to 30d first,
 #                                                              teacher/train/make_start_30d.py)
 
 # the first repository's code defaults at 3.0c's code (47f2017, sim/duel_env_ffa.py) for the per-player names a save's record leaves unset
@@ -33,11 +36,15 @@ PLAYER_NAMES = dict(
           "RANGE_WEBER", "REACT_MS", "VEL_DELAY_MS", "VEL_TAU", "VEL_WEBER"),
     hand=("HB_BETA", "HB_CODIR", "HB_FC", "LEVEL_PULL", "MOTOR_BASE", "MOTOR_NOISE", "PAD_DEG", "AIM_DICE_MEMORY_MS"),
     keys=("FIRE_HOLD", "JUMP_EVERY", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS", "NO_WALK"),
-    senses=("ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED"),                 # (3.0d) what he is told
-    targets=("ENEMY_WAY", "HOLD_TARGETS"))                                    # (3.0d) where his targets lead
+    senses=("ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED",                 # (3.0d) what he is told
+            "SENSE_POINT",                                                    # (3.1, W-105) the trace his senses use
+            "ROCKET_INPUTS_OWNED"),                                           # (3.0e) the rocket inputs for an owned launcher
+    targets=("ENEMY_WAY", "HOLD_TARGETS"),                                    # (3.0d) where his targets lead
+    weapons=("LG_PG_IN_GAME", "WEAPON_KEY_MASK"))                             # (3.0e) the weapons that exist for him, the keys he may draw
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
-BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS")
+BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
+              "ROCKET_INPUTS_OWNED", "LG_PG_IN_GAME", "WEAPON_KEY_MASK")
 
 
 def _settings_30c():
@@ -49,11 +56,14 @@ def _settings_30c():
 
 
 def before_30d():
-    """{name: value} of every per-player name 3.0d added, at the value it had in 3.0c's game (game/settings_30c.py BEFORE_30D): what a
-    save made before 3.0d plays when its block lacks the name"""
-    BEFORE_30D = _settings_30c().BEFORE_30D
-    assert set(BEFORE_30D) == {k for names in PLAYER_NAMES.values() for k in names} - set(_OLD_NAMES), "BEFORE_30D is not 3.0d's names"
-    return dict(BEFORE_30D)
+    """{name: value} of every per-player name 3.0d and later runs added, at the value it had in the game before it (game/settings_30c.py:
+    BEFORE_30D, 3.0c's values of 3.0d's names; after_30d(), 3.0d's values of the names added after 3.0d): what a save made before the
+    name plays when its block lacks it"""
+    m = _settings_30c()
+    out = dict(m.BEFORE_30D, **m.after_30d())
+    assert set(out) == {k for names in PLAYER_NAMES.values() for k in names} - set(_OLD_NAMES), \
+        "BEFORE_30D and after_30d() are not the names added since 3.0c"
+    return out
 
 
 def check_config(ck):
@@ -161,7 +171,7 @@ def player_block(record, list_name):
             raise ValueError("the save's player block holds {}: not a per-player name (PLAYER_NAMES) nor a retired one "
                              "(game/settings_30c.py RETIRED)".format(unknown))
         block = {part: {k: _typed(k, pl[k] if k in pl else b30[k]) for k in names} for part, names in PLAYER_NAMES.items()}
-        return block, {k: ("the save's player block" if k in pl else "3.0c's value (game/settings_30c.py): not in the save's block")
+        return block, {k: ("the save's player block" if k in pl else "the value before the name (game/settings_30c.py): not in the save's block")
                        for names in PLAYER_NAMES.values() for k in names}
     sim = (R["live"].get("sim") or {})
     ev = R["env_vars"]
@@ -175,7 +185,7 @@ def player_block(record, list_name):
         block[part] = {}
         for k in names:
             if k in b30:
-                v, s = b30[k], "3.0c's value (game/settings_30c.py): a save made before 3.0d"
+                v, s = b30[k], "the value before the name (game/settings_30c.py): a save made before 3.0d"
             elif k in top and top[k] is not None:
                 v, s = top[k], "the save's own entry"
             elif sim.get(k) is not None:

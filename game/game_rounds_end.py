@@ -1,5 +1,6 @@
 """Moments, pro starts, and round-end/round-begin transitions (from game_rounds)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+from lgpg import LGPG  # noqa: E402  (3.0e)
 
 
 class GameRoundsEndPart:
@@ -121,6 +122,8 @@ class GameRoundsEndPart:
                 pro_counts[14] += 1
                 pro_counts[15] += float(moments["est"][k, pro] > 0)
         seat_arr = np.array(seats)
+        self.lgpg_strip(seat_arr)                            # (3.0e) a round without lightning and plasma: the pros' two taken from both,
+        self.first_wp[seat_arr] = self.has[seat_arr][:, [RL, RG, LG, SG, GL, PG, HMG]].any(1)   # before the judge's base reads them
         self.g_tick[m], self.round_t[m] = tick, np.float32(tick * DT)
         self.game[m] = PRO_KIND
         self.g_ot[m] = 0
@@ -292,6 +295,7 @@ class GameRoundsEndPart:
             ending = self._ot_ends(ending)
         contest_matches = []
         for match in ending:
+            self._lgpg_round_draw(int(match))                # (3.0e) the new round with or without lightning and plasma (game/lgpg.py)
             if GAME_ON and self.game[match]:                     # a whole game or a late round is over: its result into the counters
                 self._wsh_cut(int(match))                        # (WIN_SHAPE_K) cut before its end: PSI there is 0 (0 at the end anyway)
                 self._game_end(int(match))
@@ -376,7 +380,8 @@ class GameRoundsEndPart:
             self.load_sets[seat] = None
         if kind == NORMAL:
             loadout_draw = self.rng.random()
-            load_guns = [g for g in LOAD_GUNS if g in self.map_weapons and (self.sg_spawn or g != SG)]
+            load_guns = [g for g in LOAD_GUNS if g in self.map_weapons and (self.sg_spawn or g != SG)
+                         and not (g in LGPG and self.lgpg_off()[match_seats].any())]   # (3.0e: not in a round without them)
             if loadout_draw < self.loadout_p[0]:
                 for seat in match_seats:
                     self.load_sets[seat] = tuple(
@@ -386,7 +391,8 @@ class GameRoundsEndPart:
                 for seat in match_seats:
                     self.load_sets[seat] = ()
             elif loadout_draw >= sum(self.loadout_p[:3]):              # the same single weapon for both (finite ammo)
-                drill_guns = [g for g in self.drill_weapons if g in self.map_weapons or g == MG] or list(self.drill_weapons)
+                drill_guns = [g for g in self.drill_weapons if (g in self.map_weapons or g == MG)
+                              and not (g in LGPG and self.lgpg_off()[match_seats].any())] or list(self.drill_weapons)
                 self.mode[match] = int(self.rng.choice(drill_guns))
         self.frags_r[first_seat] = self.frags_r[second_seat] = 0
         self.snd_t[first_seat] = self.snd_t[second_seat] = 99.0

@@ -5,9 +5,9 @@
 - every declared input is in exactly one group (no group and no input within a group declared twice);
 - every group has exactly one function (a method `_in_...` defined once in game/), and every such method is a declared group's;
 - every input of a "teacher only" group is made in game/inputs_teacher_only.py, and that module makes nothing else;
-- the game declares exactly the 907 inputs list 30d reads (teacher/train/inputs_30d.py), none twice; 3.0c's list (teacher/inputs_30c.py,
-  under the game's names now: OLD_NOW) is 907, its eight inputs 3.0d deleted (the seven 'ways', the gauntlet's ammo) are not declared
-  any more, the rest are."""
+- the game declares exactly the 918 inputs list 30e reads (teacher/train/inputs_30e.py: list 30d's 907, teacher/train/inputs_30d.py,
+  and the eleven "weapon choice" inputs 3.0e added), none twice; 3.0c's list (teacher/inputs_30c.py, under the game's names now: OLD_NOW) is
+  907, its eight inputs 3.0d deleted (the seven 'ways', the gauntlet's ammo) are not declared any more, the rest are."""
 import ast
 import glob
 import os
@@ -19,6 +19,7 @@ sys.path.insert(0, ROOT)
 import inputs_declared as D  # noqa: E402
 from teacher import inputs_30c as T  # noqa: E402
 from teacher.train import inputs_30d as T30D  # noqa: E402
+from teacher.train import inputs_30e as T30E  # noqa: E402
 
 bad = []
 
@@ -61,9 +62,12 @@ check(all(x in set(tuple(y) for y in T.STATEMENT) and x not in set(pairs) for x 
 unnamed = [x for x in pairs if x not in set(st)]
 print("declared inputs the teacher's statement does not name: {}".format(len(unnamed)) + ("".join("\n      " + repr(x) for x in unnamed)))
 st30d = [tuple(x) for x in T30D.STATEMENT]                  # (3.0d, W-059 stage 2b: 3.0d's statement, teacher/train/inputs_30d.py)
-check(len(st30d) == 907 and len(set(st30d)) == 907 and set(st30d) == set(pairs) and len(pairs) == 907,
-      "the game declares exactly list 30d's 907 inputs ({} declared), none twice".format(len(pairs)))
-check(sorted(unnamed) == sorted(T30D.NEW), "no declared input outside the teacher's statement but 3.0d's eight new ones")
+st30e = [tuple(x) for x in T30E.STATEMENT]                  # (3.0e: list 30d's and the ten "weapon choice" inputs, teacher/train/inputs_30e.py)
+check(len(st30e) == 918 and len(set(st30e)) == 918 and set(st30e) == set(pairs) and len(pairs) == 918,
+      "the game declares exactly list 30e's 918 inputs ({} declared), none twice".format(len(pairs)))
+check(len(st30d) == 907 and len(set(st30d)) == 907 and set(st30d) == set(pairs) - set(T30E.NEW),
+      "list 30d's 907 are the declared inputs but 3.0e's eleven")
+check(sorted(unnamed) == sorted(T30D.NEW + T30E.NEW), "no declared input outside the teacher's statement but 3.0d's eight new ones and 3.0e's eleven")
 try:
     T.Statement([st[0], ("no such group", "no such input")])
     check(False, "a statement naming an undeclared input is refused")

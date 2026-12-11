@@ -240,13 +240,16 @@ def through_save(E, main):
     rec = Record(os.path.join(main, "data", SAVE))
     block, _ = rec.player_block()
     flat = {k: v for part in block.values() for k, v in part.items()}
-    C.check("SENSE_POINT" not in flat, "3.0d's end's saved block names SENSE_POINT: {}".format("SENSE_POINT" in flat))
-    S_t = settings.read(settings.DEFAULT, player=block)
+    saved = rec._ck_record["player"] or {}                     # (the block as saved; the reader fills a name added after it with its value
+    C.check("SENSE_POINT" not in saved and flat.get("SENSE_POINT") is False,   # before: 3.0e, teacher/train/save30.py player_block)
+            "3.0d's end's saved block names SENSE_POINT: {}; as read (save30.player_block): {}".format("SENSE_POINT" in saved,
+                                                                                                     flat.get("SENSE_POINT")))
+    S_t = settings.read(settings.DEFAULT, player={p: {k: v for k, v in ns.items() if k in saved} for p, ns in block.items()})
     S_f = settings.read(settings.DEFAULT)
     C.check(S_t.SENSE_POINT is False and S_f.SENSE_POINT is True,
             "the settings as loaded with 3.0d's end's block: SENSE_POINT {}; the file's own: {}".format(S_t.SENSE_POINT, S_f.SENSE_POINT))
     g = E.new_game(MAP, 1, 5)
-    g.set_seat_block([0], flat)
+    g.set_seat_block([0], saved)
     student = dict(flat, SENSE_POINT=True)
     g.set_seat_block([1], student)
     C.check(g.seat("SENSE_POINT").tolist() == [False, True],

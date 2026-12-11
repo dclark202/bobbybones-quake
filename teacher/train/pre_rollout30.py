@@ -58,8 +58,9 @@ def pre_rollout(ctx, upd):
             p_.copy_(q_)
     close_p, round_len, dmg_reward = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD
     seek_now = a.intent_seek_w * S.INTENT_SEEK
+    no_lgpg_p, lg_dmg_pay = float(a.no_lgpg_p), float(a.lg_dmg_pay)   # (3.0e, cards 1 and 2: the run's schedules, this update's values)
     for p in ctx.pipes:
-        p.send(("curriculum", (close_p, round_len, dmg_reward, seek_now)))
+        p.send(("curriculum", (close_p, round_len, dmg_reward, seek_now, no_lgpg_p, lg_dmg_pay)))
     for p in ctx.pipes:
         p.recv()
     if time.time() - ctx.last_snap > a.snapshot_min * 60:
@@ -71,6 +72,7 @@ def pre_rollout(ctx, upd):
         ctx.SNAP_FG[k_new] = float(ctx.RF_G[0])
         ctx.SNAP_TMG[k_new] = float(ctx.TURN_MID_G[0])
         ctx.SNAP_DICE[k_new], ctx.SNAP_HOLD[k_new] = float(ctx.DICE_IN_FORCE[0]), ctx.HOLD_T
+        ctx.SNAP_WMASK[k_new] = ctx.WKEY_MASK
         ctx.SNAP_BLOCK[k_new], ctx.SNAP_PART[k_new] = learner_block(ctx), ctx.MA_ON
         ctx.SNAP_NS[k_new] = True
         ctx.SNAP_FN[k_new] = ({k_: v_.detach().clone() for k_, v_ in ctx.FN.state_dict().items()}, float(ctx.LEV_GV[0]))
@@ -79,8 +81,9 @@ def pre_rollout(ctx, upd):
         save_checkpoint(ctx, os.path.join(ctx.out, "snapshots", snap_name), mins)
         ctx.LG_NAME[k_new] = ctx.RUN["run"]["name"] + "/" + snap_name
     if ctx.snaps:
-        ctx.vs_anchor = bool(ctx.anchors) and np.random.random() < a.anchor_p
-        pool_ = ctx.anchors if ctx.vs_anchor else ctx.snaps
+        ctx.vs_nolgpg = bool(ctx.nolgpg_anchors) and np.random.random() < a.nolgpg_anchor_p   # (3.0e, card 3) first: a fixed opponent
+        ctx.vs_anchor = (not ctx.vs_nolgpg) and bool(ctx.anchors) and np.random.random() < a.anchor_p   # without lightning and plasma
+        pool_ = ctx.nolgpg_anchors if ctx.vs_nolgpg else ctx.anchors if ctx.vs_anchor else ctx.snaps
         sd_o_ = pool_[np.random.randint(len(pool_))]
         k_ = id(sd_o_)
         ctx.OPP_NAME[0] = ctx.LG_NAME.get(k_)
@@ -93,6 +96,7 @@ def pre_rollout(ctx, upd):
             _opp_t.rfg = ctx.RF_OPP[0] = float(ctx.SNAP_FG.get(k_, 0.0)) if ctx.RF_ON else 0.0
         _opp_t.turn_mid_g = float(ctx.SNAP_TMG.get(k_, 0.0))
         _opp_t.hold_targets = bool(ctx.SNAP_HOLD.get(k_, True))
+        _opp_t.wkey_rule = ctx.WKEY_RULE if ctx.SNAP_WMASK.get(k_, False) else None    # (3.0e) its own weapon keys' mask, on the rollout's norm
         ctx.OPP_DICE[0] = float(ctx.SNAP_DICE.get(k_, 0.0))
         ctx.OPP_PART[0] = bool(ctx.SNAP_PART.get(k_, False))
         blk_o_ = ctx.SNAP_BLOCK[k_]
@@ -122,6 +126,7 @@ def pre_rollout(ctx, upd):
     for p in ctx.pipes:
         p.recv()
     return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, seek_now=seek_now, vs_anchor=ctx.vs_anchor,
+                vs_nolgpg=bool(ctx.snaps) and ctx.vs_nolgpg, no_lgpg_p=no_lgpg_p, lg_dmg_pay=lg_dmg_pay,
                 has_snaps=bool(ctx.snaps), n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),
                 opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
 

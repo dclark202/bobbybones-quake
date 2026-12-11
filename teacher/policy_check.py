@@ -99,9 +99,11 @@ def add_move_aim(net, cfg=None):
 
 def player_settings(ck):
     """(3.0d, CLAUDE.md rule 10) the per-network settings a save plays with, from its player block: HOLD_TARGETS (the pros' eight holding
-    places among his targets; none: true, as every save before 3.0d) and AIM_DICE_MEMORY_MS (the aim's dice memory; none: 0, fresh dice)"""
+    places among his targets; none: true, as every save before 3.0d) and AIM_DICE_MEMORY_MS (the aim's dice memory; none: 0, fresh dice);
+    (3.0e) WEAPON_KEY_MASK (the weapon keys he cannot use out of his choices; none: false, as every save before 3.0e)"""
     pl = ck.get("player") or {}
-    return dict(hold_targets=bool(pl.get("HOLD_TARGETS", True)), aim_dice_memory_ms=float(pl.get("AIM_DICE_MEMORY_MS", 0.0)))
+    return dict(hold_targets=bool(pl.get("HOLD_TARGETS", True)), aim_dice_memory_ms=float(pl.get("AIM_DICE_MEMORY_MS", 0.0)),
+                wkey_mask=bool(pl.get("WEAPON_KEY_MASK", False)))
 
 
 def hold_bound(pull_g, floor):
@@ -142,6 +144,8 @@ def load(src, device="cpu"):
     if has_move_aim(ck["model"]):
         add_move_aim(net, ck["move_aim"])
     net.hold_targets = player_settings(ck)["hold_targets"]
+    if player_settings(ck)["wkey_mask"]:                     # (3.0e) the mask on his own inputs as his own norm makes them
+        net.wkey_rule = TP.wkey_rule(ck["statement"], ck["obs_mean"], ck["obs_var"])
     load_net(net, ck["model"])
     net.load_state_dict(ck["model"], strict=True)
     net = net.to(device)

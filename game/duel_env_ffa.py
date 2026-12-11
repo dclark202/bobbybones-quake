@@ -49,9 +49,11 @@ from game_seats import GameSeatsPart  # noqa: E402
 from enemy_way import GameEnemyWayPart  # noqa: E402
 from inputs_slide import GameSlidePart  # noqa: E402
 from game_sense_trace import GameSenseTracePart  # noqa: E402
+from lgpg import GameLgPgPart  # noqa: E402
+from inputs_weapon_choice import GameWeaponChoicePart  # noqa: E402
 
 
-class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart):
+class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart, GameLgPgPart, GameWeaponChoicePart):
     MOVE = MOVE
     # the per-player names a seat may hold a value of its own of (checks/run.py reads this tuple from the source: no comment inside it):
     # the eyes' (read through _sa) and, from 3.0d's stage 2b on, the hand's and the keys' and 3.0d's own (game/game_seats.py SEAT_OWN)
@@ -61,7 +63,8 @@ class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, G
                 "AIM3_W", "AIM3_PURSUIT_TAU", "AIM3_PURSUIT_GAIN", "AIM3_FIX_TAU", "AIM3_SIZE_A", "AIM3_SIZE_B", "AIM3_LEAD", "AIM3_RELOAD",
                 "AIM5_LEAD",
                 "PAD_DEG", "HB_CODIR", "FIRE_HOLD", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS",
-                "ENEMY_WAY", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_ITEM_SEEN", "AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "SENSE_POINT")
+                "ENEMY_WAY", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_ITEM_SEEN", "AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "SENSE_POINT",
+                "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED")
 
 
 # the inputs the game gives: by group, as game/inputs_declared.py declares them; observe() and step() return {group: [seats, inputs]}.

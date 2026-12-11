@@ -232,6 +232,7 @@ class GameWeaponsProjPart:
                     self.stats["direct"] += 1
             else:
                 self.stats["self_dmg"] += dmg_taken
+                st["dmg_self"][seat] += took                  # (3.0e) his own splash: priced as the enemy's damage (game_pay)
                 if st["attacker"][seat] < 0:
                     st["attacker"][seat] = seat
                 if self.hp[seat] <= 0 and st["killer"][seat] < 0:
@@ -302,6 +303,7 @@ class GameWeaponsProjPart:
                     self.stats["direct"] += 1
             else:
                 self.stats["self_dmg"] += dmg_taken
+                st["dmg_self"][seat] += took                  # (3.0e) his own splash: priced as the enemy's damage (game_pay)
                 if st["attacker"][seat] < 0:
                     st["attacker"][seat] = seat
                 if self.hp[seat] <= 0 and st["killer"][seat] < 0:

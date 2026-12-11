@@ -15,6 +15,32 @@ from teacher.train.aux_fight30 import fg_save, trk22_save
 from teacher.train.ctx30 import require
 
 
+NOLGPG_PREFIX = "anchor_nolgpg_"                             # (3.0e, card 3) snapshots/anchor_nolgpg_u<run-update>.pt
+
+
+def nolgpg_anchor_at(a):
+    """(3.0e, card 3) the run-updates at whose end a fixed opponent without lightning and plasma is kept (the trainer's nolgpg_anchor_at)"""
+    return sorted({int(x_) for x_ in str(a.nolgpg_anchor_at).split(",") if x_.strip()})
+
+
+def keep_nolgpg_anchor(ctx, run_update, minutes):
+    """(3.0e, card 3) at a run-update of nolgpg_anchor_at: his save as snapshots/anchor_nolgpg_u<n>.pt, its player block with
+    LG_PG_IN_GAME false (it plays every seat it sits in without the two: game/lgpg.py), loaded into the league's own pool at once.
+    Returns the file written, or None"""
+    if int(run_update) not in nolgpg_anchor_at(ctx.a):
+        return None
+    path_ = os.path.join(ctx.out, "snapshots", "{}u{}.pt".format(NOLGPG_PREFIX, int(run_update)))
+    if os.path.exists(path_):                                # (a restart past it: kept once)
+        return None
+    save_checkpoint(ctx, path_, minutes, player=dict(LG_PG_IN_GAME=False))
+    ck_ = torch.load(path_, weights_only=False, map_location=ctx.dev)
+    ctx.nolgpg_anchors.append(ck_["model"])
+    _record_snap_meta(ctx, ctx.nolgpg_anchors[-1], ck_, os.path.basename(path_), path_)
+    print("fixed opponent kept: {} (LG_PG_IN_GAME false; the league's pool without lightning and plasma: {})".format(
+        path_, len(ctx.nolgpg_anchors)), flush=True)
+    return path_
+
+
 def export_sd(ctx, net, to_cpu=True):
     sd_ = {k_: (v_.detach().cpu().clone() if to_cpu else v_.detach().clone()) for k_, v_ in net.state_dict().items()}
     if ctx.MID_IDX_T is not None and ctx.TURN_MID_G[0] < 1.0 and "pi.bias" in sd_:
@@ -41,10 +67,11 @@ def league_block(ck_, f_):
     return save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])
 
 
-def save_checkpoint(ctx, path, minutes, run_updates=None):
+def save_checkpoint(ctx, path, minutes, run_updates=None, player=None):
     """Save a network: policy.pt (and opt.pt beside it) or a league file. Each file is written whole and then put in place, so a stop
     never leaves half a file. run_updates: the run-updates the network has learnt (policy.pt; the clock a restart continues from,
-    settings30.run_clock)."""
+    settings30.run_clock). player: names of the [player] block saved in place of his own (3.0e: a fixed opponent without lightning and
+    plasma, LG_PG_IN_GAME false; nothing else of the save differs)."""
     a, pol = ctx.a, ctx.pol
     from teacher.train import move_aim as MA_
     torch.save(dict(
@@ -66,7 +93,7 @@ def save_checkpoint(ctx, path, minutes, run_updates=None):
         **({"inputs": ctx.INPUTS_CK, "input_names": ctx.INPUT_NAMES_CK} if ctx.INPUTS_CK else {}),
         react_ms=ctx.S.REACT_MS, acquire_ms=ctx.S.ACQUIRE_MS, no_walk=bool(ctx.S.NO_WALK),
         env_vars={"NO_SWITCH": "1"},
-        player=learner_block(ctx),
+        player=dict(learner_block(ctx), **(player or {})),
         **({"move_aim": MA_.save(pol.move_aim)["config"]} if ctx.MA_ON else {}),
         statement=[list(x_) for x_ in ctx.E_.STATEMENT],
         round_secs=600.0, game_secs=float(getattr(ctx.E_, "GAME_LEN", 0.0)),
@@ -105,6 +132,7 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ctx.SNAP_TMG[k_] = float((ck_.get("turn_mid30") or {}).get("g", 0.0))
     ps_ = TP.player_settings(ck_)
     ctx.SNAP_DICE[k_], ctx.SNAP_HOLD[k_] = ps_["aim_dice_memory_ms"], ps_["hold_targets"]
+    ctx.SNAP_WMASK[k_] = ps_["wkey_mask"]                    # (3.0e) its own weapon keys' mask
     ctx.SNAP_BLOCK[k_], ctx.SNAP_PART[k_] = league_block(ck_, path_), TP.has_move_aim(sd_)
     ctx.SNAP_NS[k_] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
 
@@ -124,7 +152,8 @@ def setup_league(ctx):
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
     ctx.learn = (~ctx.snap_players).float()
-    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_BLOCK", "SNAP_PART", "SNAP_NS", "LG_NAME"):
+    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_WMASK", "SNAP_BLOCK", "SNAP_PART", "SNAP_NS",
+                 "LG_NAME"):
         setattr(ctx, name, [] if name == "snaps" else {})
     ctx.OPP_NAME, ctx.OPP_NS = [None], [False]
     from teacher.train.setup_layout30 import TP_input_list
@@ -135,14 +164,20 @@ def setup_league(ctx):
         ctx.snaps.append(ck_["model"])
         _record_snap_meta(ctx, ctx.snaps[-1], ck_, ctx.RUN["run"]["name"] + "/" + os.path.basename(f), f)
     ctx.anchors, ctx.vs_anchor = [], False
+    ctx.nolgpg_anchors, ctx.vs_nolgpg = [], False            # (3.0e, card 3) his saves kept as opponents that never take lightning or plasma
     for f in sorted(glob.glob(os.path.join(out, "snapshots", "anchor_*.pt"))):
         ck_ = torch.load(f, weights_only=False, map_location=dev)
         TP_input_list(ck_, f, ctx.E_)
-        ctx.anchors.append(ck_["model"])
-        _record_snap_meta(ctx, ctx.anchors[-1], ck_, os.path.basename(f), f)
+        pool_ = ctx.nolgpg_anchors if os.path.basename(f).startswith(NOLGPG_PREFIX) else ctx.anchors
+        pool_.append(ck_["model"])
+        _record_snap_meta(ctx, pool_[-1], ck_, os.path.basename(f), f)
         assert "turn_mid30" in ck_, "--turn-mid30 1: a league file not converted: {}".format(f)
-    print("league anchors: {} (in {:.0%} of the rollouts)".format(len(ctx.anchors), a.anchor_p), flush=True)
-    for sd_l_ in ctx.snaps + ctx.anchors:
+        if pool_ is ctx.nolgpg_anchors:
+            require(not bool((ck_.get("player") or {}).get("LG_PG_IN_GAME", True)),
+                    "{}: a fixed opponent without lightning and plasma whose saved LG_PG_IN_GAME is not false".format(f))
+    print("league anchors: {} (in {:.0%} of the rollouts); without lightning and plasma: {} (in {:.0%} once one is kept)".format(
+        len(ctx.anchors), a.anchor_p, len(ctx.nolgpg_anchors), a.nolgpg_anchor_p), flush=True)
+    for sd_l_ in ctx.snaps + ctx.anchors + ctx.nolgpg_anchors:
         k_ = id(sd_l_)
         if not float(sd_l_["attn.door.weight"].abs().sum()) > 0:
             raise SystemExit("the league's {}: its attention part's door is shut".format(ctx.LG_NAME.get(k_)))

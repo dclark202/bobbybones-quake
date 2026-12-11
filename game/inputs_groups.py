@@ -190,8 +190,11 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         return self._evd("fb", self.fb)
 
     def _in_lead(self, F):
-        """where a rocket or a plasma ball fired now would meet the enemy he sees"""
+        """where a rocket or a plasma ball fired now would meet the enemy he sees: at the speed of the projectile weapon in his hand; (3.0e,
+        card 12) with a weapon of no lead of its own in his hand, at the rocket's speed where the rocket inputs are live (rocket_ready:
+        ROCKET_INPUTS_OWNED on and a loaded rocket launcher owned)"""
         shot_speed = LEAD_SPEED[self.weapon]
+        shot_speed = np.where((shot_speed > 0) | ~self.rocket_ready(), shot_speed, LEAD_SPEED[RL]).astype(shot_speed.dtype)
         shown = F.visible & (shot_speed > 0) & (self.hp > 0)
         speed_ups = np.maximum(shot_speed, 1.0)
         to_enemy = F.known + np.array([0, 0, 4.0], np.float32) - F.eye

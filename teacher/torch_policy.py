@@ -14,6 +14,8 @@ THE API
         top-level "win_value", strict); refuses a save outside 3.0c's configuration (teacher/train/save30.py check_config and check_torch here);
         the layouts (ATT, TRK_L, ...) are the save's own (set_layouts). ck: the checkpoint dict.
     net.step(x, h, xl=None, bt=None, g2=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
+      (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
+      to are "never" (wkey_mask, read from x); wkey_rule(statement, obs_mean, obs_var), wkey_usable(x, rule), wkey_mask(lg, x, rule)
         x   [n, 907] the normalised inputs (the trainer's norm(): rounded to half precision); the rule fade is applied inside (hx)
         h   [n, 512] the fast memory before the frame
         xl  [n, 66] the movement network's inputs (the game's legs_prep())
@@ -105,7 +107,7 @@ from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
 from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M,  # noqa: F401 (the network's
-                                    MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G)                     # shape, read as TP.<name>)
+                                    MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)           # shape, read as TP.<name>)
 from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
     _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
     layouts_of, load, load_net, player_settings, set_layouts, ugm_for, zero_move_aim,
@@ -220,6 +222,89 @@ def wkey_add(lg, w):                                         # [2446-2448]
     return torch.cat([lg[..., :HAND_O], lg[..., HAND_O:HAND_O + HAND_D] + w, lg[..., HAND_O + HAND_D:]], -1)
 
 
+# (3.0e, card 4) the weapon key's values 1 to 9 are the game's weapons in its order (game/game_base1_const.py WEAPONS: rl rg lg mg sg gl pg
+# hmg g; 0 keeps the weapon in hand); their inputs by name (game/inputs_decl_own.py, group "weapons") and the ammunition's maximum each
+# (game/game_base1_aim.py AMMO_MAX; the gauntlet has none and no ammo input)
+WKEY_WEAPONS = ("rocket launcher", "railgun", "lightning gun", "machine gun", "shotgun", "grenade launcher", "plasma gun",
+                "heavy machine gun", "gauntlet")
+WKEY_AMMO_MAX = (25.0, 25.0, 150.0, 150.0, 25.0, 25.0, 150.0, 150.0, None)
+
+
+def wkey_rule(statement, obs_mean, obs_var):
+    """(3.0e, card 4) the rule wkey_mask reads, for a network whose inputs are its statement's (the declared (group, name) of every
+    column, in order) normalised by obs_mean and obs_var (the norm: (raw - mean) / sqrt(var + 1e-8), clipped to +-10, rounded to half
+    precision). For each of the nine weapon keys: the column of "owns <weapon>" and the normalised value of a raw 0.5 (owned above it),
+    and the column of "ammo: <weapon>" (his ammo / its maximum) and the normalised value of half a round (a round or more above it; the
+    gauntlet: none, -1). -> dict(own [9] long, own_at [9], ammo [9] long, ammo_at [9]) as tensors on the CPU"""
+    names = [tuple(x) for x in statement]
+    m = np.asarray(obs_mean, np.float64)
+    s = np.sqrt(np.asarray(obs_var, np.float64) + 1e-8)
+    own, own_at, ammo, ammo_at, hold, hold_at = [], [], [], [], [], []
+    for w, cap in zip(WKEY_WEAPONS, WKEY_AMMO_MAX):
+        c = names.index(("weapons", "holding " + w))         # (the weapon in his hand: the readout wkey_keep_frame's, not the mask's)
+        hold.append(c)
+        hold_at.append((0.5 - m[c]) / s[c])
+        c = names.index(("weapons", "owns " + w))
+        own.append(c)
+        own_at.append((0.5 - m[c]) / s[c])
+        if cap is None:
+            ammo.append(-1)
+            ammo_at.append(0.0)
+        else:
+            c = names.index(("weapons", "ammo: " + w))
+            ammo.append(c)
+            ammo_at.append((0.5 / cap - m[c]) / s[c])
+    ex = ("weapon choice", "nearest lightning gun: exists")     # (list 30e: the kind of round, for the readout; -1 in an older list)
+    exc = names.index(ex) if ex in names else -1
+    return dict(own=torch.tensor(own, dtype=torch.long), own_at=torch.tensor(own_at, dtype=torch.float32),
+                ammo=torch.tensor(ammo, dtype=torch.long), ammo_at=torch.tensor(ammo_at, dtype=torch.float32),
+                hold=torch.tensor(hold, dtype=torch.long), hold_at=torch.tensor(hold_at, dtype=torch.float32),
+                lg_exists=exc, lg_exists_at=float((0.5 - m[exc]) / s[exc]) if exc >= 0 else 0.0)
+
+
+def wkey_usable(x, rule):
+    """(3.0e) [..., 9] bool: each weapon key's weapon is his and loaded (owned; and a round of its ammo or more, the gauntlet owned
+    alone), read from his normalised inputs x [..., inputs] by the rule (wkey_rule)"""
+    own = rule["own"].to(x.device)
+    ok = x[..., own] > rule["own_at"].to(device=x.device, dtype=x.dtype)
+    am = rule["ammo"].to(x.device)
+    has_am = am >= 0
+    loaded = x[..., am.clamp(min=0)] > rule["ammo_at"].to(device=x.device, dtype=x.dtype)
+    return ok & (loaded | ~has_am)
+
+
+def wkey_mask(lg, x, rule):
+    """(3.0e, card 4; the one function of the rollout's draw, the learner's recomputation, the checks and the server) his logits lg
+    [..., 145] with the weapon key's score for a weapon he does not own, or owns with no ammo, at WKEY_OUT ("never"); "keep" (0) and the
+    usable weapons' scores as they were. x: his normalised inputs [..., inputs] of the frame; rule: wkey_rule's (None: lg unchanged,
+    a network whose WEAPON_KEY_MASK is off)"""
+    if rule is None:
+        return lg
+    ok = wkey_usable(x, rule)
+    w = lg[..., HAND_O + 1:HAND_O + HAND_D]
+    w = torch.where(ok, w, torch.full_like(w, WKEY_OUT))
+    return torch.cat([lg[..., :HAND_O + 1], w, lg[..., HAND_O + HAND_D:]], -1)
+
+
+def wkey_keep_frame(lg, x, rule, mine):
+    """(3.0e, a readout only) the weapon key's chance of "no switch" on a frame: p(keep) + p(the key of the weapon in his hand), from his
+    final scores lg [n, 145] and his normalised inputs x (the weapon in hand, and the kind of round by "nearest lightning gun: exists":
+    0 in a round without lightning and plasma) -> [2 kinds (the real game, without the two), 2 (the sum of the chance, the seat-frames)]
+    over the seats mine (bool [n])"""
+    p = torch.softmax(lg[..., HAND_O:HAND_O + HAND_D].float(), -1)
+    held = x[..., rule["hold"].to(x.device)] > rule["hold_at"].to(device=x.device, dtype=x.dtype)
+    stay = p[..., 0] + (p[..., 1:] * held.to(p.dtype)).sum(-1)
+    if rule["lg_exists"] >= 0:
+        without = x[..., int(rule["lg_exists"])] < float(rule["lg_exists_at"])
+    else:
+        without = torch.zeros_like(stay, dtype=torch.bool)
+    out = torch.zeros(2, 2, dtype=torch.float64, device=lg.device)
+    for k, m_ in ((0, mine & ~without), (1, mine & without)):
+        out[k, 0] = stay[m_].double().sum()
+        out[k, 1] = m_.double().sum()
+    return out
+
+
 def mid30_off(g_, dev_, dt_):                                # [3163-3170]
     """(3.0a) legs_unify.mid30_offsets(g) as a tensor (cached by g, device, dtype)"""
     k_ = (round(float(g_), 9), str(dev_), str(dt_))
@@ -284,6 +369,8 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.turn_mid_g = TURN_MID_G
         self.hold_targets = True                             # (3.0d, A3) the network's own HOLD_TARGETS (its save's player block; none: true, as 3.0c)
         self.move_aim = None                                 # (3.0d, B) the movement-and-aim part when the network has one (add_move_aim)
+        self.wkey_rule = None                                # (3.0e, card 4) the weapon keys' mask (wkey_rule) when the network's own
+        #                                                      WEAPON_KEY_MASK is on (its save's player block); None: unmasked, as 3.0d
 
     def hx(self, x):
         """(--rule-fade) the inputs as the hands read them: the rule-made columns times (1 - rfg); x itself at 0"""
@@ -333,6 +420,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
         and motor added to his logits, or None) for the readers of the frame."""
         dadd, gadd = self.uni_parts(xl)                      # (--legs-feat, --legs-gate; xl: the branch's inputs of this frame)
+        x_in = x                                             # (3.0e) his inputs as given, read by the weapon keys' mask
         x = self.hx(x)                                       # (--rule-fade) the hands' inputs (the brain is given its own, unfaded)
         e = self.enc(x)
         e = e + self.attn(x, bt=bt)                          # what the door lets through, added to the old encoder's
@@ -348,6 +436,7 @@ class Policy(nn.Module):                                     # [3246-3562]
                 lg_ = wkey_add(lg_, g2[5])
         self.legs_add = gadd(h) if gadd is not None else None
         lg = self.out_(lg_, h, (lambda _: self.legs_add) if self.legs_add is not None else None)
+        lg = wkey_mask(lg, x_in, self.wkey_rule)             # (3.0e, card 4) a weapon he cannot switch to: "never"
         return lg, (self.v(h).squeeze(-1) if value else None), h
 
 

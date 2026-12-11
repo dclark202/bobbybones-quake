@@ -7,6 +7,8 @@ RULE_FADE_G = 1.0                                            # the rule-made inp
 TURN_MID_G = 1.0                                             # the mid turn and pitch steps fully open
 BTOK_GATE = 1.0                                              # the brain's token fully open
 HOLD_OUT = -1e4                                              # (3.0d, A3) a holding place's score when the network's HOLD_TARGETS is false
+WKEY_OUT = -1e4                                              # (3.0e) a weapon key's score for a weapon he cannot switch to, when the network's
+#                                                              WEAPON_KEY_MASK is on ("never": exp(-1e4) is 0 in float32)
 LEGS_SMOOTH_M = 0.0                                          # the legs guide's exact turn map
 BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")   # the brain's parameters' names
 MOVE_AIM_PFX = "move_aim."                                   # (3.0d, B) the movement-and-aim part's parameters' names

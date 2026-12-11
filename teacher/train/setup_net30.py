@@ -217,6 +217,8 @@ def setup_net(ctx):
     ctx.TURN_MID_G = [min(1.0, max(0.0, float(a.turn_mid_g)))]
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     _resume_checkpoint(ctx)
+    ctx.WKEY_RULE = TP.wkey_rule(ctx.E_.STATEMENT, ctx.obs_mean, ctx.obs_var)   # (3.0e, card 4) the weapon keys' mask on the rollout's norm
+    pol.wkey_rule = ctx.WKEY_RULE if ctx.WKEY_MASK else None  # (his own WEAPON_KEY_MASK: the settings file's, written into his saves)
     ctx.trk_group()
     ctx.trz_group()
     ctx.v41_group()

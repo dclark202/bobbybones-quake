@@ -109,7 +109,8 @@ class TracedStep:
 
     What the trace holds as fixed: every choice step makes in Python for a save, which no number of the frame decides: the rule fade's g
     and its mask, the brain token's gate (the token in or out, its log), the attention's kept rows (from its gate) and its embedding path
-    (fast_emb), the turn's opening (turn_mid_g), the holding places' mask (hold_targets), the movement maps and the rule fade's columns
+    (fast_emb), the turn's opening (turn_mid_g), the holding places' mask (hold_targets), the weapon keys' mask (wkey_rule, 3.0e), the
+    movement maps and the rule fade's columns
     (the layouts loaded), the arguments' shapes, types and device and which are given, grad and inference mode, the network's train or
     eval mode. key() reads them all on every call; one that is not as it was when the trace was made drops the trace for good (said on
     the standard error) and the eager step plays from that call on. On the server none changes after the save is loaded (only the
@@ -132,7 +133,8 @@ class TracedStep:
         gate = getattr(at, "gate", None)
         sig = lambda t: None if t is None else (tuple(t.shape), t.dtype, str(t.device), bool(t.requires_grad))   # noqa: E731
         vals = (tuple(sig(t) for t in (x, h, xl, bt)), None if g2 is None else tuple(sig(t) for t in g2),
-                float(net.rfg), float(at.bgate), bool(net.hold_targets), float(getattr(net, "turn_mid_g", 0.0)), bool(at.fast_emb),
+                float(net.rfg), float(at.bgate), bool(net.hold_targets), getattr(net, "wkey_rule", None) is not None,
+                float(getattr(net, "turn_mid_g", 0.0)), bool(at.fast_emb),
                 None if gate is None else (gate._version, gate.data_ptr()), bool(net.training), bool(at.training),
                 torch.is_grad_enabled(), torch.is_inference_mode_enabled())
         objs = (TP.RF_L, TP.UNI, TP.UGM.get(str(x.device)) if isinstance(TP.UGM, dict) else None)

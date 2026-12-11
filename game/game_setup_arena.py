@@ -265,6 +265,7 @@ class GameSetupArenaPart:
         self.tele_out = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 1], np.float32).reshape(-1, 3)
         self.pads = np.array([at for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self.pad_dest = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
+        self._lgpg_setup(su)                                 # (3.0e) the lightning gun's and the plasma gun's items, per seat (game/lgpg.py)
 
     def _setup_routes(self, su):
         """The ways to the big items and the weapons (the route field), from the nav file: the route goals and their items, the
@@ -400,6 +401,8 @@ class GameSetupArenaPart:
         self.focus_on = True
         self.vel_frames = max(0, int(round(VEL_DELAY_MS / 1000.0 / DT)))   # delay on the enemy's velocity (see observe)
         self.dmg_taken_w = DMG_TAKEN_W                  # weight of damage taken against damage dealt
+        self.lg_dmg_pay = float(S.LG_DMG_PAY)           # (3.0e) a lightning point's damage pay, times this (the trainer's curriculum sets it)
+        self.no_lgpg_p = float(S.NO_LG_PG_P)            # (3.0e) the chance a round is played without lightning and plasma (game/lgpg.py)
         self.key_limits = True                          # finger limits on the movement keys (KEY_RATE)
         self.fov_sight = True                           # geometry only inside the field of view
         self.key_last = np.tile(np.array([1, 1, 0], np.int64), (su.seats2, 1))    # the key states in effect
@@ -435,7 +438,8 @@ class GameSetupArenaPart:
         self.mv = np.zeros((su.seats, 2), np.float32)          # mouse velocity (yaw, pitch) in degrees per frame
         self.hb = np.zeros((su.seats, 2), np.float32)          # the view's velocity after the hand's bandwidth
         self.evd_hist = {}                              # the delay lines of the enemy's events, by block
-        self.seat_wc = None                             # (tools/duel_eval.py's readouts) [seat, weapon, shots / hits]: None in training
+        self.seat_wc = np.zeros((su.seats, NW, 2))      # (the checks' readouts; 3.0e: the weapon readouts by kind of round, game/lgpg.py,
+        #                                                 in training too) [seat, weapon, shots / hits]
         self.seat_keys = None                           # (tools/duel_eval.py's readouts) [seat, made / refused] key actions: None in training
         self._delay_history_frames, self._sight_delay_rows = 1, np.zeros(su.seats, np.int64)
         self.sp_hist = np.zeros((su.seats, 4), np.float32)     # his speed over the ground one to four frames ago (a plugin keeps it itself)

@@ -360,6 +360,7 @@ class GameHandPart:
         if rec.waiting.any():                               # (RESPAWN_QL) his view stays where it was
             rec.yaw_turn = np.where(rec.waiting, 0.0, rec.yaw_turn).astype(np.float32)
             rec.pitch_turn = np.where(rec.waiting, 0.0, rec.pitch_turn).astype(np.float32)
+        self.view_turn = _stack([rec.yaw_turn, rec.pitch_turn], 1).astype(np.float32)    # (3.0e, card 14) what turned his view: an input
         # weapon switch (only to weapons owned)
         weapon_wanted = np.where(rec.act[:, 6] == 0, self.weapon, rec.act[:, 6].astype(np.int64) - 1)
         weapon_wanted = np.where(self.has[rec.seat_ids, weapon_wanted], weapon_wanted, self.weapon)

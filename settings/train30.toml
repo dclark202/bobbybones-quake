@@ -129,6 +129,12 @@ aim_dice_memory_ms           = 0.0                      # (3.0d, D) the aim's di
 move_aim                     = false                    # (3.0d, B) true = the movement-and-aim part beside the hands (teacher/train/move_aim.py): adds to the keys', turn's, pitch's and fire's scores, its last layers from zero; false = no part (a save with one is refused) [on/off]
 move_aim_cost                = 0.01                     # (3.0d, B) weight of the part's size cost: weight x (mean square of each head's add, summed over the three heads), in the loss [weight on a loss term]
 
+[d30e]
+no_lgpg_p                    = 0.0                      # (3.0e, card 1) the chance a round of his games is played without the lightning gun and the plasma gun (the game's NO_LG_PG_P, sent to the games every update: game/lgpg.py); 0 = every round the real game, as the settings file's NO_LG_PG_P [share 0..1 (chance)]
+lg_dmg_pay                   = 1.0                      # (3.0e, card 2; owner 12-11: dealt only) the damage pay of a lightning point he deals times this (the game's LG_DMG_PAY, sent to the games every update); a lightning point taken costs as every other; 1 = as every other point, as the settings file's LG_DMG_PAY [factor]
+nolgpg_anchor_at             = ""                       # (3.0e, card 3) the run-updates at whose end his save is kept as a fixed league opponent that never takes lightning or plasma (snapshots/anchor_nolgpg_u<n>.pt, its LG_PG_IN_GAME false), comma-separated; "" = none [run-updates]
+nolgpg_anchor_p              = 0.0                      # (3.0e, card 3) the chance a rollout's league opponent is one of those (once one is kept), before the other anchors' anchor_p and the snapshots [share 0..1 (chance)]
+
 [general]
 anchor_p                     = 0.24                     # chance that a rollout's league opponent is drawn from the fixed anchors instead of recent snapshots [share 0..1 (chance)]
 check_every                  = 20                       # every N updates run_check plays 200 games against the control [updates]

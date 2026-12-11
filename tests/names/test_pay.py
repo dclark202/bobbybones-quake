@@ -78,13 +78,14 @@ def test_dmg_dealt_and_taken(env, arena):
     assert abs(p["high"]).max() < 1e-6
 
 
-def test_dmg_taken_own_splash_at_full_cost(env, arena):
-    """his own splash costs DMG_REWARD a point (DMG_TAKEN_W weighs only an enemy's damage): a rocket at his feet, 42 points"""
+def test_dmg_taken_own_splash_at_enemy_price(env, arena):
+    """(3.0e, card 8) his own splash costs DMG_TAKEN_W x DMG_REWARD a point, as a point of an enemy's damage (before 3.0e: DMG_REWARD,
+    its full cost): a rocket at his feet, 42 points"""
     arm(env, 0, G.RL)
     env.pitch[0] = 89.0
     p = frames(env, 4, first=fire(env, 0))
     assert env.hp[0] == pytest.approx(58.0)
-    assert p["dmg_taken"][0] == pytest.approx(-S.DMG_REWARD * 42, abs=1e-6)
+    assert p["dmg_taken"][0] == pytest.approx(-S.DMG_REWARD * S.DMG_TAKEN_W * 42, abs=1e-6)
     assert p["dmg_dealt"][0] == 0.0
     others_zero(p, {"dmg_taken"})
 

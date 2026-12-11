@@ -12,6 +12,7 @@ from teacher import change_kinds as chgk_
 from teacher import control as control_
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
+from teacher import torch_policy as TP
 from teacher import tracker as tracker_
 from teacher import win_value as wv_
 from teacher.train import aux_track30 as AT_
@@ -207,6 +208,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.h2cpg_ = float(a.h2_cpay)
     rs.b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if ctx.MA_ON else None
     rs.D30_ = torch.zeros(24, dtype=torch.float64, device=dev)
+    rs.WKEEP_ = torch.zeros(2, 2, dtype=torch.float64, device=dev)   # (3.0e, a readout) the weapon key's p(no switch), by kind of round
     rs.TMU_ = None
     rs.ALLN_ = torch.arange(N, device=dev)
     rs.ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
@@ -378,6 +380,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                       ctx.H2S.adds(net.head2) if (ctx.H2 and t % BK == 0) else None,
                       rs.b_pull[t] if rs.b_pull is not None else None, rs.b_lev[t] if rs.b_lev is not None else None, t)
         rs.TMU_ = (AT_.turn_mean(ctx, logits), rs.DZ_[:, 0].clone(), rs.DRES_.clone())
+        rs.WKEEP_ += TP.wkey_keep_frame(logits, x, ctx.WKEY_RULE, rs.MINE_F)   # (3.0e) his seats' p(keep) + p(the key in hand)
         kcol_ = None
         if ctx.HELD:
             cur_h = rs.HD_["kf"][:, 2].long()

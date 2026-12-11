@@ -56,16 +56,20 @@ def _clip_and_step(ctx, u):
             p_.grad = g_
     ctx.opt.step()
     if u.H2ADD and a.h2_l2 > 0:
-        with torch.no_grad():
-            n2_ = int(ctx.H2L["n_target"])
-            pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + n2_] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
-            if ctx.H2FZ is None or not ctx.H2FZ.frozen("target.weight"):
-                pol.head2.target.weight *= 1.0 - group_lr(ctx, "h2") * a.h2_l2
-    if ctx.WPN and a.h2_l2 > 0:
-        with torch.no_grad():
-            pol.pi.weight[ctx.HAND_O:ctx.HAND_O + ctx.HAND_D] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
-            if ctx.H2FZ is None or not ctx.H2FZ.frozen("wsc.weight"):
-                pol.head2.wsc.weight *= 1.0 - group_lr(ctx, "wpn") * a.h2_l2
+        target_rows_decay(ctx, a.h2_l2)
+
+
+def target_rows_decay(ctx, h2_l2):
+    """the decoupled decay after a step (h2_l2): his target rows of the hands' output layer (pi.weight's rows of the 17 targets, at the
+    first group's learning rate) and the item picker's target scores (head2.target, at its own, unless frozen). (3.0e, card 5) The
+    weapon key's rows are no longer shrunk: that decay was made for 1.5a's head weapon scores, which add nothing (head2.wadd is 0, its
+    weapon scores frozen for good: setup_heads30, H2FZ wfreeze); it wore his switching down against "keep" every step"""
+    pol = ctx.pol
+    with torch.no_grad():
+        n2_ = int(ctx.H2L["n_target"])
+        pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + n2_] *= 1.0 - ctx.opt.param_groups[0]["lr"] * h2_l2
+        if ctx.H2FZ is None or not ctx.H2FZ.frozen("target.weight"):
+            pol.head2.target.weight *= 1.0 - group_lr(ctx, "h2") * h2_l2
 
 
 def run_ppo_epochs(ctx, u):
