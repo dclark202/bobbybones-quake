@@ -1,0 +1,379 @@
+# The game: every value it reads, one file (CLAUDE.md rule 6). Written at stage 2 of the carry (docs/design/CARRY_PLAN.md) from 3.0c's
+# command (the first repository's docs/runs/3.0/3.0c/train.cmd and the aim2_env.cmd it calls), the values 3.0c's live file holds at its
+# end (live_checks.json, clock 25), the trainer's arguments that reach the game (its worker's set-up and curriculum), and, for a name
+# 3.0c leaves unset, the value the first repository's code gave it. The loader (settings/__init__.py) refuses a missing or an unknown name.
+# Names are the first repository's (the rename is a later stage). Descriptions marked '(code's note)' are drafted from the code's own
+# comments and are rewritten when the part is cut or kept.
+
+[physics]
+# How bodies move and collide: Quake Live's movement and knockback in the engine (game/engine) and its wrapper
+DQ_JUMP_MS = 50.0                        # (code's note) (no note in the code) [ms]
+DQ_PICK_Z = 51.0                         # (code's note) (no note in the code) [game units]
+DQ_WADE = 0.75                           # (code's note) (no note in the code) [number]
+JRUN_SPEED_BACK = true                   # (code's note) (no note in the code) [on or off]
+QL_FLOAT = true                          # (code's note) moves, a fall's speed down by exactly 20 a frame). Cut, the simulator's gravity loses about one unit a frame (19 for the game's 20): every jump and fa ... [on or off]
+QL_FWD = false                           # (code's note) within 500 ms of the last is faster by 110 x (1 - ms / 500) (125 ms after: 357.5 against 275), none within 100 ms; a move in the air that ends on a fl ... [on or off]
+QL_JUMP = true                           # (code's note) (no note in the code) [on or off]
+QL_LAND = true                           # (code's note) (no note in the code) [on or off]
+
+[weapons]
+# The weapons: fire, splash, missiles, drops, the weapon swap
+# (code's note) (no note in the code) [list]
+DRILL_WEAPONS = ["rl", "rl", "rl", "rl", "pg", "pg", "gl", "gl", "sg"]
+SG_SPAWN = true                          # (code's note) (no note in the code) [on or off]
+
+[items]
+# The items: where they lie, when they come back, where players spawn
+RESPAWN_QL = 1.0                         # (code's note) (no note in the code) [number]
+SMALL_ZERO = true                        # (code's note) (no note in the code) [on or off]
+
+[senses]
+# What a player is told of the world: hearing, the enemy's events and their delays, his beliefs
+BRAIN_KNOWN = 20.0                       # (code's note) (no note in the code) [number]
+ES_MU_A = 88.0                           # (code's note) (no note in the code) [number]
+ES_MU_H = 124.0                          # (code's note) (no note in the code) [number]
+ES_SD_A = 57.0                           # (code's note) (no note in the code) [number]
+ES_SD_H = 38.0                           # (code's note) (no note in the code) [number]
+ES_TAU = 120.0                           # (code's note) (no note in the code) [s]
+HF_DIR = 3.0                             # (code's note) (no note in the code) [number]
+HF_HUM_TAU = 1.0                         # (code's note) (no note in the code) [s]
+HF_LOUD = 0.1                            # (code's note) (no note in the code) [number]
+HF_STEP_DT = 0.3                         # (code's note) (no note in the code) [number]
+HF_STEP_SPEED = 150.0                    # (code's note) (no note in the code) [number]
+HF_UP = 15.0                             # (code's note) (units: the height error of a sound) [number]
+LGD_DIR = 8.0                            # (code's note) (no note in the code) [number]
+LGD_FIRE_EVT = 1000.0                    # (code's note) (no note in the code) [number]
+LGD_FIRE_STEP = 500.0                    # (code's note) (no note in the code) [game units]
+LGD_LOUD = 0.1                           # (code's note) (no note in the code) [number]
+LGD_STEP = 700.0                         # (code's note) (no note in the code) [game units]
+SM_FACE_DEG = 15.0                       # (code's note) (no note in the code) [degrees]
+SM_FACE_TAU = 0.5                        # (code's note) (no note in the code) [s]
+SM_ITEM_SD = 0.75                        # (code's note) (no note in the code) [number]
+SPEED_LOS = true                         # (code's note) teleporter's, his damage the victim's whole stack): standing on an exit was safe in the simulator JRUN_SPEED_BACK=1 a jump run's try that ends without ... [on or off]
+HEAR_TREND_ERROR = 80.0                  # (3.0d) the error of hearing's "coming or going": a fresh bell-curve number of this spread per heard sound (W-042, set by hand: nothing measured from people) [units a second]
+HEAR_TREND_WINDOW = 1.0                  # (3.0d) hearing's "coming or going" has a trend only when the same player made a sound at most this long before (docs/design/MELD.md section 7) [s]
+TRAIL_RELOAD = 1.0                       # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+MEET_GAP = 3.0                           # (3.1) a meeting in his list of events (game/events.py, docs/design/TABLES.md 6) opens when he sees or hears the enemy after this long of neither, and closes after this long of neither (W-085, set by hand: 2 s gives 5.4 meetings a minute, 5 s 2.6, W-086) [s]
+
+[player.eyes]
+# His eyes (a part of the per-player block a save carries): delays and the error in where he sees the enemy
+ACQUIRE_MS = 175.0                       # notice delay: an enemy who has just come into view is not reacted to before this [ms]
+AIM2_CAP_ECC = 0.0                       # the cap of the off-centre term [degrees]; ramped by 3.0c over updates 0 to 25 (2.8 -> 0): held here at its end
+AIM2_CAP_SLIP = 0.0                      # the cap of the slip term [degrees]; ramped by 3.0c over updates 0 to 25 (1.1 -> 0): held here at its end
+AIM2_C_ECC = 0.0                         # sight error per degree the enemy is off his view's centre, above AIM2_E0 [degrees per degree]; ramped by 3.0c over updates 0 to 25 (0.01 -> 0): held here at its end
+AIM2_C_SLIP = 0.0                        # sight error per degree a second of retinal slip above AIM2_S0 [degrees per degree/s]; ramped by 3.0c over updates 0 to 25 (0.007 -> 0): held here at its end
+AIM2_E0 = 0.0                            # off-centre angle below which it adds no error [degrees]
+AIM2_FOCUS_GAIN = 0.0                    # frames his focus takes off the read delay (0: none) [frames]
+AIM2_FOCUS_SIG = 1.0                     # the base sight error's factor while his focus lasts [factor]; ramped by 3.0c over updates 0 to 25 (0.7 -> 1): held here at its end
+AIM2_S0 = 5.0                            # retinal slip below which it adds no error [degrees/s]
+AIM2_SPLIT_W = 1.0                       # share of the sight error kept out of his world picture (map memory, belief, lead geometry) [share, 0 to 1]
+AIM2_W = 1.0                             # blend of the slip and off-centre terms against the old speed term (1: the new terms only) [share, 0 to 1]
+AIM3_FIX_TAU = 0.05                      # how fast the off-centre term fades once he has noticed the enemy [s]; from 3.0c's live file at its end (live_checks.json)
+AIM3_LEAD = 1.0                          # the projectile lead (3.0c's build record: kept, 1) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM3_PURSUIT_GAIN = 1.0                  # the eye's gain following the enemy's bearing [factor]; from 3.0c's live file at its end (live_checks.json)
+AIM3_PURSUIT_TAU = 0.1                   # the eye's lag following the enemy's bearing [s]; from 3.0c's live file at its end (live_checks.json)
+AIM3_RELOAD = 0.0                        # extra jitter after a slow weapon's reload (0: none) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM3_SIZE_A = 0.0                        # the sight error's fixed part (times PERCEPT_SIGMA) [factor]; from 3.0c's live file at its end (live_checks.json)
+AIM3_SIZE_B = 0.390625                   # the sight error per degree of the enemy's apparent half width (times PERCEPT_SIGMA: 0.64 x 0.390625 = 0.25 half widths) [per degree]; ramped by 3.0c over updates 0 to 25 (0.49 -> 0.390625): held here at its end
+AIM3_W = 1.0                             # blend of the eye-pursuit slip and fixation terms against AIM2's (1: AIM3's only) [share, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+AIM5_LEAD = 0.0                          # the hitscan lead (3.0c's build record: none, 0) [share, 0 to 1]
+FLINCH_MAX = 0.25                        # the flinch's cap [degrees]; ramped by 3.0c over updates 0 to 25 (0 -> 0.25): held here at its end
+FLINCH_PER_DMG = 0.008                   # a hit throws his read of the enemy off by this per point of damage [degrees per point]; ramped by 3.0c over updates 0 to 25 (0 -> 0.008): held here at its end
+FLINCH_TAU = 0.25                        # how fast the flinch fades [s]; ramped by 3.0c over updates 0 to 25 (0.3 -> 0.25): held here at its end
+PERCEPT_SIGMA = 0.64                     # the sight error's scale: the error in where he sees the enemy, times the size term below [degrees]
+PERCEPT_SPEED = 0.0                      # more sight error per degree a second the enemy crosses his view (the old speed term; 0: none) [degrees per degree/s]
+PERCEPT_SPEED_MAX = 1.5                  # the cap of that speed term [degrees]
+PERCEPT_SPEED_MAX_LG = 0.0               # the cap with the lightning gun in hand (0: the cap above) [degrees]
+PERCEPT_SPEED_MAX_RG = 0.001             # the cap with the railgun in hand (0: the cap above) [degrees]
+PERCEPT_TAU = 0.15                       # how slowly the sight error drifts [s]
+PROJ_NOTICE_MS = 100.0                   # a projectile is noticed this long after it comes into view [ms]
+PROJ_READ_MS = 100.0                     # how old his read of a projectile's place and speed is [ms]
+RANGE_TAU = 0.5                          # how slowly the distance error drifts [s]
+RANGE_WEBER = 0.0                        # error in his read of the enemy's distance, a share of the distance (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.17 -> 0): held here at its end
+REACT_MS = 100.0                         # reaction delay: what he reads of an enemy already in view is this old [ms]
+VEL_DELAY_MS = 100.0                     # how old his read of the enemy's speed is [ms]
+VEL_TAU = 0.3                            # how slowly the speed error drifts [s]
+VEL_WEBER = 0.0                          # error in his read of the enemy's speed, a share of the speed (0: none) [share]; ramped by 3.0c over updates 0 to 25 (0.15 -> 0): held here at its end
+
+[player.hand]
+# His hand on the mouse (per player): inertia, its bandwidth, noise, the pad, the view's turn steps
+HB_BETA = 0.5                            # ... widened by this per degree a frame of the command [Hz per degree/frame]
+HB_CODIR = 1.0                           # ... widened only while view and command turn the same way (1) or always (0) [share, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+HB_FC = 4.0                              # the hand's bandwidth stage: its corner frequency [Hz]
+LEVEL_PULL = 1.0                         # his pitch is times this every frame with no enemy in view (1: no pull toward level) [factor a frame]; from 3.0c's live file at its end (live_checks.json)
+MOTOR_BASE = 0.015                       # hand noise: plus this a frame [degrees]
+MOTOR_NOISE = 0.05                       # hand noise: this share of the view's movement a frame [share]
+AIM_DICE_MEMORY_MS = 0.0                 # the aim's dice memory: each frame the turn's and the pitch's lean keeps exp(-25 ms / this) of itself (game/aim_dice.py; 0: a fresh roll every frame, as 3.0c); the network's own, written into its save by the trainer, which ramps it over 3.0d's run (settings/train30.toml aim_dice_memory_ms) [ms]
+PAD_DEG = 600.0                          # the mouse pad's width: the turn before he lifts the mouse [degrees]; ramped by 3.0c over updates 0 to 25 (240 -> 600): held here at its end
+
+[player.keys]
+# His left hand on the keys (per player): how often they are read, each finger's hold, the hand's budget
+FIRE_HOLD = 4                            # the fire finger's hold after it acts [frames of 25 ms]
+JUMP_EVERY = 1.0                         # share of frames the jump key alone is read between the hand's readings (1: every frame) [share, 0 to 1]
+KEY_BURST = 64.0                         # the left hand's budget: key actions in a quick burst [key actions]
+KEY_EVERY = 1.0                          # the left hand (keys, weapon choice) is read every this many frames [frames]
+KEY_RATE = 64.0                          # ... and its budget refills at this many key actions a second [key actions/s]
+KEY_SETS = true                          # work out, for each key output, the values that would have played as his draw did (the trainer scores a locked finger's frame as no choice; nothing plays by it) [on or off]
+NO_WALK = false                          # the walk key does nothing [on or off]
+
+[player.senses]
+# What he is told (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
+ENEMY_ITEM_SEEN = true                   # true: "enemy has the mega / red armor" is set when he sees the pickup (the enemy noticed in view) or hears it, as the count of the enemy's pickups is; false (3.0c): when he hears it only (within earshot) [on or off]
+HEAR_TREND = true                        # true: hearing's "coming or going" (how fast the distance to the last heard sound's maker changed since that player's previous sound, with an error) and "trend known" are live; false (3.0c): both read 0 [on or off]
+NOISE_DELAYED = true                     # true: "made a noise near a believed enemy" tests the noise against the enemy's last known place as old as his reaction time; false (3.0c): against that place at the end of the frame before (25 ms old) [on or off]
+
+[player.targets]
+# Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
+HOLD_TARGETS = false                     # true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off]
+ENEMY_WAY = true                         # true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off]
+
+[inputs]
+# Groups of inputs and the target machinery they read
+BLIND_AHEAD_P = 1.0                      # (code's note) p. Its own random stream (ahead_rng: the game's and the brain's streams are never touched), one number a seat at every life's start whatever p is: p = ... [share, 0 to 1]
+BLIND_AHEAD_T = 6.0                      # (code's note) (no note in the code) [s]
+BLIND_BRAIN = true                       # (code's note) (no note in the code) [on or off]
+CONTACT_FREE = 1.0                       # (code's note) while it lasts, and the item rule's lesson is silent (a negative label, the openings' too). Out of contact the lock stands. The draw has a stream of i ... [number]; from 3.0c's live file at its end (live_checks.json)
+CONTACT_S = 2.0                          # (code's note) (no note in the code) [number]
+DODGE_G = 1.0                            # (code's note) (no note in the code) [gate, 0 to 1]; from 3.0c's live file at its end (live_checks.json)
+FG_IN_G = 1.0                            # (code's note) (2.2b) a factor on the hands' new inputs (N_FG); 1 by default (the attention gate opens them) [gate, 0 to 1]
+# (code's note) (no note in the code) [text]
+FIN_RATE = "45.00,30.00,15.00;25.00,22.00,20.00;48.00,38.00,0.00;18.00,15.00,12.00;40.00,15.00,5.00;25.00,12.00,4.00;50.00,30.00,12.00;35.00,28.00,20.00;40.00,0.00,0.00"
+INTENT_HOLD = 8.0                        # (code's note) (v11: longer, with a release when the item is gone, see intend) [number]; from 3.0c's live file at its end (live_checks.json)
+INTENT_SWITCH = 0.0                      # (code's note) a change of target's cost; unset: 0.02 [number]
+LEGS_RLD_G = 0.0                         # (code's note) (no note in the code) [gate, 0 to 1]
+MOVE25B_G = 0.0                          # (code's note) (no note in the code) [gate, 0 to 1]
+MOVE25_G = 0.0                           # (code's note) (no note in the code) [gate, 0 to 1]
+NOWAY_FIX = 0.0                          # (code's note) (no note in the code) [number]
+NOWAY_MAX = 0.0                          # (code's note) (no note in the code) [number]
+OUT_LIVE = 1.5                           # (code's note) (1.7b, OUT_LIVE=s; docs/runs/1.7/1.7b/CARD.md part 2; 0 or unset: 1.7a's rule) break off is reached by living through it: arrived (keepable, as cut of ... [number]
+RAIM_BELIEF = 1.0                        # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+SIGHT24_G = 1.0                          # (code's note) (no note in the code) [gate, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
+SPACE_GATE = 1.0                         # (code's note) (no note in the code) [number]
+TARGETS_FREE = 2.0                       # (code's note) (no note in the code) [number]
+
+[rounds]
+# The round mix of training and the rounds' set-up (the trainer's worker and curriculum included)
+BOT_P = 0.0                              # (code's note) (no note in the code) [share, 0 to 1]
+CLOSE_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
+CLOSE_P_FIRST = 1.0                      # (code's note) (no note in the code) [number]
+CONTEST_P = 0.1                          # (code's note) seconds (CONTEST_T), every player knows it, and everybody starts at a spawn point about that far from it by the walking graph. Whoever gets it fights  ... [share, 0 to 1]
+DRILL_INS_P = 0.0                        # (code's note) (live: live_values' rules; the drills, see _ins_drill_step) [share, 0 to 1]
+DRILL_INS_QUIET = 0.25                   # (code's note) (second pass) the chance a drill asks quiet (go, hold, cut off, check) [number]
+DRILL_INS_RATE = 0.0                     # (code's note) (2.1a) drills begun in the middle of a game: a second, a seat; unset: 0 [number]
+DRILL_INS_VERBS = ""                     # (code's note) (no note in the code) [text]
+DRILL_MIX_P = 0.7                        # (code's note) share of the one-weapon drills with the machine gun too [share, 0 to 1]
+DRILL_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
+GAME_P = 0.75                            # (code's note) paid a trickle as the clock runs down and the other one loses it. Paid at frags alone the sum would depend on the way: one frag behind early and level ... [share, 0 to 1]
+INS_DRILL_SECS = 8.0                     # (code's note) (no note in the code) [s]
+ITEM_RUN_P = 0.0                         # (code's note) share of the playing time in item runs (see RUN_LEN) [share, 0 to 1]
+KIND_P = [1.0, 0.0, 0.0, 0.0]            # (code's note) (no note in the code) [list]
+LOADOUT = "all"                          # (code's note) (no note in the code) [text]
+LOADOUT_P = [0.0, 1.0, 0.0, 0.0]         # (code's note) (no note in the code) [list]
+MIX_FIRST = true                         # (code's note) whole run (384 frames an update). With MIX_FIRST each match's first round is drawn by the shares of the time themselves, and starts as a match drawn a ... [on or off]
+NEAR_ITEM_P = 0.0                        # (code's note) (no note in the code) [share, 0 to 1]
+OVERTIME_CAP = 10                        # (code's note) (no note in the code) [number]
+PRO_START_LEN = 0.0                      # (code's note) (no note in the code) [s]
+PRO_START_P = 0.25                       # (code's note) there) or kind 4 for PRO_START_LEN seconds; normal pay (WIN_PAY from the chance at the moment). No moment is saved from it (mid or spawn). A map witho ... [share, 0 to 1]
+ROUND_LEN = 120.0                        # (code's note) (no note in the code) [s]
+RUN_TARGET_W = 0.0                       # (code's note) label: weight}}, tools/run_targets.py: from his own pickups a minute in whole games, the items he takes least weigh most) among the items lying there  ... [weight]
+STACK_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
+STAGGER_START = true                     # (code's note) games of a process do not all end together, ten minutes after a (re)start. A late round, a mid-game or a spawn start, a pro start (its own clock) are  ... [on or off]
+START_GUN_P = 0.0                        # (code's note) (no note in the code) [share, 0 to 1]
+START_GUN_W = "rl:0.5,pg:0.25,gl:0.25"   # (code's note) START_GUN_W 'rl:0.5,pg:0.25,gl:0.25': which weapons those lives begin with and their shares, among the ones the map has (owner, 2026-10-10 17:35: rock ... [text]
+STUCK_ESC = 200.0                        # (code's note) (no note in the code) [game units]
+STUCK_STARTS = true                      # (code's note) runs beside the jumps: he begins there standing (a little apart, his heading +-30 deg), and the try is over when he reaches the first spot of his way  ... [on or off]
+
+[pay]
+# The pay (training only: the checks and the server pay nothing)
+BIG_ONCE = true                          # (code's note) (no note in the code) [on or off]
+BIG_PICK = 0.1                           # (code's note) STACK_DIFF > 0: frags a minute for his stack against the enemy's (health and armor, a dead player's 0): STACK_DIFF x (his - the enemy's) / 200, clampe ... [number]
+BIG_PICK_SEQ = "0.10,0.06,0.05"          # (code's note) in the life pays nothing (BIG_PICK's rules, held weapons too: a rail start's railgun is one of his). Paid to him only, nothing taken from the enemy (a ... [text]
+CEDE_W = 0.0                             # (code's note) ... the free pickup's charge; unset: 0.1 [weight]; from 3.0c's live file at its end (live_checks.json)
+CONTEST = true                           # (code's note) and in possible sightlines'): RAIL_PICK_PAY (0.15, live) when he takes a railgun while he holds none, once a life, zero-sum as every item's pay (the t ... [on or off]
+CONTEST_W = 0.0                          # (code's note) (2.2c, CONTEST) the share of the item's pay full pressure moves; unset: 0.8 [weight]; from 3.0c's live file at its end (live_checks.json)
+COST_FIRE_W = 0.0                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
+COST_JERK_W = 0.0                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
+COVER_PAY = 0.0                          # (code's note) (no note in the code) [pay]
+DMG_ENEMY_ONLY = true                    # (code's note) (no note in the code) [on or off]
+DMG_REWARD = 0.005                       # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+DMG_TAKEN_W = 0.9                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
+EDGE_PAY = 0.0                           # (code's note) (2.0b) the pay by the place, live; unset: 0 [pay]
+FADE_V = 0.0                             # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+HIGH_PAY = 0.0                           # (code's note) HIGH_PAY who stands higher (B-160: he fights from below; owner, 2026-10-09: 'fights from the low ground'): a hit from above counts for more, to the on ... [pay]
+HIGH_Z = 128.0                           # (code's note) (no note in the code) [game units]
+INTENT_SEEK = 1.0                        # (code's note) (no note in the code) [number]
+ITEM_DECAY = 0.002                       # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+ITEM_FLAT = "MH:0.35,RA:0.30,YA:0.15"    # (code's note) (no note in the code) [text]; from 3.0c's live file at its end (live_checks.json)
+ITEM_LOSS = 0.5                          # (code's note) (no note in the code) [number]
+ITEM_PT_HI = 0.002                       # (code's note) (no note in the code) [game units]; from 3.0c's live file at its end (live_checks.json)
+ITEM_PT_LO = 0.004                       # (code's note) stats['item_pt'] (points at or under 100, above 100, decayed: every seat). SM_PASS=1 (a counter only; with SM_ITEMS) a small place that is there, with ... [game units]; from 3.0c's live file at its end (live_checks.json)
+ITEM_PT_MIX = 1.0                        # (code's note) ITEM_PT_MIX (live; 1 by default) the fade into the table by the point: a pickup pays MIX x the table's + (1 - MIX) x ITEM_RATE_HP / _AR's, and the dec ... [number]; from 3.0c's live file at its end (live_checks.json)
+ITEM_RATE_AR = 0.002                     # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+ITEM_RATE_HP = 0.0025                    # (code's note) ITEM_RATE_HP, ITEM_RATE_AR (live) pay a point of health or armor actually gained, on every such item, bubbles and shards too; zero-sum: the enemy lose ... [number]; from 3.0c's live file at its end (live_checks.json)
+ITEM_REWARD = 0.0                        # (code's note) (no note in the code) [number]
+ITEM_SEEK = 0.0                          # (code's note) (no note in the code) [number]
+# (code's note) 'the judge just pays the head') the HEAD's win_raw reads the judge with the next mega's and red armor's race in it (sim/win_judge.py chance_items: the ... [text]
+JUDGE_ITEMS = "docs/runs/2.2/2.2b/items_22b.json"
+JUDGE_PAY = true                         # (code's note) (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the hands' and ev ... [on or off]
+JUMP_COST = 0.0                          # (code's note) that does not buy speed is a small loss. Equilibrium: hop when it makes the way faster, not otherwise (each side alone pays its own; nothing passes be ... [pay]
+JUMP_OVER_PAY = 0.5                      # (code's note) (no note in the code) [pay]
+LG_QUIET_COST = 0.0                      # (code's note) Counters while it is on (the counted seats): stats['lg_quiet'] (LGQ_COLS), stats['lg_quiet_w'] (quiet frames, r > 0, by the weapon in hand), stats['lg ... [pay]
+NEAR_MISS = true                         # (code's note) its shooter NEAR_PAY points of damage's pay (env.dmg_reward a point) times f, f = 1 at the splash's edge (the splash radius, its distance as the splas ... [on or off]
+NEAR_OUT = 300.0                         # (code's note) ... the outer distance (the pay is 0 there); unset: 300 [game units]; from 3.0c's live file at its end (live_checks.json)
+NEAR_PAY = 0.0                           # (code's note) (2.2b, NEAR_MISS) a full near miss's pay in points of damage; unset: 0 [pay]; from 3.0c's live file at its end (live_checks.json)
+PACE_PAY = 0.0                           # (code's note) 320 units a second he moves above running speed (held to one), while he is on the way to the item he chose, gains new ground on it at 60% of running p ... [pay]
+PAY_SPLIT = true                         # (code's note) table, scale and rule as _game_step, its own chance as last 'paid', ws_p), never paid: info['win_shadow'], info['flat_frag'] (this frame's flat frag p ... [on or off]
+PREAIM_PAY = 0.0                         # (code's note) worth more than his (goals 2, 3 and 4: weapon use, positioning, counterplay). 0: off. A training switch. Counters always on (they read the state only: ... [pay]; ramped by 3.0c over updates 0 to 25 (0.05 -> 0): held here at its end
+PREAIM_SHUT = 1.0                        # (code's note) (no note in the code) [number]
+RAIL_CHAIN = true                        # (code's note) about to come up (4 s), just taken (4 s)]: his bursts within CB_NEAR of an item) [on or off]
+RAIL_FAR_HI = 800.0                      # (code's note) (no note in the code) [game units]
+RAIL_FAR_LO = 500.0                      # (code's note) (no note in the code) [game units]
+RAIL_FAR_PAY = 0.2                       # (code's note) Equilibrium in self-play: each side is paid for its long rail hits what it pays for the other's, so a far rail fight is worth more to the one who wins ... [pay]; from 3.0c's live file at its end (live_checks.json)
+RAIL_LINE_PAY = 0.0                      # (code's note) ... the long line's; unset: 0.10 [pay]; from 3.0c's live file at its end (live_checks.json)
+RAIL_PICK_PAY = 0.0                      # (code's note) (2.2c, RAIL_CHAIN) the rail's pickup pay; unset: 0.15 [pay]; from 3.0c's live file at its end (live_checks.json)
+RAIL_STREAK_CAP = 1.0                    # (code's note) (no note in the code) [number]
+RG_FAR_DIST = 700.0                      # (code's note) (no note in the code) [game units]
+RG_FAR_PRICE = 0.0                       # (code's note) enemy is more than RG_FAR_DIST units away (3D, origin to origin, as RAIL_FAR_PAY measures it) costs this fixed price in place of SHOT_COST's (no scarc ... [number]
+# (code's note) (no note in the code) [text]
+SHOT_W = "rl:0.5,gl:0,pg:0,rg:0.2,sg:0.5"
+SPEED_PAY = 0.0                          # (code's note) (no note in the code) [pay]; from 3.0c's live file at its end (live_checks.json)
+SPEED_PAY_RUN = 0.4                      # (code's note) ... its number in item runs (the same unless given) [number]
+STACK_BARE = 0.25                        # (code's note) (no note in the code) [number]
+STACK_BARE_MAX = 1.0                     # (code's note) (v0.3.1's pay, the owner 2026-10-15: 1 = a steady bleed, capped) [number]
+STACK_LOW = 0.0                          # (code's note) (no note in the code) [number]
+STACK_PAY = 0.0                          # (code's note) above 100 and armor (each counted to 100, half each), STACK_WPN for the big weapons in hand (rockets, lightning, rail: a third each). Costs: STACK_BAR ... [pay]
+STACK_WPN = 0.0                          # (code's note) (no note in the code) [number]
+WATCH_PAY = 0.0                          # (code's note) worse, so both learn to watch the openings the other comes out of and to come out of the ones not watched (goals 3 and 4: positioning, counterplay). 0 ... [pay]; ramped by 3.0c over updates 0 to 25 (0.03 -> 0): held here at its end
+WIN_ADD = 0.33                           # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+WIN_END = true                           # (code's note) the judge reads at 0 s. (2) A limit frame (regulation's last, or an overtime period's last) with the score level that goes on into another period read ... [on or off]
+WIN_GAIN = 1.0                           # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+# (code's note) the owner's four axioms in its shape (a frag and damage dealt raise his chance, a death and damage taken lower it). It takes the place of win_chance.j ... [text]
+WIN_JUDGE = "data/sim_runs/judge/judge_v060_wpn.npz"
+WIN_PA = 2.7546                          # (code's note) (no note in the code) [number]
+WIN_PLG = 0.4485                         # (code's note) (no note in the code) [number]
+WIN_PRG = 0.2922                         # (code's note) (no note in the code) [number]
+WIN_PRL = 0.4277                         # (code's note) (no note in the code) [number]
+WIN_PS = 300.0                           # (code's note) (no note in the code) [number]
+WIN_SHADOW = true                        # (code's note) (no note in the code) [on or off]
+WIN_SHAPE_G = 0.999                      # (code's note) (no note in the code) [gate, 0 to 1]
+WIN_SHAPE_K = 0.0                        # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
+WIN_SHAPE_TAU = 32.5                     # (code's note) (no note in the code) [s]
+WIN_TAU = 32.5                           # (code's note) (no note in the code) [s]
+WIN_W = 0.0                              # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
+
+[labels]
+# Teachers, rules and truth labels the trainer learns from (training only)
+BLIND_FIRE_W = 0.0                       # (code's note) a factor on BLIND_FIRE_COST; unset: 1 [weight]
+BLIND_PLACES = 150.0                     # (code's note) BLIND_PLACES=<radius>: a rocket with no enemy in view is free as well when it lands within that many units of one of the places the pros' blind shots  ... [number]
+BLIND_RL_DMG = 0.0                       # (code's note) (no note in the code) [number]
+BLIND_RULE = true                        # (code's note) a big item, at a point the enemy can have reached by the time it lands; any other rocket ('firing them at nonsense') costs BLIND_RL_DMG points of dama ... [on or off]
+CONTROL_H = 90.0                         # (code's note) (no note in the code) [number]
+CONTROL_TRUTH = true                     # (code's note) ctl_one the same for the next spawn alone (1, 0, 0.5, -1) ctl_mh, ctl_ra the same for the next spawn of the mega alone, of the red armor alone (-1 als ... [on or off]
+FIGHT_H = 5.0                            # (code's note) (no note in the code) [number]
+FIGHT_PRE = 1.0                          # (code's note) (no note in the code) [number]
+FIGHT_TRUTH = true                       # (code's note) fight on), a round ended inside the window, or F < FIGHT_D) fo_lose the same for his own death first (a trade on one frame: both 1; neither died withi ... [on or off]
+HAND_TEACH_REDRAW = 4.0                  # (code's note) (no note in the code) [number]
+OPENINGS = true                          # (code's note) knows nothing of the enemy and often names the very item avoided (Blood Run from the rocket spawns: the yellow armor) unless RULE_CONTEST silences it. ... [on or off]
+OPEN_AVOID = 500.0                       # (code's note) (no note in the code) [game units]
+OPEN_SECS = 10.0                         # (code's note) (no note in the code) [s]
+OPEN_SILENT = true                       # (code's note) (see below: 1 = where the avoid rule leaves none the lesson is silent) [on or off]
+PRO_ITEMS = true                         # (code's note) PRO_ITEMS=1 the item rule (the intention head's teacher, and the walking teacher's target) in the pros' order: with no big weapon the nearest one that ... [on or off]
+PRO_JUMP = true                          # (code's note) labels the key down where that share is over PRO_JUMP_AT while he is on his way at speed, and gives the key no label elsewhere (his own choice). Befor ... [on or off]
+PRO_WEAPON = true                        # (code's note) (sim/pro_seed.json, written from docs/pro_tables.json: per map, else all maps together); holding one within PRO_WEAPON_TIE of the first choice is left ... [on or off]
+RULE_CONTEST = 2.0                       # (code's note) (his own inputs' believed place, not the truth) nearer to the item it names than he is himself by this many seconds of way or more: there what he goes ... [number]
+RULE_HUNT = 50.0                         # (code's note) view, and his own stack (health + armor) is above the enemy's as he believes it (EN_STACK, his inputs) by this many points or more. There his choice i ... [number]
+SPAWN_TEACH = true                       # (code's note) (no note in the code) [on or off]
+STACK_KEYS = false                       # (code's note) (no note in the code) [on or off]
+STACK_TEACH = true                       # (code's note) The walking teacher inside normal games (the fallback of 2026-10-07, off by default): while he holds none of the big weapons or is under STACK_LOW_AT, ... [on or off]
+TEACH_KEYS_ONLY = true                   # (code's note) TEACH_KEYS_ONLY=1 (owner, 2026-10-08: 'KEYS TOWARD THE GOAL given the current view he has, meaning he can look freely around and is not being given a  ... [on or off]
+TRACK_RACE = true                        # (code's note) the mega (the nearest, where a map has several), capped at RACE_CAP (no way, no mega, no map) race_me_ra, race_en_ra the same to the red armor With me ... [on or off]
+TRACK_TRUTH = true                       # (code's note) from the enemy's spawn until he is seen (the counters by time unseen) bel_ok, bel_fwd, bel_left, bel_up, bel_age his hand-built belief of v0.2's input ... [on or off]
+TRACK_Z = true                           # (code's note) en_mvf8, en_mvl8 the enemy's mean horizontal velocity over the same frames, turned to his facing now (units a second): its direction is the direction' ... [on or off]
+TRACK_Z_WIN = 8                          # (code's note) (no note in the code) [number]
+
+[legs]
+# The old movement network ('his legs'): its inputs and whether it drives
+LEGS_EVERY = 4.0                         # (code's note) (no note in the code) [number]
+LEGS_KEEP = 0.9                          # (code's note) (no note in the code) [number]
+LEGS_NET = "data/sim_runs/legs_30a.npz"  # (code's note) (no note in the code) [text]
+LEGS_OFF = 2.0                           # (code's note) readings of 'my own movement' in a row that end a stretch on his legs (2026-10-11: with [number]
+MOVE_LAVA_COST = 1.0                     # (code's note) v15: what a try that ends in lava or slime costs (an arrival pays 1) [pay]
+MOVE_LOOK_OUT = 45.0                     # (code's note) (no note in the code) [game units]
+NO_SWITCH = false                        # (code's note) v0.3.5, one movement network step 6: NO_SWITCH=1 (a PLAY_VAR) retires the switch to his legs: it is read as 'my own movement' for every seat on every  ... [on or off]
+SOLO_SELF = true                         # (code's note) v0.3.4 C: SOLO_SELF=1 (a training switch, not a PLAY_VAR: the trainer's --solo-self-drive sets it) in item runs and jump runs (run_k >= 0: no enemy) h ... [on or off]
+TEACHER = "data/sim_runs/legs_30a.npz"   # (code's note) (no note in the code) [text]
+TEACHER_SKIP = []                        # (code's note) (no note in the code) [list]
+
+[jumps]
+# Jump and rocket-jump practice and the routes' jumps
+JUMPS = true                             # (code's note) games his ways stay a walker's (a jump is opened there when he is measured to make it: not built yet). START_GUN_P the share of his lives in games tha ... [on or off]
+JUMP_ALL = true                          # (code's note) in its own tries, then for the item. It gives no labels before the landing of a jump named in sim/jump_labels.json (tools/jump_labels.py: the jumps at ... [on or off]
+JUMP_FAR_HI = 5.0                        # (code's note) (no note in the code) [game units]
+JUMP_FAR_LO = 3.0                        # (code's note) (no note in the code) [game units]
+JUMP_FAR_P = 0.5                         # (code's note) (no note in the code) [share, 0 to 1]
+JUMP_FAR_SPEED = 300.0                   # (code's note) (no note in the code) [number]
+JUMP_FOCUS = ""                          # (code's note) (no note in the code) [text]
+JUMP_FOCUS_W = 4.0                       # (code's note) (no note in the code) [weight]
+JUMP_KEEP_CLOSED = true                  # (code's note) practice that he's learning generally how to make the jump') far starts at 220-420 u/s (not 300) and +-12 deg off the way; near starts half the time a ... [on or off]
+# (code's note) JUMP_OPEN 'aerowalk:1;bloodrun:1,26': per map, the jumps (their numbers in its list) that his ways take in games and item runs too: the inputs of his  ... [text]
+JUMP_OPEN = "bloodrun:1,3,5,7,8,9,11,13,26;aerowalk:3,5,10,18,20,21;lostworld:1,2,3,6,7,10,11,12,14,15,16,17,18,21,22,23,24;sinister:1,2,7,10,13,14,18,19,20,22,27;furiousheights:5,7,8,11,14,16,18,21,22,23,24,26,28;battleforged:1,5,6;campgrounds:1,3,15;hektik:1,2,3,5,9,10,12,13,14;toxicity:1,2,3,4,8;cure:1,5,7,9,13,14"
+JUMP_OVER_ANY = 3.0                      # (code's note) =3 (the owner, 2026-10-21, on Sinister 29: 'attempt 3 is not really a success he lucked into it': a run-off dropped onto the floor 122 u short) as =2, ... [number]
+JUMP_PAST_PICK = true                    # (code's note) JUMP_PAST_PICK=1 (2026-10-21: Blood Run's jump id 2 starts 33 u from the red armor, its try's target: he took it within a few frames, the try ended 'a ... [on or off]
+JUMP_RUNUP = 420.0                       # (code's note) u/s), room for a hop or two; for every jump: near start spots within 40 u of the take-off (on its lip: Toxicity 7 slid off every try) are left out (th ... [game units]
+JUMP_RUNUP_HI = 2.5                      # (code's note) (no note in the code) [game units]
+JUMP_RUNUP_LO = 1.2                      # (code's note) (no note in the code) [game units]
+JUMP_RUN_P = 0.0                         # (code's note) share of the playing time in jump runs [share, 0 to 1]
+JUMP_SKIP = "aerowalk:16"                # (code's note) (no note in the code) [text]
+JUMP_SOLID_FIX = true                    # (code's note) JUMP_SOLID_FIX=1 (2026-10-21: Aerowalk's jump 4 had one start spot and the player box was inside solid there: 20 of 20 tries stood still; ~60 spots on ... [on or off]
+JUMP_VARY = true                         # (code's note) (no note in the code) [on or off]
+JUMP_WEIGHT = true                       # (code's note) item behind it the nearest of its kind), and moving along the way at JUMP_FAR_SPEED (300 units a second: about his speed in games), so that he builds  ... [on or off]
+JUMP_W_CAP = 0.25                        # (code's note) JUMP_W_CAP=<share> (2026-10-21: Blood Run's id 2, made ~1%, took two thirds of the map's tries once the others passed JUMP_W_DROP) no one jump gets mo ... [number]
+JUMP_W_DROP = 0.8                        # (code's note) from plain jumps that landed) that begin in a pro's own state 0.2 to 1 s before the take-off: his speed and line, so that he meets the edge as they do ... [number]
+JUMP_W_FLOOR = 0.3                       # (code's note) (no note in the code) [number]
+JUMP_W_HALF = 200.0                      # (code's note) (no note in the code) [number]
+PRO_JSTART_MAXLEAD = 80                  # (code's note) PRO_JSTART_MAXLEAD=<frames> (PRO_JSTART_P) the pros' run-up states used: up to this many frames before their take-off (the files hold 8 to 80; 40 = wh ... [number]
+PRO_JSTART_P = 0.5                       # (code's note) (no note in the code) [share, 0 to 1]
+PRO_JUMP_AT = 0.5                        # (code's note) (no note in the code) [number]
+RJ_AMMO = 10.0                           # (code's note) (no note in the code) [number]
+RJ_ARRIVE = 0.5                          # (code's note) (no note in the code) [number]
+RJ_BACK = [30.0, 90.0]                   # (code's note) units of way before the take-off a try begins (from, to) [list]
+RJ_FROM_JUMP = true                      # (code's note) (no note in the code) [on or off]
+RJ_LOOK_CLEAR = true                     # (code's note) RJ_LOOK_CLEAR=1 (2026-10-23): RJ_LOOK_P's look-down is the pitch of the execution that cleared the link in this simulator (sim/rj_clear.json 'first':  ... [on or off]
+RJ_LOOK_P = 0.5                          # (code's note) (no note in the code) [share, 0 to 1]
+RJ_ONLY = "aerowalk:1"                   # (code's note) live_settings.env (the trainer's LS_SPEC). RJ_OPEN is not limited by it. Unset: as before RJ_FROM_JUMP=1 (the owner, 2026-10-23: rocket jumps are part ... [text]
+RJ_OPEN = ""                             # (code's note) (no note in the code) [text]
+RJ_OPEN_COST = 1.0                       # (code's note) (no note in the code) [pay]
+RJ_OPEN_HP = 150.0                       # (code's note) (no note in the code) [number]
+RJ_RUN_P = 0.0                           # (code's note) his way's inputs and its pay follow those ways (the item rule, the item runs' targets and the scripted players keep theirs). A link costs its flight's ... [share, 0 to 1]
+RJ_TEACH = true                          # (code's note) his view RJ_TEACH_PITCH degrees or more down. Labels only: where he stands, how he looks and his air steering stay his own, the pay is unchanged (the  ... [on or off]
+RJ_TEACH_PITCH = 68.0                    # (code's note) (no note in the code) [number]
+RJ_TEACH_R = 48.0                        # (code's note) (no note in the code) [game units]
+RJ_TRY = 2.5                             # (code's note) (no note in the code) [number]
+
+[scripted]
+# Scripted players (training opponents and their personas)
+HOLD_STACK = 0.0                         # (code's note) the share of his rounds the holder starts ahead (100 armor, the big weapons) [number]
+NM_GAIN = 0.4                            # (code's note) (no note in the code) [number]
+NM_NOISE = 0.6                           # (code's note) (no note in the code) [number]
+RUNNER_P = 0.3                           # (code's note) ... where he is the item runner (script 3, see _runner_keys) [share, 0 to 1]
+STYLE_MIX = ""                           # (code's note) (no note in the code) [text]
+STYLE_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
+TRICK_NOISE = [0.6, 0.5, 0.3]            # (code's note) their aim: degrees of noise a frame [list]
+# (code's note) (no note in the code) [text]
+TRICK_P = "lobber:0.267,watcher:0.2,holder:0.2"
+
+[counters]
+# Counters and logs (they change nothing that plays)
+AWARE_LOG = true                         # (code's note) moving (250 u/s and over) with the enemy alive and not in view, his yaw within 30 degrees of the believed place (at most 5 s old) and of the true one; ... [on or off]
+CONTEST_LOG = true                       # (code's note) counters). A measurement only: it assumes he would aim the same with the rail in hand. FREE_SEE=1 (with CONTEST=1): stats['free_see'] [6: with a clear ... [on or off]
+FREE_SEE = true                          # (code's note) (no note in the code) [on or off]
+RAIL_WOULD = true                        # (code's note) (no note in the code) [on or off]
+SM_PASS = true                           # (code's note) (no note in the code) [on or off]
+
+[files]
+# Data files, as paths under the game's data folder (data/game/repo/)
+FAST_LEGS_OBS = false                    # (code's note) (no note in the code) [on or off]
+OPEN_DIR = "sim/pro_spawn_openings"      # (code's note) (the pros' openings by spawn point, a folder of one file a map) [text]
+RJ_FILE = "docs/pro_rocket_jumps.json"   # (code's note) (no note in the code) [text]
+RUN_TARGETS = "sim/run_targets.json"     # (code's note) (no note in the code) [text]
+WIN_CHANCE = "sim/win_chance.json"       # (code's note) (no note in the code) [text]

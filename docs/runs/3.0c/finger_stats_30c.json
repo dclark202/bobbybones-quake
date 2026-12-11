@@ -1,0 +1,81 @@
+{
+ "names": [
+  [
+   "b30c fingers",
+   "ring finger (strafe left): time until free"
+  ],
+  [
+   "b30c fingers",
+   "middle finger (forward / back): time until free"
+  ],
+  [
+   "b30c fingers",
+   "index finger (strafe right): time until free"
+  ],
+  [
+   "b30c fingers",
+   "thumb (jump): time until free"
+  ],
+  [
+   "b30c fingers",
+   "little finger (crouch, walk): time until free"
+  ],
+  [
+   "b30c fingers",
+   "fire finger: time until free"
+  ],
+  [
+   "b30c fingers",
+   "weapon keys: time until free"
+  ],
+  [
+   "b30c fingers",
+   "walk key held"
+  ],
+  [
+   "b30c fingers",
+   "fire button held"
+  ]
+ ],
+ "mean": [
+  0.10220971584435314,
+  0.09235317474018576,
+  0.10204312398577496,
+  0.029771605151400062,
+  1.0358043020405345e-05,
+  0.034191900010358045,
+  0.11049873977143251,
+  1.3810724027207126e-05,
+  0.18924835134481927
+ ],
+ "var": [
+  0.049187448751371106,
+  0.0453592573067563,
+  0.04912328999544735,
+  0.01648387387936597,
+  0.01,
+  0.018787410192995974,
+  0.05225697771998762,
+  0.01,
+  0.1534334128580871
+ ],
+ "var_measured": [
+  0.049187448751371106,
+  0.0453592573067563,
+  0.04912328999544735,
+  0.01648387387936597,
+  6.042084472847905e-06,
+  0.018787410192995974,
+  0.05225697771998762,
+  1.381053329110897e-05,
+  0.1534334128580871
+ ],
+ "about": {
+  "network": "start_30c_tmp.pt",
+  "maps": "bloodrun,hektik",
+  "minutes": 3.0,
+  "games": 8,
+  "seat_frames": 289630,
+  "var_floor": 0.01
+ }
+}

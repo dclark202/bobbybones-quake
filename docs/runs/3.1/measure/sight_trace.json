@@ -1,0 +1,7263 @@
+{
+ "toxicity": {
+  "map": "toxicity",
+  "live_points": 725,
+  "sight_mask": 1,
+  "self_check": {
+   "rays_checked": 600,
+   "box_ray_vs_trace_box_unequal": 0,
+   "point_standin_vs_trace_point_unequal": 0
+  },
+  "clear_distances": {
+   "sight": {
+    "ceiling": {
+     "n": 725,
+     "gt1": 0.16276,
+     "gt8": 0.08414,
+     "gt64": 0.06897,
+     "point_longer_gt1": 0.16276,
+     "max": 529.0,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 11600,
+     "gt1": 0.88078,
+     "gt8": 0.02672,
+     "gt64": 0.01793,
+     "point_longer_gt1": 0.88078,
+     "max": 8149.75,
+     "median": 1.414,
+     "box_longer_gt1": 0.0
+    },
+    "level_box_short_where_both_hit": {
+     "n": 11317,
+     "mean": 1.561,
+     "median": 1.414,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   },
+   "player": {
+    "ceiling": {
+     "n": 725,
+     "gt1": 0.17793,
+     "gt8": 0.07172,
+     "gt64": 0.04,
+     "point_longer_gt1": 0.17793,
+     "max": 353.0,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 11600,
+     "gt1": 0.84612,
+     "gt8": 0.02526,
+     "gt64": 0.01707,
+     "point_longer_gt1": 0.84612,
+     "max": 1269.93,
+     "median": 1.414,
+     "box_longer_gt1": 0.0
+    },
+    "level_box_short_where_both_hit": {
+     "n": 11321,
+     "mean": 1.5,
+     "median": 1.25,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   }
+  },
+  "worst_ceilings_sight": [
+   {
+    "point_index": 79,
+    "eye": [
+     -1265.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 685.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     685.78,
+     157.78,
+     685.78,
+     157.78,
+     685.78,
+     685.78,
+     685.78,
+     157.78
+    ],
+    "point_other_mask": 375.32,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 102,
+    "eye": [
+     -1217.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 685.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     685.78,
+     157.78,
+     685.78,
+     157.78,
+     685.78,
+     685.78,
+     685.78,
+     157.78
+    ],
+    "point_other_mask": 391.74,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 62,
+    "eye": [
+     -1313.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 685.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     685.78,
+     157.78,
+     685.78,
+     157.78,
+     685.78,
+     685.78,
+     685.78,
+     157.78
+    ],
+    "point_other_mask": 358.9,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 126,
+    "eye": [
+     -1169.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 685.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     685.78,
+     157.78,
+     685.78,
+     157.78,
+     685.78,
+     685.78,
+     685.78,
+     157.78
+    ],
+    "point_other_mask": 509.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 153,
+    "eye": [
+     -1121.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 685.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     685.78,
+     157.78,
+     685.78,
+     157.78,
+     685.78,
+     685.78,
+     685.78,
+     157.78
+    ],
+    "point_other_mask": 509.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 674,
+    "eye": [
+     -209.0,
+     2143.0,
+     1310.1
+    ],
+    "box": 52.73,
+    "point": 401.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.447,
+     -0.537,
+     -0.716
+    ],
+    "parallel_points_at_box_edges": [
+     401.78,
+     401.78,
+     55.23,
+     53.73,
+     401.78,
+     54.48,
+     401.78,
+     401.78
+    ],
+    "point_other_mask": 225.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 16,
+    "eye": [
+     -1457.0,
+     1903.0,
+     1202.1
+    ],
+    "box": 171.76,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.447,
+     0.0,
+     -0.894
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     172.76,
+     509.78,
+     173.76,
+     509.78,
+     509.78,
+     509.78,
+     173.26
+    ],
+    "point_other_mask": 177.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 185,
+    "eye": [
+     -1025.0,
+     1327.0,
+     1170.1
+    ],
+    "box": 204.78,
+    "point": 541.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     541.78,
+     209.78,
+     205.78,
+     205.78,
+     541.78,
+     205.78,
+     541.78,
+     209.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 203,
+    "eye": [
+     -977.0,
+     1327.0,
+     1170.1
+    ],
+    "box": 208.78,
+    "point": 541.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     541.78,
+     209.78,
+     541.78,
+     209.78,
+     541.78,
+     541.78,
+     541.78,
+     209.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 44,
+    "eye": [
+     -1361.0,
+     1903.0,
+     1202.1
+    ],
+    "box": 180.78,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     181.78,
+     509.78,
+     181.78,
+     509.78,
+     509.78,
+     509.78,
+     181.78
+    ],
+    "point_other_mask": 177.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 30,
+    "eye": [
+     -1409.0,
+     1903.0,
+     1202.1
+    ],
+    "box": 180.78,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     181.78,
+     509.78,
+     181.78,
+     509.78,
+     509.78,
+     509.78,
+     181.78
+    ],
+    "point_other_mask": 177.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 675,
+    "eye": [
+     -209.0,
+     2191.0,
+     1234.1
+    ],
+    "box": 156.69,
+    "point": 477.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.8,
+     -0.6
+    ],
+    "parallel_points_at_box_edges": [
+     477.78,
+     477.78,
+     157.69,
+     160.36,
+     477.78,
+     159.03,
+     477.78,
+     477.78
+    ],
+    "point_other_mask": 301.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 345,
+    "eye": [
+     -689.0,
+     1087.0,
+     1202.1
+    ],
+    "box": 188.69,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.8,
+     -0.6
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     509.78,
+     189.69,
+     192.36,
+     509.78,
+     191.03,
+     509.78,
+     509.78
+    ],
+    "point_other_mask": 209.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 280,
+    "eye": [
+     -785.0,
+     1087.0,
+     1202.1
+    ],
+    "box": 188.69,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.8,
+     -0.6
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     509.78,
+     189.69,
+     192.36,
+     509.78,
+     191.03,
+     509.78,
+     509.78
+    ],
+    "point_other_mask": 209.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 197,
+    "eye": [
+     -1025.0,
+     1951.0,
+     1274.1
+    ],
+    "box": 116.72,
+    "point": 437.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     437.78,
+     437.78,
+     117.72,
+     117.72,
+     437.78,
+     117.72,
+     437.78,
+     437.78
+    ],
+    "point_other_mask": 261.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 127,
+    "eye": [
+     -1169.0,
+     2095.0,
+     1266.1
+    ],
+    "box": 130.1,
+    "point": 445.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.316,
+     0.0,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     445.78,
+     131.77,
+     445.78,
+     131.1,
+     445.78,
+     445.78,
+     445.78,
+     131.44
+    ],
+    "point_other_mask": 269.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 103,
+    "eye": [
+     -1217.0,
+     2095.0,
+     1266.1
+    ],
+    "box": 134.77,
+    "point": 445.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.316,
+     0.0,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     445.78,
+     135.77,
+     445.78,
+     136.44,
+     445.78,
+     445.78,
+     445.78,
+     136.1
+    ],
+    "point_other_mask": 151.74,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 676,
+    "eye": [
+     -209.0,
+     2239.0,
+     1234.1
+    ],
+    "box": 180.78,
+    "point": 477.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     477.78,
+     477.78,
+     181.78,
+     181.78,
+     477.78,
+     181.78,
+     477.78,
+     477.78
+    ],
+    "point_other_mask": 229.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 281,
+    "eye": [
+     -785.0,
+     1135.0,
+     1202.1
+    ],
+    "box": 212.78,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     509.78,
+     213.78,
+     213.78,
+     509.78,
+     213.78,
+     509.78,
+     509.78
+    ],
+    "point_other_mask": 209.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 677,
+    "eye": [
+     -209.0,
+     2287.0,
+     1234.1
+    ],
+    "box": 180.78,
+    "point": 477.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     477.78,
+     477.78,
+     181.78,
+     181.78,
+     477.78,
+     181.78,
+     477.78,
+     477.78
+    ],
+    "point_other_mask": 229.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "worst_ceilings_player": [
+   {
+    "point_index": 126,
+    "eye": [
+     -1169.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     157.78,
+     509.78,
+     157.78,
+     509.78,
+     509.78,
+     509.78,
+     157.78
+    ],
+    "point_other_mask": 685.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 153,
+    "eye": [
+     -1121.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 509.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     509.78,
+     157.78,
+     509.78,
+     157.78,
+     509.78,
+     509.78,
+     509.78,
+     157.78
+    ],
+    "point_other_mask": 685.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 102,
+    "eye": [
+     -1217.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 391.74,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     391.4,
+     157.78,
+     392.08,
+     157.78,
+     391.4,
+     392.08,
+     391.74,
+     157.78
+    ],
+    "point_other_mask": 685.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 79,
+    "eye": [
+     -1265.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 375.32,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     374.98,
+     157.78,
+     375.66,
+     157.78,
+     374.98,
+     375.66,
+     375.32,
+     157.78
+    ],
+    "point_other_mask": 685.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 62,
+    "eye": [
+     -1313.0,
+     2095.0,
+     1026.1
+    ],
+    "box": 156.78,
+    "point": 358.9,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     358.56,
+     157.78,
+     359.24,
+     157.78,
+     358.56,
+     359.24,
+     358.9,
+     157.78
+    ],
+    "point_other_mask": 685.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 674,
+    "eye": [
+     -209.0,
+     2143.0,
+     1310.1
+    ],
+    "box": 52.73,
+    "point": 225.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.447,
+     -0.537,
+     -0.716
+    ],
+    "parallel_points_at_box_edges": [
+     225.78,
+     225.78,
+     55.23,
+     53.73,
+     225.78,
+     54.48,
+     225.78,
+     225.78
+    ],
+    "point_other_mask": 401.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 675,
+    "eye": [
+     -209.0,
+     2191.0,
+     1234.1
+    ],
+    "box": 156.69,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.8,
+     -0.6
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     229.78,
+     157.69,
+     160.36,
+     301.78,
+     159.03,
+     301.78,
+     229.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 197,
+    "eye": [
+     -1025.0,
+     1951.0,
+     1274.1
+    ],
+    "box": 116.72,
+    "point": 261.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     261.78,
+     261.78,
+     117.72,
+     117.72,
+     261.78,
+     117.72,
+     261.78,
+     261.78
+    ],
+    "point_other_mask": 437.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 127,
+    "eye": [
+     -1169.0,
+     2095.0,
+     1266.1
+    ],
+    "box": 130.1,
+    "point": 269.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.316,
+     0.0,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     269.78,
+     131.77,
+     269.78,
+     131.1,
+     269.78,
+     269.78,
+     269.78,
+     131.44
+    ],
+    "point_other_mask": 445.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 195,
+    "eye": [
+     -1025.0,
+     1855.0,
+     1274.1
+    ],
+    "box": 116.72,
+    "point": 197.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     197.78,
+     197.78,
+     117.72,
+     117.72,
+     197.78,
+     117.72,
+     197.78,
+     197.78
+    ],
+    "point_other_mask": 197.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 194,
+    "eye": [
+     -1025.0,
+     1807.0,
+     1274.1
+    ],
+    "box": 116.72,
+    "point": 197.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     197.78,
+     197.78,
+     117.72,
+     117.72,
+     197.78,
+     117.72,
+     197.78,
+     197.78
+    ],
+    "point_other_mask": 197.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 196,
+    "eye": [
+     -1025.0,
+     1903.0,
+     1274.1
+    ],
+    "box": 116.72,
+    "point": 197.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     197.78,
+     197.78,
+     117.72,
+     117.72,
+     197.78,
+     117.72,
+     197.78,
+     197.78
+    ],
+    "point_other_mask": 197.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 842,
+    "eye": [
+     127.0,
+     1999.0,
+     1234.1
+    ],
+    "box": 161.43,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     237.78,
+     162.43,
+     163.1,
+     237.78,
+     162.77,
+     237.78,
+     237.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 701,
+    "eye": [
+     -161.0,
+     2191.0,
+     1234.1
+    ],
+    "box": 228.78,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     229.78,
+     301.78,
+     229.78,
+     301.78,
+     301.78,
+     301.78,
+     229.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 647,
+    "eye": [
+     -257.0,
+     2191.0,
+     1234.1
+    ],
+    "box": 228.78,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     229.78,
+     301.78,
+     229.78,
+     301.78,
+     301.78,
+     301.78,
+     229.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 727,
+    "eye": [
+     -113.0,
+     2191.0,
+     1234.1
+    ],
+    "box": 228.78,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     229.78,
+     301.78,
+     229.78,
+     301.78,
+     301.78,
+     301.78,
+     229.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 844,
+    "eye": [
+     127.0,
+     2047.0,
+     1234.1
+    ],
+    "box": 167.43,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     237.78,
+     169.1,
+     168.43,
+     237.78,
+     168.77,
+     237.78,
+     237.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 406,
+    "eye": [
+     -641.0,
+     1759.0,
+     1266.1
+    ],
+    "box": 204.78,
+    "point": 269.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     269.78,
+     269.78,
+     205.78,
+     205.78,
+     269.78,
+     205.78,
+     269.78,
+     269.78
+    ],
+    "point_other_mask": 445.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 681,
+    "eye": [
+     -161.0,
+     1135.0,
+     1234.1
+    ],
+    "box": 236.78,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     301.78,
+     237.78,
+     237.78,
+     301.78,
+     237.78,
+     301.78,
+     301.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 682,
+    "eye": [
+     -161.0,
+     1183.0,
+     1234.1
+    ],
+    "box": 236.78,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     301.78,
+     237.78,
+     237.78,
+     301.78,
+     237.78,
+     301.78,
+     301.78
+    ],
+    "point_other_mask": 477.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "w095_pair_found": [
+   {
+    "pair": "box sight / point sight",
+    "point_index": 62,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box sight / point sight",
+    "point_index": 79,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box sight / point sight",
+    "point_index": 102,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box sight / point sight",
+    "point_index": 126,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box sight / point sight",
+    "point_index": 153,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box player / point sight",
+    "point_index": 62,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box player / point sight",
+    "point_index": 79,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box player / point sight",
+    "point_index": 102,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box player / point sight",
+    "point_index": 126,
+    "box": 156.78,
+    "point": 685.78
+   },
+   {
+    "pair": "box player / point sight",
+    "point_index": 153,
+    "box": 156.78,
+    "point": 685.78
+   }
+  ],
+  "ceiling_causes_gt8": {
+   "sight": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 60,
+    "other": 1
+   },
+   "player": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 52
+   }
+  },
+  "poses_in_play": 2000,
+  "restore_unequal_groups": 0,
+  "inputs_differing": [
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.015,
+    "max_abs": 0.4377
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0155,
+    "max_abs": 0.2869
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0175,
+    "max_abs": 0.3998
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.019,
+    "max_abs": 0.3216
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0145,
+    "max_abs": 0.242
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.011,
+    "max_abs": 0.2613
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0125,
+    "max_abs": 0.5994
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.012,
+    "max_abs": 0.4122
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.014,
+    "max_abs": 0.2774
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.016,
+    "max_abs": 0.2823
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.011,
+    "max_abs": 0.1433
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.01,
+    "max_abs": 0.2882
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.013,
+    "max_abs": 0.3125
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.236
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.01,
+    "max_abs": 0.4652
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 0 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0295,
+    "max_abs": 0.3274
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 45 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.033,
+    "max_abs": 0.3027
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 315 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.037,
+    "max_abs": 0.3547
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.011,
+    "max_abs": 0.1566
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0125,
+    "max_abs": 0.1824
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.013,
+    "max_abs": 0.3164
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.014,
+    "max_abs": 0.2225
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0105,
+    "max_abs": 0.2033
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0155,
+    "max_abs": 0.2172
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0125,
+    "max_abs": 0.2445
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.1851
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.1169
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.3634
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0135,
+    "max_abs": 0.1768
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0155,
+    "max_abs": 0.2398
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.1813
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.012,
+    "max_abs": 0.2316
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.1907
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.2267
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0145,
+    "max_abs": 0.2798
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.1358
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.1502
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.0933
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.2311
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.2561
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.2262
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1406
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0115,
+    "max_abs": 0.1831
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.1602
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.08
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.1443
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.125
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.011,
+    "max_abs": 0.2362
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: distance",
+    "share_differs": 0.992,
+    "share_differs_gt_0_01": 0.012,
+    "max_abs": 0.4122
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: height",
+    "share_differs": 0.9875,
+    "share_differs_gt_0_01": 0.0155,
+    "max_abs": 0.7821
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 315.0 deg",
+    "share_differs": 0.887,
+    "share_differs_gt_0_01": 0.0835,
+    "max_abs": 0.9087
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 337.5 deg",
+    "share_differs": 0.886,
+    "share_differs_gt_0_01": 0.09,
+    "max_abs": 0.899
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 0.0 deg",
+    "share_differs": 0.8845,
+    "share_differs_gt_0_01": 0.0785,
+    "max_abs": 0.8869
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 45.0 deg",
+    "share_differs": 0.8835,
+    "share_differs_gt_0_01": 0.0855,
+    "max_abs": 0.8892
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 22.5 deg",
+    "share_differs": 0.874,
+    "share_differs_gt_0_01": 0.08,
+    "max_abs": 0.815
+   },
+   {
+    "group": "floor",
+    "name": "drop at 135 deg",
+    "share_differs": 0.8645,
+    "share_differs_gt_0_01": 0.0405,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 270 deg",
+    "share_differs": 0.8595,
+    "share_differs_gt_0_01": 0.0375,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 225 deg",
+    "share_differs": 0.8575,
+    "share_differs_gt_0_01": 0.042,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 90 deg",
+    "share_differs": 0.8505,
+    "share_differs_gt_0_01": 0.0435,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 45 deg",
+    "share_differs": 0.8495,
+    "share_differs_gt_0_01": 0.0345,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 180 deg",
+    "share_differs": 0.8495,
+    "share_differs_gt_0_01": 0.0365,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 315 deg",
+    "share_differs": 0.846,
+    "share_differs_gt_0_01": 0.0355,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 0 deg",
+    "share_differs": 0.843,
+    "share_differs_gt_0_01": 0.0345,
+    "max_abs": 1.0
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 247.5 deg",
+    "share_differs": 0.6705,
+    "share_differs_gt_0_01": 0.1035,
+    "max_abs": 0.8133
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 225.0 deg",
+    "share_differs": 0.6645,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.8777
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 180.0 deg",
+    "share_differs": 0.663,
+    "share_differs_gt_0_01": 0.1045,
+    "max_abs": 0.8117
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 270.0 deg",
+    "share_differs": 0.663,
+    "share_differs_gt_0_01": 0.1055,
+    "max_abs": 0.9109
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 0.0 deg",
+    "share_differs": 0.661,
+    "share_differs_gt_0_01": 0.099,
+    "max_abs": 0.8118
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 292.5 deg",
+    "share_differs": 0.659,
+    "share_differs_gt_0_01": 0.1075,
+    "max_abs": 0.802
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 337.5 deg",
+    "share_differs": 0.6585,
+    "share_differs_gt_0_01": 0.1055,
+    "max_abs": 0.861
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 112.5 deg",
+    "share_differs": 0.6575,
+    "share_differs_gt_0_01": 0.106,
+    "max_abs": 0.9032
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 90.0 deg",
+    "share_differs": 0.6545,
+    "share_differs_gt_0_01": 0.0985,
+    "max_abs": 0.803
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 135.0 deg",
+    "share_differs": 0.652,
+    "share_differs_gt_0_01": 0.0955,
+    "max_abs": 0.8482
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 22.5 deg",
+    "share_differs": 0.6485,
+    "share_differs_gt_0_01": 0.1125,
+    "max_abs": 0.8207
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 67.5 deg",
+    "share_differs": 0.647,
+    "share_differs_gt_0_01": 0.107,
+    "max_abs": 0.8259
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 315.0 deg",
+    "share_differs": 0.647,
+    "share_differs_gt_0_01": 0.096,
+    "max_abs": 0.8832
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 202.5 deg",
+    "share_differs": 0.644,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.8648
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 157.5 deg",
+    "share_differs": 0.6425,
+    "share_differs_gt_0_01": 0.1115,
+    "max_abs": 0.841
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 45.0 deg",
+    "share_differs": 0.638,
+    "share_differs_gt_0_01": 0.0985,
+    "max_abs": 0.7908
+   },
+   {
+    "group": "sight",
+    "name": "ceiling: up and ahead",
+    "share_differs": 0.3455,
+    "share_differs_gt_0_01": 0.015,
+    "max_abs": 0.7259
+   },
+   {
+    "group": "more items",
+    "name": "second nearest health: seen up",
+    "share_differs": 0.009,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health (25 or 50): seen up",
+    "share_differs": 0.0055,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 270 deg, 96 units",
+    "share_differs": 0.0035,
+    "share_differs_gt_0_01": 0.0035,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 45 deg, 224 units",
+    "share_differs": 0.0035,
+    "share_differs_gt_0_01": 0.0035,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 180 deg, 224 units",
+    "share_differs": 0.0035,
+    "share_differs_gt_0_01": 0.0035,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen up",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 90 deg, 96 units",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 135 deg, 96 units",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 135 deg, 224 units",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 0 deg, 96 units",
+    "share_differs": 0.002,
+    "share_differs_gt_0_01": 0.002,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 0 deg, 224 units",
+    "share_differs": 0.002,
+    "share_differs_gt_0_01": 0.002,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 90 deg, 224 units",
+    "share_differs": 0.002,
+    "share_differs_gt_0_01": 0.002,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest rocket launcher: seen up",
+    "share_differs": 0.0015,
+    "share_differs_gt_0_01": 0.0015,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 225 deg, 96 units",
+    "share_differs": 0.0015,
+    "share_differs_gt_0_01": 0.0015,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 270 deg, 224 units",
+    "share_differs": 0.0015,
+    "share_differs_gt_0_01": 0.0015,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 315 deg, 224 units",
+    "share_differs": 0.0015,
+    "share_differs_gt_0_01": 0.0015,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest rocket launcher: seen gone",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest lightning gun: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest grenade launcher: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest plasma gun: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "second nearest bubble or shard: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 45 deg, 96 units",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 180 deg, 96 units",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest railgun: seen up",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest railgun: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "second nearest bubble or shard: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 315 deg, 96 units",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "hazards",
+    "name": "lava or slime at 225 deg, 224 units",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   }
+  ],
+  "input_columns_checked": 907,
+  "ray_sites_in_observe": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 32000,
+    "gt1": 0.88272,
+    "gt8": 0.07122,
+    "gt64": 0.00934,
+    "point_longer_gt1": 0.88272,
+    "max": 477.38,
+    "median": 1.235,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 16000,
+    "gt1": 0.04719,
+    "gt8": 0.03294,
+    "gt64": 0.01294,
+    "point_longer_gt1": 0.03306,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.01413
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 6004,
+    "gt1": 1.0,
+    "gt8": 0.03814,
+    "gt64": 0.01382,
+    "point_longer_gt1": 1.0,
+    "max": 1273.15,
+    "median": 1.531,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 30000,
+    "gt1": 1.0,
+    "gt8": 0.02643,
+    "gt64": 0.0075,
+    "point_longer_gt1": 1.0,
+    "max": 1198.76,
+    "median": 1.512,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 4000,
+    "gt1": 0.561,
+    "gt8": 0.0445,
+    "gt64": 0.029,
+    "point_longer_gt1": 0.561,
+    "max": 371.68,
+    "median": 1.414,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 6000,
+    "gt1": 0.99767,
+    "gt8": 0.076,
+    "gt64": 0.00917,
+    "point_longer_gt1": 0.99767,
+    "max": 709.47,
+    "median": 1.307,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 32000,
+    "gt1": 0.51844,
+    "gt8": 0.02962,
+    "gt64": 0.0125,
+    "point_longer_gt1": 0.50647,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.01197
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 2000,
+    "gt1": 0.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.0,
+    "max": 0.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 1984,
+    "gt1": 1.0,
+    "gt8": 0.02268,
+    "gt64": 0.00706,
+    "point_longer_gt1": 1.0,
+    "max": 824.39,
+    "median": 1.538,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 60000,
+    "gt1": 0.99995,
+    "gt8": 0.0252,
+    "gt64": 0.0066,
+    "point_longer_gt1": 0.99995,
+    "max": 1090.3,
+    "median": 1.538,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 1091,
+    "gt1": 1.0,
+    "gt8": 0.03208,
+    "gt64": 0.011,
+    "point_longer_gt1": 1.0,
+    "max": 559.45,
+    "median": 1.429,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 333,
+    "gt1": 1.0,
+    "gt8": 0.05706,
+    "gt64": 0.02703,
+    "point_longer_gt1": 1.0,
+    "max": 894.32,
+    "median": 1.548,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "rays_in_observe_all": {
+   "n": 191412,
+   "gt1": 0.80053,
+   "gt8": 0.03668,
+   "gt64": 0.00949,
+   "point_longer_gt1": 0.79735,
+   "max": 1273.15,
+   "median": 1.236,
+   "box_longer_gt1": 0.00318
+  },
+  "ray_sites_in_play": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 307200,
+    "gt1": 0.90099,
+    "gt8": 0.04269,
+    "gt64": 0.00689,
+    "point_longer_gt1": 0.90099,
+    "max": 497.22,
+    "median": 1.237,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 153600,
+    "gt1": 0.03581,
+    "gt8": 0.02271,
+    "gt64": 0.00787,
+    "point_longer_gt1": 0.02992,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0059
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 42528,
+    "gt1": 0.99998,
+    "gt8": 0.03149,
+    "gt64": 0.0147,
+    "point_longer_gt1": 0.99998,
+    "max": 1113.74,
+    "median": 1.518,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 288000,
+    "gt1": 0.99968,
+    "gt8": 0.02592,
+    "gt64": 0.00778,
+    "point_longer_gt1": 0.99967,
+    "max": 1099.01,
+    "median": 1.432,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 38400,
+    "gt1": 0.50766,
+    "gt8": 0.01451,
+    "gt64": 0.00664,
+    "point_longer_gt1": 0.50766,
+    "max": 482.31,
+    "median": 1.308,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 57600,
+    "gt1": 0.9987,
+    "gt8": 0.0463,
+    "gt64": 0.00875,
+    "point_longer_gt1": 0.9987,
+    "max": 1122.72,
+    "median": 1.279,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 307200,
+    "gt1": 0.20849,
+    "gt8": 0.02176,
+    "gt64": 0.00813,
+    "point_longer_gt1": 0.20249,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.006
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 19200,
+    "gt1": 0.02438,
+    "gt8": 0.01193,
+    "gt64": 0.00552,
+    "point_longer_gt1": 0.02219,
+    "max": 1024.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.00219
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 3954,
+    "gt1": 1.0,
+    "gt8": 0.02049,
+    "gt64": 0.00835,
+    "point_longer_gt1": 1.0,
+    "max": 506.62,
+    "median": 1.494,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 576000,
+    "gt1": 0.99981,
+    "gt8": 0.02704,
+    "gt64": 0.00805,
+    "point_longer_gt1": 0.99981,
+    "max": 1098.26,
+    "median": 1.441,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 7192,
+    "gt1": 1.0,
+    "gt8": 0.03407,
+    "gt64": 0.01404,
+    "point_longer_gt1": 1.0,
+    "max": 1113.48,
+    "median": 1.479,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 2739,
+    "gt1": 1.0,
+    "gt8": 0.02373,
+    "gt64": 0.00767,
+    "point_longer_gt1": 1.0,
+    "max": 933.86,
+    "median": 1.533,
+    "box_longer_gt1": 0.0
+   },
+   "game_step.py:156 _step_move | rays | mask player": {
+    "n": 1725,
+    "gt1": 0.16754,
+    "gt8": 0.14261,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.16754,
+    "max": 16.5,
+    "median": 0.0,
+    "box_longer_gt1": 0.0
+   },
+   "movement_nav.py:166 __init__ | rays | mask player": {
+    "n": 849,
+    "gt1": 0.10718,
+    "gt8": 0.08834,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.10718,
+    "max": 41.03,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:60 _rocket_aim_believed | rays | mask sight": {
+    "n": 2631,
+    "gt1": 0.05017,
+    "gt8": 0.03839,
+    "gt64": 0.01862,
+    "point_longer_gt1": 0.04789,
+    "max": 1023.96,
+    "median": 1.0,
+    "box_longer_gt1": 0.00228
+   },
+   "game_inputs_belief.py:86 _rocket_aim_believed | rays_each | mask sight": {
+    "n": 21048,
+    "gt1": 0.23598,
+    "gt8": 0.00922,
+    "gt64": 0.0038,
+    "point_longer_gt1": 0.2347,
+    "max": 110.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.00128
+   },
+   "game_weapons.py:466 _shot_instant | rays_each | mask sight": {
+    "n": 396,
+    "gt1": 0.7803,
+    "gt8": 0.0202,
+    "gt64": 0.0101,
+    "point_longer_gt1": 0.7803,
+    "max": 716.91,
+    "median": 1.177,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_slide.py:148 _in_slide | rays | mask player": {
+    "n": 642,
+    "gt1": 0.00156,
+    "gt8": 0.00156,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.00156,
+    "max": 31.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:152 _rocket_aim_in_view | rays | mask sight": {
+    "n": 192,
+    "gt1": 0.01562,
+    "gt8": 0.01562,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.01042,
+    "max": 39.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00521
+   },
+   "game_inputs_belief.py:171 _rocket_aim_in_view | rays_each | mask sight": {
+    "n": 1536,
+    "gt1": 0.46615,
+    "gt8": 0.01367,
+    "gt64": 0.00911,
+    "point_longer_gt1": 0.46224,
+    "max": 191.63,
+    "median": 1.0,
+    "box_longer_gt1": 0.00391
+   },
+   "game_pay_combat.py:217 _rw_frame | rays_each | mask sight": {
+    "n": 6,
+    "gt1": 1.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 1.0,
+    "max": 1.82,
+    "median": 1.124,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "play_frames": 1200,
+  "inputs_seconds": 109.7,
+  "item_sight": {
+   "pairs": 53193,
+   "seen_box": 8576,
+   "seen_point": 8902,
+   "point_sees_box_not": 326,
+   "box_sees_point_not": 0,
+   "share_disagree": 0.00613,
+   "seen_by_los_rule": 8902,
+   "los_vs_point_rule_disagree": 0,
+   "in_a_random_view": {
+    "pairs": 14961,
+    "point_sees_box_not": 96,
+    "box_sees_point_not": 0,
+    "share_disagree": 0.00642
+   },
+   "examples": [
+    {
+     "eye": [
+      -689.0,
+      1231.0,
+      1202.1
+     ],
+     "item": [
+      -688.0,
+      1680.0,
+      1231.1
+     ],
+     "dist": 449.9,
+     "box_reach": 224.3,
+     "point_reach": 1043.2
+    },
+    {
+     "eye": [
+      -305.0,
+      1231.0,
+      1058.1
+     ],
+     "item": [
+      -376.0,
+      1344.0,
+      1232.0
+     ],
+     "dist": 219.2,
+     "box_reach": 157.3,
+     "point_reach": 358.2
+    },
+    {
+     "eye": [
+      -401.0,
+      2287.0,
+      1226.1
+     ],
+     "item": [
+      -384.0,
+      936.0,
+      991.1
+     ],
+     "dist": 1371.4,
+     "box_reach": 111.5,
+     "point_reach": 1428.1
+    },
+    {
+     "eye": [
+      -209.0,
+      1807.0,
+      1058.1
+     ],
+     "item": [
+      -344.0,
+      976.0,
+      991.1
+     ],
+     "dist": 844.6,
+     "box_reach": 617.6,
+     "point_reach": 942.0
+    },
+    {
+     "eye": [
+      -785.0,
+      1231.0,
+      1202.1
+     ],
+     "item": [
+      -688.0,
+      1680.0,
+      1231.1
+     ],
+     "dist": 460.3,
+     "box_reach": 229.5,
+     "point_reach": 1158.4
+    },
+    {
+     "eye": [
+      -785.0,
+      1231.0,
+      1202.1
+     ],
+     "item": [
+      -688.0,
+      1680.0,
+      1231.1
+     ],
+     "dist": 460.3,
+     "box_reach": 229.5,
+     "point_reach": 1158.4
+    },
+    {
+     "eye": [
+      -737.0,
+      1279.0,
+      1202.1
+     ],
+     "item": [
+      -688.0,
+      1632.0,
+      1231.1
+     ],
+     "dist": 357.6,
+     "box_reach": 178.1,
+     "point_reach": 1093.9
+    },
+    {
+     "eye": [
+      -737.0,
+      1567.0,
+      1026.1
+     ],
+     "item": [
+      -1416.0,
+      1968.0,
+      1168.1
+     ],
+     "dist": 801.3,
+     "box_reach": 715.0,
+     "point_reach": 886.1
+    },
+    {
+     "eye": [
+      79.0,
+      2287.0,
+      1234.1
+     ],
+     "item": [
+      96.0,
+      1952.0,
+      1103.1
+     ],
+     "dist": 360.1,
+     "box_reach": 134.6,
+     "point_reach": 401.3
+    },
+    {
+     "eye": [
+      -209.0,
+      1807.0,
+      1058.1
+     ],
+     "item": [
+      -344.0,
+      976.0,
+      991.1
+     ],
+     "dist": 844.6,
+     "box_reach": 617.6,
+     "point_reach": 942.0
+    }
+   ]
+  },
+  "seconds": 110.8
+ },
+ "aerowalk": {
+  "map": "aerowalk",
+  "live_points": 652,
+  "sight_mask": 1,
+  "self_check": {
+   "rays_checked": 600,
+   "box_ray_vs_trace_box_unequal": 0,
+   "point_standin_vs_trace_point_unequal": 0
+  },
+  "clear_distances": {
+   "sight": {
+    "ceiling": {
+     "n": 652,
+     "gt1": 0.07975,
+     "gt8": 0.02147,
+     "gt64": 0.0138,
+     "point_longer_gt1": 0.07975,
+     "max": 121.0,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 10432,
+     "gt1": 0.83992,
+     "gt8": 0.01802,
+     "gt64": 0.0047,
+     "point_longer_gt1": 0.83992,
+     "max": 1321.0,
+     "median": 1.414,
+     "box_longer_gt1": 0.0
+    },
+    "level_box_short_where_both_hit": {
+     "n": 10310,
+     "mean": 1.555,
+     "median": 1.414,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   },
+   "player": {
+    "ceiling": {
+     "n": 652,
+     "gt1": 0.07362,
+     "gt8": 0.01534,
+     "gt64": 0.01227,
+     "point_longer_gt1": 0.07362,
+     "max": 121.0,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 10432,
+     "gt1": 0.80742,
+     "gt8": 0.00633,
+     "gt64": 0.0046,
+     "point_longer_gt1": 0.80742,
+     "max": 1317.0,
+     "median": 1.242,
+     "box_longer_gt1": 0.0
+    },
+    "level_box_short_where_both_hit": {
+     "n": 10379,
+     "mean": 1.444,
+     "median": 1.133,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   }
+  },
+  "worst_ceilings_sight": [
+   {
+    "point_index": 755,
+    "eye": [
+     743.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 722,
+    "eye": [
+     695.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 697,
+    "eye": [
+     647.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 674,
+    "eye": [
+     599.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 657,
+    "eye": [
+     551.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 638,
+    "eye": [
+     503.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 303,
+    "eye": [
+     23.0,
+     31.0,
+     170.1
+    ],
+    "box": 468.78,
+    "point": 565.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     469.78,
+     469.78,
+     565.78,
+     469.78,
+     469.78,
+     565.78,
+     565.78,
+     469.78
+    ],
+    "point_other_mask": 469.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 309,
+    "eye": [
+     23.0,
+     463.0,
+     354.1
+    ],
+    "box": 208.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     209.78,
+     209.78,
+     285.78,
+     209.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 312,
+    "eye": [
+     23.0,
+     607.0,
+     354.1
+    ],
+    "box": 208.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     209.78,
+     209.78,
+     285.78,
+     209.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 310,
+    "eye": [
+     23.0,
+     511.0,
+     354.1
+    ],
+    "box": 228.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     229.78,
+     229.78,
+     285.78,
+     229.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 311,
+    "eye": [
+     23.0,
+     559.0,
+     354.1
+    ],
+    "box": 228.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     229.78,
+     229.78,
+     285.78,
+     229.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 272,
+    "eye": [
+     -25.0,
+     271.0,
+     170.1
+    ],
+    "box": 124.72,
+    "point": 169.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     169.78,
+     169.78,
+     125.72,
+     125.72,
+     169.78,
+     125.72,
+     169.78,
+     169.78
+    ],
+    "point_other_mask": 121.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 273,
+    "eye": [
+     -25.0,
+     319.0,
+     170.1
+    ],
+    "box": 124.72,
+    "point": 169.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     169.78,
+     169.78,
+     125.72,
+     125.72,
+     169.78,
+     125.72,
+     169.78,
+     169.78
+    ],
+    "point_other_mask": 121.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 274,
+    "eye": [
+     -25.0,
+     367.0,
+     170.1
+    ],
+    "box": 124.72,
+    "point": 169.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.707,
+     0.0,
+     -0.707
+    ],
+    "parallel_points_at_box_edges": [
+     169.78,
+     169.78,
+     125.72,
+     125.72,
+     169.78,
+     125.72,
+     169.78,
+     169.78
+    ],
+    "point_other_mask": 121.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 159,
+    "eye": [
+     -217.0,
+     -497.0,
+     138.1
+    ],
+    "box": 163.5,
+    "point": 165.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     164.5,
+     165.75,
+     164.5,
+     165.75,
+     165.13,
+     165.13,
+     164.5,
+     165.75
+    ],
+    "point_other_mask": 165.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 140,
+    "eye": [
+     -265.0,
+     -497.0,
+     162.1
+    ],
+    "box": 139.5,
+    "point": 141.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     140.5,
+     141.75,
+     140.5,
+     141.75,
+     141.13,
+     141.13,
+     140.5,
+     141.75
+    ],
+    "point_other_mask": 141.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 575,
+    "eye": [
+     407.0,
+     -497.0,
+     99.1
+    ],
+    "box": 114.5,
+    "point": 116.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     115.5,
+     116.75,
+     115.5,
+     116.75,
+     116.13,
+     116.13,
+     115.5,
+     116.75
+    ],
+    "point_other_mask": 116.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 576,
+    "eye": [
+     407.0,
+     -497.0,
+     402.1
+    ],
+    "box": 113.5,
+    "point": 115.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     114.5,
+     115.75,
+     114.5,
+     115.75,
+     115.13,
+     115.13,
+     114.5,
+     115.75
+    ],
+    "point_other_mask": 115.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 610,
+    "eye": [
+     455.0,
+     -497.0,
+     402.1
+    ],
+    "box": 113.5,
+    "point": 115.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     114.5,
+     115.75,
+     114.5,
+     115.75,
+     115.13,
+     115.13,
+     114.5,
+     115.75
+    ],
+    "point_other_mask": 115.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 609,
+    "eye": [
+     455.0,
+     -497.0,
+     99.1
+    ],
+    "box": 114.5,
+    "point": 116.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     115.5,
+     116.75,
+     115.5,
+     116.75,
+     116.13,
+     116.13,
+     115.5,
+     116.75
+    ],
+    "point_other_mask": 116.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "worst_ceilings_player": [
+   {
+    "point_index": 755,
+    "eye": [
+     743.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 722,
+    "eye": [
+     695.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 697,
+    "eye": [
+     647.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 674,
+    "eye": [
+     599.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 657,
+    "eye": [
+     551.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 638,
+    "eye": [
+     503.0,
+     -545.0,
+     402.1
+    ],
+    "box": 116.78,
+    "point": 237.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     237.78,
+     117.78,
+     237.78,
+     117.78,
+     237.78,
+     237.78,
+     237.78,
+     117.78
+    ],
+    "point_other_mask": 237.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 309,
+    "eye": [
+     23.0,
+     463.0,
+     354.1
+    ],
+    "box": 208.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     209.78,
+     209.78,
+     285.78,
+     209.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 312,
+    "eye": [
+     23.0,
+     607.0,
+     354.1
+    ],
+    "box": 208.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     209.78,
+     209.78,
+     285.78,
+     209.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 311,
+    "eye": [
+     23.0,
+     559.0,
+     354.1
+    ],
+    "box": 228.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     229.78,
+     229.78,
+     285.78,
+     229.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 310,
+    "eye": [
+     23.0,
+     511.0,
+     354.1
+    ],
+    "box": 228.78,
+    "point": 285.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     285.78,
+     285.78,
+     229.78,
+     229.78,
+     285.78,
+     229.78,
+     285.78,
+     285.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 159,
+    "eye": [
+     -217.0,
+     -497.0,
+     138.1
+    ],
+    "box": 163.5,
+    "point": 165.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     164.5,
+     165.75,
+     164.5,
+     165.75,
+     165.13,
+     165.13,
+     164.5,
+     165.75
+    ],
+    "point_other_mask": 165.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 140,
+    "eye": [
+     -265.0,
+     -497.0,
+     162.1
+    ],
+    "box": 139.5,
+    "point": 141.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     140.5,
+     141.75,
+     140.5,
+     141.75,
+     141.13,
+     141.13,
+     140.5,
+     141.75
+    ],
+    "point_other_mask": 141.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 610,
+    "eye": [
+     455.0,
+     -497.0,
+     402.1
+    ],
+    "box": 113.5,
+    "point": 115.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     114.5,
+     115.75,
+     114.5,
+     115.75,
+     115.13,
+     115.13,
+     114.5,
+     115.75
+    ],
+    "point_other_mask": 115.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 576,
+    "eye": [
+     407.0,
+     -497.0,
+     402.1
+    ],
+    "box": 113.5,
+    "point": 115.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     114.5,
+     115.75,
+     114.5,
+     115.75,
+     115.13,
+     115.13,
+     114.5,
+     115.75
+    ],
+    "point_other_mask": 115.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 575,
+    "eye": [
+     407.0,
+     -497.0,
+     99.1
+    ],
+    "box": 114.5,
+    "point": 116.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     115.5,
+     116.75,
+     115.5,
+     116.75,
+     116.13,
+     116.13,
+     115.5,
+     116.75
+    ],
+    "point_other_mask": 116.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 609,
+    "eye": [
+     455.0,
+     -497.0,
+     99.1
+    ],
+    "box": 114.5,
+    "point": 116.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     115.5,
+     116.75,
+     115.5,
+     116.75,
+     116.13,
+     116.13,
+     115.5,
+     116.75
+    ],
+    "point_other_mask": 116.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 198,
+    "eye": [
+     -121.0,
+     -497.0,
+     98.1
+    ],
+    "box": 203.5,
+    "point": 205.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     204.5,
+     205.75,
+     204.5,
+     205.75,
+     205.13,
+     205.13,
+     204.5,
+     205.75
+    ],
+    "point_other_mask": 205.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 223,
+    "eye": [
+     -73.0,
+     -497.0,
+     98.1
+    ],
+    "box": 203.5,
+    "point": 205.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     204.5,
+     205.75,
+     204.5,
+     205.75,
+     205.13,
+     205.13,
+     204.5,
+     205.75
+    ],
+    "point_other_mask": 205.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 541,
+    "eye": [
+     359.0,
+     -497.0,
+     98.1
+    ],
+    "box": 115.5,
+    "point": 117.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     116.5,
+     117.75,
+     116.5,
+     117.75,
+     117.13,
+     117.13,
+     116.5,
+     117.75
+    ],
+    "point_other_mask": 117.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 176,
+    "eye": [
+     -169.0,
+     -497.0,
+     114.1
+    ],
+    "box": 187.5,
+    "point": 189.13,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.53,
+     -0.848
+    ],
+    "parallel_points_at_box_edges": [
+     188.5,
+     189.75,
+     188.5,
+     189.75,
+     189.13,
+     189.13,
+     188.5,
+     189.75
+    ],
+    "point_other_mask": 189.13,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "w095_pair_found": [],
+  "ceiling_causes_gt8": {
+   "sight": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 14
+   },
+   "player": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 10
+   }
+  },
+  "poses_in_play": 2000,
+  "restore_unequal_groups": 0,
+  "inputs_differing": [
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0105,
+    "max_abs": 0.2737
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.5013
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.5777
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.271
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0115,
+    "max_abs": 0.2636
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0135,
+    "max_abs": 0.3883
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0115,
+    "max_abs": 0.2834
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.1792
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0045,
+    "max_abs": 0.2626
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.3238
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.3271
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.3333
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.1644
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.3769
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.3151
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 0 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0205,
+    "max_abs": 0.1829
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 45 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.022,
+    "max_abs": 0.3099
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 315 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.021,
+    "max_abs": 0.2842
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.1957
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.1567
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1026
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.004,
+    "max_abs": 0.1865
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.1826
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.1963
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0105,
+    "max_abs": 0.2644
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.1522
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.1703
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1798
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.1736
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.3055
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.1913
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.2026
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.1779
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1869
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.2193
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.2075
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.2024
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.01,
+    "max_abs": 0.2889
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1734
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.1472
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1072
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1155
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.1993
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.2212
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1542
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.003,
+    "max_abs": 0.0847
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.004,
+    "max_abs": 0.1751
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1975
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: distance",
+    "share_differs": 0.992,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.1792
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: height",
+    "share_differs": 0.987,
+    "share_differs_gt_0_01": 0.0105,
+    "max_abs": 0.5477
+   },
+   {
+    "group": "floor",
+    "name": "drop at 90 deg",
+    "share_differs": 0.9195,
+    "share_differs_gt_0_01": 0.0355,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 45 deg",
+    "share_differs": 0.917,
+    "share_differs_gt_0_01": 0.0385,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 315 deg",
+    "share_differs": 0.916,
+    "share_differs_gt_0_01": 0.0325,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 270 deg",
+    "share_differs": 0.9145,
+    "share_differs_gt_0_01": 0.036,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 180 deg",
+    "share_differs": 0.9105,
+    "share_differs_gt_0_01": 0.0425,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 0 deg",
+    "share_differs": 0.9095,
+    "share_differs_gt_0_01": 0.036,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 135 deg",
+    "share_differs": 0.9095,
+    "share_differs_gt_0_01": 0.0455,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 225 deg",
+    "share_differs": 0.909,
+    "share_differs_gt_0_01": 0.0445,
+    "max_abs": 1.0
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 337.5 deg",
+    "share_differs": 0.8985,
+    "share_differs_gt_0_01": 0.0605,
+    "max_abs": 0.7778
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 45.0 deg",
+    "share_differs": 0.898,
+    "share_differs_gt_0_01": 0.071,
+    "max_abs": 0.8717
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 315.0 deg",
+    "share_differs": 0.8975,
+    "share_differs_gt_0_01": 0.0625,
+    "max_abs": 0.9639
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 0.0 deg",
+    "share_differs": 0.8955,
+    "share_differs_gt_0_01": 0.063,
+    "max_abs": 0.7146
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 22.5 deg",
+    "share_differs": 0.8945,
+    "share_differs_gt_0_01": 0.0655,
+    "max_abs": 0.8717
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 67.5 deg",
+    "share_differs": 0.681,
+    "share_differs_gt_0_01": 0.0975,
+    "max_abs": 0.8129
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 112.5 deg",
+    "share_differs": 0.678,
+    "share_differs_gt_0_01": 0.091,
+    "max_abs": 0.9289
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 45.0 deg",
+    "share_differs": 0.674,
+    "share_differs_gt_0_01": 0.0775,
+    "max_abs": 0.862
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 292.5 deg",
+    "share_differs": 0.6735,
+    "share_differs_gt_0_01": 0.0925,
+    "max_abs": 0.913
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 90.0 deg",
+    "share_differs": 0.671,
+    "share_differs_gt_0_01": 0.095,
+    "max_abs": 0.8129
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 22.5 deg",
+    "share_differs": 0.6685,
+    "share_differs_gt_0_01": 0.089,
+    "max_abs": 0.8628
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 270.0 deg",
+    "share_differs": 0.666,
+    "share_differs_gt_0_01": 0.0815,
+    "max_abs": 0.8104
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 135.0 deg",
+    "share_differs": 0.6655,
+    "share_differs_gt_0_01": 0.093,
+    "max_abs": 0.8126
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 157.5 deg",
+    "share_differs": 0.6655,
+    "share_differs_gt_0_01": 0.095,
+    "max_abs": 0.8087
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 225.0 deg",
+    "share_differs": 0.665,
+    "share_differs_gt_0_01": 0.088,
+    "max_abs": 0.8103
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 247.5 deg",
+    "share_differs": 0.6605,
+    "share_differs_gt_0_01": 0.0925,
+    "max_abs": 0.9137
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 180.0 deg",
+    "share_differs": 0.66,
+    "share_differs_gt_0_01": 0.0865,
+    "max_abs": 0.6141
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 315.0 deg",
+    "share_differs": 0.6575,
+    "share_differs_gt_0_01": 0.076,
+    "max_abs": 0.9277
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 202.5 deg",
+    "share_differs": 0.6535,
+    "share_differs_gt_0_01": 0.086,
+    "max_abs": 0.9272
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 0.0 deg",
+    "share_differs": 0.648,
+    "share_differs_gt_0_01": 0.079,
+    "max_abs": 0.813
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 337.5 deg",
+    "share_differs": 0.645,
+    "share_differs_gt_0_01": 0.0735,
+    "max_abs": 0.796
+   },
+   {
+    "group": "sight",
+    "name": "ceiling: up and ahead",
+    "share_differs": 0.349,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.6492
+   },
+   {
+    "group": "items",
+    "name": "nearest mega health: seen up",
+    "share_differs": 0.003,
+    "share_differs_gt_0_01": 0.003,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health (25 or 50): seen up",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest mega health: seen gone",
+    "share_differs": 0.002,
+    "share_differs_gt_0_01": 0.002,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest red armor: seen gone",
+    "share_differs": 0.002,
+    "share_differs_gt_0_01": 0.002,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest grenade launcher: seen up",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest grenade launcher: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health (25 or 50): seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen up",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   }
+  ],
+  "input_columns_checked": 907,
+  "ray_sites_in_observe": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 32000,
+    "gt1": 0.89556,
+    "gt8": 0.05766,
+    "gt64": 0.00578,
+    "point_longer_gt1": 0.89556,
+    "max": 493.81,
+    "median": 1.196,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 16000,
+    "gt1": 0.04406,
+    "gt8": 0.02625,
+    "gt64": 0.01025,
+    "point_longer_gt1": 0.01944,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.02463
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 5703,
+    "gt1": 1.0,
+    "gt8": 0.04822,
+    "gt64": 0.01122,
+    "point_longer_gt1": 1.0,
+    "max": 758.3,
+    "median": 1.503,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 30000,
+    "gt1": 0.99993,
+    "gt8": 0.01907,
+    "gt64": 0.00543,
+    "point_longer_gt1": 0.99993,
+    "max": 1155.49,
+    "median": 1.483,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 4000,
+    "gt1": 0.50575,
+    "gt8": 0.01125,
+    "gt64": 0.007,
+    "point_longer_gt1": 0.50575,
+    "max": 332.4,
+    "median": 1.327,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 6000,
+    "gt1": 0.998,
+    "gt8": 0.05917,
+    "gt64": 0.00783,
+    "point_longer_gt1": 0.998,
+    "max": 619.74,
+    "median": 1.252,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 32000,
+    "gt1": 0.19862,
+    "gt8": 0.02353,
+    "gt64": 0.01038,
+    "point_longer_gt1": 0.17828,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.02034
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 2000,
+    "gt1": 0.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.0,
+    "max": 1.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 1984,
+    "gt1": 1.0,
+    "gt8": 0.01966,
+    "gt64": 0.00605,
+    "point_longer_gt1": 1.0,
+    "max": 358.43,
+    "median": 1.448,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 60000,
+    "gt1": 1.0,
+    "gt8": 0.0198,
+    "gt64": 0.00527,
+    "point_longer_gt1": 1.0,
+    "max": 916.35,
+    "median": 1.514,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 914,
+    "gt1": 1.0,
+    "gt8": 0.03501,
+    "gt64": 0.01532,
+    "point_longer_gt1": 1.0,
+    "max": 369.77,
+    "median": 1.481,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 365,
+    "gt1": 1.0,
+    "gt8": 0.05479,
+    "gt64": 0.00822,
+    "point_longer_gt1": 1.0,
+    "max": 449.56,
+    "median": 1.324,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "rays_in_observe_all": {
+   "n": 190966,
+   "gt1": 0.74722,
+   "gt8": 0.02903,
+   "gt64": 0.00695,
+   "point_longer_gt1": 0.74175,
+   "max": 1200.0,
+   "median": 1.207,
+   "box_longer_gt1": 0.00547
+  },
+  "ray_sites_in_play": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 307200,
+    "gt1": 0.90455,
+    "gt8": 0.05464,
+    "gt64": 0.00689,
+    "point_longer_gt1": 0.90454,
+    "max": 497.95,
+    "median": 1.185,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 153600,
+    "gt1": 0.04794,
+    "gt8": 0.02693,
+    "gt64": 0.01045,
+    "point_longer_gt1": 0.0246,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.02335
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 39738,
+    "gt1": 0.99995,
+    "gt8": 0.04208,
+    "gt64": 0.01271,
+    "point_longer_gt1": 0.99995,
+    "max": 1323.19,
+    "median": 1.368,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 288000,
+    "gt1": 0.99943,
+    "gt8": 0.01982,
+    "gt64": 0.00482,
+    "point_longer_gt1": 0.99943,
+    "max": 1803.31,
+    "median": 1.32,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 38400,
+    "gt1": 0.5101,
+    "gt8": 0.00773,
+    "gt64": 0.00385,
+    "point_longer_gt1": 0.5101,
+    "max": 450.27,
+    "median": 1.327,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 57600,
+    "gt1": 0.99806,
+    "gt8": 0.07477,
+    "gt64": 0.00984,
+    "point_longer_gt1": 0.99806,
+    "max": 1028.12,
+    "median": 1.254,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 307200,
+    "gt1": 0.24856,
+    "gt8": 0.02422,
+    "gt64": 0.01052,
+    "point_longer_gt1": 0.22936,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0192
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 19200,
+    "gt1": 0.01604,
+    "gt8": 0.01078,
+    "gt64": 0.00406,
+    "point_longer_gt1": 0.01365,
+    "max": 1024.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.0024
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 4481,
+    "gt1": 1.0,
+    "gt8": 0.02432,
+    "gt64": 0.00669,
+    "point_longer_gt1": 1.0,
+    "max": 642.45,
+    "median": 1.317,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 576000,
+    "gt1": 0.99966,
+    "gt8": 0.0206,
+    "gt64": 0.00479,
+    "point_longer_gt1": 0.99966,
+    "max": 2874.15,
+    "median": 1.316,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 6726,
+    "gt1": 1.0,
+    "gt8": 0.0226,
+    "gt64": 0.00981,
+    "point_longer_gt1": 1.0,
+    "max": 1029.02,
+    "median": 1.434,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 2614,
+    "gt1": 1.0,
+    "gt8": 0.0505,
+    "gt64": 0.01301,
+    "point_longer_gt1": 1.0,
+    "max": 652.36,
+    "median": 1.363,
+    "box_longer_gt1": 0.0
+   },
+   "movement_nav.py:166 __init__ | rays | mask player": {
+    "n": 906,
+    "gt1": 0.03863,
+    "gt8": 0.0287,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.03863,
+    "max": 41.02,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_step.py:156 _step_move | rays | mask player": {
+    "n": 2280,
+    "gt1": 0.14035,
+    "gt8": 0.13421,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.14035,
+    "max": 16.5,
+    "median": 0.0,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_slide.py:148 _in_slide | rays | mask player": {
+    "n": 1563,
+    "gt1": 0.01983,
+    "gt8": 0.01663,
+    "gt64": 0.00192,
+    "point_longer_gt1": 0.01983,
+    "max": 313.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:152 _rocket_aim_in_view | rays | mask sight": {
+    "n": 384,
+    "gt1": 0.03125,
+    "gt8": 0.01823,
+    "gt64": 0.00521,
+    "point_longer_gt1": 0.01562,
+    "max": 217.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.01562
+   },
+   "game_inputs_belief.py:171 _rocket_aim_in_view | rays_each | mask sight": {
+    "n": 3072,
+    "gt1": 0.45736,
+    "gt8": 0.01009,
+    "gt64": 0.00684,
+    "point_longer_gt1": 0.45378,
+    "max": 192.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00358
+   },
+   "game_weapons.py:466 _shot_instant | rays_each | mask sight": {
+    "n": 232,
+    "gt1": 0.80172,
+    "gt8": 0.00862,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.80172,
+    "max": 16.23,
+    "median": 1.131,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:60 _rocket_aim_believed | rays | mask sight": {
+    "n": 3594,
+    "gt1": 0.02115,
+    "gt8": 0.01308,
+    "gt64": 0.00529,
+    "point_longer_gt1": 0.0153,
+    "max": 1024.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00584
+   },
+   "game_inputs_belief.py:86 _rocket_aim_believed | rays_each | mask sight": {
+    "n": 28752,
+    "gt1": 0.2531,
+    "gt8": 0.00845,
+    "gt64": 0.0041,
+    "point_longer_gt1": 0.25028,
+    "max": 110.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.00282
+   },
+   "game_pay_combat.py:217 _rw_frame | rays_each | mask sight": {
+    "n": 15,
+    "gt1": 1.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 1.0,
+    "max": 6.81,
+    "median": 1.505,
+    "box_longer_gt1": 0.0
+   },
+   "game_weapons.py:109 _in_dropped_weapon | rays_each | mask sight": {
+    "n": 65,
+    "gt1": 1.0,
+    "gt8": 0.01538,
+    "gt64": 0.0,
+    "point_longer_gt1": 1.0,
+    "max": 15.67,
+    "median": 2.024,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "play_frames": 1200,
+  "inputs_seconds": 99.4,
+  "item_sight": {
+   "pairs": 57060,
+   "seen_box": 8646,
+   "seen_point": 8858,
+   "point_sees_box_not": 212,
+   "box_sees_point_not": 0,
+   "share_disagree": 0.00372,
+   "seen_by_los_rule": 8854,
+   "los_vs_point_rule_disagree": 4,
+   "in_a_random_view": {
+    "pairs": 15385,
+    "point_sees_box_not": 59,
+    "box_sees_point_not": 0,
+    "share_disagree": 0.00383
+   },
+   "examples": [
+    {
+     "eye": [
+      935.0,
+      -401.0,
+      171.1
+     ],
+     "item": [
+      784.0,
+      -16.0,
+      135.1
+     ],
+     "dist": 415.1,
+     "box_reach": 302.1,
+     "point_reach": 501.2
+    },
+    {
+     "eye": [
+      935.0,
+      -401.0,
+      171.1
+     ],
+     "item": [
+      784.0,
+      -256.0,
+      135.1
+     ],
+     "dist": 212.4,
+     "box_reach": 143.3,
+     "point_reach": 301.0
+    },
+    {
+     "eye": [
+      935.0,
+      -401.0,
+      171.1
+     ],
+     "item": [
+      128.0,
+      -464.0,
+      63.1
+     ],
+     "dist": 816.6,
+     "box_reach": 192.8,
+     "point_reach": 930.1
+    },
+    {
+     "eye": [
+      -73.0,
+      -161.0,
+      170.1
+     ],
+     "item": [
+      -136.0,
+      296.0,
+      135.1
+     ],
+     "dist": 462.6,
+     "box_reach": 395.6,
+     "point_reach": 555.0
+    },
+    {
+     "eye": [
+      263.0,
+      -209.0,
+      18.1
+     ],
+     "item": [
+      128.0,
+      -464.0,
+      63.1
+     ],
+     "dist": 292.0,
+     "box_reach": 199.1,
+     "point_reach": 383.5
+    },
+    {
+     "eye": [
+      983.0,
+      -161.0,
+      170.1
+     ],
+     "item": [
+      432.0,
+      -464.0,
+      63.1
+     ],
+     "dist": 637.9,
+     "box_reach": 265.0,
+     "point_reach": 727.3
+    },
+    {
+     "eye": [
+      23.0,
+      127.0,
+      170.1
+     ],
+     "item": [
+      -136.0,
+      296.0,
+      135.1
+     ],
+     "dist": 234.7,
+     "box_reach": 33.2,
+     "point_reach": 281.7
+    },
+    {
+     "eye": [
+      -313.0,
+      175.0,
+      282.1
+     ],
+     "item": [
+      -384.0,
+      -70.0,
+      351.1
+     ],
+     "dist": 264.3,
+     "box_reach": 204.8,
+     "point_reach": 326.7
+    },
+    {
+     "eye": [
+      983.0,
+      -449.0,
+      170.1
+     ],
+     "item": [
+      784.0,
+      -256.0,
+      135.1
+     ],
+     "dist": 279.4,
+     "box_reach": 210.4,
+     "point_reach": 399.3
+    },
+    {
+     "eye": [
+      -73.0,
+      -497.0,
+      98.1
+     ],
+     "item": [
+      -40.0,
+      -96.0,
+      -56.9
+     ],
+     "dist": 431.2,
+     "box_reach": 120.3,
+     "point_reach": 472.9
+    }
+   ]
+  },
+  "seconds": 100.2
+ },
+ "bloodrun": {
+  "map": "bloodrun",
+  "live_points": 1112,
+  "sight_mask": 1,
+  "self_check": {
+   "rays_checked": 600,
+   "box_ray_vs_trace_box_unequal": 0,
+   "point_standin_vs_trace_point_unequal": 0
+  },
+  "clear_distances": {
+   "sight": {
+    "ceiling": {
+     "n": 1112,
+     "gt1": 0.33723,
+     "gt8": 0.05755,
+     "gt64": 0.01799,
+     "point_longer_gt1": 0.33723,
+     "max": 397.03,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 17792,
+     "gt1": 0.79266,
+     "gt8": 0.01973,
+     "gt64": 0.00871,
+     "point_longer_gt1": 0.79227,
+     "max": 910.29,
+     "median": 1.082,
+     "box_longer_gt1": 0.00039
+    },
+    "level_box_short_where_both_hit": {
+     "n": 17559,
+     "mean": 1.454,
+     "median": 1.082,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   },
+   "player": {
+    "ceiling": {
+     "n": 1112,
+     "gt1": 0.28237,
+     "gt8": 0.03597,
+     "gt64": 0.00809,
+     "point_longer_gt1": 0.28237,
+     "max": 397.03,
+     "median": 1.0,
+     "box_longer_gt1": 0.0
+    },
+    "level": {
+     "n": 17792,
+     "gt1": 0.80716,
+     "gt8": 0.01237,
+     "gt64": 0.00871,
+     "point_longer_gt1": 0.80677,
+     "max": 910.29,
+     "median": 1.268,
+     "box_longer_gt1": 0.00039
+    },
+    "level_box_short_where_both_hit": {
+     "n": 17598,
+     "mean": 1.454,
+     "median": 1.226,
+     "p10": 1.0,
+     "p90": 2.613
+    }
+   }
+  },
+  "worst_ceilings_sight": [
+   {
+    "point_index": 1044,
+    "eye": [
+     895.0,
+     -929.0,
+     114.1
+    ],
+    "box": 64.75,
+    "point": 461.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.555,
+     -0.832
+    ],
+    "parallel_points_at_box_edges": [
+     461.78,
+     461.78,
+     65.75,
+     67.08,
+     461.78,
+     66.42,
+     461.78,
+     461.78
+    ],
+    "point_other_mask": 461.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 1046,
+    "eye": [
+     895.0,
+     -881.0,
+     114.1
+    ],
+    "box": 76.75,
+    "point": 461.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.555,
+     -0.832
+    ],
+    "parallel_points_at_box_edges": [
+     461.78,
+     461.78,
+     77.78,
+     77.75,
+     461.78,
+     77.78,
+     461.78,
+     461.78
+    ],
+    "point_other_mask": 461.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 401,
+    "eye": [
+     31.0,
+     -353.0,
+     50.1
+    ],
+    "box": 636.78,
+    "point": 781.43,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     781.1,
+     637.78,
+     781.78,
+     637.78,
+     781.1,
+     781.78,
+     781.43,
+     637.78
+    ],
+    "point_other_mask": 637.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 377,
+    "eye": [
+     -65.0,
+     415.0,
+     560.1
+    ],
+    "box": 168.95,
+    "point": 303.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.179,
+     0.0,
+     -0.984
+    ],
+    "parallel_points_at_box_edges": [
+     303.78,
+     170.32,
+     303.65,
+     169.95,
+     303.78,
+     303.65,
+     303.78,
+     170.14
+    ],
+    "point_other_mask": 143.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 358,
+    "eye": [
+     -113.0,
+     415.0,
+     560.1
+    ],
+    "box": 171.5,
+    "point": 303.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.179,
+     0.0,
+     -0.984
+    ],
+    "parallel_points_at_box_edges": [
+     303.78,
+     172.5,
+     303.78,
+     172.86,
+     303.78,
+     303.78,
+     303.78,
+     172.68
+    ],
+    "point_other_mask": 143.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 514,
+    "eye": [
+     271.0,
+     -929.0,
+     354.1
+    ],
+    "box": 316.78,
+    "point": 445.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     445.78,
+     325.78,
+     317.78,
+     317.78,
+     445.78,
+     317.78,
+     445.78,
+     325.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 409,
+    "eye": [
+     31.0,
+     -17.0,
+     266.1
+    ],
+    "box": 436.78,
+    "point": 565.43,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     565.1,
+     437.78,
+     565.78,
+     437.78,
+     565.1,
+     565.78,
+     565.43,
+     437.78
+    ],
+    "point_other_mask": 421.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 408,
+    "eye": [
+     31.0,
+     -17.0,
+     50.1
+    ],
+    "box": 652.78,
+    "point": 781.43,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     781.1,
+     653.78,
+     781.78,
+     653.78,
+     781.1,
+     781.78,
+     781.43,
+     653.78
+    ],
+    "point_other_mask": 637.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 555,
+    "eye": [
+     319.0,
+     -929.0,
+     354.1
+    ],
+    "box": 324.78,
+    "point": 445.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     445.78,
+     325.78,
+     445.78,
+     325.78,
+     445.78,
+     445.78,
+     445.78,
+     325.78
+    ],
+    "point_other_mask": 285.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 332,
+    "eye": [
+     -161.0,
+     415.0,
+     562.1
+    ],
+    "box": 160.77,
+    "point": 245.08,
+    "box_startsolid": false,
+    "box_normal": [
+     0.179,
+     0.0,
+     -0.984
+    ],
+    "parallel_points_at_box_edges": [
+     243.37,
+     161.77,
+     246.79,
+     162.14,
+     243.37,
+     246.79,
+     245.08,
+     161.95
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 176,
+    "eye": [
+     -449.0,
+     -209.0,
+     434.1
+    ],
+    "box": 124.5,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.949,
+     -0.316
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     126.43,
+     141.78,
+     205.78,
+     126.1,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "other"
+   },
+   {
+    "point_index": 566,
+    "eye": [
+     319.0,
+     -65.0,
+     562.1
+    ],
+    "box": 66.1,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     67.77,
+     67.1,
+     141.78,
+     67.43,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 125.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 192,
+    "eye": [
+     -449.0,
+     319.0,
+     562.1
+    ],
+    "box": 66.1,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     67.77,
+     67.1,
+     141.78,
+     67.43,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 565,
+    "eye": [
+     319.0,
+     -113.0,
+     562.1
+    ],
+    "box": 70.77,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     71.77,
+     72.43,
+     141.78,
+     72.1,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 125.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 191,
+    "eye": [
+     -449.0,
+     271.0,
+     562.1
+    ],
+    "box": 70.77,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     71.77,
+     72.43,
+     141.78,
+     72.1,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 168,
+    "eye": [
+     -449.0,
+     -401.0,
+     434.1
+    ],
+    "box": 134.77,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     135.77,
+     136.43,
+     205.78,
+     136.1,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 562,
+    "eye": [
+     319.0,
+     -353.0,
+     562.1
+    ],
+    "box": 76.1,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     77.1,
+     77.78,
+     141.78,
+     77.43,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 125.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 174,
+    "eye": [
+     -449.0,
+     -257.0,
+     434.1
+    ],
+    "box": 140.77,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 170,
+    "eye": [
+     -449.0,
+     -353.0,
+     434.1
+    ],
+    "box": 140.78,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 172,
+    "eye": [
+     -449.0,
+     -305.0,
+     434.1
+    ],
+    "box": 140.78,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "worst_ceilings_player": [
+   {
+    "point_index": 1044,
+    "eye": [
+     895.0,
+     -929.0,
+     114.1
+    ],
+    "box": 64.75,
+    "point": 461.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.555,
+     -0.832
+    ],
+    "parallel_points_at_box_edges": [
+     461.78,
+     461.78,
+     65.75,
+     67.08,
+     461.78,
+     66.42,
+     461.78,
+     461.78
+    ],
+    "point_other_mask": 461.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 1046,
+    "eye": [
+     895.0,
+     -881.0,
+     114.1
+    ],
+    "box": 76.75,
+    "point": 461.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.555,
+     -0.832
+    ],
+    "parallel_points_at_box_edges": [
+     461.78,
+     461.78,
+     77.78,
+     77.75,
+     461.78,
+     77.78,
+     461.78,
+     461.78
+    ],
+    "point_other_mask": 461.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 176,
+    "eye": [
+     -449.0,
+     -209.0,
+     434.1
+    ],
+    "box": 124.5,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.949,
+     -0.316
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     126.43,
+     141.78,
+     205.78,
+     126.1,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "other"
+   },
+   {
+    "point_index": 192,
+    "eye": [
+     -449.0,
+     319.0,
+     562.1
+    ],
+    "box": 66.1,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     67.77,
+     67.1,
+     141.78,
+     67.43,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 191,
+    "eye": [
+     -449.0,
+     271.0,
+     562.1
+    ],
+    "box": 70.77,
+    "point": 141.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     141.78,
+     141.78,
+     71.77,
+     72.43,
+     141.78,
+     72.1,
+     141.78,
+     141.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 168,
+    "eye": [
+     -449.0,
+     -401.0,
+     434.1
+    ],
+    "box": 134.77,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     135.77,
+     136.43,
+     205.78,
+     136.1,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 174,
+    "eye": [
+     -449.0,
+     -257.0,
+     434.1
+    ],
+    "box": 140.77,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 170,
+    "eye": [
+     -449.0,
+     -353.0,
+     434.1
+    ],
+    "box": 140.78,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 172,
+    "eye": [
+     -449.0,
+     -305.0,
+     434.1
+    ],
+    "box": 140.78,
+    "point": 205.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     205.78,
+     205.78,
+     141.78,
+     141.78,
+     205.78,
+     141.78,
+     205.78,
+     205.78
+    ],
+    "point_other_mask": 205.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 566,
+    "eye": [
+     319.0,
+     -65.0,
+     562.1
+    ],
+    "box": 66.1,
+    "point": 125.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.0,
+     -0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     125.78,
+     125.78,
+     67.77,
+     67.1,
+     125.78,
+     67.43,
+     125.78,
+     125.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 565,
+    "eye": [
+     319.0,
+     -113.0,
+     562.1
+    ],
+    "box": 70.77,
+    "point": 125.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     125.78,
+     125.78,
+     71.77,
+     72.43,
+     125.78,
+     72.1,
+     125.78,
+     125.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 562,
+    "eye": [
+     319.0,
+     -353.0,
+     562.1
+    ],
+    "box": 76.1,
+    "point": 125.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.316,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     125.78,
+     125.78,
+     77.1,
+     77.78,
+     125.78,
+     77.43,
+     125.78,
+     125.78
+    ],
+    "point_other_mask": 141.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 888,
+    "eye": [
+     703.0,
+     -641.0,
+     474.1
+    ],
+    "box": 154.1,
+    "point": 197.78,
+    "box_startsolid": false,
+    "box_normal": [
+     -0.316,
+     0.0,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     197.78,
+     155.77,
+     197.78,
+     155.1,
+     197.78,
+     197.78,
+     197.78,
+     155.43
+    ],
+    "point_other_mask": 197.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 186,
+    "eye": [
+     -449.0,
+     31.0,
+     530.1
+    ],
+    "box": 131.78,
+    "point": 173.78,
+    "box_startsolid": true,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     173.78,
+     173.78,
+     -1.0,
+     -1.0,
+     173.78,
+     -1.0,
+     173.78,
+     173.78
+    ],
+    "point_other_mask": 173.78,
+    "cause": "box starts in solid (its 1-unit half-width already touches a brush at the eye)"
+   },
+   {
+    "point_index": 782,
+    "eye": [
+     607.0,
+     559.0,
+     466.1
+    ],
+    "box": 388.78,
+    "point": 429.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     429.78,
+     429.78,
+     389.78,
+     389.78,
+     429.78,
+     389.78,
+     429.78,
+     429.78
+    ],
+    "point_other_mask": 429.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 777,
+    "eye": [
+     607.0,
+     319.0,
+     538.1
+    ],
+    "box": 316.78,
+    "point": 357.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     357.78,
+     357.78,
+     317.78,
+     317.78,
+     357.78,
+     317.78,
+     357.78,
+     357.78
+    ],
+    "point_other_mask": 357.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 778,
+    "eye": [
+     607.0,
+     367.0,
+     514.1
+    ],
+    "box": 340.78,
+    "point": 381.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     381.78,
+     381.78,
+     341.78,
+     341.78,
+     381.78,
+     341.78,
+     381.78,
+     381.78
+    ],
+    "point_other_mask": 381.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 725,
+    "eye": [
+     559.0,
+     607.0,
+     466.1
+    ],
+    "box": 388.78,
+    "point": 429.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "parallel_points_at_box_edges": [
+     429.78,
+     389.78,
+     429.78,
+     389.78,
+     429.78,
+     429.78,
+     429.78,
+     389.78
+    ],
+    "point_other_mask": 429.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 813,
+    "eye": [
+     655.0,
+     -641.0,
+     474.1
+    ],
+    "box": 158.77,
+    "point": 197.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.316,
+     0.0,
+     -0.949
+    ],
+    "parallel_points_at_box_edges": [
+     197.78,
+     159.77,
+     197.78,
+     160.43,
+     197.78,
+     197.78,
+     197.78,
+     160.1
+    ],
+    "point_other_mask": 197.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   },
+   {
+    "point_index": 260,
+    "eye": [
+     -257.0,
+     -401.0,
+     50.1
+    ],
+    "box": 280.02,
+    "point": 301.78,
+    "box_startsolid": false,
+    "box_normal": [
+     0.0,
+     0.154,
+     -0.988
+    ],
+    "parallel_points_at_box_edges": [
+     301.78,
+     301.78,
+     281.02,
+     281.33,
+     301.78,
+     281.17,
+     301.78,
+     301.78
+    ],
+    "point_other_mask": 301.78,
+    "cause": "a corner or side of the box meets an edge or a gap's rim the centre line passes"
+   }
+  ],
+  "w095_pair_found": [],
+  "ceiling_causes_gt8": {
+   "sight": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 62,
+    "other": 1,
+    "box starts in solid (its 1-unit half-width already touches a brush at the eye)": 1
+   },
+   "player": {
+    "a corner or side of the box meets an edge or a gap's rim the centre line passes": 38,
+    "other": 1,
+    "box starts in solid (its 1-unit half-width already touches a brush at the eye)": 1
+   }
+  },
+  "poses_in_play": 2000,
+  "restore_unequal_groups": 0,
+  "inputs_differing": [
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.3653
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0115,
+    "max_abs": 0.2321
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.2458
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.01,
+    "max_abs": 0.9982
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.011,
+    "max_abs": 0.3402
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.2374
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.01,
+    "max_abs": 0.3514
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.3684
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.008,
+    "max_abs": 0.2463
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.3857
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0045,
+    "max_abs": 0.9994
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.999
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 0 deg ahead, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.2611
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 20 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.279
+   },
+   {
+    "group": "sight",
+    "name": "view distance: 40 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.2399
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 0 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.033,
+    "max_abs": 0.348
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 45 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0245,
+    "max_abs": 0.2703
+   },
+   {
+    "group": "sight",
+    "name": "long distance at 315 deg",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0305,
+    "max_abs": 0.2213
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.3264
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.1446
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0085,
+    "max_abs": 0.0741
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0045,
+    "max_abs": 0.141
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.3992
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.3363
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.1141
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.007,
+    "max_abs": 0.1164
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.1527
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0105,
+    "max_abs": 0.217
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.009,
+    "max_abs": 0.1771
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0045,
+    "max_abs": 0.1396
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg up",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0125,
+    "max_abs": 0.2418
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.098
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1712
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.2255
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 0 deg level",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0035,
+    "max_abs": 0.1133
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.9996
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0065,
+    "max_abs": 0.1935
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.4085
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.004,
+    "max_abs": 0.1374
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 0 deg ahead, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.0732
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.0656
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 20 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.1665
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.2699
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 40 deg left, 11 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1454
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 0.9995
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg right, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0055,
+    "max_abs": 0.1136
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 9 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.005,
+    "max_abs": 0.1272
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "view distance: 28 deg left, 25 deg down",
+    "share_differs": 1.0,
+    "share_differs_gt_0_01": 0.0035,
+    "max_abs": 0.2081
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: distance",
+    "share_differs": 0.992,
+    "share_differs_gt_0_01": 0.0075,
+    "max_abs": 0.3684
+   },
+   {
+    "group": "rocket aim",
+    "name": "backstop: height",
+    "share_differs": 0.9885,
+    "share_differs_gt_0_01": 0.0095,
+    "max_abs": 0.7201
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 45.0 deg",
+    "share_differs": 0.8975,
+    "share_differs_gt_0_01": 0.0765,
+    "max_abs": 0.8826
+   },
+   {
+    "group": "floor",
+    "name": "drop at 90 deg",
+    "share_differs": 0.8935,
+    "share_differs_gt_0_01": 0.0395,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 180 deg",
+    "share_differs": 0.888,
+    "share_differs_gt_0_01": 0.033,
+    "max_abs": 1.0
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 337.5 deg",
+    "share_differs": 0.8835,
+    "share_differs_gt_0_01": 0.0915,
+    "max_abs": 0.7432
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 315.0 deg",
+    "share_differs": 0.882,
+    "share_differs_gt_0_01": 0.078,
+    "max_abs": 0.8284
+   },
+   {
+    "group": "floor",
+    "name": "drop at 225 deg",
+    "share_differs": 0.8815,
+    "share_differs_gt_0_01": 0.0395,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 0 deg",
+    "share_differs": 0.881,
+    "share_differs_gt_0_01": 0.03,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 45 deg",
+    "share_differs": 0.881,
+    "share_differs_gt_0_01": 0.036,
+    "max_abs": 1.0
+   },
+   {
+    "group": "floor",
+    "name": "drop at 315 deg",
+    "share_differs": 0.88,
+    "share_differs_gt_0_01": 0.033,
+    "max_abs": 1.0
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 0.0 deg",
+    "share_differs": 0.879,
+    "share_differs_gt_0_01": 0.0815,
+    "max_abs": 0.892
+   },
+   {
+    "group": "floor",
+    "name": "drop at 270 deg",
+    "share_differs": 0.877,
+    "share_differs_gt_0_01": 0.0345,
+    "max_abs": 1.0
+   },
+   {
+    "group": "walls",
+    "name": "wall distance at 22.5 deg",
+    "share_differs": 0.875,
+    "share_differs_gt_0_01": 0.0715,
+    "max_abs": 0.9219
+   },
+   {
+    "group": "floor",
+    "name": "drop at 135 deg",
+    "share_differs": 0.874,
+    "share_differs_gt_0_01": 0.0335,
+    "max_abs": 1.0
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 157.5 deg",
+    "share_differs": 0.6695,
+    "share_differs_gt_0_01": 0.098,
+    "max_abs": 0.7727
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 180.0 deg",
+    "share_differs": 0.6695,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.8439
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 337.5 deg",
+    "share_differs": 0.664,
+    "share_differs_gt_0_01": 0.109,
+    "max_abs": 0.7549
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 90.0 deg",
+    "share_differs": 0.661,
+    "share_differs_gt_0_01": 0.108,
+    "max_abs": 0.7914
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 202.5 deg",
+    "share_differs": 0.6595,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.8631
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 67.5 deg",
+    "share_differs": 0.6585,
+    "share_differs_gt_0_01": 0.095,
+    "max_abs": 0.7956
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 247.5 deg",
+    "share_differs": 0.6515,
+    "share_differs_gt_0_01": 0.093,
+    "max_abs": 0.9455
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 292.5 deg",
+    "share_differs": 0.6505,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.7973
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 112.5 deg",
+    "share_differs": 0.6495,
+    "share_differs_gt_0_01": 0.107,
+    "max_abs": 0.7479
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 135.0 deg",
+    "share_differs": 0.6495,
+    "share_differs_gt_0_01": 0.0945,
+    "max_abs": 0.796
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 270.0 deg",
+    "share_differs": 0.649,
+    "share_differs_gt_0_01": 0.091,
+    "max_abs": 0.8048
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 315.0 deg",
+    "share_differs": 0.648,
+    "share_differs_gt_0_01": 0.0935,
+    "max_abs": 0.9959
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 0.0 deg",
+    "share_differs": 0.645,
+    "share_differs_gt_0_01": 0.101,
+    "max_abs": 0.9454
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 45.0 deg",
+    "share_differs": 0.6445,
+    "share_differs_gt_0_01": 0.0855,
+    "max_abs": 0.8558
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 225.0 deg",
+    "share_differs": 0.6445,
+    "share_differs_gt_0_01": 0.1015,
+    "max_abs": 0.8126
+   },
+   {
+    "group": "sight rays, close walls and cover",
+    "name": "close wall distance at 22.5 deg",
+    "share_differs": 0.643,
+    "share_differs_gt_0_01": 0.093,
+    "max_abs": 0.8438
+   },
+   {
+    "group": "sight",
+    "name": "ceiling: up and ahead",
+    "share_differs": 0.3465,
+    "share_differs_gt_0_01": 0.006,
+    "max_abs": 0.7618
+   },
+   {
+    "group": "items",
+    "name": "nearest mega health: seen up",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest shotgun: seen up",
+    "share_differs": 0.0025,
+    "share_differs_gt_0_01": 0.0025,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest red armor: seen up",
+    "share_differs": 0.0015,
+    "share_differs_gt_0_01": 0.0015,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest grenade launcher: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest plasma gun: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "second nearest bubble or shard: seen up",
+    "share_differs": 0.001,
+    "share_differs_gt_0_01": 0.001,
+    "max_abs": 1.0
+   },
+   {
+    "group": "items",
+    "name": "nearest grenade launcher: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen up",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "nearest health bubble or armor shard: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   },
+   {
+    "group": "more items",
+    "name": "second nearest bubble or shard: seen gone",
+    "share_differs": 0.0005,
+    "share_differs_gt_0_01": 0.0005,
+    "max_abs": 1.0
+   }
+  ],
+  "input_columns_checked": 907,
+  "ray_sites_in_observe": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 32000,
+    "gt1": 0.88647,
+    "gt8": 0.07547,
+    "gt64": 0.00894,
+    "point_longer_gt1": 0.88597,
+    "max": 476.95,
+    "median": 1.213,
+    "box_longer_gt1": 0.0005
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 16000,
+    "gt1": 0.0395,
+    "gt8": 0.02438,
+    "gt64": 0.0085,
+    "point_longer_gt1": 0.02119,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.01831
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 5760,
+    "gt1": 0.99965,
+    "gt8": 0.03038,
+    "gt64": 0.00903,
+    "point_longer_gt1": 0.99913,
+    "max": 605.74,
+    "median": 1.385,
+    "box_longer_gt1": 0.00052
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 30000,
+    "gt1": 0.99997,
+    "gt8": 0.0183,
+    "gt64": 0.00503,
+    "point_longer_gt1": 0.99937,
+    "max": 1998.73,
+    "median": 1.453,
+    "box_longer_gt1": 0.0006
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 4000,
+    "gt1": 0.603,
+    "gt8": 0.02125,
+    "gt64": 0.006,
+    "point_longer_gt1": 0.6025,
+    "max": 397.03,
+    "median": 1.414,
+    "box_longer_gt1": 0.0005
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 6000,
+    "gt1": 0.9985,
+    "gt8": 0.0755,
+    "gt64": 0.0075,
+    "point_longer_gt1": 0.99783,
+    "max": 695.91,
+    "median": 1.279,
+    "box_longer_gt1": 0.00067
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 32000,
+    "gt1": 0.38616,
+    "gt8": 0.02219,
+    "gt64": 0.01019,
+    "point_longer_gt1": 0.36769,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.01847
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 2000,
+    "gt1": 0.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.0,
+    "max": 1.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 1984,
+    "gt1": 0.9995,
+    "gt8": 0.01966,
+    "gt64": 0.00504,
+    "point_longer_gt1": 0.99849,
+    "max": 736.76,
+    "median": 1.416,
+    "box_longer_gt1": 0.00101
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 60000,
+    "gt1": 0.99997,
+    "gt8": 0.01885,
+    "gt64": 0.00458,
+    "point_longer_gt1": 0.99935,
+    "max": 2998.84,
+    "median": 1.465,
+    "box_longer_gt1": 0.00062
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 800,
+    "gt1": 0.9975,
+    "gt8": 0.03125,
+    "gt64": 0.0075,
+    "point_longer_gt1": 0.9975,
+    "max": 605.74,
+    "median": 1.422,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 786,
+    "gt1": 1.0,
+    "gt8": 0.01781,
+    "gt64": 0.0,
+    "point_longer_gt1": 1.0,
+    "max": 39.2,
+    "median": 1.372,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "rays_in_observe_all": {
+   "n": 191330,
+   "gt1": 0.77918,
+   "gt8": 0.03129,
+   "gt64": 0.00685,
+   "point_longer_gt1": 0.77413,
+   "max": 2998.84,
+   "median": 1.187,
+   "box_longer_gt1": 0.00505
+  },
+  "ray_sites_in_play": {
+   "game_inputs.py:109 observe | rays_each | mask player": {
+    "n": 307200,
+    "gt1": 0.9029,
+    "gt8": 0.03885,
+    "gt64": 0.0064,
+    "point_longer_gt1": 0.9029,
+    "max": 497.77,
+    "median": 1.241,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs.py:119 observe | rays | mask player": {
+    "n": 153600,
+    "gt1": 0.02861,
+    "gt8": 0.01913,
+    "gt64": 0.00622,
+    "point_longer_gt1": 0.01958,
+    "max": 256.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00904
+   },
+   "game_inputs.py:69 _item_blocks | rays_md | mask sight": {
+    "n": 45869,
+    "gt1": 0.99983,
+    "gt8": 0.02433,
+    "gt64": 0.00876,
+    "point_longer_gt1": 0.99983,
+    "max": 1153.04,
+    "median": 1.473,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:84 _in_sight | rays_each | mask sight": {
+    "n": 288000,
+    "gt1": 0.99967,
+    "gt8": 0.01783,
+    "gt64": 0.00438,
+    "point_longer_gt1": 0.99967,
+    "max": 1181.54,
+    "median": 1.37,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:94 _in_sight | rays_each | mask player": {
+    "n": 38400,
+    "gt1": 0.61453,
+    "gt8": 0.00995,
+    "gt64": 0.00411,
+    "point_longer_gt1": 0.61453,
+    "max": 489.66,
+    "median": 1.414,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:118 _in_sight | rays_each | mask player": {
+    "n": 57600,
+    "gt1": 0.99832,
+    "gt8": 0.04469,
+    "gt64": 0.00875,
+    "point_longer_gt1": 0.99832,
+    "max": 1341.98,
+    "median": 1.287,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:139 _in_hazards | rays | mask player": {
+    "n": 307200,
+    "gt1": 0.1885,
+    "gt8": 0.01862,
+    "gt64": 0.00766,
+    "point_longer_gt1": 0.17901,
+    "max": 1200.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00949
+   },
+   "inputs_groups.py:233 _in_lead | rays | mask sight": {
+    "n": 19200,
+    "gt1": 0.01188,
+    "gt8": 0.00651,
+    "gt64": 0.00375,
+    "point_longer_gt1": 0.01125,
+    "max": 1023.82,
+    "median": 0.0,
+    "box_longer_gt1": 0.00063
+   },
+   "game_inputs_belief.py:24 _in_rocket_aim | rays_each | mask sight": {
+    "n": 4580,
+    "gt1": 0.99978,
+    "gt8": 0.01834,
+    "gt64": 0.00633,
+    "point_longer_gt1": 0.99978,
+    "max": 479.34,
+    "median": 1.42,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_groups_world.py:380 _in_sight_rays_close_walls_and_cover | rays_each | mask sight": {
+    "n": 576000,
+    "gt1": 0.99977,
+    "gt8": 0.01787,
+    "gt64": 0.00449,
+    "point_longer_gt1": 0.99977,
+    "max": 1190.41,
+    "median": 1.38,
+    "box_longer_gt1": 1e-05
+   },
+   "game_senses_hunt.py:160 _belief_update | rays_each | mask sight": {
+    "n": 6031,
+    "gt1": 0.99652,
+    "gt8": 0.03101,
+    "gt64": 0.01144,
+    "point_longer_gt1": 0.99652,
+    "max": 643.53,
+    "median": 1.441,
+    "box_longer_gt1": 0.0
+   },
+   "game_senses_hunt.py:41 _sm_update | rays_each | mask sight": {
+    "n": 4623,
+    "gt1": 1.0,
+    "gt8": 0.02012,
+    "gt64": 0.00627,
+    "point_longer_gt1": 1.0,
+    "max": 824.79,
+    "median": 1.375,
+    "box_longer_gt1": 0.0
+   },
+   "game_step.py:156 _step_move | rays | mask player": {
+    "n": 1875,
+    "gt1": 0.14613,
+    "gt8": 0.14507,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.14613,
+    "max": 16.5,
+    "median": 0.0,
+    "box_longer_gt1": 0.0
+   },
+   "movement_nav.py:166 __init__ | rays | mask player": {
+    "n": 1185,
+    "gt1": 0.10295,
+    "gt8": 0.09198,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.09958,
+    "max": 64.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00338
+   },
+   "game_weapons.py:466 _shot_instant | rays_each | mask sight": {
+    "n": 233,
+    "gt1": 0.71674,
+    "gt8": 0.00858,
+    "gt64": 0.00429,
+    "point_longer_gt1": 0.71674,
+    "max": 137.85,
+    "median": 1.156,
+    "box_longer_gt1": 0.0
+   },
+   "inputs_slide.py:148 _in_slide | rays | mask player": {
+    "n": 1438,
+    "gt1": 0.02086,
+    "gt8": 0.01252,
+    "gt64": 0.0007,
+    "point_longer_gt1": 0.02086,
+    "max": 449.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:60 _rocket_aim_believed | rays | mask sight": {
+    "n": 2794,
+    "gt1": 0.02613,
+    "gt8": 0.02147,
+    "gt64": 0.00644,
+    "point_longer_gt1": 0.02398,
+    "max": 1024.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.00215
+   },
+   "game_inputs_belief.py:86 _rocket_aim_believed | rays_each | mask sight": {
+    "n": 22352,
+    "gt1": 0.19918,
+    "gt8": 0.0094,
+    "gt64": 0.00537,
+    "point_longer_gt1": 0.19457,
+    "max": 110.0,
+    "median": 0.0,
+    "box_longer_gt1": 0.00461
+   },
+   "game_inputs_belief.py:152 _rocket_aim_in_view | rays | mask sight": {
+    "n": 340,
+    "gt1": 0.00588,
+    "gt8": 0.00294,
+    "gt64": 0.0,
+    "point_longer_gt1": 0.00588,
+    "max": 9.0,
+    "median": 1.0,
+    "box_longer_gt1": 0.0
+   },
+   "game_inputs_belief.py:171 _rocket_aim_in_view | rays_each | mask sight": {
+    "n": 2720,
+    "gt1": 0.38346,
+    "gt8": 0.00478,
+    "gt64": 0.0011,
+    "point_longer_gt1": 0.38272,
+    "max": 166.53,
+    "median": 0.0,
+    "box_longer_gt1": 0.00074
+   },
+   "game_pay_combat.py:217 _rw_frame | rays_each | mask sight": {
+    "n": 3,
+    "gt1": 1.0,
+    "gt8": 0.0,
+    "gt64": 0.0,
+    "point_longer_gt1": 1.0,
+    "max": 6.53,
+    "median": 2.789,
+    "box_longer_gt1": 0.0
+   }
+  },
+  "play_frames": 1200,
+  "inputs_seconds": 154.3,
+  "item_sight": {
+   "pairs": 76084,
+   "seen_box": 8652,
+   "seen_point": 8843,
+   "point_sees_box_not": 191,
+   "box_sees_point_not": 0,
+   "share_disagree": 0.00251,
+   "seen_by_los_rule": 8843,
+   "los_vs_point_rule_disagree": 0,
+   "in_a_random_view": {
+    "pairs": 20497,
+    "point_sees_box_not": 52,
+    "box_sees_point_not": 0,
+    "share_disagree": 0.00254
+   },
+   "examples": [
+    {
+     "eye": [
+      -209.0,
+      -305.0,
+      50.1
+     ],
+     "item": [
+      784.0,
+      -224.0,
+      80.1
+     ],
+     "dist": 996.8,
+     "box_reach": 465.6,
+     "point_reach": 1044.2
+    },
+    {
+     "eye": [
+      559.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      592.0,
+      848.0,
+      591.1
+     ],
+     "dist": 532.7,
+     "box_reach": 382.5,
+     "point_reach": 572.8
+    },
+    {
+     "eye": [
+      559.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      496.0,
+      848.0,
+      591.1
+     ],
+     "dist": 535.4,
+     "box_reach": 384.4,
+     "point_reach": 575.7
+    },
+    {
+     "eye": [
+      607.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      592.0,
+      848.0,
+      591.1
+     ],
+     "dist": 531.9,
+     "box_reach": 381.9,
+     "point_reach": 572.0
+    },
+    {
+     "eye": [
+      607.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      496.0,
+      848.0,
+      591.1
+     ],
+     "dist": 543.1,
+     "box_reach": 390.0,
+     "point_reach": 584.1
+    },
+    {
+     "eye": [
+      463.0,
+      751.0,
+      626.1
+     ],
+     "item": [
+      352.0,
+      320.0,
+      431.1
+     ],
+     "dist": 485.9,
+     "box_reach": 263.8,
+     "point_reach": 523.3
+    },
+    {
+     "eye": [
+      559.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      592.0,
+      848.0,
+      591.1
+     ],
+     "dist": 532.7,
+     "box_reach": 382.5,
+     "point_reach": 572.8
+    },
+    {
+     "eye": [
+      559.0,
+      319.0,
+      538.1
+     ],
+     "item": [
+      496.0,
+      848.0,
+      591.1
+     ],
+     "dist": 535.4,
+     "box_reach": 384.4,
+     "point_reach": 575.7
+    },
+    {
+     "eye": [
+      127.0,
+      -209.0,
+      50.1
+     ],
+     "item": [
+      288.0,
+      -48.0,
+      79.1
+     ],
+     "dist": 229.5,
+     "box_reach": 113.9,
+     "point_reach": 275.0
+    },
+    {
+     "eye": [
+      -209.0,
+      -353.0,
+      50.1
+     ],
+     "item": [
+      784.0,
+      -224.0,
+      80.1
+     ],
+     "dist": 1001.8,
+     "box_reach": 468.0,
+     "point_reach": 1049.2
+    }
+   ]
+  },
+  "seconds": 155.6
+ }
+}

@@ -1,0 +1,25 @@
+12-08 19:03:59 3.0c's trainer, run 3.0d_accept: START (python = "3.12.7")
+12-08 19:04:03 start30: the game's settings: C:\Users\%USERNAME%\Documents\gh\qlbot2\settings\game.toml (311 names)
+12-08 19:04:03 start30: the trainer's settings: C:\Users\%USERNAME%\Documents\gh\qlbot2\settings\train30.toml (107 names)
+12-08 19:04:03 start30: the run's file: C:\Users\%USERNAME%\Documents\gh\qlbot2\docs\runs\3.0d_accept\run.toml: run duel_gru_3_0d_accept, start data/runs/start_30d_from_30c, at most 2 updates, until 2026-12-09 18:00; 2 schedules
+12-08 19:04:03 start30:   the run's own setting: move_aim = True
+12-08 19:04:03 start30:   the run's own setting: move_aim_cost = 0.01
+12-08 19:04:03 start30:   the run's own setting: h2_choice_warm = 0
+12-08 19:04:03 start30:   the run's own setting: lr_warm_start = 28030.05
+12-08 19:04:03 start30:   schedule: aim_dice_memory_ms 0.0 -> 127.0 over updates 0 to 25
+12-08 19:04:03 start30:   schedule: h2_cpay 0.0 -> 1.0 over updates 0 to 10
+12-08 19:04:03 start30: SPEC.md: what the code and the settings give
+12-08 19:04:03 start30: the run folder: C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_accept
+12-08 19:04:03 start30: the checks: every 20 updates and at the end, 20 games a map against control_30c_end (C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\control_30c_end.pt)
+12-08 19:04:03 start30: the start's save: C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\start_30d_from_30c\policy.pt (3.0c's network)
+12-08 19:04:03 start30: the learning rate at the save's minute 28030.05: 0.100 x lr (warm-up from minute 28030.05 over 60.0 minutes; full lr from minute 28090.05)
+12-08 19:04:03 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-08 19:04:03 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-08 19:04:03 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (47 files: the league) from C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\start_30d_from_30c; write checks.json there, and start.json (the start brings 145 update records: the run's own clock is at run-update 0 before its first rollout)
+12-08 19:04:03 start30:   at run-update 0 (the first rollout): aim_dice_memory_ms = 0.0
+12-08 19:04:03 start30:   at run-update 0 (the first rollout): h2_cpay = 0.0
+12-08 19:04:03 start30: LOG C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_accept\trainer.log
+12-08 19:04:03 start30: MASK C03C3
+12-08 19:04:03 start30: COMMAND C:\Users\%USERNAME%\anaconda3\python.exe C:\Users\%USERNAME%\Documents\gh\qlbot2\teacher\train\trainer30.py C:\Users\%USERNAME%\Documents\gh\qlbot2\docs\runs\3.0d_accept\run.toml
+12-08 19:04:03 trainer started: cmd 556 (hidden), cores C03C3, log C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_accept\trainer.log
+12-08 19:04:04 reaper started: 24828 (pythonw, hidden), watching trainer 12080; its log C:\Users\%USERNAME%\Documents\gh\qlbot2\data\runs\duel_gru_3_0d_accept\watch\reaper.log

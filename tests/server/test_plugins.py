@@ -1,0 +1,199 @@
+"""The server's plugins say and write what their names say (CLAUDE.md rule 8), without a game server: minqlx is stood in for by a module
+made here that records what a plugin asks of it. Feeds the decision: may the one image go to the public server with these plugins (one aim,
+the version named from the save's run, the public welcome, the frame-time file the spar compares against)?
+
+    python -m tests.server.test_plugins
+
+  the chat           no plugin file of server/plugin/ mentions "!aim", "!version" or "!weapons" (one aim, one version, no weapon dial)
+  version name       duel_gru_3_0d is "3.0d" (ratings.version_of, the one rule duelbot and the brain's mind view read); duelbot's
+                     bot_version() names the run of BOBBY_RUN before a brain is ready and the brain's run after
+  bot_updated        BOBBY_UPDATED 2026-12-09 is said "9 Dec. 2026"; without it, the save's file date
+  welcome and help   the welcome is the public server's: who he is, how to play (F3, maps), the leaderboard's lines, the project, the
+                     Discord, "Current bot version: 3.0d (last updated ...)"; !help is HELP and the leaderboard's HELP; none names an aim
+                     level, a version switch or the weapon dial
+  timing.txt         2,400 frames make one line in the first repository's format (plugins/duelbot.py time_note at c4a9827), its numbers
+                     the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms)
+  ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
+  EU                 no plugin's text says a second (EU) server is live
+  mind log           the brain's mind log (server/brain.py MindLog): a file over its limit is kept as mind.<date-time>.jsonl, every
+                     line written once and in order, every file opening with the meta line"""
+import json
+import os
+import re
+import sys
+import tempfile
+import types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+PLUG = os.path.join(ROOT, "server", "plugin")
+sys.path.insert(0, ROOT)
+from tests.d30 import common as C  # noqa: E402
+
+# the first repository's timing line (plugins/duelbot.py time_note at c4a9827), as a pattern
+LIVE_LINE = re.compile(r"^\d\d:\d\d:\d\d (\d+) bobbys (\d+) frames \| frame median (\S+) p90 (\S+) p99 (\S+) max (\S+), over 15 ms (\S+)%, "
+                       r"over 25 ms (\S+)% \| inputs median (\S+) p99 (\S+) \| network median (\S+) p99 (\S+) \| gc (\d+)/(\d+)/(\d+) max (\S+) "
+                       r"total (\S+) ms frozen$")
+
+
+def stub_minqlx():
+    """a stand-in for minqlx: a Plugin base that records hooks, commands and chat; the cvars and console as plain records"""
+    m = types.ModuleType("minqlx")
+    m.RET_STOP_ALL, m.RET_USAGE, m.PRI_HIGH = 1, 2, 3
+    m.console = []
+    m.cvars = {"mapname": "bloodrun"}
+    m.console_print = lambda s: m.console.append(s)
+    m.console_command = lambda s: m.console.append("cmd " + s)
+    m.get_cvar = lambda name: m.cvars.get(name)
+    m.thread = m.next_frame = lambda f: f                    # (decorators: run in place here)
+
+    class Plugin:
+        _loaded_plugins = {}
+        game = None
+
+        def add_hook(self, *a, **k):
+            self.__dict__.setdefault("hooks", []).append(a[0])
+
+        def add_command(self, name, *a, **k):
+            self.__dict__.setdefault("commands", []).append(name if isinstance(name, str) else name[0])
+
+        def players(self):
+            return []
+
+        def msg(self, s):
+            m.console.append("msg " + s)
+
+        def set_cvar(self, k, v):
+            m.cvars[k] = v
+    m.Plugin = Plugin
+    sys.modules["minqlx"] = m
+    return m
+
+
+class Person:
+    steam_id, id, team, clean_name = 76561190000000001, 3, "free", "someone"
+
+    def __init__(self):
+        self.told = []
+
+    def tell(self, s):
+        self.told.append(s)
+
+
+def main():
+    C.setup()
+    import numpy as np
+    tmp = tempfile.mkdtemp(prefix="qlbot2_test_plugins_")
+    # ---- the chat
+    files = sorted(f for f in os.listdir(PLUG) if f.endswith(".py"))
+    for word in ("!aim", "!version", "!weapons"):
+        hits = [f for f in files if word in open(os.path.join(PLUG, f), encoding="utf-8").read()]
+        C.check(not hits, "no plugin file mentions {} ({} files read; in: {})".format(word, len(files), hits))
+    eu = re.compile(r"both servers|both public servers|Both BobbyBones servers|\(US and EU\)|EU server is (up|live|open)")
+    hits = [f for f in files if eu.search(open(os.path.join(PLUG, f), encoding="utf-8").read())]
+    C.check(not hits, "no plugin file says a second (EU) server is live (in: {})".format(hits))
+    # ---- the plugins under the stand-in
+    mq = stub_minqlx()
+    sys.path.insert(0, PLUG)
+    save = os.path.join(tmp, "policy.pt")
+    with open(save, "w") as f:
+        f.write("a save's stand-in: only its date is read here")
+    os.utime(save, (1796819002.0, 1796819002.0))
+    os.environ.update(BOBBY_RUN="duel_gru_3_0d", BOBBY_SAVE=save, LADDER_DIR=tmp)
+    os.environ.pop("BOBBY_UPDATED", None)
+    import ratings
+    import duelbot as DB
+    import ladder as LD
+    DB.D = tmp
+    # ---- version name
+    C.check(ratings.version_of("duel_gru_3_0d") == "3.0d", "ratings.version_of(duel_gru_3_0d) = {}".format(ratings.version_of("duel_gru_3_0d")))
+    C.check(DB._ra.version_of is ratings.version_of, "duelbot reads the version name from ratings.version_of, the one rule")
+    C.check(not hasattr(DB, "VERSION") and not hasattr(DB, "AIM_LEVELS") and not hasattr(DB, "AIM_SAY"),
+            "duelbot has no hard-coded version and no aim levels")
+    bot = DB.duelbot()
+    C.check(not any(hasattr(bot, n) for n in ("cmd_aim", "set_aim", "aim_level", "aim_here", "aim", "aim_want")),
+            "the plugin has no aim command, setting or answer")
+    C.check("aim" not in bot.commands and "version" not in bot.commands and "weapons" not in bot.commands,
+            "its chat commands: {}".format(bot.commands))
+    C.check(bot.bot_version() == "3.0d", "bot_version() before a brain is ready: {} (BOBBY_RUN duel_gru_3_0d)".format(bot.bot_version()))
+    bot.desc = dict(run="duel_gru_3_0d")
+    C.check(bot.bot_version() == "3.0d" and bot.run_name() == "duel_gru_3_0d", "bot_version() once the brain said its run: {}".format(bot.bot_version()))
+    # ---- bot_updated
+    import time
+    t = time.localtime(1796819002.0)
+    want = "{} {} {}".format(t.tm_mday, DB.MONTHS[t.tm_mon - 1], t.tm_year)
+    C.check(bot.bot_updated() == want, "without BOBBY_UPDATED, the save's file date: {} (want {})".format(bot.bot_updated(), want))
+    os.environ["BOBBY_UPDATED"] = "2026-12-09"
+    C.check(bot.bot_updated() == "9 Dec. 2026", "BOBBY_UPDATED 2026-12-09 is said {}".format(bot.bot_updated()))
+    # ---- welcome and help, with the leaderboard loaded
+    lad = LD.ladder()
+    mq.Plugin._loaded_plugins.update(ladder=lad, duelbot=bot)
+    who = Person()
+    bot.on_player_loaded(who)
+    w = who.told
+    plain = [re.sub(r"\^\d", "", s) for s in w]
+    print("      the welcome:\n" + "\n".join("        " + s for s in plain))
+    C.check(plain[0].startswith("I'm BobbyBones, the learning Quake bot.") and "F3" in plain[1] and "!maps" in plain[1],
+            "the welcome opens with who he is and how to play (F3, maps)")
+    C.check(any(s == re.sub(r"\^\d", "", x) for x in lad.welcome_lines(who) for s in plain) and len(lad.welcome_lines(who)) >= 1,
+            "the leaderboard's welcome lines are in it ({})".format(len(lad.welcome_lines(who))))
+    C.check(any("Duel record" in s for s in plain), "the record line is in it")
+    shared = re.sub(r"\^\d", "", lad.SHARED_WELCOME)
+    C.check(shared == "The BobbyBones leaderboard: see my rank !bobby (!top for the whole board). Every frag between you and me in a game counts",
+            "the shared board's welcome line names one server: {}".format(shared))
+    C.check(plain[-3] == "See more about the project: github.com/dclark202/bobbybones-quake" and plain[-2].startswith("Join the discord:"),
+            "the project's and the Discord's lines")
+    C.check(plain[-1] == "Current bot version: 3.0d (last updated 9 Dec. 2026)", "the last line: {}".format(plain[-1]))
+    who2 = Person()
+    bot.cmd_help(who2, ["!help"], None)
+    C.check(who2.told == bot.HELP + [lad.HELP], "!help is HELP and the leaderboard's HELP ({} lines)".format(len(who2.told)))
+    said = " ".join(w + who2.told)
+    C.check(not re.search(r"!aim|!version|!weapons|[Aa]im level|aim max|aim default", said), "the welcome and !help name no aim level, "
+            "version switch or weapon dial")
+    # ---- timing.txt
+    rng = np.random.default_rng(3)
+    fr, ins, net = rng.gamma(4.0, 2.0, 2400), rng.gamma(4.0, 0.4, 2400), rng.gamma(4.0, 0.6, 2400)
+    fr[:30] = 30.0                                           # (some frames over 25 ms)
+    for k in range(2399):
+        bot.time_note(float(fr[k]), float(ins[k]), float(net[k]))
+    C.check(not os.path.exists(os.path.join(tmp, "timing.txt")), "no line before 2,400 frames")
+    bot.time_note(float(fr[2399]), float(ins[2399]), float(net[2399]))
+    lines = open(os.path.join(tmp, "timing.txt"), encoding="utf-8").read().splitlines()
+    print("      " + lines[-1])
+    m = LIVE_LINE.match(lines[-1]) if len(lines) == 1 else None
+    C.check(m is not None, "2,400 frames make one line in the first repository's format")
+    if m is not None:
+        g = [float(x) for x in m.groups()]
+        want = [1, 2400, np.median(fr), np.percentile(fr, 90), np.percentile(fr, 99), fr.max(), 100 * (fr > 15).mean(), 100 * (fr > 25).mean(),
+                np.median(ins), np.percentile(ins, 99), np.median(net), np.percentile(net, 99)]
+        rounding = [0, 0] + [0.005] * 4 + [0.05] * 2 + [0.005] * 4
+        bad = [(i, g[i], round(float(v), 3)) for i, (v, r) in enumerate(zip(want, rounding)) if abs(g[i] - float(v)) > r + 1e-9]
+        C.check(not bad, "its numbers are the frames' own (differ: {})".format(bad))
+    # ---- ladder's duel line
+    bot.ready, bot.P = True, dict(run="duel_gru_3_0d", minutes=0, version="3.0d")
+    lad.note_duel("k1", 0, 10.0, 3, 7, False, "game", t0=time.time() - 600)
+    dl = [json.loads(x) for x in open(os.path.join(tmp, "duels.jsonl"), encoding="utf-8")]
+    C.check(len(dl) == 1 and dl[0]["version"] == "3.0d" and dl[0]["net"] == "duel_gru_3_0d" and "aim" not in dl[0],
+            "a finished duel's line: version 3.0d, net duel_gru_3_0d, no aim field ({})".format(sorted(dl[0]) if dl else None))
+    # ---- the brain's mind log (server/brain.py MindLog)
+    from server import brain as BR
+    md = tempfile.mkdtemp(prefix="qlbot2_test_mind_")
+    meta = dict(k="meta", map="bloodrun", version="3.0d")
+    ml = BR.MindLog(md, meta, rotate=4000)
+    for k in range(200):
+        ml.write(dict(k="f", t=float(k), map="bloodrun", pad="x" * 40))
+    ml.close()
+    ml.th.join(timeout=20)
+    files = sorted(os.listdir(md))
+    recs = {f: [json.loads(x) for x in open(os.path.join(md, f), encoding="utf-8")] for f in files}
+    kept = [f for f in files if re.match(r"^mind\.\d{8}-\d{6}(-\d+)?\.jsonl$", f)]
+    frames = sorted(r["t"] for v in recs.values() for r in v if r["k"] == "f")
+    C.check("mind.jsonl" in files and len(kept) >= 2, "a mind log over its limit is kept as mind.<date-time>.jsonl ({} kept)".format(len(kept)))
+    C.check(frames == [float(k) for k in range(200)], "every line written once, in order across the files ({} lines)".format(len(frames)))
+    C.check(all(v[0]["k"] == "meta" for v in recs.values()), "every file opens with the meta line")
+    C.check(all(os.path.getsize(os.path.join(md, f)) <= 4000 + 200 for f in kept), "no kept file runs past the limit by more than a line")
+    C.finish()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+data
+docs
+**/__pycache__
+**/*.pyc
+.git
+.claude
+tests
+tools
+private

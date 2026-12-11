@@ -1,0 +1,39 @@
+# 3.0d's own file (docs/runs/3.0d/CARD.md; WORKLOG.csv W-059): 3.0c's network from 3.0c's end on the carried trainer
+# (teacher/train/trainer30.py). How to start and stop it: START.md beside this file. Started 2026-12-08 20:17 on the owner's word (WORKLOG.csv W-075).
+# The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md rule 6).
+
+[run]
+name = "duel_gru_3_0d"                  # the run folder: data/runs/duel_gru_3_0d (outside git)
+start = "data/runs/start_30d_from_30c"  # 3.0c's end converted to list 30d (teacher/train/make_start_30d.py): policy.pt (3.0d's player block), opt.pt,
+#                                         metrics.jsonl (3.0c's record), snapshots/ (3.0c's league converted, each under 3.0c's block)
+updates = 100                           # the owner's length: 100 updates ...
+until = "2026-12-09 08:20"              # ... or 12 hours, whichever comes first: the start (2026-12-08 20:20) + 12 hours (START.md);
+#                                         (the start script refuses a stop time less than an hour away)
+
+[checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py)
+control = "data/runs/start_30d_from_30c/control_30c_end.pt"   # 3.0c's end converted to list 30d, under its own saved block (3.0c's values):
+#                                         the one control (card "Checks"; owner's fork 4; W-063: checks against 3.0c only)
+label = "control_30c_end"
+
+[settings]                              # 3.0d's own values of trainer settings (the settings file holds 3.0c's: every one of these is off there)
+move_aim = true                         # (card B) the movement-and-aim part beside the hands, its last layers from zero
+move_aim_cost = 0.01                    # (card B) the cost on the part's size: 0.01 x the mean square of each head's add, summed
+h2_choice_warm = 0                      # (card F) the item picker is not held still at the start: it is not a new part
+lr_warm_start = 28030.05                # (owner 12-08, W-073) the learning rate warms up again from 3.0d's start, as 3.0c's did from its own: 0.1 x lr at the
+#                                         start save's minute (28030.05, its policy.pt's 'minutes', the clock the trainer goes on from) to the full lr 60 training minutes later
+#                                         (lr_warm, the settings file's; the clock is wall minutes of training), about the first 9 updates. A start save at another minute needs this line changed
+# (card A3, the holding places out: the game's per-player HOLD_TARGETS, settings/game.toml, one truth; his seats play the file's value)
+
+[[schedule]]                            # (card D; owner's fork 1) the aim's dice memory: 0 at update 0 to 127 ms at update 25, then held
+name = "aim_dice_memory_ms"
+from_value = 0.0
+to_value = 127.0
+from_update = 0
+to_update = 25
+
+[[schedule]]                            # (card F; owner's fork 3) the item picker's pay takes the fight part: 0 at update 0 to 1 at update 10
+name = "h2_cpay"
+from_value = 0.0
+to_value = 1.0
+from_update = 0
+to_update = 10

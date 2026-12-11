@@ -1,0 +1,6 @@
+12-08 19:04:04 watching trainer 12080 ; helpers [] ; finishing [] ; end grace 150.0 min
+12-08 19:17:15 the trainer exited
+12-08 19:17:16 the run's check 27340 is a finishing helper
+12-08 19:39:27 finishing helper 27340 ended on its own
+12-08 19:39:27 stopped (names the run): 4200 C:\Program Files\Git\usr\bin\tail.exe -n +1 -F %USERPROFILE%/Documents/gh/qlbot2/data/runs/duel_gru_3_0d_accept/trainer.log
+12-08 19:39:27 done: nothing of the run is left

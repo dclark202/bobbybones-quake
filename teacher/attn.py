@@ -1,0 +1,205 @@
+"""v0.2, stage A of the attention model: the inputs cut into tokens, two attention blocks, a door into his memory.
+
+What he is shown stays one flat list of inputs (docs/INPUTS.csv); this file says which inputs make which token
+(layout_from_csv) and holds the network part in torch for the trainer and the checks (make_module). The simulator's workers do
+not import it (no torch in a worker).
+
+The shape, as timed on the rented server (tools/attention_timing_v16.py): every kind of token has its own first layer
+to D numbers and every token a learned mark; block 1 lets every token look at every token (4 heads, then a feed-forward
+part D -> 2D -> D); block 2 is worked out for two rows only, the summary token and his own; those 2D numbers go through
+the door, a layer that starts at zero, and are added to what the old encoder gives his memory. With the door at zero
+the network is the old one exactly.
+
+Copied for the teacher (qlbot2 teacher/); not carried: the layout's making (layout_from_csv and its kind tables). Cut W-073: the
+numpy copy of the sums (forward_np and its helpers: no caller here; the checks play the torch network) and the memory query ("mem":
+in no save 3.0d plays; a layout holding it is refused)."""
+import math
+
+# A layout may say "gated": the network then carries "gate" among its weights (not trained: a buffer), a number a token
+# (the summary token too) that is added to every look at that token before the softmax of both blocks. A network that
+# is given new tokens answers as before while their gate is very negative (GATE_SHUT: nothing looks at them;
+# tools/targets_init.py makes such a network and opens the gate). Every file of a run has its own gate: the league's
+# older selves keep theirs shut when the learner's is opened. Not gated: the sums are what they were.
+GATE_SHUT = -30.0
+# (1.7) The tokens of these kinds are left out altogether while their gate is at GATE_SHUT or below: the sums are exactly those of the
+# network without them (a start given the order answers as the network it was made from, to the bit); opened above it, they are there.
+# Older kinds' shut tokens keep the e^-30 weight their files were trained with.
+DROP_SHUT = ("order", "timers", "instr", "dodge")                           # (1.7b: the timers' token too: left out while shut, the hands read them through the encoder)
+
+
+def drop_rows(lay):
+    """(1.7, DROP_SHUT) the token rows of the kinds left out while shut"""
+    rows, r = [], 0
+    for k in lay["kinds"]:
+        if k["name"] in DROP_SHUT:
+            rows += list(range(r, r + len(k["idx"])))
+        r += len(k["idx"])
+    return rows
+
+
+def kept_rows(lay, gate):
+    """(1.7) -> (the rows kept, the read rows among them) for this gate [tokens] (numbers), or (None, read) when every row is kept"""
+    dr = [i for i in drop_rows(lay) if float(gate[i]) <= GATE_SHUT]
+    if not dr:
+        return None, list(lay["read"])
+    keep = [i for i in range(int(lay["tokens"])) if i not in dr]
+    pos = {r_: j for j, r_ in enumerate(keep)}
+    return keep, [pos[r_] for r_ in lay["read"]]
+
+
+# ---- the torch part (proof 6a), copied from the first repository's sim/attn.py at 47f2017: make_module (166-312)
+import os
+
+BTOK_SEED = 4142                                             # (sim/attn.py line 65)
+
+
+def make_module(lay, out_dim=256, seed=0):
+    """the torch part: .forward(x [B, obs_dim], already normalised) -> [B, out_dim], what the door lets through"""
+    import torch
+    import torch.nn as nn
+
+    import torch.nn.functional as F_
+
+    D, H_ = lay["D"], lay["heads"]
+    if lay.get("mem"):                                       # (W-073: the memory query is cut; no save 3.0d plays has it)
+        raise ValueError("the attention layout has the memory query (mem): 3.0c's network has none")
+    AMP = os.environ.get("ATTN_AMP", "1") == "1"            # on the card the attention part is worked out at half precision (bfloat16):
+                                                             # with whole sequences of 384 frames in an update it is what fills the card
+
+    def norm(x):                                             # (x - mean) / sqrt(variance + 1e-5) over the last axis, no learned scale
+        return F_.layer_norm(x, (x.shape[-1],), None, None, 1e-5)
+
+    class Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.q, self.k, self.v, self.o = (nn.Linear(D, D, bias=False) for _ in range(4))
+            self.f1, self.f2 = nn.Linear(D, 2 * D, bias=False), nn.Linear(2 * D, D, bias=False)
+
+        def forward(self, xq, xall, gate=None):
+            B, Q, T = xq.shape[0], xq.shape[1], xall.shape[1]
+            hd = D // H_
+            q = self.q(norm(xq))
+            q = q.view(B, Q, H_, hd).transpose(1, 2)
+            na = norm(xall)
+            k = self.k(na).view(B, T, H_, hd).transpose(1, 2)
+            v = self.v(na).view(B, T, H_, hd).transpose(1, 2)
+            y = xq + self.o(F_.scaled_dot_product_attention(q, k, v, attn_mask=None if gate is None else gate.to(q.dtype)[None, :])
+                            .transpose(1, 2).reshape(B, Q, D))                                           # softmax(q k' / sqrt(hd) + gate) v
+            return y + self.f2(F_.relu(self.f1(norm(y)), inplace=True))
+
+    class Attn(nn.Module):
+        def __init__(self):
+            super().__init__()
+            g = torch.Generator().manual_seed(seed)
+            embs = []
+            for k in lay["kinds"]:
+                if k["name"] in DROP_SHUT:                       # (1.7) its throwaway default start from a stream of its own: the global
+                    with torch.random.fork_rng(devices=[]):      # stream after is the network's without the kind (its weights come from g)
+                        embs.append(nn.Linear(len(k["idx"][0]), D, bias=False))
+                else:
+                    embs.append(nn.Linear(len(k["idx"][0]), D, bias=False))
+            self.emb = nn.ModuleList(embs)
+            for k_, e in zip(lay["kinds"], self.emb):
+                self.register_buffer("idx_" + k_["name"], torch.tensor(k_["idx"], dtype=torch.long) % (lay["obs_dim"] + 1), persistent=False)   # -1 -> a column of zeros
+                with torch.no_grad():
+                    e.weight.copy_(torch.randn(e.weight.shape, generator=g) / max(1.0, e.weight.shape[1]) ** 0.5)
+            self.fast_emb = False
+            by_w, orig_off, cur_off = {}, [], 0
+            for i_, k_ in enumerate(lay["kinds"]):
+                m_i, w_i = len(k_["idx"]), len(k_["idx"][0])
+                by_w.setdefault(w_i, []).append((i_, m_i, cur_off))
+                cur_off += m_i
+            self._fgrp = []
+            inv_perm = [0] * cur_off
+            g_pos = 0
+            for w_i, items_w in by_w.items():
+                bname = "_fidx_{}".format(w_i)
+                fidx = torch.cat([getattr(self, "idx_" + lay["kinds"][i_]["name"]) for i_, _, _ in items_w], 0)
+                self.register_buffer(bname, fidx, persistent=False)
+                self._fgrp.append((w_i, [(i_, m_i) for i_, m_i, _ in items_w], bname))
+                for _, m_i, o0 in items_w:
+                    for q_ in range(m_i):
+                        inv_perm[o0 + q_] = g_pos
+                        g_pos += 1
+            self.register_buffer("_fperm", torch.tensor(inv_perm, dtype=torch.long), persistent=False)
+            self.mark = nn.Parameter(torch.randn(lay["tokens"], D, generator=g) * 0.1)
+            self.b1, self.b2 = Block(), Block()
+            for b in (self.b1, self.b2):
+                for l in (b.q, b.k, b.v, b.o, b.f1, b.f2):
+                    with torch.no_grad():
+                        l.weight.copy_(torch.randn(l.weight.shape, generator=g) / l.weight.shape[1] ** 0.5 * (0.5 if l in (b.o, b.f2) else 1.0))
+            self.door = nn.Linear(2 * D, out_dim, bias=False)
+            nn.init.zeros_(self.door.weight)
+            self.read = list(lay["read"])
+            self._kv = None                                      # (1.7, DROP_SHUT) the rows kept for the gate as it was last looked at
+            self._keep, self._read_k = None, list(lay["read"])
+            if lay.get("gated"):                                 # (see GATE_SHUT)
+                self.register_buffer("gate", torch.zeros(lay["tokens"]))
+            else:
+                self.gate = None
+            self.bgate = 0.0                                     # ("btok", see there) shut: the token is not there
+            if lay.get("btok"):                                  # (made from a stream of its own: the global stream is untouched)
+                with torch.random.fork_rng(devices=[]):
+                    torch.manual_seed(BTOK_SEED)
+                    self.btok_emb = nn.Linear(int(lay["btok"]), D, bias=False)
+                    with torch.no_grad():
+                        self.btok_emb.weight.copy_(torch.randn(self.btok_emb.weight.shape) / max(1.0, float(lay["btok"])) ** 0.5)
+                    self.btok_mark = nn.Parameter(torch.randn(D) * 0.1)
+
+        def kept(self):
+            """(1.7, DROP_SHUT) the rows kept and the read rows among them; looked at again only when the gate was changed (its
+            version: the trainer sets it in place between rollouts) or moved"""
+            g = self.gate
+            if g is None or not drop_rows(lay):
+                return None, self.read
+            kv = (g._version, g.data_ptr())
+            if kv != self._kv:
+                keep, rd = kept_rows(lay, g.detach().float().cpu().numpy())
+                self._keep = None if keep is None else torch.tensor(keep, dtype=torch.long, device=g.device)
+                self._read_k, self._kv = rd, kv
+            return self._keep, self._read_k
+
+        def forward(self, x, bt=None, bg=None):
+            """bt [B, F]: the brain's token's numbers (a layout with "btok"); bg: its gate (default: self.bgate). With the gate
+            at 0 or no bt the token is left out: exactly the sums without it"""
+            g_b = float(self.bgate if bg is None else bg)
+            use_b = bt is not None and g_b > 0.0 and getattr(self, "btok_emb", None) is not None
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=AMP and x.is_cuda):
+                xp = torch.cat([x, x.new_zeros(x.shape[0], 1)], 1)
+                if self.fast_emb:
+                    grp_outs = []
+                    for _, spec, bname in self._fgrp:
+                        Xg = xp[:, getattr(self, bname)].transpose(0, 1)
+                        Wg = torch.stack([self.emb[i_].weight.t() for i_, m_i in spec for _ in range(m_i)], 0)
+                        grp_outs.append(torch.bmm(Xg, Wg).transpose(0, 1))
+                    t = torch.cat(grp_outs, 1).index_select(1, self._fperm)
+                    t = torch.cat([t, x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                else:
+                    toks = [e(xp[:, getattr(self, "idx_" + k_["name"])]) for k_, e in zip(lay["kinds"], self.emb)]
+                    t = torch.cat(toks + [x.new_zeros(x.shape[0], 1, D)], 1) + self.mark
+                gate = self.gate
+                keep, read = self.kept()
+                if keep is not None:                             # (1.7, DROP_SHUT) a shut order token: not there at all
+                    t = t.index_select(1, keep)
+                    gate = gate.index_select(0, keep)
+                if use_b:                                        # ("btok") the brain's token, after the summary
+                    tb = (self.btok_emb(bt.float()) + self.btok_mark)[:, None]
+                    t = torch.cat([t, tb.to(t.dtype)], 1)
+                    g0 = gate if gate is not None else t.new_zeros(t.shape[1] - 1, dtype=torch.float32)
+                    gate = torch.cat([g0.float(), g0.new_full((1,), math.log(g_b), dtype=torch.float32)])
+                t = self.b1(t, t, gate)
+                r = self.b2(t[:, read], t, gate)
+                out = self.door(norm(r.reshape(x.shape[0], 2 * D)))
+            return out.float()
+
+    return Attn()
+
+
+# ---- The trainer's part (W-045, the trainer of 3.0c carried): copied from the first repository's sim/attn.py at 3.0c (47f2017), the
+# definitions teacher/train/trainer30.py executes for 3.0c's network (measured: the two-update proof's coverage) that the teacher's copy
+# above did not carry, with the names they read. Copied, not changed.
+
+
+def describe(lay):
+    return "{} inputs in {} tokens (+ a summary): ".format(lay["obs_dim"], lay["tokens"] - 1) + ", ".join(
+        "{} {}x{}".format(k["name"], len(k["idx"]), len(k["idx"][0])) for k in lay["kinds"])

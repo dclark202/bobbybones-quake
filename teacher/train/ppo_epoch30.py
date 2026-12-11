@@ -1,0 +1,142 @@
+"""The update's learning: three epochs of PPO over player minibatches (run_ppo_epochs), each minibatch's loss (the
+hands' PPO, values and entropy; ppo_loss30's terms), its gradients clipped by part and its optimizer steps with the decoupled decays
+(_clip_and_step). Reads ctx and u; writes the network, the optimizers and u's accumulators."""
+import torch
+import torch.nn as nn
+
+from teacher import torch_policy as TP
+from teacher.train import ctx30
+from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
+from teacher.train.ppo_prep30 import seq_pass
+from teacher.train.setup_layout30 import head_masks
+from teacher.train.setup_net30 import group_lr
+
+
+def _clip_and_step(ctx, u):
+    """Clip per-component gradients cleanly, restore head2 grads, step optimizers, and apply h2_l2 decay."""
+    a, pol = ctx.a, ctx.pol
+    H2GR_ = None
+    if ctx.H2:
+        if ctx.H2FZ is not None:
+            ctx.H2FZ.drop_grads()
+        _h2_clip_ps = list(pol.head2.parameters())
+        u.h2_acc[7] += nn.utils.clip_grad_norm_(_h2_clip_ps, 0.5).detach().double()
+        u.h2_acc[8] += 1.0
+        H2GR_ = [p_.grad for p_ in pol.head2.parameters()]
+        for p_ in pol.head2.parameters():
+            p_.grad = None
+    if not ctx.LEGS_SAID:
+        ctx.LEGS_SAID.append(sum(int(p_.grad is not None and bool(p_.grad.abs().sum() > 0)) for p_ in pol.legs.parameters()))
+        print("legs inside: the first backward reached {} of the branch's {} tensors (learning: all)".format(
+            ctx.LEGS_SAID[0], len(list(pol.legs.parameters()))), flush=True)
+    u.ll_acc[6] += ctx30.FV_(nn.utils.clip_grad_norm_(pol.legs.parameters(), 0.5))
+    u.ll_acc[7] += 1.0
+    nn.utils.clip_grad_norm_([p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)], 0.5)
+    if ctx.TRK:
+        nn.utils.clip_grad_norm_(pol.track.parameters(), 0.5)
+    if ctx.BEL:
+        nn.utils.clip_grad_norm_(pol.belief.parameters(), 0.5)
+    if ctx.TRZ:
+        nn.utils.clip_grad_norm_(pol.trackz.parameters(), 0.5)
+    if ctx.AH:
+        nn.utils.clip_grad_norm_(pol.ahead.parameters(), 0.5)
+    if ctx.MA_ON:
+        u.MA_ACC[5] += nn.utils.clip_grad_norm_(pol.move_aim.parameters(), 0.5).double()
+        u.MA_ACC[6] += 1.0
+    _main_ps = [
+        p_ for n_, p_ in pol.named_parameters()
+        if not n_.startswith(TP.MOVE_AIM_PFX) and not n_.startswith("aux.")
+        and not n_.startswith(ctx.UNI_PFX) and not n_.startswith("legs.")
+        and not n_.startswith(ctx.BRAIN_PFX)
+    ]
+    nn.utils.clip_grad_norm_(_main_ps, 0.5)
+    nn.utils.clip_grad_norm_(pol.aux.parameters(), 0.5)
+    if H2GR_ is not None:
+        for p_, g_ in zip(pol.head2.parameters(), H2GR_):
+            p_.grad = g_
+    ctx.opt.step()
+    if u.H2ADD and a.h2_l2 > 0:
+        with torch.no_grad():
+            n2_ = int(ctx.H2L["n_target"])
+            pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + n2_] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
+            if ctx.H2FZ is None or not ctx.H2FZ.frozen("target.weight"):
+                pol.head2.target.weight *= 1.0 - group_lr(ctx, "h2") * a.h2_l2
+    if ctx.WPN and a.h2_l2 > 0:
+        with torch.no_grad():
+            pol.pi.weight[ctx.HAND_O:ctx.HAND_O + ctx.HAND_D] *= 1.0 - ctx.opt.param_groups[0]["lr"] * a.h2_l2
+            if ctx.H2FZ is None or not ctx.H2FZ.frozen("wsc.weight"):
+                pol.head2.wsc.weight *= 1.0 - group_lr(ctx, "wpn") * a.h2_l2
+
+
+def run_ppo_epochs(ctx, u):
+    """Execute 3 PPO epochs over player minibatches for update `u`."""
+    a, pol, dev = ctx.a, ctx.pol, ctx.dev
+    u.en = torch.zeros((), device=dev)
+    for epoch in range(3):
+        u.HO_[2] = (epoch == 0)
+        perm = torch.randperm(ctx.N, device=dev)
+        perm_h = perm.cpu().chunk(u.n_mb)
+        for k_mb, chunk in enumerate(perm.chunk(u.n_mb)):
+            ctx.CHK_[:] = [perm_h[k_mb], chunk]
+            lg, v, hs_all, v2_all = seq_pass(ctx, u, chunk, u.h0[chunk])
+            ds = TP.dists(lg)
+            A, lv, dc = u.b_act[:, chunk], u.b_live[:, chunk], u.b_dec[:, chunk]
+            hm = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A)
+            lp = sum(dd.log_prob(A[..., j]) * (1.0 if hm[j] is None else hm[j]) for j, dd in enumerate(ds))
+            if u.H2ADD:
+                c_ = min(1.0, max(0.0, ctx.H2_PG_[0] * a.h2_pg))
+                lt_ = ds[ctx.I_HEAD].log_prob(A[..., ctx.I_HEAD]) * (1.0 if hm[ctx.I_HEAD] is None else hm[ctx.I_HEAD])
+                lp = lp - c_ * (lt_ - lt_.detach())
+            hme = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, ent=True)
+            ent = sum(w_ * dd.entropy() * (1.0 if hme[j] is None else hme[j]) for j, (w_, dd) in enumerate(zip(ctx.ent_heads, ds)))
+            wgt = u.b_w[:, chunk]
+            lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
+            lpl_, dsl_, msl_ = TP.legs_lp(lgl_, u.b_lr[:, chunk], dc, u.b_lo[:, chunk])
+            lp = lp + lpl_
+            enl_ = sum(d_.entropy() * m_ for d_, m_ in zip(dsl_, msl_))
+            with torch.no_grad():
+                if epoch == 0:
+                    u.ll_acc[0] += ctx30.FV_(wgt.sum())
+                    u.ll_acc[1] += ctx30.FV_((msl_[3] * wgt).sum())
+                    u.ll_acc[5] += ctx30.FV_((enl_ * wgt).sum())
+                if u.ll_first[0]:
+                    u.ll_acc[4] = ctx30.FV_(((lpl_ - u.b_llp[:, chunk]).abs() * (wgt > 0)).max())
+                    u.ll_first[0] = False
+                if epoch == 2:
+                    u.ll_acc[2] += ctx30.FV_(((u.b_llp[:, chunk] - lpl_) * wgt).sum() / wgt.sum().clamp(min=1.0))
+                    u.ll_acc[3] += 1.0
+            if u.ug_first[0] is None:
+                with torch.no_grad():
+                    u.ug_first[0] = ctx30.FV_(((lp - u.LP_PX[:, chunk]).abs() * (wgt > 0)).max())
+            wsum = wgt.sum().clamp(min=1.0)
+            if not bool(u.WP_H[:, ctx30.hchunk(ctx, chunk)].any()):   # (no frame of his in these players: nothing to learn)
+                continue
+            ad = u.adv[:, chunk]
+            ad = (ad - (ad * wgt).sum() / wsum) / (ad.reshape(-1).index_select(0, ctx30.up_(ctx, u.WP_H[:, ctx30.hchunk(ctx, chunk)].reshape(-1).nonzero().squeeze(1))).std() + 1e-8)
+            ratio = (lp - u.LP_PX[:, chunk]).exp()
+            isw = u.ISW[:, chunk]
+            if epoch == 2:
+                with torch.no_grad():
+                    iw_ = isw * wgt
+                    iws_ = iw_.sum().clamp(min=1e-6)
+                    u.kl_sum += ctx30.FV_(((u.LP_PX[:, chunk] - lp) * iw_).sum() / iws_)
+                    u.cf_sum += ctx30.FV_((((ratio - 1.0).abs() > ctx.clip).float() * iw_).sum() / iws_)
+                    u.kl_n += 1
+                    u.OVK_[0] += ctx30.FV_(((u.b_logp[:, chunk] - lp) * wgt).sum() / wsum)
+                    if u.old_h is not None:
+                        for j, dd in enumerate(ds):
+                            mk_ = 1.0 if hm[j] is None else hm[j]
+                            u.klh[j] += ctx30.FV_(((u.old_h[:, chunk, j] - dd.log_prob(A[..., j])) * mk_ * iw_).sum() / iws_)
+            pg = -(isw * torch.min(ratio * ad, ratio.clamp(1 - ctx.clip, 1 + ctx.clip) * ad) * wgt).sum() / wsum
+            vl = (0.5 * (v - u.ret[:, chunk]).pow(2) * wgt).sum() / wsum
+            vl = vl + (0.5 * (v2_all - u.ret2[:, chunk]).pow(2).sum(-1) * wgt).sum() / wsum
+            u.en = (ent * wgt).sum() / wsum
+            loss = pg + 0.5 * vl - ctx.ent_coef * u.en
+            if epoch == 2:
+                u.loss_acc += torch.stack([pg.detach(), vl.detach(), u.en.detach(), torch.ones((), device=dev)]).double()
+            loss = loss + head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch)
+            loss = loss + aux_loss(ctx, u, chunk, hs_all, wgt, epoch)
+            loss = belief_track_loss(ctx, u, chunk, wgt, loss, epoch)
+            ctx.opt.zero_grad()
+            loss.backward()
+            _clip_and_step(ctx, u)

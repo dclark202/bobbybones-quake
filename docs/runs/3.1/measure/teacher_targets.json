@@ -1,0 +1,7374 @@
+{
+ "save": "data/runs/duel_gru_3_0d/keep/policy_end_30d.pt",
+ "maps": [
+  "bloodrun",
+  "aerowalk",
+  "lostworld",
+  "sinister",
+  "furiousheights",
+  "battleforged",
+  "campgrounds",
+  "hektik",
+  "toxicity",
+  "cure"
+ ],
+ "games": 10,
+ "per_map": {
+  "bloodrun": {
+   "seconds": 2077,
+   "score": [
+    [
+     4.0,
+     17.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1836,
+    "pre_frames_equal": 1836,
+    "pre_inputs_equal": 1836,
+    "t0_frames": 612,
+    "t0_equal": 612,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 482,
+    "null_equal": 482,
+    "physics_checks": 16812,
+    "physics_equal": 16812,
+    "b_forced_ok": 1885,
+    "b_forced": 1885,
+    "samples_dropped": {
+     "dead at t0": 2,
+     "dead in the window (frames after kept)": 6
+    }
+   }
+  },
+  "aerowalk": {
+   "seconds": 1916,
+   "score": [
+    [
+     23.0,
+     17.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 2361,
+    "pre_frames_equal": 2361,
+    "pre_inputs_equal": 2361,
+    "t0_frames": 787,
+    "t0_equal": 787,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 627,
+    "null_equal": 627,
+    "physics_checks": 21671,
+    "physics_equal": 21671,
+    "b_forced_ok": 2430,
+    "b_forced": 2430,
+    "samples_dropped": {
+     "dead in the window (frames after kept)": 9,
+     "dead at t0": 1
+    }
+   }
+  },
+  "lostworld": {
+   "seconds": 2117,
+   "score": [
+    [
+     7.0,
+     12.0
+    ]
+   ],
+   "game_frames": [
+    28800
+   ],
+   "proof": {
+    "pre_frames": 1593,
+    "pre_frames_equal": 1593,
+    "pre_inputs_equal": 1593,
+    "t0_frames": 531,
+    "t0_equal": 531,
+    "a_recomputed": 57600,
+    "a_recomputed_equal": 57600,
+    "null_frames": 416,
+    "null_equal": 416,
+    "physics_checks": 14496,
+    "physics_equal": 14496,
+    "b_forced_ok": 1628,
+    "b_forced": 1628,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 1,
+     "the game took no reading of b_item_to_enemy at t0": 1,
+     "the game took no reading of c_even at t0": 1,
+     "the game took no reading of null_own at t0": 1,
+     "dead in the window (frames after kept)": 15,
+     "dead at t0": 1
+    }
+   }
+  },
+  "sinister": {
+   "seconds": 2824,
+   "score": [
+    [
+     15.0,
+     3.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1881,
+    "pre_frames_equal": 1881,
+    "pre_inputs_equal": 1881,
+    "t0_frames": 627,
+    "t0_equal": 627,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 496,
+    "null_equal": 496,
+    "physics_checks": 17278,
+    "physics_equal": 17278,
+    "b_forced_ok": 1936,
+    "b_forced": 1936,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 1,
+     "the game took no reading of b_item_to_enemy at t0": 1,
+     "the game took no reading of c_even at t0": 1,
+     "the game took no reading of null_own at t0": 1,
+     "dead at t0": 1,
+     "dead in the window (frames after kept)": 9
+    }
+   }
+  },
+  "furiousheights": {
+   "seconds": 2741,
+   "score": [
+    [
+     16.0,
+     8.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1953,
+    "pre_frames_equal": 1953,
+    "pre_inputs_equal": 1953,
+    "t0_frames": 651,
+    "t0_equal": 651,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 520,
+    "null_equal": 520,
+    "physics_checks": 17941,
+    "physics_equal": 17941,
+    "b_forced_ok": 2003,
+    "b_forced": 2003,
+    "samples_dropped": {
+     "dead in the window (frames after kept)": 9,
+     "dead at t0": 1
+    }
+   }
+  },
+  "battleforged": {
+   "seconds": 2074,
+   "score": [
+    [
+     15.0,
+     14.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1803,
+    "pre_frames_equal": 1803,
+    "pre_inputs_equal": 1803,
+    "t0_frames": 601,
+    "t0_equal": 601,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 471,
+    "null_equal": 471,
+    "physics_checks": 16453,
+    "physics_equal": 16453,
+    "b_forced_ok": 1840,
+    "b_forced": 1840,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 1,
+     "the game took no reading of b_item_to_enemy at t0": 1,
+     "the game took no reading of c_even at t0": 1,
+     "the game took no reading of null_own at t0": 1,
+     "dead in the window (frames after kept)": 9,
+     "dead at t0": 1
+    }
+   }
+  },
+  "campgrounds": {
+   "seconds": 2423,
+   "score": [
+    [
+     13.0,
+     12.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1827,
+    "pre_frames_equal": 1827,
+    "pre_inputs_equal": 1827,
+    "t0_frames": 609,
+    "t0_equal": 609,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 481,
+    "null_equal": 481,
+    "physics_checks": 16655,
+    "physics_equal": 16655,
+    "b_forced_ok": 1865,
+    "b_forced": 1865,
+    "samples_dropped": {
+     "dead in the window (frames after kept)": 14,
+     "dead at t0": 3
+    }
+   }
+  },
+  "hektik": {
+   "seconds": 2111,
+   "score": [
+    [
+     19.0,
+     21.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 2292,
+    "pre_frames_equal": 2292,
+    "pre_inputs_equal": 2292,
+    "t0_frames": 764,
+    "t0_equal": 764,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 600,
+    "null_equal": 600,
+    "physics_checks": 20851,
+    "physics_equal": 20851,
+    "b_forced_ok": 2361,
+    "b_forced": 2361,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 2,
+     "the game took no reading of b_item_to_enemy at t0": 2,
+     "the game took no reading of c_even at t0": 2,
+     "the game took no reading of null_own at t0": 1,
+     "dead in the window (frames after kept)": 34,
+     "dead at t0": 2
+    }
+   }
+  },
+  "toxicity": {
+   "seconds": 1617,
+   "score": [
+    [
+     15.0,
+     20.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 2139,
+    "pre_frames_equal": 2139,
+    "pre_inputs_equal": 2139,
+    "t0_frames": 713,
+    "t0_equal": 713,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 548,
+    "null_equal": 548,
+    "physics_checks": 19394,
+    "physics_equal": 19394,
+    "b_forced_ok": 2189,
+    "b_forced": 2189,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 1,
+     "the game took no reading of b_item_to_enemy at t0": 1,
+     "the game took no reading of c_even at t0": 1,
+     "the game took no reading of null_own at t0": 1,
+     "dead at t0": 3,
+     "dead in the window (frames after kept)": 16
+    }
+   }
+  },
+  "cure": {
+   "seconds": 2124,
+   "score": [
+    [
+     22.0,
+     1.0
+    ]
+   ],
+   "game_frames": [
+    24000
+   ],
+   "proof": {
+    "pre_frames": 1791,
+    "pre_frames_equal": 1791,
+    "pre_inputs_equal": 1791,
+    "t0_frames": 597,
+    "t0_equal": 597,
+    "a_recomputed": 48000,
+    "a_recomputed_equal": 48000,
+    "null_frames": 465,
+    "null_equal": 465,
+    "physics_checks": 16386,
+    "physics_equal": 16386,
+    "b_forced_ok": 1838,
+    "b_forced": 1838,
+    "samples_dropped": {
+     "the game took no reading of a_second at t0": 1,
+     "the game took no reading of b_item_to_enemy at t0": 1,
+     "the game took no reading of c_even at t0": 1,
+     "the game took no reading of null_own at t0": 1,
+     "dead in the window (frames after kept)": 12,
+     "dead at t0": 1
+    }
+   }
+  }
+ },
+ "seat_settings": {
+  "he": {
+   "hold": 8.0,
+   "contact": 1.0,
+   "wown": 1.0,
+   "react_ms": 100.0,
+   "acquire_ms": 175.0
+  },
+  "opp": {
+   "hold": 8.0,
+   "contact": 1.0,
+   "wown": 1.0,
+   "react_ms": 100.0,
+   "acquire_ms": 175.0
+  }
+ },
+ "measurement_1": {
+  "readings": 61880,
+  "readings_alive": 58925,
+  "maps": 10,
+  "games": 10,
+  "seats": 20,
+  "note": "a reading: a frame whose step took his target (env.intent_live); scores: the 9 targets that are not holding places; entropy in nats (the most for 9 targets: ln 9 = 2.197)",
+  "all": {
+   "readings": 61880,
+   "top_p_mean": 0.8946,
+   "top_p_median": 0.99,
+   "top_p_p10": 0.6045,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.9573,
+   "share_top_over_0_8": 0.7853,
+   "share_top_over_0_95": 0.6302,
+   "entropy_nats_mean": 0.2822,
+   "entropy_nats_median": 0.0617,
+   "gap_first_second_median": 4.8699
+  },
+  "alive_only": {
+   "readings": 58925,
+   "top_p_mean": 0.8982,
+   "top_p_median": 0.9916,
+   "top_p_p10": 0.6107,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.9592,
+   "share_top_over_0_8": 0.7924,
+   "share_top_over_0_95": 0.6416,
+   "entropy_nats_mean": 0.2724,
+   "entropy_nats_median": 0.0527,
+   "gap_first_second_median": 5.0553
+  },
+  "enemy_in_view": {
+   "readings": 10625,
+   "top_p_mean": 0.8607,
+   "top_p_median": 0.9584,
+   "top_p_p10": 0.5516,
+   "top_p_p90": 0.9999,
+   "share_top_over_0_5": 0.9364,
+   "share_top_over_0_8": 0.7153,
+   "share_top_over_0_95": 0.52,
+   "entropy_nats_mean": 0.3746,
+   "entropy_nats_median": 0.2033,
+   "gap_first_second_median": 3.4912
+  },
+  "enemy_not_in_view": {
+   "readings": 51255,
+   "top_p_mean": 0.9017,
+   "top_p_median": 0.9933,
+   "top_p_p10": 0.6197,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.9616,
+   "share_top_over_0_8": 0.7998,
+   "share_top_over_0_95": 0.653,
+   "entropy_nats_mean": 0.2631,
+   "entropy_nats_median": 0.0436,
+   "gap_first_second_median": 5.2739
+  },
+  "stack_ahead": {
+   "readings": 25047,
+   "top_p_mean": 0.8957,
+   "top_p_median": 0.9888,
+   "top_p_p10": 0.6145,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.9624,
+   "share_top_over_0_8": 0.7865,
+   "share_top_over_0_95": 0.6257,
+   "entropy_nats_mean": 0.2771,
+   "entropy_nats_median": 0.0675,
+   "gap_first_second_median": 4.7149
+  },
+  "stack_level": {
+   "readings": 11846,
+   "top_p_mean": 0.8959,
+   "top_p_median": 0.9923,
+   "top_p_p10": 0.5985,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.9536,
+   "share_top_over_0_8": 0.7914,
+   "share_top_over_0_95": 0.641,
+   "entropy_nats_mean": 0.278,
+   "entropy_nats_median": 0.0491,
+   "gap_first_second_median": 5.129
+  },
+  "stack_behind": {
+   "readings": 24987,
+   "top_p_mean": 0.8929,
+   "top_p_median": 0.9901,
+   "top_p_p10": 0.597,
+   "top_p_p90": 1.0,
+   "share_top_over_0_5": 0.954,
+   "share_top_over_0_8": 0.7812,
+   "share_top_over_0_95": 0.6296,
+   "entropy_nats_mean": 0.2895,
+   "entropy_nats_median": 0.0619,
+   "gap_first_second_median": 4.9175
+  },
+  "stack_rule": "teacher/train/rollout_step30.py 317-318 with aux_track30.py 21-27: effective stack min(health + armor, 3 x health) (each at least 0), his minus the enemy's, binned at -75, -25, 25, 75: ahead >= 25, level -25 to 25, behind < -25",
+  "by_top_target": {
+   "none": {
+    "share": 0.0214,
+    "readings": 1325,
+    "top_p_mean": 0.7594
+   },
+   "mega": {
+    "share": 0.1345,
+    "readings": 8322,
+    "top_p_mean": 0.9264
+   },
+   "red armor": {
+    "share": 0.1997,
+    "readings": 12358,
+    "top_p_mean": 0.9169
+   },
+   "rocket": {
+    "share": 0.0756,
+    "readings": 4676,
+    "top_p_mean": 0.8689
+   },
+   "rail": {
+    "share": 0.0319,
+    "readings": 1975,
+    "top_p_mean": 0.798
+   },
+   "lightning": {
+    "share": 0.1604,
+    "readings": 9926,
+    "top_p_mean": 0.9298
+   },
+   "yellow armor": {
+    "share": 0.1824,
+    "readings": 11290,
+    "top_p_mean": 0.9004
+   },
+   "yellow armor 2": {
+    "share": 0.1052,
+    "readings": 6508,
+    "top_p_mean": 0.8758
+   },
+   "the enemy": {
+    "share": 0.0889,
+    "readings": 5500,
+    "top_p_mean": 0.8327
+   }
+  },
+  "held_is_top_without_random_numbers": {
+   "share": 0.8956,
+   "readings": 61880,
+   "alive_only": 0.8998,
+   "held_is_a_holding_place": 0
+  },
+  "by_map": {
+   "bloodrun": 6048,
+   "aerowalk": 6118,
+   "lostworld": 7252,
+   "sinister": 6044,
+   "furiousheights": 6050,
+   "battleforged": 6069,
+   "campgrounds": 6052,
+   "hektik": 6097,
+   "toxicity": 6095,
+   "cure": 6055
+  },
+  "enemy_in_view_readings": 10625
+ },
+ "measurement_2": {
+  "samples": 6476,
+  "samples_valid": 6460,
+  "frames": 158103,
+  "maps": 10,
+  "samples_in_contact": 4695,
+  "samples_out_of_contact": 1765,
+  "samples_by_map": {
+   "aerowalk": 786,
+   "battleforged": 599,
+   "bloodrun": 609,
+   "campgrounds": 605,
+   "cure": 595,
+   "furiousheights": 650,
+   "hektik": 756,
+   "lostworld": 528,
+   "sinister": 625,
+   "toxicity": 707
+  },
+  "proof": {
+   "pre_frames": 19476,
+   "pre_frames_equal": 19476,
+   "pre_inputs_equal": 19476,
+   "t0_frames": 6492,
+   "t0_equal": 6492,
+   "a_recomputed": 489600,
+   "a_recomputed_equal": 489600,
+   "null_frames": 5106,
+   "null_equal": 5106,
+   "physics_checks": 177937,
+   "physics_equal": 177937,
+   "b_forced_ok": 19975,
+   "b_forced": 19975,
+   "samples_dropped": {
+    "dead at t0": 16,
+    "dead in the window (frames after kept)": 133,
+    "the game took no reading of a_second at t0": 7,
+    "the game took no reading of b_item_to_enemy at t0": 7,
+    "the game took no reading of c_even at t0": 7,
+    "the game took no reading of null_own at t0": 6
+   }
+  },
+  "by_alternative": {
+   "a_second": {
+    "all": {
+     "frame_1": {
+      "frames": 6460,
+      "samples": 6460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2001,
+        "median": 0.0087,
+        "p90": 0.8812
+       },
+       "strafe": {
+        "mean": 0.2787,
+        "median": 0.0502,
+        "p90": 0.9542
+       },
+       "jump/crouch": {
+        "mean": 0.0244,
+        "median": 0.0,
+        "p90": 0.005
+       },
+       "turn": {
+        "mean": 0.4854,
+        "median": 0.4733,
+        "p90": 0.8798
+       },
+       "pitch": {
+        "mean": 0.3357,
+        "median": 0.3132,
+        "p90": 0.5966
+       },
+       "fire": {
+        "mean": 0.0172,
+        "median": 0.0,
+        "p90": 0.0042
+       },
+       "weapon key": {
+        "mean": 0.1305,
+        "median": 0.1,
+        "p90": 0.2631
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0787,
+        "median": 0.0005,
+        "p90": 0.2947
+       },
+       "strafe": {
+        "mean": 0.0684,
+        "median": 0.0009,
+        "p90": 0.2435
+       },
+       "jump/crouch": {
+        "mean": 0.0099,
+        "median": 0.0,
+        "p90": 0.0011
+       },
+       "turn": {
+        "mean": 0.3542,
+        "median": 0.3202,
+        "p90": 0.6824
+       },
+       "pitch": {
+        "mean": 0.3246,
+        "median": 0.3002,
+        "p90": 0.5795
+       },
+       "fire": {
+        "mean": 0.0172,
+        "median": 0.0,
+        "p90": 0.0042
+       },
+       "weapon key": {
+        "mean": 0.1305,
+        "median": 0.1,
+        "p90": 0.2631
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1474,
+        "median": 0.003,
+        "p90": 0.6527
+       },
+       "strafe": {
+        "mean": 0.2337,
+        "median": 0.0254,
+        "p90": 0.8905
+       },
+       "jump/crouch": {
+        "mean": 0.0227,
+        "median": 0.0,
+        "p90": 0.0043
+       },
+       "turn": {
+        "mean": 0.3068,
+        "median": 0.2492,
+        "p90": 0.681
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.002
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0319,
+        "median": 0.0257,
+        "p90": 0.0645
+       },
+       "pitch": {
+        "mean": 0.0441,
+        "median": 0.0344,
+        "p90": 0.089
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1952,
+       "strafe": 0.2755,
+       "jump/crouch": 0.0218,
+       "turn": 0.5845,
+       "pitch": 0.4554,
+       "fire": 0.0159,
+       "weapon key": 0.2423,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.1825,
+       "legs": 1.4762,
+       "part": 0.0663
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 51273,
+      "samples": 6460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2086,
+        "median": 0.0085,
+        "p90": 0.9
+       },
+       "strafe": {
+        "mean": 0.2909,
+        "median": 0.0586,
+        "p90": 0.9607
+       },
+       "jump/crouch": {
+        "mean": 0.0267,
+        "median": 0.0,
+        "p90": 0.0065
+       },
+       "turn": {
+        "mean": 0.5126,
+        "median": 0.5068,
+        "p90": 0.9033
+       },
+       "pitch": {
+        "mean": 0.3862,
+        "median": 0.366,
+        "p90": 0.6698
+       },
+       "fire": {
+        "mean": 0.0216,
+        "median": 0.0,
+        "p90": 0.0062
+       },
+       "weapon key": {
+        "mean": 0.1469,
+        "median": 0.1162,
+        "p90": 0.2938
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0859,
+        "median": 0.0006,
+        "p90": 0.3262
+       },
+       "strafe": {
+        "mean": 0.0751,
+        "median": 0.001,
+        "p90": 0.2741
+       },
+       "jump/crouch": {
+        "mean": 0.01,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.3877,
+        "median": 0.3612,
+        "p90": 0.722
+       },
+       "pitch": {
+        "mean": 0.3723,
+        "median": 0.3504,
+        "p90": 0.6503
+       },
+       "fire": {
+        "mean": 0.0216,
+        "median": 0.0,
+        "p90": 0.0062
+       },
+       "weapon key": {
+        "mean": 0.1469,
+        "median": 0.1162,
+        "p90": 0.2938
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1437,
+        "median": 0.003,
+        "p90": 0.6411
+       },
+       "strafe": {
+        "mean": 0.2323,
+        "median": 0.0259,
+        "p90": 0.8872
+       },
+       "jump/crouch": {
+        "mean": 0.024,
+        "median": 0.0,
+        "p90": 0.0058
+       },
+       "turn": {
+        "mean": 0.3111,
+        "median": 0.2565,
+        "p90": 0.6843
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "strafe": {
+        "mean": 0.0009,
+        "median": 0.0,
+        "p90": 0.0028
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0365,
+        "median": 0.0296,
+        "p90": 0.0728
+       },
+       "pitch": {
+        "mean": 0.0514,
+        "median": 0.0403,
+        "p90": 0.1034
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2059,
+       "strafe": 0.2878,
+       "jump/crouch": 0.0243,
+       "turn": 0.614,
+       "pitch": 0.5249,
+       "fire": 0.021,
+       "weapon key": 0.2782,
+       "walk": 0.0002
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3101,
+       "legs": 1.5603,
+       "part": 0.077
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 4695,
+      "samples": 4695,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2138,
+        "median": 0.0166,
+        "p90": 0.8892
+       },
+       "strafe": {
+        "mean": 0.2561,
+        "median": 0.0398,
+        "p90": 0.9317
+       },
+       "jump/crouch": {
+        "mean": 0.021,
+        "median": 0.0,
+        "p90": 0.0043
+       },
+       "turn": {
+        "mean": 0.464,
+        "median": 0.451,
+        "p90": 0.8502
+       },
+       "pitch": {
+        "mean": 0.3392,
+        "median": 0.3137,
+        "p90": 0.605
+       },
+       "fire": {
+        "mean": 0.0237,
+        "median": 0.0,
+        "p90": 0.0156
+       },
+       "weapon key": {
+        "mean": 0.1278,
+        "median": 0.0977,
+        "p90": 0.255
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0904,
+        "median": 0.0016,
+        "p90": 0.3346
+       },
+       "strafe": {
+        "mean": 0.067,
+        "median": 0.0009,
+        "p90": 0.2378
+       },
+       "jump/crouch": {
+        "mean": 0.0091,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.359,
+        "median": 0.3276,
+        "p90": 0.7018
+       },
+       "pitch": {
+        "mean": 0.3278,
+        "median": 0.3023,
+        "p90": 0.5868
+       },
+       "fire": {
+        "mean": 0.0237,
+        "median": 0.0,
+        "p90": 0.0156
+       },
+       "weapon key": {
+        "mean": 0.1278,
+        "median": 0.0977,
+        "p90": 0.255
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1562,
+        "median": 0.0066,
+        "p90": 0.6603
+       },
+       "strafe": {
+        "mean": 0.2118,
+        "median": 0.0183,
+        "p90": 0.8427
+       },
+       "jump/crouch": {
+        "mean": 0.0202,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "turn": {
+        "mean": 0.2788,
+        "median": 0.2263,
+        "p90": 0.6099
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0024
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0311,
+        "median": 0.025,
+        "p90": 0.063
+       },
+       "pitch": {
+        "mean": 0.046,
+        "median": 0.0359,
+        "p90": 0.093
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2096,
+       "strafe": 0.2552,
+       "jump/crouch": 0.0179,
+       "turn": 0.561,
+       "pitch": 0.4507,
+       "fire": 0.0219,
+       "weapon key": 0.2311,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.1708,
+       "legs": 1.3505,
+       "part": 0.0655
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 37210,
+      "samples": 4695,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.223,
+        "median": 0.0169,
+        "p90": 0.9043
+       },
+       "strafe": {
+        "mean": 0.266,
+        "median": 0.0423,
+        "p90": 0.9381
+       },
+       "jump/crouch": {
+        "mean": 0.0237,
+        "median": 0.0,
+        "p90": 0.0059
+       },
+       "turn": {
+        "mean": 0.4928,
+        "median": 0.4866,
+        "p90": 0.8791
+       },
+       "pitch": {
+        "mean": 0.3882,
+        "median": 0.3684,
+        "p90": 0.6745
+       },
+       "fire": {
+        "mean": 0.0296,
+        "median": 0.0,
+        "p90": 0.0277
+       },
+       "weapon key": {
+        "mean": 0.1442,
+        "median": 0.1149,
+        "p90": 0.2848
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0985,
+        "median": 0.0018,
+        "p90": 0.3827
+       },
+       "strafe": {
+        "mean": 0.0737,
+        "median": 0.0011,
+        "p90": 0.2672
+       },
+       "jump/crouch": {
+        "mean": 0.0096,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.3926,
+        "median": 0.3679,
+        "p90": 0.7408
+       },
+       "pitch": {
+        "mean": 0.3739,
+        "median": 0.3517,
+        "p90": 0.654
+       },
+       "fire": {
+        "mean": 0.0296,
+        "median": 0.0,
+        "p90": 0.0279
+       },
+       "weapon key": {
+        "mean": 0.1442,
+        "median": 0.1149,
+        "p90": 0.2848
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1537,
+        "median": 0.0066,
+        "p90": 0.6605
+       },
+       "strafe": {
+        "mean": 0.2083,
+        "median": 0.0168,
+        "p90": 0.8342
+       },
+       "jump/crouch": {
+        "mean": 0.0212,
+        "median": 0.0,
+        "p90": 0.005
+       },
+       "turn": {
+        "mean": 0.284,
+        "median": 0.2328,
+        "p90": 0.6158
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0026
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.036,
+        "median": 0.0291,
+        "p90": 0.0723
+       },
+       "pitch": {
+        "mean": 0.0538,
+        "median": 0.0423,
+        "p90": 0.1077
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2207,
+       "strafe": 0.2631,
+       "jump/crouch": 0.021,
+       "turn": 0.5906,
+       "pitch": 0.5209,
+       "fire": 0.029,
+       "weapon key": 0.2664,
+       "walk": 0.0002
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3032,
+       "legs": 1.4323,
+       "part": 0.0766
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 1765,
+      "samples": 1765,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1637,
+        "median": 0.0006,
+        "p90": 0.8491
+       },
+       "strafe": {
+        "mean": 0.3389,
+        "median": 0.1131,
+        "p90": 0.9865
+       },
+       "jump/crouch": {
+        "mean": 0.0334,
+        "median": 0.0,
+        "p90": 0.0084
+       },
+       "turn": {
+        "mean": 0.5423,
+        "median": 0.5374,
+        "p90": 0.9396
+       },
+       "pitch": {
+        "mean": 0.3265,
+        "median": 0.311,
+        "p90": 0.5759
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1376,
+        "median": 0.1065,
+        "p90": 0.2819
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0476,
+        "median": 0.0,
+        "p90": 0.1131
+       },
+       "strafe": {
+        "mean": 0.0722,
+        "median": 0.0008,
+        "p90": 0.2607
+       },
+       "jump/crouch": {
+        "mean": 0.0119,
+        "median": 0.0,
+        "p90": 0.0011
+       },
+       "turn": {
+        "mean": 0.3417,
+        "median": 0.3047,
+        "p90": 0.6218
+       },
+       "pitch": {
+        "mean": 0.3162,
+        "median": 0.2965,
+        "p90": 0.5609
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1376,
+        "median": 0.1065,
+        "p90": 0.2819
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.124,
+        "median": 0.0002,
+        "p90": 0.6121
+       },
+       "strafe": {
+        "mean": 0.292,
+        "median": 0.0666,
+        "p90": 0.9586
+       },
+       "jump/crouch": {
+        "mean": 0.0294,
+        "median": 0.0,
+        "p90": 0.0068
+       },
+       "turn": {
+        "mean": 0.3814,
+        "median": 0.3169,
+        "p90": 0.8247
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0009
+       },
+       "strafe": {
+        "mean": 0.0009,
+        "median": 0.0,
+        "p90": 0.0028
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0342,
+        "median": 0.0274,
+        "p90": 0.0683
+       },
+       "pitch": {
+        "mean": 0.039,
+        "median": 0.0303,
+        "p90": 0.0774
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1569,
+       "strafe": 0.3297,
+       "jump/crouch": 0.0323,
+       "turn": 0.647,
+       "pitch": 0.468,
+       "fire": 0.0,
+       "weapon key": 0.272,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2136,
+       "legs": 1.8106,
+       "part": 0.0686
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 14063,
+      "samples": 1765,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1707,
+        "median": 0.0005,
+        "p90": 0.8862
+       },
+       "strafe": {
+        "mean": 0.3568,
+        "median": 0.1459,
+        "p90": 0.9907
+       },
+       "jump/crouch": {
+        "mean": 0.0347,
+        "median": 0.0,
+        "p90": 0.0083
+       },
+       "turn": {
+        "mean": 0.565,
+        "median": 0.5608,
+        "p90": 0.9517
+       },
+       "pitch": {
+        "mean": 0.381,
+        "median": 0.3605,
+        "p90": 0.6586
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1539,
+        "median": 0.1201,
+        "p90": 0.3149
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0526,
+        "median": 0.0,
+        "p90": 0.1236
+       },
+       "strafe": {
+        "mean": 0.0788,
+        "median": 0.0009,
+        "p90": 0.2994
+       },
+       "jump/crouch": {
+        "mean": 0.0111,
+        "median": 0.0,
+        "p90": 0.0008
+       },
+       "turn": {
+        "mean": 0.3746,
+        "median": 0.3478,
+        "p90": 0.6704
+       },
+       "pitch": {
+        "mean": 0.3678,
+        "median": 0.3473,
+        "p90": 0.639
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1539,
+        "median": 0.1201,
+        "p90": 0.3149
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1171,
+        "median": 0.0002,
+        "p90": 0.5576
+       },
+       "strafe": {
+        "mean": 0.2957,
+        "median": 0.0784,
+        "p90": 0.9613
+       },
+       "jump/crouch": {
+        "mean": 0.0313,
+        "median": 0.0,
+        "p90": 0.0081
+       },
+       "turn": {
+        "mean": 0.3827,
+        "median": 0.3248,
+        "p90": 0.823
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "strafe": {
+        "mean": 0.0009,
+        "median": 0.0,
+        "p90": 0.0032
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0378,
+        "median": 0.0308,
+        "p90": 0.074
+       },
+       "pitch": {
+        "mean": 0.0452,
+        "median": 0.0351,
+        "p90": 0.0908
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.167,
+       "strafe": 0.3531,
+       "jump/crouch": 0.0328,
+       "turn": 0.6759,
+       "pitch": 0.5354,
+       "fire": 0.0,
+       "weapon key": 0.3096,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3284,
+       "legs": 1.8988,
+       "part": 0.0781
+      }
+     }
+    }
+   },
+   "b_item_to_enemy": {
+    "all": {
+     "frame_1": {
+      "frames": 5624,
+      "samples": 5624,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1964,
+        "median": 0.0053,
+        "p90": 0.8943
+       },
+       "strafe": {
+        "mean": 0.2723,
+        "median": 0.0331,
+        "p90": 0.9651
+       },
+       "jump/crouch": {
+        "mean": 0.0227,
+        "median": 0.0,
+        "p90": 0.0055
+       },
+       "turn": {
+        "mean": 0.4621,
+        "median": 0.4302,
+        "p90": 0.8874
+       },
+       "pitch": {
+        "mean": 0.304,
+        "median": 0.2792,
+        "p90": 0.547
+       },
+       "fire": {
+        "mean": 0.0152,
+        "median": 0.0,
+        "p90": 0.0031
+       },
+       "weapon key": {
+        "mean": 0.1206,
+        "median": 0.0946,
+        "p90": 0.2406
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.073,
+        "median": 0.0003,
+        "p90": 0.2643
+       },
+       "strafe": {
+        "mean": 0.0583,
+        "median": 0.0006,
+        "p90": 0.1997
+       },
+       "jump/crouch": {
+        "mean": 0.0091,
+        "median": 0.0,
+        "p90": 0.0008
+       },
+       "turn": {
+        "mean": 0.3304,
+        "median": 0.2964,
+        "p90": 0.6447
+       },
+       "pitch": {
+        "mean": 0.294,
+        "median": 0.2679,
+        "p90": 0.5271
+       },
+       "fire": {
+        "mean": 0.0152,
+        "median": 0.0,
+        "p90": 0.0031
+       },
+       "weapon key": {
+        "mean": 0.1206,
+        "median": 0.0946,
+        "p90": 0.2406
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1408,
+        "median": 0.002,
+        "p90": 0.6446
+       },
+       "strafe": {
+        "mean": 0.2208,
+        "median": 0.014,
+        "p90": 0.9092
+       },
+       "jump/crouch": {
+        "mean": 0.021,
+        "median": 0.0,
+        "p90": 0.0042
+       },
+       "turn": {
+        "mean": 0.2974,
+        "median": 0.2288,
+        "p90": 0.7022
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0018
+       },
+       "strafe": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0019
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0297,
+        "median": 0.0237,
+        "p90": 0.0602
+       },
+       "pitch": {
+        "mean": 0.0397,
+        "median": 0.031,
+        "p90": 0.0804
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1942,
+       "strafe": 0.2678,
+       "jump/crouch": 0.0204,
+       "turn": 0.5452,
+       "pitch": 0.42,
+       "fire": 0.0144,
+       "weapon key": 0.2201,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.087,
+       "legs": 1.2988,
+       "part": 0.0605
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 44594,
+      "samples": 5624,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.202,
+        "median": 0.0058,
+        "p90": 0.9049
+       },
+       "strafe": {
+        "mean": 0.2831,
+        "median": 0.0375,
+        "p90": 0.976
+       },
+       "jump/crouch": {
+        "mean": 0.0257,
+        "median": 0.0,
+        "p90": 0.0055
+       },
+       "turn": {
+        "mean": 0.4869,
+        "median": 0.4631,
+        "p90": 0.906
+       },
+       "pitch": {
+        "mean": 0.3489,
+        "median": 0.3252,
+        "p90": 0.6212
+       },
+       "fire": {
+        "mean": 0.0201,
+        "median": 0.0,
+        "p90": 0.0058
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1106,
+        "p90": 0.2803
+       },
+       "walk": {
+        "mean": 0.0003,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.081,
+        "median": 0.0004,
+        "p90": 0.2998
+       },
+       "strafe": {
+        "mean": 0.0638,
+        "median": 0.0007,
+        "p90": 0.2203
+       },
+       "jump/crouch": {
+        "mean": 0.0098,
+        "median": 0.0,
+        "p90": 0.0009
+       },
+       "turn": {
+        "mean": 0.3617,
+        "median": 0.3294,
+        "p90": 0.6877
+       },
+       "pitch": {
+        "mean": 0.3358,
+        "median": 0.3104,
+        "p90": 0.6013
+       },
+       "fire": {
+        "mean": 0.0201,
+        "median": 0.0,
+        "p90": 0.0058
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1106,
+        "p90": 0.2803
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1364,
+        "median": 0.0019,
+        "p90": 0.6126
+       },
+       "strafe": {
+        "mean": 0.2217,
+        "median": 0.0149,
+        "p90": 0.9005
+       },
+       "jump/crouch": {
+        "mean": 0.0225,
+        "median": 0.0,
+        "p90": 0.0043
+       },
+       "turn": {
+        "mean": 0.2981,
+        "median": 0.2318,
+        "p90": 0.6978
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0019
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0345,
+        "median": 0.0276,
+        "p90": 0.0694
+       },
+       "pitch": {
+        "mean": 0.0469,
+        "median": 0.0366,
+        "p90": 0.0949
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1992,
+       "strafe": 0.2792,
+       "jump/crouch": 0.0241,
+       "turn": 0.5794,
+       "pitch": 0.4707,
+       "fire": 0.0191,
+       "weapon key": 0.2556,
+       "walk": 0.0002
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2159,
+       "legs": 1.3789,
+       "part": 0.0712
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 3972,
+      "samples": 3972,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2111,
+        "median": 0.0137,
+        "p90": 0.8894
+       },
+       "strafe": {
+        "mean": 0.2632,
+        "median": 0.0352,
+        "p90": 0.941
+       },
+       "jump/crouch": {
+        "mean": 0.0209,
+        "median": 0.0,
+        "p90": 0.0056
+       },
+       "turn": {
+        "mean": 0.445,
+        "median": 0.417,
+        "p90": 0.8523
+       },
+       "pitch": {
+        "mean": 0.3132,
+        "median": 0.2892,
+        "p90": 0.5627
+       },
+       "fire": {
+        "mean": 0.0214,
+        "median": 0.0,
+        "p90": 0.0159
+       },
+       "weapon key": {
+        "mean": 0.1193,
+        "median": 0.095,
+        "p90": 0.2338
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0846,
+        "median": 0.0014,
+        "p90": 0.3075
+       },
+       "strafe": {
+        "mean": 0.0571,
+        "median": 0.0007,
+        "p90": 0.1969
+       },
+       "jump/crouch": {
+        "mean": 0.0086,
+        "median": 0.0,
+        "p90": 0.0009
+       },
+       "turn": {
+        "mean": 0.341,
+        "median": 0.3066,
+        "p90": 0.6662
+       },
+       "pitch": {
+        "mean": 0.3026,
+        "median": 0.2785,
+        "p90": 0.5345
+       },
+       "fire": {
+        "mean": 0.0214,
+        "median": 0.0,
+        "p90": 0.0159
+       },
+       "weapon key": {
+        "mean": 0.1193,
+        "median": 0.095,
+        "p90": 0.2338
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1512,
+        "median": 0.0054,
+        "p90": 0.6619
+       },
+       "strafe": {
+        "mean": 0.2066,
+        "median": 0.0136,
+        "p90": 0.8588
+       },
+       "jump/crouch": {
+        "mean": 0.0192,
+        "median": 0.0,
+        "p90": 0.0045
+       },
+       "turn": {
+        "mean": 0.274,
+        "median": 0.2138,
+        "p90": 0.6293
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0024
+       },
+       "strafe": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0019
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0293,
+        "median": 0.0239,
+        "p90": 0.0592
+       },
+       "pitch": {
+        "mean": 0.0421,
+        "median": 0.0329,
+        "p90": 0.0854
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.209,
+       "strafe": 0.2586,
+       "jump/crouch": 0.0186,
+       "turn": 0.5312,
+       "pitch": 0.4255,
+       "fire": 0.0204,
+       "weapon key": 0.212,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0885,
+       "legs": 1.2834,
+       "part": 0.0605
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 31435,
+      "samples": 3972,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2163,
+        "median": 0.0153,
+        "p90": 0.9014
+       },
+       "strafe": {
+        "mean": 0.2708,
+        "median": 0.0359,
+        "p90": 0.9591
+       },
+       "jump/crouch": {
+        "mean": 0.024,
+        "median": 0.0,
+        "p90": 0.0061
+       },
+       "turn": {
+        "mean": 0.471,
+        "median": 0.4509,
+        "p90": 0.874
+       },
+       "pitch": {
+        "mean": 0.3576,
+        "median": 0.3348,
+        "p90": 0.632
+       },
+       "fire": {
+        "mean": 0.0284,
+        "median": 0.0,
+        "p90": 0.028
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1116,
+        "p90": 0.2767
+       },
+       "walk": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0936,
+        "median": 0.0015,
+        "p90": 0.3587
+       },
+       "strafe": {
+        "mean": 0.0611,
+        "median": 0.0007,
+        "p90": 0.2101
+       },
+       "jump/crouch": {
+        "mean": 0.0095,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.3717,
+        "median": 0.3415,
+        "p90": 0.7066
+       },
+       "pitch": {
+        "mean": 0.344,
+        "median": 0.3196,
+        "p90": 0.613
+       },
+       "fire": {
+        "mean": 0.0284,
+        "median": 0.0,
+        "p90": 0.0279
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1116,
+        "p90": 0.2767
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1474,
+        "median": 0.0054,
+        "p90": 0.6431
+       },
+       "strafe": {
+        "mean": 0.2045,
+        "median": 0.0131,
+        "p90": 0.8434
+       },
+       "jump/crouch": {
+        "mean": 0.021,
+        "median": 0.0,
+        "p90": 0.005
+       },
+       "turn": {
+        "mean": 0.2748,
+        "median": 0.216,
+        "p90": 0.6182
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0003,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0024
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0344,
+        "median": 0.0274,
+        "p90": 0.069
+       },
+       "pitch": {
+        "mean": 0.0497,
+        "median": 0.039,
+        "p90": 0.1001
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2127,
+       "strafe": 0.2666,
+       "jump/crouch": 0.0223,
+       "turn": 0.5646,
+       "pitch": 0.4767,
+       "fire": 0.0271,
+       "weapon key": 0.2522,
+       "walk": 0.0003
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2245,
+       "legs": 1.3635,
+       "part": 0.0715
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 1652,
+      "samples": 1652,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.161,
+        "median": 0.0001,
+        "p90": 0.9072
+       },
+       "strafe": {
+        "mean": 0.2941,
+        "median": 0.0266,
+        "p90": 0.9938
+       },
+       "jump/crouch": {
+        "mean": 0.027,
+        "median": 0.0,
+        "p90": 0.0047
+       },
+       "turn": {
+        "mean": 0.5032,
+        "median": 0.4728,
+        "p90": 0.9567
+       },
+       "pitch": {
+        "mean": 0.2817,
+        "median": 0.2593,
+        "p90": 0.5125
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1236,
+        "median": 0.0932,
+        "p90": 0.255
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0451,
+        "median": 0.0,
+        "p90": 0.0924
+       },
+       "strafe": {
+        "mean": 0.0611,
+        "median": 0.0006,
+        "p90": 0.2081
+       },
+       "jump/crouch": {
+        "mean": 0.0105,
+        "median": 0.0,
+        "p90": 0.0004
+       },
+       "turn": {
+        "mean": 0.3051,
+        "median": 0.2692,
+        "p90": 0.5741
+       },
+       "pitch": {
+        "mean": 0.2731,
+        "median": 0.2479,
+        "p90": 0.5023
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1236,
+        "median": 0.0932,
+        "p90": 0.255
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1158,
+        "median": 0.0001,
+        "p90": 0.5457
+       },
+       "strafe": {
+        "mean": 0.2549,
+        "median": 0.016,
+        "p90": 0.9762
+       },
+       "jump/crouch": {
+        "mean": 0.0252,
+        "median": 0.0,
+        "p90": 0.0035
+       },
+       "turn": {
+        "mean": 0.3535,
+        "median": 0.2735,
+        "p90": 0.8343
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "strafe": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0018
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0307,
+        "median": 0.0232,
+        "p90": 0.0632
+       },
+       "pitch": {
+        "mean": 0.0339,
+        "median": 0.0267,
+        "p90": 0.0664
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1586,
+       "strafe": 0.29,
+       "jump/crouch": 0.0248,
+       "turn": 0.5787,
+       "pitch": 0.4068,
+       "fire": 0.0,
+       "weapon key": 0.2397,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0836,
+       "legs": 1.3356,
+       "part": 0.0607
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 13159,
+      "samples": 1652,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1679,
+        "median": 0.0001,
+        "p90": 0.9146
+       },
+       "strafe": {
+        "mean": 0.3124,
+        "median": 0.0431,
+        "p90": 0.9947
+       },
+       "jump/crouch": {
+        "mean": 0.0298,
+        "median": 0.0,
+        "p90": 0.0039
+       },
+       "turn": {
+        "mean": 0.5249,
+        "median": 0.4975,
+        "p90": 0.9559
+       },
+       "pitch": {
+        "mean": 0.3282,
+        "median": 0.3013,
+        "p90": 0.5896
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1082,
+        "p90": 0.2894
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0507,
+        "median": 0.0,
+        "p90": 0.1079
+       },
+       "strafe": {
+        "mean": 0.0702,
+        "median": 0.0006,
+        "p90": 0.2504
+       },
+       "jump/crouch": {
+        "mean": 0.0105,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "turn": {
+        "mean": 0.3377,
+        "median": 0.3026,
+        "p90": 0.6311
+       },
+       "pitch": {
+        "mean": 0.3164,
+        "median": 0.2888,
+        "p90": 0.5674
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1399,
+        "median": 0.1082,
+        "p90": 0.2894
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1103,
+        "median": 0.0001,
+        "p90": 0.516
+       },
+       "strafe": {
+        "mean": 0.263,
+        "median": 0.0212,
+        "p90": 0.9741
+       },
+       "jump/crouch": {
+        "mean": 0.0261,
+        "median": 0.0,
+        "p90": 0.0028
+       },
+       "turn": {
+        "mean": 0.3538,
+        "median": 0.2784,
+        "p90": 0.8233
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0022
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0349,
+        "median": 0.0279,
+        "p90": 0.0705
+       },
+       "pitch": {
+        "mean": 0.0404,
+        "median": 0.0315,
+        "p90": 0.0819
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1671,
+       "strafe": 0.3094,
+       "jump/crouch": 0.0284,
+       "turn": 0.6146,
+       "pitch": 0.4562,
+       "fire": 0.0001,
+       "weapon key": 0.2635,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.1954,
+       "legs": 1.4157,
+       "part": 0.0704
+      }
+     }
+    }
+   },
+   "b_enemy_to_item": {
+    "all": {
+     "frame_1": {
+      "frames": 733,
+      "samples": 733,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1346,
+        "median": 0.0018,
+        "p90": 0.5724
+       },
+       "strafe": {
+        "mean": 0.2258,
+        "median": 0.0371,
+        "p90": 0.8602
+       },
+       "jump/crouch": {
+        "mean": 0.0201,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "turn": {
+        "mean": 0.3842,
+        "median": 0.3512,
+        "p90": 0.785
+       },
+       "pitch": {
+        "mean": 0.3095,
+        "median": 0.278,
+        "p90": 0.5626
+       },
+       "fire": {
+        "mean": 0.0212,
+        "median": 0.0,
+        "p90": 0.0115
+       },
+       "weapon key": {
+        "mean": 0.0891,
+        "median": 0.0772,
+        "p90": 0.1706
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0783,
+        "median": 0.0011,
+        "p90": 0.2933
+       },
+       "strafe": {
+        "mean": 0.0934,
+        "median": 0.0036,
+        "p90": 0.3465
+       },
+       "jump/crouch": {
+        "mean": 0.0039,
+        "median": 0.0,
+        "p90": 0.0003
+       },
+       "turn": {
+        "mean": 0.308,
+        "median": 0.2646,
+        "p90": 0.6407
+       },
+       "pitch": {
+        "mean": 0.3006,
+        "median": 0.2715,
+        "p90": 0.5612
+       },
+       "fire": {
+        "mean": 0.0212,
+        "median": 0.0,
+        "p90": 0.0116
+       },
+       "weapon key": {
+        "mean": 0.0891,
+        "median": 0.0772,
+        "p90": 0.1706
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0947,
+        "median": 0.0008,
+        "p90": 0.356
+       },
+       "strafe": {
+        "mean": 0.19,
+        "median": 0.024,
+        "p90": 0.7346
+       },
+       "jump/crouch": {
+        "mean": 0.0194,
+        "median": 0.0,
+        "p90": 0.0005
+       },
+       "turn": {
+        "mean": 0.2107,
+        "median": 0.1543,
+        "p90": 0.5102
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0018
+       },
+       "strafe": {
+        "mean": 0.001,
+        "median": 0.0,
+        "p90": 0.0035
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0283,
+        "median": 0.0225,
+        "p90": 0.0587
+       },
+       "pitch": {
+        "mean": 0.0398,
+        "median": 0.0334,
+        "p90": 0.0759
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1282,
+       "strafe": 0.2237,
+       "jump/crouch": 0.0191,
+       "turn": 0.4598,
+       "pitch": 0.4025,
+       "fire": 0.0218,
+       "weapon key": 0.2115,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0581,
+       "legs": 1.0981,
+       "part": 0.0611
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 5857,
+      "samples": 733,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1327,
+        "median": 0.0019,
+        "p90": 0.6014
+       },
+       "strafe": {
+        "mean": 0.2365,
+        "median": 0.0327,
+        "p90": 0.8761
+       },
+       "jump/crouch": {
+        "mean": 0.0183,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.427,
+        "median": 0.3995,
+        "p90": 0.83
+       },
+       "pitch": {
+        "mean": 0.356,
+        "median": 0.3265,
+        "p90": 0.6414
+       },
+       "fire": {
+        "mean": 0.0211,
+        "median": 0.0,
+        "p90": 0.0105
+       },
+       "weapon key": {
+        "mean": 0.1055,
+        "median": 0.0907,
+        "p90": 0.2015
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0801,
+        "median": 0.001,
+        "p90": 0.2853
+       },
+       "strafe": {
+        "mean": 0.0931,
+        "median": 0.0047,
+        "p90": 0.3475
+       },
+       "jump/crouch": {
+        "mean": 0.0061,
+        "median": 0.0,
+        "p90": 0.0003
+       },
+       "turn": {
+        "mean": 0.3432,
+        "median": 0.3102,
+        "p90": 0.6927
+       },
+       "pitch": {
+        "mean": 0.3414,
+        "median": 0.3105,
+        "p90": 0.617
+       },
+       "fire": {
+        "mean": 0.0211,
+        "median": 0.0,
+        "p90": 0.0105
+       },
+       "weapon key": {
+        "mean": 0.1055,
+        "median": 0.0907,
+        "p90": 0.2015
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.085,
+        "median": 0.0007,
+        "p90": 0.3211
+       },
+       "strafe": {
+        "mean": 0.1981,
+        "median": 0.0191,
+        "p90": 0.7852
+       },
+       "jump/crouch": {
+        "mean": 0.0155,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "turn": {
+        "mean": 0.2176,
+        "median": 0.1641,
+        "p90": 0.5042
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0016
+       },
+       "strafe": {
+        "mean": 0.001,
+        "median": 0.0,
+        "p90": 0.0035
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0337,
+        "median": 0.0263,
+        "p90": 0.0714
+       },
+       "pitch": {
+        "mean": 0.0492,
+        "median": 0.0399,
+        "p90": 0.0974
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1304,
+       "strafe": 0.2426,
+       "jump/crouch": 0.0174,
+       "turn": 0.5066,
+       "pitch": 0.4764,
+       "fire": 0.0201,
+       "weapon key": 0.2696,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2021,
+       "legs": 1.1651,
+       "part": 0.0729
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 664,
+      "samples": 664,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1383,
+        "median": 0.0032,
+        "p90": 0.5724
+       },
+       "strafe": {
+        "mean": 0.2197,
+        "median": 0.0371,
+        "p90": 0.8295
+       },
+       "jump/crouch": {
+        "mean": 0.0163,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "turn": {
+        "mean": 0.3844,
+        "median": 0.3522,
+        "p90": 0.7849
+       },
+       "pitch": {
+        "mean": 0.3132,
+        "median": 0.2821,
+        "p90": 0.5679
+       },
+       "fire": {
+        "mean": 0.0235,
+        "median": 0.0,
+        "p90": 0.0151
+       },
+       "weapon key": {
+        "mean": 0.0894,
+        "median": 0.0774,
+        "p90": 0.172
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0827,
+        "median": 0.0016,
+        "p90": 0.2961
+       },
+       "strafe": {
+        "mean": 0.0933,
+        "median": 0.0039,
+        "p90": 0.3463
+       },
+       "jump/crouch": {
+        "mean": 0.0035,
+        "median": 0.0,
+        "p90": 0.0002
+       },
+       "turn": {
+        "mean": 0.31,
+        "median": 0.2639,
+        "p90": 0.6532
+       },
+       "pitch": {
+        "mean": 0.3041,
+        "median": 0.2737,
+        "p90": 0.5649
+       },
+       "fire": {
+        "mean": 0.0235,
+        "median": 0.0,
+        "p90": 0.0151
+       },
+       "weapon key": {
+        "mean": 0.0894,
+        "median": 0.0774,
+        "p90": 0.172
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0966,
+        "median": 0.0014,
+        "p90": 0.36
+       },
+       "strafe": {
+        "mean": 0.1864,
+        "median": 0.0241,
+        "p90": 0.7123
+       },
+       "jump/crouch": {
+        "mean": 0.0152,
+        "median": 0.0,
+        "p90": 0.0004
+       },
+       "turn": {
+        "mean": 0.2076,
+        "median": 0.1539,
+        "p90": 0.5075
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.002
+       },
+       "strafe": {
+        "mean": 0.001,
+        "median": 0.0,
+        "p90": 0.0034
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0283,
+        "median": 0.0224,
+        "p90": 0.0591
+       },
+       "pitch": {
+        "mean": 0.0405,
+        "median": 0.0343,
+        "p90": 0.0769
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.131,
+       "strafe": 0.2139,
+       "jump/crouch": 0.0151,
+       "turn": 0.4623,
+       "pitch": 0.4051,
+       "fire": 0.0241,
+       "weapon key": 0.2003,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.062,
+       "legs": 1.074,
+       "part": 0.0609
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 5305,
+      "samples": 664,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1395,
+        "median": 0.003,
+        "p90": 0.6196
+       },
+       "strafe": {
+        "mean": 0.2306,
+        "median": 0.0352,
+        "p90": 0.8585
+       },
+       "jump/crouch": {
+        "mean": 0.0174,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "turn": {
+        "mean": 0.427,
+        "median": 0.402,
+        "p90": 0.8263
+       },
+       "pitch": {
+        "mean": 0.3605,
+        "median": 0.3313,
+        "p90": 0.6473
+       },
+       "fire": {
+        "mean": 0.0233,
+        "median": 0.0,
+        "p90": 0.0163
+       },
+       "weapon key": {
+        "mean": 0.1067,
+        "median": 0.0922,
+        "p90": 0.2029
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0863,
+        "median": 0.0016,
+        "p90": 0.3094
+       },
+       "strafe": {
+        "mean": 0.0938,
+        "median": 0.0056,
+        "p90": 0.3475
+       },
+       "jump/crouch": {
+        "mean": 0.006,
+        "median": 0.0,
+        "p90": 0.0002
+       },
+       "turn": {
+        "mean": 0.3483,
+        "median": 0.3172,
+        "p90": 0.7016
+       },
+       "pitch": {
+        "mean": 0.3458,
+        "median": 0.3156,
+        "p90": 0.6244
+       },
+       "fire": {
+        "mean": 0.0233,
+        "median": 0.0,
+        "p90": 0.0167
+       },
+       "weapon key": {
+        "mean": 0.1067,
+        "median": 0.0922,
+        "p90": 0.2029
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.089,
+        "median": 0.0011,
+        "p90": 0.3339
+       },
+       "strafe": {
+        "mean": 0.1942,
+        "median": 0.0203,
+        "p90": 0.7601
+       },
+       "jump/crouch": {
+        "mean": 0.0142,
+        "median": 0.0,
+        "p90": 0.0005
+       },
+       "turn": {
+        "mean": 0.2142,
+        "median": 0.1627,
+        "p90": 0.4979
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0018
+       },
+       "strafe": {
+        "mean": 0.001,
+        "median": 0.0,
+        "p90": 0.0035
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0335,
+        "median": 0.0265,
+        "p90": 0.0712
+       },
+       "pitch": {
+        "mean": 0.0503,
+        "median": 0.0406,
+        "p90": 0.0991
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.137,
+       "strafe": 0.236,
+       "jump/crouch": 0.0164,
+       "turn": 0.5082,
+       "pitch": 0.4812,
+       "fire": 0.0222,
+       "weapon key": 0.2665,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2055,
+       "legs": 1.1387,
+       "part": 0.0728
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 69,
+      "samples": 69,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.099,
+        "median": 0.0,
+        "p90": 0.3647
+       },
+       "strafe": {
+        "mean": 0.2843,
+        "median": 0.0471,
+        "p90": 0.9419
+       },
+       "jump/crouch": {
+        "mean": 0.057,
+        "median": 0.0,
+        "p90": 0.0387
+       },
+       "turn": {
+        "mean": 0.3823,
+        "median": 0.3256,
+        "p90": 0.7527
+       },
+       "pitch": {
+        "mean": 0.274,
+        "median": 0.2453,
+        "p90": 0.4651
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0861,
+        "median": 0.0728,
+        "p90": 0.1684
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.036,
+        "median": 0.0,
+        "p90": 0.0204
+       },
+       "strafe": {
+        "mean": 0.0938,
+        "median": 0.0015,
+        "p90": 0.3192
+       },
+       "jump/crouch": {
+        "mean": 0.0084,
+        "median": 0.0,
+        "p90": 0.0033
+       },
+       "turn": {
+        "mean": 0.2887,
+        "median": 0.2664,
+        "p90": 0.5227
+       },
+       "pitch": {
+        "mean": 0.2665,
+        "median": 0.2349,
+        "p90": 0.4709
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0861,
+        "median": 0.0728,
+        "p90": 0.1684
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0764,
+        "median": 0.0,
+        "p90": 0.2
+       },
+       "strafe": {
+        "mean": 0.2242,
+        "median": 0.0188,
+        "p90": 0.8511
+       },
+       "jump/crouch": {
+        "mean": 0.06,
+        "median": 0.0,
+        "p90": 0.0265
+       },
+       "turn": {
+        "mean": 0.2401,
+        "median": 0.1642,
+        "p90": 0.5372
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0001
+       },
+       "strafe": {
+        "mean": 0.0012,
+        "median": 0.0,
+        "p90": 0.0052
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0278,
+        "median": 0.0229,
+        "p90": 0.0511
+       },
+       "pitch": {
+        "mean": 0.0329,
+        "median": 0.0285,
+        "p90": 0.0643
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1014,
+       "strafe": 0.3188,
+       "jump/crouch": 0.058,
+       "turn": 0.4348,
+       "pitch": 0.3768,
+       "fire": 0.0,
+       "weapon key": 0.3188,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0208,
+       "legs": 1.3295,
+       "part": 0.0631
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 552,
+      "samples": 69,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0678,
+        "median": 0.0,
+        "p90": 0.1513
+       },
+       "strafe": {
+        "mean": 0.2939,
+        "median": 0.011,
+        "p90": 0.9813
+       },
+       "jump/crouch": {
+        "mean": 0.0273,
+        "median": 0.0,
+        "p90": 0.0145
+       },
+       "turn": {
+        "mean": 0.4273,
+        "median": 0.3741,
+        "p90": 0.8772
+       },
+       "pitch": {
+        "mean": 0.3134,
+        "median": 0.2825,
+        "p90": 0.5459
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0932,
+        "median": 0.0739,
+        "p90": 0.189
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.021,
+        "median": 0.0,
+        "p90": 0.009
+       },
+       "strafe": {
+        "mean": 0.0857,
+        "median": 0.0005,
+        "p90": 0.3396
+       },
+       "jump/crouch": {
+        "mean": 0.007,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "turn": {
+        "mean": 0.2941,
+        "median": 0.2531,
+        "p90": 0.5835
+       },
+       "pitch": {
+        "mean": 0.3,
+        "median": 0.2714,
+        "p90": 0.5312
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0932,
+        "median": 0.0739,
+        "p90": 0.189
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0461,
+        "median": 0.0,
+        "p90": 0.048
+       },
+       "strafe": {
+        "mean": 0.2363,
+        "median": 0.009,
+        "p90": 0.9643
+       },
+       "jump/crouch": {
+        "mean": 0.0274,
+        "median": 0.0,
+        "p90": 0.0111
+       },
+       "turn": {
+        "mean": 0.2499,
+        "median": 0.1856,
+        "p90": 0.5756
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0001
+       },
+       "strafe": {
+        "mean": 0.0009,
+        "median": 0.0,
+        "p90": 0.0029
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0001
+       },
+       "turn": {
+        "mean": 0.0362,
+        "median": 0.0253,
+        "p90": 0.0741
+       },
+       "pitch": {
+        "mean": 0.0391,
+        "median": 0.0335,
+        "p90": 0.0719
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.067,
+       "strafe": 0.3062,
+       "jump/crouch": 0.0272,
+       "turn": 0.4909,
+       "pitch": 0.4293,
+       "fire": 0.0,
+       "weapon key": 0.2989,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.1689,
+       "legs": 1.4189,
+       "part": 0.0734
+      }
+     }
+    }
+   },
+   "c_even": {
+    "all": {
+     "frame_1": {
+      "frames": 6460,
+      "samples": 6460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2069,
+        "median": 0.0086,
+        "p90": 0.8922
+       },
+       "strafe": {
+        "mean": 0.2864,
+        "median": 0.0568,
+        "p90": 0.9607
+       },
+       "jump/crouch": {
+        "mean": 0.0267,
+        "median": 0.0,
+        "p90": 0.0066
+       },
+       "turn": {
+        "mean": 0.4994,
+        "median": 0.4876,
+        "p90": 0.9007
+       },
+       "pitch": {
+        "mean": 0.3421,
+        "median": 0.3174,
+        "p90": 0.6065
+       },
+       "fire": {
+        "mean": 0.0183,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "weapon key": {
+        "mean": 0.1312,
+        "median": 0.102,
+        "p90": 0.2647
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0816,
+        "median": 0.0005,
+        "p90": 0.3012
+       },
+       "strafe": {
+        "mean": 0.0676,
+        "median": 0.001,
+        "p90": 0.238
+       },
+       "jump/crouch": {
+        "mean": 0.0096,
+        "median": 0.0,
+        "p90": 0.0011
+       },
+       "turn": {
+        "mean": 0.362,
+        "median": 0.3265,
+        "p90": 0.6926
+       },
+       "pitch": {
+        "mean": 0.331,
+        "median": 0.3054,
+        "p90": 0.5908
+       },
+       "fire": {
+        "mean": 0.0183,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "weapon key": {
+        "mean": 0.1312,
+        "median": 0.102,
+        "p90": 0.2647
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1487,
+        "median": 0.0029,
+        "p90": 0.6541
+       },
+       "strafe": {
+        "mean": 0.2366,
+        "median": 0.0287,
+        "p90": 0.91
+       },
+       "jump/crouch": {
+        "mean": 0.0239,
+        "median": 0.0,
+        "p90": 0.0062
+       },
+       "turn": {
+        "mean": 0.3197,
+        "median": 0.2644,
+        "p90": 0.6994
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.032,
+        "median": 0.026,
+        "p90": 0.064
+       },
+       "pitch": {
+        "mean": 0.0439,
+        "median": 0.0346,
+        "p90": 0.088
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.207,
+       "strafe": 0.2822,
+       "jump/crouch": 0.0241,
+       "turn": 0.5921,
+       "pitch": 0.4632,
+       "fire": 0.0189,
+       "weapon key": 0.2483,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2005,
+       "legs": 1.4709,
+       "part": 0.0667
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 51273,
+      "samples": 6460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2136,
+        "median": 0.0085,
+        "p90": 0.9095
+       },
+       "strafe": {
+        "mean": 0.2988,
+        "median": 0.0647,
+        "p90": 0.9696
+       },
+       "jump/crouch": {
+        "mean": 0.0292,
+        "median": 0.0,
+        "p90": 0.008
+       },
+       "turn": {
+        "mean": 0.526,
+        "median": 0.5242,
+        "p90": 0.9163
+       },
+       "pitch": {
+        "mean": 0.3904,
+        "median": 0.371,
+        "p90": 0.6768
+       },
+       "fire": {
+        "mean": 0.0222,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "weapon key": {
+        "mean": 0.1481,
+        "median": 0.117,
+        "p90": 0.2951
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0915,
+        "median": 0.0006,
+        "p90": 0.3632
+       },
+       "strafe": {
+        "mean": 0.0774,
+        "median": 0.0011,
+        "p90": 0.2882
+       },
+       "jump/crouch": {
+        "mean": 0.0106,
+        "median": 0.0,
+        "p90": 0.0011
+       },
+       "turn": {
+        "mean": 0.3945,
+        "median": 0.3694,
+        "p90": 0.7292
+       },
+       "pitch": {
+        "mean": 0.376,
+        "median": 0.3552,
+        "p90": 0.656
+       },
+       "fire": {
+        "mean": 0.0222,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "weapon key": {
+        "mean": 0.1481,
+        "median": 0.117,
+        "p90": 0.2951
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1449,
+        "median": 0.0027,
+        "p90": 0.6459
+       },
+       "strafe": {
+        "mean": 0.2365,
+        "median": 0.0271,
+        "p90": 0.9043
+       },
+       "jump/crouch": {
+        "mean": 0.0256,
+        "median": 0.0,
+        "p90": 0.0065
+       },
+       "turn": {
+        "mean": 0.3217,
+        "median": 0.2687,
+        "p90": 0.7009
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0371,
+        "median": 0.0301,
+        "p90": 0.0742
+       },
+       "pitch": {
+        "mean": 0.0516,
+        "median": 0.0406,
+        "p90": 0.1039
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.213,
+       "strafe": 0.2958,
+       "jump/crouch": 0.027,
+       "turn": 0.6244,
+       "pitch": 0.5249,
+       "fire": 0.0216,
+       "weapon key": 0.2767,
+       "walk": 0.0002
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3315,
+       "legs": 1.5362,
+       "part": 0.0777
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 4695,
+      "samples": 4695,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2222,
+        "median": 0.018,
+        "p90": 0.8944
+       },
+       "strafe": {
+        "mean": 0.2691,
+        "median": 0.0532,
+        "p90": 0.9384
+       },
+       "jump/crouch": {
+        "mean": 0.0255,
+        "median": 0.0,
+        "p90": 0.0057
+       },
+       "turn": {
+        "mean": 0.4804,
+        "median": 0.4694,
+        "p90": 0.87
+       },
+       "pitch": {
+        "mean": 0.3479,
+        "median": 0.3256,
+        "p90": 0.6132
+       },
+       "fire": {
+        "mean": 0.0252,
+        "median": 0.0,
+        "p90": 0.0207
+       },
+       "weapon key": {
+        "mean": 0.1288,
+        "median": 0.1007,
+        "p90": 0.2614
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0924,
+        "median": 0.0016,
+        "p90": 0.3519
+       },
+       "strafe": {
+        "mean": 0.0668,
+        "median": 0.001,
+        "p90": 0.2374
+       },
+       "jump/crouch": {
+        "mean": 0.0093,
+        "median": 0.0,
+        "p90": 0.0012
+       },
+       "turn": {
+        "mean": 0.3692,
+        "median": 0.335,
+        "p90": 0.711
+       },
+       "pitch": {
+        "mean": 0.3366,
+        "median": 0.3106,
+        "p90": 0.5968
+       },
+       "fire": {
+        "mean": 0.0252,
+        "median": 0.0,
+        "p90": 0.0207
+       },
+       "weapon key": {
+        "mean": 0.1288,
+        "median": 0.1007,
+        "p90": 0.2614
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1606,
+        "median": 0.007,
+        "p90": 0.688
+       },
+       "strafe": {
+        "mean": 0.2174,
+        "median": 0.0241,
+        "p90": 0.86
+       },
+       "jump/crouch": {
+        "mean": 0.0229,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "turn": {
+        "mean": 0.292,
+        "median": 0.2427,
+        "p90": 0.6266
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0024
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0027
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0312,
+        "median": 0.0254,
+        "p90": 0.0621
+       },
+       "pitch": {
+        "mean": 0.0459,
+        "median": 0.0363,
+        "p90": 0.091
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2219,
+       "strafe": 0.2654,
+       "jump/crouch": 0.0234,
+       "turn": 0.5678,
+       "pitch": 0.4633,
+       "fire": 0.026,
+       "weapon key": 0.2388,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.197,
+       "legs": 1.3892,
+       "part": 0.0662
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 37210,
+      "samples": 4695,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2273,
+        "median": 0.0182,
+        "p90": 0.9083
+       },
+       "strafe": {
+        "mean": 0.2783,
+        "median": 0.0535,
+        "p90": 0.9495
+       },
+       "jump/crouch": {
+        "mean": 0.0262,
+        "median": 0.0,
+        "p90": 0.0076
+       },
+       "turn": {
+        "mean": 0.5084,
+        "median": 0.5078,
+        "p90": 0.8911
+       },
+       "pitch": {
+        "mean": 0.3956,
+        "median": 0.3773,
+        "p90": 0.6825
+       },
+       "fire": {
+        "mean": 0.0305,
+        "median": 0.0,
+        "p90": 0.0287
+       },
+       "weapon key": {
+        "mean": 0.1466,
+        "median": 0.1171,
+        "p90": 0.2884
+       },
+       "walk": {
+        "mean": 0.0003,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.1025,
+        "median": 0.0018,
+        "p90": 0.4083
+       },
+       "strafe": {
+        "mean": 0.0752,
+        "median": 0.0011,
+        "p90": 0.2769
+       },
+       "jump/crouch": {
+        "mean": 0.0103,
+        "median": 0.0,
+        "p90": 0.0011
+       },
+       "turn": {
+        "mean": 0.4007,
+        "median": 0.3775,
+        "p90": 0.746
+       },
+       "pitch": {
+        "mean": 0.3808,
+        "median": 0.361,
+        "p90": 0.6615
+       },
+       "fire": {
+        "mean": 0.0305,
+        "median": 0.0,
+        "p90": 0.0286
+       },
+       "weapon key": {
+        "mean": 0.1466,
+        "median": 0.1171,
+        "p90": 0.2884
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1561,
+        "median": 0.0061,
+        "p90": 0.6707
+       },
+       "strafe": {
+        "mean": 0.2161,
+        "median": 0.0209,
+        "p90": 0.8552
+       },
+       "jump/crouch": {
+        "mean": 0.0232,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "turn": {
+        "mean": 0.2949,
+        "median": 0.2476,
+        "p90": 0.6257
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0026
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0026
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0366,
+        "median": 0.0298,
+        "p90": 0.0737
+       },
+       "pitch": {
+        "mean": 0.0542,
+        "median": 0.0428,
+        "p90": 0.1083
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2264,
+       "strafe": 0.2737,
+       "jump/crouch": 0.0242,
+       "turn": 0.6059,
+       "pitch": 0.5282,
+       "fire": 0.0298,
+       "weapon key": 0.2701,
+       "walk": 0.0003
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3301,
+       "legs": 1.4436,
+       "part": 0.0776
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 1765,
+      "samples": 1765,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1661,
+        "median": 0.0003,
+        "p90": 0.8816
+       },
+       "strafe": {
+        "mean": 0.3326,
+        "median": 0.0774,
+        "p90": 0.992
+       },
+       "jump/crouch": {
+        "mean": 0.0297,
+        "median": 0.0,
+        "p90": 0.0091
+       },
+       "turn": {
+        "mean": 0.5499,
+        "median": 0.5429,
+        "p90": 0.952
+       },
+       "pitch": {
+        "mean": 0.3268,
+        "median": 0.3012,
+        "p90": 0.5884
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1373,
+        "median": 0.1056,
+        "p90": 0.2757
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0528,
+        "median": 0.0,
+        "p90": 0.13
+       },
+       "strafe": {
+        "mean": 0.0695,
+        "median": 0.001,
+        "p90": 0.2441
+       },
+       "jump/crouch": {
+        "mean": 0.0104,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "turn": {
+        "mean": 0.3427,
+        "median": 0.3074,
+        "p90": 0.642
+       },
+       "pitch": {
+        "mean": 0.3164,
+        "median": 0.2903,
+        "p90": 0.57
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1373,
+        "median": 0.1056,
+        "p90": 0.2757
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1171,
+        "median": 0.0001,
+        "p90": 0.551
+       },
+       "strafe": {
+        "mean": 0.2875,
+        "median": 0.0481,
+        "p90": 0.9724
+       },
+       "jump/crouch": {
+        "mean": 0.0265,
+        "median": 0.0,
+        "p90": 0.0061
+       },
+       "turn": {
+        "mean": 0.3934,
+        "median": 0.3351,
+        "p90": 0.8426
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "strafe": {
+        "mean": 0.0008,
+        "median": 0.0,
+        "p90": 0.0026
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.034,
+        "median": 0.0274,
+        "p90": 0.0681
+       },
+       "pitch": {
+        "mean": 0.0385,
+        "median": 0.0302,
+        "p90": 0.0783
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1671,
+       "strafe": 0.3269,
+       "jump/crouch": 0.0261,
+       "turn": 0.6567,
+       "pitch": 0.4629,
+       "fire": 0.0,
+       "weapon key": 0.2737,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.21,
+       "legs": 1.6884,
+       "part": 0.0682
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 14063,
+      "samples": 1765,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1775,
+        "median": 0.0003,
+        "p90": 0.9151
+       },
+       "strafe": {
+        "mean": 0.3531,
+        "median": 0.1199,
+        "p90": 0.9942
+       },
+       "jump/crouch": {
+        "mean": 0.037,
+        "median": 0.0,
+        "p90": 0.01
+       },
+       "turn": {
+        "mean": 0.5727,
+        "median": 0.5698,
+        "p90": 0.9588
+       },
+       "pitch": {
+        "mean": 0.3768,
+        "median": 0.3543,
+        "p90": 0.6582
+       },
+       "fire": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.152,
+        "median": 0.1169,
+        "p90": 0.313
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0625,
+        "median": 0.0,
+        "p90": 0.1695
+       },
+       "strafe": {
+        "mean": 0.0831,
+        "median": 0.0009,
+        "p90": 0.3199
+       },
+       "jump/crouch": {
+        "mean": 0.0114,
+        "median": 0.0,
+        "p90": 0.001
+       },
+       "turn": {
+        "mean": 0.3784,
+        "median": 0.3514,
+        "p90": 0.6796
+       },
+       "pitch": {
+        "mean": 0.3634,
+        "median": 0.3397,
+        "p90": 0.639
+       },
+       "fire": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.152,
+        "median": 0.1169,
+        "p90": 0.313
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1151,
+        "median": 0.0001,
+        "p90": 0.5437
+       },
+       "strafe": {
+        "mean": 0.2906,
+        "median": 0.0564,
+        "p90": 0.9711
+       },
+       "jump/crouch": {
+        "mean": 0.0317,
+        "median": 0.0,
+        "p90": 0.0077
+       },
+       "turn": {
+        "mean": 0.3925,
+        "median": 0.3339,
+        "p90": 0.8384
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "strafe": {
+        "mean": 0.0009,
+        "median": 0.0,
+        "p90": 0.0029
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0381,
+        "median": 0.0308,
+        "p90": 0.0758
+       },
+       "pitch": {
+        "mean": 0.0447,
+        "median": 0.035,
+        "p90": 0.0902
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1776,
+       "strafe": 0.3545,
+       "jump/crouch": 0.0341,
+       "turn": 0.6731,
+       "pitch": 0.516,
+       "fire": 0.0,
+       "weapon key": 0.2941,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.3351,
+       "legs": 1.7812,
+       "part": 0.078
+      }
+     }
+    }
+   },
+   "null_own": {
+    "all": {
+     "frame_1": {
+      "frames": 643,
+      "samples": 643,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 5106,
+      "samples": 643,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 460,
+      "samples": 460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 3655,
+      "samples": 460,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 183,
+      "samples": 183,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 1451,
+      "samples": 183,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "strafe": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "jump/crouch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.0,
+       "strafe": 0.0,
+       "jump/crouch": 0.0,
+       "turn": 0.0,
+       "pitch": 0.0,
+       "fire": 0.0,
+       "weapon key": 0.0,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 0.0,
+       "legs": 0.0,
+       "part": 0.0
+      }
+     }
+    }
+   },
+   "b_both_directions": {
+    "all": {
+     "frame_1": {
+      "frames": 6357,
+      "samples": 6357,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1893,
+        "median": 0.0049,
+        "p90": 0.871
+       },
+       "strafe": {
+        "mean": 0.2669,
+        "median": 0.0337,
+        "p90": 0.9588
+       },
+       "jump/crouch": {
+        "mean": 0.0224,
+        "median": 0.0,
+        "p90": 0.0044
+       },
+       "turn": {
+        "mean": 0.4531,
+        "median": 0.4198,
+        "p90": 0.8783
+       },
+       "pitch": {
+        "mean": 0.3046,
+        "median": 0.2792,
+        "p90": 0.5481
+       },
+       "fire": {
+        "mean": 0.0159,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "weapon key": {
+        "mean": 0.1169,
+        "median": 0.0921,
+        "p90": 0.2321
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0736,
+        "median": 0.0004,
+        "p90": 0.2657
+       },
+       "strafe": {
+        "mean": 0.0623,
+        "median": 0.0008,
+        "p90": 0.2193
+       },
+       "jump/crouch": {
+        "mean": 0.0085,
+        "median": 0.0,
+        "p90": 0.0007
+       },
+       "turn": {
+        "mean": 0.3279,
+        "median": 0.2927,
+        "p90": 0.6444
+       },
+       "pitch": {
+        "mean": 0.2947,
+        "median": 0.2683,
+        "p90": 0.5295
+       },
+       "fire": {
+        "mean": 0.0159,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "weapon key": {
+        "mean": 0.1169,
+        "median": 0.0921,
+        "p90": 0.2321
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1355,
+        "median": 0.0017,
+        "p90": 0.607
+       },
+       "strafe": {
+        "mean": 0.2172,
+        "median": 0.0156,
+        "p90": 0.8931
+       },
+       "jump/crouch": {
+        "mean": 0.0208,
+        "median": 0.0,
+        "p90": 0.0033
+       },
+       "turn": {
+        "mean": 0.2874,
+        "median": 0.2178,
+        "p90": 0.6823
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0018
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0021
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0295,
+        "median": 0.0236,
+        "p90": 0.0601
+       },
+       "pitch": {
+        "mean": 0.0397,
+        "median": 0.0313,
+        "p90": 0.0796
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1866,
+       "strafe": 0.2627,
+       "jump/crouch": 0.0203,
+       "turn": 0.5353,
+       "pitch": 0.418,
+       "fire": 0.0153,
+       "weapon key": 0.2191,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0837,
+       "legs": 1.2756,
+       "part": 0.0606
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 50451,
+      "samples": 6357,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.194,
+        "median": 0.005,
+        "p90": 0.8813
+       },
+       "strafe": {
+        "mean": 0.2777,
+        "median": 0.0369,
+        "p90": 0.9703
+       },
+       "jump/crouch": {
+        "mean": 0.0248,
+        "median": 0.0,
+        "p90": 0.0046
+       },
+       "turn": {
+        "mean": 0.48,
+        "median": 0.4566,
+        "p90": 0.9001
+       },
+       "pitch": {
+        "mean": 0.3498,
+        "median": 0.3253,
+        "p90": 0.623
+       },
+       "fire": {
+        "mean": 0.0202,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "weapon key": {
+        "mean": 0.1359,
+        "median": 0.1079,
+        "p90": 0.2699
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0809,
+        "median": 0.0004,
+        "p90": 0.2973
+       },
+       "strafe": {
+        "mean": 0.0672,
+        "median": 0.0009,
+        "p90": 0.2367
+       },
+       "jump/crouch": {
+        "mean": 0.0094,
+        "median": 0.0,
+        "p90": 0.0008
+       },
+       "turn": {
+        "mean": 0.3595,
+        "median": 0.3275,
+        "p90": 0.6883
+       },
+       "pitch": {
+        "mean": 0.3365,
+        "median": 0.3104,
+        "p90": 0.6031
+       },
+       "fire": {
+        "mean": 0.0202,
+        "median": 0.0,
+        "p90": 0.0063
+       },
+       "weapon key": {
+        "mean": 0.1359,
+        "median": 0.1079,
+        "p90": 0.2699
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1305,
+        "median": 0.0017,
+        "p90": 0.5766
+       },
+       "strafe": {
+        "mean": 0.219,
+        "median": 0.0155,
+        "p90": 0.8897
+       },
+       "jump/crouch": {
+        "mean": 0.0217,
+        "median": 0.0,
+        "p90": 0.0037
+       },
+       "turn": {
+        "mean": 0.2888,
+        "median": 0.2227,
+        "p90": 0.6728
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0019
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0023
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0344,
+        "median": 0.0274,
+        "p90": 0.0696
+       },
+       "pitch": {
+        "mean": 0.0472,
+        "median": 0.037,
+        "p90": 0.0952
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1912,
+       "strafe": 0.2749,
+       "jump/crouch": 0.0233,
+       "turn": 0.5709,
+       "pitch": 0.4713,
+       "fire": 0.0192,
+       "weapon key": 0.2572,
+       "walk": 0.0002
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2143,
+       "legs": 1.3541,
+       "part": 0.0714
+      }
+     }
+    },
+    "in_contact": {
+     "frame_1": {
+      "frames": 4636,
+      "samples": 4636,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2007,
+        "median": 0.0113,
+        "p90": 0.8667
+       },
+       "strafe": {
+        "mean": 0.257,
+        "median": 0.036,
+        "p90": 0.9301
+       },
+       "jump/crouch": {
+        "mean": 0.0203,
+        "median": 0.0,
+        "p90": 0.0041
+       },
+       "turn": {
+        "mean": 0.4363,
+        "median": 0.4086,
+        "p90": 0.8407
+       },
+       "pitch": {
+        "mean": 0.3132,
+        "median": 0.2882,
+        "p90": 0.5631
+       },
+       "fire": {
+        "mean": 0.0217,
+        "median": 0.0,
+        "p90": 0.0158
+       },
+       "weapon key": {
+        "mean": 0.115,
+        "median": 0.092,
+        "p90": 0.2235
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0844,
+        "median": 0.0014,
+        "p90": 0.3067
+       },
+       "strafe": {
+        "mean": 0.0623,
+        "median": 0.0009,
+        "p90": 0.2197
+       },
+       "jump/crouch": {
+        "mean": 0.0078,
+        "median": 0.0,
+        "p90": 0.0008
+       },
+       "turn": {
+        "mean": 0.3365,
+        "median": 0.3016,
+        "p90": 0.6647
+       },
+       "pitch": {
+        "mean": 0.3029,
+        "median": 0.2773,
+        "p90": 0.5392
+       },
+       "fire": {
+        "mean": 0.0217,
+        "median": 0.0,
+        "p90": 0.0158
+       },
+       "weapon key": {
+        "mean": 0.115,
+        "median": 0.092,
+        "p90": 0.2235
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1434,
+        "median": 0.0044,
+        "p90": 0.6237
+       },
+       "strafe": {
+        "mean": 0.2037,
+        "median": 0.0153,
+        "p90": 0.8352
+       },
+       "jump/crouch": {
+        "mean": 0.0186,
+        "median": 0.0,
+        "p90": 0.0031
+       },
+       "turn": {
+        "mean": 0.2645,
+        "median": 0.2032,
+        "p90": 0.6073
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0023
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0022
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0291,
+        "median": 0.0237,
+        "p90": 0.0592
+       },
+       "pitch": {
+        "mean": 0.0419,
+        "median": 0.0331,
+        "p90": 0.0834
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1978,
+       "strafe": 0.2522,
+       "jump/crouch": 0.0181,
+       "turn": 0.5214,
+       "pitch": 0.4226,
+       "fire": 0.0209,
+       "weapon key": 0.2103,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.0847,
+       "legs": 1.2535,
+       "part": 0.0606
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 36740,
+      "samples": 4636,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.2052,
+        "median": 0.0119,
+        "p90": 0.8751
+       },
+       "strafe": {
+        "mean": 0.265,
+        "median": 0.0357,
+        "p90": 0.949
+       },
+       "jump/crouch": {
+        "mean": 0.023,
+        "median": 0.0,
+        "p90": 0.0047
+       },
+       "turn": {
+        "mean": 0.4647,
+        "median": 0.4443,
+        "p90": 0.8686
+       },
+       "pitch": {
+        "mean": 0.358,
+        "median": 0.3344,
+        "p90": 0.6347
+       },
+       "fire": {
+        "mean": 0.0277,
+        "median": 0.0,
+        "p90": 0.0258
+       },
+       "weapon key": {
+        "mean": 0.1351,
+        "median": 0.1084,
+        "p90": 0.2653
+       },
+       "walk": {
+        "mean": 0.0003,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0926,
+        "median": 0.0015,
+        "p90": 0.3506
+       },
+       "strafe": {
+        "mean": 0.0659,
+        "median": 0.001,
+        "p90": 0.2308
+       },
+       "jump/crouch": {
+        "mean": 0.009,
+        "median": 0.0,
+        "p90": 0.0008
+       },
+       "turn": {
+        "mean": 0.3683,
+        "median": 0.3384,
+        "p90": 0.7061
+       },
+       "pitch": {
+        "mean": 0.3442,
+        "median": 0.3193,
+        "p90": 0.6143
+       },
+       "fire": {
+        "mean": 0.0277,
+        "median": 0.0,
+        "p90": 0.0257
+       },
+       "weapon key": {
+        "mean": 0.1351,
+        "median": 0.1084,
+        "p90": 0.2653
+       },
+       "walk": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1389,
+        "median": 0.0042,
+        "p90": 0.5994
+       },
+       "strafe": {
+        "mean": 0.203,
+        "median": 0.0142,
+        "p90": 0.832
+       },
+       "jump/crouch": {
+        "mean": 0.02,
+        "median": 0.0,
+        "p90": 0.0039
+       },
+       "turn": {
+        "mean": 0.2661,
+        "median": 0.2075,
+        "p90": 0.5974
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0023
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0024
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0342,
+        "median": 0.0273,
+        "p90": 0.0693
+       },
+       "pitch": {
+        "mean": 0.0498,
+        "median": 0.0392,
+        "p90": 0.0999
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.2017,
+       "strafe": 0.2621,
+       "jump/crouch": 0.0215,
+       "turn": 0.5565,
+       "pitch": 0.4774,
+       "fire": 0.0264,
+       "weapon key": 0.2543,
+       "walk": 0.0003
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.2218,
+       "legs": 1.331,
+       "part": 0.0717
+      }
+     }
+    },
+    "out_of_contact": {
+     "frame_1": {
+      "frames": 1721,
+      "samples": 1721,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1585,
+        "median": 0.0001,
+        "p90": 0.9031
+       },
+       "strafe": {
+        "mean": 0.2937,
+        "median": 0.0272,
+        "p90": 0.9933
+       },
+       "jump/crouch": {
+        "mean": 0.0282,
+        "median": 0.0,
+        "p90": 0.0055
+       },
+       "turn": {
+        "mean": 0.4984,
+        "median": 0.4633,
+        "p90": 0.9562
+       },
+       "pitch": {
+        "mean": 0.2814,
+        "median": 0.2585,
+        "p90": 0.5114
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1221,
+        "median": 0.0926,
+        "p90": 0.2518
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0447,
+        "median": 0.0,
+        "p90": 0.089
+       },
+       "strafe": {
+        "mean": 0.0624,
+        "median": 0.0006,
+        "p90": 0.2115
+       },
+       "jump/crouch": {
+        "mean": 0.0105,
+        "median": 0.0,
+        "p90": 0.0005
+       },
+       "turn": {
+        "mean": 0.3045,
+        "median": 0.2691,
+        "p90": 0.5742
+       },
+       "pitch": {
+        "mean": 0.2728,
+        "median": 0.2473,
+        "p90": 0.5012
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1221,
+        "median": 0.0926,
+        "p90": 0.2518
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1143,
+        "median": 0.0,
+        "p90": 0.5332
+       },
+       "strafe": {
+        "mean": 0.2537,
+        "median": 0.0161,
+        "p90": 0.974
+       },
+       "jump/crouch": {
+        "mean": 0.0266,
+        "median": 0.0,
+        "p90": 0.0038
+       },
+       "turn": {
+        "mean": 0.349,
+        "median": 0.2676,
+        "p90": 0.8269
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0005
+       },
+       "strafe": {
+        "mean": 0.0006,
+        "median": 0.0,
+        "p90": 0.0019
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0306,
+        "median": 0.0232,
+        "p90": 0.063
+       },
+       "pitch": {
+        "mean": 0.0338,
+        "median": 0.0268,
+        "p90": 0.066
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1563,
+       "strafe": 0.2911,
+       "jump/crouch": 0.0261,
+       "turn": 0.5729,
+       "pitch": 0.4056,
+       "fire": 0.0,
+       "weapon key": 0.2429,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.081,
+       "legs": 1.3353,
+       "part": 0.0608
+      }
+     },
+     "frames_1_to_8": {
+      "frames": 13711,
+      "samples": 1721,
+      "tv_full": {
+       "forward/back": {
+        "mean": 0.1639,
+        "median": 0.0001,
+        "p90": 0.9031
+       },
+       "strafe": {
+        "mean": 0.3116,
+        "median": 0.0415,
+        "p90": 0.9946
+       },
+       "jump/crouch": {
+        "mean": 0.0297,
+        "median": 0.0,
+        "p90": 0.0042
+       },
+       "turn": {
+        "mean": 0.521,
+        "median": 0.4931,
+        "p90": 0.9549
+       },
+       "pitch": {
+        "mean": 0.3276,
+        "median": 0.3005,
+        "p90": 0.5883
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1381,
+        "median": 0.1066,
+        "p90": 0.285
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_hands": {
+       "forward/back": {
+        "mean": 0.0495,
+        "median": 0.0,
+        "p90": 0.1029
+       },
+       "strafe": {
+        "mean": 0.0708,
+        "median": 0.0006,
+        "p90": 0.2541
+       },
+       "jump/crouch": {
+        "mean": 0.0103,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "turn": {
+        "mean": 0.336,
+        "median": 0.301,
+        "p90": 0.6292
+       },
+       "pitch": {
+        "mean": 0.3157,
+        "median": 0.2878,
+        "p90": 0.5664
+       },
+       "fire": {
+        "mean": 0.0002,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.1381,
+        "median": 0.1066,
+        "p90": 0.285
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_legs": {
+       "forward/back": {
+        "mean": 0.1077,
+        "median": 0.0,
+        "p90": 0.4993
+       },
+       "strafe": {
+        "mean": 0.2619,
+        "median": 0.0207,
+        "p90": 0.9737
+       },
+       "jump/crouch": {
+        "mean": 0.0262,
+        "median": 0.0,
+        "p90": 0.0029
+       },
+       "turn": {
+        "mean": 0.3496,
+        "median": 0.2747,
+        "p90": 0.8173
+       },
+       "pitch": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "tv_part": {
+       "forward/back": {
+        "mean": 0.0004,
+        "median": 0.0,
+        "p90": 0.0006
+       },
+       "strafe": {
+        "mean": 0.0007,
+        "median": 0.0,
+        "p90": 0.0022
+       },
+       "jump/crouch": {
+        "mean": 0.0001,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "turn": {
+        "mean": 0.0349,
+        "median": 0.0278,
+        "p90": 0.0707
+       },
+       "pitch": {
+        "mean": 0.0404,
+        "median": 0.0315,
+        "p90": 0.0815
+       },
+       "fire": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "weapon key": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       },
+       "walk": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p90": 0.0
+       }
+      },
+      "most_likely_differs_share": {
+       "forward/back": 0.1631,
+       "strafe": 0.3092,
+       "jump/crouch": 0.0284,
+       "turn": 0.6097,
+       "pitch": 0.4551,
+       "fire": 0.0001,
+       "weapon key": 0.265,
+       "walk": 0.0
+      },
+      "mean_abs_logit_change": {
+       "hands": 1.1944,
+       "legs": 1.4158,
+       "part": 0.0705
+      }
+     }
+    }
+   }
+  },
+  "null_bit_equal_frames": [
+   5106,
+   5106
+  ],
+  "own_target_of_samples": {
+   "none": 103,
+   "mega": 876,
+   "red armor": 1254,
+   "rocket": 406,
+   "rail": 228,
+   "lightning": 1062,
+   "yellow armor": 1200,
+   "yellow armor 2": 598,
+   "the enemy": 733
+  }
+ }
+}

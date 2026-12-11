@@ -1,0 +1,22 @@
+# runs' saves, records, scratch: never in git
+data/
+__pycache__/
+*.pyc
+# build outputs
+*.dll
+*.lib
+*.exp
+*.o
+*.so
+# the public servers' details and anything personal
+private/
+# local session files
+.claude/launch.json
+.claude/settings.local.json
+*.log
+# worktrees made by agent sessions
+.claude/worktrees/
+# internal reviews: for the owner and his sessions only, never tracked (owner 12-10, W-112)
+*GEMINI_REVIEW*
+*CLAUDE_REVIEW*
+docs/runs/*/REVIEW.md
