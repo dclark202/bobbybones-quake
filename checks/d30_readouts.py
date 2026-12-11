@@ -144,8 +144,11 @@ class Watch:
                 with torch.no_grad():
                     p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
                     act = out["act"][g.rows]
-                    adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11),
-                            pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]]))
+                    row = None if out.get("row") is None else out["row"][g.rows]         # (3.0e, card 18: a version-2 part's weapon and row;
+                    wpn = None if out.get("wpn") is None else torch.from_numpy(np.asarray(out["wpn"])[seats]).to(g.z.device)   # v1: unread)
+                    aft = None if out.get("after") is None else out["after"][g.rows]
+                    adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11, row, wpn),
+                            pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]], row, wpn, aft))
                 if cs.any():
                     self._add_seats(seats, "part_n", cs)
                     for nm, ad in zip(("keys", "aim", "fire"), adds):

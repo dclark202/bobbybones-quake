@@ -305,11 +305,13 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
     )
     mfr_ = float(u.MA_ACC[7]) if ctx.MA_ON else 0.0
     rec["d30"] = dict(
-        AT_.d30_record(u.D30_R[0], [round(float(np.sqrt(float(u.MA_ACC[2 + i_]) / mfr_)), 6) for i_ in range(3)] if mfr_ > 0 else None),
+        AT_.d30_record(u.D30_R[0], [round(float(np.sqrt(float(u.MA_ACC[i_]) / mfr_)), 6) for i_ in (2, 3, 4, 8, 9)] if mfr_ > 0 else None,
+                       weapon_layers=u.B_WPN is not None),
         aim_dice_memory_ms=u.D30_R[1][0], aim_dice_memory_ms_league=u.D30_R[1][1], h2_cpay=u.D30_R[2],
         move_aim=ctx.MA_ON, hold_targets=ctx.HOLD_T,
         move_aim_cost=round(float(u.MA_ACC[0]) / max(1.0, float(u.MA_ACC[1])), 8) if ctx.MA_ON else None,
         move_aim_grad=round(float(u.MA_ACC[5]) / max(1.0, float(u.MA_ACC[6])), 6) if ctx.MA_ON else None,
+        played_vs_learner_logp=u.LOGP_ERR,                   # (3.0e, card 18: the whole action's log-probability, stored vs recomputed)
     )
     rec["d30e"] = d30e_record(u.agg.get("wsplit"), ctx.WEAPONS, u.RM, u.R.get("wkeep"),
                               {m_: v_["wsplit"] for m_, v_ in u.agg_map.items() if "wsplit" in v_})

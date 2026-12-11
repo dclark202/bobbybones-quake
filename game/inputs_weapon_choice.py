@@ -1,6 +1,6 @@
 """(3.0e, cards 7, 11, 13, 14) What he needs to choose a weapon, given explicitly: the enemy inside the lightning gun's reach, the enemy's
 believed health and armor, the seconds until each of the rocket launcher, the railgun and the lightning gun could fire if he chose it
-now, whether a rail or a direct rocket would kill the enemy's believed stack, and the turn his hand gave his view on this frame.
+now, whether a rail or a direct rocket would kill the enemy's believed stack, and his view's final turn on the frame before.
 Declared by name below in the form of game/inputs_declared.py (the group "weapon choice", after "slide"), made by
 `GameWeaponChoicePart._in_weapon_choice`, the group's function in the form every group has (a method of the game taking the frame's record).
 
@@ -14,8 +14,12 @@ Every one is his own sense or his own state:
   game's own armor rule (_damage: the armor takes ARMOR_ABSORB of a hit, rounded up, while it lasts);
 - the seconds until a weapon could fire are his own weapon's clocks (cool: until the weapon in his hand can fire; fire_cd: the reload
   left from his last shot, which a switch waits out before its own SWITCH; game_hand._step_keys_mouse_and_weapon);
-- the hand's turn is what moved his view on this frame (game_hand: after the hand's second stage, its noise and the mouse pad), his
-  own hand, given at once as the first stage's turn is (the group "self", "mouse speed")."""
+- the view's final turn is what turned his view over the frame before this one (game_hand sets it in the step, after the hand's second
+  stage, its noise and the mouse pad; observe() reads it after that step): his own hand, the newest there is when he chooses (the
+  first stage's turn, the group "self", "mouse speed", is given at once; this is its outcome, one frame on: card 14, the review's F-14).
+
+The reach, the believed stack and the seconds until a weapon could fire are computed here once and read again by the weapon rows
+(game/weapon_rows.py: kept on the game's frame scratch, _wr_keep), never worked out a second time."""
 import numpy as np
 
 try:                                                         # (the declarations' own form; inputs_declared is the game's module)
@@ -36,8 +40,8 @@ _KILL = ("by his belief of the enemy's health and armor (the two inputs above, a
          "(the armor takes 0.66 of a hit, rounded up, while it lasts; the rest comes off the health): 1 when the health left would be 0 "
          "or less; 0 in a round alone on the map")
 GROUP = Group('weapon choice', "what he needs to choose a weapon: the enemy in the lightning gun's reach, his believed stack, how soon "
-              "each big weapon could fire, whether a rail or a rocket would kill him, his hand's turn this frame, whether the lightning gun exists for "
-              "him", '_in_weapon_choice', False, (
+              "each big weapon could fire, whether a rail or a rocket would kill him, his view's final turn on the frame before, whether the "
+              "lightning gun exists for him", '_in_weapon_choice', False, (
                   Input('the enemy within the lightning gun\'s reach',
                         "1 when the enemy's place is within 768 units of his eyes (the lightning gun's reach): the place he sees him at "
                         "while he has him noticed in view (the enemy group's, as old as his reaction time), else the place he believes "
@@ -58,12 +62,12 @@ GROUP = Group('weapon choice', "what he needs to choose a weapon: the enemy in t
                   Input('a rail would kill him', "a rail's hit (80) " + _KILL, 'flag', '0 or 1', 'memory', False, 0.150758, 0.357813),
                   Input('a direct rocket would kill him', "a direct rocket's hit (100) " + _KILL, 'flag', '0 or 1', 'memory', False,
                         0.252079, 0.434206),
-                  Input('his view\'s turn: left-right',
-                        "the turn his view took on this frame, left-right (left +), as his hand moved it after its second stage (the "
-                        "hand's inertia toward the mouse's speed), its noise and the mouse pad (game_hand: what turned his view); 0 while "
-                        "he waits to respawn; degrees a frame / 30, not clipped", 'degrees per frame / 30', 'not clipped', 'own state',
-                        False, 0.00222346, 0.142534),
-                  Input('his view\'s turn: up-down',
+                  Input("his view's final turn on the frame before: left-right",
+                        "what truly turned his view over the frame before this one (25 ms ago), left-right (left +): the hand's turn after "
+                        "its second stage (the hand's inertia toward the mouse's speed), its noise and the mouse pad (game_hand: set in that "
+                        "frame's step, read at the next observe; the newest there is when he chooses); 0 on a frame he waited to respawn; "
+                        "degrees a frame / 30, not clipped", 'degrees per frame / 30', 'not clipped', 'own state', False, 0.00222346, 0.142534),
+                  Input("his view's final turn on the frame before: up-down",
                         "the same, up-down (Quake's sign: + = down)", 'degrees per frame / 30', 'not clipped', 'own state', False,
                         0.000141742, 0.0314109),
                   Input('nearest lightning gun: exists',
@@ -80,13 +84,13 @@ def would_kill(health, armor, dmg, armor_absorb):
     return health - (dmg - armor_took) <= 0.0
 
 
-def ready_seconds(weapon_in_hand, cool, fire_cd, has, ammo, weapons, switch):
+def ready_seconds(weapon_in_hand, cool, fire_cd, has, ammo, weapons, switch, always=()):
     """[n, len(weapons)] seconds until each weapon of `weapons` could fire if he chose it now (see _READY); inf where he does not own it
-    or has no ammo for it"""
+    or has no ammo for it. always: the weapons that need no ammo (the gauntlet: the weapon rows pass it; it is always loaded)"""
     n = len(cool)
     out = np.empty((n, len(weapons)), np.float64)
     for j, w in enumerate(weapons):
-        usable = np.asarray(has[:n, w], bool) & (np.asarray(ammo[:n, w]) >= 1.0)
+        usable = np.asarray(has[:n, w], bool) & ((np.asarray(ammo[:n, w]) >= 1.0) | (w in tuple(always)))
         t = np.where(np.asarray(weapon_in_hand[:n]) == w, cool, np.maximum(cool, np.asarray(fire_cd[:n], np.float64) + switch))
         out[:, j] = np.where(usable, t, np.inf)
     return out
@@ -110,12 +114,14 @@ class GameWeaponChoicePart:
         known = (visible | bel_ok) & ~alone
         dist = np.linalg.norm(np.asarray(place, np.float64) - np.asarray(F.eye[:n_seats], np.float64), axis=1)
         out[:, 0] = (known & (dist <= LG_REACH)).astype(np.float32)
+        self._wr_keep("place", dict(place=place, known=known, dist=dist, alone=alone))
         # the believed stack, as old as his reaction time (the enemy stack group has brought the belief up to this frame)
         enemy_slot = self._slot(F.enemy)
         stack = np.stack([self.es_h[seats, enemy_slot], self.es_a[seats, enemy_slot]], 1).astype(np.float32)
         stack = self._evd("es_stack", stack)
         stack[alone] = 0.0
         health, armor = stack[:, 0].astype(np.float64), stack[:, 1].astype(np.float64)
+        self._wr_keep("stack", (health, armor))
         out[:, 1] = health / STACK_SCALE
         out[:, 2] = armor / STACK_SCALE
         # how soon each big weapon could fire
@@ -125,7 +131,7 @@ class GameWeaponChoicePart:
         # a rail, a direct rocket: would either kill him
         out[:, 6] = would_kill(health, armor, float(W_DMG[RG]), float(ARMOR_ABSORB)) & ~alone     # (80)
         out[:, 7] = would_kill(health, armor, float(W_DMG[RL]), float(ARMOR_ABSORB)) & ~alone     # (100)
-        # the turn his view took on this frame
+        # his view's final turn on the frame before (game_hand sets view_turn in that frame's step)
         turn = getattr(self, "view_turn", None)
         if turn is not None:
             out[:, 8:10] = np.asarray(turn[:n_seats], np.float32) / TURN_SCALE

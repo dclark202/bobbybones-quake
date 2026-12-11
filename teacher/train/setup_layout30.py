@@ -116,6 +116,8 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
                              "network reads {} a seat)".format(w, ctx.w_map[w], getattr(f["legs_x"], "shape", None), ctx.LEGS_D))
         worker_specs.append([
             ShmArraySpec("obs", f["obs"].shape, f["obs"].dtype),
+            ShmArraySpec("wrows", f["wrows"].shape, f["wrows"].dtype),   # (3.0e, card 18: every seat's nine weapon rows,
+            ShmArraySpec("waim", f["waim"].shape, f["waim"].dtype),     # and the aim points' raw numbers, W-128)
             ShmArraySpec("legs_x", (n_w, ctx.LEGS_D), np.float32),
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
@@ -317,6 +319,8 @@ def setup_layout(ctx, run_path, settings_path=None):
     _setup_workers(ctx, a, ctx.S, RUN, ctx.RUN_UPDATES)
     first = ctx.first
     ctx.obs = np.concatenate([f["obs"] for f in first])
+    ctx.wrows = np.concatenate([f["wrows"] for f in first])  # (3.0e, card 18: the weapon rows of the first frame,
+    ctx.waim = np.concatenate([f["waim"] for f in first])    # and the aim points' raw numbers)
     ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
     ctx.N, ctx.H = len(ctx.obs), a.hidden

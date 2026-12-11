@@ -289,6 +289,38 @@ def d30e(G, S):
           "teacher/train/make_start_30e.py rg_lift).".format(val("pull_floor"), val("h2_l2")), "",
           "The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.", ""]
     assert LP.WS_N > 0
+    L += card18(G)
+    return L
+
+
+def card18(G):
+    """3.0e's card 18 (and W-128): the weapon rows, the weapon that will be in his hand, the movement-and-aim part's version 2"""
+    import weapon_rows as WR
+    from teacher.train import move_aim as MA
+    L = ["### The aim and the trigger know the weapon (card 18)", "",
+         "The movement-and-aim part is version 2 in his saves ({} hidden; teacher/train/move_aim.py): the aim's and the fire's hidden "
+         "layers read, beside what they read in version 1, the row of the weapon that will be in his hand this frame; each has nine more "
+         "final layers, one a weapon, reading [its hidden layer, the row], the one of that weapon added to the shared final layer's add; "
+         "the fire's hidden layer and its per-weapon layers also read the trigger's facts after the turn (below). Every new weight starts "
+         "at zero. The size cost is charged on the keys', the shared aim's and the shared fire's adds only. A version-1 part (3.0d's end, "
+         "the control, every league file) reads no row.".format(list(MA.MoveAim().hidden)), "",
+         "The weapon that will be in his hand (game/keys_will_play.py, weapon=True): the weapon key drawn after the weapon keys' own "
+         "100 ms hold (game_keys._fingers), then game_hand.weapon_after_key (a weapon he does not own, or a seat waiting to respawn, keeps "
+         "his weapon): the step's own rule.", "",
+         "The rows (game/weapon_rows.py, made by observe() for every seat and weapon, {} columns): the fixed ones from the tables the "
+         "simulator fires with (values in the weapons' order {}), then the live ones:".format(WR.WIDTH, ", ".join(G.WEAPONS)), "",
+         "| Column | Name | Holds | Values (fixed) |", "|---|---|---|---|"]
+    for j, (nm, desc, src, vals) in enumerate(WR.FIXED):
+        L.append("| {} | {} | {} (from {}) | {} |".format(j, cell(nm), cell(desc), cell(src), ", ".join("{:.4g}".format(v) for v in vals)))
+    for j, (nm, desc) in enumerate(WR.LIVE):
+        L.append("| {} | {} | {} | |".format(WR.N_FIXED + j, cell(nm), cell(desc)))
+    L += ["", "The trigger's facts after the turn (W-128; game/weapon_rows.py after_turn on game/game_hand.py shot_view_change: the game's "
+          "own hand code without its noise, on a copy of his hand's state, gives how far his view will have moved when a shot fired this "
+          "frame leaves: the frame's yaw turn x its first substep's share, the end pitch):", "",
+          "| Column | Name | Holds |", "|---|---|---|"]
+    for j, (nm, desc) in enumerate(WR.AFTER):
+        L.append("| {} | {} | {} |".format(j, cell(nm), cell(desc)))
+    L += [""]
     return L
 
 

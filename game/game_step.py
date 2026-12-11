@@ -1,5 +1,6 @@
 """One frame of the game (step): methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+from game_hand import pitch_after  # noqa: E402
 
 
 class StepRecord:
@@ -101,8 +102,7 @@ class GameStepPart:
         Changes on the game: _frames_since_landing, duck, jump_held, kn_hit, kn_moves, kn_subs, pitch, state, stats, walk_last, yaw"""
         yaw_start = self.yaw.copy()
         # the view eases back toward level, but not while an enemy is in sight (no pull against vertical aim)
-        level_pull = np.where(self.seen_t > 0.5, self.level, 1.0)
-        pitch_end = _clip(self.pitch * level_pull + rec.pitch_turn, -89, 89)
+        pitch_end = pitch_after(self.pitch, self.seen_t, self.level, rec.pitch_turn)   # (game_hand: one rule with the trigger's facts)
         elapsed_ms = 0
         rec.state_sub1 = None                                         # the state after the frame's first substep
         self.w.backup()

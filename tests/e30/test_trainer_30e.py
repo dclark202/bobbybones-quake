@@ -4,8 +4,8 @@ trainer start (do its clock, its fixed opponents and its decay do what the card 
     python -m tests.e30.test_trainer_30e
 
 1. the run's schedules (docs/runs/3.0e/run.toml, teacher/train/settings30.py value_at): no_lgpg_p 0.5 and lg_dmg_pay 0.25 (owner 12-11)
-   held over run-updates 0 to 40, a straight line to 0 and to 1 over 40 to 60, then held: the values at 0, 20, 39, 40, 45, 50, 60, 79; the run
-   file loads with every value 3.0d ended at in its [settings];
+   held over run-updates 0 to 60, a straight line to 0 and to 1 over 60 to 80, then held (W-125): the values at 0, 20, 59, 60, 65, 70, 80,
+   119; the run file loads with 120 updates and every value 3.0d ended at in its [settings];
 2. the values reach the games: the trainer's curriculum message carries this update's no_lgpg_p and lg_dmg_pay and the worker sets them
    on its game (pre_rollout30, worker30: read from the source), and a game given them plays them (lgpg's draw, the damage pay's factor);
 3. the fixed opponents (teacher/train/setup_league30.py): nolgpg_anchor_at "20,40" names run-updates 20 and 40; keep_nolgpg_anchor
@@ -14,7 +14,8 @@ trainer start (do its clock, its fixed opponents and its decay do what the card 
    that prefix in that pool, apart from the anchors; the opponent's draw takes one of them with the chance nolgpg_anchor_p (10,000 draws);
 4. the decays (cards 5 and 16): the learner's step shrinks none of the hands' output rows (the weapon key's, the targets') nor the item
    picker's target scores; h2_l2 still decays the fight lever's net and the slow plan;
-5. the readouts' arithmetic on made-up counters."""
+5. the readouts' arithmetic on made-up counters (3.0e's card 18: the target readings' shares, target changes a minute, the trigger off
+   the point, the shots on a crossing)."""
 import os
 import sys
 import types
@@ -34,14 +35,14 @@ def main():
     T = settings30.load()
     R = settings30.run_file(os.path.join(ROOT, "docs", "runs", "3.0e", "run.toml"), T)
     S = {s["name"]: s for s in R["schedules"]}
-    want = {0: (0.5, 0.25), 20: (0.5, 0.25), 39: (0.5, 0.25), 40: (0.5, 0.25), 45: (0.375, 0.4375), 50: (0.25, 0.625), 60: (0.0, 1.0),
-            79: (0.0, 1.0)}
+    want = {0: (0.5, 0.25), 20: (0.5, 0.25), 59: (0.5, 0.25), 60: (0.5, 0.25), 65: (0.375, 0.4375), 70: (0.25, 0.625), 80: (0.0, 1.0),
+            119: (0.0, 1.0)}
     got = {u: (settings30.value_at(S["no_lgpg_p"], u), settings30.value_at(S["lg_dmg_pay"], u)) for u in want}
     C.check(all(abs(got[u][0] - want[u][0]) < 1e-12 and abs(got[u][1] - want[u][1]) < 1e-12 for u in want),
             "the schedules: (no_lgpg_p, lg_dmg_pay) at run-updates {}".format(got))
     C.check(R["settings"].get("move_aim") is True and R["settings"].get("move_aim_cost") == 0.01 and R["settings"].get("aim_dice_memory_ms") == 127.0
-            and R["settings"].get("h2_cpay") == 1.0 and R["settings"].get("h2_choice_warm") == 0 and int(R["run"]["updates"]) == 80,
-            "the run file: 80 updates, 3.0d's end values in [settings]: {}".format(R["settings"]))
+            and R["settings"].get("h2_cpay") == 1.0 and R["settings"].get("h2_choice_warm") == 0 and int(R["run"]["updates"]) == 120,
+            "the run file: 120 updates, 3.0d's end values in [settings]: {}".format(R["settings"]))
     # 2. the values reach the games
     src_pre = open(os.path.join(ROOT, "teacher", "train", "pre_rollout30.py"), encoding="utf-8").read()
     src_w = open(os.path.join(ROOT, "teacher", "train", "worker30.py"), encoding="utf-8").read()
@@ -98,13 +99,17 @@ def main():
     W[1, LP.WS_FAR], W[1, LP.WS_FAR_LG] = 100, 25
     W[1, LP.WS_TGT_LG], W[1, LP.WS_TGT_RG] = 480, 960
     W[1, LP.WS_CHOICE], W[1, LP.WS_CHOICE_LG], W[1, LP.WS_CHOICE_RG] = 40, 4, 10
+    W[1, LP.WS_LIVE], W[1, LP.WS_LIVE_LG], W[1, LP.WS_LIVE_RG], W[1, LP.WS_TCHG] = 200, 10, 30, 12
+    W[1, LP.WS_TRIG + 1], W[1, LP.WS_TRIG_OFF + 1], W[1, LP.WS_XSHOT + 1], W[1, LP.WS_XCROSS + 1] = 8, 2, 6, 3
     r = d30e_record(W, ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"), dict(no_lgpg_p=0.5, lg_dmg_pay=0.25, vs_nolgpg=True),
                     np.array([[30.0, 40.0], [9.0, 10.0]]), {"campgrounds": W})["without lightning and plasma"]
     full = d30e_record(W, ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"), dict(), np.array([[30.0, 40.0], [9.0, 10.0]]),
                        {"campgrounds": W})
     C.check(r["minutes"] == 2.0 and r["shots_a_minute"]["rg"] == 3.0 and r["hit_rate"]["rg"] == 0.5 and r["frag_share"]["rg"] == 0.75
             and r["in_hand"]["rg"] == 0.25 and r["rail_shots_a_minute_owning_rail"] == 6.0 and r["lightning_far_owning_rail_or_rockets"] == 0.25
-            and r["target_lightning_time"] == 0.1 and r["target_lightning_of_choices"] == 0.1 and r["target_rail_time"] == 0.2
+            and r["target_lightning_time"] == 0.1 and r["target_lightning_of_readings"] == 0.05 and r["target_rail_of_readings"] == 0.15
+            and r["target_changes_a_minute"] == 6.0 and r["trigger_off_the_point"] == {"rg": 0.25} and r["shots_on_crossing"] == {"rg": 0.5}
+            and r["target_rail_time"] == 0.2
             and r["target_rail_of_choices"] == 0.25 and r["owning_loaded_rail"] == 0.5
             and full["weapon_key_no_switch"] == {"real game": 0.75, "without lightning and plasma": 0.9}
             and full["rail_by_map"]["campgrounds"]["without lightning and plasma"]["owning_loaded_rail"] == 0.5,

@@ -265,7 +265,8 @@ class _KeyState:
     """(KEY_SETS) a copy of the fingers' state as limit_keys hands it to _fingers (after the budget's refill and the left hand's
     holds counted on), tiled for the counterfactual draws"""
     NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon",
-             "fire_hold", "key_burst", "key_rate", "key_every")     # (the last four: each seat's own, game_seats.py's properties)
+             "fire_hold", "key_burst", "key_rate", "key_every",     # (these four: each seat's own, game_seats.py's properties)
+             "has", "rsp_wait")                                     # (3.0e, card 18: what the weapon key plays, game/keys_will_play.py)
 
     def __init__(self, env, k, who):
         for nm_ in self.NAMES:

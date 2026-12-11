@@ -133,7 +133,9 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ps_ = TP.player_settings(ck_)
     ctx.SNAP_DICE[k_], ctx.SNAP_HOLD[k_] = ps_["aim_dice_memory_ms"], ps_["hold_targets"]
     ctx.SNAP_WMASK[k_] = ps_["wkey_mask"]                    # (3.0e) its own weapon keys' mask
-    ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)                  # (3.0e) its own pull floor
+    if ck_.get("head2") is not None:                         # (3.0e) its own pull floor. (W-126) A file without the item picker (the
+        ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)              # anchors b11, b12d, v060_end) has no plan, so no pull and no floor of its own:
+    #                                                          its seats' pull is 0 (_make_load_net sets its pull_g 0), whatever floor stands
     ctx.SNAP_BLOCK[k_], ctx.SNAP_PART[k_] = league_block(ck_, path_), TP.has_move_aim(sd_)
     ctx.SNAP_NS[k_] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
 

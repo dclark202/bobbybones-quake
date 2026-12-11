@@ -44,6 +44,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.obs, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
         C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
+    rs.wrows, rs.waim = C["wrows"], C["waim"]                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
     rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
     if rs.b_obs is None:
@@ -210,6 +211,11 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.OPP_PART_R = bool(ctx.OPP_PART[0]) if has_snaps else False
     rs.h2cpg_ = float(a.h2_cpay)
     rs.b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if ctx.MA_ON else None
+    rs.MA_V2 = bool(ctx.MA_ON and int(getattr(net.move_aim, "version", 1)) == 2)
+    rs.AFTER_W = len(net.move_aim.after_cols) if rs.MA_V2 else 0
+    rs.b_wpn = torch.zeros(T, N, dtype=torch.int8, device=dev) if rs.MA_V2 else None    # (3.0e, card 18) the weapon that played, and its
+    rs.b_wrow = torch.zeros(T, N, rs.wrows.shape[-1], dtype=torch.float16) if rs.MA_V2 else None   # row as read (on the host, as b_lx),
+    rs.b_waft = torch.zeros(T, N, rs.AFTER_W, dtype=torch.float16) if rs.MA_V2 else None    # and the trigger's facts after the turn (W-128)
     rs.D30_ = torch.zeros(24, dtype=torch.float64, device=dev)
     rs.WKEEP_ = torch.zeros(2, 2, dtype=torch.float64, device=dev)   # (3.0e, a readout) the weapon key's p(no switch), by kind of round
     rs.TMU_ = None
@@ -370,10 +376,15 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         if has_snaps and len(SNAP_IDX) > 0:
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
                                       torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1]))
-        D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, ctx.DGEN, ctx.TURN_T, ctx.PITCH_T)
+        D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, ctx.DGEN, ctx.TURN_T, ctx.PITCH_T,
+                              rows=rs.wrows, aims=rs.waim)
         act, rs.DZ_ = D30O_["act"], D30O_["lean"]
         if ctx.MA_ON:
             rs.b_kp[t] = torch.from_numpy(D30O_["keys"]).to(device=dev, dtype=torch.int8)
+        if rs.MA_V2:
+            rs.b_wpn[t] = torch.from_numpy(D30O_["wpn"]).to(device=dev, dtype=torch.int8)
+            rs.b_wrow[t] = D30O_["row"].half().cpu()
+            rs.b_waft[t] = D30O_["after"].half().cpu()
         logits, ds, lps = G30_[0].logits, G30_[0].ds, G30_[0].lps
         if has_snaps and len(SNAP_IDX) > 0:
             lo_s = G30_[1].logits

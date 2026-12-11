@@ -83,7 +83,7 @@ class GameInputsPart:
     # ---------------------------------------------------------------- observation
     def observe(self):
         """the inputs of every seat, by group: {group: [seats, its inputs]}, each group's columns in the order game/inputs_declared.py
-        declares them"""
+        declares them; and (3.0e, card 18) the weapon rows, kept on the game as wrows [seats, 9, game/weapon_rows.py WIDTH]"""
         state = self.state
         pos, vel, ground = state[:, :3], state[:, 3:6], state[:, 6]
         n_seats = self.n
@@ -162,6 +162,7 @@ class GameInputsPart:
         enemy_vel = self.opp_hist[max(0, len(self.opp_hist) - 1 - self.vel_frames)][2]
         self._delay_history_frames = self.react_frames + FOCUS_LOSS + 1
         delays = (delay_frames if self.focus_on else np.broadcast_to(np.asarray(reaction_frames, np.int64), (n_seats,)))
+        self.sight_delay_frames = np.asarray(delays, np.int64).copy()   # (W-128: how old his seen place is this frame, frames: the weapon rows)
         self._sight_delay_rows = np.clip(self._delay_history_frames - 1 - np.asarray(delays, np.int64), 0, self._delay_history_frames - 1)
         self._sm_note(enemy, reaction_frames, focus_pick if self.focus_on else None)
         enemy_vel = self._vel_percept(enemy_vel)
@@ -212,11 +213,13 @@ class GameInputsPart:
         )
         self._projectiles_beyond_two = None                                      # (the projectiles beyond the nearest two, for the projectiles' group)
         F.near_projectiles, self._projectiles_beyond_two = self._proj(F)
+        self._wr = {}                                        # (3.0e, card 18: what the groups keep for the weapon rows, this frame)
         out = {}
         for group in GROUPS:                                     # each group's function, in the declarations' order
             if group.name == BELIEF_FIRST:  # his belief of the enemy brought up to this frame (_v02_update), before the
                 self._v02_update(F)                          # first group that reads it (as the inputs' old order had it)
             out[group.name] = getattr(self, group.function)(F).astype(np.float32)
+        self.wrows = self._weapon_rows(F)                    # (3.0e, card 18) the nine weapon rows a seat (game/weapon_rows.py)
         return out
 
     def _sight_error(self, known, eye, visible, n_seats, reaction_frames, focus_pick):

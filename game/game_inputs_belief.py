@@ -14,6 +14,22 @@ class GameInputsBeliefPart:
         owned = np.asarray(self.seat("ROCKET_INPUTS_OWNED"), bool)[:n_seats] & self.has[:n_seats, RL] & (self.ammo[:n_seats, RL] >= 1.0)
         return in_hand | owned
 
+    def _backstop_frac(self, who, own_eye, aim_dir):
+        """[len(who)] the share of RAIM_FAR (4096 units) a line from each seat's eye along his view runs before it meets a wall or a floor
+        (each seat's own trace: SENSE_POINT): where a rocket fired now would burst. One computation, read by the rocket aim and by the
+        weapon rows' own splash (game/weapon_rows.py)"""
+        return self._sense_rays_each(who, own_eye, np.asarray(aim_dir)[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]
+
+    def _rl_floor_keep(self, seats, yaw_off_deg, pitch_off_deg):
+        """(the weapon rows) the rocket's floor aim point's left-right and up-down error (degrees) for these seats, kept for
+        game/weapon_rows.py: the seats it is made for (seen, or believed and clear) are its "floor point known"
+        """
+        kept = self.__dict__.setdefault("_wr", {}).get("rl floor")
+        if kept is None:
+            kept = (np.zeros((self.n, 2), np.float64), np.zeros(self.n, bool))
+            self._wr_keep("rl floor", kept)
+        kept[0][seats, 0], kept[0][seats, 1], kept[1][seats] = yaw_off_deg, pitch_off_deg, True
+
     def _in_rocket_aim(self, F):
         """the inputs of N_RAIM: with the rocket launcher in his hand, the backstop (where a rocket fired along his view would
         burst); with the enemy believed out of view, the floor aim point under the believed place (_rocket_aim_believed, which
@@ -30,7 +46,8 @@ class GameInputsBeliefPart:
         known_who = F.known[who].astype(np.float32)
         sees = np.asarray(F.visible, bool)[who]
         # ---- the backstop: where a rocket fired now along his view would burst
-        backstop_frac = self._sense_rays_each(who, own_eye, aim_dir[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]   # (SENSE_POINT)
+        backstop_frac = self._backstop_frac(who, own_eye, aim_dir)
+        self._wr_keep("backstop", (who, backstop_frac))     # (read again by the weapon rows' own splash: game/weapon_rows.py)
         backstop_dist = backstop_frac * RAIM_FAR
         backstop = own_eye + aim_dir * backstop_dist[:, None]
         out[who, 0] = 1.0
@@ -78,6 +95,7 @@ class GameInputsBeliefPart:
                     eyes[clear_rows], floor_point[clear_rows], F.yaw[clear_seats], F.pitch[clear_seats]
                 )
                 flight_s = _norm(floor_point[clear_rows] - eyes[clear_rows], axis=1) / float(P_SPEED[RL])
+                self._rl_floor_keep(clear_seats, yaw_off_deg, pitch_off_deg)
                 out[clear_seats, 5] = belief_weight[clear_rows]
                 out[clear_seats, 6] = _clip(yaw_off_deg / 30.0, -1.0, 1.0) * belief_gain
                 out[clear_seats, 7] = _clip(yaw_off_deg / 2.0, -1.0, 1.0) * belief_gain
@@ -164,6 +182,7 @@ class GameInputsBeliefPart:
         floor_point = _stack([meet[:, 0], meet[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
         yaw_off_deg, pitch_off_deg = self._aim_at(eyes, floor_point, F.yaw[seen_seats], F.pitch[seen_seats])
         yaw_off_deg, pitch_off_deg = yaw_off_deg + self._aim_vs_world_deg[seen_seats, 0], pitch_off_deg + self._aim_vs_world_deg[seen_seats, 1]
+        self._rl_floor_keep(seen_seats, yaw_off_deg, pitch_off_deg)
         col = 5
         out[seen_seats, col] = 1.0
         out[seen_seats, col + 1], out[seen_seats, col + 2] = _clip(yaw_off_deg / 30.0, -1, 1), _clip(yaw_off_deg / 2.0, -1, 1)

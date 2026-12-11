@@ -1,7 +1,8 @@
 # 3.0e: the card
 
-**Status 2026-12-11: changes 1 to 17 are built and committed (`253d1b47`, `e4471273`); change 18 is decided and not built. Nothing
-is started.** Gemini's second review (`GEMINI_REVIEW_2.md`, untracked) is tested and taken in (W-125); change 18 as written here is the final design.
+**Status 2026-12-11: changes 1 to 18 are built and committed (`253d1b47`, `e4471273`; change 18 with its points 5 and 6 and the clock
+of 120 updates: W-126). Nothing is started.** Its tests are green (W-126); the "off = identical" replay, the dry run, two updates
+at full size and the start save's 200-game check wait for the design session and the owner's word. Gemini's second review (`GEMINI_REVIEW_2.md`, untracked) is tested and taken in (W-125); change 18 as written here is the final design.
 
 ## The aim, in the owner's words
 
@@ -55,12 +56,12 @@ given explicitly"). His inputs go from 907 to 918.**
 |---|---|---|
 | 6, 12 | **Rocket inputs and rocket lead live whenever he owns a loaded launcher** | 24 inputs (where a rocket along his view bursts, its splash on the enemy, the floor and wall points by him) and 6 (the lead point, the flight time). In 3.0d only with the launcher in hand. Plasma keeps its own lead while in hand |
 | 7 | **The enemy inside lightning's 768 reach; his believed health; his believed armor** | The last two the game already kept from his senses (his own hits, pain sounds, pickups seen or heard) and gave him only as one capped number |
-| 11 | **Seconds until rockets, rail and lightning could each fire if chosen now** | In hand: its reload left. Not in hand: the reload left plus the 425 ms switch. "Not usable" when not owned or empty |
+| 11 | **Seconds until rockets, rail and lightning could each fire if chosen now** | In hand: its reload left. Not in hand: max(the reload left on the weapon in hand, the last shot's own reload + the 425 ms switch), as the game switches. "Not usable" when not owned or empty |
 | 13 | **"A rail would kill him", "a direct rocket would kill him"** | From the believed stack by the game's own armor rule (armor takes at most two thirds of a hit) |
 | 14 | **His view's final turn on the frame before** | What his view truly turned by, after the hand's second stage, its noise and the mouse pad; the newest there is when he chooses. He was given only the first stage. The input is renamed to say "the frame before" (the review, F-14) |
 | 9, 10 | **Instant shots, and his senses, trace a thin line** | W-105, built for 3.1. Shots: one rule for every seat. Senses: on for him; 3.0d's end and older saves keep the 2-unit box |
 
-### 18. The weapon row: an aim and a trigger that know the weapon (decided 12-11, not built)
+### 18. The weapon row: an aim and a trigger that know the weapon (decided 12-11, built 12-11: W-126)
 
 **The fault, from the code** (`teacher/train/move_aim.py`, `teacher/torch_policy.py`). One memory scores 13 outputs. The only chain
 is 3.0d's: body keys, then turn and pitch (reading the keys that will play), then fire (reading those and the turn just rolled).
@@ -111,6 +112,27 @@ so the shared trigger has learnt "hold and track". When he holds rail the same h
    leaves. The trigger reads the error to the aim point less the turn his hand will make this frame (the hand's own code on
    its own state, without its noise), and "on the point after the turn".
 
+**As built (W-126; the list of every column: `SPEC.md`, "The aim and the trigger know the weapon").** The row has 33 columns, 10
+fixed and 23 live (`game/weapon_rows.py`, made by `observe()` for all nine weapons of every seat): beside the facts above, "owned",
+"in hand", "the enemy's place known" (seen or believed), "inside the reach", and the lead's sixth number, "the floor under the
+meeting point" (3.1's `TABLES.md` section 5 names it). The trigger also reads 5 after-turn columns: the error after the turn, coarse
+and fine, both axes, and "crosshair on the point after the turn". What the build showed the card had to say more exactly:
+- **The projectiles' reach.** The simulator's rocket and plasma ball have no fuse (`P_FUSE` 0: they fly until they meet
+  something), so their reach is 8,192 units, the longest line the game traces for a shot; the grenade's is its arc's longest
+  throw on level ground, 612.5 units (`P_SPEED[GL]`^2 / 800), and its "inside the reach" is the arc's own "the arc reaches".
+- **Point 5's delay.** The seen place is carried over how old it truly is on that frame: his reaction delay with his focus in it
+  (`observe()`'s per-seat delay, 3 to 6 frames), not the fixed reaction delay the old lead code read (it now takes the delay as a
+  number; his main inputs' AIM5_LEAD stays 0). The enemy's speed is read 100 ms later still (`VEL_DELAY_MS` 100 ms).
+- **Point 6's view.** Every shot that leaves on the frame of its command (rail, lightning, the machine guns, the shotgun, the
+  gauntlet, rockets, plasma, grenades) leaves with the yaw at the frame's first substep (8 of its 25 ms: 0.32 of the frame's yaw
+  turn) and the pitch at the frame's end, from the eye at the first substep (`game_weapons._step_shots`, `game_step._step_move`).
+  The trigger's facts are worked out with that yaw and pitch from the game's own hand code without its noise (`game_hand.hand_turn`,
+  the step's own function, run on a copy of his hand's state); the eye's own move over 8 ms is not counted. "On the point after the
+  turn" is the view inside the box's apparent half width (its square seen from his bearing) and half height around the aim point.
+- **The weapon that will be in his hand** is the game's own rule (`game_hand.weapon_after_key`, called by the step): a weapon he
+  owns with no ammo can be switched to (his trigger then switches the empty gun on a shot, after the aim). The keys that will play
+  and the turn to come do not follow the movement network: his seats never ride it in 3.0e.
+
 **Why both the facts and the per-weapon layer.** Fixed facts alone say no more than "this is rail" would; what they buy is
 sharing: rail and rockets are starved of experience, and what he learns with the machine gun or shotgun ("instant, one shot")
 carries over by likeness. The per-weapon final layer buys separation: rail's trigger can sit at "off until the crosshair is on
@@ -119,9 +141,11 @@ him" without fighting lightning's "hold".
 **A play example.** He draws the rail key. On that frame the aim reads "instant, 80 a hit, 1.5 s between shots, error to his
 chest 3 degrees, ready in 0.4 s". With lightning the same parts read "6 a hit, 20 a second, reach 768".
 
-**Tests (rule 8).** With all else equal another played weapon key changes the aim's and the trigger's odds; a key rolled but held
-leaves them as "none" does; each fixed fact equals the game's table; each live fact equals the game's own value on scripted
-frames; the start save plays to the bit as before the change.
+**Tests (rule 8; W-126: `tests/e30/test_weapon_rows.py`, `test_part_v2.py`, `test_part_v2_replay.py`).** With all else equal
+another played weapon key changes the aim's and the trigger's odds; a key rolled but held leaves them as "none" does; each fixed
+fact equals the game's table; each live fact equals the game's own value on scripted frames; the start save plays to the bit as
+before the change; the predicted aim point against a strafing, a reversing and a falling enemy; the turn to come equal to the game's
+own (its noise off) and "on the point after the turn" against the shot's own line.
 
 **Built once.** 3.1's hands page plans weapon rows with nearly these facts. The game-side code that makes the row is built to
 that page and reused by the student; only the reading of it lives in `teacher/`.
@@ -159,7 +183,7 @@ was stopped unfinished. Both run again on the final build.)
 | 40% of league updates against the fixed opponents | Hand-set by the design session | At update 120 against 3.0d's end his weapon shares are 3.0d's: they kept nothing. His lightning share against them shows nothing, as they leave the pad free |
 | The pull's floor 0.1 | Hand-set by the design session | He flips between targets: target changes a minute in the checks, and the share of changes that flip back within 2 s in the training record, rise well above 3.0d's at update 20 |
 | The rail pad's lift, to the rocket pad's level | Hand-set by the design session | He walks to the rail pad and does not fire it (a fault of C, not of the lift), or the rail pad's share falls back under 3% by update 20 (the lift did not hold) |
-| The weapon row's facts and the aim points | Chosen by the design session from the game's tables | With rail in hand his trigger is held with the crosshair off him as often as lightning's is; rail and rocket shots fired within one frame of the crosshair crossing the target are no more common than in 3.0d |
+| The weapon row's facts and the aim points | Chosen by the design session from the game's tables | With rail in hand he fires with the crosshair off the point (judged at the view the shot leaves with) as often as with lightning; rail and rocket shots fired within one frame of the crosshair crossing onto the point are no more common than in 3.0d (both readouts: `d30e` in the training record and `weapons_by_round` in each check, both sides) |
 | The predicted aim point for lightning too | Decided by the owner. With this lead on, 2.4i's lightning hit about 42% against 37% without | Lightning's hit rate in the checks well above 42%, or it reads wrong in his play test |
 | The rail is learnable under this hand | Assumed. His sight is 100 ms old, the fire finger holds 100 ms, the view shakes 5.3 degrees a frame. All three hurt a single shot far more than a beam, and none is changed here (measured from people) | He owns rail in games without lightning and still fires under 1 a minute at update 40, with change 18 in |
 | The absent pads read as a map without them | Assumed enough, with the "exists" input | At update 20 he still chooses the target "lightning gun" in over 5% of his target readings in those games |
@@ -205,4 +229,4 @@ separately: shots a minute while owning it, and its frag share.
 
 ## Record
 
-`WORKLOG.csv` W-115 to W-128. Gemini's review of the delays: `GEMINI_REACT_DELAY_REVIEW.md` (untracked); its predicting tracker and its notice that builds and fades are proposed for 3.1's senses, not decided. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measures them today: per weapon, the trigger held with the crosshair off the point; rail and rocket shots within one frame of the crosshair crossing the point. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.
+`WORKLOG.csv` W-115 to W-128. Gemini's review of the delays: `GEMINI_REACT_DELAY_REVIEW.md` (untracked); its predicting tracker and its notice that builds and fades are proposed for 3.1's senses, not decided. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measured them (W-126): per weapon, of the frames a shot leaves with the enemy in view, those fired with the crosshair off the point; of its shots, those fired within one frame of the crosshair crossing onto the point; both judged at the view each shot leaves with. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.

@@ -102,12 +102,23 @@ def has_move_aim(sd):
 
 def add_move_aim(net, cfg=None):
     """(3.0d, card B) the movement-and-aim part on the network (teacher/train/move_aim.py): its shape from a save's "move_aim" entry
-    (config), else the part's own; its last layers at zero (every add exactly 0 until it learns). Returns the part"""
+    (config: version 1, or (3.0e, card 18) version 2 with the weapon row's columns by name), else the part's own; its last layers at
+    zero (every add exactly 0 until it learns). Returns the part"""
     from teacher.train import move_aim as MA
     c = dict(cfg or {})
-    net.move_aim = MA.MoveAim(memory=c.get("memory", H), hidden=c.get("hidden", (64, 64, 32)), dims=c.get("dims", ACTION_DIMS[:6]))
+    c.setdefault("memory", H)
+    c.setdefault("dims", list(ACTION_DIMS[:6]))
+    net.move_aim = MA.make(c)
     assert tuple(net.move_aim.dims) == tuple(ACTION_DIMS[:6]) and int(net.move_aim.memory) == H, "the part does not fit 3.0c's network"
     return net.move_aim
+
+
+def move_aim_version(sd):
+    """(3.0e) the movement-and-aim part's version a state dict holds: 0 none, 1 (3.0d's), 2 (with the weapon row)"""
+    if not has_move_aim(sd):
+        return 0
+    from teacher.train import move_aim as MA
+    return 2 if any(str(k).startswith(MOVE_AIM_PFX + MA.ROW_PFX) for k in sd) else 1
 
 
 def player_settings(ck):
@@ -126,22 +137,40 @@ def hold_bound(pull_g, floor):
 
 
 def zero_move_aim(part):
-    """(3.0d) the part's adds made exactly zero (its three heads' last layers), as a network without the part plays"""
+    """(3.0d) the part's adds made exactly zero (its three heads' last layers; version 2: and its weapon-row weights), as a network
+    without the part plays"""
     with torch.no_grad():
         for hd_ in (part.keys, part.aim, part.fire):
             hd_[2].weight.zero_()
             hd_[2].bias.zero_()
+        zero_move_aim_row(part)
+
+
+def zero_move_aim_row(part):
+    """(3.0e) a version-2 part's weapon-row weights made zero: it then adds exactly what a version-1 part of its other weights adds"""
+    if getattr(part, "wrow", None) is not None:
+        with torch.no_grad():
+            for p_ in part.wrow.parameters():
+                p_.zero_()
 
 
 def load_net(net, sd):
     """a network's weights. Only the rail drill's vector (rdr_emb: ten of the league's anchors predate it; it plays nowhere) and the
     movement-and-aim part (3.0d's: no league file has it; it stays as it is, its adds zeroed when the file lacks it) may be missing;
-    nothing may be left over (W-073: the other tolerances fitted no save 3.0d plays)"""
+    nothing may be left over (W-073: the other tolerances fitted no save 3.0d plays). (3.0e, card 18) A file with a version-1 part
+    loaded into a network with a version-2 part: the weapon-row weights zeroed, so it plays as its own version 1 to the bit; a file with
+    a version-2 part into a network whose part is version 1 or none: refused (its row would be dropped)"""
+    part = getattr(net, "move_aim", None)
+    v_file, v_net = move_aim_version(sd), (0 if part is None else int(getattr(part, "version", 1)))
+    if v_file == 2 and v_net != 2:
+        raise ValueError("the file's movement-and-aim part is version 2 (it reads the weapon row): the network's is {}".format(v_net or "none"))
     bad = net.load_state_dict(sd, strict=False)
     odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if k_ != "rdr_emb" and not k_.startswith(MOVE_AIM_PFX)]
     assert not odd, "the network does not fit: {}".format(odd)
-    if getattr(net, "move_aim", None) is not None and not has_move_aim(sd):
-        zero_move_aim(net.move_aim)
+    if part is not None and v_file == 0:
+        zero_move_aim(part)
+    elif part is not None and v_file == 1:
+        zero_move_aim_row(part)
 
 
 def load(src, device="cpu"):

@@ -17,8 +17,10 @@ What it writes into --dst:
                        (card 17, owner 12-11) the railgun target's bias (pi.bias, his output layer's row of the target "RG") lifted once
                        by the measured gap between the rocket launcher target's mean score before the pull and the railgun's, on 3.0d's
                        end's own target readings in ordinary games (tests/e30/measure_targets_30e.py: --rg-lift its output); nothing
-                       else of his save differs from the conversion
-  opt.pt               3.0d's opt.pt (its end's) converted: the encoder's moments with the eleven new columns at 0
+                       else of his save differs from the conversion; (card 18) his movement-and-aim part made version 2 (inputs_30e
+                       part_v2_from_v1: it reads the weapon row, game/weapon_rows.py; every new weight zero, so it plays as 3.0d's)
+  opt.pt               3.0d's opt.pt (its end's) converted: the encoder's moments with the eleven new columns at 0; (card 18) the part's
+                       six new weights with zero moments and a step count of 0 (inputs_30e opt_part_v2)
   metrics.jsonl        3.0d's record (its start's 145 lines and its 100), copied: the trainer's run clock counts from it
   control_30d_end.pt   the control: 3.0d's end converted, its own saved block (3.0d's: its names, every later name at 3.0d's value)
   start_record.json    what the start was made with: the lift, its measurement (the three targets' parts and shares, by map and in all)
@@ -95,12 +97,16 @@ def main():
     meas_t = json.load(open(o.rg_lift, encoding="utf-8"))
     lift = rg_lift(pol, meas_t)
     rep["rg_lift"] = lift
+    sys.path.insert(0, os.path.join(ROOT, "game"))
+    import weapon_rows as WR
+    rep["part_v2"] = I30E.part_v2_from_v1(pol, WR.COLUMNS, WR.AFTER_COLUMNS)  # (card 18: his part only; the control and the league stay version 1)
     rep["saves"]["policy.pt"] = dict(block="3.0e's (the settings file's, AIM_DICE_MEMORY_MS {})".format(pol["player"]["AIM_DICE_MEMORY_MS"]),
                                      minutes=float(pol["minutes"]))
     outs.append(("policy.pt", pol))
     osd = torch.load(os.path.join(src, "opt.pt"), weights_only=False, map_location="cpu")
     nopt, moved = I30E.opt_from_30d(osd, ck_end)
-    rep["saves"]["opt.pt"] = dict(moved=moved)
+    nopt, added = I30E.opt_part_v2(nopt, pol)
+    rep["saves"]["opt.pt"] = dict(moved=moved, added=added)
     outs.append(("opt.pt", nopt))
     ctl = I30E.start_from_30d(ck_end, meas)                  # (its own block, as saved: 3.0d's)
     ctl.pop("run_updates", None)

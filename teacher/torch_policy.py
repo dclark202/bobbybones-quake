@@ -110,7 +110,8 @@ from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT
                                     MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)           # shape, read as TP.<name>)
 from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
     _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
-    layouts_of, load, load_net, player_settings, pull_floor, set_layouts, ugm_for, zero_move_aim,
+    layouts_of, load, load_net, move_aim_version, player_settings, pull_floor, set_layouts, ugm_for, zero_move_aim,
+    zero_move_aim_row,
 )
 from teacher import track as track_
 from teacher import track_z as trz_

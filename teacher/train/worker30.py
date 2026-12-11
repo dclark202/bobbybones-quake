@@ -1,9 +1,9 @@
 """A rollout worker: one simulator process running `matches` games on one map (worker()), and the numpy packers of what it sends.
 
-Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, aux, legs_x,
+Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, aux, legs_x,
 route_items, fingers); the trainer answers with its shared-memory slot ("shm"). Each "step" message is (actions, the movement
 network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
-legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
+wrows (3.0e: the weapon rows), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
 frame ("delta": counters and per-seat lists). Never imports torch at module level."""
 import os
 import sys
@@ -51,19 +51,21 @@ def o22_pack(env):
 
 
 def fingers_of(env):
-    """(3.0d, B2) copy of the fingers' state game/keys_will_play.py reads."""
+    """(3.0d, B2) copy of the fingers' state game/keys_will_play.py reads; (W-128) and the hand's state game_hand.HandState reads
+    (game_hand.hand_shipped: its arrays, its per-seat settings, the game's one values as arrays a seat)"""
     from game_base2 import _KeyState
+    from game_hand import hand_shipped
     out = {nm_: (None if getattr(env, nm_, None) is None else np.array(getattr(env, nm_), copy=True)) for nm_ in _KeyState.NAMES}
     out["script"] = np.array(env.script, copy=True)
+    out.update({k_: v_ for k_, v_ in hand_shipped(env).items() if k_ not in out})
     return out
 
 
 class Fingers:
-    """(3.0d, B2) concatenated per-worker finger states for keys_will_play."""
+    """(3.0d, B2) concatenated per-worker finger states for keys_will_play; (W-128) and hand states for game_hand.HandState"""
 
     def __init__(self, parts):
-        from game_base2 import _KeyState
-        for nm_ in tuple(_KeyState.NAMES) + ("script",):
+        for nm_ in parts[0]:
             vs_ = [p_[nm_] for p_ in parts]
             setattr(self, nm_, None if any(v_ is None for v_ in vs_) else np.concatenate(vs_, 0))
 
@@ -112,7 +114,8 @@ def worker(remote, map_name, matches, seed):
     shm_slot = None
     try:
         remote.send(dict(                                     # (the first frame: the shared memory's shapes are read from it)
-            obs=E_.flatten(env.observe()), aux=env.aux(), legs_x=env.legs_prep(),
+            obs=E_.flatten(env.observe()), wrows=np.array(env.wrows, np.float32, copy=True), waim=np.array(env.waim, np.float32, copy=True),
+            aux=env.aux(), legs_x=env.legs_prep(),
             route_items=sorted(set(E_.INTENTS.index(l_) for l_ in (getattr(env, "route_goal", None) or ())
                                    if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),
             fingers=fingers_of(env),
@@ -151,6 +154,8 @@ def worker(remote, map_name, matches, seed):
                 if shm_slot is None or aux_arr is None:
                     raise RuntimeError("worker: a step before the shared memory was attached, or a game without info['aux']")
                 shm_slot["obs"][:] = obs
+                shm_slot["wrows"][:] = env.wrows                # (3.0e, card 18: the nine weapon rows a seat, made by observe(),
+                shm_slot["waim"][:] = env.waim                  # and the aim points' raw numbers)
                 shm_slot["legs_x"][:] = lx_
                 shm_slot["rew"][:] = rew
                 shm_slot["done"][:] = done

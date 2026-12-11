@@ -113,7 +113,7 @@ def main():
             fr = torch.randn(N2, 2, generator=gd, dtype=torch.float64)
             return lean.draw(l_[:, 9:70], l_[:, 70:105], fr, r, reset=torch.zeros(N2, dtype=torch.bool))
 
-        fin, p11_t, ti, pi, k4 = M.play_scores(part, lg_t, z_t, draw_keys, keys_played, draw_aim, TURN, PITCH)
+        fin, p11_t, ti, pi, k4 = M.play_scores(part, lg_t, z_t, draw_keys, keys_played, draw_aim, TURN, PITCH)[:5]   # (version 1: no weapon, no row)
         for k_, v_ in (("lg", lg_t), ("z", z_t), ("p11", p11_t), ("t", ti), ("p", pi), ("keys", k4), ("fin", fin)):
             rec[k_].append(v_)
     S_ = {k_: torch.stack(v_) for k_, v_ in rec.items()}

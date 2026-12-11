@@ -448,7 +448,9 @@ class TorchSeats:
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():
             out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, self.dgen, self.TT, self.PT, sample_gen=self.gen,
-                          log_probs=False)                  # (no log-probability is read here: see the module's note)
+                          log_probs=False,                  # (no log-probability is read here: see the module's note)
+                          rows=getattr(env, "wrows", None),   # (3.0e, card 18: the weapon rows observe() made; a version-2 part reads them,
+                          aims=getattr(env, "waim", None))    # and the aim points' raw numbers, for the trigger's facts after the turn)
         self.lean = out["lean"]
         for i, (seats, pol, _) in enumerate(self.sides):
             g = out["groups"][i]

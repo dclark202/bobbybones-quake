@@ -1,6 +1,7 @@
 """(3.0e, cards 7, 11, 13, 14; the owner's "nearest lightning gun: exists" of 12-11) 3.0e's input list by name: list 30d's 907
 (teacher/train/inputs_30d.py) with the eleven inputs of the group "weapon choice" (game/inputs_weapon_choice.py) read by the hands,
-and the function that makes 3.0e's saves from list 30d's (every column read by name).
+and the function that makes 3.0e's saves from list 30d's (every column read by name); (card 18) the movement-and-aim part made version 2
+in a save (part_v2_from_v1) and its optimiser's state widened with it (opt_part_v2).
 
 The order, stated. 3.0c's network reads its row in three parts: the brain's first N_BRAIN columns, the hands' encoder the first N_HANDS
 (teacher/torch_policy.py PrefixLinear), and four last columns no first layer reads (the believed place). List 30e keeps those parts and
@@ -18,8 +19,8 @@ GROUP = "weapon choice"
 NEW = tuple((GROUP, n) for n in (
     "the enemy within the lightning gun's reach", "the enemy's believed health", "the enemy's believed armor",
     "rocket launcher: seconds until it could fire", "railgun: seconds until it could fire", "lightning gun: seconds until it could fire",
-    "a rail would kill him", "a direct rocket would kill him", "his view's turn: left-right", "his view's turn: up-down",
-    "nearest lightning gun: exists"))
+    "a rail would kill him", "a direct rocket would kill him", "his view's final turn on the frame before: left-right",
+    "his view's final turn on the frame before: up-down", "nearest lightning gun: exists"))
 OLD = tuple(tuple(x) for x in I30D.STATEMENT)                # list 30d's 907, the game's declared names
 STATEMENT = OLD[:I30D.N_HANDS] + NEW + OLD[I30D.N_HANDS:]
 TEACHER_NAMES = tuple(I30D.TEACHER_NAMES[:I30D.N_HANDS]) + NEW + tuple(I30D.TEACHER_NAMES[I30D.N_HANDS:])
@@ -153,3 +154,55 @@ def opt_from_30d(osd, ck_old):
         m_ = st[mk]
         st[mk] = torch.cat([m_, torch.zeros(m_.shape[0], len(NEW), dtype=m_.dtype)], 1)
     return new, ["enc.0.weight (state {}): {} -> {}".format(ids[0], shp, tuple(st["exp_avg"].shape))]
+
+
+def part_v2_from_v1(ck, row, after):
+    """(card 18) a save's version-1 movement-and-aim part made version 2 in place: its "move_aim" config says version 2 and names the
+    weapon row's columns (row: game/weapon_rows.py COLUMNS) and the trigger's facts after the turn (after: AFTER_COLUMNS); its weights gain the weapon-row weights (move_aim.wrow.*: the hidden layers'
+    weight on the row, the aim's and the fire's per-weapon final layers), every one at zero, so it plays as the version-1 part did.
+    Nothing else of the save changes -> [(name, shape)] of the weights added"""
+    import torch
+    from teacher.train import move_aim as MA
+    cfg = dict(ck["move_aim"])
+    assert int(cfg.get("version", 1)) == 1, "the save's part is already version {}".format(cfg.get("version"))
+    cfg.update(version=2, row=[str(x) for x in row], after=[str(x) for x in after])
+    part = MA.make(cfg)
+    added = []
+    for k, v in part.state_dict().items():
+        if k.startswith(MA.ROW_PFX):
+            name = "move_aim." + k
+            assert name not in ck["model"]
+            ck["model"][name] = torch.zeros_like(v)
+            added.append((name, tuple(v.shape)))
+    ck["move_aim"] = cfg
+    return added
+
+
+def opt_part_v2(osd, ck_v2):
+    """(card 18) the optimiser's state (opt.pt) for a save whose part was made version 2 (part_v2_from_v1): the group "move_aim" gains the
+    six weapon-row weights, in the order the part's parameters come (after its twelve version-1 weights), each with moments of zero and a
+    step count of 0 (a new parameter's own Adam state, as torch starts one). Nothing else changes -> (new state, what was added)"""
+    import copy
+    import torch
+    from teacher.train import move_aim as MA
+    new = copy.deepcopy(osd)
+    names = list(new["names"])
+    gi = 3 + names.index("move_aim")                         # (the main group, the legs' door, the legs, then the named groups in order)
+    grp = new["param_groups"][gi]
+    part = MA.make(ck_v2["move_aim"])
+    plist = [(k, v) for k, v in part.state_dict().items()]
+    old = [(k, v) for k, v in plist if not k.startswith(MA.ROW_PFX)]
+    add = [(k, v) for k, v in plist if k.startswith(MA.ROW_PFX)]
+    assert [k for k, _ in plist] == [k for k, _ in old] + [k for k, _ in add], "the part's row weights do not come last"
+    assert len(grp["params"]) == len(old), "the optimiser's group move_aim holds {} weights, the version-1 part {}".format(
+        len(grp["params"]), len(old))
+    for pid, (k, v) in zip(grp["params"], old):
+        assert tuple(new["state"][pid]["exp_avg"].shape) == tuple(v.shape), "the moments of {} are not its shape".format(k)
+    nxt = 1 + max(int(i) for g in new["param_groups"] for i in g["params"])
+    out = []
+    for j, (k, v) in enumerate(add):
+        pid = nxt + j
+        grp["params"].append(pid)
+        new["state"][pid] = dict(step=torch.tensor(0.0), exp_avg=torch.zeros_like(v), exp_avg_sq=torch.zeros_like(v))
+        out.append("move_aim.{} (state {}): {} at zero moments, step 0".format(k, pid, tuple(v.shape)))
+    return new, out

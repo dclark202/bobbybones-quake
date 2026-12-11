@@ -1224,7 +1224,7 @@ the enemy's slide across his view, his part and the enemy's; his speed against t
 
 ### weapon choice
 
-what he needs to choose a weapon: the enemy in the lightning gun's reach, his believed stack, how soon each big weapon could fire, whether a rail or a rocket would kill him, his hand's turn this frame, whether the lightning gun exists for him Made by `_in_weapon_choice`.
+what he needs to choose a weapon: the enemy in the lightning gun's reach, his believed stack, how soon each big weapon could fire, whether a rail or a rocket would kill him, his view's final turn on the frame before, whether the lightning gun exists for him Made by `_in_weapon_choice`.
 
 | # | Name | Holds | Unit | Range | Sense | Pros' data |
 |---|---|---|---|---|---|---|
@@ -1236,8 +1236,8 @@ what he needs to choose a weapon: the enemy in the lightning gun's reach, his be
 | 5 | lightning gun: seconds until it could fire | seconds until he can fire it if he chooses it now: with it in his hand, the time until it can fire (the reload from his last shot, or a switch to it not yet done); else the time a switch to it would take (the reload left on the weapon in his hand, then the switch's 0.425 s; game_hand: cool = max(cool, the last shot's reload + SWITCH)); / 2 s, clipped at 1; 1 when he does not own it or has no ammo for it | seconds / 2 | 0 to 1 | own state |  |
 | 6 | a rail would kill him | a rail's hit (80) by his belief of the enemy's health and armor (the two inputs above, as old as his reaction time) and the game's armor rule (the armor takes 0.66 of a hit, rounded up, while it lasts; the rest comes off the health): 1 when the health left would be 0 or less; 0 in a round alone on the map | flag | 0 or 1 | memory |  |
 | 7 | a direct rocket would kill him | a direct rocket's hit (100) by his belief of the enemy's health and armor (the two inputs above, as old as his reaction time) and the game's armor rule (the armor takes 0.66 of a hit, rounded up, while it lasts; the rest comes off the health): 1 when the health left would be 0 or less; 0 in a round alone on the map | flag | 0 or 1 | memory |  |
-| 8 | his view's turn: left-right | the turn his view took on this frame, left-right (left +), as his hand moved it after its second stage (the hand's inertia toward the mouse's speed), its noise and the mouse pad (game_hand: what turned his view); 0 while he waits to respawn; degrees a frame / 30, not clipped | degrees per frame / 30 | not clipped | own state |  |
-| 9 | his view's turn: up-down | the same, up-down (Quake's sign: + = down) | degrees per frame / 30 | not clipped | own state |  |
+| 8 | his view's final turn on the frame before: left-right | what truly turned his view over the frame before this one (25 ms ago), left-right (left +): the hand's turn after its second stage (the hand's inertia toward the mouse's speed), its noise and the mouse pad (game_hand: set in that frame's step, read at the next observe; the newest there is when he chooses); 0 on a frame he waited to respawn; degrees a frame / 30, not clipped | degrees per frame / 30 | not clipped | own state |  |
+| 9 | his view's final turn on the frame before: up-down | the same, up-down (Quake's sign: + = down) | degrees per frame / 30 | not clipped | own state |  |
 | 10 | nearest lightning gun: exists | 1 when the map has a lightning gun and it exists for him; 0 on a map without one, for a seat whose LG_PG_IN_GAME is off and in a round without lightning and plasma (game/lgpg.py; as the other slots' 'exists', game_inputs._item_blocks, which the lightning gun's slot has not) | flag | 0 or 1 | map knowledge |  |
 
 ## Outputs
@@ -2624,8 +2624,8 @@ From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/l
 | 908 | weapon choice | lightning gun: seconds until it could fire |
 | 909 | weapon choice | a rail would kill him |
 | 910 | weapon choice | a direct rocket would kill him |
-| 911 | weapon choice | his view's turn: left-right |
-| 912 | weapon choice | his view's turn: up-down |
+| 911 | weapon choice | his view's final turn on the frame before: left-right |
+| 912 | weapon choice | his view's final turn on the frame before: up-down |
 | 913 | weapon choice | nearest lightning gun: exists |
 | 914 | what he knows of the enemy | a place is believed |
 | 915 | what he knows of the enemy | believed place: forward |
@@ -2638,11 +2638,11 @@ Where his network's WEAPON_KEY_MASK is true (the per-player block above: True), 
 
 ### Games without the lightning gun and the plasma gun
 
-For a seat whose LG_PG_IN_GAME is false (True for his seats), or in a round drawn without them (both seats), the lightning and plasma items of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's NO_LG_PG_P 0.0 (the checks, the server); in 3.0e's run the trainer's no_lgpg_p: 0.5 up to run-update 40, then a straight line to 0.0 at run-update 60, then held (the run's schedule).
+For a seat whose LG_PG_IN_GAME is false (True for his seats), or in a round drawn without them (both seats), the lightning and plasma items of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's NO_LG_PG_P 0.0 (the checks, the server); in 3.0e's run the trainer's no_lgpg_p: 0.5 up to run-update 60, then a straight line to 0.0 at run-update 80, then held (the run's schedule).
 
 ### The damage pay
 
-A lightning point he deals pays LG_DMG_PAY x a point's damage pay; one he takes costs as every other enemy point (game/game_pay.py _step_damage_pay; the settings file's 1.0; in 3.0e's run the trainer's lg_dmg_pay: 0.25 up to run-update 40, then a straight line to 1.0 at run-update 60, then held (the run's schedule)). A point of his own splash costs DMG_TAKEN_W (0.9) x a point's pay, as a point of the enemy's damage; falls and hazards cost 1.
+A lightning point he deals pays LG_DMG_PAY x a point's damage pay; one he takes costs as every other enemy point (game/game_pay.py _step_damage_pay; the settings file's 1.0; in 3.0e's run the trainer's lg_dmg_pay: 0.25 up to run-update 60, then a straight line to 1.0 at run-update 80, then held (the run's schedule)). A point of his own splash costs DMG_TAKEN_W (0.9) x a point's pay, as a point of the enemy's damage; falls and hazards cost 1.
 
 ### The league's fixed opponents
 
@@ -2657,6 +2657,60 @@ Where his ROCKET_INPUTS_OWNED is true (True for his seats), the rocket aim, the 
 The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own (head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0e's run the trainer's pull_floor: 0.1 (the run's [settings]). No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's rows; h2_l2 (0.01 (settings/train30.toml)) decays the fight lever's net and the slow plan. 3.0e's start lifted his railgun target's bias once, to the rocket launcher target's mean score before the pull on 3.0d's end's readings (data/runs/start_30e_from_30d/start_record.json; teacher/train/make_start_30e.py rg_lift).
 
 The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.
+
+### The aim and the trigger know the weapon (card 18)
+
+The movement-and-aim part is version 2 in his saves ([64, 64, 32] hidden; teacher/train/move_aim.py): the aim's and the fire's hidden layers read, beside what they read in version 1, the row of the weapon that will be in his hand this frame; each has nine more final layers, one a weapon, reading [its hidden layer, the row], the one of that weapon added to the shared final layer's add; the fire's hidden layer and its per-weapon layers also read the trigger's facts after the turn (below). Every new weight starts at zero. The size cost is charged on the keys', the shared aim's and the shared fire's adds only. A version-1 part (3.0d's end, the control, every league file) reads no row.
+
+The weapon that will be in his hand (game/keys_will_play.py, weapon=True): the weapon key drawn after the weapon keys' own 100 ms hold (game_keys._fingers), then game_hand.weapon_after_key (a weapon he does not own, or a seat waiting to respawn, keeps his weapon): the step's own rule.
+
+The rows (game/weapon_rows.py, made by observe() for every seat and weapon, 33 columns): the fixed ones from the tables the simulator fires with (values in the weapons' order rl, rg, lg, mg, sg, gl, pg, hmg, g), then the live ones:
+
+| Column | Name | Holds | Values (fixed) |
+|---|---|---|---|
+| 0 | damage a hit | the damage of one hit / 100 (the shotgun's: one pellet's, 5; its expected damage at his distance is a live fact) (from W_DMG) | 1, 0.8, 0.06, 0.05, 0.05, 1, 0.2, 0.08, 0.5 |
+| 1 | seconds between shots | the reload after a shot, seconds / 1.5 (the railgun's 1.5 reads 1) (from W_REFIRE) | 0.5333, 1, 0.03333, 0.06667, 0.6667, 0.5333, 0.06667, 0.05, 0.2667 |
+| 2 | instant | 1: the shot lands on the frame it leaves (a trace: rail, lightning, the machine guns, the shotgun's pellets, the gauntlet); 0: a projectile that flies (from W_KIND) | 0, 1, 1, 1, 1, 0, 0, 1, 1 |
+| 3 | flight seconds per 1,000 units | 1,000 / the projectile's speed (rocket 1, grenade 1.43, plasma 0.5); 0 for an instant weapon (from P_SPEED) | 1, 0, 0, 0, 0, 1.429, 0.5, 0, 0 |
+| 4 | reach | how far the weapon reaches, thousands of units, clipped at 2: the game's W_RANGE for the instant weapons (lightning 0.768, gauntlet 0.052, the others 8.192); 8.192 for the rocket and the plasma gun (they fly until they meet something); 0.6125 for the grenade (its arc's longest throw on level ground) (from W_RANGE, P_SPEED, P_FUSE) | 2, 2, 0.768, 2, 2, 0.6125, 2, 2, 0.052 |
+| 5 | spread | the shot's spread, degrees / 3: the shotgun's pellets' gaussian (3), the machine guns' cone (1.4); 0 for the others (from SG_SIGMA, MG_SPREAD) | 0, 0, 0, 0.4667, 1, 0, 0, 0.4667, 0 |
+| 6 | pellets | the pellets a shot fires / 20 (the shotgun's 20 read 1; every other weapon's one shot 0.05) (from SG_PELLETS) | 0.05, 0.05, 0.05, 0.05, 1, 0.05, 0.05, 0.05, 0.05 |
+| 7 | splash radius | the splash's radius / 150 (rocket 0.8, grenade 1, plasma 0.13); 0 without splash (from P_RADIUS) | 0.8, 0, 0, 0, 0, 1, 0.1333, 0, 0 |
+| 8 | arcs | 1: the shot falls under gravity (the grenade) (from game_weapons_proj gravity) | 0, 0, 0, 0, 0, 1, 0, 0, 0 |
+| 9 | knockback | the push of a direct hit on another player, the game's factor (lightning 1.17, rocket 0.9) (from W_KNOCK) | 0.9, 0.85, 1.167, 0.4, 0.85, 1.1, 1.1, 0.625, 1 |
+| 10 | owned | 1: he owns it (the gauntlet always) | |
+| 11 | in hand | 1: it is in his hand at the frame's start (before this frame's weapon key) | |
+| 12 | seconds until it could fire | with it in his hand: the time until it can fire (the reload from his last shot, or a switch to it not yet done); else the time a switch to it would take (game_hand: max(the reload left, the last shot's reload + the switch's 0.425 s)); / 2 s, clipped at 1; 1 when he does not own it or has no ammo (the gauntlet always loaded) | |
+| 13 | ammo | his ammo / a full load; the gauntlet 1 | |
+| 14 | the enemy's place known | 1: he sees the enemy (noticed in view, as old as his reaction time) or believes a place of him (the group 'weapon choice''s place); 0 when he believes nothing or is alone on the map | |
+| 15 | the enemy's distance against the reach | that place's distance from his eyes / the weapon's reach, clipped at 4; 0 when not known | |
+| 16 | inside the reach | 1: that place is within the weapon's reach (the grenade: the arc reaches the floor by the enemy's place) | |
+| 17 | flight time to him now | a shot's flight to where it meets him, seconds / 1.5, clipped at 2: the lead's (rocket, plasma), the arc's (grenade); 0 for an instant weapon or when the aim point is not known | |
+| 18 | aim error left-right, coarse | degrees from his view to the view that puts this weapon's shot on him, left-right (left +), / 30, clipped: an instant weapon where the enemy would be now (his seen place as his aim reads it, carried over its own age at the enemy's velocity as he reads it, with gravity in the air and the floor: the group 'enemy''s lead code at the share 1; W-128), the rocket and the plasma gun the lead point (the group 'lead''s, at the weapon's own speed), the grenade the arc (the group 'grenade arc''s); 0 when not known | |
+| 19 | aim error left-right, fine | the same / 2, clipped | |
+| 20 | aim error up-down, coarse | the same, up-down (Quake's sign: + = down), / 15, clipped | |
+| 21 | aim error up-down, fine | the same / 2, clipped | |
+| 22 | the aim point is known | 1: the aim point above is made: the enemy noticed in view and he alive (the grenade: seen, or seen within 3 s, and the arc reaches); 0 otherwise, so no enemy never reads as dead on | |
+| 23 | the floor under the meeting point | the lead's sixth number (rocket, plasma): how far below the meeting point the floor under it lies, degrees / 15, clipped to 0..1 (1: no floor within reach); 0 for the other weapons or when not known | |
+| 24 | floor point error left-right, coarse | the rocket's only: degrees from his view to the floor point by him (the group 'rocket aim''s: under where he will be when the rocket gets there, or under the believed place of an unseen enemy), / 30, clipped | |
+| 25 | floor point error left-right, fine | the same / 2, clipped | |
+| 26 | floor point error up-down, coarse | the same, up-down, / 15, clipped | |
+| 27 | floor point error up-down, fine | the same / 2, clipped | |
+| 28 | the floor point is known | 1: the rocket's floor point is made (he owns a loaded rocket launcher or holds it, and sees the enemy or believes him under 2.5 s ago with a clear line to the point); 0 otherwise and on every other weapon's row | |
+| 29 | crosshair on the point | 1: the line along his view crosses the enemy's box at the aim point (an instant weapon: where he would be now; rocket, plasma: at the lead point; grenade: his view within the box's own angular size around the arc's view), and the enemy is inside the weapon's reach; 0 when the aim point is not known | |
+| 30 | expected damage of a hit | the damage a hit would deal at his distance / 100: the shotgun's pellets that land on a box at that distance aimed dead on (its spread, the game's own rule; 0 when the place is not known); every other weapon its damage a hit | |
+| 31 | a hit would kill | 1: a hit of that expected damage would kill the enemy's believed stack by the game's armor rule (the group 'weapon choice''s belief); 0 alone on the map | |
+| 32 | own splash risk | a splash weapon's only: 1 - the distance along his view to the wall or floor it meets / the splash's radius, clipped to 0..1 (0 beyond the radius); 0 for a weapon without splash or one he does not own | |
+
+The trigger's facts after the turn (W-128; game/weapon_rows.py after_turn on game/game_hand.py shot_view_change: the game's own hand code without its noise, on a copy of his hand's state, gives how far his view will have moved when a shot fired this frame leaves: the frame's yaw turn x its first substep's share, the end pitch):
+
+| Column | Name | Holds |
+|---|---|---|
+| 0 | aim error after the turn left-right, coarse | the row's aim error less the view's move by the time a shot fired this frame leaves (the yaw at the frame's first substep, the pitch at its end), as his hand makes it without its noise, / 30, clipped; 0 when the aim point is not known or not inside the reach |
+| 1 | aim error after the turn left-right, fine | the same / 2, clipped |
+| 2 | aim error after the turn up-down, coarse | the same, up-down, / 15, clipped |
+| 3 | aim error after the turn up-down, fine | the same / 2, clipped |
+| 4 | crosshair on the point after the turn | 1: after that move his view is inside the enemy's box's apparent half width (its square seen from his bearing) and half height around the aim point, and the point is known and inside the reach |
 
 ## Names that do not do what they say
 

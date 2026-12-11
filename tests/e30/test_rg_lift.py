@@ -7,7 +7,8 @@ lifted save?
 
 1. the start folder's record (start_record.json): the lift, the measurement it came from, the railgun's and the rocket launcher's mean
    scores before the pull; the railgun's mean plus the lift equals the rocket launcher's (to 1e-9), the lift's standard error beside it;
-2. his policy.pt against 3.0d's end converted the same way without the lift (inputs_30e.start_from_30d, his block): every weight and
+2. his policy.pt against 3.0d's end converted the same way without the lift (inputs_30e.start_from_30d, his block, card 18's part made
+   version 2 by inputs_30e.part_v2_from_v1): every weight and
    every entry equal but pi.bias's row of the target "RG", raised by exactly the lift (to float32);
 3. one step of both on 64 rows of a real game (list 30e, his norm): his target scores before the pull differ only in the railgun's
    column, by the lift; every other score, the value and the memory equal to the bit;
@@ -46,6 +47,8 @@ def main():
     ref = I30E.start_from_30d(end, I30E.measured_from_declarations())
     ref["player"] = MS.his_block(end, settings.game())
     ref.pop("run_updates", None)
+    import weapon_rows as WR
+    I30E.part_v2_from_v1(ref, WR.COLUMNS, WR.AFTER_COLUMNS)  # (card 18: his part made version 2, its new weights at zero, as the start's)
     row = TP.HD_I0 + E.INTENTS.index("RG")
     diff = [k for k in ref["model"] if not torch.equal(ref["model"][k], pol["model"][k])]
     d_b = (pol["model"]["pi.bias"] - ref["model"]["pi.bias"]).double()

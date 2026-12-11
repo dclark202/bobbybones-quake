@@ -426,7 +426,7 @@ def d30_frame(ctx, D, lg, prev, res, mine, FG, o22, HD, g2, b_pull_t, b_lev_t, t
                 D[21] += (b_pull_t[:, EN_T].double() * m_).sum()
 
 
-def d30_record(D, ma_sizes=None):
+def d30_record(D, ma_sizes=None, weapon_layers=False):
     d_ = [float(v_) for v_ in D.cpu()]
     f_ = lambda a_, b_: round(a_ / b_, 4) if b_ > 0 else None  # noqa: E731
     n_, sx_, sy_, sxy_, sxx_, syy_ = d_[8:14]
@@ -442,4 +442,6 @@ def d30_record(D, ma_sizes=None):
     )
     if ma_sizes is not None:
         out_["move_aim_rms"] = dict(keys=ma_sizes[0], aim=ma_sizes[1], fire=ma_sizes[2])
+        if weapon_layers:                                    # (3.0e, card 18) the aim's and the fire's per-weapon layers' own adds (in aim, fire)
+            out_["move_aim_rms"].update(aim_weapon=ma_sizes[3], fire_weapon=ma_sizes[4])
     return out_

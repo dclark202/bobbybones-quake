@@ -16,11 +16,20 @@ is done here in the same order: the walk key lets the jump go (WALK_NO_JUMP), zo
   keys only every KEY_EVERY frames and draw the jump between readings from a random stream this function does not touch.
 - each seat's own KEY_BURST, KEY_RATE and FIRE_HOLD (the copy of the fingers' state carries them: _KeyState.NAMES).
 
-The answer for a seat that is not his own (a scripted seat, `who` False) is the drawn keys (the game plays the script's there)."""
+The answer for a seat that is not his own (a scripted seat, `who` False) is the drawn keys (the game plays the script's there).
+
+(3.0e, card 18) With weapon=True it also answers the weapon that will be in his hand this frame, by game_hand's own rule
+(weapon_after_key, the function _step_keys_mouse_and_weapon calls) on the weapon key the fingers play: the key after the weapon
+keys' own 100 ms hold (_fingers: a key pressed within 4 frames of the last press plays as "none"; the key of the weapon in his hand
+is no press), then a key of a weapon he does not own keeps his weapon, then a seat waiting to respawn keeps his weapon (RESPAWN_QL).
+Like the keys, it follows his drawn keys, not the movement network's (_legs_step), which his seats never ride in 3.0e. No ammo rule: the game switches to an owned
+weapon with no ammo (its trigger then switches an empty gun on a shot, _step_trigger: that is the trigger's, after the aim). For a seat
+that is not his own the weapon is worked out from the drawn key without the hold (nothing reads it)."""
 import numpy as np
 
 from game_base3 import walk_no_jump, _KeyState  # noqa: F401
 from game_keys import GameKeysPart
+from game_hand import weapon_after_key
 from game_seats import refill_keys
 
 PLAYED = ("forward/back", "strafe", "jump/crouch", "walk")     # the four keys answered, as the outputs' values: forward/back 0 back,
@@ -45,10 +54,11 @@ def fingers_before(game):
     return S
 
 
-def keys_will_play(game, drawn, who=None):
+def keys_will_play(game, drawn, who=None, weapon=False):
     """the keys limit_keys will play this frame for the draws `drawn` [seats, outputs] (the actions as step() receives them, the keep
     column, if any, cut), from the game's state before the frame -> [seats, 4] int64: forward/back, strafe, jump/crouch, walk.
-    who: the seats his network plays (default: the game's script == 0). Changes nothing on the game"""
+    who: the seats his network plays (default: the game's script == 0). weapon: also the weapon in his hand this frame (see the module's
+    note) -> ([seats, 4], [seats] int64, the game's weapon numbers). Changes nothing on the game"""
     a = np.array(drawn, np.int64, copy=True)
     if who is None:
         who = np.asarray(game.script) == 0
@@ -62,8 +72,12 @@ def keys_will_play(game, drawn, who=None):
     if a.shape[1] > 8:
         a[:, 8] = np.where(who, 0, a[:, 8])
     dec = np.ones(len(a), bool)                               # (KEY_EVERY 1: every seat's left hand read this frame)
+    in_hand = np.array(S.weapon, np.int64, copy=True)       # (before _fingers: it reads S.weapon, changes none of it)
     GameKeysPart._fingers(_NoBook(), S, a, who, dec, False)
-    return np.stack([a[:, 0], a[:, 1], a[:, 2], a[:, 7]], 1).astype(np.int64)
+    keys = np.stack([a[:, 0], a[:, 1], a[:, 2], a[:, 7]], 1).astype(np.int64)
+    if not weapon:
+        return keys
+    return keys, weapon_after_key(in_hand, a[:, 6], S.has, np.asarray(S.rsp_wait) > 0)
 
 
 def eleven(played):

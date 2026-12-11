@@ -3,21 +3,165 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_seats import SEAT_OWN  # noqa: E402  (the hand's, the keys' and 3.0d's names: their own table)
 
 
+def weapon_after_key(in_hand, key_played, has, waiting):
+    """the weapon in his hand after the weapon key as the fingers play it (key_played: 0 none, else the weapon + 1): a key of a weapon he
+    does not own keeps his weapon (only weapons owned); a seat waiting to respawn keeps his weapon (RESPAWN_QL: his weapon key does
+    nothing). in_hand [seats], has [seats, 9], waiting [seats] bool -> [seats] int64. One rule for the step (_step_keys_mouse_and_weapon)
+    and for what the aim and the trigger read before it (game/keys_will_play.py, weapon=True)"""
+    in_hand = np.asarray(in_hand)
+    weapon_wanted = np.where(np.asarray(key_played) == 0, in_hand, np.asarray(key_played).astype(np.int64) - 1)
+    weapon_wanted = np.where(np.asarray(has)[np.arange(len(in_hand)), weapon_wanted], weapon_wanted, in_hand)
+    return np.where(waiting, in_hand, weapon_wanted)
+
+
+def hand_band(S, who):
+    """(HAND_BAND) players who, on the hand's state S (the game, or a HandState copy): their view's velocity (hb) one frame on toward the hand's (mv) through a first-order
+    low-pass whose cutoff is HB_FC + HB_BETA x |hb| Hz (|hb| in degrees a frame), per axis. -> hb (all players).
+    step() and the plugins' drive() call it after the flick cap, before the hand noise"""
+    same_ = (S.hb * S.mv) >= 0.0
+    codir_off = (1.0 - S.seat("HB_CODIR")).astype(np.float32)[:, None]    # (each seat's HB_CODIR; float32 as the one number was)
+    eff_ = np.where(same_, np.abs(S.hb), codir_off * np.abs(S.hb))
+    fc = HB_FC + HB_BETA * eff_
+    k = (1.0 - np.exp(-2.0 * np.pi * fc * DT)).astype(np.float32)
+    new = S.hb + k * (S.mv - S.hb)
+    S.hb = np.where(np.asarray(who, bool)[:, None], new, S.hb).astype(np.float32)
+    return S.hb
+
+
+def pad_turn(S, turn, dpit, lift, zs, who):
+    """the mouse pad (see PAD_DEG), on the hand's state S (the game, or a HandState copy): what is left of this frame's view movement. turn, dpit in degrees, lift =
+    he asks to lift the mouse, zs = zoom scale (zoomed, the same hand movement turns the view less), who = the
+    players it applies to"""
+    if not S.pad_on:
+        return turn, dpit
+    half = S.seat("PAD_DEG") / 2.0                    # (each seat's pad, float64 as the one number was against the turn (float64);
+    lift_at = (0.15 * half).astype(np.float32)           #  float32 against the pad's place (float32), as the one number took)
+    air = (S.pad_lift > 0) & who
+    S.pad_lift = np.where(air, S.pad_lift - 1, S.pad_lift)
+    S.pad = np.where(air & (S.pad_lift == 0), 0.0, S.pad).astype(np.float32)    # set down in the middle
+    hand = turn / zs                                     # how far the hand would move
+    new = S.pad + np.where(air, 0.0, hand)
+    over = (np.abs(new) > half) & who & ~air
+    new = _clip(new, -half, half)
+    moved = np.where(who & ~air, (new - S.pad) * zs, np.where(who, 0.0, turn))
+    S.pad = np.where(who, new, S.pad).astype(np.float32)
+    start = who & ~air & (over | (lift & (np.abs(S.pad) > lift_at)))
+    S.pad_lift = np.where(start, PAD_LIFT, S.pad_lift)
+    return moved.astype(np.float32), np.where(air, 0.0, dpit).astype(np.float32)
+
+
+def hand_turn(S, turn_idx, pitch_idx, pad_held, waiting, noise=None):
+    """The mouse and the hand, one frame, on the hand's state S (the game itself in the step; a HandState copy for what his view will
+    turn, game/keys_will_play.py's way for the fingers): the turn and pitch bins drawn (turn_idx, pitch_idx [seats]) as the mouse's
+    command, its smoothing, the flick cap, the hand's bandwidth (hand_band), the hand's noise, the mouse pad (pad_turn; pad_held: the
+    lift key held), nothing for a body waiting to respawn (waiting). noise: a function of a shape giving the hand noise's normal numbers
+    (the step's: its random stream); None: no noise (nothing drawn: the deterministic part of the turn). Changes on S: cmd, rev_wait,
+    turn_dir, mv, hb, pad, pad_lift. -> (yaw_turn, pitch_turn [seats] degrees: what turns his view this frame, jerk [seats])"""
+    mouse_cmd = _stack([TURN[turn_idx], PITCH[pitch_idx]], 1)
+    mouse_cmd = mouse_cmd * np.where(S.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
+    if waiting.any():                                   # (RESPAWN_QL) ... nor his mouse
+        mouse_cmd = np.where(waiting[:, None], 0.0, mouse_cmd).astype(mouse_cmd.dtype)
+    jerk = np.abs(mouse_cmd - S.cmd).sum(1)
+    jerk = np.where(waiting, 0.0, jerk).astype(jerk.dtype)   # (RESPAWN_QL: and costs nothing)
+    S.cmd = mouse_cmd
+    turn_sign = np.sign(mouse_cmd[:, 0])
+    reverses = (turn_sign != 0) & (S.turn_dir != 0) & (turn_sign != S.turn_dir)
+    S.rev_wait = np.where(reverses, S.t_rev, np.maximum(0.0, S.rev_wait - 1.0)).astype(np.float32)
+    S.turn_dir = np.where(turn_sign != 0, turn_sign, S.turn_dir).astype(np.float32)
+    # small corrections (up to one step of the turn, less when zoomed) follow faster
+    smoothing = np.where(np.abs(mouse_cmd) <= np.where(S.zoom, ZOOM, 1.0)[:, None] + 1e-6, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)
+    S.mv = smoothing * S.mv + (1.0 - smoothing) * mouse_cmd
+    if S.human_aim:
+        zoom_scale = np.where(S.zoom, ZOOM, 1.0).astype(np.float32)
+        S.mv[:, 0] = _clip(S.mv[:, 0], -TURN_CAP * zoom_scale, TURN_CAP * zoom_scale)
+        hand = np.where((S.script > 0)[:, None], S.mv, hand_band(S, S.script == 0))
+        if noise is not None:
+            # (each seat's; in the type the one number took against each operand: float64 against the view's movement (float64),
+            # float32 against the zoom's scale (float32))
+            motor_noise = S.seat("MOTOR_NOISE").astype(np.float64)[:, None]
+            motor_base = S.seat("MOTOR_BASE").astype(np.float32)[:, None]
+            jitter = noise(S.mv.shape).astype(np.float32) * (motor_noise * np.abs(hand) + motor_base * zoom_scale[:, None])
+            jitter[S.script > 0] = 0.0
+            yaw_turn, pitch_turn = hand[:, 0] + jitter[:, 0], hand[:, 1] + jitter[:, 1]
+        else:
+            yaw_turn, pitch_turn = hand[:, 0], hand[:, 1]
+        yaw_turn, pitch_turn = pad_turn(S, yaw_turn, pitch_turn, pad_held, zoom_scale, S.script == 0)
+    else:
+        yaw_turn, pitch_turn = S.mv[:, 0], S.mv[:, 1]
+    if waiting.any():                                   # (RESPAWN_QL) his view stays where it was
+        yaw_turn = np.where(waiting, 0.0, yaw_turn).astype(np.float32)
+        pitch_turn = np.where(waiting, 0.0, pitch_turn).astype(np.float32)
+    return yaw_turn, pitch_turn, jerk
+
+
+def pitch_after(pitch, seen_t, level, pitch_turn):
+    """his view's pitch at the frame's end: it eases back toward level unless an enemy was in sight (no pull against vertical aim),
+    then the frame's pitch turn, clipped. One rule for the step (_step_move) and for what the trigger reads (shot_view_change)"""
+    level_pull = np.where(seen_t > 0.5, level, 1.0)
+    return _clip(pitch * level_pull + pitch_turn, -89, 89)
+
+
+class HandState:
+    """(3.0e, card 18) a copy of the hand's state as hand_turn reads it before the frame, for what his view will turn this frame (the
+    trigger's facts after the turn: game/weapon_rows.py after_turn) without changing the game. From the game itself, or from the trainer's
+    copy of the workers' (NAMES, the per-seat settings as seat_<name>, and the game's one values as arrays a seat: teacher/train/worker30.py
+    fingers_of)"""
+    NAMES = ("zoom", "cmd", "turn_dir", "rev_wait", "mv", "script", "hb", "pad", "pad_lift", "pitch", "seen_t", "rsp_wait")
+    SEAT = ("HB_CODIR", "MOTOR_NOISE", "MOTOR_BASE", "PAD_DEG")
+    ONE = ("human_aim", "pad_on", "t_rev", "level", "first_share")    # (one value for the game: a seat's array when shipped)
+
+    def __init__(self, src):
+        game = callable(getattr(src, "seat", None))
+        for nm in self.NAMES:
+            setattr(self, nm, np.array(getattr(src, nm), copy=True))
+        n = len(self.script)
+        self._seat = {nm: np.array((src.seat(nm) if game else getattr(src, "seat_" + nm))[:n], copy=True) for nm in self.SEAT}
+        one = hand_ones(src) if game else {nm: np.asarray(getattr(src, nm)).ravel()[0] for nm in self.ONE}
+        self.human_aim, self.pad_on = bool(one["human_aim"]), bool(one["pad_on"])
+        self.t_rev, self.level, self.first_share = float(one["t_rev"]), float(one["level"]), float(one["first_share"])
+
+    def seat(self, name):
+        return self._seat[name]
+
+
+def hand_ones(game):
+    """the game's one values HandState reads: whether the hand's limits apply, whether the pad is on, the reversal's wait, the pull toward
+    level, the share of the frame its first substep runs (an instant shot, a rocket, a plasma ball and a grenade leave with the view's yaw
+    at that substep: game_weapons._step_shots, game_step._step_move)"""
+    return dict(human_aim=bool(game.human_aim), pad_on=bool(game.pad_on), t_rev=float(game.t_rev), level=float(game.level),
+                first_share=float(game.substeps[0]) / 25.0)
+
+
+def hand_shipped(game):
+    """the hand's state as the workers ship it (teacher/train/worker30.py fingers_of): {name: array a seat}"""
+    n = len(game.script)
+    out = {nm: np.array(getattr(game, nm), copy=True) for nm in HandState.NAMES}
+    out.update({"seat_" + nm: np.array(game.seat(nm)[:n], copy=True) for nm in HandState.SEAT})
+    out.update({nm: np.full(n, v) for nm, v in hand_ones(game).items()})
+    return out
+
+
+def shot_view_change(S, turn_idx, pitch_idx, pad_held):
+    """(3.0e, card 18) how far his view will have moved when a shot fired this frame leaves, as his hand makes it without its noise:
+    hand_turn on a copy S (HandState; not changed), the yaw at the frame's first substep (the share first_share of the frame's yaw turn:
+    _step_move's yaw_sub1, the view _step_shots aims every shot that leaves this frame with), the pitch at the frame's end (pitch_after:
+    _step_shots' pitch). -> (left-right, up-down) degrees [seats] (Quake's signs: yaw + left, pitch + down)"""
+    import copy
+    T = copy.deepcopy(S)
+    yaw_turn, pitch_turn, _ = hand_turn(T, np.asarray(turn_idx, np.int64), np.asarray(pitch_idx, np.int64), np.asarray(pad_held, bool),
+                                        np.asarray(T.rsp_wait) > 0, noise=None)
+    dyaw = np.asarray(yaw_turn, np.float64) * T.first_share
+    dpitch = np.asarray(pitch_after(T.pitch, T.seen_t, T.level, pitch_turn), np.float64) - np.asarray(T.pitch, np.float64)
+    return dyaw, dpitch
+
+
 class GameHandPart:
     """his hand and eyes: the mouse, the pad, the sight error, the flinch, the perceived speed and range"""
 
     def _hand_band(self, who):
-        """(HAND_BAND) players who: their view's velocity (hb) one frame on toward the hand's (mv) through a first-order
-        low-pass whose cutoff is HB_FC + HB_BETA x |hb| Hz (|hb| in degrees a frame), per axis. -> hb (all players).
+        """(HAND_BAND) players who: their view's velocity (hb) one frame on toward the hand's (mv): hand_band on the game itself. -> hb.
         step() and the plugins' drive() call it after the flick cap, before the hand noise"""
-        same_ = (self.hb * self.mv) >= 0.0
-        codir_off = (1.0 - self.seat("HB_CODIR")).astype(np.float32)[:, None]    # (each seat's HB_CODIR; float32 as the one number was)
-        eff_ = np.where(same_, np.abs(self.hb), codir_off * np.abs(self.hb))
-        fc = HB_FC + HB_BETA * eff_
-        k = (1.0 - np.exp(-2.0 * np.pi * fc * DT)).astype(np.float32)
-        new = self.hb + k * (self.mv - self.hb)
-        self.hb = np.where(np.asarray(who, bool)[:, None], new, self.hb).astype(np.float32)
-        return self.hb
+        return hand_band(self, who)
 
     def _evd(self, key, x):
         """(EVT_DELAY) x (one row a player) as it was his reaction delay ago (the pick observe() set: _sight_delay_rows into a
@@ -33,25 +177,8 @@ class GameHandPart:
         return np.stack(H_, 0)[self._sight_delay_rows, np.arange(len(x_))].astype(x_.dtype)
 
     def pad_turn(self, turn, dpit, lift, zs, who):
-        """the mouse pad (see PAD_DEG): what is left of this frame's view movement. turn, dpit in degrees, lift =
-        he asks to lift the mouse, zs = zoom scale (zoomed, the same hand movement turns the view less), who = the
-        players it applies to"""
-        if not self.pad_on:
-            return turn, dpit
-        half = self.seat("PAD_DEG") / 2.0                    # (each seat's pad, float64 as the one number was against the turn (float64);
-        lift_at = (0.15 * half).astype(np.float32)           #  float32 against the pad's place (float32), as the one number took)
-        air = (self.pad_lift > 0) & who
-        self.pad_lift = np.where(air, self.pad_lift - 1, self.pad_lift)
-        self.pad = np.where(air & (self.pad_lift == 0), 0.0, self.pad).astype(np.float32)    # set down in the middle
-        hand = turn / zs                                     # how far the hand would move
-        new = self.pad + np.where(air, 0.0, hand)
-        over = (np.abs(new) > half) & who & ~air
-        new = _clip(new, -half, half)
-        moved = np.where(who & ~air, (new - self.pad) * zs, np.where(who, 0.0, turn))
-        self.pad = np.where(who, new, self.pad).astype(np.float32)
-        start = who & ~air & (over | (lift & (np.abs(self.pad) > lift_at)))
-        self.pad_lift = np.where(start, PAD_LIFT, self.pad_lift)
-        return moved.astype(np.float32), np.where(air, 0.0, dpit).astype(np.float32)
+        """the mouse pad (see PAD_DEG): pad_turn on the game itself"""
+        return pad_turn(self, turn, dpit, lift, zs, who)
 
     def _eye(self, s):
         e = s[:, :3].copy()
@@ -327,44 +454,14 @@ class GameHandPart:
             )
             self.stats["rsp_wait_frames"] += int(rec.waiting.sum())
         rec.state_before = self.state.copy()
-        # mouse: the chosen turn speed is followed with a little inertia; jerky commands cost a little
-        mouse_cmd = _stack([TURN[rec.act[:, 3]], PITCH[rec.act[:, 4]]], 1)
-        mouse_cmd = mouse_cmd * np.where(self.zoom, ZOOM, 1.0).astype(np.float32)[:, None]      # zoomed: the same hand movement turns less
-        if rec.waiting.any():                               # (RESPAWN_QL) ... nor his mouse
-            mouse_cmd = np.where(rec.waiting[:, None], 0.0, mouse_cmd).astype(mouse_cmd.dtype)
-        rec.jerk = np.abs(mouse_cmd - self.cmd).sum(1)
-        rec.jerk = np.where(rec.waiting, 0.0, rec.jerk).astype(rec.jerk.dtype)   # (RESPAWN_QL: and costs nothing)
-        self.cmd = mouse_cmd
-        turn_sign = np.sign(mouse_cmd[:, 0])
-        reverses = (turn_sign != 0) & (self.turn_dir != 0) & (turn_sign != self.turn_dir)
-        self.rev_wait = np.where(reverses, self.t_rev, np.maximum(0.0, self.rev_wait - 1.0)).astype(np.float32)
-        self.turn_dir = np.where(turn_sign != 0, turn_sign, self.turn_dir).astype(np.float32)
-        # small corrections (up to one step of the turn, less when zoomed) follow faster
-        smoothing = np.where(np.abs(mouse_cmd) <= np.where(self.zoom, ZOOM, 1.0)[:, None] + 1e-6, MOUSE_SMOOTH_FINE, MOUSE_SMOOTH)
-        self.mv = smoothing * self.mv + (1.0 - smoothing) * mouse_cmd
-        if self.human_aim:
-            zoom_scale = np.where(self.zoom, ZOOM, 1.0).astype(np.float32)
-            self.mv[:, 0] = _clip(self.mv[:, 0], -TURN_CAP * zoom_scale, TURN_CAP * zoom_scale)
-            hand_turn = np.where((self.script > 0)[:, None], self.mv, self._hand_band(self.script == 0))
-            # (each seat's; in the type the one number took against each operand: float64 against the view's movement (float64),
-            # float32 against the zoom's scale (float32))
-            motor_noise = self.seat("MOTOR_NOISE").astype(np.float64)[:, None]
-            motor_base = self.seat("MOTOR_BASE").astype(np.float32)[:, None]
-            jitter = self.rng.normal(0, 1, self.mv.shape).astype(np.float32) * (motor_noise * np.abs(hand_turn) + motor_base * zoom_scale[:, None])
-            jitter[self.script > 0] = 0.0
-            rec.yaw_turn, rec.pitch_turn = hand_turn[:, 0] + jitter[:, 0], hand_turn[:, 1] + jitter[:, 1]
-            pad_held = (rec.act[:, 9] == 1) if rec.act.shape[1] > 9 else np.zeros(rec.n_seats, bool)
-            rec.yaw_turn, rec.pitch_turn = self.pad_turn(rec.yaw_turn, rec.pitch_turn, pad_held, zoom_scale, self.script == 0)
-        else:
-            rec.yaw_turn, rec.pitch_turn = self.mv[:, 0], self.mv[:, 1]
-        if rec.waiting.any():                               # (RESPAWN_QL) his view stays where it was
-            rec.yaw_turn = np.where(rec.waiting, 0.0, rec.yaw_turn).astype(np.float32)
-            rec.pitch_turn = np.where(rec.waiting, 0.0, rec.pitch_turn).astype(np.float32)
+        # mouse: the chosen turn speed is followed with a little inertia; jerky commands cost a little (hand_turn: one code path with
+        # what the trigger reads of the turn to come, shot_view_change)
+        pad_held = (rec.act[:, 9] == 1) if rec.act.shape[1] > 9 else np.zeros(rec.n_seats, bool)
+        rec.yaw_turn, rec.pitch_turn, rec.jerk = hand_turn(self, rec.act[:, 3], rec.act[:, 4], pad_held, rec.waiting,
+                                                           noise=lambda shape: self.rng.normal(0, 1, shape))
         self.view_turn = _stack([rec.yaw_turn, rec.pitch_turn], 1).astype(np.float32)    # (3.0e, card 14) what turned his view: an input
         # weapon switch (only to weapons owned)
-        weapon_wanted = np.where(rec.act[:, 6] == 0, self.weapon, rec.act[:, 6].astype(np.int64) - 1)
-        weapon_wanted = np.where(self.has[rec.seat_ids, weapon_wanted], weapon_wanted, self.weapon)
-        weapon_wanted = np.where(rec.waiting, self.weapon, weapon_wanted)     # (RESPAWN_QL) ... and his weapon key does nothing
+        weapon_wanted = weapon_after_key(self.weapon, rec.act[:, 6], self.has[rec.seat_ids], rec.waiting)
         rec.switched = weapon_wanted != self.weapon
         self.weapon = weapon_wanted
         # as in the game: a weapon change only starts once the reload from the last shot is over

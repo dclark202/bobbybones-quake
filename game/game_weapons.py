@@ -5,6 +5,17 @@ import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 from lgpg import LGPG  # noqa: E402  (3.0e: the lightning gun and the plasma gun)
 
 
+def sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg):
+    """the shotgun's pellets that land on a player's box (its half-height half_height: 28 standing, 20 crouched; half-width 15) at
+    dist_units from the eye, the aim off its centre by yaw_err_deg and pitch_err_deg: the expected share of the SG_PELLETS under the
+    gaussian spread SG_SIGMA, rounded. One function for the blast (_shot_pellets) and the weapon rows' expected damage (game/weapon_rows.py)"""
+    half_width_deg, half_height_deg = math.degrees(math.atan2(15.0, dist_units)), math.degrees(math.atan2(half_height, dist_units))
+    hit_share = (_phi((half_width_deg - yaw_err_deg) / SG_SIGMA) - _phi((-half_width_deg - yaw_err_deg) / SG_SIGMA)) * (
+        _phi((half_height_deg - pitch_err_deg) / SG_SIGMA) - _phi((-half_height_deg - pitch_err_deg) / SG_SIGMA)
+    )
+    return int(round(SG_PELLETS * min(1.0, max(0.0, hit_share))))
+
+
 class GameWeaponsPart(GameWeaponsProjPart):
     """fire, hits, splash, missiles, knockback, dropped weapons"""
 
@@ -323,6 +334,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             self.weapon[dry_seats] = AUTO_ORDER[usable[:, AUTO_ORDER].argmax(1)]
             self.cool[dry_seats] = np.maximum(self.cool[dry_seats], NOAMMO_WAIT + SWITCH)
             self.stats["auto_switch"] += len(dry_seats)
+        self.trig_shoots, self.trig_weapon = shoots.copy(), self.weapon.copy()   # (3.0e: the frame's shots by weapon, for game/lgpg.py's readouts)
         self.cool = np.where(shoots, W_REFIRE[self.weapon], self.cool)
         self.fire_cd = np.where(shoots, W_REFIRE[self.weapon], self.fire_cd)
         if self.human_aim:                                  # nobody fires on the exact frame the reload ends
@@ -439,11 +451,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             flat_dist = math.hypot(to_target[0], to_target[1]) + 1e-6
             yaw_err_deg = math.degrees(((math.atan2(to_target[1], to_target[0]) - yaw_rad[shooter]) + math.pi) % (2 * math.pi) - math.pi)
             pitch_err_deg = math.degrees(-math.atan2(to_target[2], flat_dist) - pitch_rad[shooter])
-            half_width_deg, half_height_deg = math.degrees(math.atan2(15.0, dist_units)), math.degrees(math.atan2(half_height, dist_units))
-            hit_share = (_phi((half_width_deg - yaw_err_deg) / SG_SIGMA) - _phi((-half_width_deg - yaw_err_deg) / SG_SIGMA)) * (
-                _phi((half_height_deg - pitch_err_deg) / SG_SIGMA) - _phi((-half_height_deg - pitch_err_deg) / SG_SIGMA)
-            )
-            pellets_hit = int(round(SG_PELLETS * min(1.0, max(0.0, hit_share))))
+            pellets_hit = sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg)
             if pellets_hit:
                 self.stats[weapon_name + "_hits"] += network_seat * pellets_hit
                 if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)

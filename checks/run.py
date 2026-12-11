@@ -300,6 +300,12 @@ def summary_lines(s, label):
                      "rail {}; lightning in hand, the enemy in view past 768 while owning rail or rockets: {} ({} frames)".format(
                          nm_, rg_["minutes"], rg_["frag_share"], rg_["in_hand"], rg_["shots_a_minute"], rg_["hit_rate"],
                          rg_["rail_shots_a_minute_owning_rail"], rg_["lightning_far_owning_rail_or_rockets"], rg_["far_frames"]))
+            L.append("3.0e trigger, {} (card 18): fires with the crosshair off the point (the shot's own view), by weapon {} of {} trigger "
+                     "frames in view; shots within a frame of the crosshair crossing onto the point {} of {}; target: lightning gun {} and "
+                     "railgun {} of {} readings; target changes a minute {}".format(
+                         nm_, rg_.get("trigger_off_the_point"), rg_.get("trigger_frames_in_view"), rg_.get("shots_on_crossing"),
+                         rg_.get("shots_counted"), rg_.get("target_lightning_of_readings"), rg_.get("target_rail_of_readings"),
+                         rg_.get("target_readings"), rg_.get("target_changes_a_minute")))
     return L
 
 

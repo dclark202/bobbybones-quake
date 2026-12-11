@@ -1,12 +1,13 @@
 # 3.0e's own file (docs/runs/3.0e/CARD.md; WORKLOG.csv W-118 to W-120): 3.0c's network from 3.0d's end on the carried trainer
-# (teacher/train/trainer30.py). How to start and stop it: START.md beside this file. Built 12-11 (WORKLOG.csv W-119); not started.
+# (teacher/train/trainer30.py). How to start and stop it: START.md beside this file. Built 12-11 (WORKLOG.csv W-119, W-123; card 18 and
+# the clock of 120 updates W-126); not started.
 # The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md rule 6).
 
 [run]
 name = "duel_gru_3_0e"                  # the run folder: data/runs/duel_gru_3_0e (outside git)
 start = "data/runs/start_30e_from_30d"  # 3.0d's end converted to list 30e (teacher/train/make_start_30e.py): policy.pt (3.0e's player block), opt.pt,
 #                                         metrics.jsonl (3.0d's record), snapshots/ (3.0d's league converted, each under its own block)
-updates = 80                            # the owner's length: 80 updates (W-118) ...
+updates = 120                           # the owner's length: 120 updates (12-11, W-125: "100 is good, 120 is also fine") ...
 until = "2026-12-11 00:00"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start (START.md);
 #                                         the start script refuses a stop time less than an hour away
 
@@ -29,16 +30,16 @@ pull_floor = 0.1                        # (card 15; owner 12-11) the slow plan's
 #                                         target he rarely picks is pushed down at most pull_g x log(0.1), not log(0.01); written into his saves; the
 #                                         control and every league file keep their own 0.01 (rule 10: each save plays its own floor in every seat)
 
-[[schedule]]                            # (card 1; owner W-118) games without lightning and plasma: 50% held over updates 0 to 40 (the from value before
-name = "no_lgpg_p"                      # its from update), then 50% to none over updates 40 to 60, then none
+[[schedule]]                            # (card 1; owner W-118, the clock W-125) games without lightning and plasma: 50% held over updates 0 to 60 (the
+name = "no_lgpg_p"                      # from value before its from update), then 50% to none over updates 60 to 80, then none
 from_value = 0.5
 to_value = 0.0
-from_update = 40
-to_update = 60
+from_update = 60
+to_update = 80
 
-[[schedule]]                            # (card 2; owner W-118, 12-11: 0.25, dealt only) lightning's damage pay on the points he deals: 0.25 held over
-name = "lg_dmg_pay"                     # updates 0 to 40, then 0.25 to 1 over updates 40 to 60, then 1
+[[schedule]]                            # (card 2; owner W-118, 12-11: 0.25, dealt only; the clock W-125) lightning's damage pay on the points he deals:
+name = "lg_dmg_pay"                     # 0.25 held over updates 0 to 60, then 0.25 to 1 over updates 60 to 80, then 1
 from_value = 0.25
 to_value = 1.0
-from_update = 40
-to_update = 60
+from_update = 60
+to_update = 80

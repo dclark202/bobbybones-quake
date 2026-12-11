@@ -14,6 +14,7 @@ from teacher import track_z as trz_
 from teacher.train import aux_labels30 as AL_
 from teacher.train import ctx30
 from teacher.train import move_aim as MA_
+from teacher.train import ppo_prep30 as PP_
 from teacher.train.ppo_prep30 import aux_o
 
 
@@ -244,16 +245,21 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
     if ctx.MA_ON:
         p11c_ = MA_.eleven(u.B_KP[:, chunk]).to(hs_all.dtype)
         tdc_, pdc_ = ctx.TURN_T[A[..., 3].long()], ctx.PITCH_T[A[..., 4].long()]
-        mac_ = pol.move_aim.size_cost(hs_all[..., :ctx.H], p11c_, tdc_, pdc_, weight=float(a.move_aim_cost), mask=wgt > 0)
+        wrc_, wpc_, wac_ = PP_.played_rows(ctx, u, chunk)          # (3.0e, card 18: version 2's row; the cost is not charged on the per-weapon layers)
+        mac_ = pol.move_aim.size_cost(hs_all[..., :ctx.H], p11c_, tdc_, pdc_, weight=float(a.move_aim_cost), mask=wgt > 0, row=wrc_, after=wac_)
         loss_extra = loss_extra + mac_
         if epoch == 0:
             with torch.no_grad():
                 zd_ = hs_all[..., :ctx.H].detach()
                 m_ = (wgt > 0).double()[..., None]
-                ads_ = (pol.move_aim.keys_add(zd_), pol.move_aim.aim_add(zd_, p11c_), pol.move_aim.fire_add(zd_, p11c_, tdc_, pdc_))
+                ads_ = {2: pol.move_aim.keys_add(zd_), 3: pol.move_aim.aim_add(zd_, p11c_, wrc_, wpc_),
+                        4: pol.move_aim.fire_add(zd_, p11c_, tdc_, pdc_, wrc_, wpc_, wac_)}
+                if wpc_ is not None:                         # (version 2: the per-weapon layers' own adds, readouts 8 and 9)
+                    ads_[8] = pol.move_aim.aim_weapon(zd_, p11c_, wrc_, wpc_)
+                    ads_[9] = pol.move_aim.fire_weapon(zd_, p11c_, tdc_, pdc_, wrc_, wpc_, wac_)
                 u.MA_ACC[0] += float(mac_.detach())
                 u.MA_ACC[1] += 1.0
-                for i_, ad_ in enumerate(ads_):
-                    u.MA_ACC[2 + i_] += float(((ad_.double() ** 2) * m_).sum() / ad_.shape[-1])
+                for i_, ad_ in ads_.items():
+                    u.MA_ACC[i_] += float(((ad_.double() ** 2) * m_).sum() / ad_.shape[-1])
                 u.MA_ACC[7] += float(m_.sum())
     return loss_extra

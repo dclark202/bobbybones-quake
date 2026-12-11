@@ -52,6 +52,15 @@ def aux_o(ctx, name, hx_):
     return getattr(ctx.pol.aux, name)(hx_)
 
 
+def played_rows(ctx, u, chunk):
+    """(3.0e, card 18) for a version-2 part: the weapon row as it was read [T, n, width] (float, on the card), the weapon that played
+    [T, n] and the trigger's facts after the turn as read [T, n, len(AFTER)] of the seats `chunk`, as the rollout stored them; (None,
+    None, None) for a version-1 part"""
+    if u.B_WPN is None:
+        return None, None, None
+    return ctx30.hsel(ctx, u.B_WROW, 1, chunk).float(), u.B_WPN[:, chunk].long(), ctx30.hsel(ctx, u.B_WAFT, 1, chunk).float()
+
+
 def seq_pass(ctx, u, chunk, hh, xs_over=None):
     """Run encoder, attention, head2 sequence, GRU, and policy/value heads for one player chunk."""
     pol, dev, T = ctx.pol, ctx.dev, ctx.T
@@ -87,8 +96,9 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
     if ctx.MA_ON:
         ac_ = u.b_act[:, chunk]
+        wr_, wp_, wa_ = played_rows(ctx, u, chunk)
         lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
-                                   ac_[..., 3], ac_[..., 4], ctx.TURN_T, ctx.PITCH_T)
+                                   ac_[..., 3], ac_[..., 4], ctx.TURN_T, ctx.PITCH_T, row=wr_, wpn=wp_, after=wa_)
     v_out_ = ctx.pol.v(hs_a).squeeze(-1)
     v2_out_ = pol.v2(hs_a)
     return lg_out_.float(), v_out_.float(), hs_a.float(), (v2_out_.float() if v2_out_ is not None else None)
@@ -119,6 +129,24 @@ def _gae(ctx, u):
         long_c = a.long_cap / long_gap
     adv = adv + long_c * (adv2[..., 1] - adv2[..., 0])
     return adv, ret, ret2, long_c, long_gap
+
+
+def _logp_err(ctx, u, lgp_, ch_d_, wpm_):
+    """(3.0e, card 18) the learner's log-probability of every frame's whole action (each output under its mask, and the legs'), worked
+    out from what the rollout stored with the weights it played (lgp_: seq_pass's scores of the seats ch_d_ under the played state),
+    against the one the rollout stored (b_logp) -> dict(max_err, mean_err, frames) over his learning frames (wpm_). The played and the
+    recomputed scores are one computation (draw30.frame and move_aim.learn_scores: the keys, the weapon and its row as played)"""
+    with torch.no_grad():
+        hm_ = head_masks(ctx, u.b_dec[:, ch_d_], u.b_live[:, ch_d_], u.b_lo[:, ch_d_], u.b_act[:, ch_d_])
+        lp_ = 0
+        for j, dd in enumerate(TP.dists(lgp_)):
+            lp_ = lp_ + dd.log_prob(u.b_act[:, ch_d_, j]) * (1.0 if hm_[j] is None else hm_[j])
+        lgl_ = TP.legs_fwd(ctx.pol, ctx30.legs_x_of(ctx, u.b_lx, ch_d_))
+        lp_ = lp_ + TP.legs_lp(lgl_, u.b_lr[:, ch_d_], u.b_dec[:, ch_d_], u.b_lo[:, ch_d_])[0]
+        e_ = (lp_.float() - u.b_logp[:, ch_d_].float()).abs() * wpm_
+        n_ = float(wpm_.sum())
+        return dict(max_err=float("{:.3g}".format(float(e_.max()))), mean_err=float("{:.3g}".format(float(e_.sum()) / max(n_, 1.0))),
+                    frames=int(n_))
 
 
 def _proof_worst(ctx, u, ltp_, R, ch_d_, wpm_):
@@ -164,9 +192,12 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     if ctx.PLAN is not None:
         ctx.PLAN_ST[0] = R.get("plan")
     u.B_KP = R.get("b_kp")
-    u.MA_ACC = torch.zeros(8, dtype=torch.float64, device=dev)
+    u.B_WPN, u.B_WROW, u.B_WAFT = R.get("b_wpn"), R.get("b_wrow"), R.get("b_waft")   # (3.0e, card 18) the weapon that played, its row
+    #                                                                                     and the trigger's facts after the turn (version 2)
+    u.MA_ACC = torch.zeros(10, dtype=torch.float64, device=dev)
     u.B_PULL, u.PULL_R = R.get("b_pull"), R.get("pull")
     u.PULL_WORST, u.PULL_ERR = [None, None], [None, None]
+    u.LOGP_ERR = None
     u.FGR = R.get("fg")
     u.B_LEV = u.FGR["b_lev"] if (u.FGR is not None and u.FGR.get("lever")) else None
     u.B_BTOK, u.BTG_R, u.RFG_R = R.get("b_btok"), float(R.get("btg") or 0.0), float(R.get("rfg") or 0.0)
@@ -272,6 +303,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                         lgp_ = seq_pass(ctx, u, ch_d_, u.h0[ch_d_], xs_over=xo_)[0]
                         ltp_ = TP.dists(lgp_)[ctx.I_HEAD].log_prob(u.b_act[:, ch_d_, ctx.I_HEAD])
                         u.PULL_ERR[k_] = float(((ltp_ - R["b_lpi"][:, ch_d_]).abs() * wpm_).max())
+                        if k_ == 1:                          # (3.0e, card 18) every output's log-probability as the rollout stored it
+                            u.LOGP_ERR = _logp_err(ctx, u, lgp_, ch_d_, wpm_)
                         try:
                             u.PULL_WORST[k_] = _proof_worst(ctx, u, ltp_, R, ch_d_, wpm_)
                         except Exception as e_pw:  # noqa: BLE001

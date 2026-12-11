@@ -51,9 +51,10 @@ from inputs_slide import GameSlidePart  # noqa: E402
 from game_sense_trace import GameSenseTracePart  # noqa: E402
 from lgpg import GameLgPgPart  # noqa: E402
 from inputs_weapon_choice import GameWeaponChoicePart  # noqa: E402
+from weapon_rows import GameWeaponRowsPart  # noqa: E402
 
 
-class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart, GameLgPgPart, GameWeaponChoicePart):
+class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart, GameLgPgPart, GameWeaponChoicePart, GameWeaponRowsPart):
     MOVE = MOVE
     # the per-player names a seat may hold a value of its own of (checks/run.py reads this tuple from the source: no comment inside it):
     # the eyes' (read through _sa) and, from 3.0d's stage 2b on, the hand's and the keys' and 3.0d's own (game/game_seats.py SEAT_OWN)

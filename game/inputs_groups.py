@@ -65,47 +65,12 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         enemy_rel = F.rot(F.known - F.pos) / 1000.0
         in_view = F.visible.astype(np.float32)
         enemy_vel_rel = F.rot(F.enemy_vel) / 400.0 * in_view[:, None]
-        to_enemy = F.known_for_aim + np.array([0, 0, 4.0], np.float32) - F.eye
-        flat_dist = np.hypot(to_enemy[:, 0], to_enemy[:, 1]) + 1e-6
-        yaw_off_rad = np.arctan2(to_enemy[:, 1], to_enemy[:, 0]) - F.yaw
-        pitch_off_rad = -np.arctan2(to_enemy[:, 2], flat_dist) - F.pitch
+        yaw_off_rad, pitch_off_rad = self._aim_rad(F, F.known_for_aim)
         hitscan_aim = F.known_for_aim
         lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
         if np.any(lead_share > 0):
-            lead_s = (lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT).astype(
-                np.float32
-            ) * F.visible.astype(np.float32)
-            in_air = self._enemy_as_seen["air"]
-            hitscan_aim = (
-                F.known_for_aim
-                + _stack(
-                    [
-                        F.enemy_vel[:, 0] * lead_s,
-                        F.enemy_vel[:, 1] * lead_s,
-                        np.where(in_air, F.enemy_vel[:, 2] * lead_s - 400.0 * lead_s * lead_s, 0.0),
-                    ],
-                    1,
-                )
-            ).astype(np.float32)
-            seats_in_air = np.nonzero(F.visible & in_air & (lead_s > 0))[0]
-            if len(seats_in_air):
-                ray_top_z = np.maximum(hitscan_aim[seats_in_air, 2], F.known_for_aim[seats_in_air, 2]) + 16.0
-                floor_frac = self._sense_rays(                       # (each seat's own trace: SENSE_POINT)
-                    seats_in_air,
-                    _stack([hitscan_aim[seats_in_air, 0], hitscan_aim[seats_in_air, 1], ray_top_z], 1).astype(np.float32),
-                    np.array([[0, 0, -1.0]], np.float32),
-                    1024.0,
-                    mask=self.sight,
-                )[:, 0]
-                hitscan_aim[seats_in_air, 2] = np.where(
-                    floor_frac < 1.0,
-                    np.maximum(hitscan_aim[seats_in_air, 2], ray_top_z - floor_frac * 1024.0 + 24.0),
-                    hitscan_aim[seats_in_air, 2],
-                )
-            to_enemy = hitscan_aim + np.array([0, 0, 4.0], np.float32) - F.eye
-            flat_dist = np.hypot(to_enemy[:, 0], to_enemy[:, 1]) + 1e-6
-            yaw_off_rad = np.arctan2(to_enemy[:, 1], to_enemy[:, 0]) - F.yaw
-            pitch_off_rad = -np.arctan2(to_enemy[:, 2], flat_dist) - F.pitch
+            hitscan_aim = self._seen_now(F, lead_share)
+            yaw_off_rad, pitch_off_rad = self._aim_rad(F, hitscan_aim)
         # reticle distance to the enemy, in degrees: coarse (+-15) and fine (+-2) readings, both axes
         yaw_off_deg = np.degrees((yaw_off_rad + np.pi) % (2 * np.pi) - np.pi)
         pitch_off_deg = np.degrees(pitch_off_rad)
@@ -157,6 +122,53 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         last_vel_rel = F.rot(self.last_vel) / 400.0 * (F.since_seen < 5.0)[:, None]
         return np.concatenate([as_seen, held.astype(np.float32), body, last_vel_rel], 1)
 
+    @staticmethod
+    def _aim_rad(F, point):
+        """from his view (F.yaw, F.pitch) to 4 units above `point` (the enemy's origin as he sees it: his middle), radians: (left-right,
+        up-down; Quake's signs), not wrapped. The group "enemy"'s and the weapon rows' (game/weapon_rows.py) one rule"""
+        to_enemy = point + np.array([0, 0, 4.0], np.float32) - F.eye
+        flat_dist = np.hypot(to_enemy[:, 0], to_enemy[:, 1]) + 1e-6
+        return np.arctan2(to_enemy[:, 1], to_enemy[:, 0]) - F.yaw, -np.arctan2(to_enemy[:, 2], flat_dist) - F.pitch
+
+    def _seen_now(self, F, lead_share, delay_frames=None):
+        """(AIM5_LEAD's code) the enemy's place his aim reads (F.known_for_aim) carried forward by lead_share of his reaction delay at the
+        enemy's velocity as he reads it (F.enemy_vel: itself older still), with gravity while the enemy is in the air and the floor under
+        him (each seat's own trace: SENSE_POINT); only while he has him noticed in view. lead_share: one number or one a seat. The group
+        "enemy" uses it at AIM5_LEAD (0 in this game: his seen place itself); (3.0e, card 18, W-128) the weapon rows at 1: where the enemy
+        would be now, for every instant weapon. delay_frames: the frames to carry it over (None: his reaction delay, react_frames, as
+        AIM5_LEAD has it; the weapon rows: how old his seen place truly is this frame, sight_delay_frames, his focus in it) -> [seats, 3]"""
+        if delay_frames is None:
+            delay_frames = self.react_frames if self.react_seat is None else self.react_seat
+        lead_s = (lead_share * np.asarray(delay_frames, np.float64) * DT).astype(np.float32) * F.visible.astype(np.float32)
+        in_air = self._enemy_as_seen["air"]
+        hitscan_aim = (
+            F.known_for_aim
+            + _stack(
+                [
+                    F.enemy_vel[:, 0] * lead_s,
+                    F.enemy_vel[:, 1] * lead_s,
+                    np.where(in_air, F.enemy_vel[:, 2] * lead_s - 400.0 * lead_s * lead_s, 0.0),
+                ],
+                1,
+            )
+        ).astype(np.float32)
+        seats_in_air = np.nonzero(F.visible & in_air & (lead_s > 0))[0]
+        if len(seats_in_air):
+            ray_top_z = np.maximum(hitscan_aim[seats_in_air, 2], F.known_for_aim[seats_in_air, 2]) + 16.0
+            floor_frac = self._sense_rays(                       # (each seat's own trace: SENSE_POINT)
+                seats_in_air,
+                _stack([hitscan_aim[seats_in_air, 0], hitscan_aim[seats_in_air, 1], ray_top_z], 1).astype(np.float32),
+                np.array([[0, 0, -1.0]], np.float32),
+                1024.0,
+                mask=self.sight,
+            )[:, 0]
+            hitscan_aim[seats_in_air, 2] = np.where(
+                floor_frac < 1.0,
+                np.maximum(hitscan_aim[seats_in_air, 2], ray_top_z - floor_frac * 1024.0 + 24.0),
+                hitscan_aim[seats_in_air, 2],
+            )
+        return hitscan_aim
+
     def _in_enemy_shots(self, F):
         since_shot_s = self.shot_t
         recent = (since_shot_s < 5.0).astype(np.float32)
@@ -192,37 +204,49 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
     def _in_lead(self, F):
         """where a rocket or a plasma ball fired now would meet the enemy he sees: at the speed of the projectile weapon in his hand; (3.0e,
         card 12) with a weapon of no lead of its own in his hand, at the rocket's speed where the rocket inputs are live (rocket_ready:
-        ROCKET_INPUTS_OWNED on and a loaded rocket launcher owned)"""
+        ROCKET_INPUTS_OWNED on and a loaded rocket launcher owned). The lead itself: _lead (one computation, read here and by the weapon
+        rows, game/weapon_rows.py, at each projectile's own speed)"""
         shot_speed = LEAD_SPEED[self.weapon]
         shot_speed = np.where((shot_speed > 0) | ~self.rocket_ready(), shot_speed, LEAD_SPEED[RL]).astype(shot_speed.dtype)
         shown = F.visible & (shot_speed > 0) & (self.hp > 0)
-        speed_ups = np.maximum(shot_speed, 1.0)
-        to_enemy = F.known + np.array([0, 0, 4.0], np.float32) - F.eye
-        in_air = self._enemy_as_seen["air"]
-        enemy_vel_led = F.enemy_vel
+        return self._lead_cols(self._lead(F, shot_speed, np.arange(self.n))) * shown[:, None]
+
+    def _lead(self, F, shot_speed, seats):
+        """the lead for the seats `seats` (indices), each at its own speed (shot_speed [seats of the game], units a second): where a shot
+        fired now meets the enemy he sees (his place as he knows it, his velocity as he reads it, the floor under the meeting point) ->
+        dict(yaw_off_deg, pitch_off_deg (from his view to the meeting point, with his aim's own sight error), floor_pitch_deg (to the floor
+        under it), floor_frac (the floor ray's; 1: none within 1024), flight_s (capped at 3), meet [k, 3]), one row a seat of `seats`.
+        Seat by seat: a seat's numbers do not depend on which other seats are asked"""
+        seats = np.asarray(seats, np.int64)
+        speed_ups = np.maximum(np.asarray(shot_speed)[seats], 1.0)
+        eye = F.eye[seats]
+        to_enemy = F.known[seats] + np.array([0, 0, 4.0], np.float32) - eye
+        in_air = self._enemy_as_seen["air"][seats]
+        enemy_vel = F.enemy_vel[seats]
+        enemy_vel_led = enemy_vel
         aim3_lead_share = np.asarray(self._sa("AIM3_LEAD"), np.float64)
         if np.any(aim3_lead_share > 0):
-            aim3_lead_s = (
+            aim3_lead_s = ((
                 aim3_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
-            ).astype(np.float32) * np.ones(self.n, np.float32)
+            ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
             to_enemy = to_enemy + np.stack(
-                [F.enemy_vel[:, 0] * aim3_lead_s, F.enemy_vel[:, 1] * aim3_lead_s, np.where(in_air, F.enemy_vel[:, 2] * aim3_lead_s, 0.0)],
+                [enemy_vel[:, 0] * aim3_lead_s, enemy_vel[:, 1] * aim3_lead_s, np.where(in_air, enemy_vel[:, 2] * aim3_lead_s, 0.0)],
                 1,
             ).astype(np.float32)
         aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
         if np.any(aim5_lead_share > 0):
-            aim5_lead_s = (
+            aim5_lead_s = ((
                 aim5_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
-            ).astype(np.float32) * np.ones(self.n, np.float32)
+            ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
             to_enemy = (
                 to_enemy
                 - _stack(
-                    [np.zeros(self.n, np.float32), np.zeros(self.n, np.float32), np.where(in_air, 400.0 * aim5_lead_s * aim5_lead_s, 0.0)],
+                    [np.zeros(len(seats), np.float32), np.zeros(len(seats), np.float32), np.where(in_air, 400.0 * aim5_lead_s * aim5_lead_s, 0.0)],
                     1,
                 )
             ).astype(np.float32)
             enemy_vel_led = _stack(
-                [F.enemy_vel[:, 0], F.enemy_vel[:, 1], np.where(in_air, F.enemy_vel[:, 2] - 800.0 * aim5_lead_s, F.enemy_vel[:, 2])], 1
+                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
             ).astype(np.float32)
         flight_s = _norm(to_enemy, axis=1) / speed_ups
         for _ in range(3):                                   # the flight time and the enemy's place by then, each from the other
@@ -231,68 +255,87 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             meet_rel = to_enemy + _stack([enemy_vel_led[:, 0] * flight_s, enemy_vel_led[:, 1] * flight_s, drop_z], 1)
             flight_s = _norm(meet_rel, axis=1) / speed_ups
         flight_s = np.minimum(flight_s, 3.0)
-        meet = F.eye + meet_rel
-        ray_top_z = np.maximum(meet[:, 2], F.known[:, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
+        meet = eye + meet_rel
+        ray_top_z = np.maximum(meet[:, 2], F.known[seats, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
         ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
-        floor_frac = self._sense_rays(np.arange(len(ray_start)), ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0,
+        floor_frac = self._sense_rays(seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0,
                                       mask=self.sight)[:, 0]                 # (each seat's own trace: SENSE_POINT)
         floor_z = ray_top_z - floor_frac * 1024.0
         meet[:, 2] = np.where(floor_frac < 1.0, np.maximum(meet[:, 2], floor_z + 28.0), meet[:, 2])
-        to_meet = meet - F.eye
+        to_meet = meet - eye
         flat_dist = np.hypot(to_meet[:, 0], to_meet[:, 1]) + 1e-6
-        yaw_off_deg = np.degrees((np.arctan2(to_meet[:, 1], to_meet[:, 0]) - F.yaw + np.pi) % (2 * np.pi) - np.pi)
-        pitch_off_deg = np.degrees(-np.arctan2(to_meet[:, 2], flat_dist) - F.pitch)
-        floor_pitch_deg = np.degrees(-np.arctan2(floor_z + 2.0 - F.eye[:, 2], flat_dist) - F.pitch)
+        yaw_off_deg = np.degrees((np.arctan2(to_meet[:, 1], to_meet[:, 0]) - F.yaw[seats] + np.pi) % (2 * np.pi) - np.pi)
+        pitch_off_deg = np.degrees(-np.arctan2(to_meet[:, 2], flat_dist) - F.pitch[seats])
+        floor_pitch_deg = np.degrees(-np.arctan2(floor_z + 2.0 - eye[:, 2], flat_dist) - F.pitch[seats])
         yaw_off_deg, pitch_off_deg, floor_pitch_deg = (
-            yaw_off_deg + self._aim_vs_world_deg[:, 0],
-            pitch_off_deg + self._aim_vs_world_deg[:, 1],
-            floor_pitch_deg + self._aim_vs_world_deg[:, 1],
+            yaw_off_deg + self._aim_vs_world_deg[seats, 0],
+            pitch_off_deg + self._aim_vs_world_deg[seats, 1],
+            floor_pitch_deg + self._aim_vs_world_deg[seats, 1],
         )
-        return (
-            _stack(
-                [
-                    _clip(yaw_off_deg / 30.0, -1, 1),
-                    _clip(yaw_off_deg / 2.0, -1, 1),
-                    _clip(pitch_off_deg / 15.0, -1, 1),
-                    _clip(pitch_off_deg / 2.0, -1, 1),
-                    _clip(flight_s / 1.5, 0, 2),
-                    np.where(floor_frac < 1.0, _clip((floor_pitch_deg - pitch_off_deg) / 15.0, 0, 1), 1.0),
-                ],
-                1,
-            )
-            * shown[:, None]
+        return dict(yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg, floor_pitch_deg=floor_pitch_deg, floor_frac=floor_frac,
+                    flight_s=flight_s, meet=meet)
+
+    @staticmethod
+    def _lead_cols(L):
+        """the lead's six numbers from _lead's answer: left-right coarse and fine, up-down coarse and fine, the flight time, how far below
+        the meeting point the floor under it lies (1: no floor within reach)"""
+        yaw_off_deg, pitch_off_deg = L["yaw_off_deg"], L["pitch_off_deg"]
+        return _stack(
+            [
+                _clip(yaw_off_deg / 30.0, -1, 1),
+                _clip(yaw_off_deg / 2.0, -1, 1),
+                _clip(pitch_off_deg / 15.0, -1, 1),
+                _clip(pitch_off_deg / 2.0, -1, 1),
+                _clip(L["flight_s"] / 1.5, 0, 2),
+                np.where(L["floor_frac"] < 1.0, _clip((L["floor_pitch_deg"] - pitch_off_deg) / 15.0, 0, 1), 1.0),
+            ],
+            1,
         )
 
     def _in_grenade_arc(self, F):
-        """with the grenade launcher in his hand: how far his view is from the one that lands a grenade where he believes the enemy is"""
+        """with the grenade launcher in his hand: how far his view is from the one that lands a grenade where he believes the enemy is
+        (the arc itself: _grenade_aim, one computation, read here and by the weapon rows)"""
         out = np.zeros((len(F.pos), 6), np.float32)
         on = (self.weapon == GL) & (self.hp > 0) & (F.visible | (F.since_seen < GL_KNOWN))
         if on.any():
-            to_target = F.known - np.array([0, 0, 20.0], np.float32) - F.eye       # (the floor at his feet, about)
-            flat_dist = np.hypot(to_target[:, 0], to_target[:, 1]) + 1e-6
-            speed_ups, gravity = float(P_SPEED[GL]), 800.0
-            discriminant = speed_ups ** 4 - gravity * (gravity * flat_dist * flat_dist + 2.0 * to_target[:, 2] * speed_ups * speed_ups)
-            reach = on & (discriminant >= 0.0)
-            # the low arc; the game lofts a grenade by 0.2
-            elev_rad = np.arctan2(speed_ups * speed_ups - np.sqrt(np.maximum(discriminant, 0.0)), gravity * flat_dist)
-            yaw_off_deg = np.degrees((np.arctan2(to_target[:, 1], to_target[:, 0]) - F.yaw + np.pi) % (2 * np.pi) - np.pi)
-            pitch_off_deg = np.degrees(-(elev_rad - 0.2 * np.cos(elev_rad)) - F.pitch)
-            flight_s = flat_dist / np.maximum(speed_ups * np.cos(elev_rad), 1.0)
-            out[:] = (
-                _stack(
-                    [
-                        _clip(yaw_off_deg / 30.0, -1, 1),
-                        _clip(yaw_off_deg / 2.0, -1, 1),
-                        _clip(pitch_off_deg / 15.0, -1, 1),
-                        _clip(pitch_off_deg / 2.0, -1, 1),
-                        _clip(flight_s / 1.5, 0, 2),
-                        np.ones(len(F.pos)),
-                    ],
-                    1,
-                )
-                * reach[:, None]
-            )
+            A = self._grenade_aim(F)
+            reach = on & (A["discriminant"] >= 0.0)
+            out[:] = self._grenade_cols(A) * reach[:, None]
         return out
+
+    def _grenade_aim(self, F):
+        """the grenade's arc for every seat (numpy, no trace): the view that lands a grenade at the floor by the enemy's place as he
+        knows it (F.known), on the low arc, lofted by 0.2 as the game lofts it -> dict(yaw_off_deg, pitch_off_deg, flight_s, discriminant
+        (>= 0: the arc reaches), target_dist (from his eye)); kept for the weapon rows (game/weapon_rows.py)"""
+        to_target = F.known - np.array([0, 0, 20.0], np.float32) - F.eye       # (the floor at his feet, about)
+        flat_dist = np.hypot(to_target[:, 0], to_target[:, 1]) + 1e-6
+        speed_ups, gravity = float(P_SPEED[GL]), 800.0
+        discriminant = speed_ups ** 4 - gravity * (gravity * flat_dist * flat_dist + 2.0 * to_target[:, 2] * speed_ups * speed_ups)
+        # the low arc; the game lofts a grenade by 0.2
+        elev_rad = np.arctan2(speed_ups * speed_ups - np.sqrt(np.maximum(discriminant, 0.0)), gravity * flat_dist)
+        yaw_off_deg = np.degrees((np.arctan2(to_target[:, 1], to_target[:, 0]) - F.yaw + np.pi) % (2 * np.pi) - np.pi)
+        pitch_off_deg = np.degrees(-(elev_rad - 0.2 * np.cos(elev_rad)) - F.pitch)
+        flight_s = flat_dist / np.maximum(speed_ups * np.cos(elev_rad), 1.0)
+        A = dict(yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg, flight_s=flight_s, discriminant=discriminant,
+                 target_dist=_norm(to_target, axis=1))
+        self._wr_keep("grenade", A)
+        return A
+
+    @staticmethod
+    def _grenade_cols(A):
+        """the grenade arc's six numbers from _grenade_aim's answer (the last: 1, the arc is worked out)"""
+        yaw_off_deg, pitch_off_deg = A["yaw_off_deg"], A["pitch_off_deg"]
+        return _stack(
+            [
+                _clip(yaw_off_deg / 30.0, -1, 1),
+                _clip(yaw_off_deg / 2.0, -1, 1),
+                _clip(pitch_off_deg / 15.0, -1, 1),
+                _clip(pitch_off_deg / 2.0, -1, 1),
+                _clip(A["flight_s"] / 1.5, 0, 2),
+                np.ones(len(yaw_off_deg)),
+            ],
+            1,
+        )
 
     def _in_projectiles(self, F):
         """the enemy's nearest two he sees (F.near_projectiles), his own nearest two in view, and the ones beyond the nearest
