@@ -118,16 +118,37 @@ def check_interpreter():
         raise RuntimeError("settings: the game is pinned to the interpreter in {} and this one differs: {}".format(INTERPRETER, "; ".join(bad)))
 
 
+def _before_31():
+    """{name: value} of the per-player names added after 3.0d at the value each had in 3.0d's game (game/settings_30c.py BEFORE_31,
+    read from its file: nothing of the game is imported here)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_settings_30c_names", os.path.join(GAME_DIR, "settings_30c.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return dict(mod.BEFORE_31)
+
+
 def read(path=DEFAULT, player=None):
-    """the file's values, checked against the names the game reads (and the interpreter against the pinned one)"""
+    """the file's values, checked against the names the game reads (and the interpreter against the pinned one). player: a save's
+    [player] block laid over the file's; it must name what the file's names, except a name added after 3.0d that a save made before
+    it lacks (game/settings_30c.py BEFORE_31): that name takes the value it had in 3.0d's game"""
     check_interpreter()
     with open(path, "rb") as fh:
         doc = tomllib.load(fh)
     if player is not None:
         if "player" not in doc:
             raise ValueError("settings: {} has no [player] block to lay a save's over".format(path))
-        pv, _ = _flatten({"player": doc["player"]}, path)
+        pv, pparts = _flatten({"player": doc["player"]}, path)
         sv, _ = _flatten({"player": player}, "the save's player block")
+        later = _before_31()
+        lacking = {k for k in set(pv) - set(sv) if k in later}
+        if lacking:                                          # (a save made before a name was added plays the value it had then)
+            player = {part: (dict(names) if isinstance(names, dict) else names) for part, names in player.items()}
+            for part, names in pparts.items():
+                for k in names:
+                    if k in lacking:
+                        player.setdefault(part.split(".", 2)[1], {})[k] = later[k]
+            sv, _ = _flatten({"player": player}, "the save's player block")
         if set(pv) != set(sv):
             raise ValueError("settings: the save's player block names {} where the file's names {}".format(
                 sorted(set(sv) ^ set(pv)), "the others"))

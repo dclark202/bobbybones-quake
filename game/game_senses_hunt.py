@@ -39,8 +39,8 @@ class GameSensesHuntPart:
             facing = np.nonzero(((item_dir * view_dir).sum(1) > cone_cos) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
             if not len(facing):
                 continue
-            ray_share = self.w.rays_each(eye[facing], item_dir[facing][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
-            seers = facing[ray_share * BELIEF_SEE >= dist[facing] - 24]
+            target = np.broadcast_to(self.item_pos[item][None, :], (len(facing), 3))     # (each seat's own trace: SENSE_POINT)
+            seers = facing[self._sense_sees(facing, eye[facing], target, item_dir[facing], dist[facing], BELIEF_SEE)]
             if not len(seers):
                 continue
             is_up = items_up[group[seers], slot]
@@ -177,8 +177,8 @@ class GameSensesHuntPart:
             facing = np.nonzero(((item_dir * view_dir).sum(1) > self.fov()[2][:n_seats]) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
             if not len(facing):
                 continue
-            ray_share = self.w.rays_each(eye[facing], item_dir[facing][:, None, :], BELIEF_SEE, mask=self.sight)[:, 0]
-            seers = facing[ray_share * BELIEF_SEE >= dist[facing] - 24]
+            target = np.broadcast_to(self.item_pos[item][None, :], (len(facing), 3))     # (each seat's own trace: SENSE_POINT)
+            seers = facing[self._sense_sees(facing, eye[facing], target, item_dir[facing], dist[facing], BELIEF_SEE)]
             if not len(seers):
                 continue
             is_up = items_up[group[seers], goal]
@@ -463,11 +463,7 @@ class GameSensesHuntPart:
     def _v02_clear(self, a, b):
         """is the line a -> b clear, for many pairs, as the eye sees (the sight mask); b may lie V02_SEE_TOL deep in a wall"""
         dd = _norm(b - a, axis=1)
-        if self.new_lib:
-            fr = self.w.lines(a, b) if self.sight is None else self.w.lines(a, b, mask=self.sight)
-        else:
-            u_ = ((b - a) / np.maximum(dd, 1e-6)[:, None]).astype(np.float32)
-            fr = self.w.rays_each(a, u_[:, None, :], 4096.0)[:, 0] * 4096.0 / np.maximum(dd, 1e-6)
+        fr = self.w.lines(a, b, mask=self.sight)
         return fr * dd >= dd - V02_SEE_TOL
 
     def note_holds(self):

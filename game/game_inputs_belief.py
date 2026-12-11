@@ -1,4 +1,5 @@
-"""the inputs made from his belief of the enemy: the rocket aim and the splash places it makes: methods of the game (DuelEnv)."""
+"""the inputs made from his belief of the enemy: the rocket aim and the splash places it makes: methods of the game (DuelEnv). Every
+trace here is a sense: each seat's own (SENSE_POINT, game/game_sense_trace.py)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
 
@@ -21,7 +22,7 @@ class GameInputsBeliefPart:
         known_who = F.known[who].astype(np.float32)
         sees = np.asarray(F.visible, bool)[who]
         # ---- the backstop: where a rocket fired now along his view would burst
-        backstop_frac = self.w.rays_each(own_eye, aim_dir[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]
+        backstop_frac = self._sense_rays_each(who, own_eye, aim_dir[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]   # (SENSE_POINT)
         backstop_dist = backstop_frac * RAIM_FAR
         backstop = own_eye + aim_dir * backstop_dist[:, None]
         out[who, 0] = 1.0
@@ -57,7 +58,7 @@ class GameInputsBeliefPart:
                 _clip(1.0 - _norm(bursts - believed, axis=1) / P_RADIUS[RL], 0.0, 1.0) * (burst_frac < 1.0) * belief_weight
             )
             ray_start = (believed + np.array([0.0, 0.0, 16.0], np.float32)).astype(np.float32)
-            floor_frac = self.w.rays(ray_start, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+            floor_frac = self._sense_rays(unseen_seats, ray_start, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
             floor_found = floor_frac < 1.0
             floor_z = np.where(floor_found, ray_start[:, 2] - floor_frac * 1024.0, believed[:, 2] - 24.0)
             floor_point = _stack([believed[:, 0], believed[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
@@ -83,7 +84,7 @@ class GameInputsBeliefPart:
             middle = (floor_point + np.array([0.0, 0.0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
             angles8 = np.linspace(0.0, 2 * np.pi, 8, endpoint=False)
             dirs8 = _stack([np.cos(angles8), np.sin(angles8), np.zeros(8)], 1).astype(np.float32)
-            wall_frac8 = self.w.rays_each(middle, np.repeat(dirs8[None], len(unseen_seats), 0), 110.0, mask=self.sight)
+            wall_frac8 = self._sense_rays_each(unseen_seats, middle, np.repeat(dirs8[None], len(unseen_seats), 0), 110.0, mask=self.sight)
             candidates = middle[:, None, :] + dirs8[None, :, :] * (np.minimum(wall_frac8, 0.65) * 110.0)[:, :, None]
             candidates[:, :, 2] = np.where(wall_frac8 < 0.99, middle[:, 2:3], floor_point[:, 2:3])
             eye_rep = np.repeat(eyes[:, None, :], 8, 1).reshape(-1, 3).astype(np.float32)
@@ -149,7 +150,7 @@ class GameInputsBeliefPart:
         meet = (feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)).astype(np.float32)
         ray_top_z = np.maximum(meet[:, 2], feet[:, 2]) + 40.0
         ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
-        floor_frac = self.w.rays(ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+        floor_frac = self._sense_rays(seen_seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
         floor_found = floor_frac < 1.0
         floor_z = np.where(floor_found, ray_top_z - floor_frac * 1024.0, meet[:, 2])
         floor_point = _stack([meet[:, 0], meet[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
@@ -168,7 +169,7 @@ class GameInputsBeliefPart:
         middle = (floor_point + np.array([0, 0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
         angles = np.linspace(0.0, 2 * np.pi, RAIM_WALL_N, endpoint=False)
         dirs = _stack([np.cos(angles), np.sin(angles), np.zeros(RAIM_WALL_N)], 1).astype(np.float32)
-        wall_frac = self.w.rays_each(middle, np.repeat(dirs[None], len(seen_seats), 0), RAIM_WALL, mask=self.sight)
+        wall_frac = self._sense_rays_each(seen_seats, middle, np.repeat(dirs[None], len(seen_seats), 0), RAIM_WALL, mask=self.sight)
         nearest = wall_frac.argmin(1)
         nearest_frac = wall_frac[np.arange(len(seen_seats)), nearest]
         hit = nearest_frac < 1.0

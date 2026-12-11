@@ -214,8 +214,7 @@ class GamePayCombatPart:
             box_hit = self._seg_box(eye[tested], eye[tested] + view_dir * rail_range, enemy_pos, box_top)
             if box_hit.any():
                 box_seat = tested[box_hit]
-                wall_fraction = self.w.rays_each(eye[box_seat], view_dir[box_hit][:, None, :], rail_range, mask=self.sight)[:, 0]
-                line_end = eye[box_seat] + view_dir[box_hit] * rail_range * wall_fraction[:, None]
+                line_end = self._shot_line(eye[box_seat], view_dir[box_hit], rail_range)[1]     # (the rail's own line: a point)
                 self.rw_hit[box_seat] = self._seg_box(eye[box_seat], line_end, enemy_pos[box_hit], box_top[box_hit])
         ending = np.nonzero(window_open & (frame - self.rw_t0 >= window_frames - 1))[0]
         for seat in ending:                                       # (a window ends after its RW_SECS: booked, the seat free for the next)

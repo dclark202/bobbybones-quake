@@ -36,10 +36,13 @@ SEAT_OWN = {
     # the draw's per-seat reader)
     "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),
     "HOLD_TARGETS": (np.bool_, S.HOLD_TARGETS, "the pros' eight holding places among his targets"),
+    # (3.1, W-105) the trace his senses use (game/game_sense_trace.py)
+    "SENSE_POINT": (np.bool_, S.SENSE_POINT, "his senses trace a thin line (a point), as the real game's sight; off: a 2-unit box"),
 }
 
-# the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name)
-from settings_30c import BEFORE_30D, RETIRED  # noqa: E402
+# the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added
+# after 3.0d at the value it had in 3.0d's game (what a save made before it plays: 3.0d's end, the teacher)
+from settings_30c import BEFORE_30D, BEFORE_31, RETIRED  # noqa: E402
 
 
 def check_values(v):
@@ -110,7 +113,8 @@ class GameSeatsPart:
         """the seats `seats` play under a network's own saved per-player block (CLAUDE.md rule 10): block is the save's [player]
         block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}), the save's whole block. Every
         name of SEAT_OWN the block gives is laid over those seats; a SEAT_OWN name the block lacks (a save made before 3.0d) takes the
-        value it had in 3.0c's game (BEFORE_30D) where it has one, else stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
+        value it had in 3.0c's game (BEFORE_30D) where it has one; a name added after 3.0d that the block lacks (a save made before it:
+        3.0d's end) takes the value it had in 3.0d's game (BEFORE_31); else it stays the file's; every eyes' per-seat name (DuelEnv.SEAT_AIM's
         others) goes into env.seat_aim. Their left hand's budget starts full at their own KEY_BURST. -> the block's names the game takes
         for every seat alike (not per seat), with the block's value, for the caller to report"""
         flat = {}
@@ -125,7 +129,7 @@ class GameSeatsPart:
             raise ValueError("a network's player block names {}: neither a per-player name of the settings file nor a retired one "
                              "(game/settings_30c.py RETIRED)".format(unknown))
         flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before W-073 holds them; nothing reads them)
-        full = dict({k: v for k, v in BEFORE_30D.items() if k not in flat}, **flat)
+        full = dict({k: v for k, v in dict(BEFORE_30D, **BEFORE_31).items() if k not in flat}, **flat)
         return self.set_seat_values(seats, full)
 
     def set_seat_values(self, seats, values):

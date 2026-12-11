@@ -90,7 +90,8 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             seats_in_air = np.nonzero(F.visible & in_air & (lead_s > 0))[0]
             if len(seats_in_air):
                 ray_top_z = np.maximum(hitscan_aim[seats_in_air, 2], F.known_for_aim[seats_in_air, 2]) + 16.0
-                floor_frac = self.w.rays(
+                floor_frac = self._sense_rays(                       # (each seat's own trace: SENSE_POINT)
+                    seats_in_air,
                     _stack([hitscan_aim[seats_in_air, 0], hitscan_aim[seats_in_air, 1], ray_top_z], 1).astype(np.float32),
                     np.array([[0, 0, -1.0]], np.float32),
                     1024.0,
@@ -230,7 +231,8 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         meet = F.eye + meet_rel
         ray_top_z = np.maximum(meet[:, 2], F.known[:, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
         ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
-        floor_frac = self.w.rays(ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+        floor_frac = self._sense_rays(np.arange(len(ray_start)), ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0,
+                                      mask=self.sight)[:, 0]                 # (each seat's own trace: SENSE_POINT)
         floor_z = ray_top_z - floor_frac * 1024.0
         meet[:, 2] = np.where(floor_frac < 1.0, np.maximum(meet[:, 2], floor_z + 28.0), meet[:, 2])
         to_meet = meet - F.eye

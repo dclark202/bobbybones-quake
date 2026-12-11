@@ -1596,6 +1596,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 | ENEMY_ITEM_SEEN | true | true: "enemy has the mega / red armor" is set when he sees the pickup (the enemy noticed in view) or hears it, as the count of the enemy's pickups is; false (3.0c): when he hears it only (within earshot) [on or off] |
 | HEAR_TREND | true | true: hearing's "coming or going" (how fast the distance to the last heard sound's maker changed since that player's previous sound, with an error) and "trend known" are live; false (3.0c): both read 0 [on or off] |
 | NOISE_DELAYED | true | true: "made a noise near a believed enemy" tests the noise against the enemy's last known place as old as his reaction time; false (3.0c): against that place at the end of the frame before (25 ms old) [on or off] |
+| SENSE_POINT | true | (3.1, W-105) true: his senses trace a thin line (a point), as the real game's sight: what he sees along his view, an item, a dropped weapon or its place as seen (the line test of the enemy's sight), the rocket aim's backstop and the walls and floors by the enemy; false (3.0c, 3.0d; a save made before 3.1 plays it, game/settings_30c.py BEFORE_31): a 2-unit box. The wall, floor, ceiling, long and hazard rays around his own body trace the box under both (game/game_sense_trace.py) [on or off] |
 
 ### [player.targets]
 

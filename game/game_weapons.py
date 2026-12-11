@@ -107,11 +107,9 @@ class GameWeaponsPart(GameWeaponsProjPart):
         )
         seen = np.zeros(drop_weapon.shape, bool)
         seat_idx, slot_idx = np.nonzero(in_view_cone)
-        if len(seat_idx):
-            ray_fraction = self.w.rays_each(
-                F.eye[seat_idx].astype(np.float32), drop_dir[seat_idx, slot_idx][:, None, :], 1500.0, mask=self.sight
-            )[:, 0]
-            seen[seat_idx, slot_idx] = ray_fraction * 1500.0 >= dist_units[seat_idx, slot_idx] - 24
+        if len(seat_idx):                                    # (each seat's own trace: SENSE_POINT, game_sense_trace.py)
+            seen[seat_idx, slot_idx] = self._sense_sees(seat_idx, F.eye[seat_idx].astype(np.float32), drop_pos[seat_idx, slot_idx],
+                                                        drop_dir[seat_idx, slot_idx], dist_units[seat_idx, slot_idx], 1500.0)
         seen_dist = np.where(seen, dist_units, 1e9)
         nearest = seen_dist.argmin(1)
         seats = np.arange(n_seats)
@@ -445,9 +443,20 @@ class GameWeaponsPart(GameWeaponsProjPart):
                     self.seat_wc[shooter, WEAPONS.index(weapon_name), 1] += pellets_hit
                 self._hit(shooter, enemy, wpn, W_DMG[wpn] * pellets_hit, aim_dir[shooter], rec.damage_book)
 
+    def _shot_line(self, eye, shot_dir, range_units):
+        """(the shot rule, the same for every seat; 3.1, W-105) an instant shot's line, as the real game traces it (Bullet_Fire, the
+        railgun, lightning and gauntlet: no box, MASK_SHOT): a point trace from each eye along its direction up to the weapon's range,
+        with the shot's mask without the bodies (the sight mask; a body on the line is the box test after it). eye [n, 3], shot_dir
+        [n, 3] (unit), range_units a number -> (the fraction of the range [n], the line's end [n, 3])"""
+        eye = np.asarray(eye, np.float32).reshape(-1, 3)
+        shot_dir = np.asarray(shot_dir, np.float32).reshape(-1, 3)
+        reach = np.float32(range_units)
+        fraction = self.w.lines(eye, (eye + shot_dir * reach).astype(np.float32), mask=self.sight)
+        return fraction, (eye + shot_dir * (reach * fraction)[:, None]).astype(np.float32)
+
     def _shot_instant(self, rec, shooter, wpn, network_seat, weapon_name, enemies, eye, aim_dir):
-        """The shooter's instant shot (rail, lightning, machine guns, gauntlet): a trace along the aim (a machine gun's bullet
-        somewhere inside its cone) up to the weapon's range; the nearest enemy whose box is on the line takes it. The shot
+        """The shooter's instant shot (rail, lightning, machine guns, gauntlet): a thin line along the aim (a machine gun's bullet
+        somewhere inside its cone) up to the weapon's range (_shot_line); the nearest enemy whose box is on the line takes it. The shot
         and the hit are counted (network_seat: 1 for a seat a network plays).
         Reads from the step's record: damage_book, target_duck, target_state
         Changes on the game: seat_wc, stats, the random stream (a machine gun's spread) (and through _hit the damage book,
@@ -465,8 +474,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             )
             shot_dir = shot_dir + (side_axis * side_share + up_axis * up_share) * math.tan(math.radians(MG_SPREAD))
             shot_dir = (shot_dir / _norm(shot_dir)).astype(np.float32)
-        ray_fraction = self.w.rays_each(eye[shooter:shooter + 1], shot_dir[None, None, :], range_units, mask=self.sight)[0, 0]
-        end_pos = eye[shooter] + shot_dir * range_units * ray_fraction
+        end_pos = self._shot_line(eye[shooter:shooter + 1], shot_dir[None, :], range_units)[1][0]
         self.stats[weapon_name + "_shots"] += network_seat
         if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
             self.seat_wc[shooter, WEAPONS.index(weapon_name), 0] += 1

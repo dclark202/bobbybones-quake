@@ -338,8 +338,9 @@ class ItemRows:
 
     def sight(self, pos):
         """the sight rule for an item (the item slots' and the old belief's look): pos [k, 3] (the same places for every seat) or
-        [n, k, 3] (a place a seat) -> [n, k] in his view cone, within BELIEF_SEE of his eye, the line clear by the sight's trace to 24
-        units short of it"""
+        [n, k, 3] (a place a seat) -> [n, k] in his view cone, within BELIEF_SEE of his eye, and seen by the seat's own trace
+        (SENSE_POINT, game/game_sense_trace.py _sense_sees): a thin line, the enemy sight's line test to the place (the student's); off,
+        the 2-unit box ray clear to 24 units short of it"""
         g = self.g
         n = g.n
         pos = np.asarray(pos, np.float32)
@@ -354,8 +355,8 @@ class ItemRows:
         sees = np.zeros(cand.shape, bool)
         s, k = np.nonzero(cand)
         if len(s):
-            frac = g.w.rays_md(eye[s], d[s, k], np.full(len(s), B.BELIEF_SEE, np.float32), mask=g.sight)
-            sees[s, k] = frac * B.BELIEF_SEE >= dist[s, k] - 24
+            target = pos[k] if pos.ndim == 2 else pos[s, k]
+            sees[s, k] = g._sense_sees(s, eye[s], target, d[s, k], dist[s, k], B.BELIEF_SEE, box_call="md")
         return sees
 
     def _look(self):

@@ -65,11 +65,9 @@ class GameInputsPart:
         in_cone = ((to_item_dir * F.view_dir).sum(2) > self.fov()[2][:n_seats]) & (item_dist_eye < 1500)
         sees = np.zeros(in_cone.shape, bool)
         in_block, in_seat = np.nonzero(in_cone)                           # only trace toward items in view and in range
-        if len(in_block):
-            frac = self.w.rays_md(
-                F.eye[in_seat], to_item_dir[in_block, in_seat], np.full(len(in_block), 1500.0, np.float32), mask=self.sight
-            )
-            sees[in_block, in_seat] = frac * 1500.0 >= item_dist_eye[in_block, in_seat] - 24
+        if len(in_block):                                                 # (each seat's own trace: SENSE_POINT, game_sense_trace.py)
+            sees[in_block, in_seat] = self._sense_sees(in_seat, F.eye[in_seat], item_place[in_block, in_seat], to_item_dir[in_block, in_seat],
+                                                       item_dist_eye[in_block, in_seat], 1500.0, box_call="md")
         is_up = F.items_up[rows[None, :], items]
         for live_idx, (slot, _, _) in enumerate(live):
             block = out[:, starts[slot]:starts[slot + 1]]

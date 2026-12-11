@@ -81,7 +81,8 @@ class GameInputGroupsWorldPart:
         view_dirs = _stack([np.cos(grid_pitch) * np.cos(grid_yaw), np.cos(grid_pitch) * np.sin(grid_yaw), -np.sin(grid_pitch)], 2).astype(
             np.float32
         )
-        view = self.w.rays_each(F.eye, view_dirs, 2000.0, mask=self.sight)   # what he sees where he looks (a clip brush is not drawn)
+        view = self._sense_rays_each(np.arange(len(F.eye)), F.eye, view_dirs, 2000.0, mask=self.sight)   # what he sees where he looks (a
+        #                                                          clip brush is not drawn; each seat's own trace: SENSE_POINT)
         up_dirs = self.up_dirs                                    # what is above
         up_dirs_world = _stack(
             [
@@ -377,7 +378,7 @@ class GameInputGroupsWorldPart:
         view_dirs = _stack([np.cos(grid_pitch) * np.cos(grid_yaw), np.cos(grid_pitch) * np.sin(grid_yaw), -np.sin(grid_pitch)], 2).astype(
             np.float32
         )
-        out[:, :30] = self.w.rays_each(F.eye[:n_seats].astype(np.float32), view_dirs, 3000.0, mask=self.sight) * gain
+        out[:, :30] = self._sense_rays_each(np.arange(n_seats), F.eye[:n_seats].astype(np.float32), view_dirs, 3000.0, mask=self.sight) * gain
         out[:, 30:46] = np.minimum(self.walls[:n_seats] * 2.0, 1.0).astype(np.float32) * gain
         round_kind = self.kind[np.arange(n_seats) // (self._others_arr().shape[1] + 1)]
         alone = round_kind == MOVE
