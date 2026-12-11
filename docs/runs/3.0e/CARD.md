@@ -1,7 +1,7 @@
 # 3.0e: the card
 
 **Status 2026-12-11: changes 1 to 17 are built and committed (`253d1b47`, `e4471273`); change 18 is decided and not built. Nothing
-is started.** The owner is having Gemini review this card before the build of 18 and the start.
+is started.** Gemini's second review (`GEMINI_REVIEW_2.md`, untracked) is tested and taken in (W-125); change 18 as written here is the final design.
 
 ## The aim, in the owner's words
 
@@ -22,7 +22,7 @@ So 3.0e does three things at once:
 - **C. It gives him what each weapon needs** (changes 6, 7, 9 to 14, 18): the facts as direct inputs, and an aim and a trigger
   that know which weapon they are firing.
 
-From 3.0d's end, 3.0c's network shape, the trainer in `teacher/train/`. 80 updates. The meld's teacher is then 3.0e's end.
+From 3.0d's end, 3.0c's network shape, the trainer in `teacher/train/`. 120 updates (owner 12-11: "100 is good, 120 is also fine"). The meld's teacher is then 3.0e's end.
 
 ## A. Lightning out, then back
 
@@ -57,7 +57,7 @@ given explicitly"). His inputs go from 907 to 918.**
 | 7 | **The enemy inside lightning's 768 reach; his believed health; his believed armor** | The last two the game already kept from his senses (his own hits, pain sounds, pickups seen or heard) and gave him only as one capped number |
 | 11 | **Seconds until rockets, rail and lightning could each fire if chosen now** | In hand: its reload left. Not in hand: the reload left plus the 425 ms switch. "Not usable" when not owned or empty |
 | 13 | **"A rail would kill him", "a direct rocket would kill him"** | From the believed stack by the game's own armor rule (armor takes at most two thirds of a hit) |
-| 14 | **His view's final turn this frame** | After the hand's second stage, its noise and the mouse pad. He was given only the first stage |
+| 14 | **His view's final turn on the frame before** | What his view truly turned by, after the hand's second stage, its noise and the mouse pad; the newest there is when he chooses. He was given only the first stage. The input is renamed to say "the frame before" (the review, F-14) |
 | 9, 10 | **Instant shots, and his senses, trace a thin line** | W-105, built for 3.1. Shots: one rule for every seat. Senses: on for him; 3.0d's end and older saves keep the 2-unit box |
 
 ### 18. The weapon row: an aim and a trigger that know the weapon (decided 12-11, not built)
@@ -71,9 +71,11 @@ so the shared trigger has learnt "hold and track". When he holds rail the same h
 
 **The design.**
 
-1. **The order inside a frame becomes:** body keys, then the weapon key, then turn and pitch, then fire. Each step reads what
-   will play of the steps before it, by the game's own finger code (a weapon key in its 100 ms hold plays as "none"). This is
-   3.1's order (`docs/design/HANDS.md` section 4).
+1. **The order inside a frame becomes:** body keys, then the weapon key, then turn and pitch, then fire. The turn, the pitch
+   and the trigger read what will play of the body keys and the weapon key, by the game's own finger code (a weapon key in its
+   100 ms hold plays as "none"; a seat waiting to respawn keeps its weapon). This is 3.1's order (`docs/design/HANDS.md`
+   section 4). In 3.0e the weapon key itself stays scored from the memory alone (it does not read the body keys), and the order
+   of the random draws is kept, so the replay test still holds.
 2. **The weapon row.** For the weapon that will be in his hand this frame, the aim and trigger parts read one row of facts:
 
    | Half | Facts |
@@ -82,9 +84,20 @@ so the shared trigger has learnt "hold and track". When he holds rail the same h
    | Live, this frame | seconds until it can fire; ammo; the enemy's distance against its reach; flight time to him now; crosshair error to this weapon's aim point (his seen place for an instant weapon, the lead point for a projectile; for a splash weapon the floor point by him as well, both given, the choice his); crosshair on that point; a hit would kill |
 
    The live facts are from his own senses and inventory, as old as his sight where they depend on the enemy (rule 12).
+   From the review (W-125), in the row as well: "the aim point is known" and "the floor point is known" (an unseen enemy read
+   as error 0, the same as dead on target); the reach of rockets, grenades and plasma as their real travel limit (the game's
+   reach table holds 0 for them); the gauntlet as always loaded; the shotgun's expected damage at this distance; the risk of
+   his own splash (a wall or floor closer than the splash radius along his aim); the knockback. The floor point is the
+   rocket's only: plasma is never aimed at the floor and grenades keep their arc inputs. "Crosshair on the point" counts only
+   inside the weapon's reach.
 3. **How it is read.** The aim part and the trigger part each read the memory, the keys that will play and the row through their
    shared hidden layer (the row's new columns start at zero). Each then gets a final layer of its own per weapon, added to the
    shared one and starting at zero. So play at update 0 is unchanged.
+4. **The per-weapon final layer also reads the row directly, and pays no size cost** (the review, F-05; checked in the start
+   save). 3.0d's trigger adjustment never learnt: its final layer's size is 0.0145 against the aim's 2.08. So nothing would
+   reach the row through it. Read directly, rail's layer learns from "crosshair on the point" and "ready" on its first ready
+   shot. The part's cost (0.01, pulling every add toward zero on every frame) is not charged on the per-weapon layers: rail
+   reloads for 59 frames of 60, pay teaches nothing on those, and the cost would pull its trigger back to lightning's habit.
 
 **Why both the facts and the per-weapon layer.** Fixed facts alone say no more than "this is rail" would; what they buy is
 sharing: rail and rockets are starved of experience, and what he learns with the machine gun or shotgun ("instant, one shot")
@@ -107,8 +120,13 @@ that page and reused by the student; only the reading of it lives in `teacher/`.
 |---|---|---|---|
 | 0 to 20 | 50% | 0.25 | none yet |
 | 20 to 40 | 50% | 0.25 | update 20's save |
-| 40 to 60 | fades 50% to none | fades 0.25 to 1 | updates 20's and 40's saves |
-| 60 to 80 | none | 1 | the same |
+| 40 to 60 | 50% | 0.25 | updates 20's and 40's saves |
+| 60 to 80 | fades 50% to none | fades 0.25 to 1 | the same |
+| 80 to 120 | none | 1 | the same |
+
+The hold was 40 updates and the run 80 (W-118). The review (F-12): the learning rate warms up over about the first 9 updates and
+only half the games lack lightning, which left rail's new trigger 15 to 20 full-strength updates before the fade. Now 60 held,
+and 40 in the real game at the end, where the meld's teacher is formed.
 
 Everything in B and C is on from update 0 and stays. Stages open on the clock (rule 18). Checks: 200 games every 20 updates
 against 3.0d's end, the real game, each seat under its own saved settings.
@@ -123,9 +141,9 @@ was stopped unfinished. Both run again on the final build.)
 |---|---|---|
 | 50% of games without the two weapons | Hand-set (owner) | Too little: under 1 rail shot a minute while owning rail in those games at update 20. Too much: under 40% against 3.0d in the real game at update 20 or 40 |
 | 0.25 on lightning damage dealt | Hand-set (owner) | In the real-game half at update 40 the lightning frag share is still over 90% |
-| Hold to 40, fade to 60, 80 in all | Hand-set (owner) | At update 80 the shares are back at 3.0d's: what he learnt did not outlast the fade |
-| 40% of league updates against the fixed opponents | Hand-set by the design session | At update 80 against 3.0d's end his weapon shares are 3.0d's: they kept nothing. His lightning share against them shows nothing, as they leave the pad free |
-| The pull's floor 0.1 | Hand-set by the design session | He flips between targets: the share of target readings that change target rises well above 3.0d's at update 20 |
+| Hold to 60, fade to 80, 120 in all | Hand-set (owner; the split by the design session) | At update 120 the shares are back at 3.0d's: what he learnt did not outlast the fade |
+| 40% of league updates against the fixed opponents | Hand-set by the design session | At update 120 against 3.0d's end his weapon shares are 3.0d's: they kept nothing. His lightning share against them shows nothing, as they leave the pad free |
+| The pull's floor 0.1 | Hand-set by the design session | He flips between targets: target changes a minute in the checks, and the share of changes that flip back within 2 s in the training record, rise well above 3.0d's at update 20 |
 | The rail pad's lift, to the rocket pad's level | Hand-set by the design session | He walks to the rail pad and does not fire it (a fault of C, not of the lift), or the rail pad's share falls back under 3% by update 20 (the lift did not hold) |
 | The weapon row's facts and the aim points | Chosen by the design session from the game's tables | With rail in hand his trigger is held with the crosshair off him as often as lightning's is; rail and rocket shots fired within one frame of the crosshair crossing the target are no more common than in 3.0d |
 | The rail is learnable under this hand | Assumed. His sight is 100 ms old, the fire finger holds 100 ms, the view shakes 5.3 degrees a frame. All three hurt a single shot far more than a beam, and none is changed here (measured from people) | He owns rail in games without lightning and still fires under 1 a minute at update 40, with change 18 in |
@@ -141,7 +159,7 @@ separately: shots a minute while owning it, and its frag share.
 
 - **Rail may still not come.** If change 18 is in and he still does not fire it, what is left is the hand's limits and his
   sight's age; instagib is the next trial.
-- **Some return to lightning in the last 20 updates is correct.** Against copies that do not dodge, lightning wins most ranges.
+- **Some return to lightning in the last 40 updates is correct.** Against copies that do not dodge, lightning wins most ranges.
 - **Change 18 alters the order of his draws** in the trainer, the checks and the server. It is the largest build risk here.
 - **All of it is built in the old stack and stays through 3.1.** 3.0e's end plays live inside `teacher/` beside the student for
   the whole meld; it leaves when `teacher/` does. Only the game-side weapon row is the student's too.
@@ -172,4 +190,4 @@ separately: shots a minute while owning it, and its frag share.
 
 ## Record
 
-`WORKLOG.csv` W-115 to W-124. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.
+`WORKLOG.csv` W-115 to W-125. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measures them today: per weapon, the trigger held with the crosshair off the point; rail and rocket shots within one frame of the crosshair crossing the point. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.
