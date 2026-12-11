@@ -99,6 +99,18 @@ so the shared trigger has learnt "hold and track". When he holds rail the same h
    shot. The part's cost (0.01, pulling every add toward zero on every frame) is not charged on the per-weapon layers: rail
    reloads for 59 frames of 60, pay teaches nothing on those, and the cost would pull its trigger back to lightning's habit.
 
+5. **The aim point of an instant weapon is where the enemy would be now** (owner 12-11, W-128: "with the current measurement
+   and knowing the delay he should be HERE"; for every instant weapon, lightning included). What he sees of the enemy is 100 ms
+   old. The row carries the seen place forward over that delay by the enemy's speed as he reads it (itself 100 ms old), with
+   gravity while the enemy is in the air: the lead code that already exists for instant weapons and was set to 0 in 2.4i. With
+   the crosshair on the seen place, a rail passes 32 units behind an enemy strafing at 320 a second, a full body's width. His
+   main inputs keep the seen place, so he has both. It is wrong when the enemy changed direction in the last 100 ms: a dodge
+   still works against him. The delays' lengths are not changed.
+6. **The trigger is told where the crosshair will be after this frame's turn** (W-128). The trigger is rolled after the turn,
+   but every "error" and "on the point" fact was worked out before it, and his hand smooths the rolled turn before the shot
+   leaves. The trigger reads the error to the aim point less the turn his hand will make this frame (the hand's own code on
+   its own state, without its noise), and "on the point after the turn".
+
 **Why both the facts and the per-weapon layer.** Fixed facts alone say no more than "this is rail" would; what they buy is
 sharing: rail and rockets are starved of experience, and what he learns with the machine gun or shotgun ("instant, one shot")
 carries over by likeness. The per-weapon final layer buys separation: rail's trigger can sit at "off until the crosshair is on
@@ -131,6 +143,8 @@ and 40 in the real game at the end, where the meld's teacher is formed.
 Everything in B and C is on from update 0 and stays. Stages open on the clock (rule 18). Checks: 200 games every 20 updates
 against 3.0d's end, the real game, each seat under its own saved settings.
 
+**A measurement once the build is in (on hold, the owner's word):** on 3.0d's end, on frames with the enemy in view beyond 768, how often a rail fired on that frame would truly hit under three triggers: crosshair on the seen place, on the predicted place, truly on him. It sizes his view's jitter, which nothing here changes.
+
 **Before the start, on the owner's word:** change 18 built; the "off = identical" replay; the dry run; two updates at full size;
 a 200-game check of the start save against 3.0d's end. (Two updates ran clean on the build of changes 1 to 14, W-122; its check
 was stopped unfinished. Both run again on the final build.)
@@ -146,6 +160,7 @@ was stopped unfinished. Both run again on the final build.)
 | The pull's floor 0.1 | Hand-set by the design session | He flips between targets: target changes a minute in the checks, and the share of changes that flip back within 2 s in the training record, rise well above 3.0d's at update 20 |
 | The rail pad's lift, to the rocket pad's level | Hand-set by the design session | He walks to the rail pad and does not fire it (a fault of C, not of the lift), or the rail pad's share falls back under 3% by update 20 (the lift did not hold) |
 | The weapon row's facts and the aim points | Chosen by the design session from the game's tables | With rail in hand his trigger is held with the crosshair off him as often as lightning's is; rail and rocket shots fired within one frame of the crosshair crossing the target are no more common than in 3.0d |
+| The predicted aim point for lightning too | Decided by the owner. With this lead on, 2.4i's lightning hit about 42% against 37% without | Lightning's hit rate in the checks well above 42%, or it reads wrong in his play test |
 | The rail is learnable under this hand | Assumed. His sight is 100 ms old, the fire finger holds 100 ms, the view shakes 5.3 degrees a frame. All three hurt a single shot far more than a beam, and none is changed here (measured from people) | He owns rail in games without lightning and still fires under 1 a minute at update 40, with change 18 in |
 | The absent pads read as a map without them | Assumed enough, with the "exists" input | At update 20 he still chooses the target "lightning gun" in over 5% of his target readings in those games |
 | New inputs and new layers start at zero | Play at update 0 is still not 3.0d's: the mask, the rocket inputs live off-hand (30 trained columns), the thin-line shots and senses, the floor and the lift change it at once | The 200-game check of the start save, or the first check under 40% |
@@ -190,4 +205,4 @@ separately: shots a minute while owning it, and its frag share.
 
 ## Record
 
-`WORKLOG.csv` W-115 to W-125. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measures them today: per weapon, the trigger held with the crosshair off the point; rail and rocket shots within one frame of the crosshair crossing the point. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.
+`WORKLOG.csv` W-115 to W-128. Gemini's review of the delays: `GEMINI_REACT_DELAY_REVIEW.md` (untracked); its predicting tracker and its notice that builds and fades are proposed for 3.1's senses, not decided. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measures them today: per weapon, the trigger held with the crosshair off the point; rail and rocket shots within one frame of the crosshair crossing the point. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.
