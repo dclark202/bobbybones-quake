@@ -64,5 +64,5 @@ it. Last updated: 2026-12-10.
 | The research notes | `docs/research/`, carried over as written; their links to `PLAN.md`, `HISTORY.md` and run folders point into the first repository |
 | Runs' data | `data/` (not in git) |
 | Backups | `T:\BobbyBones_backup` (the first repository's; none yet for this one) |
-| Hosting | Private GitHub repository `qlbot2` (first push 2026-12-06). No push without the owner's word |
+| Hosting | Private GitHub repository `qlbot2` (first push 2026-12-06). No push without the owner's word. **Going public (owner 12-10, `WORKLOG.csv` W-112):** this repository replaces `main` of the public `dclark202/bobbybones-quake` (old code kept on a `legacy` branch and tag; merge, no force-push); a fresh clone serves and trains by `README.md` and `docs/guide/` (tested); the release downloads are built by `tools/release/pack.py` into `data/release/`. The switch and the 3.0d release wait for his word. Review files (`*GEMINI_REVIEW*`, `*CLAUDE_REVIEW*`, `docs/runs/*/REVIEW.md`) are untracked and ignored: every push is public |
 | Runs' docs and scripts | `docs/runs/<run>/` in this repository (owner 12-06), also while a run executes in the first repository's code |
