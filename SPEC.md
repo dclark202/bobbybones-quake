@@ -2652,6 +2652,10 @@ At run-updates '20,40' (the run's [settings]) his save is kept as snapshots/anch
 
 Where his ROCKET_INPUTS_OWNED is true (True for his seats), the rocket aim, the splash places and the lead are live whenever he owns a rocket launcher with a rocket (the lead at the rocket's 1000 units a second with a weapon of no lead of its own in his hand); else with the rocket launcher in his hand (the lead: a projectile weapon in his hand).
 
+### His targets: the pull's floor, the decay, the railgun's start
+
+The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own (head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0e's run the trainer's pull_floor: 0.1 (the run's [settings]). No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's rows; h2_l2 (0.01 (settings/train30.toml)) decays the fight lever's net and the slow plan. 3.0e's start lifted his railgun target's bias once, to the rocket launcher target's mean score before the pull on 3.0d's end's readings (data/runs/start_30e_from_30d/start_record.json; teacher/train/make_start_30e.py rg_lift).
+
 The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.
 
 ## Names that do not do what they say

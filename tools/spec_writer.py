@@ -280,6 +280,13 @@ def d30e(G, S):
           "owns a rocket launcher with a rocket (the lead at the rocket's {} units a second with a weapon of no lead of its own in his "
           "hand); else with the rocket launcher in his hand (the lead: a projectile weapon in his hand).".format(
               S.ROCKET_INPUTS_OWNED, int(G.LEAD_SPEED[G.RL])), "",
+          "### His targets: the pull's floor, the decay, the railgun's start", "",
+          "The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own "
+          "(head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0e's run the "
+          "trainer's pull_floor: {}. No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's "
+          "rows; h2_l2 ({}) decays the fight lever's net and the slow plan. 3.0e's start lifted his railgun target's bias once, to the "
+          "rocket launcher target's mean score before the pull on 3.0d's end's readings (data/runs/start_30e_from_30d/start_record.json; "
+          "teacher/train/make_start_30e.py rg_lift).".format(val("pull_floor"), val("h2_l2")), "",
           "The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.", ""]
     assert LP.WS_N > 0
     return L

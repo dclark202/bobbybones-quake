@@ -20,8 +20,10 @@ def plan_odds(mod, s):
 def pull_vec(odds_h, g, floor):
     """(2.1d) the pull on the target's logits [B, n_target]: g x log(max(odds of the pull's horizon, floor)), rounded to half precision (the
     trainer keeps it so a frame and adds it again in the learner to the bit; the checks' player and the plugin round it the same way). g: a
-    number or [B, 1]"""
+    number or [B, 1]; floor: a number or (3.0e: each seat's network's own) [B, 1]"""
     import torch
+    if torch.is_tensor(floor):
+        return (g * torch.log(torch.maximum(odds_h.float(), floor.to(device=odds_h.device, dtype=torch.float32)))).half().float()
     return (g * torch.log(odds_h.float().clamp(min=float(floor)))).half().float()
 
 

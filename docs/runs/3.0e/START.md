@@ -10,9 +10,15 @@ Nothing to set. The game's data folder and its engine are the settings loader's 
 
 ## Before the start
 
-1. The start folder `data\runs\start_30e_from_30d` (made once, 12-11, W-119; made again only if 3.0d's end or the conversion changes):
+1. The start folder `data\runs\start_30e_from_30d` (made 12-11, W-119, W-123; made again only if 3.0d's end or the conversion changes):
 
-       C:\Users\<you>\anaconda3\python.exe -m teacher.train.make_start_30e
+       C:\Users\<you>\anaconda3\python.exe -m tests.e30.measure_targets_30e --frames 1500 --games 2 --out <targets.json>
+       C:\Users\<you>\anaconda3\python.exe -m teacher.train.make_start_30e --rg-lift <targets.json>
+
+   (card 17) His policy.pt's railgun target bias (pi.bias row 127) is lifted once, from 0.2097 to 2.1052 (+1.8955, standard error
+   0.0434): on 3.0d's end's own target readings in ordinary games (7,466 readings, the ten maps) the railgun target's mean score before
+   the pull was -3.5047 and the rocket launcher's -1.6092. The numbers and the whole measurement: `start_record.json` in the start folder.
+   The control and the league files are not lifted.
 
    It reads `data\runs\duel_gru_3_0d` (3.0d's end, its optimiser, its record, its league) and changes nothing there.
 2. On the day of the start, in `docs\runs\3.0e\run.toml`, set `until` to the stop time, as `"YYYY-MM-DD HH:MM"` (local time). The file's
@@ -42,7 +48,8 @@ their own saved blocks (3.0d's end unmasked, its rocket inputs in hand only, the
 
 The run's values: the settings file `settings\train30.toml`, with `run.toml`'s `[settings]` (every value 3.0d ended at: the part on, its
 cost 0.01, the dice's memory 127 ms, the item picker's whole pay, not held; the learning rate's warm-up again from the start save's minute;
-the fixed opponents kept at run-updates 20 and 40, drawn in 40% of the league's rollouts once one is kept) and its two schedules (games
+the fixed opponents kept at run-updates 20 and 40, drawn in 40% of the league's rollouts once one is kept; the pull's floor 0.1, his own:
+the control and the league play their own 0.01) and its two schedules (games
 without lightning and plasma 50% held to run-update 40, then to none at 60; lightning's damage pay on the points he deals 0.25 held to
 40, then to 1 at 60; owner 12-11: dealt only, 0.25). The
 game's every other value and his per-player block: `settings\game.toml`. Each league file's seats play under its own saved block. The

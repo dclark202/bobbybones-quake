@@ -11,7 +11,8 @@ policy.pt with its mask off for the comparison and on beside it, the control, an
 one process (list 30d, its own norm) and the converted in another (list 30e, its own norm), every first layer that reads the row (the
 hands' encoder, the brain, the attention's tokens, the item picker's columns, its tracker's, the fight lever's) and the whole hands'
 network one step from a zero memory (every output's scores, the value, the memory after): the largest difference relative to each
-output's largest value under 1e-5. With his mask on, the weapon key's scores differ only where wkey_usable says the key is not usable."""
+output's largest value under 1e-5. With his mask on, the weapon key's scores differ only where wkey_usable says the key is not usable.
+His policy.pt is compared with its railgun target's one-time lift taken back (card 17; the lift's own test: tests/e30/test_rg_lift.py)."""
 import argparse
 import os
 import subprocess
@@ -56,6 +57,13 @@ def step(save, rows_path, which, mask, out):
     from teacher import torch_policy as TP
     from teacher import fightnet as FN
     ck = torch.load(save, weights_only=False, map_location="cpu")
+    rec_p = os.path.join(os.path.dirname(save), "start_record.json")
+    if os.path.basename(save) == "policy.pt" and os.path.exists(rec_p):   # (card 17: his railgun target's lift taken back here; its own test
+        import json                                          # is tests/e30/test_rg_lift.py)
+        lift = json.load(open(rec_p, encoding="utf-8"))["rg_lift"]
+        b = ck["model"]["pi.bias"].clone()
+        b[int(lift["row"])] = torch.tensor(float(lift["before"]), dtype=b.dtype)
+        ck["model"]["pi.bias"] = b
     z = np.load(rows_path)
     X = norm(z[which], ck["obs_mean"], ck["obs_var"])
     sd = ck["model"]

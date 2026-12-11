@@ -25,8 +25,11 @@ the trainer in `teacher/train/`. 80 updates.
 | 12 | **The rocket lead inputs are live whenever he owns a rocket launcher with ammo** (6 existing inputs: his view's distance from the lead point, the flight time, the floor under the meeting point) | Change 6 shows where a rocket would burst; this shows where to aim it |
 | 13 | **"A rail would kill him" and "a direct rocket would kill him"** (2 inputs), from his belief of the enemy's stack: 80 or under, 100 or under | The finish is a step, as the reach is |
 | 14 | **Where his view will be when the shot leaves** (2 inputs): the hand's final turn this frame, after its smoothing, if he is not given it today | A single rail shot needs the crosshair's real path; a beam averages it out |
+| 15 | **The pull's floor 0.1** (was 0.01; each save plays its own floor in every seat): a target he rarely picks is pushed down at most pull_g x log(0.1), about -4.6, not -9.2 | The pull no longer spirals a rare target downward (the railgun target's pull averaged -8.1 on 3.0d's end) |
+| 16 | **No decay on his target rows**: the learner's step no longer shrinks the hands' target rows nor the item picker's target scores (h2_l2 still decays the fight lever and the slow plan) | A target's score is not worn down every step |
+| 17 | **The railgun target lifted once at the start**: its bias raised by 1.90 so its mean score before the pull equals the rocket launcher target's on 3.0d's end's own readings (-3.50 to -1.61; 7,466 readings, standard error 0.04) | Rail starts as a target he can choose; his own play moves it from there |
 
-Changes 11 to 14: owner 12-11 ("anything else that seems like a structural hindrance to using weapons beyond LG should just be given
+Changes 15 to 17: owner 12-11 ("yes, do that"; added by the worker, wording for the design session's review). Changes 11 to 14: owner 12-11 ("anything else that seems like a structural hindrance to using weapons beyond LG should just be given
 explicitly"; "yep, do it"). One more with change 1 (owner 12-11, W-121): **"nearest lightning gun: exists"**, as rail's and plasma's
 pads have it, 0 in a game without lightning (without it the absent pad reads as standing on the pad). The inputs go from 907 to 918.
 Change 13 uses the game's armor rule (armor takes at most two thirds of a hit), not health plus armor.

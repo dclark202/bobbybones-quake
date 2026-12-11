@@ -176,6 +176,7 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.TURN_CL = ctx.TURN_T.double().clamp(-30.0, 30.0)
     ctx.DGEN = torch.Generator().manual_seed(int(a.seed) + 3005)
     ctx.OPP_DICE, ctx.OPP_PART = [0.0], [False]
+    ctx.OPP_FLOOR = [float(ctx.H2L["slowplan"]["floor"])]   # (3.0e) the league opponent's own pull floor
     ctx.OPP_BLOCK_SENT, ctx.OPP_BLOCK_TOLD = [None], set()
     ctx.RF_T0, ctx.RF_LAST, ctx.RF_OPP = float(a.rule_fade_start), [None], [0.0]
     ctx.CHECKED = set()

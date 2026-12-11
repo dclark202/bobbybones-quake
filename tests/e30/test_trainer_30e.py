@@ -12,8 +12,9 @@ trainer start (do its clock, its fixed opponents and its decay do what the card 
    writes snapshots/anchor_nolgpg_u<n>.pt at those run-updates only, once, through save_checkpoint with LG_PG_IN_GAME false over his
    block (save_checkpoint stubbed: what it is asked to write), and the league's pool of them grows; the league's loader puts a file of
    that prefix in that pool, apart from the anchors; the opponent's draw takes one of them with the chance nolgpg_anchor_p (10,000 draws);
-4. the leftover decay (card 5): target_rows_decay shrinks the target rows of the hands' output layer and the item picker's target scores
-   and leaves the weapon key's rows (and every other row) as they were."""
+4. the decays (cards 5 and 16): the learner's step shrinks none of the hands' output rows (the weapon key's, the targets') nor the item
+   picker's target scores; h2_l2 still decays the fight lever's net and the slow plan;
+5. the readouts' arithmetic on made-up counters."""
 import os
 import sys
 import types
@@ -108,29 +109,17 @@ def main():
             and full["weapon_key_no_switch"] == {"real game": 0.75, "without lightning and plasma": 0.9}
             and full["rail_by_map"]["campgrounds"]["without lightning and plasma"]["owning_loaded_rail"] == 0.5,
             "the readouts' arithmetic on made-up counters: {}; the weapon key's no-switch share {}".format(r, full["weapon_key_no_switch"]))
-    # 4. the decay
+    # 4. the decay (cards 5 and 16): none of his target rows, the item picker's target scores or the weapon key's rows; h2_l2 still decays
+    # the fight lever's net and the slow plan
+    src_e = open(os.path.join(ROOT, "teacher", "train", "ppo_epoch30.py"), encoding="utf-8").read()
     from teacher.train import ppo_epoch30 as PE
-    H2O = 17
-    pol = types.SimpleNamespace(pi=torch.nn.Linear(16, 145), head2=types.SimpleNamespace(target=torch.nn.Linear(16, 17)))
-    w0, t0 = pol.pi.weight.detach().clone(), pol.head2.target.weight.detach().clone()
-    opt = types.SimpleNamespace(param_groups=[dict(lr=0.1)])
-    ctx2 = types.SimpleNamespace(pol=pol, H2L=dict(n_target=H2O), HD_I0=123, HAND_O=107, HAND_D=10, opt=opt, H2FZ=None)
-    real_glr = PE.group_lr
-    PE.group_lr = lambda ctx, name: 0.1
-    try:
-        PE.target_rows_decay(ctx2, 0.5)
-    finally:
-        PE.group_lr = real_glr
-    w1 = pol.pi.weight.detach()
-    rows = torch.zeros(145, dtype=torch.bool)
-    rows[123:140] = True
-    C.check(torch.allclose(w1[rows], w0[rows] * 0.95) and torch.equal(w1[~rows], w0[~rows]) and torch.equal(w1[107:117], w0[107:117])
-            and torch.allclose(pol.head2.target.weight.detach(), t0 * 0.95),
-            "target_rows_decay: the 17 target rows and the item picker's target scores shrunk by lr x h2_l2; the weapon key's 10 rows and "
-            "every other row unchanged")
-    C.check("pol.pi.weight[ctx.HAND_O:ctx.HAND_O + ctx.HAND_D] *=" not in open(os.path.join(ROOT, "teacher", "train", "ppo_epoch30.py"),
-                                                                              encoding="utf-8").read(),
-            "no decay of the weapon key's rows is left in the learner's step (ppo_epoch30.py)")
+    C.check(not hasattr(PE, "target_rows_decay") and "pol.pi.weight[" not in src_e and "head2.target.weight" not in src_e
+            and "a.h2_l2" not in src_e,
+            "the learner's step decays none of the hands' output rows nor the item picker's target scores (ppo_epoch30.py)")
+    src_f = open(os.path.join(ROOT, "teacher", "train", "aux_fight30.py"), encoding="utf-8").read()
+    src_m = open(os.path.join(ROOT, "teacher", "train", "metrics30.py"), encoding="utf-8").read()
+    C.check("l2_decay(FN, a.h2_l2" in src_f and "decay=a.h2_l2" in src_m,
+            "h2_l2 still decays the fight lever's net (aux_fight30) and the slow plan (metrics30): it is not dead")
     C.finish()
 
 

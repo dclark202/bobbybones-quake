@@ -9,12 +9,11 @@ from teacher.train import ctx30
 from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
 from teacher.train.ppo_prep30 import seq_pass
 from teacher.train.setup_layout30 import head_masks
-from teacher.train.setup_net30 import group_lr
 
 
 def _clip_and_step(ctx, u):
-    """Clip per-component gradients cleanly, restore head2 grads, step optimizers, and apply h2_l2 decay."""
-    a, pol = ctx.a, ctx.pol
+    """Clip per-component gradients cleanly, restore head2 grads, step the optimizers."""
+    pol = ctx.pol
     H2GR_ = None
     if ctx.H2:
         if ctx.H2FZ is not None:
@@ -54,22 +53,9 @@ def _clip_and_step(ctx, u):
     if H2GR_ is not None:
         for p_, g_ in zip(pol.head2.parameters(), H2GR_):
             p_.grad = g_
-    ctx.opt.step()
-    if u.H2ADD and a.h2_l2 > 0:
-        target_rows_decay(ctx, a.h2_l2)
-
-
-def target_rows_decay(ctx, h2_l2):
-    """the decoupled decay after a step (h2_l2): his target rows of the hands' output layer (pi.weight's rows of the 17 targets, at the
-    first group's learning rate) and the item picker's target scores (head2.target, at its own, unless frozen). (3.0e, card 5) The
-    weapon key's rows are no longer shrunk: that decay was made for 1.5a's head weapon scores, which add nothing (head2.wadd is 0, its
-    weapon scores frozen for good: setup_heads30, H2FZ wfreeze); it wore his switching down against "keep" every step"""
-    pol = ctx.pol
-    with torch.no_grad():
-        n2_ = int(ctx.H2L["n_target"])
-        pol.pi.weight[ctx.HD_I0:ctx.HD_I0 + n2_] *= 1.0 - ctx.opt.param_groups[0]["lr"] * h2_l2
-        if ctx.H2FZ is None or not ctx.H2FZ.frozen("target.weight"):
-            pol.head2.target.weight *= 1.0 - group_lr(ctx, "h2") * h2_l2
+    ctx.opt.step()                                           # (3.0e, cards 5 and 16: no decoupled decay of his target rows, the item
+    #                                                          picker's target scores or the weapon key's rows; h2_l2 decays the fight lever's
+    #                                                          net, aux_fight30, and the slow plan, metrics30)
 
 
 def run_ppo_epochs(ctx, u):

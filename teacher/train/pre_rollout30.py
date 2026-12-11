@@ -73,6 +73,7 @@ def pre_rollout(ctx, upd):
         ctx.SNAP_TMG[k_new] = float(ctx.TURN_MID_G[0])
         ctx.SNAP_DICE[k_new], ctx.SNAP_HOLD[k_new] = float(ctx.DICE_IN_FORCE[0]), ctx.HOLD_T
         ctx.SNAP_WMASK[k_new] = ctx.WKEY_MASK
+        ctx.SNAP_FLOOR[k_new] = float(ctx.H2L["slowplan"]["floor"])
         ctx.SNAP_BLOCK[k_new], ctx.SNAP_PART[k_new] = learner_block(ctx), ctx.MA_ON
         ctx.SNAP_NS[k_new] = True
         ctx.SNAP_FN[k_new] = ({k_: v_.detach().clone() for k_, v_ in ctx.FN.state_dict().items()}, float(ctx.LEV_GV[0]))
@@ -98,6 +99,7 @@ def pre_rollout(ctx, upd):
         _opp_t.hold_targets = bool(ctx.SNAP_HOLD.get(k_, True))
         _opp_t.wkey_rule = ctx.WKEY_RULE if ctx.SNAP_WMASK.get(k_, False) else None    # (3.0e) its own weapon keys' mask, on the rollout's norm
         ctx.OPP_DICE[0] = float(ctx.SNAP_DICE.get(k_, 0.0))
+        ctx.OPP_FLOOR[0] = float(ctx.SNAP_FLOOR.get(k_, ctx.H2L["slowplan"]["floor"]))   # (3.0e) its own pull floor
         ctx.OPP_PART[0] = bool(ctx.SNAP_PART.get(k_, False))
         blk_o_ = ctx.SNAP_BLOCK[k_]
         if blk_o_ != ctx.OPP_BLOCK_SENT[0]:

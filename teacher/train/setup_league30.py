@@ -133,6 +133,7 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ps_ = TP.player_settings(ck_)
     ctx.SNAP_DICE[k_], ctx.SNAP_HOLD[k_] = ps_["aim_dice_memory_ms"], ps_["hold_targets"]
     ctx.SNAP_WMASK[k_] = ps_["wkey_mask"]                    # (3.0e) its own weapon keys' mask
+    ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)                  # (3.0e) its own pull floor
     ctx.SNAP_BLOCK[k_], ctx.SNAP_PART[k_] = league_block(ck_, path_), TP.has_move_aim(sd_)
     ctx.SNAP_NS[k_] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
 
@@ -152,8 +153,8 @@ def setup_league(ctx):
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
     ctx.learn = (~ctx.snap_players).float()
-    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_WMASK", "SNAP_BLOCK", "SNAP_PART", "SNAP_NS",
-                 "LG_NAME"):
+    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_WMASK", "SNAP_FLOOR", "SNAP_BLOCK", "SNAP_PART",
+                 "SNAP_NS", "LG_NAME"):
         setattr(ctx, name, [] if name == "snaps" else {})
     ctx.OPP_NAME, ctx.OPP_NS = [None], [False]
     from teacher.train.setup_layout30 import TP_input_list

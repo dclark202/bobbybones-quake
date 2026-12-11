@@ -123,11 +123,14 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
         rs.PG_OPP = float(onet.head2.pull_g) if rs.PO_ON else 0.0
         rs.PH_ = int(round(float(net.head2.pull_h)))
         rs.PHO_ = int(round(float(onet.head2.pull_h))) if rs.PO_ON else 0
-        rs.PFL_ = float(ctx.H2L["slowplan"]["floor"])
+        rs.PFL_ = float(ctx.H2L["slowplan"]["floor"])       # (his: the trainer's pull_floor; 3.0e: each league file its own, PFLS_)
         if has_snaps:
             rs.PL_ = torch.where(ctx.snap_players[:, None, None], head2_.plan_odds(onet.head2, ctx.H2O.s) if rs.PO_ON else rs.PU_, rs.PL_)
         rs.MINE_P = ((~ctx.snap_players) if has_snaps else torch.ones(N, dtype=torch.bool, device=dev)).float()
         rs.PGS_ = (rs.MINE_P * rs.PG_PLAY + (1.0 - rs.MINE_P) * rs.PG_OPP)[:, None]
+        rs.PFLO_ = float(ctx.OPP_FLOOR[0]) if has_snaps else rs.PFL_
+        rs.PFLS_ = (rs.PFL_ if rs.PFLO_ == rs.PFL_       # (one floor for every seat: the number, as before, bit for bit)
+                    else (rs.MINE_P * rs.PFL_ + (1.0 - rs.MINE_P) * rs.PFLO_)[:, None])
         rs.PHS_ = torch.where(rs.MINE_P > 0, torch.full((N,), rs.PH_, dtype=torch.long, device=dev),
                               torch.full((N,), rs.PHO_, dtype=torch.long, device=dev))
         rs.b_pull = torch.zeros(T, N, NI_H, dtype=torch.float16, device=dev)
@@ -282,7 +285,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                 rs.PL_ = torch.where(rfp_[:, None, None], od_, rs.PL_)
             rs.PREF_ = rs.PREF_ | rfp_
             rs.TL0_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float().clone()
-            pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, rs.PFL_)
+            pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, rs.PFLS_)
             logits = head2_.add_bias(logits, pv_ * rs.MINE_P[:, None], ctx.HD_I0)
             rs.b_pull[t] = (pv_ * rs.MINE_P[:, None]).half()
             rs.b_xp[t] = x[rs.PRF_].float()

@@ -39,12 +39,25 @@ def ugm_for(dev):
     return TP.UGM[k]
 
 
+def _no_floor(name, layout):
+    """(3.0e) a layout as set_layouts compares it: the item picker's (H2L) without its slow plan's pull floor"""
+    if name != "H2L" or not isinstance(layout, dict) or "slowplan" not in layout:
+        return layout
+    sp = {k: v for k, v in dict(layout["slowplan"]).items() if k != "floor"}
+    return dict(layout, slowplan=sp)
+
+
+def pull_floor(ck):
+    """(3.0e, rule 10) the pull's floor a save plays with: its own (ck["head2"]["slowplan"]["floor"])"""
+    return float(ck["head2"]["slowplan"]["floor"])
+
+
 def set_layouts(ck):
     """the module's layouts from a save; a second save must have the same (one configuration a process)"""
     from teacher import torch_policy as TP
     lay = layouts_of(ck)
-    if TP.ATT is not None:
-        same = all(_eq(getattr(TP, k), v) for k, v in lay.items())
+    if TP.ATT is not None:                                   # (3.0e: the pull's floor is each network's own, read from its save by its player:
+        same = all(_eq(_no_floor(k, getattr(TP, k)), _no_floor(k, v)) for k, v in lay.items())   # not a layout the process shares)
         if not same:
             raise ValueError("torch_policy: a save with other layouts than the one this process loaded first")
         return

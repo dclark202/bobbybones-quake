@@ -50,7 +50,7 @@ fight_pass_every             = 4                        # which of his seats' fi
 h2_cpay                      = 0.0                      # (3.0d, F) the item picker's pay = items + h2_cpay x the fight part (damage dealt and taken, frags, deaths) + win_scale_items x win, learnt by head2's own value; 0 = items and win only, as 3.0c [share 0..1]
 h2_choice_warm               = 10                       # for the run's first N updates: head2 held except its forecast (with h2_freeze), its choice and weapon-credit PPO terms x 0 [updates (the run's count: metrics.jsonl lines, carried from the start save)]
 h2_freeze                    = 1                        # 1 = during the h2_choice_warm window every head2 weight except its forecast's last layer gets no gradient or decay [on/off]
-h2_l2                        = 0.01                     # weights shrink by lr x h2_l2 a step: target rows, head2 target/weapon/fire/pointer, lever net, slow plan [decoupled weight-decay coefficient (per step, times the group's lr)]
+h2_l2                        = 0.01                     # weights shrink by lr x h2_l2 a step: the fight lever's net (aux_fight30) and the slow plan (metrics30); (3.0e) no longer his target rows, the item picker's target scores or the weapon key's rows [decoupled weight-decay coefficient (per step, times the group's lr)]
 h2_pg                        = 1.0                      # with head2_pg: c = min(1, head2_pg x h2_pg) weights head2's target PPO term and moves that share of target gradient off the hands [factor]
 h2_plan_grad                 = 0.0                      # share of the hands' gradient flowing back into head2 through its plan (0 = plan detached; guarded inside head2.seq) [share 0..1 of gradient]
 

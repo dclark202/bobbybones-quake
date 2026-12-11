@@ -238,7 +238,7 @@ class TorchSide:
         h2 = self.net.head2
         self.held_g, self.pull_g = float(h2.held_g), float(h2.pull_g)
         self.pull_h = int(round(float(h2.pull_h)))
-        self.pull_floor, self.plan_every = float(self.H2L["slowplan"]["floor"]), int(self.H2L["slowplan"]["every"])
+        self.pull_floor, self.plan_every = TP.pull_floor(ck), int(self.H2L["slowplan"]["every"])   # (3.0e: the floor its own save's)
         self.nh = len(self.H2L["slowplan"]["horizons"])
         self.NT = int(self.H2L["n_target"])
         self.si = slice(TP.HD_I0, TP.HD_I0 + self.NT)

@@ -25,6 +25,9 @@ lr_warm_start = 28635.88381752173       # the learning rate warms up again from 
 #                                         end's 'minutes', the clock the trainer goes on from) to the full lr 60 training minutes later (lr_warm)
 nolgpg_anchor_at = "20,40"              # (card 3) his saves at run-updates 20 and 40 kept as fixed opponents that never take lightning or plasma
 nolgpg_anchor_p = 0.4                   # (card 3) the chance a rollout's league opponent is one of them, once one is kept (hand-set by the design session)
+pull_floor = 0.1                        # (card 15; owner 12-11) the slow plan's pull adds pull_g x log(max(plan odds, this)) to his target scores: a
+#                                         target he rarely picks is pushed down at most pull_g x log(0.1), not log(0.01); written into his saves; the
+#                                         control and every league file keep their own 0.01 (rule 10: each save plays its own floor in every seat)
 
 [[schedule]]                            # (card 1; owner W-118) games without lightning and plasma: 50% held over updates 0 to 40 (the from value before
 name = "no_lgpg_p"                      # its from update), then 50% to none over updates 40 to 60, then none
