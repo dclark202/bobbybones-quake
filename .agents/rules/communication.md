@@ -1,6 +1,0 @@
-# Global Communication & Collaboration Rules
-
-1. **Concise by default:** Keep chat responses brief, structured, and high-signal. Never paste or duplicate the contents of an existing Markdown document (such as `CARD.md`, `BUILD.md`, or design writeups) into the chat; link the `.md` file instead and state only the key takeaways, trade-offs, or decisions needed.
-2. **Mathematical intuition over CS jargon:** The user's background is pure mathematics and data science, not software engineering. Frame ideas, models, failure modes, and diagnostics in mathematical and statistical language (e.g., state spaces, filtrations / information sets, conditional expectations, objective decompositions, gradient geometry, bias-variance, game-theoretic equilibria) rather than CS-coded abstractions.
-3. **Define all terms and jargon:** Whenever domain, RL, or systems terminology (or codebase shorthand) is used, define it explicitly and precisely in mathematical or plain quantitative terms on first mention.
-4. **Architect vs. Builder split:** Keep the primary large model (`Carbon` / `pro`) focused on mathematical formulation, experimental design, and concise specifications; delegate mechanical code edits, large-file reads, and test execution to a fast builder subagent (`Neon` / `flash`).

@@ -1,5 +1,0 @@
-C:\Users\dacla\Documents\gh\BobbyBones\sim\btoken.py:349: RuntimeWarning: overflow encountered in exp
-  r = 1.0 / (1.0 + np.exp(-(gi[:, :H] + gh[:, :H])))
-lines 100 over 800 frames (a tick every 8.0); fields shown in lines: {'fight_odds': 45, 'danger': 100, 'stuck': 0, 'jump': 100}; rows drawn 2696 seat-frames; the tracker's readouts against the trainer's module: largest difference 0; the value parts against the save's: 0; the page's panel True; problems 0 []
-example line's c23: {"fight_odds": null, "fight_win": null, "danger": 0.002, "top3": [["RA", 0.781], ["weapon held (ammo) (SG at 256 -224 527)", 0.027], ["ammo box (am at 256 -400 527)", 0.027]], "ammo": {"RL": 10, "RG": 10, "LG": 68, "MG": 100, "SG": 8, "GL": 10, "PG": 50}, "values": {"combat": -0.1765, "items": -0.0132, "win": -0.0373}, "stuck": false, "jump": ["none", 728]}
-MIND TEST PASSED

@@ -1,6 +1,0 @@
-| run | games' player-min | stuck on the way s/min | at the target s/min | of stuck: no way s/min | cell 960 -704 192: s/100 pm on the way / all stuck | cell 448 448 320: s/100 pm on the way / all stuck | cell 448 320 320: s/100 pm on the way / all stuck | cell 576 -704 320: s/100 pm on the way / all stuck | cell 448 576 320: s/100 pm on the way / all stuck | cell -64 -576 320: s/100 pm on the way / all stuck | no way to his target (share of his time alive with a target) |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| m23c 200 games | 420 | 0.32 | 0.44 | 0.97 | 0.0 / 9.4 | 0.0 / 4.8 | 0.1 / 4.3 | 0.0 / 3.8 | 0.0 / 3.5 | 0.0 / 2.0 | - |
-| base | 432 | 0.23 | 0.52 | 1.38 | 0.0 / 15.6 | 0.0 / 2.2 | 0.0 / 3.1 | 0.0 / 9.8 | 0.0 / 5.5 | 0.2 / 0.8 | - |
-| base again, same seeds | 432 | 0.23 | 0.52 | 1.38 | 0.0 / 15.6 | 0.0 / 2.2 | 0.0 / 3.1 | 0.0 / 9.8 | 0.0 / 5.5 | 0.2 / 0.8 | 4.9% (none 0.0%, RA 4.9%, EN 0.0%, place1 0.0%) |
-| no way read as 20 s | 416 | 0.23 | 0.69 | 0.20 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 2.2% (none 0.0%, RA 2.2%) |
