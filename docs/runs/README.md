@@ -31,8 +31,10 @@ guarantee, not the excuse.
 
     python tools/run/prestart.py --run <run> [--skip-check] [--dry]       # rule 20's three tests and the start save's check
     python tools/run/readout.py --run <run> [--every N] [--key] [--checks]  # the run's numbers, read-only
+    python tools/run/readout.py --run <run> --paths | --path <p> [<p> ...]   # any number by its path (the card's section)
     python tools/run/watch.py --run <run> [--once]                         # waits for the next event worth saying, prints it
     python tools/run/report.py --run <run> --event <EVENT> [--check u<n>]   # the text to post for it
+    python tools/run/report.py --run <run> --append-note <file> [--event <EVENT>]   # the session's own reading, to MONITOR.md
 
 What each reads beside `run.toml`: `docs/runs/<run>/tools.toml` (`[[prestart.replay]]` the run's "off = identical" replays,
 `[readout]` the numbers it turns on, `[monitor]` what to expect, the card's "shown wrong by" lines as `[[monitor.alarm]]` entries the
@@ -42,3 +44,15 @@ results to `docs/runs/<run>/pre_start/<stamp>/` and never starts the run; its tw
 `-RunFile` and `-LogFile`. `watch.py` keeps what it already said in `data/runs/_watch/<run>.json` (outside git, outside the run
 folder). The steps around a run, in order: the project skill `.claude/skills/run/SKILL.md`; the monitoring: a session told
 `monitor <run>` (the skill `.claude/skills/monitor-run/SKILL.md`).
+
+## The card's section for the monitoring session (W-141)
+
+Every card carries, before a go, a section titled "What the monitoring session reads", near its end (3.0e's is the first). It is a
+plain list written from the card's own content, never new aims: for each thing the card hopes or fears (its aim, each change with a
+visible effect, every hand-set line with its "shown wrong by", every weakness, the win rate against the control over the checks), one
+line: what to look at; the readout paths that hold it, each in backticks (in that section a span in backticks is a readout path and
+nothing else; a path starting "summary." is a check's, "{he,opponent}" reads his seat | the control's); and what the card expects,
+in its words, and by when. Where no readout holds it, the line says "no number: cannot be read". The paths are listed with
+`python tools/run/readout.py --run <run> --paths` (`--check u<n>` for a check's) and read with `--path <p> [<p> ...]`;
+`tests/run_tools/test_card_reads.py` checks 3.0e's. The monitoring session reads the card against the numbers through it
+(`.claude/skills/monitor-run/SKILL.md`); a card without it is read from its hand-set table and weaknesses, and the session says so.

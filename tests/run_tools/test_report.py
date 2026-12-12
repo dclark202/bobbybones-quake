@@ -200,6 +200,34 @@ def R_cols(paths):
     return [q for p in paths for q in RF.expand(p)]
 
 
+def test_append_note_adds_the_sessions_own_text_to_monitor_md():
+    """(W-141) --append-note appends the session's reading from a file (or stdin) under a dated heading naming the event it reads, after
+    what is there; an empty note is refused; it needs no run folder and reads nothing of the run"""
+    f = Fake()
+    mon = os.path.join(f.root, "docs", "runs", "9.9t", "MONITOR.md")
+    note = os.path.join(f.root, "note.md")
+    with open(note, "w", encoding="utf-8") as fh:
+        fh.write("Reading against the card\n\n| item | now |\n|---|---|\n| rail | 1.2 |\n")
+    rc, out = _report(f, "--append-note", note, "--event", "CHECK")
+    assert rc == 0 and out.startswith("appended 5 lines to ")
+    rc, out = _report(f, "--event", "HOUR", "--log")                       # the tool's own post goes on after it
+    old_stdin = sys.stdin
+    sys.stdin = io.StringIO("a second note\n")
+    try:
+        rc, out = _report(f, "--append-note", "-")
+    finally:
+        sys.stdin = old_stdin
+    text = open(mon, encoding="utf-8").read()
+    assert text.startswith("# 9.9t monitor log\n\n## 2026-12-11 22:00 CHECK (the monitoring session's reading against the card)\n\n"
+                           "Reading against the card\n\n| item | now |\n|---|---|\n| rail | 1.2 |\n")
+    assert text.index("CHECK (the monitoring") < text.index("HOUR (tools/run/report.py)") < text.index("NOTE (the monitoring")
+    assert text.endswith("## 2026-12-11 22:00 NOTE (the monitoring session's reading against the card)\n\na second note\n")
+    with open(note, "w", encoding="utf-8") as fh:
+        fh.write("\n  \n")
+    rc, out = _report(f, "--append-note", note)
+    assert rc == 1 and out.startswith("NOT APPENDED") and open(mon, encoding="utf-8").read() == text
+
+
 if __name__ == "__main__":
     n = 0
     for k, fn in sorted(globals().items()):

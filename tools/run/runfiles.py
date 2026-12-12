@@ -94,14 +94,30 @@ MISSING = object()
 
 
 def get_path(doc, path):
-    """the value a dotted path names in a parsed record, or MISSING"""
+    """the value a dotted path names in a parsed record, or MISSING. A part that is a whole number indexes a list ("legs.speed.1" is
+    the second number of the list at legs.speed)"""
     cur = doc
     for k in path.split("."):
         if isinstance(cur, dict) and k in cur:
             cur = cur[k]
+        elif isinstance(cur, list) and k.isdigit() and int(k) < len(cur):
+            cur = cur[int(k)]
         else:
             return MISSING
     return cur
+
+
+def leaf_paths(doc, prefix=""):
+    """every (dotted path, value) in a parsed record whose value is a number or yes/no, in the record's order; lists are entered by
+    index (path.0, path.1, ...). Strings and empty values are left out"""
+    if isinstance(doc, dict):
+        for k, v in doc.items():
+            yield from leaf_paths(v, "{}.{}".format(prefix, k) if prefix else str(k))
+    elif isinstance(doc, list):
+        for i, v in enumerate(doc):
+            yield from leaf_paths(v, "{}.{}".format(prefix, i) if prefix else str(i))
+    elif isinstance(doc, (int, float)):         # bool is an int: yes/no values are kept
+        yield prefix, doc
 
 
 # ---- the card's "shown wrong by" lines as alarms ([monitor] alarm and wrong_if) ----

@@ -6,6 +6,16 @@ run itself declares it turns on. The tool knows nothing about any one run. Its r
     python tools/run/readout.py --run <run> --key                       the hourly line: the last update's key numbers, the last check
     python tools/run/readout.py --run <run> --checks [--check u<n>]     every check's record and trend numbers, then one check in full
                                                                         (the last, or u<n>), both seats side by side
+    python tools/run/readout.py --run <run> --paths [--check u<n>]      every path that holds a number (or yes/no) and its value now:
+                                                                        in the newest update record, or in a check's summary (his seat
+                                                                        and the opponent's on one line, he | the opponent)
+    python tools/run/readout.py --run <run> --path <p> [<p> ...] [--every N] [--last K] [--check-series]
+                                                                        those paths' values: an update's path ("summary." not first) at
+                                                                        the start (the last record the start brought) and every update;
+                                                                        a check's path ("summary. ...") at every check, a seat's path as
+                                                                        he | the opponent. --check-series: the update paths only at the
+                                                                        updates a check was taken at (and the last update)
+    --folder <run folder> reads another folder of the run's files (trials: e.g. a pre-start's checks)
 
 The numbers: docs/runs/<run>/tools.toml (the trainer refuses any other table in run.toml, so the lists are not there)
     [readout]
@@ -186,6 +196,76 @@ def key_line(recs, cols, folder):
         ", ".join("{} {}".format(c, fmt(RF.get_path(r, c))) for c in cols) or "(no [readout] key declared)", last or "none yet")
 
 
+# ---- any number by its path (--paths, --path) ----
+
+SEATS = ("he", "opponent")
+SEAT_RE = re.compile(r"summary\.seats\.(he|opponent|\{\s*he\s*,\s*opponent\s*\}|\{\s*opponent\s*,\s*he\s*\})\.(.+)")
+
+
+def update_paths(rec):
+    """["<path> = <value>"] of every number in one update record"""
+    return ["{} = {}".format(p, fmt(v)) for p, v in RF.leaf_paths(rec)]
+
+
+def check_paths(doc):
+    """["<path> = <value>"] of every number in a check's summary; a path both seats hold (or either) is one line,
+    "summary.seats.{he,opponent}.<rest> = <his> | <the opponent's>\""""
+    s = (doc or {}).get("summary") or {}
+    seats = s.get("seats") or {}
+    out = ["{} = {}".format(p, fmt(v)) for p, v in RF.leaf_paths({k: v for k, v in s.items() if k != "seats"}, "summary")]
+    rests = []
+    for seat in SEATS:
+        for p, _ in RF.leaf_paths(seats.get(seat) or {}):
+            if p not in rests:
+                rests.append(p)
+    for r in rests:
+        out.append("summary.seats.{{he,opponent}}.{} = {}".format(r, " | ".join(fmt(RF.get_path(seats.get(seat) or {}, r))
+                                                                               for seat in SEATS)))
+    for seat in seats:
+        if seat not in SEATS:
+            out += ["{} = {}".format(p, fmt(v)) for p, v in RF.leaf_paths(seats[seat], "summary.seats." + seat)]
+    return out
+
+
+def check_columns(paths):
+    """the check paths as columns: [(name, [paths read, he's first])]; a seat's path reads both seats (he | the opponent)"""
+    out = []
+    for p in paths:
+        m = SEAT_RE.fullmatch(p)
+        if m:
+            for rest in RF.expand(m.group(2)):
+                c = ("summary.seats.{{he,opponent}}.{}".format(rest), ["summary.seats.{}.{}".format(s, rest) for s in SEATS])
+                if c not in out:
+                    out.append(c)
+        else:
+            for q in RF.expand(p):
+                if (q, [q]) not in out:
+                    out.append((q, [q]))
+    return out
+
+
+def check_series(folder, cols, skip):
+    """one row a check: its folder, its update, then each column's value (a seat's as he | the opponent)"""
+    head = ["check", "update"] + ["k{}".format(i + 1) for i in range(len(cols))]
+    rows = []
+    for u, cf in check_folders(folder):
+        doc = load_check(cf)
+        if not (doc or {}).get("summary"):
+            rows.append(["u{}".format(u), str(u - skip), "no result yet"] + [""] * (len(cols) - 1))
+            continue
+        rows.append(["u{}".format(u), str(u - skip)] + [" | ".join(fmt(RF.get_path(doc, q)) for q in qs) for _, qs in cols])
+    return table(head, rows) if rows else ["no check yet in {}".format(os.path.join(folder, "checks"))]
+
+
+def series_lines(start_rec, recs, cols):
+    """the update table with the start's last record first, its update shown as "start" """
+    head = ["update", "run-upd"] + ["c{}".format(i + 1) for i in range(len(cols))]
+    rows = [["start", "-"] + [fmt(RF.get_path(start_rec, c)) for c in cols]] if start_rec is not None else []
+    rows += [[fmt(r.get("update", RF.MISSING)), fmt(r.get("run_update", RF.MISSING))] + [fmt(RF.get_path(r, c)) for c in cols]
+             for r in recs]
+    return table(head, rows)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", required=True, help="the run's folder under docs/runs, e.g. 3.0e")
@@ -193,18 +273,69 @@ def main(argv=None):
     ap.add_argument("--last", type=int, default=0, help="only the last K lines")
     ap.add_argument("--key", action="store_true", help="the hourly line only: the last update's key numbers and the last check")
     ap.add_argument("--checks", action="store_true", help="every check's record and trend, then one check in full")
-    ap.add_argument("--check", default="", help="with --checks: the check shown in full, e.g. u40 (default: the last with a result)")
+    ap.add_argument("--check", default="", help="with --checks: the check shown in full, e.g. u40 (default: the last with a result); "
+                                                "with --paths: list that check's paths instead of the newest update's")
+    ap.add_argument("--paths", action="store_true", help="every path that holds a number, with its value now")
+    ap.add_argument("--path", nargs="+", default=[], help="these paths' values at every update (or every check, for summary. paths)")
+    ap.add_argument("--check-series", action="store_true", help="with --path: update paths only at the updates checks were taken at")
+    ap.add_argument("--folder", default="", help="another folder of the run's files (trials)")
+    ap.add_argument("--root", default=RF.ROOT, help=argparse.SUPPRESS)
     o = ap.parse_args(argv)
-    run_doc = RF.load_run(o.run)
-    ro = RF.load_tools(o.run).get("readout", {})
-    folder = RF.run_folder(run_doc)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
+    run_doc = RF.load_run(o.run, o.root)
+    ro = RF.load_tools(o.run, o.root).get("readout", {})
+    folder = o.folder or RF.run_folder(run_doc, o.root)
     sj = os.path.join(folder, "start.json")
     skip = 0
     if os.path.exists(sj):
         with open(sj, encoding="utf-8") as fh:
             skip = int(json.load(fh).get("records", 0))
     mj = os.path.join(folder, "metrics.jsonl")
-    recs = read_records(mj, skip) if os.path.exists(mj) else []
+    both = read_records(mj, max(0, skip - 1)) if os.path.exists(mj) else []
+    start_rec = both[0] if (both and skip > 0) else None
+    recs = both[1:] if skip > 0 else both
+    if o.paths:
+        if o.check:
+            cf = os.path.join(folder, "checks", o.check)
+            doc = load_check(cf)
+            if not (doc or {}).get("summary"):
+                print("no result in {}".format(os.path.join(cf, "check.json")))
+                return 1
+            lines = check_paths(doc)
+            print("{} paths in {} (update {}); a seat's path: he | the opponent".format(
+                len(lines), os.path.join(cf, "check.json"), int(o.check.lstrip("u")) - skip))
+        else:
+            rec, what = (recs[-1], "the newest update record") if recs else (start_rec, "the start's last record (no update of the run's own yet)")
+            if rec is None:
+                print("no update record in {}".format(mj))
+                return 1
+            lines = update_paths(rec)
+            print("{} paths in {}: update {} (run-update {}), {}".format(len(lines), what, fmt(rec.get("update", RF.MISSING)),
+                                                                        fmt(rec.get("run_update", RF.MISSING)), mj))
+        print("\n".join(lines))
+        return 0
+    if o.path:
+        upaths = [p for p in o.path if not p.startswith("summary.")]
+        cpaths = [p for p in o.path if p.startswith("summary.")]
+        if upaths:
+            cols = columns(upaths)
+            sel = pick(recs, o.every, o.last)
+            if o.check_series:
+                at = {u - skip for u, _ in check_folders(folder)}
+                sel = [r for r in recs if (r.get("run_update") is not None and int(r["run_update"]) + 1 in at) or r is recs[-1]]
+            print("updates ({}): \"start\" is the last record the start brought; update = the run's updates done".format(mj))
+            print("\n".join(legend(cols)))
+            print("\n".join(series_lines(start_rec, sel, cols)))
+        if cpaths:
+            cc = check_columns(cpaths)
+            print("checks ({}; update = the run's update the check was taken at; a seat's path: he | the opponent):".format(
+                os.path.join(folder, "checks")))
+            print("\n".join("  k{:<3d} {}".format(i + 1, n) for i, (n, _) in enumerate(cc)))
+            print("\n".join(check_series(folder, cc, skip)))
+        return 0
     if o.key:
         print(key_line(recs, columns(ro.get("key", [])), folder))
         print(last_update_line(folder))

@@ -228,6 +228,123 @@ separately: shots a minute while owning it, and its frag share.
 - **Other bots:** opponents with a different style in the league against a one-strategy collapse (AlphaStar's league,
   `docs/research/BOTS.md`); these are weaker than trained exploiters, which are 3.3's.
 
+## What the monitoring session reads
+
+Added 12-11 after the start (W-141), from this card's own lines; nothing here is a new aim. The monitoring session reads each line
+against the run's numbers and says what it sees; it never judges the run (the skill monitor-run). In this section
+every span in backticks is a readout path and nothing else is: a path into the run's update records (one an update, his seats in
+training, both kinds of game apart where the path says "real game" or "without lightning and plasma"), or, starting "summary.", a
+path into a check (200 games of the real game only, against 3.0d's end; "{he,opponent}" reads his seat | 3.0d's end, so 3.0d's level
+is beside his in every check). Fetched with tools/run/readout.py --run 3.0e --path <paths> (and --check-series, --checks, --key).
+"Before" is: the start row of --path (3.0d's last training record; it holds no "d30e" path), the stopped start of 12-11
+(data/runs/duel_gru_3_0e_stopped_20261211_2015, W-134), or the start save's check, 35-165 (W-129, before change 19; read with
+--folder data/runs/duel_gru_3_0e_accept2, check u247). "No number: cannot be read" means no readout holds it: the session says so and
+does not guess.
+
+**The aim: the other weapons get play, and it sticks when lightning returns after update 80.**
+- Rail and rocket frag share, both kinds of game: `d30e.{real game,without lightning and plasma}.frag_share.{rl,rg,lg}`; in the
+  checks `summary.seats.{he,opponent}.weapons_by_round.real game.frag_share.{rl,rg,lg}`. The card: rocket frags over 10% in the
+  real game against 3.0d's end at the end (the start check: 13.9% his, 6.0% 3.0d's); rail read apart. What he learnt outlasts the
+  fade: at update 120 the shares are not back at 3.0d's (3.0d's: the opponent column). Some return to lightning after 80 is
+  correct (weaknesses).
+- Time in hand: `d30e.{real game,without lightning and plasma}.in_hand.{rl,rg,lg,mg}`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.in_hand.{rl,rg,lg}`. Same expectation as the frag shares; the card names
+  no level for time in hand except the next line.
+- Lightning held far: `d30e.real game.lightning_far_owning_rail_or_rockets`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.lightning_far_owning_rail_or_rockets`. The card: under 40% at the end
+  (67% in 3.0d by the card; the start check: 57.0% his, 74.5% 3.0d's).
+- Shots a minute: `d30e.{real game,without lightning and plasma}.shots_a_minute.{rl,rg}` and rail while owning it
+  `d30e.{real game,without lightning and plasma}.rail_shots_a_minute_owning_rail`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.shots_a_minute.{rl,rg}` and
+  `summary.seats.{he,opponent}.weapons_by_round.real game.rail_shots_a_minute_owning_rail`. The card: in the games without
+  lightning at least 1 rail shot a minute while owning rail at update 20, and still at 40 (two "shown wrong by" lines).
+- Hit rates: `d30e.real game.hit_rate.{rl,rg,lg}`, `d30e.without lightning and plasma.hit_rate.{rl,rg}`; in the checks
+  `summary.seats.{he,opponent}.hit_rates.{lg,rl,rg}`. The card names a level only for lightning (the predicted aim point, below).
+- Hit rates at range: rail only, in training, both kinds of game together: `rail.hit_rate.{near,mid,far}` (bands at
+  `rail.band.{0,1}` units). The card names no level. Lightning and rockets at range: no number: cannot be read. The card's
+  measurement of rail at range under three triggers is on hold: no number: cannot be read.
+
+**The win rate against 3.0d's end.**
+- `summary.win_rate` and `summary.frag_share` at every check. The card: not under 40% at update 20 or 40 (more would mean too many
+  games without lightning); the start check's 35-165 was taken by the owner as the cost of the changes (W-129: early checks under 40%
+  are flagged but expected); at the end, no check under 40%.
+
+**The clock (A, changes 1 to 3).**
+- `d30e.no_lgpg_p` and `d30e.lg_dmg_pay`. The card: 0.5 and 0.25 to update 60, fading to 0 and 1 by 80, then 0 and 1 to 120.
+- The two kinds of game: `d30e.{real game,without lightning and plasma}.minutes`. The card: about half each to 60, none without
+  lightning from 80.
+- The fixed opponents without lightning and plasma, kept at updates 20 and 40: `d30e.vs_fixed_without` (yes on an update whose league
+  games were against one), `games.league.opponent_now`, `games.league.{games,won,lost}`. The card: none before update 20; once one
+  is kept, the league's opponent in 40% of updates. Their own play (that they keep rail and rockets): no number: cannot be read.
+
+**B: what held the other weapons down.**
+- 4, the weapon keys he cannot use are masked: ghost presses are not counted anywhere: no number: cannot be read. His weapon key's
+  "keep" share `d30e.weapon_key_no_switch.{real game,without lightning and plasma}` and `switches_per_min` show switching; the card
+  names no level for them.
+- 5 and 16, no decay on the weapon-key rows and the target rows: no number: cannot be read.
+- 8, own splash at 0.9: rockets' share of his time in hand under 300 units `weapon_by_dist.close.rl` (both kinds together; 3.0d's in
+  the start row). The card names no level.
+- 15, the pull's floor at 0.1: `pull.floor`. Shown wrong if target changes a minute in the checks,
+  `summary.seats.{he,opponent}.weapons_by_round.real game.target_changes_a_minute`, or the share of changes that flip back within
+  2 s, `plan.changes.back_2s` (3.0d's in the start row), rise well above 3.0d's at update 20. "Well above" names no number: the
+  session gives both and says which way they moved.
+- 17, the rail pad's target lifted: `d30e.{real game,without lightning and plasma}.target_rail_of_readings`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.target_rail_of_readings`. Shown wrong if it falls under 3% by update 20.
+  The four maps where 3.0d never chose the rail pad:
+  `d30e.rail_by_map.{battleforged,campgrounds,furiousheights,toxicity}.real game.target_rail_of_choices`; in the checks
+  `summary.seats.{he,opponent}.rail_by_map.{battleforged,campgrounds,furiousheights,toxicity}.real game.target_rail_of_choices`
+  (the card: "rail starts as a target he can choose"; it names no level there). Also shown wrong if he walks to the rail pad and does not fire it: read with the
+  rail shots a minute above.
+- 19, a target that leads nowhere cannot be chosen: `d30e.without lightning and plasma.target_lightning_of_readings` is 0 on every
+  update (above 0 is the tools' alarm). What it was for, in the games without lightning: target changes a minute
+  `d30e.without lightning and plasma.target_changes_a_minute` (the stopped start: 14.9 falling to 3.7), the machine gun in hand
+  `d30e.without lightning and plasma.in_hand.mg` (72% there), the rail and rocket pads as targets
+  `d30e.without lightning and plasma.target_of_readings.{RG,RL}`. The card: he goes for rail and rockets in those games.
+
+**C: what each weapon needs.**
+- 6, 7, 11 to 14 (rocket inputs and lead off-hand, reach, believed stack, time to fire, "a hit would kill", the view's final turn):
+  no number of their own: cannot be read apart from the weapon shares above.
+- 9 and 10, the thin-line shots and senses: no number of their own: cannot be read.
+- 18, the per-weapon aim and trigger layers: their size, `d30.move_aim_rms.{aim_weapon,fire_weapon}`. The card: they start at zero
+  and learn (rail's trigger from its first ready shot); it names no level.
+- 18, the trigger off the point: `d30e.real game.trigger_off_the_point.{rl,rg,lg}`,
+  `d30e.without lightning and plasma.trigger_off_the_point.{rl,rg,mg}`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.trigger_off_the_point.{lg,rl,rg}`. Shown wrong if with rail in hand he
+  fires off the point as often as with lightning (the tools' alarm compares rg with lg).
+- 18, shots on a crossing: `d30e.real game.shots_on_crossing.{rl,rg,lg}`,
+  `d30e.without lightning and plasma.shots_on_crossing.{rl,rg,mg}`; in the checks
+  `summary.seats.{he,opponent}.weapons_by_round.real game.shots_on_crossing.{lg,rl,rg}`. Shown wrong if rail and rocket shots on a
+  crossing are no more common than 3.0d's (the opponent column).
+- 18, point 5, the predicted aim point (lightning too): `summary.seats.{he,opponent}.hit_rates.lg` and
+  `d30e.real game.hit_rate.lg`. Shown wrong if lightning's hit rate in the checks is well above 42% (2.4i's with this lead). The
+  start check: 36.1% his, 43.6% 3.0d's, which has no predicted point. Shown wrong too if it reads wrong in his play test: no number:
+  cannot be read.
+- 18, the order of draws (the largest build risk): the card names no number. The trainer's own agreement between what played and
+  what it learns from, `d30.played_vs_learner_logp.{mean_err,max_err}` (3.0d's in the start row), is where a mismatch would show.
+
+**The rest of the hand-set table.**
+- The rail is learnable under this hand: shown wrong if he owns rail in the games without lightning and still fires under 1 a minute
+  at update 40 (the rail shots a minute above). The view's shake, which nothing here changes: `d30.turn_sd_view`; in the checks
+  `summary.seats.{he,opponent}.view_lg.turn_sd_p50` (5.3 degrees by the card).
+- The absent pads read as a map without them: shown wrong if in games without lightning he still walks or holds near where the
+  lightning pad would be, or his value there differs: no number: cannot be read.
+- New inputs and layers start at zero, play at update 0 is not 3.0d's: shown by the start check (35-165) and the first check under
+  40%: `summary.win_rate`.
+- The learning rate warms up again: `lr`. The card names no sign.
+
+**Weaknesses the card lists.**
+- Rail may still not come: `d30e.{real game,without lightning and plasma}.rail_shots_a_minute_owning_rail`,
+  `summary.seats.{he,opponent}.weapons_by_round.real game.frag_share.rg` and the rail lines above. The card's next trial if it does
+  not is instagib; the session does not propose it.
+- He may lean on the grenade launcher and shotgun in the games without lightning:
+  `d30e.without lightning and plasma.in_hand.{sg,gl}`, `d30e.without lightning and plasma.frag_share.{sg,gl}`. The card names no
+  level.
+- Some return to lightning in the last 40 updates is correct: `d30e.real game.frag_share.lg`, `d30e.real game.in_hand.lg`,
+  `summary.seats.{he,opponent}.weapons_by_round.real game.frag_share.lg`, after update 80. The card names no level.
+- Changes 1 and 2 end at their neutral values: `d30e.no_lgpg_p` 0 and `d30e.lg_dmg_pay` 1 from update 80.
+- The fixed opponents are his own saves, not trained to beat him; the build is in the old stack; 3.0d's own game no longer exists for
+  the thin-line shots; the 3.1 item tables keep the absent pads' rows; three older replay tests fail: no number: cannot be read.
+
 ## Record
 
 `WORKLOG.csv` W-115 to W-128. Gemini's review of the delays: `GEMINI_REACT_DELAY_REVIEW.md` (untracked); its predicting tracker and its notice that builds and fades are proposed for 3.1's senses, not decided. Gemini's second review: `GEMINI_REVIEW_2.md` (untracked), tested in W-125. Two readouts are built with change 18 because nothing measured them (W-126): per weapon, of the frames a shot leaves with the enemy in view, those fired with the crosshair off the point; of its shots, those fired within one frame of the crosshair crossing onto the point; both judged at the view each shot leaves with. Gemini's first review: `GEMINI_REVIEW.md` beside this file (untracked), tested in W-121.

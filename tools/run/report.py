@@ -16,7 +16,13 @@ the watch's state (the events already said). It ends with the report: no advice,
   FLAG, TRACEBACK, STALL, TRAINER_GONE, NAN, ALARM   the watch's last event of that kind: its lines quoted, the update and the time
 
 --log appends the text to docs/runs/<run>/MONITOR.md under a dated heading (the session's log of what it posted). --folder reads
-another run folder of the same run's files (e.g. a pre-start's), for trials."""
+another run folder of the same run's files (e.g. a pre-start's), for trials.
+
+    python tools/run/report.py --run <run> --append-note <file> [--event <EVENT>]
+
+appends the monitoring session's own reading (its "reading against the card", written to <file> with its editor; "-" reads stdin) to
+docs/runs/<run>/MONITOR.md under a dated heading naming the event it reads ("NOTE" when none is given), as it is. Nothing else is read
+or written."""
 import argparse
 import os
 import sys
@@ -432,6 +438,21 @@ def log(run, event, text, now, root=RF.ROOT):
         fh.write("\n## {} {} (tools/run/report.py)\n\n{}\n".format(W.stamp(now)[:16], event, text))
 
 
+def append_note(run, event, text, now, root=RF.ROOT):
+    """the session's own text appended to docs/runs/<run>/MONITOR.md under its own dated heading -> the file's path"""
+    d = RF.run_dir_docs(run, root)
+    if not os.path.isdir(d):
+        raise FileNotFoundError("no run {}: {} does not exist".format(run, d))
+    p = os.path.join(d, "MONITOR.md")
+    new = not os.path.exists(p)
+    with open(p, "a", encoding="utf-8", newline="\n") as fh:
+        if new:
+            fh.write("# {} monitor log\n".format(run))
+        fh.write("\n## {} {} (the monitoring session's reading against the card)\n\n{}\n".format(W.stamp(now)[:16], event or "NOTE",
+                                                                                                 text.strip("\n")))
+    return p
+
+
 def main(argv=None, clock=time.time, finder=W.find_trainer):
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -439,13 +460,29 @@ def main(argv=None, clock=time.time, finder=W.find_trainer):
         pass
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--run", required=True, help="the run's folder under docs/runs, e.g. 3.0e")
-    ap.add_argument("--event", required=True, choices=EVENTS)
+    ap.add_argument("--event", choices=EVENTS, help="the event to report (with --append-note: the event the note reads)")
+    ap.add_argument("--append-note", default="", help="append this file's text (- for stdin) to docs/runs/<run>/MONITOR.md as the "
+                                                       "session's own reading; nothing else is done")
     ap.add_argument("--check", default="", help="with CHECK: the check, e.g. u265 (default: the last with a result)")
     ap.add_argument("--state", default="", help="the watch's state file (default <runs_dir>/_watch/<run>.json)")
     ap.add_argument("--log", action="store_true", help="also append the text to docs/runs/<run>/MONITOR.md")
     ap.add_argument("--folder", default="", help="another run folder of the run's files (trials)")
     ap.add_argument("--root", default=RF.ROOT, help=argparse.SUPPRESS)
     o = ap.parse_args(argv)
+    if o.append_note:
+        if o.append_note == "-":
+            text = sys.stdin.read()
+        else:
+            with open(o.append_note, encoding="utf-8-sig") as fh:
+                text = fh.read()
+        if not text.strip():
+            print("NOT APPENDED: {} is empty".format(o.append_note))
+            return 1
+        p = append_note(o.run, o.event, text, clock(), o.root)
+        print("appended {} lines to {}".format(len(text.strip("\n").splitlines()), p))
+        return 0
+    if not o.event:
+        ap.error("--event is required (or --append-note)")
     try:
         run = W.Run(o.run, o.root, o.folder or None)
     except W.NotStarted as e:

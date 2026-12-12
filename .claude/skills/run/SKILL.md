@@ -21,19 +21,24 @@ folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the re
        python tools/run/prestart.py --run <run>            # the replays, the dry run, two updates, the 200-game check
 
    Results: `docs/runs/<run>/pre_start/<stamp>/`, the summary `accept_tests_summary.txt`.
-4. Report its summary to the owner as it stands: each test, the check's record, "FLAG: under 40%" when it is (rule 18). Wait for his
+4. The card carries its section "What the monitoring session reads" (`docs/runs/README.md`): one line for each thing the card
+   hopes or fears, with the readout paths that hold it or "no number: cannot be read". Every path is checked against the two-update
+   test's folder: `python tools/run/readout.py --run <run> --folder data/runs/<name>_accept_<stamp> --paths` (and `--paths --check
+   u<n>` for a check's paths). Missing section or a path that holds nothing: say which; the design session writes it from the card,
+   never this skill.
+5. Report the tests' summary to the owner as it stands: each test, the check's record, "FLAG: under 40%" when it is (rule 18). Wait for his
    word. The numbers are his to judge.
-5. Set `until` in `docs/runs/<run>/run.toml` to the stop time he gives (`"YYYY-MM-DD HH:MM"`, local). Edit it as text with the editor
+6. Set `until` in `docs/runs/<run>/run.toml` to the stop time he gives (`"YYYY-MM-DD HH:MM"`, local). Edit it as text with the editor
    tool (no BOM; a PowerShell `Set-Content` adds one and the start refuses the file).
-6. The dry run: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -DryRun`; it must end with
+7. The dry run: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -DryRun`; it must end with
    `DRY RUN: every check passed`.
-7. The start: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run>`. Say the time it started (the
+8. The start: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run>`. Say the time it started (the
    `trainer started` line of `docs/runs/<run>/start.log`).
-8. One commit (rules 17, 30): a `WORKLOG.csv` row (columns `id,date,kind,title,question,what was done,result,produced,decided / next,status`;
+9. One commit (rules 17, 30): a `WORKLOG.csv` row (columns `id,date,kind,title,question,what was done,result,produced,decided / next,status`;
    kind `run`, title `<run>: started`, status `running`; appended with Python's csv writer, `lineterminator='\r\n'`), `STATE.md`'s
    "Running" line, `run.toml`, and the pre-start files (`git add -f` for their `.log` files: `*.log` is ignored).
-9. Tell the owner: open a session and say `monitor <run>` (the skill `monitor-run`).
-10. Stop. Do not wait for the first update (rule 24).
+10. Tell the owner: open a session and say `monitor <run>` (the skill `monitor-run`).
+11. Stop. Do not wait for the first update (rule 24).
 
 ## Stop or resume
 

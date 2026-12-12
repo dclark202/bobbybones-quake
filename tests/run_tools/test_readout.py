@@ -3,6 +3,8 @@ Nth, each check's record and both seats side by side, the FLAG lines; and 3.0e's
 decision: may the monitoring session take its numbers from the readout alone? Seconds, on a folder made here (and 3.0e's own files).
 
     python -m pytest tests/run_tools/test_readout.py      (or: python -m tests.run_tools.test_readout)"""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -11,8 +13,11 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "run"))
+sys.path.insert(0, HERE)
 import readout as R  # noqa: E402
 import runfiles as RF  # noqa: E402
+
+ACCEPT2 = os.path.join(ROOT, "data", "runs", "duel_gru_3_0e_accept2")
 
 
 def test_expand_and_get():
@@ -88,6 +93,89 @@ def test_3_0e_declares_paths_its_records_hold():
         doc = json.load(open(chk, encoding="utf-8"))
         for c in R.columns(ro["check"] + ro["check_trend"]):
             assert RF.get_path(doc, c) is not RF.MISSING, c
+
+
+# ---- --paths and --path (W-141): the session fetches any number by its path, without writing code ----
+
+def _readout(*args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = R.main(list(args))
+    return rc, buf.getvalue()
+
+
+def _fake_series():
+    from fake_run import Fake
+    f = Fake()
+    for u in range(1, 41):
+        f.rec(u, d30e={"x": {"a": 0.0, "b": 2.0 + u}}, legs={"speed": [0, 300 + u]})
+    f.check(22, 70, 130, speed=(310.0, 300.0))
+    f.check(42, 120, 80, speed=(290.0, 305.0))
+    os.makedirs(f.p("checks", "u62"))                                       # a check being played: no result yet
+    return f
+
+
+def test_leaf_paths_and_list_index():
+    d = {"a": {"b": 1, "c": [2.5, {"d": True}], "e": "text", "f": None}, "g": 0.25}
+    assert list(RF.leaf_paths(d)) == [("a.b", 1), ("a.c.0", 2.5), ("a.c.1.d", True), ("g", 0.25)]   # strings and empty left out
+    assert RF.get_path(d, "a.c.1.d") is True and RF.get_path(d, "a.c.0") == 2.5
+    assert RF.get_path(d, "a.c.2") is RF.MISSING and RF.get_path(d, "a.b.0") is RF.MISSING
+
+
+def test_paths_lists_every_number_of_the_newest_update_and_of_a_check():
+    f = _fake_series()
+    rc, out = _readout("--run", "9.9t", "--root", f.root, "--paths")
+    lines = out.splitlines()
+    assert rc == 0 and lines[0].startswith("9 paths in the newest update record: update 40 (run-update 39)")
+    assert "d30e.x.b = 42" in lines and "legs.speed.1 = 340" in lines and "kl = 0.01" in lines
+    rc, out = _readout("--run", "9.9t", "--root", f.root, "--paths", "--check", "u42")
+    lines = out.splitlines()
+    assert lines[0].startswith("8 paths in ") and "(update 40)" in lines[0]
+    assert "summary.win_rate = 0.6" in lines and "summary.won = 120" in lines
+    assert "summary.seats.{he,opponent}.speed = 290 | 305" in lines              # both seats on one line
+    assert "summary.seats.{he,opponent}.hit_rates.rl = 0.46 | 0.43" in lines
+    assert not [ln for ln in lines if ln.startswith("summary.seats.he.")]       # never a seat alone
+    rc, out = _readout("--run", "9.9t", "--root", f.root, "--paths", "--check", "u62")
+    assert rc == 1 and "no result" in out
+
+
+def test_path_series_over_updates_and_checks():
+    f = _fake_series()
+    rc, out = _readout("--run", "9.9t", "--root", f.root, "--path", "d30e.x.{a,b}", "summary.seats.he.speed", "summary.win_rate",
+                       "--every", "10")
+    lines = out.splitlines()
+    assert "  c1   d30e.x.a" in lines and "  c2   d30e.x.b" in lines
+    rows = [ln.split() for ln in lines if ln.strip() and ln.split()[0] in ("start", "10", "20", "30", "40", "1")]
+    assert rows[0] == ["start", "-", "-", "-"]                                  # the start's last record: no d30e in it
+    assert [r[0] for r in rows] == ["start", "10", "20", "30", "40"]
+    assert rows[2] == ["20", "19", "0", "22"]
+    assert "  k1   summary.seats.{he,opponent}.speed" in lines and "  k2   summary.win_rate" in lines
+    assert [ln.split() for ln in lines if ln.split() and ln.split()[0] in ("u22", "u42", "u62")] == [
+        ["u22", "20", "310", "|", "300", "0.35"], ["u42", "40", "290", "|", "305", "0.6"], ["u62", "60", "no", "result", "yet"]]
+    rc, out = _readout("--run", "9.9t", "--root", f.root, "--path", "d30e.x.b", "--check-series")
+    ups = [ln.split()[0] for ln in out.splitlines()[2:]]
+    assert ups == ["update", "start", "20", "40"]                               # the checks' updates (60 not reached) and the last
+
+
+def test_paths_and_path_on_3_0e_live():
+    """on 3.0e's live folder (when on this machine): --paths lists numbers its newest record holds, each path read back by --path's
+    reader to the value shown"""
+    run_doc = RF.load_run("3.0e")
+    if not os.path.exists(os.path.join(RF.run_folder(run_doc), "metrics.jsonl")):
+        return
+    rc, out = _readout("--run", "3.0e", "--paths")
+    lines = out.splitlines()
+    assert rc == 0 and int(lines[0].split()[0]) == len(lines) - 1 > 1000
+    mj = os.path.join(RF.run_folder(run_doc), "metrics.jsonl")
+    for p in ("d30e.real game.frag_share.lg", "d30e.without lightning and plasma.rail_shots_a_minute_owning_rail",
+              "plan.changes.back_2s", "rail.hit_rate.far", "pull.floor"):
+        assert [ln for ln in lines if ln.startswith(p + " = ")], p
+    rc, out = _readout("--run", "3.0e", "--path", "d30e.real game.frag_share.{rl,rg,lg}")
+    assert rc == 0 and "  c3   d30e.real game.frag_share.lg" in out and "\n start " in out
+    if os.path.exists(os.path.join(ACCEPT2, "checks", "u247", "check.json")):
+        rc, out = _readout("--run", "3.0e", "--folder", ACCEPT2, "--path", "summary.win_rate",
+                           "summary.seats.{he,opponent}.weapons_by_round.real game.frag_share.lg")
+        assert [ln.split() for ln in out.splitlines() if ln.strip().startswith("u247")] == [["u247", "2", "0.175", "0.8075", "|", "0.9127"]]
 
 
 if __name__ == "__main__":
