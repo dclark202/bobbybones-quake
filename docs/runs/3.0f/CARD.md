@@ -114,6 +114,20 @@ on his hands.
 - **The start is proven by a check, not an ablation:** with the three start changes above undone or rewired, the start save
   plays 200 games against 3.0d's end before the run; it must be level.
 
+## Decided 12-12, second round (W-149)
+
+- **The counterfactual is weapon-conditional** (owner: "It should be weapon conditional yes"): each weapon is scored at its own
+  aim point, with his present aiming error carried over to it. Assumed: he would aim the other weapon as well as this one.
+- **He chooses; the answer teaches** (owner: "A"): the chooser's scores are his odds and the simulator's difference moves them.
+  Fallback if he still leaves the rail in the bag: the choice made from the estimates directly.
+- **The usual pay still acts on the weapon choice, at a small share,** so the new signal leads (owner: "yes").
+- **The weapon is drawn first and the body keys read its row** (owner: "yes, I move differently depending on my weapon"). The
+  order becomes: weapon, body keys, turn and pitch, fire.
+- **Accepted:** an off-hand weapon's aim layer does not train; rockets' hit rate is watched (owner: "ok, this is just something
+  we accept").
+- **Changing weapon often is not a fault** (owner: "there's no problem at all with changing weapons 28 times a minute"). No
+  line in this card treats the number of switches as an alarm.
+
 ## The network as it is, read from the code for this card (12-12)
 
 - **His memory:** 907 inputs through an encoder and an attention part into one recurrent memory of 512
@@ -224,4 +238,4 @@ with what the design session has checked:
 ## Record
 
 - 2026-12-12: outline written (W-146); fire or hold, the weapon choice inside the mechanism, the stretch item and Gemini's
-  post mortem added (W-147); the decisions of 12-12, the network as read, and the parts the idea needs (W-148). Idea decided W-145; the drill rejected W-143; ownership W-142.
+  post mortem added (W-147); W-149's decisions; the decisions of 12-12, the network as read, and the parts the idea needs (W-148). Idea decided W-145; the drill rejected W-143; ownership W-142.
