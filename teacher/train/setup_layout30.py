@@ -140,7 +140,7 @@ def _inspect_ck0(ctx):
     if bad_:
         raise SystemExit("the save is outside 3.0c's configuration (teacher.torch_policy): {}".format("; ".join(bad_)))
     TP_input_list(ck0_, p_path, ctx.E_)
-    TP.set_layouts(ck0_)
+    ctx.NET_LAYOUTS = TP.layouts_of(ck0_)                    # (3.0f, F-04) the network's layouts: its own, from the save (Policy(layouts))
     ctx.MA_CK = (ck0_.get("move_aim"), TP.has_move_aim(ck0_["model"]))
     ctx.ATT = ck0_.get("attn")
     require(ck0_.get("head") is None and ck0_.get("slow") is None, "the save has a v0.4 head or slow halves: 3.0c's network has neither")

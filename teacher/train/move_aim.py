@@ -27,6 +27,11 @@ Version 2 (3.0e, card 18, decided 12-11, W-124, W-125): the aim and the trigger 
 Every version-2 weight starts at zero, so a version-2 part made from a version-1 one adds, on every frame, exactly what that one adds. A
 version-1 part reads no row and no weapon (a row given to it is not read): 3.0d's end, the control and every league file keep it.
 
+Version 3 (3.0f, the review's F-04; stage S3 built its gate and loader only): version 2's shape (reads_row: the row, the facts after the
+turn, the per-weapon layers, exactly as version 2) and its own "v3" block: a config entry "v3" (its names) and a module part.v3 whose
+weights' names start with V3_PFX. Both empty until stage S4 adds its parts; teacher/policy_check.py zeroes the block where a version-1
+or -2 file is loaded into a version-3 network (zero_move_aim_v3).
+
 The order inside a frame (the draw) and the learner's recomputation of the same scores from what was stored are `play_scores` and
 `learn_scores` below: the learner's scores are the played ones when it is given the same z, the keys that played, the weapon that played
 and its row, and the steps drawn."""
@@ -42,6 +47,8 @@ WEIGHT = 0.01
 SEED = 3004                                                  # the hidden layers' own stream (made without a draw from the caller's)
 N_WEAPONS = 9                                                # the game's weapons, in its order (RL, RG, LG, MG, SG, GL, PG, HMG, G)
 ROW_PFX = "wrow."                                            # (version 2) the part's own names of its weapon-row weights
+VERSIONS = (1, 2, 3)                                         # (3.0f) the part's versions; 3: version 2's shape and its own "v3" block
+V3_PFX = "v3."                                               # (version 3) the part's own names of its v3 block's weights (stage S4's)
 
 
 def _head(n_in, hid, n_out):
@@ -78,15 +85,18 @@ def _per_weapon(w, b, x, wpn):
 class MoveAim(nn.Module):
     """the part: keys, aim and fire heads; version 2 with the weapon row (see the module's note)"""
 
-    def __init__(self, memory=MEMORY, hidden=(64, 64, 32), dims=DIMS, seed=SEED, version=1, row=None, after=None):
+    def __init__(self, memory=MEMORY, hidden=(64, 64, 32), dims=DIMS, seed=SEED, version=1, row=None, after=None, v3=None):
         super().__init__()
         self.memory, self.hidden, self.dims = int(memory), tuple(int(h) for h in hidden), tuple(int(d) for d in dims)
         self.version = int(version)
-        if self.version not in (1, 2):
-            raise ValueError("the movement-and-aim part has versions 1 and 2, not {}".format(version))
-        self.row = tuple(str(x) for x in row) if self.version == 2 else ()
-        self.after_cols = tuple(str(x) for x in after) if (self.version == 2 and after) else ()
-        if self.version == 2 and not (self.row and self.after_cols):
+        if self.version not in VERSIONS:
+            raise ValueError("the movement-and-aim part has versions {}, not {}".format(", ".join(map(str, VERSIONS)), version))
+        self.row = tuple(str(x) for x in row) if self.reads_row else ()
+        self.after_cols = tuple(str(x) for x in after) if (self.reads_row and after) else ()
+        if self.version == 3 and v3 is None:
+            raise ValueError("a version-3 part's config carries its own v3 block (its names; empty until stage S4 fills it)")
+        self.v3_cfg = dict(v3) if self.version == 3 else None   # (3.0f) version 3's own names, as its config carries them
+        if self.reads_row and not (self.row and self.after_cols):
             raise ValueError("a version-2 part reads a weapon row and the trigger's facts after the turn: their columns by name "
                              "(game/weapon_rows.py COLUMNS, AFTER_COLUMNS)")
         with torch.random.fork_rng(devices=[]):              # (the caller's random stream after it is the one without the part)
@@ -95,16 +105,24 @@ class MoveAim(nn.Module):
             self.aim = _head(self.memory + N_PLAYED, self.hidden[1], self.dims[3] + self.dims[4])
             self.fire = _head(self.memory + N_PLAYED + N_STEP, self.hidden[2], 1)
         self.wrow = (RowPart(len(self.row), self.hidden[1], self.hidden[2], self.dims[3] + self.dims[4], after=len(self.after_cols))
-                     if self.version == 2 else None)
+                     if self.reads_row else None)
+        self.v3 = nn.Module() if self.version == 3 else None   # (3.0f) version 3's own weights (V3_PFX): none until stage S4 adds them
         off = [0]
         for d in self.dims:
             off.append(off[-1] + d)
         self.off = tuple(off)                                # where each of the six outputs' scores begin in the hands' scores
 
+    @property
+    def reads_row(self):
+        """(3.0e; 3.0f) the part reads the weapon row and the trigger's facts after the turn: version 2, and version 3 (version 2's shape)"""
+        return self.version >= 2
+
     def config(self):
         c = dict(memory=self.memory, hidden=list(self.hidden), dims=list(self.dims))
-        if self.version == 2:
-            c.update(version=2, row=list(self.row), after=list(self.after_cols))
+        if self.reads_row:
+            c.update(version=self.version, row=list(self.row), after=list(self.after_cols))
+        if self.version == 3:
+            c.update(v3=dict(self.v3_cfg))
         return c
 
     def _row(self, z, row):
@@ -125,14 +143,14 @@ class MoveAim(nn.Module):
 
     def _aim_hidden(self, z, played11, row=None):
         pre = self.aim[0](torch.cat([z, played11.to(z.dtype)], -1))
-        if self.version == 2:
+        if self.reads_row:
             pre = pre + self._row(z, row) @ self.wrow.aim_in.T
         return self.aim[1](pre)
 
     def _fire_hidden(self, z, played11, turn_deg, pitch_deg, row=None, after=None):
         st = step_numbers(turn_deg, pitch_deg).to(z.dtype)
         pre = self.fire[0](torch.cat([z, played11.to(z.dtype), st], -1))
-        if self.version == 2:
+        if self.reads_row:
             pre = pre + self._fire_in(z, row, after) @ self.wrow.fire_in.T
         return self.fire[1](pre)
 
@@ -208,7 +226,7 @@ class MoveAim(nn.Module):
         adds of the aim and the fire"""
         with torch.no_grad():
             adds = [self.keys_add(z), self.aim_add(z, played11, row, wpn), self.fire_add(z, played11, turn_deg, pitch_deg, row, wpn, after)]
-            if self.version == 2:
+            if self.reads_row:
                 adds += [self.aim_weapon(z, played11, row, wpn), self.fire_weapon(z, played11, turn_deg, pitch_deg, row, wpn, after)]
             return [float((ad.float() ** 2).mean().sqrt()) for ad in adds]
 
@@ -241,7 +259,7 @@ def play_scores(part, lg, z, draw_keys, keys_played, draw_aim, turn_table, pitch
     weapon that played [N] or None, its row [N, width] or None, the facts after the turn or None)."""
     lg = part.with_keys(lg, z)
     wpn = row = None
-    if part.version == 2:
+    if part.reads_row:
         drawn4, key = draw_keys(lg)
         kp, wpn = keys_played(drawn4, key)
         wpn = torch.as_tensor(wpn, dtype=torch.long, device=z.device)
@@ -252,7 +270,7 @@ def play_scores(part, lg, z, draw_keys, keys_played, draw_aim, turn_table, pitch
     p11 = eleven(kp).to(z.device)
     lg = part.with_aim(lg, z, p11, row, wpn)
     t_i, p_i = draw_aim(lg)
-    after = after_of(t_i, p_i, wpn).to(z.device) if part.version == 2 else None
+    after = after_of(t_i, p_i, wpn).to(z.device) if part.reads_row else None
     lg = part.with_fire(lg, z, p11, turn_table[t_i], pitch_table[p_i], row, wpn, after)
     return lg, p11, t_i, p_i, drawn4, wpn, row, after
 
@@ -278,7 +296,7 @@ def load(d):
 
 
 def make(cfg):
-    """a part of the shape a save's config names (version 1 when it names none)"""
+    """a part of the shape a save's config names (version 1 when it names none; version 3 with its own "v3" block)"""
     c = dict(cfg or {})
     return MoveAim(memory=c.get("memory", MEMORY), hidden=c.get("hidden", (64, 64, 32)), dims=c.get("dims", DIMS),
-                   version=int(c.get("version", 1)), row=c.get("row"), after=c.get("after"))
+                   version=int(c.get("version", 1)), row=c.get("row"), after=c.get("after"), v3=c.get("v3"))

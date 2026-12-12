@@ -167,10 +167,9 @@ def _resume_checkpoint(ctx):
 def setup_net(ctx):
     """Build Policy, optimizer, named groups, and resume policy.pt / opt.pt."""
     a, dev = ctx.a, ctx.dev
-    ctx.UGM = TP.ugm_for(dev)
     ctx.load_net = _make_load_net(ctx)
     for k_ in ("ATT", "TRK_L", "BEL_L", "TRZ_L", "AH_L", "CTL_L", "H2L", "RF_L", "UNI"):   # the trainer's layouts are the network's
-        t_ = getattr(TP, k_)                                 # (the save's; its legs_unify holds three dials torch_policy plays at 0 only)
+        t_ = ctx.NET_LAYOUTS[k_]                             # (the save's; its legs_unify holds three dials torch_policy plays at 0 only)
         if k_ == "UNI":
             require(all(float(t_.get(d_) or 0.0) == 0.0 for d_ in ("pos_yaw", "soft_floor", "unmap_fade")),
                     "the save's legs_unify dials pos_yaw, soft_floor, unmap_fade are not all 0: {}".format(
@@ -182,7 +181,8 @@ def setup_net(ctx):
             "the game's or the save's shapes are not the network's: aux questions {} / {}, memory {} / {}, outputs {} / {}, movement "
             "inputs {} / {}".format(tuple(ctx.AUX_NEW), tuple(TP.AUX_NEW), ctx.H, TP.H, tuple(ctx.ACTION_DIMS), tuple(TP.ACTION_DIMS),
                                     ctx.LEGS_D, TP.LEGS_D))
-    pol = TP.Policy()
+    pol = TP.Policy(ctx.NET_LAYOUTS)                         # (3.0f, F-04: the network holds its own layouts)
+    ctx.UGM = TP.ugm_for(pol, dev)
     if ctx.MA_ON:
         TP.add_move_aim(pol, ctx.MA_CK[0])
     elif ctx.MA_CK[1]:

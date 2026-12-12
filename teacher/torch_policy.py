@@ -12,7 +12,10 @@ THE API
     net, wv, ck = TP.load(path_or_checkpoint, device="cpu")
         the save's network (Policy, every weight by load_state_dict(strict=True)) and its shadow win value (win_value's module, the save's
         top-level "win_value", strict); refuses a save outside 3.0c's configuration (teacher/train/save30.py check_config and check_torch here);
-        the layouts (ATT, TRK_L, ...) are the save's own (set_layouts). ck: the checkpoint dict.
+        the layouts (ATT, TRK_L, ...) are the save's own, held by the network (net.layouts: policy_check.LAYOUTS; 3.0f, F-04: saves of other
+        layouts load and play side by side in one process). ck: the checkpoint dict.
+    Policy(layouts) the network of these layouts (policy_check.layouts_of(ck)); net.parts: the parts it holds beyond 3.0c's own
+      (policy_shape.PARTS); net.ugm: its legs guide's maps a device (policy_check.ugm_for)
     net.step(x, h, xl=None, bt=None, g2=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
       (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
       to are "never" (wkey_mask, read from x); wkey_rule(statement, obs_mean, obs_var), wkey_usable(x, rule), wkey_mask(lg, x, rule)
@@ -38,7 +41,7 @@ THE API
 
 THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and what it read)
     ACTION_DIMS (3,3,3,61,35,2,10,2,2,2,17,2,3)  2377 E_.ACTION_DIMS (duel_env_ffa30c); the save's action_dims
-    OBS_DIM 907                 2377 E_.OBS_DIM (list 30c); the save's attn obs_dim
+    (OBS_DIM                    2377 E_.OBS_DIM: not a constant here since 3.0f; each network's inputs are its layouts' ATT obs_dim)
     V_HEAD 2                    2379 a constant
     JE True                     2380 E_.JE_ON (JUMP_EVERY=1 in train.cmd)
     KS_ON True                  2381 --key-sets 1
@@ -49,7 +52,7 @@ THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and wh
     HAND_O 107, HAND_D 10       2444 sum(ACTION_DIMS[:6]), ACTION_DIMS[6]
     H 512                       2603 --hidden (default 512)
     HAS_CELLS False             2606 E_.CELL_COLS is None                         (trimmed: cell, CELL_DIM)
-    ATT the save's "attn" with btok 69   2652, 2853 (the save's own; btok = btoken dim 69)
+    ATT the save's "attn" with btok      2652, 2853 (the save's own; btok = its btoken dim, 69 in every save before 3.0f)
     ATT_MEM False               2688 no "mem" in ATT, no --attn-mem-query
     SLOW None                   2697 no "slow" in the save                        (trimmed: slow, slowmem_)
     LONG True                   2709 --long-gamma 0.9998 > 0 (no name here since W-073: v2 is always made)
@@ -58,7 +61,7 @@ THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and wh
     AUX_NN near 34              2716 2 x len(E_.INTENTS) (17)
     BEL True, BEL_L the save's "belief"   2794-2797 (--brain-fade 0: no fade entry)
     TRK True, TRK_L the save's "track" with weights --track-parts, src belief, inp 256   2815-2821
-    TRK_IN 256                  2824 BEL_L hid
+    (TRK_IN                     2824 BEL_L hid: since 3.0f each network's own, its TRK_L inp, the brain's width)
     TRZ True, TRZ_L the save's "track_z" with weights --track-z    2830-2837
     RF True, RF_L the save's "rule_fade" with readers True (E_.BRAIN_READ), blind True (E_.BLIND_BRAIN)   2863-2872
     RULE_FADE_G 1.0             7544 RF_G at the save (the save's rule_fade g; the ramp had ended)
@@ -72,7 +75,7 @@ THE CONSTANTS (3.0c's values; "read" says where: main()'s line at 47f2017 and wh
     H2 True, H2L the save's "head2" with ctrl_src "belief"  3072-3096
     POL_LEGS_IN True            3111 E_.LEGS_IN, no --no-legs-branch
     UNI the save's "legs_unify" (main() remakes it with LU_.layout and mid30_turn_map: equal, proof 6a)   3114-3131
-    UGM LU_.GuideMaps(UNI, dev) 3855 (UNI's gate on); here one a device (ugm_for)
+    UGM LU_.GuideMaps(UNI, dev) 3855 (UNI's gate on); here one a device on each network (net.ugm, ugm_for)
     NO_SW True                  3134 --no-switch 1
     HD_I0 123, HD_W0 142        3147-3148
     MID30 True, MID_IDX_T None  3156-3160 --turn-mid30 1                         (trimmed: the 2.4h midpoint gate)
@@ -113,14 +116,13 @@ from teacher.policy_shape import (ABSENT_OUT, ACTION_DIMS, BRAIN_PFX, BTOK_GATE,
                                     LEGS_SMOOTH_M, MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)   # shape, read as TP.<name>)
 from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
     _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
-    layouts_of, load, load_net, move_aim_version, player_settings, pull_floor, set_layouts, ugm_for, zero_move_aim,
-    zero_move_aim_row,
+    LAYOUTS, layouts_of, load, load_net, move_aim_version, net_of, player_settings, pull_floor, ugm_for, zero_move_aim,
+    zero_move_aim_row, zero_move_aim_v3,
 )
 from teacher import track as track_
 from teacher import track_z as trz_
 from teacher import win_value as win_value_  # noqa: F401 (TP.win_value_: the loader's)
 
-OBS_DIM = 907
 V_HEAD = 2
 JE = True
 KS_ON = True
@@ -131,13 +133,10 @@ LEGS_KEYS = (True, True, True, False)
 HAND_O, HAND_D = 107, 10
 AUX_NEW = ("near",)
 AUX_NN = dict(near=34)
-TRK_IN = 256
 NO_SW = True
 HD_I0, HD_W0 = 123, 142
 ZM_O = 119
 HOLD_I0, HOLD_N = 9, 8                                       # (3.0d, A3) the pros' eight holding places among the 17 targets (the game's HOLD_INTENT, HOLD_SLOTS)
-# the layouts: the save's own (set_layouts), as main() read them on --resume
-ATT = TRK_L = BEL_L = TRZ_L = AH_L = CTL_L = H2L = RF_L = UNI = INPUTS_CK = UGM = None
 MID30_CACHE = {}
 assert sum(ACTION_DIMS[:6]) == HAND_O and ACTION_DIMS[6] == HAND_D and sum(ACTION_DIMS[:I_HEAD]) == HD_I0 and sum(ACTION_DIMS[:12]) == HD_W0
 assert sum(ACTION_DIMS[:8]) == ZM_O
@@ -350,11 +349,19 @@ def mid30_off(g_, dev_, dt_):                                # [3163-3170]
 
 
 class Policy(nn.Module):                                     # [3246-3562]
-    def __init__(self):
+    def __init__(self, layouts):
+        """layouts: the network's own (policy_check.layouts_of of its save: every name of policy_check.LAYOUTS), kept as self.layouts and
+        read by everything that makes or plays this network (3.0f, F-04: no layout belongs to the process)"""
         super().__init__()
-        _uni = UNI
+        if set(layouts) != set(LAYOUTS):
+            raise ValueError("a network's layouts are policy_check.LAYOUTS's names: given {}".format(sorted(layouts)))
+        self.layouts = dict(layouts)
+        L = self.layouts
+        self.parts = ("rdr_emb",)                            # (its parts beyond 3.0c's own, policy_shape.PARTS: add_move_aim adds its own)
+        self.ugm = {}                                        # (its legs guide's maps a device: ugm_for)
+        _uni = L["UNI"]
         self._uni = _uni
-        self.attn = attn_.make_module(ATT, 256)
+        self.attn = attn_.make_module(L["ATT"], 256)
         self.attn.bgate = BTOK_GATE                          # [7499] the brain token's gate (a plain number of the attention part)
         self.v2 = nn.Linear(H, 2)                            # (LONG) the pay for items and stack, counted as far as the fight's and two minutes ahead
         nn.init.zeros_(self.v2.weight)
@@ -363,7 +370,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         class PrefixLinear(nn.Linear):                       # (1.8, a cleaned list) the layer reads the first in_features of what it is given
             def forward(self, x_):
                 return nn.functional.linear(x_[..., :self.in_features], self.weight, self.bias)
-        e0_ = PrefixLinear(int(INPUTS_CK["n_hands"]), 256)
+        e0_ = PrefixLinear(int(L["INPUTS_CK"]["n_hands"]), 256)
         self.enc = nn.Sequential(e0_, nn.Tanh(), nn.Linear(256, 256), nn.Tanh())
         self.gru = nn.GRUCell(256, H)
         self.pi = nn.Linear(H, sum(ACTION_DIMS))
@@ -380,11 +387,11 @@ class Policy(nn.Module):                                     # [3246-3562]
             nn.init.zeros_(l_.weight)
             nn.init.zeros_(l_.bias)
             setattr(self.aux, h_, l_)
-        self.track = track_.make_module(TRK_IN, TRK_L)       # (--track) the belief readout (sim/track.py)
-        self.belief = belief_.make_module(BEL_L)             # (--belief) the belief memory
-        self.trackz = trz_.make_module(int(TRZ_L["inp"]), TRZ_L)    # (--track-z) the readout's second part
-        self.ahead = ahead_.make_module(int(AH_L["inp"]), AH_L)     # (--ahead) the readout of what comes next
-        self.control = control_.make_module(CTL_L)           # (--control) the readout "in control"
+        self.track = track_.make_module(int(L["TRK_L"]["inp"]), L["TRK_L"])   # (--track) the belief readout (sim/track.py)
+        self.belief = belief_.make_module(L["BEL_L"])        # (--belief) the belief memory
+        self.trackz = trz_.make_module(int(L["TRZ_L"]["inp"]), L["TRZ_L"])    # (--track-z) the readout's second part
+        self.ahead = ahead_.make_module(int(L["AH_L"]["inp"]), L["AH_L"])     # (--ahead) the readout of what comes next
+        self.control = control_.make_module(L["CTL_L"])      # (--control) the readout "in control"
         with torch.random.fork_rng(devices=[]):              # (--legs-feat) the legs' features into his fast GRU (made without a draw)
             self.legs_door = nn.Linear(_uni["hid"], _uni["enc"])
         nn.init.zeros_(self.legs_door.weight)
@@ -397,7 +404,7 @@ class Policy(nn.Module):                                     # [3246-3562]
             nn.init.zeros_(getattr(self, n_).bias)
         self.rfg = RULE_FADE_G                               # (--rule-fade) the gate: a plain number, not a weight; the mask made for it
         self.rf_m = None
-        self.head2 = head2_.make_module(H2L)                 # (--head2) sim/head2.py
+        self.head2 = head2_.make_module(L["H2L"])            # (--head2) sim/head2.py
         self.rdr_emb = nn.Parameter(torch.zeros(256))        # (2.2e, RDRILL) the hands told "a drill": kept in the saves; nothing adds it
         #                                                      since W-073 (no drill runs: the workers never had one in 3.0d)
         self.turn_mid_g = TURN_MID_G
@@ -415,7 +422,7 @@ class Policy(nn.Module):                                     # [3246-3562]
             return x
         if self.rf_m is None or self.rf_m[0] != (g_, 0.0, 0.0) or self.rf_m[1].device != x.device:
             m_ = torch.ones(x.shape[-1], dtype=torch.float32)
-            m_[torch.as_tensor(RF_L["cols"], dtype=torch.long)] = float(np.float32(1.0 - g_))
+            m_[torch.as_tensor(self.layouts["RF_L"]["cols"], dtype=torch.long)] = float(np.float32(1.0 - g_))
             self.rf_m = ((g_, 0.0, 0.0), m_.to(x.device))
         return x * self.rf_m[1].to(x.dtype)
 
@@ -446,7 +453,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         what the gate and the motor layer add to his logits (a function of his memory) or None); the branch under the gradient (NO_SW)"""
         if xl is None:
             return None, None
-        ugm_ = ugm_for(xl.device)
+        ugm_ = ugm_for(self, xl.device)
         uni_ = self._uni
         h2, lgl = LU_.t_branch(self.legs, xl, grad=NO_SW)     # (--no-switch: under the gradient, the branch learns through them)
         ok = LU_.t_way(xl)

@@ -130,7 +130,6 @@ class TracedStep:
 
     def key(self, x, h, xl, bt, g2, ab):
         """(values, objects): everything the trace holds as fixed (see the class's note); the objects compared by identity"""
-        from teacher import torch_policy as TP
         net, at = self.net, self.net.attn
         gate = getattr(at, "gate", None)
         sig = lambda t: None if t is None else (tuple(t.shape), t.dtype, str(t.device), bool(t.requires_grad))   # noqa: E731
@@ -140,7 +139,7 @@ class TracedStep:
                 float(getattr(net, "turn_mid_g", 0.0)), bool(at.fast_emb),
                 None if gate is None else (gate._version, gate.data_ptr()), bool(net.training), bool(at.training),
                 torch.is_grad_enabled(), torch.is_inference_mode_enabled())
-        objs = (TP.RF_L, TP.UNI, TP.UGM.get(str(x.device)) if isinstance(TP.UGM, dict) else None)
+        objs = (net.layouts["RF_L"], net.layouts["UNI"], net.ugm.get(str(x.device)))   # (3.0f, F-04: the network's own layouts)
         return vals, objs
 
     def _same(self, k):
@@ -226,7 +225,7 @@ class TorchSide:
         assert tuple(self.dims) == tuple(TP.ACTION_DIMS)
         self.mean, self.var = np.asarray(ck["obs_mean"]), np.asarray(ck["obs_var"])
         self.inv_std = 1.0 / np.sqrt(self.var + 1e-8)
-        self.H2L, self.BEL_L = TP.H2L, TP.BEL_L
+        self.H2L, self.BEL_L = self.net.layouts["H2L"], self.net.layouts["BEL_L"]   # (3.0f, F-04: its own network's layouts)
         self.TRK_L = self.H2L["trk22"]
         self.btokL = ck["btoken"]
         rf = ck.get("rule_fade") or {}

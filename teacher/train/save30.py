@@ -3,8 +3,8 @@ integration, d30i): what a save must hold to be played by 3.0c's network (check_
 the run), its [player] block (eyes, hand, keys, senses, targets) from its own record.
 
     check_config(ck) -> [(what, holds)]          refuse a save for which one does not hold
-    statement_of(ck, path) -> (statement, list)   the save's inputs by name (list 30d or 30e: teacher/train/inputs_30d.py, inputs_30e.py);
-                                                  any other list refused
+    statement_of(ck, path) -> (statement, list)   the save's inputs by name (list 30d, 30e or 30f: teacher/train/inputs_30d.py,
+                                                  inputs_30e.py; 30f for now 30e's); any other list refused
     record_of(ck) -> dict                         what player_block reads of a save
     player_block(record, list_name) -> (block, sources)
     player_flat(block) -> {name: value}           the block as one table, as a save holds it and the game's set_seat_block takes it"""
@@ -16,10 +16,11 @@ import numpy as np
 from teacher import head2
 from teacher.train import inputs_30d, inputs_30e
 
-STATEMENTS = {"30d": inputs_30d, "30e": inputs_30e}          # (3.0e: list 30e, 30d's with the ten "weapon choice" inputs; a 30d save plays
-#                                                              in the checks and on the server as it is, and in 3.0e's run converted to 30e by
+STATEMENTS = {"30d": inputs_30d, "30e": inputs_30e,         # (3.0e: list 30e, 30d's with the ten "weapon choice" inputs; a 30d save plays
+              "30f": inputs_30e}                             # in the checks and on the server as it is, and in 3.0e's run converted to 30e by
 #                                                              teacher/train/make_start_30e.py; a 3.0c-era save is converted to 30d first,
-#                                                              teacher/train/make_start_30d.py)
+#                                                              teacher/train/make_start_30d.py). (3.0f, F-04) list 30f: for now list 30e's
+#                                                              names and widths exactly; stage S6 gives it its own module and content
 
 # the first repository's code defaults at 3.0c's code (47f2017, sim/duel_env_ffa.py) for the per-player names a save's record leaves unset
 DEFAULTS_47F2017 = dict(AIM5_LEAD=0.0, PERCEPT_SPEED_MAX=1.5, PERCEPT_SPEED_MAX_LG=0.0, PERCEPT_SPEED_MAX_RG=0.001, HB_CODIR=0.0,

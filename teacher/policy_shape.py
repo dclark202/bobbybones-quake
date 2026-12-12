@@ -1,5 +1,6 @@
 """The shape and the fixed dials of 3.0c's network: the one definition, imported by teacher/torch_policy.py (the network) and
-teacher/policy_check.py (the check of a save against it)."""
+teacher/policy_check.py (the check of a save against it). What differs from network to network (its layouts: policy_check.LAYOUTS)
+is each network's own (Policy.layouts), never a value here."""
 H = 512                                                      # his fast memory's width
 ACTION_DIMS = (3, 3, 3, 61, 35, 2, 10, 2, 2, 2, 17, 2, 3)  # the outputs' widths (forward ... way)
 LEGS_D = 66                                                  # the movement network's inputs a seat
@@ -14,3 +15,11 @@ ABSENT_OUT = -1e4                                            # (3.0e, change 19)
 LEGS_SMOOTH_M = 0.0                                          # the legs guide's exact turn map
 BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")   # the brain's parameters' names
 MOVE_AIM_PFX = "move_aim."                                   # (3.0d, B) the movement-and-aim part's parameters' names
+# (3.0f, F-04) the parts a network may hold beyond 3.0c's own, each by the prefix of its parameters' names: the one table of the keys a
+# file and a network may differ by (teacher/policy_check.py load_net; what each does where a file lacks it: policy_check.FILL). A key
+# outside 3.0c's network and outside every prefix here is refused. Each network carries its own entry: Policy.parts, the names of the
+# parts it holds
+PARTS = dict(
+    rdr_emb="rdr_emb",                                       # (2.2e) the rail drill's vector: ten of the league's anchors predate it
+    move_aim=MOVE_AIM_PFX,                                   # (3.0d) the movement-and-aim part: no league file before 3.0d has it
+)
