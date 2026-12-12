@@ -1,3 +1,59 @@
+# ANSWERS to the numbered questions below (the design session, 2026-12-12, W-165)
+
+Each is a hand-set choice of the design session unless marked "owner"; each goes in the card's hand-set table with what would
+show it wrong. The owner has been told of 3, 16 and 17 (W-165).
+
+1. **Both.** Each signal's term is gated per output as PPO gates: where that output's own chance ratio against the played
+   odds has already moved past 1 plus or minus the trainer's clip in the direction the signal pushes, the signal's gradient
+   on that frame is zero. And the size of the signal's whole gradient is capped (2).
+2. **The cap:** a signal's gradient norm on the scores of the outputs it trains, over the minibatch, is at most 3 times the
+   norm of the usual pay's whole term on those same scores over the same minibatch; scaled down to the cap when above it.
+   One number for every signal, hand-set.
+3. **A signal's gradient reaches the new parts and the old part that makes that output's scores, and stops at his memory**
+   (the memory is read detached by every counterfactual term). His memory, encoder and attention keep learning from the usual
+   pay only. Reached, each with a pull toward where it started (not toward zero), weight as the click trigger's: the chooser,
+   the triggers, the movement-and-aim part's heads and their rows, the side part's reading layers, and for the dodge the
+   movement part's gate and motor layer (not the movement network itself). Why: the owner wants no risk of a signal blowing
+   up, and the second review (G-02) names the shared memory as what a strong per-frame signal would corrupt. Shown wrong if
+   the signals lead and play does not move: then the memory is the bottleneck and is opened next run.
+4. **The alarm:** a signal's term is scaled down by the cap in more than half the minibatches of an update; or its push is
+   under a hundredth of the usual pay's (it is not teaching).
+5. **The old weapon scores' weights are held (no learning) while their share fades from 1 to 0 over updates 1 to 25.** At
+   update 26 the rows are taken out of the network and out of his saves (rule 7); the weapon key's scores are the chooser's
+   alone from then.
+6. **The step is commanded on the first frame; the second and third frames command nothing.** Noise: the noise he drew on the
+   first frame; none on the two after. "Where the enemy truly is then": his place at the third frame's first substep.
+7. **0 or 1,** as for instant weapons: the settled view's line through the enemy's box placed at the true meeting point; for
+   rockets also within 30 units of the floor point under it; a clear line from the eye.
+8. **The dodge.** (a) A combination's cost is counted against the played one's; the scale is the chooser's (damage / 25).
+   (b) His real yaw and pitch of those four frames. (c) The enemy's real shots are fixed; a hit on an alternative path costs
+   its damage and applies no knockback. (d) As S2 measures: slots of their own if players do not touch in the movement code,
+   else backup and restore; S2 reports the cost before S5 uses the label.
+9. **From his belief:** the brain's predicted margin at the fight's end he lost, by the ledger's definition of a fight.
+10. **No label** for a reading whose arrival lies past the rollout's end. The label's price is the same fading average fed by
+    2a's truth.
+11. **The weapon in his hand: the spread the game drew. Another weapon: the mean.**
+12. **The enemy's box,** at the arc's landing.
+13. **By the code's existing conventions:** the side part one layer of 64 per kind of row, pooled, to the memory's 256; the
+    chooser's hidden width 64 (the aim head's); the every-frame part 128 wide at the part's learning rate; the new readouts
+    at their neighbours' widths and lesson weights. The builder says each number in its report.
+14. **Where he next appears and his place in half a second:** `teacher/ahead.py`, a new horizon and a direction output (its
+    layout changes; S3's per-network layouts carry it). **The rest** ("shooting at me", "in view and turned toward him", the
+    damage each way, the margin, "out of ammo"): the item picker's tracker (`teacher/tracker.py`), beside the health, armor
+    and who-dies-first it already holds.
+15. **In:** the count of the enemy's shots seen or heard by weapon within each brain tick, as a brain input (zero weight at the
+    start).
+16. **Accepted (owner's standing rule: no back compatibility; only 3.0c's and 3.0d's ends and later play here).** A 3.0e save
+    no longer plays as it trained. The local 3.0e play-test image is already built and unaffected.
+17. **W-083 binds the teacher's block too (owner 12-09: "this forces the head to decide and pass that decision to the
+    hands").** The item columns (timers, the race, the route times the item picker lacks) go to the item picker and the fight
+    lever only. The block the hands' parts and his memory read holds no item timer.
+
+**S0 (the deletions) runs after S1 and S3 land,** not before: both are already building (started 17:35 from the design
+session's briefs) and S0 touches the same settings and names.
+
+---
+
 # 3.0f: the build plan
 
 **Status: written 12-12 (W-164) from the card (`docs/runs/3.0f/CARD.md`, decided; the owner's go to build) and the code as it is
