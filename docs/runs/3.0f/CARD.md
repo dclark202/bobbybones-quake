@@ -123,7 +123,7 @@ for lg, mg and plasma").
 
 **B6. The price of a weapon he does not own,** for his item choice (owner: "Good players own all three weapons *most* of the
 time"). On every frame with the enemy in view: how much more the missing weapon would have dealt (A1) than his best owned one,
-or zero. A fading average, the last minute counting most, carried through his deaths and reset at a game's start. One input
+or zero, both as his brain's readout of A1 gives them, never the simulator's truth itself. A fading average, the last minute counting most, carried through his deaths and reset at a game's start. One input
 per weapon to the item picker, starting at zero. Nothing pays him for a pickup and no target is lifted.
 
 **B7. The switch charge and the randomness bonus on the weapon output are removed** (owner: "The counterfactual is a better
@@ -149,10 +149,10 @@ or believed):
 - **the weapon in the enemy's hand,** as last seen, and how old that sighting is (crucial, in the owner's words);
 - the enemy firing, as seen or heard; the height between them, and which of them is higher.
 - **the enemy's weapons and their ammo, kept by his brain** (owner 12-12: "the brain absolutely should be keeping track of
-  enemy weapons in possession and their ammo"). No such belief exists today. The brain gets a new readout, trained on the
-  simulator's truth as its other readouts are (rule 11): for each of the nine weapons, whether the enemy has it and how much
-  ammo he has for it, from what he has seen and heard (the enemy holding, firing or taking a weapon; shots counted; the
-  enemy's deaths).
+  enemy weapons in possession and their ammo"). The teacher's brain already has part of this (`teacher/track.py`): the weapon
+  in the enemy's hand, and which of six weapons he owns (rocket, rail, lightning, plasma, grenade, shotgun), both trained on
+  the simulator's truth. It is widened to all nine weapons and given each one's ammo, from what he has seen and heard (the
+  enemy holding, firing or taking a weapon; shots counted; the enemy's deaths).
 
 **The enemy's weapons are rows of the same weapon knowledge** (owner: "All facts about the weapons should be able to be
 referenced against the 'weapon knowledge' facts that we talked about before"). For each of the nine weapons one enemy row,
@@ -167,6 +167,24 @@ weapons' is also a good thing. These are beliefs but can easily be confirmed whe
 the simulator's truth, each a live fact in the enemy's row of the weapon in his hand: **the enemy is reloading** (the seconds
 until his weapon can fire again, from the shots he saw or heard and that weapon's time between shots) and **the enemy is
 changing weapon** (the switch time running). Both can be checked against what he sees.
+
+**A sweep of the brain's readouts for what the weapon choice still lacks** (owner 12-12: "do a quick sweep for any
+additional missed brain readouts"; read from `teacher/track.py`, `track_z.py`, `ahead.py`, `control.py` and
+`docs/design/BRAIN.md` section 5). The teacher's brain holds today: the enemy's place and velocity with spreads, his stack as
+one band of health and armor together, the weapon in his hand, six owned weapons, the zone he is in, his speed and direction,
+his place in 1, 2 and 4 s, what he is going for, when he next appears, the race for the mega and the red armor, "in control".
+Missing for this card:
+1. **What each of his own weapons would deal from here** (A1), as a readout from his own senses. The card uses A1 in two
+   places where the simulator's truth must not reach him as it is: as an input to the chooser, and in the price of a missing
+   weapon (B6). Both read this readout, never the truth. The truth is the lesson and the chooser's learning signal only.
+2. **The enemy's weapons, all nine, and their ammo** (above); **reloading**; **changing weapon** (above).
+3. **The enemy's health and his armor apart.** The teacher's band is their sum; "a hit would kill" depends on the split by the
+   game's armor rule. The meld's brain already has them apart (`BRAIN.md`, W-083).
+4. **The enemy has him in view, and is turned toward him,** while he cannot see the enemy. With the enemy's reach it says
+   whether he is under fire he cannot answer.
+5. **Who dies first within 5 s of a contact and the damage each way,** which the meld's brain lists. It is the long-run side
+   of the weapon choice that A1's 1.5 s cannot see. Proposed here as a lesson only; whether the chooser reads it is open.
+Items 1 and 2 are needed for this card to work as written. Items 3 to 5 are proposed, for the owner's word.
 
 **Left for later, written down so it is not lost:**
 - **A weapon inferred from a pad he finds empty that he did not take** (owner: "it fits the idea of the game log that we have
@@ -274,4 +292,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-154 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-155 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
