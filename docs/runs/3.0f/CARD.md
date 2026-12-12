@@ -1,7 +1,7 @@
 # 3.0f: the card
 
 **Status: the design, decided by the owner, written as one card for Gemini's second review. Not built, no go asked.** Decided
-2026-12-12 (`WORKLOG.csv` W-142 to W-160). What is still open is listed near the end.
+2026-12-12 (`WORKLOG.csv` W-142 to W-161). What is still open is listed near the end.
 
 ## The aim, in the owner's words
 
@@ -554,5 +554,6 @@ point, put it in the GEMINI review"). Where the design session proposed no numbe
   enemy's bag kept as far as it can be known; weapon first in the meld too; the two switch numbers; freelook approved; the
   corrections from Gemini's review written into the design (among them: "damage taken is the same whichever weapon he holds"
   withdrawn; reloading and a seen weapon change wired, not learnt; the weapon estimates from an every-frame part, not the brain).
-  The card rewritten as one. Then the pass marks in his words (directions, no levels), the run (100 updates or 12 hours,
-  a check every 20 updates) and the hand-set weights put to the reviewer.
+  The card rewritten as one.
+- W-161: the pass marks in his words (directions, no levels), the run (100 updates or 12 hours, a check every 20 updates),
+  the hand-set weights put to the reviewer.
