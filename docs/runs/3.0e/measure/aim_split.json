@@ -1,0 +1,1802 @@
+{
+ "save": "data/runs/start_30e_from_30d/control_30d_end.pt",
+ "settings": "settings/game.toml with the save's block (both seats alike), the variant's change laid over it",
+ "maps": [
+  "aerowalk",
+  "battleforged",
+  "bloodrun",
+  "campgrounds",
+  "cure",
+  "furiousheights",
+  "hektik",
+  "lostworld",
+  "sinister",
+  "toxicity"
+ ],
+ "variants": {
+  "V0": {
+   "what": "as he is",
+   "matches_a_map": 2,
+   "seat_frames_played": 960000,
+   "qualifying_seat_frames": 137723,
+   "process_seconds_max": 1448.9,
+   "lightning gun, whole games, every seat": {
+    "shots": 52943,
+    "hits": 22537,
+    "rate": 0.4257
+   },
+   "railgun, whole games, every seat": {
+    "shots": 13,
+    "hits": 1,
+    "rate": 0.0769
+   },
+   "probe check, his real rail shots on qualifying frames": {
+    "shots": 13,
+    "probe_equals_the_games_hit": 13
+   },
+   "probe check, his real lightning shots on qualifying frames": {
+    "shots": 44897,
+    "probe_equals_the_games_hit": 44897
+   },
+   "overall": {
+    "frames": 137723,
+    "hit available share": 0.394,
+    "left-right error |deg|": {
+     "frames": 137723,
+     "p50": 3.159,
+     "p75": 6.907,
+     "p90": 14.581
+    },
+    "up-down error |deg|": {
+     "frames": 137723,
+     "p50": 1.944,
+     "p75": 4.399,
+     "p90": 9.387
+    },
+    "apparent half width deg": {
+     "frames": 137723,
+     "p50": 2.681
+    },
+    "yaw change a frame while tracking |deg|": {
+     "frames": 133433,
+     "p50": 1.631,
+     "p90": 6.29
+    },
+    "a. the spread of his odds within a frame": {
+     "turn odds sd deg": {
+      "frames": 137723,
+      "p25": 2.4,
+      "p50": 5.23,
+      "p75": 8.713,
+      "mean": 5.934
+     },
+     "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+      "frames": 137723,
+      "p50": 5.155,
+      "mean": 5.805
+     },
+     "turn odds interquartile range deg": {
+      "frames": 137723,
+      "p25": 0.0,
+      "p50": 0.28,
+      "p75": 8.0
+     },
+     "turn odds two-sided share (>= 10% each side of 0)": 0.293,
+     "pitch odds sd deg": {
+      "frames": 137723,
+      "p25": 3.055,
+      "p50": 4.512,
+      "p75": 5.915,
+      "mean": 4.688
+     },
+     "pitch odds interquartile range deg": {
+      "frames": 137723,
+      "p25": 0.08,
+      "p50": 2.4,
+      "p75": 7.5
+     },
+     "pitch odds two-sided share (>= 10% each side of 0)": 0.3547
+    },
+    "b. the middle of his odds against the needed turn": {
+     "turn: |median step - needed step|, command deg": {
+      "frames": 137723,
+      "p50": 30.03,
+      "p75": 59.18,
+      "p90": 60.65
+     },
+     "turn: |drawn step - needed step|, command deg": {
+      "frames": 137723,
+      "p50": 31.0,
+      "p75": 59.83,
+      "p90": 60.82
+     },
+     "turn: |median - needed|, view deg at the shot": {
+      "frames": 137723,
+      "p50": 1.327,
+      "p75": 2.176,
+      "p90": 2.7
+     },
+     "turn: |drawn - needed|, view deg at the shot": {
+      "frames": 137723,
+      "p50": 1.386,
+      "p75": 2.212,
+      "p90": 2.735
+     },
+     "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+      "frames": 137723,
+      "p50": 1.145,
+      "p75": 5.047,
+      "p90": 12.889
+     },
+     "turn: median step = needed step, share": 0.0218,
+     "turn: drawn step = needed step, share": 0.0208,
+     "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.6962,
+     "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+      "frames": 92107,
+      "share": 0.6688
+     },
+     "turn, on those frames: |median - needed|, view deg at the shot": {
+      "frames": 92107,
+      "p50": 1.269,
+      "p75": 2.179,
+      "p90": 2.736
+     },
+     "turn, on those frames: |drawn - needed|, view deg at the shot": {
+      "frames": 92107,
+      "p50": 1.301,
+      "p75": 2.205,
+      "p90": 2.755
+     },
+     "turn, on those frames: |median step - needed step|, command deg": {
+      "frames": 92107,
+      "p50": 30.0,
+      "p75": 59.18,
+      "p90": 60.65
+     },
+     "turn, on those frames: |drawn step - needed step|, command deg": {
+      "frames": 92107,
+      "p50": 30.03,
+      "p75": 59.18,
+      "p90": 60.82
+     },
+     "pitch: |median step - needed step|, command deg": {
+      "frames": 137723,
+      "p50": 7.52,
+      "p75": 18.6,
+      "p90": 20.5
+     },
+     "pitch: |drawn step - needed step|, command deg": {
+      "frames": 137723,
+      "p50": 11.5,
+      "p75": 19.3,
+      "p90": 20.7
+     },
+     "pitch: |median - needed|, view deg at the shot": {
+      "frames": 137723,
+      "p50": 0.919,
+      "p75": 1.87,
+      "p90": 2.68
+     },
+     "pitch: |drawn - needed|, view deg at the shot": {
+      "frames": 137723,
+      "p50": 1.041,
+      "p75": 2.052,
+      "p90": 2.762
+     },
+     "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+      "frames": 137723,
+      "p50": 0.304,
+      "p75": 2.564,
+      "p90": 7.578
+     }
+    },
+    "d. the error carried in against the frame's turn": {
+     "left-right error at the frame's start |deg|": {
+      "frames": 137723,
+      "p50": 3.432
+     },
+     "left-right error at the shot |deg|": {
+      "frames": 137723,
+      "p50": 3.159
+     },
+     "left-right: his turn reduced the error, share": 0.5901,
+     "up-down error at the frame's start |deg|": {
+      "frames": 137723,
+      "p50": 2.122
+     },
+     "up-down error at the shot |deg|": {
+      "frames": 137723,
+      "p50": 1.944
+     },
+     "up-down: his turn reduced the error, share": 0.5635
+    }
+   },
+   "by distance": {
+    "under 400": {
+     "frames": 70383,
+     "hit available share": 0.4913,
+     "left-right error |deg|": {
+      "frames": 70383,
+      "p50": 4.032,
+      "p75": 8.275,
+      "p90": 16.371
+     },
+     "up-down error |deg|": {
+      "frames": 70383,
+      "p50": 2.238,
+      "p75": 5.053,
+      "p90": 10.393
+     },
+     "apparent half width deg": {
+      "frames": 70383,
+      "p50": 4.186
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 68834,
+      "p50": 2.236,
+      "p90": 7.784
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 70383,
+       "p25": 2.4,
+       "p50": 5.423,
+       "p75": 9.032,
+       "mean": 6.064
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 70383,
+       "p50": 5.375,
+       "mean": 5.984
+      },
+      "turn odds interquartile range deg": {
+       "frames": 70383,
+       "p25": 0.0,
+       "p50": 0.18,
+       "p75": 8.4
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.2401,
+      "pitch odds sd deg": {
+       "frames": 70383,
+       "p25": 3.062,
+       "p50": 4.506,
+       "p75": 5.84,
+       "mean": 4.662
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 70383,
+       "p25": 0.0,
+       "p50": 3.52,
+       "p75": 7.52
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.3392
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 70383,
+       "p50": 30.0,
+       "p75": 59.65,
+       "p90": 61.0
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 70383,
+       "p50": 30.82,
+       "p75": 59.83,
+       "p90": 61.0
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 70383,
+       "p50": 1.397,
+       "p75": 2.222,
+       "p90": 3.017
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 70383,
+       "p50": 1.447,
+       "p75": 2.251,
+       "p90": 3.049
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 70383,
+       "p50": 1.955,
+       "p75": 6.432,
+       "p90": 14.709
+      },
+      "turn: median step = needed step, share": 0.021,
+      "turn: drawn step = needed step, share": 0.0202,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.6891,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 48851,
+       "share": 0.6941
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 48851,
+       "p50": 1.456,
+       "p75": 2.295,
+       "p90": 3.207
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 48851,
+       "p50": 1.492,
+       "p75": 2.322,
+       "p90": 3.237
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 48851,
+       "p50": 31.0,
+       "p75": 59.83,
+       "p90": 61.0
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 48851,
+       "p50": 32.35,
+       "p75": 59.9,
+       "p90": 61.0
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 70383,
+       "p50": 8.4,
+       "p75": 19.0,
+       "p90": 21.4
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 70383,
+       "p50": 11.8,
+       "p75": 19.3,
+       "p90": 21.4
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 70383,
+       "p50": 0.967,
+       "p75": 1.977,
+       "p90": 3.004
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 70383,
+       "p50": 1.12,
+       "p75": 2.111,
+       "p90": 3.056
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 70383,
+       "p50": 0.391,
+       "p75": 3.186,
+       "p90": 8.618
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 70383,
+       "p50": 4.414
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 70383,
+       "p50": 4.032
+      },
+      "left-right: his turn reduced the error, share": 0.615,
+      "up-down error at the frame's start |deg|": {
+       "frames": 70383,
+       "p50": 2.472
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 70383,
+       "p50": 2.238
+      },
+      "up-down: his turn reduced the error, share": 0.5713
+     }
+    },
+    "400-768": {
+     "frames": 56203,
+     "hit available share": 0.3231,
+     "left-right error |deg|": {
+      "frames": 56203,
+      "p50": 2.418,
+      "p75": 5.057,
+      "p90": 10.632
+     },
+     "up-down error |deg|": {
+      "frames": 56203,
+      "p50": 1.648,
+      "p75": 3.541,
+      "p90": 7.428
+     },
+     "apparent half width deg": {
+      "frames": 56203,
+      "p50": 1.968
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 54207,
+      "p50": 1.187,
+      "p90": 4.526
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 56203,
+       "p25": 2.445,
+       "p50": 5.128,
+       "p75": 8.494,
+       "mean": 5.842
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 56203,
+       "p50": 5.041,
+       "mean": 5.694
+      },
+      "turn odds interquartile range deg": {
+       "frames": 56203,
+       "p25": 0.0,
+       "p50": 0.65,
+       "p75": 8.03
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.3286,
+      "pitch odds sd deg": {
+       "frames": 56203,
+       "p25": 3.043,
+       "p50": 4.481,
+       "p75": 5.914,
+       "mean": 4.677
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 56203,
+       "p25": 0.2,
+       "p50": 2.1,
+       "p75": 7.5
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.3656
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 56203,
+       "p50": 30.0,
+       "p75": 59.18,
+       "p90": 60.1
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 56203,
+       "p50": 30.82,
+       "p75": 59.5,
+       "p90": 60.17
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 56203,
+       "p50": 1.203,
+       "p75": 2.11,
+       "p90": 2.396
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 56203,
+       "p50": 1.26,
+       "p75": 2.156,
+       "p90": 2.436
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 56203,
+       "p50": 0.543,
+       "p75": 3.252,
+       "p90": 8.951
+      },
+      "turn: median step = needed step, share": 0.0237,
+      "turn: drawn step = needed step, share": 0.0224,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.7034,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 37431,
+       "share": 0.666
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 37431,
+       "p50": 1.127,
+       "p75": 2.041,
+       "p90": 2.351
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 37431,
+       "p50": 1.145,
+       "p75": 2.076,
+       "p90": 2.379
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 37431,
+       "p50": 30.0,
+       "p75": 59.0,
+       "p90": 60.03
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 37431,
+       "p50": 30.0,
+       "p75": 59.0,
+       "p90": 60.1
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 56203,
+       "p50": 7.5,
+       "p75": 17.7,
+       "p90": 20.03
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 56203,
+       "p50": 9.0,
+       "p75": 19.0,
+       "p90": 20.3
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 56203,
+       "p50": 0.875,
+       "p75": 1.68,
+       "p90": 2.445
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 56203,
+       "p50": 0.959,
+       "p75": 1.883,
+       "p90": 2.54
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 56203,
+       "p50": 0.234,
+       "p75": 1.782,
+       "p90": 5.75
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 56203,
+       "p50": 2.602
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 56203,
+       "p50": 2.418
+      },
+      "left-right: his turn reduced the error, share": 0.5611,
+      "up-down error at the frame's start |deg|": {
+       "frames": 56203,
+       "p50": 1.778
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 56203,
+       "p50": 1.648
+      },
+      "up-down: his turn reduced the error, share": 0.5531
+     }
+    },
+    "768-1200": {
+     "frames": 9424,
+     "hit available share": 0.1514,
+     "left-right error |deg|": {
+      "frames": 9424,
+      "p50": 2.563,
+      "p75": 6.698,
+      "p90": 20.221
+     },
+     "up-down error |deg|": {
+      "frames": 9424,
+      "p50": 1.796,
+      "p75": 4.616,
+      "p90": 11.084
+     },
+     "apparent half width deg": {
+      "frames": 9424,
+      "p50": 1.095
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 8854,
+      "p50": 0.728,
+      "p90": 4.265
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 9424,
+       "p25": 2.182,
+       "p50": 4.656,
+       "p75": 7.963,
+       "mean": 5.605
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 9424,
+       "p50": 4.475,
+       "mean": 5.232
+      },
+      "turn odds interquartile range deg": {
+       "frames": 9424,
+       "p25": 0.0,
+       "p50": 0.67,
+       "p75": 7.0
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.4419,
+      "pitch odds sd deg": {
+       "frames": 9424,
+       "p25": 3.135,
+       "p50": 4.782,
+       "p75": 6.525,
+       "mean": 4.943
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 9424,
+       "p25": 0.18,
+       "p50": 1.72,
+       "p75": 7.5
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.4011
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 9424,
+       "p50": 45.0,
+       "p75": 59.83,
+       "p90": 60.1
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 9424,
+       "p50": 45.0,
+       "p75": 59.9,
+       "p90": 60.17
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 9424,
+       "p50": 1.414,
+       "p75": 2.224,
+       "p90": 2.397
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 9424,
+       "p50": 1.458,
+       "p75": 2.236,
+       "p90": 2.417
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 9424,
+       "p50": 0.608,
+       "p75": 4.796,
+       "p90": 18.386
+      },
+      "turn: median step = needed step, share": 0.0198,
+      "turn: drawn step = needed step, share": 0.018,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.7004,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 5181,
+       "share": 0.5498
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 5181,
+       "p50": 1.101,
+       "p75": 1.926,
+       "p90": 2.263
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 5181,
+       "p50": 1.106,
+       "p75": 2.001,
+       "p90": 2.276
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 5181,
+       "p50": 29.83,
+       "p75": 59.0,
+       "p90": 60.0
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 5181,
+       "p50": 29.9,
+       "p75": 59.0,
+       "p90": 60.03
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 9424,
+       "p50": 7.97,
+       "p75": 19.0,
+       "p90": 20.03
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 9424,
+       "p50": 11.8,
+       "p75": 19.52,
+       "p90": 20.1
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 9424,
+       "p50": 0.905,
+       "p75": 2.01,
+       "p90": 2.39
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 9424,
+       "p50": 1.039,
+       "p75": 2.154,
+       "p90": 2.474
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 9424,
+       "p50": 0.27,
+       "p75": 2.769,
+       "p90": 9.481
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 9424,
+       "p50": 2.699
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 9424,
+       "p50": 2.563
+      },
+      "left-right: his turn reduced the error, share": 0.5708,
+      "up-down error at the frame's start |deg|": {
+       "frames": 9424,
+       "p50": 1.911
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 9424,
+       "p50": 1.796
+      },
+      "up-down: his turn reduced the error, share": 0.5593
+     }
+    },
+    "1200 and over": {
+     "frames": 1713,
+     "hit available share": 0.0555,
+     "left-right error |deg|": {
+      "frames": 1713,
+      "p50": 4.763,
+      "p75": 28.008,
+      "p90": 66.055
+     },
+     "up-down error |deg|": {
+      "frames": 1713,
+      "p50": 2.534,
+      "p75": 8.166,
+      "p90": 18.27
+     },
+     "apparent half width deg": {
+      "frames": 1713,
+      "p50": 0.739
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 1538,
+      "p50": 0.769,
+      "p90": 6.527
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 1713,
+       "p25": 2.222,
+       "p50": 4.542,
+       "p75": 7.791,
+       "mean": 5.423
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 1713,
+       "p50": 4.43,
+       "mean": 5.209
+      },
+      "turn odds interquartile range deg": {
+       "frames": 1713,
+       "p25": 0.0,
+       "p50": 0.34,
+       "p75": 6.0
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.4822,
+      "pitch odds sd deg": {
+       "frames": 1713,
+       "p25": 2.687,
+       "p50": 4.489,
+       "p75": 6.396,
+       "mean": 4.677
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 1713,
+       "p25": 0.08,
+       "p50": 1.4,
+       "p75": 7.5
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.3818
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 1713,
+       "p50": 47.0,
+       "p75": 59.9,
+       "p90": 60.03
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 1713,
+       "p50": 50.5,
+       "p75": 59.97,
+       "p90": 60.1
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 1713,
+       "p50": 1.907,
+       "p75": 2.246,
+       "p90": 2.681
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 1713,
+       "p50": 1.962,
+       "p75": 2.252,
+       "p90": 2.613
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 1713,
+       "p50": 2.801,
+       "p75": 25.888,
+       "p90": 63.965
+      },
+      "turn: median step = needed step, share": 0.0082,
+      "turn: drawn step = needed step, share": 0.0058,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.7336,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 644,
+       "share": 0.3759
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 644,
+       "p50": 1.057,
+       "p75": 1.915,
+       "p90": 2.259
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 644,
+       "p50": 1.063,
+       "p75": 2.052,
+       "p90": 2.311
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 644,
+       "p50": 29.7,
+       "p75": 51.0,
+       "p90": 59.991
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 644,
+       "p50": 29.65,
+       "p75": 59.0,
+       "p90": 60.03
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 1713,
+       "p50": 12.32,
+       "p75": 19.82,
+       "p90": 20.03
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 1713,
+       "p50": 12.47,
+       "p75": 19.9,
+       "p90": 20.1
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 1713,
+       "p50": 1.4,
+       "p75": 2.321,
+       "p90": 2.524
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 1713,
+       "p50": 1.402,
+       "p75": 2.33,
+       "p90": 2.526
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 1713,
+       "p50": 0.638,
+       "p75": 5.992,
+       "p90": 16.666
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 1713,
+       "p50": 5.061
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 1713,
+       "p50": 4.763
+      },
+      "left-right: his turn reduced the error, share": 0.6311,
+      "up-down error at the frame's start |deg|": {
+       "frames": 1713,
+       "p50": 2.715
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 1713,
+       "p50": 2.534
+      },
+      "up-down: his turn reduced the error, share": 0.6112
+     }
+    }
+   }
+  },
+  "V1": {
+   "what": "turn and pitch at the median of his odds (the lean held at z = 0 at the draw)",
+   "matches_a_map": 2,
+   "seat_frames_played": 960000,
+   "qualifying_seat_frames": 127661,
+   "process_seconds_max": 1417.7,
+   "lightning gun, whole games, every seat": {
+    "shots": 49944,
+    "hits": 22825,
+    "rate": 0.457
+   },
+   "railgun, whole games, every seat": {
+    "shots": 2,
+    "hits": 1,
+    "rate": 0.5
+   },
+   "probe check, his real rail shots on qualifying frames": {
+    "shots": 2,
+    "probe_equals_the_games_hit": 2
+   },
+   "probe check, his real lightning shots on qualifying frames": {
+    "shots": 42247,
+    "probe_equals_the_games_hit": 42247
+   },
+   "overall": {
+    "frames": 127661,
+    "hit available share": 0.421,
+    "left-right error |deg|": {
+     "frames": 127661,
+     "p50": 2.966,
+     "p75": 6.504,
+     "p90": 13.93
+    },
+    "up-down error |deg|": {
+     "frames": 127661,
+     "p50": 1.685,
+     "p75": 3.995,
+     "p90": 9.066
+    },
+    "apparent half width deg": {
+     "frames": 127661,
+     "p50": 2.737
+    },
+    "yaw change a frame while tracking |deg|": {
+     "frames": 123430,
+     "p50": 1.609,
+     "p90": 6.284
+    },
+    "a. the spread of his odds within a frame": {
+     "turn odds sd deg": {
+      "frames": 127661,
+      "p25": 2.389,
+      "p50": 5.207,
+      "p75": 8.623,
+      "mean": 5.904
+     },
+     "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+      "frames": 127661,
+      "p50": 5.132,
+      "mean": 5.773
+     },
+     "turn odds interquartile range deg": {
+      "frames": 127661,
+      "p25": 0.0,
+      "p50": 0.35,
+      "p75": 8.0
+     },
+     "turn odds two-sided share (>= 10% each side of 0)": 0.3,
+     "pitch odds sd deg": {
+      "frames": 127661,
+      "p25": 3.109,
+      "p50": 4.565,
+      "p75": 5.953,
+      "mean": 4.746
+     },
+     "pitch odds interquartile range deg": {
+      "frames": 127661,
+      "p25": 0.3,
+      "p50": 2.1,
+      "p75": 7.5
+     },
+     "pitch odds two-sided share (>= 10% each side of 0)": 0.4043
+    },
+    "b. the middle of his odds against the needed turn": {
+     "turn: |median step - needed step|, command deg": {
+      "frames": 127661,
+      "p50": 30.1,
+      "p75": 59.35,
+      "p90": 60.82
+     },
+     "turn: |drawn step - needed step|, command deg": {
+      "frames": 127661,
+      "p50": 30.1,
+      "p75": 59.35,
+      "p90": 60.82
+     },
+     "turn: |median - needed|, view deg at the shot": {
+      "frames": 127661,
+      "p50": 1.339,
+      "p75": 2.197,
+      "p90": 2.719
+     },
+     "turn: |drawn - needed|, view deg at the shot": {
+      "frames": 127661,
+      "p50": 1.339,
+      "p75": 2.197,
+      "p90": 2.719
+     },
+     "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+      "frames": 127661,
+      "p50": 0.93,
+      "p75": 4.659,
+      "p90": 12.283
+     },
+     "turn: median step = needed step, share": 0.0218,
+     "turn: drawn step = needed step, share": 0.0218,
+     "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.6862,
+     "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+      "frames": 88334,
+      "share": 0.6919
+     },
+     "turn, on those frames: |median - needed|, view deg at the shot": {
+      "frames": 88334,
+      "p50": 1.269,
+      "p75": 2.185,
+      "p90": 2.729
+     },
+     "turn, on those frames: |drawn - needed|, view deg at the shot": {
+      "frames": 88334,
+      "p50": 1.269,
+      "p75": 2.185,
+      "p90": 2.729
+     },
+     "turn, on those frames: |median step - needed step|, command deg": {
+      "frames": 88334,
+      "p50": 30.0,
+      "p75": 59.18,
+      "p90": 60.65
+     },
+     "turn, on those frames: |drawn step - needed step|, command deg": {
+      "frames": 88334,
+      "p50": 30.0,
+      "p75": 59.18,
+      "p90": 60.65
+     },
+     "pitch: |median step - needed step|, command deg": {
+      "frames": 127661,
+      "p50": 8.48,
+      "p75": 19.0,
+      "p90": 20.5
+     },
+     "pitch: |drawn step - needed step|, command deg": {
+      "frames": 127661,
+      "p50": 8.48,
+      "p75": 19.0,
+      "p90": 20.5
+     },
+     "pitch: |median - needed|, view deg at the shot": {
+      "frames": 127661,
+      "p50": 0.958,
+      "p75": 1.95,
+      "p90": 2.677
+     },
+     "pitch: |drawn - needed|, view deg at the shot": {
+      "frames": 127661,
+      "p50": 0.958,
+      "p75": 1.95,
+      "p90": 2.677
+     },
+     "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+      "frames": 127661,
+      "p50": 0.247,
+      "p75": 2.143,
+      "p90": 7.235
+     }
+    },
+    "d. the error carried in against the frame's turn": {
+     "left-right error at the frame's start |deg|": {
+      "frames": 127661,
+      "p50": 3.232
+     },
+     "left-right error at the shot |deg|": {
+      "frames": 127661,
+      "p50": 2.966
+     },
+     "left-right: his turn reduced the error, share": 0.6031,
+     "up-down error at the frame's start |deg|": {
+      "frames": 127661,
+      "p50": 1.868
+     },
+     "up-down error at the shot |deg|": {
+      "frames": 127661,
+      "p50": 1.685
+     },
+     "up-down: his turn reduced the error, share": 0.5732
+    }
+   },
+   "by distance": {
+    "under 400": {
+     "frames": 66105,
+     "hit available share": 0.5172,
+     "left-right error |deg|": {
+      "frames": 66105,
+      "p50": 3.835,
+      "p75": 7.864,
+      "p90": 15.488
+     },
+     "up-down error |deg|": {
+      "frames": 66105,
+      "p50": 2.002,
+      "p75": 4.666,
+      "p90": 9.823
+     },
+     "apparent half width deg": {
+      "frames": 66105,
+      "p50": 4.186
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 64652,
+      "p50": 2.23,
+      "p90": 7.839
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 66105,
+       "p25": 2.429,
+       "p50": 5.475,
+       "p75": 8.937,
+       "mean": 6.051
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 66105,
+       "p50": 5.426,
+       "mean": 5.977
+      },
+      "turn odds interquartile range deg": {
+       "frames": 66105,
+       "p25": 0.0,
+       "p50": 0.18,
+       "p75": 8.05
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.2439,
+      "pitch odds sd deg": {
+       "frames": 66105,
+       "p25": 3.17,
+       "p50": 4.565,
+       "p75": 5.875,
+       "mean": 4.737
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 66105,
+       "p25": 0.3,
+       "p50": 3.52,
+       "p75": 7.7
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.3811
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 66105,
+       "p50": 30.03,
+       "p75": 59.75,
+       "p90": 61.0
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 66105,
+       "p50": 30.03,
+       "p75": 59.75,
+       "p90": 61.0
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 66105,
+       "p50": 1.423,
+       "p75": 2.237,
+       "p90": 3.016
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 66105,
+       "p50": 1.423,
+       "p75": 2.237,
+       "p90": 3.016
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 66105,
+       "p50": 1.751,
+       "p75": 5.993,
+       "p90": 13.79
+      },
+      "turn: median step = needed step, share": 0.0212,
+      "turn: drawn step = needed step, share": 0.0212,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.6825,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 47162,
+       "share": 0.7134
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 47162,
+       "p50": 1.461,
+       "p75": 2.299,
+       "p90": 3.157
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 47162,
+       "p50": 1.461,
+       "p75": 2.299,
+       "p90": 3.157
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 47162,
+       "p50": 31.0,
+       "p75": 59.83,
+       "p90": 61.0
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 47162,
+       "p50": 31.0,
+       "p75": 59.83,
+       "p90": 61.0
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 66105,
+       "p50": 10.6,
+       "p75": 19.0,
+       "p90": 21.0
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 66105,
+       "p50": 10.6,
+       "p75": 19.0,
+       "p90": 21.0
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 66105,
+       "p50": 1.037,
+       "p75": 2.07,
+       "p90": 3.016
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 66105,
+       "p50": 1.037,
+       "p75": 2.07,
+       "p90": 3.016
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 66105,
+       "p50": 0.321,
+       "p75": 2.732,
+       "p90": 7.983
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 66105,
+       "p50": 4.237
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 66105,
+       "p50": 3.835
+      },
+      "left-right: his turn reduced the error, share": 0.6217,
+      "up-down error at the frame's start |deg|": {
+       "frames": 66105,
+       "p50": 2.245
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 66105,
+       "p50": 2.002
+      },
+      "up-down: his turn reduced the error, share": 0.5807
+     }
+    },
+    "400-768": {
+     "frames": 49287,
+     "hit available share": 0.3567,
+     "left-right error |deg|": {
+      "frames": 49287,
+      "p50": 2.193,
+      "p75": 4.559,
+      "p90": 9.956
+     },
+     "up-down error |deg|": {
+      "frames": 49287,
+      "p50": 1.387,
+      "p75": 3.138,
+      "p90": 7.467
+     },
+     "apparent half width deg": {
+      "frames": 49287,
+      "p50": 1.96
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 47438,
+      "p50": 1.148,
+      "p90": 4.378
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 49287,
+       "p25": 2.384,
+       "p50": 5.068,
+       "p75": 8.428,
+       "mean": 5.819
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 49287,
+       "p50": 4.983,
+       "mean": 5.654
+      },
+      "turn odds interquartile range deg": {
+       "frames": 49287,
+       "p25": 0.0,
+       "p50": 0.67,
+       "p75": 8.0
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.3397,
+      "pitch odds sd deg": {
+       "frames": 49287,
+       "p25": 3.074,
+       "p50": 4.556,
+       "p75": 5.966,
+       "mean": 4.744
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 49287,
+       "p25": 0.38,
+       "p50": 2.0,
+       "p75": 7.5
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.4199
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 49287,
+       "p50": 30.0,
+       "p75": 59.18,
+       "p90": 60.1
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 49287,
+       "p50": 30.0,
+       "p75": 59.18,
+       "p90": 60.1
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 49287,
+       "p50": 1.201,
+       "p75": 2.125,
+       "p90": 2.408
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 49287,
+       "p50": 1.201,
+       "p75": 2.125,
+       "p90": 2.408
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 49287,
+       "p50": 0.473,
+       "p75": 2.756,
+       "p90": 8.235
+      },
+      "turn: median step = needed step, share": 0.0246,
+      "turn: drawn step = needed step, share": 0.0246,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.6861,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 34329,
+       "share": 0.6965
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 34329,
+       "p50": 1.126,
+       "p75": 2.056,
+       "p90": 2.36
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 34329,
+       "p50": 1.126,
+       "p75": 2.056,
+       "p90": 2.36
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 34329,
+       "p50": 30.0,
+       "p75": 59.0,
+       "p90": 60.03
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 34329,
+       "p50": 30.0,
+       "p75": 59.0,
+       "p90": 60.03
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 49287,
+       "p50": 7.5,
+       "p75": 18.1,
+       "p90": 20.1
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 49287,
+       "p50": 7.5,
+       "p75": 18.1,
+       "p90": 20.1
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 49287,
+       "p50": 0.875,
+       "p75": 1.726,
+       "p90": 2.455
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 49287,
+       "p50": 0.875,
+       "p75": 1.726,
+       "p90": 2.455
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 49287,
+       "p50": 0.191,
+       "p75": 1.421,
+       "p90": 5.691
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 49287,
+       "p50": 2.38
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 49287,
+       "p50": 2.193
+      },
+      "left-right: his turn reduced the error, share": 0.5733,
+      "up-down error at the frame's start |deg|": {
+       "frames": 49287,
+       "p50": 1.515
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 49287,
+       "p50": 1.387
+      },
+      "up-down: his turn reduced the error, share": 0.5583
+     }
+    },
+    "768-1200": {
+     "frames": 10328,
+     "hit available share": 0.1768,
+     "left-right error |deg|": {
+      "frames": 10328,
+      "p50": 2.293,
+      "p75": 6.201,
+      "p90": 19.667
+     },
+     "up-down error |deg|": {
+      "frames": 10328,
+      "p50": 1.399,
+      "p75": 3.57,
+      "p90": 10.02
+     },
+     "apparent half width deg": {
+      "frames": 10328,
+      "p50": 1.108
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 9615,
+      "p50": 0.659,
+      "p90": 4.285
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 10328,
+       "p25": 2.313,
+       "p50": 4.627,
+       "p75": 7.737,
+       "mean": 5.517
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 10328,
+       "p50": 4.486,
+       "mean": 5.214
+      },
+      "turn odds interquartile range deg": {
+       "frames": 10328,
+       "p25": 0.0,
+       "p50": 0.62,
+       "p75": 7.0
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.4348,
+      "pitch odds sd deg": {
+       "frames": 10328,
+       "p25": 3.007,
+       "p50": 4.64,
+       "p75": 6.454,
+       "mean": 4.857
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 10328,
+       "p25": 0.2,
+       "p50": 1.5,
+       "p75": 7.0
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.4691
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 10328,
+       "p50": 37.5,
+       "p75": 59.83,
+       "p90": 60.03
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 10328,
+       "p50": 37.5,
+       "p75": 59.83,
+       "p90": 60.03
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 10328,
+       "p50": 1.31,
+       "p75": 2.235,
+       "p90": 2.395
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 10328,
+       "p50": 1.31,
+       "p75": 2.235,
+       "p90": 2.395
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 10328,
+       "p50": 0.517,
+       "p75": 4.261,
+       "p90": 17.569
+      },
+      "turn: median step = needed step, share": 0.0156,
+      "turn: drawn step = needed step, share": 0.0156,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.704,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 6008,
+       "share": 0.5817
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 6008,
+       "p50": 1.092,
+       "p75": 1.861,
+       "p90": 2.255
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 6008,
+       "p50": 1.092,
+       "p75": 1.861,
+       "p90": 2.255
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 6008,
+       "p50": 29.83,
+       "p75": 54.7,
+       "p90": 59.97
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 6008,
+       "p50": 29.83,
+       "p75": 54.7,
+       "p90": 59.97
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 10328,
+       "p50": 8.03,
+       "p75": 19.3,
+       "p90": 20.0
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 10328,
+       "p50": 8.03,
+       "p75": 19.3,
+       "p90": 20.0
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 10328,
+       "p50": 0.909,
+       "p75": 1.985,
+       "p90": 2.371
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 10328,
+       "p50": 0.909,
+       "p75": 1.985,
+       "p90": 2.371
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 10328,
+       "p50": 0.196,
+       "p75": 1.776,
+       "p90": 8.214
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 10328,
+       "p50": 2.476
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 10328,
+       "p50": 2.293
+      },
+      "left-right: his turn reduced the error, share": 0.6102,
+      "up-down error at the frame's start |deg|": {
+       "frames": 10328,
+       "p50": 1.504
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 10328,
+       "p50": 1.399
+      },
+      "up-down: his turn reduced the error, share": 0.5876
+     }
+    },
+    "1200 and over": {
+     "frames": 1941,
+     "hit available share": 0.0757,
+     "left-right error |deg|": {
+      "frames": 1941,
+      "p50": 4.027,
+      "p75": 21.011,
+      "p90": 75.804
+     },
+     "up-down error |deg|": {
+      "frames": 1941,
+      "p50": 1.982,
+      "p75": 5.386,
+      "p90": 13.551
+     },
+     "apparent half width deg": {
+      "frames": 1941,
+      "p50": 0.759
+     },
+     "yaw change a frame while tracking |deg|": {
+      "frames": 1725,
+      "p50": 0.483,
+      "p90": 5.472
+     },
+     "a. the spread of his odds within a frame": {
+      "turn odds sd deg": {
+       "frames": 1941,
+       "p25": 1.842,
+       "p50": 4.039,
+       "p75": 7.407,
+       "mean": 5.117
+      },
+      "turn odds sd deg, steps clamped to +-30 (the trainer's d30.turn_sd)": {
+       "frames": 1941,
+       "p50": 3.955,
+       "mean": 4.83
+      },
+      "turn odds interquartile range deg": {
+       "frames": 1941,
+       "p25": 0.0,
+       "p50": 0.38,
+       "p75": 6.0
+      },
+      "turn odds two-sided share (>= 10% each side of 0)": 0.4869,
+      "pitch odds sd deg": {
+       "frames": 1941,
+       "p25": 2.491,
+       "p50": 4.34,
+       "p75": 6.339,
+       "mean": 4.516
+      },
+      "pitch odds interquartile range deg": {
+       "frames": 1941,
+       "p25": 0.08,
+       "p50": 0.82,
+       "p75": 4.5
+      },
+      "pitch odds two-sided share (>= 10% each side of 0)": 0.4513
+     },
+     "b. the middle of his odds against the needed turn": {
+      "turn: |median step - needed step|, command deg": {
+       "frames": 1941,
+       "p50": 48.8,
+       "p75": 59.97,
+       "p90": 60.03
+      },
+      "turn: |drawn step - needed step|, command deg": {
+       "frames": 1941,
+       "p50": 48.8,
+       "p75": 59.97,
+       "p90": 60.03
+      },
+      "turn: |median - needed|, view deg at the shot": {
+       "frames": 1941,
+       "p50": 1.979,
+       "p75": 2.256,
+       "p90": 2.556
+      },
+      "turn: |drawn - needed|, view deg at the shot": {
+       "frames": 1941,
+       "p50": 1.979,
+       "p75": 2.256,
+       "p90": 2.556
+      },
+      "turn: the floor, the left-right error at the shot with the needed step (no noise), deg": {
+       "frames": 1941,
+       "p50": 1.899,
+       "p75": 18.863,
+       "p90": 73.33
+      },
+      "turn: median step = needed step, share": 0.0082,
+      "turn: drawn step = needed step, share": 0.0082,
+      "turn: median step on the needed side of 0 when the needed step is not 0, share": 0.7213,
+      "turn: frames where the needed step reaches the box left-right (floor under the half width), share": {
+       "frames": 835,
+       "share": 0.4302
+      },
+      "turn, on those frames: |median - needed|, view deg at the shot": {
+       "frames": 835,
+       "p50": 1.012,
+       "p75": 1.936,
+       "p90": 2.253
+      },
+      "turn, on those frames: |drawn - needed|, view deg at the shot": {
+       "frames": 835,
+       "p50": 1.012,
+       "p75": 1.936,
+       "p90": 2.253
+      },
+      "turn, on those frames: |median step - needed step|, command deg": {
+       "frames": 835,
+       "p50": 29.0,
+       "p75": 56.6,
+       "p90": 60.03
+      },
+      "turn, on those frames: |drawn step - needed step|, command deg": {
+       "frames": 835,
+       "p50": 29.0,
+       "p75": 56.6,
+       "p90": 60.03
+      },
+      "pitch: |median step - needed step|, command deg": {
+       "frames": 1941,
+       "p50": 12.4,
+       "p75": 19.97,
+       "p90": 20.1
+      },
+      "pitch: |drawn step - needed step|, command deg": {
+       "frames": 1941,
+       "p50": 12.4,
+       "p75": 19.97,
+       "p90": 20.1
+      },
+      "pitch: |median - needed|, view deg at the shot": {
+       "frames": 1941,
+       "p50": 1.417,
+       "p75": 2.332,
+       "p90": 2.452
+      },
+      "pitch: |drawn - needed|, view deg at the shot": {
+       "frames": 1941,
+       "p50": 1.417,
+       "p75": 2.332,
+       "p90": 2.452
+      },
+      "pitch: the floor, the up-down error at the shot with the needed step (no noise), deg": {
+       "frames": 1941,
+       "p50": 0.281,
+       "p75": 3.331,
+       "p90": 11.349
+      }
+     },
+     "d. the error carried in against the frame's turn": {
+      "left-right error at the frame's start |deg|": {
+       "frames": 1941,
+       "p50": 4.169
+      },
+      "left-right error at the shot |deg|": {
+       "frames": 1941,
+       "p50": 4.027
+      },
+      "left-right: his turn reduced the error, share": 0.6893,
+      "up-down error at the frame's start |deg|": {
+       "frames": 1941,
+       "p50": 2.136
+      },
+      "up-down error at the shot |deg|": {
+       "frames": 1941,
+       "p50": 1.982
+      },
+      "up-down: his turn reduced the error, share": 0.6218
+     }
+    }
+   }
+  }
+ }
+}
