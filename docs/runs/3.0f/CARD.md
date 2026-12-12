@@ -146,15 +146,22 @@ or believed):
 - his believed health and armor;
 - his believed distance, and his speed: toward or away from him, and across his view;
 - seen now, and how long since he was;
-- **the weapon in the enemy's hand:** which one, as last seen, and how old that sighting is; and that weapon's own fixed facts
-  from the same table his rows use (damage a hit, seconds between shots, reach, instant or a shell), with **his distance
-  against the enemy's reach**. "He holds lightning and I am beyond its reach" is then a number he is given, not one to work out;
+- **the weapon in the enemy's hand,** as last seen, and how old that sighting is (crucial, in the owner's words);
 - the enemy firing, as seen or heard; the height between them, and which of them is higher.
-- **the weapons the enemy is believed to own** (owner 12-12: "and enemy weapons believed to have"). No such belief exists
-  today: his inputs hold the enemy's weapon at the sighting and his mega and red armor, not his bag. A new, fair belief, one
-  value a weapon: he has seen the enemy hold it or fire it, heard him fire it, or seen or heard him take it, since the enemy's
-  last death that he knows of; with how long ago. Cleared at that death. And for each, his distance against its reach, as for
-  the weapon in the enemy's hand: "he owns a rail and I am in the open at 1,000 units" is then a number he is given.
+- **the enemy's weapons and their ammo, kept by his brain** (owner 12-12: "the brain absolutely should be keeping track of
+  enemy weapons in possession and their ammo"). No such belief exists today. The brain gets a new readout, trained on the
+  simulator's truth as its other readouts are (rule 11): for each of the nine weapons, whether the enemy has it and how much
+  ammo he has for it, from what he has seen and heard (the enemy holding, firing or taking a weapon; shots counted; the
+  enemy's deaths).
+
+**The enemy's weapons are rows of the same weapon knowledge** (owner: "All facts about the weapons should be able to be
+referenced against the 'weapon knowledge' facts that we talked about before"). For each of the nine weapons one enemy row,
+built from the same table as his own rows (`game/weapon_rows.py`): the weapon's fixed facts (damage a hit, seconds between
+shots, reach, instant or a shell, splash), then the live facts from the enemy's side: believed in his possession, believed
+ammo, in his hand as last seen and how old that is, **his own distance against that weapon's reach**. The chooser reads his
+row and the enemy's rows through the same kind of layer, so "my rail reaches him; his lightning does not reach me; he has a
+rail too" is three numbers from one table. His memory gets the enemy's rows as it gets his own (B3).
+
 What the learning signal does and does not carry of this: A1 scores the damage he would deal, which depends on where the enemy
 is and how he moves, so the enemy's state shapes it. It does not score the damage he would take, because within 1.5 s that is
 the same whichever weapon he holds. The part of "rock paper scissors" that is about what the enemy's weapon does to him over
@@ -251,4 +258,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 and W-152 (B9: the enemy's state, and the weapons he is believed to own, into the weapon choice).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-153 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
