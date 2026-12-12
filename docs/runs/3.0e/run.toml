@@ -8,7 +8,7 @@ name = "duel_gru_3_0e"                  # the run folder: data/runs/duel_gru_3_0
 start = "data/runs/start_30e_from_30d"  # 3.0d's end converted to list 30e (teacher/train/make_start_30e.py): policy.pt (3.0e's player block), opt.pt,
 #                                         metrics.jsonl (3.0d's record), snapshots/ (3.0d's league converted, each under its own block)
 updates = 120                           # the owner's length: 120 updates (12-11, W-125: "100 is good, 120 is also fine") ...
-until = "2026-12-12 10:28"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start (START.md);
+until = "2026-12-12 21:49"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start (START.md);
 #                                         the start script refuses a stop time less than an hour away
 
 [checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py)
