@@ -126,12 +126,13 @@ time"). On every frame with the enemy in view: how much more the missing weapon 
 or zero, both as his brain's readout of A1 gives them, never the simulator's truth itself. A fading average, the last minute counting most, carried through his deaths and reset at a game's start. One input
 per weapon to the item picker, starting at zero. Nothing pays him for a pickup and no target is lifted.
 
-**B7. The switch charge and the randomness bonus on the weapon output are removed** (owner: "The counterfactual is a better
-way of handling the bonus idea"). The charge of 0.02 of pay per change is not the game's rule; the bonus (weight 0.5) paid him
-to stay undecided between weapons so he would try them; the code's own note says the charge was raised tenfold because the
-bonus drowned it. With every weapon scored on every frame he need not try one to learn about it. The only cost of a change is
-the game's 0.425 s, which A1 counts. Changing weapon often is not a fault (owner: "there's no problem at all with changing
-weapons 28 times a minute").
+**B7. The randomness bonus on the weapon output is removed** (owner: "The counterfactual is a better way of handling the bonus
+idea"). The bonus (weight 0.5) paid him to stay undecided between weapons so he would try them. With every weapon scored on
+every frame he need not try one to learn about it. **Corrected 12-12 from Gemini's review, checked in the code:** the card had
+said a pay charge of 0.02 per weapon change was live and would be removed. It has been zero all along: the charge is
+multiplied by a weight that is 0 (`game/game_pay.py:42`, `COST_FIRE_W = 0.0` in `settings/game.toml`). The design session
+described it from a comment, not the code path. The dead terms are deleted (rule 7). The only cost of a change is the game's
+0.425 s. Changing weapon often is not a fault (owner: "there's no problem at all with changing weapons 28 times a minute").
 
 **B8. Regularization** (owner: "Add the need for regularization because it seems that that was also a problem"). In 3.0e the
 per-weapon layers paid no size cost and grew all run. Every new or per-weapon layer pays the part's size cost: the per-weapon
@@ -219,9 +220,18 @@ will be when a switch completes** (his believed distance in half a second agains
 enemy's; the brain already predicts his place a second on); **"a shot now would hit", per weapon** (the trigger's side of the
 worth readout); **the enemy is out of ammo, or nearly, for the weapon in his hand** (from the ammo belief).
 
-**C2. A readout goes straight to the part whose choice it bears on, not only through his memory** (owner: "we need the GRU
-memory, but asking it to do *everything* in terms of forcing him to use the right things is optimistic"). Each lands as new
-inputs at zero weight on that part. The audit of which fact goes where is with the owner (W-157's list).
+**C2. One shared situation block, read by every part** (owner: "we need the GRU memory, but asking it to do *everything* in
+terms of forcing him to use the right things is optimistic. So, let's audit for other places where we can nudge the GRU
+memory with the 'right' output being also directly fed in"; decided W-158). One block holds the enemy block, his weapons' and
+the enemy's rows in summary, and the brain's beliefs. Every part reads it through a layer of its own at zero weight: the body
+keys, the weapon chooser, the aim, both triggers, the item choice. No part depends on his memory to pass a fact along. The
+audit's six further facts, all in the block (owner: "yes to all"):
+- **the aim:** the bearing to where the enemy is believed to be, and to where he will next appear (pre-aiming before he shows);
+- **the body keys:** the nearest enemy shell, the seconds until it passes and on which side (dodging);
+- **the body keys:** inside or outside the enemy's reach, and the enemy reloading (back off, or push while he cannot fire);
+- **the trigger:** his ammo left for this weapon;
+- **the item choice:** who reaches the mega and the red armor first (the brain's race readout, which nothing reads today);
+- **the item choice, target "the enemy":** who dies first and by how much (C5).
 
 **C3. The counterfactual teaches his item choice** (owner: "By 'penalizing' him for not having or using the rail at distance,
 he *should* learn how to use it right?"; "let's press this further and fully utilize the counterfactual idea"). The damage a
@@ -234,12 +244,27 @@ on the aim and fire network? I like this"; "Let's do it. This is a fantastic ide
 enemy, for an instant weapon: each of the 61 turn steps and 35 pitch steps is run through his real hand
 (`game/game_hand.py` `hand_turn`, its inertia and limits) and the simulator says whether the shot would have hit. His turn
 and pitch odds are moved toward the steps that hit. He still sees the enemy late and aims with a human hand; only the judging
-uses the truth, as all his pay does. Its details (click weapons between shots, projectiles, the dice, the usual pay's share)
-are with the owner (W-157's list).
+uses the truth, as all his pay does. Decided W-158:
+- **A click weapon is judged only on a frame it can fire;** between shots the usual pay steers the view.
+- **Each step is judged with the same hand noise he actually drew that frame,** so the answer is about his choice, not his luck.
+- **Full-speed turns and view jitter are alarm lines only,** no new penalty (owner: "these are just alarms right? I would
+  expect the gradient descent on the aim should somewhat correct this").
+- Recommended, the owner's word awaited after an explanation: rockets and plasma left out of the aim counterfactual for now
+  (they keep the weapon's and the trigger's); the counterfactual leads on frames with a clear line and the usual pay alone
+  steers the view on every other frame.
 
-**C5. "You were this close to finishing the fight"** (owner: "I think this is a great idea. We should discuss it more and
-possibly include it here ... This kind of learning is exactly what I keep sort of forgetting we can do"). At a fight's end
-the simulator knows the margin: the stack the winner had left. Under discussion: W-157's list.
+**C5. "You were this close to finishing the fight"** (owner: "I think this is a great idea ... This kind of learning is exactly
+what I keep sort of forgetting we can do. let's try to exploit it more"). At a fight's end the simulator knows the margin: the
+stack the winner had left. Decided W-158:
+- **A ledger of every fight, as a readout:** for each fight he lost or failed to finish, the margin beside what the
+  counterfactuals count for that same fight: damage lost to the wrong weapon, to shots not taken or wasted, to the aim, to a
+  weapon he did not own. It says what cost him the fight. Sums only.
+- **The stack he was short by teaches his item choice.** "With 40 more armor I would have won that" is arithmetic on what
+  happened. A fading average of it is the price of armor and health: an input to his item choice and a learning signal for
+  those targets, as the price of a missing weapon is (C3). At a modest weight.
+- **The brain predicts the margin at a fight's start,** not only who dies first. It is the fact "fight or leave" turns on.
+- **Later, not in 3.0f** (owner: "it's a good idea but let's keep it for later. this is basically a focal loss kind of idea"):
+  a counterfactual counting for more in a fight it would have decided.
 
 ## The stretch item: fight or leave, by playing both out
 
@@ -326,4 +351,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-157 (section C); W-151 to W-156 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-157 and W-158 (section C; B7 corrected); W-151 to W-156 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
