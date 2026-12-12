@@ -178,13 +178,15 @@ Missing for this card:
    places where the simulator's truth must not reach him as it is: as an input to the chooser, and in the price of a missing
    weapon (B6). Both read this readout, never the truth. The truth is the lesson and the chooser's learning signal only.
 2. **The enemy's weapons, all nine, and their ammo** (above); **reloading**; **changing weapon** (above).
-3. **The enemy's health and his armor apart.** The teacher's band is their sum; "a hit would kill" depends on the split by the
-   game's armor rule. The meld's brain already has them apart (`BRAIN.md`, W-083).
+3. **The enemy's health, his armor, and his total stack: all three** (owner 12-12: "armor and health apart AND total stack why
+   not"). The teacher's band is the total alone; "a hit would kill" depends on the split by the game's armor rule. The total
+   stays, and health and armor are read out apart beside it, as the meld's brain has them (`BRAIN.md`, W-083).
 4. **The enemy has him in view, and is turned toward him,** while he cannot see the enemy. With the enemy's reach it says
    whether he is under fire he cannot answer.
 5. **Who dies first within 5 s of a contact and the damage each way,** which the meld's brain lists. It is the long-run side
-   of the weapon choice that A1's 1.5 s cannot see. Proposed here as a lesson only; whether the chooser reads it is open.
-Items 1 and 2 are needed for this card to work as written. Items 3 to 5 are proposed, for the owner's word.
+   of the weapon choice that A1's 1.5 s cannot see. A lesson only here; whether the chooser reads it is open.
+All five are in 3.0f (owner 12-12: "yes, add those three"). Each is trained on the simulator's truth and reaches the chooser
+through the enemy block; 3 and 4 are live facts there.
 
 **Left for later, written down so it is not lost:**
 - **A weapon inferred from a pad he finds empty that he did not take** (owner: "it fits the idea of the game log that we have
@@ -292,4 +294,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-155 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-156 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
