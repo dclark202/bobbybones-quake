@@ -265,8 +265,8 @@ does not guess.
   measurement of rail at range under three triggers is on hold: no number: cannot be read.
 
 **The win rate against 3.0d's end.**
-- `summary.win_rate` and `summary.frag_share` at every check. The card: not under 40% at update 20 or 40 (more would mean too many
-  games without lightning); the start check's 35-165 was taken by the owner as the cost of the changes (W-129: early checks under 40%
+- `summary.win_rate` and `summary.frag_share` at every check. The card: not under 40% at update 20 or 40 (under 40% there would show too
+  many games without lightning); the start check's 35-165 was taken by the owner as the cost of the changes (W-129: early checks under 40%
   are flagged but expected); at the end, no check under 40%.
 
 **The clock (A, changes 1 to 3).**
@@ -293,8 +293,8 @@ does not guess.
   The four maps where 3.0d never chose the rail pad:
   `d30e.rail_by_map.{battleforged,campgrounds,furiousheights,toxicity}.real game.target_rail_of_choices`; in the checks
   `summary.seats.{he,opponent}.rail_by_map.{battleforged,campgrounds,furiousheights,toxicity}.real game.target_rail_of_choices`
-  (the card: "rail starts as a target he can choose"; it names no level there). Also shown wrong if he walks to the rail pad and does not fire it: read with the
-  rail shots a minute above.
+  (the card: "rail starts as a target he can choose"; it names no level there). Also shown wrong if he walks to the rail pad and
+  does not fire it: read with the rail shots a minute above.
 - 19, a target that leads nowhere cannot be chosen: `d30e.without lightning and plasma.target_lightning_of_readings` is 0 on every
   update (above 0 is the tools' alarm). What it was for, in the games without lightning: target changes a minute
   `d30e.without lightning and plasma.target_changes_a_minute` (the stopped start: 14.9 falling to 3.7), the machine gun in hand
