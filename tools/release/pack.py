@@ -1,15 +1,20 @@
-"""The two downloads a public release carries, made from this machine's data folder (the owner's; nothing is changed in it).
+"""The two downloads a public release of one run carries, made from this machine's data folder (the owner's; nothing is changed in it).
 
-    python tools/release/pack.py [--out <folder>]          (default data/release)
+    python tools/release/pack.py --run <run> [--out <folder>]          (e.g. --run 3.0d; default out data/release)
+
+The run is its folder docs/runs/<run>/; its own file run.toml names the run's data folder ([run] name: data/runs/<name>/) and the
+control its checks play against ([checks] control). Only a run the owner named for a public release is packed (not every run is
+released): .claude/skills/release-weights/SKILL.md.
 
   bobbybones-game-data.zip  data/game/ as the game reads it, without id Software's maps (tools/setup/maps.py copies them from the
                             user's own Quake Live) and without anything built here (the engine library, its objects, a test's
                             folder): repo/ (the files game/DATA_FILES.tsv lists, maps left out), ways_between/, spot_facts/, places/
-  bobbybones-3.0d.zip       data/runs/duel_gru_3_0d/: 3.0d's end, the save the local server plays (policy.pt) and a start a run can
+  bobbybones-<run>.zip      data/runs/<name>/: the run's end, the save the local server plays (policy.pt) and a start a run can
                             continue from as a new run (policy.pt without its run-update count; teacher/train/start30.py:
                             policy.pt, opt.pt, metrics.jsonl, snapshots/ with only the league
-                            files the trainer loads: the last 8 snap_*.pt and every anchor_*.pt), and control_30c_end.pt, the control
-                            its checks play against
+                            files the trainer loads: the last 8 snap_*.pt and every anchor_*.pt), and the control its checks play
+                            against (data/runs/<name>/<the control's file name>). 3.0d: bobbybones-3.0d.zip, data/runs/duel_gru_3_0d/,
+                            control_30c_end.pt
 
 Unpacked at the repository's root, each lands where the code looks. Every member is listed with its sha256 in <zip>.sha256.txt.
 """
@@ -18,12 +23,11 @@ import hashlib
 import os
 import re
 import sys
+import tomllib
 import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 GAME = os.path.join(ROOT, "data", "game")
-RUN = os.path.join(ROOT, "data", "runs", "duel_gru_3_0d")
-CONTROL = os.path.join(ROOT, "data", "runs", "start_30d_from_30c", "control_30c_end.pt")
 GAME_PARTS = ("repo", "ways_between", "spot_facts", "places")
 
 
@@ -95,14 +99,15 @@ def scrubbed(src, tmp, as_start=False):
     return src
 
 
-def write(zip_path, members):
-    """members: [(file on disk, path inside the zip)] -> the zip (stored: the saves do not compress) and its sha256 list"""
+def write(zip_path, members, start=None):
+    """members: [(file on disk, path inside the zip)] -> the zip (stored: the saves do not compress) and its sha256 list.
+    start: the member made a run's start (scrubbed's as_start), by its path inside the zip"""
     lines, n_scrub = [], 0
     tmp = zip_path + ".scrub"
     os.makedirs(tmp, exist_ok=True)
     with zipfile.ZipFile(zip_path + ".tmp", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for src0, arc in members:
-            src = scrubbed(src0, tmp, as_start=arc.endswith("/duel_gru_3_0d/policy.pt"))
+            src = scrubbed(src0, tmp, as_start=arc == start)
             n_scrub += src != src0
             h = hashlib.sha256()
             with open(src, "rb") as f:
@@ -121,12 +126,22 @@ def write(zip_path, members):
         zip_path, len(members), n_scrub, os.path.getsize(zip_path)))
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", default=os.path.join(ROOT, "data", "release"))
-    a = ap.parse_args()
-    os.makedirs(a.out, exist_ok=True)
+def run_files(run):
+    """docs/runs/<run>/run.toml -> (the run's data folder's name, the control's file on disk)"""
+    path = os.path.join(ROOT, "docs", "runs", run, "run.toml")
+    if not os.path.isfile(path):
+        sys.exit("no {}".format(path))
+    with open(path, "rb") as f:
+        t = tomllib.load(f)
+    name = t.get("run", {}).get("name")
+    control = t.get("checks", {}).get("control")
+    if not name or not control:
+        sys.exit("{}: needs [run] name and [checks] control".format(path))
+    return name, os.path.join(ROOT, *control.split("/"))
 
+
+def game_members():
+    """[(file on disk, path inside bobbybones-game-data.zip)], sorted by the path inside"""
     game = []
     for part in GAME_PARTS:
         base = os.path.join(GAME, part)
@@ -138,18 +153,35 @@ def main():
                     continue                                  # (id's maps: from the user's own Quake Live)
                 src = os.path.join(d, fn)
                 game.append((src, "data/game/" + os.path.relpath(src, GAME).replace(os.sep, "/")))
-    write(os.path.join(a.out, "bobbybones-game-data.zip"), sorted(game, key=lambda m: m[1]))
+    return sorted(game, key=lambda m: m[1])
 
-    run = [(os.path.join(RUN, f), "data/runs/duel_gru_3_0d/" + f) for f in ("policy.pt", "opt.pt", "metrics.jsonl")]
-    snaps = sorted((f for f in os.listdir(os.path.join(RUN, "snapshots")) if f.startswith("snap_") and f.endswith(".pt")),
+
+def run_members(run):
+    """-> (the zip's file name, [(file on disk, path inside it)], the path inside it of the save made a run's start)"""
+    name, control = run_files(run)
+    rdir = os.path.join(ROOT, "data", "runs", name)
+    arc = "data/runs/{}/".format(name)
+    members = [(os.path.join(rdir, f), arc + f) for f in ("policy.pt", "opt.pt", "metrics.jsonl")]
+    snaps = sorted((f for f in os.listdir(os.path.join(rdir, "snapshots")) if f.startswith("snap_") and f.endswith(".pt")),
                    key=lambda f: (snap_number(f), f))[-8:]
-    anchors = sorted(f for f in os.listdir(os.path.join(RUN, "snapshots")) if f.startswith("anchor_") and f.endswith(".pt"))
-    run += [(os.path.join(RUN, "snapshots", f), "data/runs/duel_gru_3_0d/snapshots/" + f) for f in snaps + anchors]
-    run.append((CONTROL, "data/runs/duel_gru_3_0d/control_30c_end.pt"))
-    for src, _ in run:
+    anchors = sorted(f for f in os.listdir(os.path.join(rdir, "snapshots")) if f.startswith("anchor_") and f.endswith(".pt"))
+    members += [(os.path.join(rdir, "snapshots", f), arc + "snapshots/" + f) for f in snaps + anchors]
+    members.append((control, arc + os.path.basename(control)))
+    for src, _ in members:
         if not os.path.isfile(src):
             sys.exit("no {}".format(src))
-    write(os.path.join(a.out, "bobbybones-3.0d.zip"), run)
+    return "bobbybones-{}.zip".format(run), members, arc + "policy.pt"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--run", required=True, help="the run's folder under docs/runs/ (e.g. 3.0d)")
+    ap.add_argument("--out", default=os.path.join(ROOT, "data", "release"))
+    a = ap.parse_args()
+    zip_name, run, start = run_members(a.run)                 # (refuses before anything is written)
+    os.makedirs(a.out, exist_ok=True)
+    write(os.path.join(a.out, "bobbybones-game-data.zip"), game_members())
+    write(os.path.join(a.out, zip_name), run, start=start)
 
 
 if __name__ == "__main__":

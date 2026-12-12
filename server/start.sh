@@ -9,6 +9,7 @@
 # settings are the save's own, and the version's name is read by the plugin from the save's run.
 # It refuses when the image's code has changes not committed (the tag names the commit), when the container exists (look at it
 # first: docker start <name> brings a stopped one back), or when another container holds the port. It never stops anything.
+# Every container it starts carries the label qlbot2.start=server/start.sh: server/stop.sh and server/checks.sh act only on those.
 # On a server without this repository's checkout (this file copied alone, e.g. to /root/qlbot2/server/start.sh, the image already
 # loaded): IMAGE and DATA_ROOT must be given and the image must be there; nothing is built and git is not needed (private/deploy.sh).
 # The mind log (the plugin's record of each game, DUEL_MIND=1) is on in both (the owner, 2026-10-25: "we need the mind log").
@@ -73,7 +74,7 @@ else
     MODE=(${RM:+--rm} -e DUEL_OPP="${DUEL_OPP:-}" -e DUEL_BOT_SKILL="${DUEL_BOT_SKILL:-5}" -e BOBBY_RECORD="${BOBBY_RECORD:-}")
     LISTED=0; HOST_NAME="${HOSTNAME_QL:-BobbyBones playtest}"
 fi
-docker run -d --name "$NAME" "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_OWNER" -e DUEL_MIND=1 \
+docker run -d --name "$NAME" --label qlbot2.start=server/start.sh "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_OWNER" -e DUEL_MIND=1 \
     -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" -e BOBBY_UPDATED="${BOBBY_UPDATED:-}" \
     -p "$PORT:$PORT/udp" -v "$(winpath "$DATA"):/tmp/practice" -v "$(winpath "$DATA_ROOT/game"):/qlbot2data:ro" \
     -v "$(winpath "$SAVE"):/save/policy.pt:ro" \
