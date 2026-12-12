@@ -162,6 +162,22 @@ ammo, in his hand as last seen and how old that is, **his own distance against t
 row and the enemy's rows through the same kind of layer, so "my rail reaches him; his lightning does not reach me; he has a
 rail too" is three numbers from one table. His memory gets the enemy's rows as it gets his own (B3).
 
+**More the brain keeps of the enemy** (owner 12-12: "more stats to the brain such as 'enemy is reloading' and 'enemy is changing
+weapons' is also a good thing. These are beliefs but can easily be confirmed when seen in game"). Two more readouts trained on
+the simulator's truth, each a live fact in the enemy's row of the weapon in his hand: **the enemy is reloading** (the seconds
+until his weapon can fire again, from the shots he saw or heard and that weapon's time between shots) and **the enemy is
+changing weapon** (the switch time running). Both can be checked against what he sees.
+
+**Left for later, written down so it is not lost:**
+- **A weapon inferred from a pad he finds empty that he did not take** (owner: "it fits the idea of the game log that we have
+  for 3.1, so I think we can leave it to there, unless it's an easy fit for now"). Not built as a rule here. Part of it comes
+  without building: the brain's readout of the enemy's weapons is trained on the truth and already reads which pads he has
+  seen up or gone, so it can learn the inference where his inputs carry it. The full form belongs to 3.1's game log.
+- **The enemy's competency with each weapon** (owner: "later we could add something like 'enemy competency with this weapon' per
+  each slot, this is imprinting on the enemy behavior like I wanted to do. It could be learned through the course of a game").
+  One more live fact in each enemy row: how well this enemy has used that weapon so far in this game (his hits and damage with
+  it as seen and felt). Not in 3.0f; the enemy rows are where it goes.
+
 What the learning signal does and does not carry of this: A1 scores the damage he would deal, which depends on where the enemy
 is and how he moves, so the enemy's state shapes it. It does not score the damage he would take, because within 1.5 s that is
 the same whichever weapon he holds. The part of "rock paper scissors" that is about what the enemy's weapon does to him over
@@ -258,4 +274,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-153 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-154 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
