@@ -150,6 +150,11 @@ or believed):
   from the same table his rows use (damage a hit, seconds between shots, reach, instant or a shell), with **his distance
   against the enemy's reach**. "He holds lightning and I am beyond its reach" is then a number he is given, not one to work out;
 - the enemy firing, as seen or heard; the height between them, and which of them is higher.
+- **the weapons the enemy is believed to own** (owner 12-12: "and enemy weapons believed to have"). No such belief exists
+  today: his inputs hold the enemy's weapon at the sighting and his mega and red armor, not his bag. A new, fair belief, one
+  value a weapon: he has seen the enemy hold it or fire it, heard him fire it, or seen or heard him take it, since the enemy's
+  last death that he knows of; with how long ago. Cleared at that death. And for each, his distance against its reach, as for
+  the weapon in the enemy's hand: "he owns a rail and I am in the open at 1,000 units" is then a number he is given.
 What the learning signal does and does not carry of this: A1 scores the damage he would deal, which depends on where the enemy
 is and how he moves, so the enemy's state shapes it. It does not score the damage he would take, because within 1.5 s that is
 the same whichever weapon he holds. The part of "rock paper scissors" that is about what the enemy's weapon does to him over
@@ -246,4 +251,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 (B9: the enemy's state into the weapon choice).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 and W-152 (B9: the enemy's state, and the weapons he is believed to own, into the weapon choice).
