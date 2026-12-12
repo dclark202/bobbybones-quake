@@ -410,7 +410,19 @@ be warranted."
   is a learning term and changes nothing before the first update.) This replaces the ablation that was stopped before 3.0e.
 - Rule 20's three tests.
 
-## What it should show (levels to be set with the owner before a go)
+## The run
+
+**100 updates or 12 hours, whichever comes first** (owner: "100 updates 12 hrs"). A 200-game check every 20 updates against
+3.0d's end (rule 21).
+
+## What it should show
+
+**The pass marks, in the owner's words:** "weapon usage more varied, specifically across the main three. more appropriate usage.
+lg at unhittable range DOWN, rail usage UP." He set directions, not levels. The table's numbers are how each is read:
+- **More varied across the main three:** weapon in hand and frags across lightning, rockets and rail more even than 3.0d's end.
+- **More appropriate:** weapon in hand by distance, and by the weapon the enemy holds, no longer flat.
+- **Lightning at unhittable range down:** lightning in hand beyond its reach while owning rail or rockets, down.
+- **Rail usage up:** rail shots a minute while owning the rail, the rail's time in hand and its frags, up.
 
 | Number, in the checks' real game against 3.0d's end | 3.0e's end | 3.0d's end |
 |---|---|---|
@@ -496,16 +508,32 @@ in the open during the reload (Gemini's review, F-20).
 - **The empty-pad inference** (3.1's game log) and **the enemy's competency with each weapon** (section 4).
 - **Rockets, plasma and grenades in the aim counterfactual** (2c).
 
+## For the reviewer: the hand-set weights
+
+Each number below was set by the design session without the owner's word on its value (owner: "Ok, let's review them at some
+point, put it in the GEMINI review"). Where the design session proposed no number, the table says so.
+
+| Weight | Proposed | What it trades |
+|---|---|---|
+| The price of a missing weapon, its weight as a learning signal for the item choice (2e) | No value proposed ("modest at first") | Too high: he runs for a weapon he has not practised (the counterfactual flatters it) and into lost fights; too low: his ownership does not move |
+| The price of missing armor and health, its weight for the item choice (2f) | No value proposed ("modest") | Too high: he leaves fights to stack up; too low: "with 40 more armor I would have won" teaches nothing |
+| The freelook window (2d) | 2 s | Longer: more frames judged, but a farther appearance depends on more than this step; shorter: fewer frames, each judged more fairly |
+| The price per missed beam shot (2b) | No value proposed by the design session (Gemini's first review suggested 0.25 damage points a missed shot) | Too high: he stops firing on a hard target; too low: a miss is free and blind fire is taught |
+| The weapon output's randomness floor (3g) | 0.02 (from 0.5) | Higher: he keeps trying weapons out of combat, but the counterfactual's lead is blunted; lower: the weapon odds may collapse onto one weapon |
+| The usual pay's share on the weapon choice (3a) | 0.2 where a shot could land, 1.0 otherwise | More in combat: the long run is seen, but lightning's loop may return; less: the choice sees only 1.5 s |
+| The usual pay's share on the aim on clear-line frames (2c) | No value proposed ("a small share") | More: the aim counterfactual's lead is blunted; less: what it cannot see (the next shot's setup, knockback) is lost |
+| The size costs and decays (3f) | 0.01 (the part's existing weight) for the click trigger's pull to its start, the chooser's weight decay and the per-weapon decay by frames in hand; the aim's cost per step made as fire's | Stronger: the new layers cannot learn; weaker: they grow as in 3.0e (more full-speed turns, more jitter) |
+| The counterfactual's window (2a) | 1.5 s (the rail's reload) | Longer: values keeping a weapon out for what is coming, but the enemy "doing the same" grows less true and the label comes later; shorter: slow weapons are cut short |
+| The price's fading (3e) | A minute of play, faded every alive frame | Longer: steady, but slow to notice he now owns or needs the weapon; shorter: it chases one bad fight |
+
 ## Open
 
-1. The run's length, the checks' plan, the levels in "What it should show".
-2. The weights marked hand-set whose values are not yet set: the price per missed shot (2b), the usual pay's share on the aim's
-   clear-line frames (2c), the weight of the item choice's learning signals (2e, 2f), the edge of a faster kill (2a), the scale
-   that turns damage into the chooser's learning (3a), the cone of "turned toward him" (section 4).
-3. Whether the old layer's weapon scores are frozen at 3.0d's values or faded out (3a).
-4. How a freelook step's score reaches the moment the enemy appears (2d): the step alone, or with his later turns as he made them.
-5. "What the monitoring session reads": written with the build, when the readouts' names exist.
-6. Gemini's second review.
+1. The hand-set weights: to be reviewed (the section "For the reviewer: the hand-set weights" above). Also not yet set: the edge of a faster kill (2a), the scale that turns damage
+   into the chooser's learning (3a), the cone of "turned toward him" (section 4).
+2. Whether the old layer's weapon scores are frozen at 3.0d's values or faded out (3a).
+3. How a freelook step's score reaches the moment the enemy appears (2d): the step alone, or with his later turns as he made them.
+4. "What the monitoring session reads": written with the build, when the readouts' names exist.
+5. Gemini's second review.
 
 ## Record
 
@@ -526,4 +554,5 @@ in the open during the reload (Gemini's review, F-20).
   enemy's bag kept as far as it can be known; weapon first in the meld too; the two switch numbers; freelook approved; the
   corrections from Gemini's review written into the design (among them: "damage taken is the same whichever weapon he holds"
   withdrawn; reloading and a seen weapon change wired, not learnt; the weapon estimates from an every-frame part, not the brain).
-  The card rewritten as one.
+  The card rewritten as one. Then the pass marks in his words (directions, no levels), the run (100 updates or 12 hours,
+  a check every 20 updates) and the hand-set weights put to the reviewer.
