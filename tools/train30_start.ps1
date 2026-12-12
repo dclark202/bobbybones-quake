@@ -10,11 +10,15 @@
 # the save's run-update is the clock); its trainer and reaper are launched as at a start.
 # The trainer is launched hidden (no window: a hidden cmd that starts python on the settings' cores, trainer_cpu_mask), its own output
 # to <run folder>\trainer.log; its workers are its children, on the same cores, with no window of their own.
-param([Parameter(Mandatory = $true)][string]$Run, [switch]$DryRun, [switch]$Resume)
+# -RunFile <path> -LogFile <path> (tools\run\prestart.py's two-update test): another run file than docs\runs\<run>\run.toml, and this
+# script's log there; every check and every step as for the run's own file.
+param([Parameter(Mandatory = $true)][string]$Run, [switch]$DryRun, [switch]$Resume, [string]$RunFile = "", [string]$LogFile = "")
 $ErrorActionPreference = "Stop"
 $ROOT = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "..")).Path
 $RF = Join-Path $ROOT ("docs\runs\" + $Run + "\run.toml")
+if ($RunFile -ne "") { $RF = [System.IO.Path]::GetFullPath($RunFile) }
 $LOG = Join-Path $ROOT ("docs\runs\" + $Run + "\" + $(if ($DryRun) { "start_dryrun.log" } else { "start.log" }))
+if ($LogFile -ne "") { $LOG = [System.IO.Path]::GetFullPath($LogFile) }
 function Log($m) { $l = (Get-Date -Format "MM-dd HH:mm:ss ") + $m; Add-Content -Path $LOG -Value $l; $l }
 $PYI = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object { $_ -match '^python\s*=' })
 $PYW_ = (Get-Content (Join-Path $ROOT "settings\interpreter.toml") | Where-Object { $_ -match '^\s*windows\s*=\s*"([^"]+)"' } | Select-Object -First 1)
@@ -23,7 +27,7 @@ $PY = Join-Path $env:USERPROFILE (([regex]::Match($PYW_, '"([^"]+)"')).Groups[1]
 if ($env:QLBOT2_PY) { $PY = $env:QLBOT2_PY }                  # (another machine's Python 3.12.7, e.g. .venv\Scripts\python.exe: start30.py still checks its versions)
 if (-not (Test-Path $PY)) { "THE PINNED INTERPRETER IS NOT AT $PY (settings\interpreter.toml [where]): not started"; exit 1 }
 if (-not (Test-Path $RF)) { "NO RUN FILE $RF : not started"; exit 1 }
-Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + $(if ($Resume) { " (RESUME)" } else { "" }) + " (" + $PYI + ")")
+Log ("3.0c's trainer, run " + $Run + $(if ($DryRun) { ": DRY RUN" } else { ": START" }) + $(if ($Resume) { " (RESUME)" } else { "" }) + $(if ($RunFile -ne "") { ", run file " + $RF } else { "" }) + " (" + $PYI + ")")
 $busy = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*trainer30.py*" -and $_.Name -like "python*" })
 if ($busy.Count -gt 0) { Log ("A TRAINER IS RUNNING (pid " + (($busy | ForEach-Object { $_.ProcessId }) -join ", ") + "): not started"); exit 1 }
 $args_ = @((Join-Path $ROOT "teacher\train\start30.py"), $RF) + $(if ($DryRun) { @("--dry-run") } else { @() }) + $(if ($Resume) { @("--resume") } else { @() })

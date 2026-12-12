@@ -1,0 +1,83 @@
+# 3.0e's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-11 (WORKLOG.csv W-135) after
+# the start: the run reads nothing here.
+
+# rule 20's "off = identical" replays, as 3.0e's build ran them (W-119, W-126); "{tree:<commit>}" is a checkout of that commit apart
+[[prestart.replay]]
+module = "tests.e30.test_identical_30e"            # 3.0d's end converted, in 3.0e's game with the two new values off, plays 3.0d's game
+args = ["{tree:4f91e25d}"]
+
+[[prestart.replay]]
+module = "tests.e30.test_part_v2_replay"            # the movement-and-aim part's version 2 plays to the bit as version 1 (card 18)
+args = ["{tree:ecf83351}", "data/runs/start_30e_from_30d_backup/20261211_165326"]   # (W-126's backup of the start folder before card 18)
+
+[readout]
+# one line an update (metrics.jsonl): d30e = the weapon readouts of his seats by kind of game, d30 = the aim's readouts
+update = [
+  "d30e.{real game,without lightning and plasma}.rail_shots_a_minute_owning_rail",
+  "d30e.real game.frag_share.{rl,rg,lg}",
+  "d30e.without lightning and plasma.frag_share.{rl,rg,mg}",
+  "d30e.real game.in_hand.{rl,rg,lg}",
+  "d30e.without lightning and plasma.in_hand.{rl,rg,mg}",
+  "d30e.real game.hit_rate.{rl,rg,lg}",
+  "d30e.without lightning and plasma.hit_rate.{rl,rg,mg}",
+  "d30e.real game.lightning_far_owning_rail_or_rockets",
+  "d30e.{real game,without lightning and plasma}.target_changes_a_minute",
+  "d30e.{real game,without lightning and plasma}.target_lightning_of_readings",
+  "d30e.{real game,without lightning and plasma}.target_rail_of_readings",
+  "d30e.real game.trigger_off_the_point.{rl,rg,lg}",
+  "d30e.without lightning and plasma.trigger_off_the_point.{rl,rg,mg}",
+  "d30e.real game.shots_on_crossing.{rl,rg,lg}",
+  "d30e.without lightning and plasma.shots_on_crossing.{rl,rg,mg}",
+  "d30.move_aim_rms.{aim_weapon,fire_weapon}",
+  "d30.turn_sd_view",
+  "d30.played_vs_learner_logp.{mean_err,max_err}",
+  "kl",
+  "d30e.{no_lgpg_p,lg_dmg_pay}",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "d30e.without lightning and plasma.rail_shots_a_minute_owning_rail",
+  "d30e.real game.frag_share.{rl,rg,lg}",
+  "d30e.real game.lightning_far_owning_rail_or_rockets",
+]
+# each check in full (checks/u<n>/check.json; the checks play the real game only), both seats side by side (he | the opponent)
+check = [
+  "summary.seats.{he,opponent}.hit_rates.{lg,rl,rg,mg}",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.frag_share.{lg,rl,rg,mg}",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.in_hand.{lg,rl,rg,mg}",
+  "summary.seats.{he,opponent}.mega_share",
+  "summary.seats.{he,opponent}.red_share",
+  "summary.seats.{he,opponent}.speed",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.rail_shots_a_minute_owning_rail",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.lightning_far_owning_rail_or_rockets",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.target_changes_a_minute",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.target_{lightning,rail}_of_readings",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.trigger_off_the_point.{lg,rl,rg}",
+  "summary.seats.{he,opponent}.weapons_by_round.real game.shots_on_crossing.{lg,rl,rg}",
+  "summary.seats.{he,opponent}.view_lg.turn_sd_p50",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.seats.he.weapons_by_round.real game.frag_share.{rl,rg,lg}",
+  "summary.seats.he.weapons_by_round.real game.in_hand.{rl,rg,lg}",
+  "summary.seats.he.hit_rates.{lg,rl,rg}",
+  "summary.seats.he.weapons_by_round.real game.lightning_far_owning_rail_or_rockets",
+  "summary.seats.he.weapons_by_round.real game.target_changes_a_minute",
+]
+
+[monitor]
+hourly_minutes = 60                   # the hourly line's period
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "half his games without lightning and plasma and lightning damage dealt paid at 0.25 to run-update 60, both back by 80, the real game 80 to 120"
+expect = "the pre-start check lost 35-165 to 3.0d's end (WORKLOG.csv W-129), taken by the owner as the cost of the changes: early checks under 40% are flagged but expected"
+wrong_if = [
+  "update 20: under 1 rail shot a minute while owning rail in the games without lightning (too few such games)",
+  "update 20 or 40: a check under 40% against 3.0d's end (too many games without lightning)",
+  "update 40: in the real game the lightning frag share still over 90% (0.25 on lightning damage too high)",
+  "update 20: target changes a minute in the checks well above 3.0d's (the pull's floor 0.1 too low: he flips between targets)",
+  "update 20: the rail pad's share as his target falls back under 3% (target_rail_of_readings; the lift did not hold), or he walks to the rail pad and does not fire it",
+  "with rail in hand he fires with the crosshair off the point as often as with lightning; rail and rocket shots on a crossing no more common than in 3.0d (the weapon row)",
+  "update 40: he owns rail in the games without lightning and still fires it under 1 a minute",
+  "update 20: in the games without lightning he still picks the target 'lightning gun' in over 5% of his target readings",
+]

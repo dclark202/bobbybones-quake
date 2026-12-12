@@ -26,3 +26,16 @@ check the trainer started (`checks.trainer_entry` naming the run's folder, the e
 process left whose command line names the run's folder or its log: a monitoring session's `tail -f`, a wait loop, a stray helper.
 Each step goes to `data/runs/<name>/watch/reaper.log`. A helper should still end itself after its end work; the reaper is the
 guarantee, not the excuse.
+
+## The run tools (W-135): before, during and after a run
+
+    python tools/run/prestart.py --run <run> [--skip-check] [--dry]       # rule 20's three tests and the start save's check
+    python tools/run/readout.py --run <run> [--every N] [--key] [--checks]  # the run's numbers, read-only
+    python tools/run/monitor_prompt.py --run <run>                         # the monitoring session's prompt, filled
+
+What each reads beside `run.toml`: `docs/runs/<run>/tools.toml` (`[[prestart.replay]]` the run's "off = identical" replays,
+`[readout]` the numbers it turns on, `[monitor]` what to expect, the card's "shown wrong by" lines, the hourly line and the morning
+report's time). The trainer never reads it (it refuses any other table in `run.toml`). `prestart.py` writes its results to
+`docs/runs/<run>/pre_start/<stamp>/` and never starts the run; its two-update test starts through the start script's `-RunFile` and
+`-LogFile`. The template of the monitoring prompt: `MONITOR_PROMPT.md`. The steps around a run, in order: the project skill
+`.claude/skills/run/SKILL.md`.
