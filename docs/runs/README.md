@@ -31,11 +31,14 @@ guarantee, not the excuse.
 
     python tools/run/prestart.py --run <run> [--skip-check] [--dry]       # rule 20's three tests and the start save's check
     python tools/run/readout.py --run <run> [--every N] [--key] [--checks]  # the run's numbers, read-only
-    python tools/run/monitor_prompt.py --run <run>                         # the monitoring session's prompt, filled
+    python tools/run/watch.py --run <run> [--once]                         # waits for the next event worth saying, prints it
+    python tools/run/report.py --run <run> --event <EVENT> [--check u<n>]   # the text to post for it
 
 What each reads beside `run.toml`: `docs/runs/<run>/tools.toml` (`[[prestart.replay]]` the run's "off = identical" replays,
-`[readout]` the numbers it turns on, `[monitor]` what to expect, the card's "shown wrong by" lines, the hourly line and the morning
-report's time). The trainer never reads it (it refuses any other table in `run.toml`). `prestart.py` writes its results to
-`docs/runs/<run>/pre_start/<stamp>/` and never starts the run; its two-update test starts through the start script's `-RunFile` and
-`-LogFile`. The template of the monitoring prompt: `MONITOR_PROMPT.md`. The steps around a run, in order: the project skill
-`.claude/skills/run/SKILL.md`.
+`[readout]` the numbers it turns on, `[monitor]` what to expect, the card's "shown wrong by" lines as `[[monitor.alarm]]` entries the
+tools compare themselves (or plain `wrong_if` strings), the hourly line and the morning report's time; the format is in
+`tools/run/runfiles.py`'s head). The trainer never reads it (it refuses any other table in `run.toml`). `prestart.py` writes its
+results to `docs/runs/<run>/pre_start/<stamp>/` and never starts the run; its two-update test starts through the start script's
+`-RunFile` and `-LogFile`. `watch.py` keeps what it already said in `data/runs/_watch/<run>.json` (outside git, outside the run
+folder). The steps around a run, in order: the project skill `.claude/skills/run/SKILL.md`; the monitoring: a session told
+`monitor <run>` (the skill `.claude/skills/monitor-run/SKILL.md`).

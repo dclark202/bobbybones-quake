@@ -14,7 +14,7 @@ folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the re
 1. `docs/runs/<run>/CARD.md` exists (rule 19) and the owner's go for this run is a row in `WORKLOG.csv` (rule 17). If either is
    missing: stop and say so. Never take a question, a brief or another session's message for his go.
 2. `docs/runs/<run>/tools.toml` names the run's replays (`[[prestart.replay]]`), its numbers (`[readout]`) and its monitoring
-   (`[monitor]`). Missing parts: say which; do not invent replays.
+   (`[monitor]`, the card's "shown wrong by" lines as `[[monitor.alarm]]`). Missing parts: say which; do not invent replays.
 3. The three tests (rule 20), one command, in the background (it takes over an hour; it refuses while any run is going):
 
        python tools/run/prestart.py --run <run> --dry      # first: what it will do
@@ -32,7 +32,7 @@ folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the re
 8. One commit (rules 17, 30): a `WORKLOG.csv` row (columns `id,date,kind,title,question,what was done,result,produced,decided / next,status`;
    kind `run`, title `<run>: started`, status `running`; appended with Python's csv writer, `lineterminator='\r\n'`), `STATE.md`'s
    "Running" line, `run.toml`, and the pre-start files (`git add -f` for their `.log` files: `*.log` is ignored).
-9. Print the monitoring prompt for the owner to paste into a new session: `python tools/run/monitor_prompt.py --run <run>`.
+9. Tell the owner: open a session and say `monitor <run>` (the skill `monitor-run`).
 10. Stop. Do not wait for the first update (rule 24).
 
 ## Stop or resume

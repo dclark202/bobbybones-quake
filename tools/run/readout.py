@@ -1,6 +1,6 @@
 """A run's numbers, read-only: one line per update from the run folder's metrics.jsonl, and each check's record, with the numbers the
-run itself declares it turns on. The tool knows nothing about any one run. It feeds the monitoring session's reports
-(docs/runs/MONITOR_PROMPT.md): each check, the hourly line, the morning page.
+run itself declares it turns on. The tool knows nothing about any one run. Its readers feed the monitoring session's reports
+(tools/run/report.py, the skill .claude/skills/monitor-run): each check, the hourly line, the morning page.
 
     python tools/run/readout.py --run <run> [--every N] [--last K]      the update table
     python tools/run/readout.py --run <run> --key                       the hourly line: the last update's key numbers, the last check

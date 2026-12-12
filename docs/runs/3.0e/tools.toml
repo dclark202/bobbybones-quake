@@ -75,13 +75,83 @@ hourly_minutes = 60                   # the hourly line's period
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
 clock = "half his games without lightning and plasma and lightning damage dealt paid at 0.25 to run-update 60, both back by 80, the real game 80 to 120"
 expect = "the pre-start check lost 35-165 to 3.0d's end (WORKLOG.csv W-129), taken by the owner as the cost of the changes: early checks under 40% are flagged but expected"
-wrong_if = [
-  "update 20: under 1 rail shot a minute while owning rail in the games without lightning (too few such games)",
-  "update 20 or 40: a check under 40% against 3.0d's end (too many games without lightning)",
-  "update 40: in the real game the lightning frag share still over 90% (0.25 on lightning damage too high)",
-  "update 20: target changes a minute in the checks well above 3.0d's (the pull's floor 0.1 too low: he flips between targets)",
-  "update 20: the rail pad's share as his target falls back under 3% (target_rail_of_readings; the lift did not hold), or he walks to the rail pad and does not fire it",
-  "with rail in hand he fires with the crosshair off the point as often as with lightning; rail and rocket shots on a crossing no more common than in 3.0d (the weapon row)",
-  "update 40: he owns rail in the games without lightning and still fires it under 1 a minute",
-  "any update: in the games without lightning his target 'lightning gun' above 0 of his readings (change 19's mask failed: W-138)",
-]
+# The card's eight "shown wrong by" lines (W-140: each as a structured alarm that tools/run/watch.py and report.py compare themselves,
+# where its words give a number; lines 4 and 5's second half give none: their numbers are shown and the session reads them). A check's
+# number ("summary. ...") is read on the check at that update (the checks play the real game, his seat against 3.0d's end in the
+# opponent's); an update's number on that update's metrics.jsonl record; "any" on every check, or every update record.
+[[monitor.alarm]]                     # line 1
+at = [20]
+path = "d30e.without lightning and plasma.rail_shots_a_minute_owning_rail"
+op = "<"
+value = 1
+text = "update 20: under 1 rail shot a minute while owning rail in the games without lightning (too few such games)"
+
+[[monitor.alarm]]                     # line 2
+at = [20, 40]
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "update 20 or 40: a check under 40% against 3.0d's end (too many games without lightning)"
+
+[[monitor.alarm]]                     # line 3 (the check's real game, 200 games, rather than one update's training games)
+at = [40]
+path = "summary.seats.he.weapons_by_round.real game.frag_share.lg"
+op = ">"
+value = 0.9
+text = "update 40: in the real game the lightning frag share still over 90% (0.25 on lightning damage too high)"
+
+[[monitor.alarm]]                     # line 4: "well above" names no number
+at = [20]
+path = "summary.seats.he.weapons_by_round.real game.target_changes_a_minute"
+value = "summary.seats.opponent.weapons_by_round.real game.target_changes_a_minute"
+why = "'well above' names no number: his and 3.0d's shown"
+text = "update 20: target changes a minute in the checks well above 3.0d's (the pull's floor 0.1 too low: he flips between targets)"
+
+[[monitor.alarm]]                     # line 5, first half
+at = [20]
+path = "summary.seats.he.weapons_by_round.real game.target_rail_of_readings"
+op = "<"
+value = 0.03
+text = "update 20: the rail pad's share as his target falls back under 3% (target_rail_of_readings; the lift did not hold)"
+
+[[monitor.alarm]]                     # line 5, second half: no number in its words
+at = [20]
+path = "summary.seats.he.weapons_by_round.real game.rail_shots_a_minute_owning_rail"
+value = "summary.seats.opponent.weapons_by_round.real game.rail_shots_a_minute_owning_rail"
+why = "the words name no number: his and 3.0d's rail shots a minute while owning rail shown"
+text = "update 20: he walks to the rail pad and does not fire it"
+
+[[monitor.alarm]]                     # line 6, first part (no update named: every check)
+at = "any"
+path = "summary.seats.he.weapons_by_round.real game.trigger_off_the_point.rg"
+op = ">="
+value = "summary.seats.he.weapons_by_round.real game.trigger_off_the_point.lg"
+text = "with rail in hand he fires with the crosshair off the point as often as with lightning (the weapon row)"
+
+[[monitor.alarm]]                     # line 6, second part: rail
+at = "any"
+path = "summary.seats.he.weapons_by_round.real game.shots_on_crossing.rg"
+op = "<="
+value = "summary.seats.opponent.weapons_by_round.real game.shots_on_crossing.rg"
+text = "rail shots on a crossing no more common than in 3.0d (the weapon row)"
+
+[[monitor.alarm]]                     # line 6, third part: rockets
+at = "any"
+path = "summary.seats.he.weapons_by_round.real game.shots_on_crossing.rl"
+op = "<="
+value = "summary.seats.opponent.weapons_by_round.real game.shots_on_crossing.rl"
+text = "rocket shots on a crossing no more common than in 3.0d (the weapon row)"
+
+[[monitor.alarm]]                     # line 7
+at = [40]
+path = "d30e.without lightning and plasma.rail_shots_a_minute_owning_rail"
+op = "<"
+value = 1
+text = "update 40: he owns rail in the games without lightning and still fires it under 1 a minute"
+
+[[monitor.alarm]]                     # line 8 (read on every update record as it comes: the watch says it at once)
+at = "any"
+path = "d30e.without lightning and plasma.target_lightning_of_readings"
+op = ">"
+value = 0
+text = "any update: in the games without lightning his target 'lightning gun' above 0 of his readings (change 19's mask failed: W-138)"
