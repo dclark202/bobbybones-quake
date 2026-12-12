@@ -46,9 +46,12 @@ training is carried.
 
 Every other change of 3.0e's card (`docs/runs/3.0e/CARD.md`), by its number there:
 
-- **B.** 4 the weapon keys he cannot use are masked; 5 no decay on the weapon-key rows; 8 own splash priced at 0.9; 15 the
-  pull's floor at 0.1; 16 no decay on the target rows; 17 the rail pad's target lifted once in the start save; 19 a target
-  that leads nowhere for the whole round cannot be chosen (with W-138's fix to the item picker's own learning term).
+- **B.** 4 the weapon keys he cannot use are masked; 5 no decay on the weapon-key rows; 8 own splash priced at 0.9; 16 no
+  decay on the target rows; 19 a target that leads nowhere for the whole round cannot be chosen (with W-138's fix to the item
+  picker's own learning term).
+- **Back to 3.0d's** (owner 12-12: "if these didn't move anything I'm fine keeping them as they were in 3.0d"): 15 the pull's
+  floor, 0.01 again; 17 the rail pad's lift, not made. The lift left the rail pad at 3% of his target readings; the floor came
+  with his target "the enemy" falling from 11.8% to 6.5% at update 0.
 - **C.** 6 and 7 the rocket and lead inputs whenever he owns a loaded launcher; 9 and 10 the thin-line shots and senses;
   11 to 14 the eleven new inputs (reach, believed stack, seconds until each weapon could fire, "a hit would kill", the view's
   final turn, "nearest lightning gun: exists").
@@ -91,6 +94,58 @@ his weapon choice, and to tell him.
 
 **What it is not.** No pay for holding or choosing a weapon, no weapon taken away, no drill, nothing dealt to him, no lesson
 on his hands.
+
+## Decided 12-12 (W-148)
+
+- **Click fire and hold fire are two triggers** (owner: "'click fire' is for single shot weapons like rail, rockets, sg. 'hold
+  fire' is for lg, mg and plasma. We should try distinguishing those"). Hold weapons (lightning, the machine guns, plasma) keep
+  the fire score 3.0d learnt: beam on or off. Click weapons (rail, rockets, shotgun, grenades) get a trigger of their own: its
+  own score, not an add on the shared one; asked only on a frame the weapon can fire, masked otherwise; at the start it answers
+  as 3.0d's fire score does. Each is scored against the choice not made (point 6) in its own terms.
+- **Regularization** (owner: "Add the need for regularization because it seems that that was also a problem"). Every new or
+  per-weapon layer pays the part's size cost: the per-weapon aim and trigger layers on the frames their weapon is in his hand
+  (so the rail's layer is not shrunk while the rail is in the bag), the click trigger, and the weapon chooser. In the checks,
+  beside the win rate: the share of frames at full turn speed and the view's jitter with lightning in hand, each against
+  3.0d's end, as alarm lines.
+- **The rocket and lead inputs go back to "launcher in hand"** as 3.0d learnt them (changes 6 and 7 are rewired, not kept as
+  built). The off-hand rocket facts reach him through the rocket's weapon row. Owner: "As long as 'rockets' can be chosen from
+  the game state in the way discussed before, it seems that the aim inputs for them can be hidden until the weapon is rocket. I
+  think in general this *shouldn't* be the case though, so let's think about this more": see the discussion list, point 6.
+- **The start is proven by a check, not an ablation:** with the three start changes above undone or rewired, the start save
+  plays 200 games against 3.0d's end before the run; it must be level.
+
+## The network as it is, read from the code for this card (12-12)
+
+- **His memory:** 907 inputs through an encoder and an attention part into one recurrent memory of 512
+  (`teacher/torch_policy.py` `Policy.step`). The weapon rows are not among its inputs.
+- **All 13 outputs from one layer on that memory** (`self.pi`, 512 to 145), among them the weapon key (10 values: "no press"
+  and the nine weapons) and fire (2 values).
+- **The item picker's own weapon scores exist and are frozen at zero** (`teacher/train/setup_heads30.py`, `wfreeze`), so the
+  weapon key is that one layer's answer and nothing else. It never reads a weapon row.
+- **The movement-and-aim part** (`teacher/train/move_aim.py`) adds to the body keys from the memory; to turn and pitch from
+  the memory, the keys that will play and the row of the weapon that will be in his hand; to the fire score from the same
+  plus the facts after the turn. Each per-weapon layer learns only on frames its weapon is in his hand.
+- **The order in a frame:** body keys, weapon key, turn and pitch, fire (`play_scores`). The body keys are drawn before the
+  weapon and do not read a row.
+- **The game on a weapon key** (`game/game_hand.py`): the weapon in hand changes at once; it cannot fire for 0.425 s after the
+  last reload ends; each switch costs 0.02 of pay (`SWITCH_COST`); the weapon output has an entropy bonus at weight 0.5.
+- **The learner** credits every output of a frame with the same advantage; nothing scores the weapon output on its own.
+
+## What the idea needs, part by part (for discussion: the list the owner answers is in W-148)
+
+1. **The simulator.** For every seat, frame and weapon: what it would have dealt (point 1), for instant weapons by a trace,
+   for rockets, plasma and grenades by a shell that deals nothing. For the weapon in hand: what the other fire choice would
+   have done. Stored per frame beside the weapon rows.
+2. **The weapon chooser** in the movement-and-aim part: one small network, the same for every weapon, reading his memory and
+   that weapon's row, giving one score a weapon. Added to the old weapon key's scores (zero at the start).
+3. **Its learning signal:** the simulator's difference, for every owned weapon on every frame, not only the one he drew.
+4. **Every owned weapon's row stored for the learner** (today only the played one), and read by the checks and the server
+   through the same function.
+5. **The click trigger** (above).
+6. **The price of a weapon he does not own,** into the item picker's inputs, starting at zero.
+7. **The body keys** do not know the weapon chosen this frame; **his memory** does not see the rows. Whether either must
+   change is on the list.
+8. **The weapon output's entropy bonus and the switch cost** were set for a choice learnt by trial; both are on the list.
 
 ## Stretch: fight or leave, by playing both out
 
@@ -169,4 +224,4 @@ with what the design session has checked:
 ## Record
 
 - 2026-12-12: outline written (W-146); fire or hold, the weapon choice inside the mechanism, the stretch item and Gemini's
-  post mortem added (W-147). Idea decided W-145; the drill rejected W-143; ownership W-142.
+  post mortem added (W-147); the decisions of 12-12, the network as read, and the parts the idea needs (W-148). Idea decided W-145; the drill rejected W-143; ownership W-142.
