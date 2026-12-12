@@ -169,7 +169,9 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
             lmx_ = lmx_ + ho2_["pull"]
         if ho2_.get("lev") is not None:
             lmx_ = lmx_ + ho2_["lev"]
-        lpi_ = torch.log_softmax(lmx_, -1).gather(-1, A[..., ctx.I_HEAD:ctx.I_HEAD + 1]).squeeze(-1)
+        lmx_ = TP.target_mask(lmx_, pol.hold_targets, ho2_.get("absent"))   # (3.0e, change 19) the one mask of his target scores, as
+        lpi_ = torch.log_softmax(lmx_, -1)                   # the draw and the learner's seq_pass (the holding places and the absent ones)
+        lpi_ = lpi_.gather(-1, A[..., ctx.I_HEAD:ctx.I_HEAD + 1]).squeeze(-1)
         r2_ = (lpi_ - u.LPI_PX[:, chunk]).clamp(max=30.0).exp()
         ah_ = u.ADV_H[:, chunk]
         mu2_ = (ah_ * m2_).sum() / ms2_

@@ -9,6 +9,8 @@ BTOK_GATE = 1.0                                              # the brain's token
 HOLD_OUT = -1e4                                              # (3.0d, A3) a holding place's score when the network's HOLD_TARGETS is false
 WKEY_OUT = -1e4                                              # (3.0e) a weapon key's score for a weapon he cannot switch to, when the network's
 #                                                              WEAPON_KEY_MASK is on ("never": exp(-1e4) is 0 in float32)
+ABSENT_OUT = -1e4                                            # (3.0e, change 19) a target's score where it leads nowhere for him for the whole
+#                                                              round (the game's target_absent), when the network's ABSENT_TARGET_MASK is on
 LEGS_SMOOTH_M = 0.0                                          # the legs guide's exact turn map
 BRAIN_PFX = ("track.", "trackz.", "belief.", "ahead.", "control.", "passr.", "fight.", "space.")   # the brain's parameters' names
 MOVE_AIM_PFX = "move_aim."                                   # (3.0d, B) the movement-and-aim part's parameters' names

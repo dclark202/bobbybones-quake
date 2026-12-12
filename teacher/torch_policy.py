@@ -16,6 +16,9 @@ THE API
     net.step(x, h, xl=None, bt=None, g2=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
       (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
       to are "never" (wkey_mask, read from x); wkey_rule(statement, obs_mean, obs_var), wkey_usable(x, rule), wkey_mask(lg, x, rule)
+      (3.0e, change 19) net.step(..., absent=a): with net.absent_on (the save's ABSENT_TARGET_MASK on: load sets it), the scores of the
+      targets that lead nowhere for him this round (a [n, 17] bool, the game's target_absent) are "never"; target_mask(lt, hold, absent),
+      absent_mask(lg, absent): the one mask of his target scores (the holding places' too)
         x   [n, 907] the normalised inputs (the trainer's norm(): rounded to half precision); the rule fade is applied inside (hx)
         h   [n, 512] the fast memory before the frame
         xl  [n, 66] the movement network's inputs (the game's legs_prep())
@@ -106,8 +109,8 @@ from teacher import belief as belief_
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
-from teacher.policy_shape import (ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M,  # noqa: F401 (the network's
-                                    MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)           # shape, read as TP.<name>)
+from teacher.policy_shape import (ABSENT_OUT, ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D,  # noqa: F401 (the network's
+                                    LEGS_SMOOTH_M, MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)   # shape, read as TP.<name>)
 from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
     _eq, add_move_aim, check_torch, has_move_aim, hold_bound,
     layouts_of, load, load_net, move_aim_version, player_settings, pull_floor, set_layouts, ugm_for, zero_move_aim,
@@ -287,6 +290,36 @@ def wkey_mask(lg, x, rule):
     return torch.cat([lg[..., :HAND_O + 1], w, lg[..., HAND_O + HAND_D:]], -1)
 
 
+N_TARGET = ACTION_DIMS[I_HEAD]                               # his targets (the game's INTENTS: 17)
+
+
+def target_mask(lt, hold_targets, absent):
+    """(3.0d, A3; 3.0e, change 19) the one mask of his target scores, read by every place that scores his targets (Policy.out_ and
+    Policy.step through absent_mask: the rollout's draw, the checks' and the server's player; the learner's seq_pass; the item picker's
+    own policy-gradient term, teacher/train/ppo_loss30.py): lt [..., 17] his target scores -> the same with
+      - the pros' eight holding places at HOLD_OUT ("never") where hold_targets is false (the network's HOLD_TARGETS);
+      - every target absent [..., 17] (bool: the game's target_absent, "this target leads nowhere for him for the whole round": a kind of
+        item the map has not, the lightning gun where it does not exist for him, a holding place the map has not) at ABSENT_OUT, where
+        absent is given (None: the network's ABSENT_TARGET_MASK is off, nothing masked by it).
+    The other targets' scores are kept to the bit, so their ratios among themselves are as before. The adds made after the mask in the
+    rollout and the checks (the slow plan's pull, the fight lever's add on "the enemy", never masked) are finite and bounded
+    (policy_check.hold_bound), so a masked target stays "never" through them"""
+    if not hold_targets:
+        hc_ = torch.full(lt.shape[:-1] + (HOLD_N,), HOLD_OUT, device=lt.device, dtype=lt.dtype)
+        lt = torch.cat([lt[..., :HOLD_I0], hc_, lt[..., HOLD_I0 + HOLD_N:]], -1)
+    if absent is not None:
+        lt = torch.where(absent.to(device=lt.device, dtype=torch.bool), torch.full_like(lt, ABSENT_OUT), lt)
+    return lt
+
+
+def absent_mask(lg, absent):
+    """(3.0e, change 19) his logits lg [..., 145] with the target scores of the targets absent [..., 17] at ABSENT_OUT (target_mask);
+    absent None (a network whose ABSENT_TARGET_MASK is off): lg itself"""
+    if absent is None:
+        return lg
+    return torch.cat([lg[..., :HD_I0], target_mask(lg[..., HD_I0:HD_I0 + N_TARGET], True, absent), lg[..., HD_I0 + N_TARGET:]], -1)
+
+
 def wkey_keep_frame(lg, x, rule, mine):
     """(3.0e, a readout only) the weapon key's chance of "no switch" on a frame: p(keep) + p(the key of the weapon in his hand), from his
     final scores lg [n, 145] and his normalised inputs x (the weapon in hand, and the kind of round by "nearest lightning gun: exists":
@@ -372,6 +405,8 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.move_aim = None                                 # (3.0d, B) the movement-and-aim part when the network has one (add_move_aim)
         self.wkey_rule = None                                # (3.0e, card 4) the weapon keys' mask (wkey_rule) when the network's own
         #                                                      WEAPON_KEY_MASK is on (its save's player block); None: unmasked, as 3.0d
+        self.absent_on = False                               # (3.0e, change 19) the network's own ABSENT_TARGET_MASK (its save's player block;
+        #                                                      none: false, as every save before it): targets that lead nowhere "never"
 
     def hx(self, x):
         """(--rule-fade) the inputs as the hands read them: the rule-made columns times (1 - rfg); x itself at 0"""
@@ -392,10 +427,19 @@ class Policy(nn.Module):                                     # [3246-3562]
         zc_ = torch.tensor([0.0, -1e4], device=lg.device, dtype=lg.dtype).expand(lg.shape[:-1] + (2,))    # (3.0a, --zoom-mask) "off" for certain
         lg = torch.cat([lg[..., :ZM_O], zc_, lg[..., ZM_O + 2:]], -1)
         if not self.hold_targets:                            # (3.0d, A3) the eight holding places out of his targets: their scores "never",
-            h0_ = HD_I0 + HOLD_I0                            # the other targets' ratios kept (the adds made after this, the pull and the
-            hc_ = torch.full(lg.shape[:-1] + (HOLD_N,), HOLD_OUT, device=lg.device, dtype=lg.dtype)   # lever, are finite: see hold_bound)
-            lg = torch.cat([lg[..., :h0_], hc_, lg[..., h0_ + HOLD_N:]], -1)
+            lg = torch.cat([lg[..., :HD_I0], target_mask(lg[..., HD_I0:HD_I0 + N_TARGET], False, None),   # the other targets' ratios
+                            lg[..., HD_I0 + N_TARGET:]], -1)  # kept (the adds made after this, the pull and the lever, are finite: hold_bound)
         return lg
+
+    def absent_of(self, absent):
+        """(3.0e, change 19) what this network's target mask reads of the game's target_absent [n, 17] (bool): the array where its own
+        ABSENT_TARGET_MASK is on (absent_on: its save's player block), None where it is off (nothing masked, as 3.0d). A network whose
+        mask is on refuses to play a frame without the array (it would play unmasked)"""
+        if not self.absent_on:
+            return None
+        if absent is None:
+            raise ValueError("a network whose ABSENT_TARGET_MASK is on was given no target_absent array for the frame")
+        return absent
 
     def uni_parts(self, xl):
         """(--legs-feat, --legs-gate) for the branch's inputs xl [..., its inputs]: (what legs_door adds to his fast GRU's input or None,
@@ -416,10 +460,11 @@ class Policy(nn.Module):                                     # [3246-3562]
         assert uni_["gate"]
         return dadd, gfn
 
-    def step(self, x, h, xl=None, bt=None, g2=None, value=True):
+    def step(self, x, h, xl=None, bt=None, g2=None, value=True, absent=None):
         """one frame of his hands, the one code path of the trainer's rollout and the checks' seats: (his logits, his value [n] or None
         when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
-        and motor added to his logits, or None) for the readers of the frame."""
+        and motor added to his logits, or None) for the readers of the frame. absent: (3.0e, change 19) the game's target_absent of the
+        frame's seats [n, 17] (bool), read where the network's ABSENT_TARGET_MASK is on (absent_of)."""
         dadd, gadd = self.uni_parts(xl)                      # (--legs-feat, --legs-gate; xl: the branch's inputs of this frame)
         x_in = x                                             # (3.0e) his inputs as given, read by the weapon keys' mask
         x = self.hx(x)                                       # (--rule-fade) the hands' inputs (the brain is given its own, unfaded)
@@ -438,6 +483,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.legs_add = gadd(h) if gadd is not None else None
         lg = self.out_(lg_, h, (lambda _: self.legs_add) if self.legs_add is not None else None)
         lg = wkey_mask(lg, x_in, self.wkey_rule)             # (3.0e, card 4) a weapon he cannot switch to: "never"
+        lg = absent_mask(lg, self.absent_of(absent))         # (3.0e, change 19) a target that leads nowhere for him this round: "never"
         return lg, (self.v(h).squeeze(-1) if value else None), h
 
 

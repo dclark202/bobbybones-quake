@@ -117,7 +117,7 @@ class NullSide:
     def start(self, n):
         self.n = n
 
-    def pre(self, obs, xl, pose, zmap, kf):
+    def pre(self, obs, xl, pose, zmap, kf, absent):
         import torch
         n = len(obs)
         return torch.zeros(n, int(sum(self.dims)), device=self.dev), torch.zeros(n, 512, device=self.dev)

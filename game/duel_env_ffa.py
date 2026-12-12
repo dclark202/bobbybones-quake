@@ -65,7 +65,7 @@ class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, G
                 "AIM5_LEAD",
                 "PAD_DEG", "HB_CODIR", "FIRE_HOLD", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS",
                 "ENEMY_WAY", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_ITEM_SEEN", "AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "SENSE_POINT",
-                "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED")
+                "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED", "ABSENT_TARGET_MASK")
 
 
 # the inputs the game gives: by group, as game/inputs_declared.py declares them; observe() and step() return {group: [seats, inputs]}.

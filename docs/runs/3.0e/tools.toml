@@ -11,6 +11,10 @@ args = ["{tree:4f91e25d}"]
 module = "tests.e30.test_part_v2_replay"            # the movement-and-aim part's version 2 plays to the bit as version 1 (card 18)
 args = ["{tree:ecf83351}", "data/runs/start_30e_from_30d_backup/20261211_165326"]   # (W-126's backup of the start folder before card 18)
 
+[[prestart.replay]]
+module = "tests.e30.test_absent_replay"             # (change 19, W-138) a save whose block lacks ABSENT_TARGET_MASK plays as before it, his own where nothing is absent
+args = ["{tree:beff1402}", "data/runs/start_30e_from_30d_backup/20261211_202930_before_change19"]   # (W-138's copy of the start folder before change 19)
+
 [readout]
 # one line an update (metrics.jsonl): d30e = the weapon readouts of his seats by kind of game, d30 = the aim's readouts
 update = [
@@ -79,5 +83,5 @@ wrong_if = [
   "update 20: the rail pad's share as his target falls back under 3% (target_rail_of_readings; the lift did not hold), or he walks to the rail pad and does not fire it",
   "with rail in hand he fires with the crosshair off the point as often as with lightning; rail and rocket shots on a crossing no more common than in 3.0d (the weapon row)",
   "update 40: he owns rail in the games without lightning and still fires it under 1 a minute",
-  "update 20: in the games without lightning he still picks the target 'lightning gun' in over 5% of his target readings",
+  "any update: in the games without lightning his target 'lightning gun' above 0 of his readings (change 19's mask failed: W-138)",
 ]

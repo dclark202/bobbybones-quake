@@ -218,7 +218,7 @@ def part5(E, main_root, frames):
         pz, zz = btoken.pose_from_env(env, "campgrounds")
         grp = []
         for seats, s in sides:
-            lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats])
+            lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats], env.tabsent[seats])
             if s is he:
                 rec["lg"].append(lg.clone())
                 rec["z"].append(zl.clone())

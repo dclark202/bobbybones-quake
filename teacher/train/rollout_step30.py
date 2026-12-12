@@ -45,6 +45,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
         C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
     rs.wrows, rs.waim = C["wrows"], C["waim"]                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
+    rs.tabsent = C["tabsent"]                                # (3.0e, change 19) every seat's targets that lead nowhere this round, this frame's
     rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
     if rs.b_obs is None:
@@ -95,6 +96,8 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
         rs.h2s0 = ctx.H2S.snap()
     NI_H = ctx.ACTION_DIMS[ctx.I_HEAD]
     rs.NI_H = NI_H
+    rs.b_tabs = torch.zeros(T, N, NI_H, dtype=torch.bool)    # (3.0e, change 19) the targets that lead nowhere as each frame's draw read
+    #                                                          them (on the host, as b_lx): the learner's recomputation masks the same
     rs.KEPT_H = torch.ones(NI_H, dtype=torch.bool, device=dev)   # (the item picker's targets his network can play; the readout
     if not ctx.HOLD_T:                                           # fight.lever.sizes.items reads only these: the holding places,
         rs.KEPT_H[int(E_.HOLD_INTENT):int(E_.HOLD_INTENT) + int(E_.HOLD_SLOTS)] = False   # held at HOLD_OUT, are left out)
@@ -239,9 +242,12 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         rs.b_btok[:, t] = bt16_
         bt_t = bt16_.to(dev).float()
     xlu_ = torch.from_numpy(rs.legs_x).to(dev)
+    tab_h_ = torch.from_numpy(np.ascontiguousarray(rs.tabsent, dtype=bool))   # (3.0e, change 19) the frame's targets that lead nowhere
+    rs.b_tabs[t] = tab_h_
+    tab_ = tab_h_.to(dev)
     O22_FR = rs.O22_NOW
     with torch.no_grad():
-        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None)
+        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=tab_)
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
             rs.b_vh[t] = head2_.value(net.head2, ctx.H2S.s, rs.h)
@@ -341,7 +347,14 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             sm_ = rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
             if bool(sm_.any()):
                 cz_ = lambda z_: (z_.float() - z_.float().mean(-1, keepdim=True)).norm(dim=-1)[sm_].sum().double()
-                rs.FSZ_ += torch.stack([cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H][:, rs.KEPT_H]), lva_[sm_].abs().sum().double(),
+                if net.absent_on:                            # (3.0e, change 19) each seat's targets left out where they lead nowhere
+                    kp_ = (rs.KEPT_H[None, :] & ~tab_).float()   # this round (held at ABSENT_OUT): the centred size over his playable ones
+                    zf_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float() * kp_
+                    zc_ = (zf_ - zf_.sum(-1, keepdim=True) / kp_.sum(-1, keepdim=True).clamp(min=1.0)) * kp_
+                    cz_items_ = zc_.norm(dim=-1)[sm_].sum().double()
+                else:
+                    cz_items_ = cz_(logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H][:, rs.KEPT_H])
+                rs.FSZ_ += torch.stack([cz_items_, lva_[sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), torch.zeros((), dtype=torch.float64, device=dev),
                                         sm_.sum().double(), rs.FG_["lev"][sm_].abs().sum().double(),
                                         torch.zeros((), dtype=torch.float64, device=dev), rs.FG_["lev"][sm_].sum().double()])
@@ -352,7 +365,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             g2_o_ = tuple(t_[SNAP_IDX] if t_ is not None else None for t_ in ctx.H2O.adds(onet.head2)) if (ctx.H2 and onet.h2_open) else None
             lo_s, _, h_o_ = onet.step(x[SNAP_IDX], rs.h_opp[SNAP_IDX],
                                       xl=xlu_[SNAP_IDX],
-                                      bt=(bt_t[SNAP_IDX] if bt_t is not None else None), g2=g2_o_)
+                                      bt=(bt_t[SNAP_IDX] if bt_t is not None else None), g2=g2_o_, absent=tab_[SNAP_IDX])
             rs.h_opp[SNAP_IDX] = h_o_
             if rs.PIH_PLAY and rs.PO_ON:
                 lo_s = head2_.add_bias(lo_s, PVO_[SNAP_IDX], ctx.HD_I0)

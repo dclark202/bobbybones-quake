@@ -118,6 +118,7 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
             ShmArraySpec("obs", f["obs"].shape, f["obs"].dtype),
             ShmArraySpec("wrows", f["wrows"].shape, f["wrows"].dtype),   # (3.0e, card 18: every seat's nine weapon rows,
             ShmArraySpec("waim", f["waim"].shape, f["waim"].dtype),     # and the aim points' raw numbers, W-128)
+            ShmArraySpec("tabsent", f["tabsent"].shape, f["tabsent"].dtype),   # (3.0e, change 19: the targets that lead nowhere)
             ShmArraySpec("legs_x", (n_w, ctx.LEGS_D), np.float32),
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
@@ -300,11 +301,14 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.BRAIN_PFX = AL_.BRAIN_PFX
     ctx.MA_ON, ctx.HOLD_T = bool(a.move_aim), bool(ctx.S.HOLD_TARGETS)
     ctx.WKEY_MASK = bool(ctx.S.WEAPON_KEY_MASK)              # (3.0e, card 4) his weapon keys' mask: the settings file's value, his saves carry it
+    ctx.ABSENT_ON = bool(ctx.S.ABSENT_TARGET_MASK)           # (3.0e, change 19) his mask of the targets that lead nowhere: the file's, his saves carry it
     assert int(E_.HOLD_INTENT) == TP.HOLD_I0 and int(E_.HOLD_SLOTS) == TP.HOLD_N
     print("3.0d: movement-and-aim part {}; holding places {}; aim dice memory {} ms at the start (scheduled: {}); item picker's fight pay "
           "h2_cpay {} at the start".format("ON (cost weight {})".format(a.move_aim_cost) if ctx.MA_ON else "off",
                                            "kept" if ctx.HOLD_T else "OUT", a.aim_dice_memory_ms,
                                            any(s_["name"] == "aim_dice_memory_ms" for s_ in RUN["schedules"]), a.h2_cpay), flush=True)
+    print("3.0e: the targets that lead nowhere for him this round (ABSENT_TARGET_MASK): {}".format("OUT" if ctx.ABSENT_ON else "kept"),
+          flush=True)
     ctx.KEY_HEADS, ctx.V_HEAD = (0, 1, 2, 6), 2
     ctx.KS_HEADS = tuple(getattr(E_, "KEY_SET_OUTS", ()))
     ctx.I_HEAD = getattr(E_, "INTENT_HEAD", len(ctx.ACTION_DIMS) - 1)
@@ -321,6 +325,7 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.obs = np.concatenate([f["obs"] for f in first])
     ctx.wrows = np.concatenate([f["wrows"] for f in first])  # (3.0e, card 18: the weapon rows of the first frame,
     ctx.waim = np.concatenate([f["waim"] for f in first])    # and the aim points' raw numbers)
+    ctx.tabsent = np.concatenate([f["tabsent"] for f in first])   # (3.0e, change 19: the targets that lead nowhere for each seat this round)
     ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
     ctx.N, ctx.H = len(ctx.obs), a.hidden

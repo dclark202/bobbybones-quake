@@ -90,27 +90,29 @@ def _say(msg):
 
 
 class _Step(torch.nn.Module):
-    """net.step as the trace sees it: every argument a tensor, the item picker's six adds given one by one; -> (his logits, his memory after
-    the frame, what the movement part's gate and motor added to his logits)"""
+    """net.step as the trace sees it: every argument a tensor, the item picker's six adds given one by one, (3.0e, change 19) the targets
+    that lead nowhere last; -> (his logits, his memory after the frame, what the movement part's gate and motor added to his logits)"""
 
     def __init__(self, net):
         super().__init__()
         self.net = net
 
-    def forward(self, x, h, xl, bt, g0, g1, g2_, g3, g4, g5):
-        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=(g0, g1, g2_, g3, g4, g5), value=False)
+    def forward(self, x, h, xl, bt, g0, g1, g2_, g3, g4, g5, ab):
+        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=(g0, g1, g2_, g3, g4, g5), value=False, absent=ab)
         return lg, h2, self.net.legs_add
 
 
 class TracedStep:
     """(W-S03, the server's network step) net.step (teacher/torch_policy.py Policy.step, value=False) as a TorchScript trace
     (torch.jit.trace, not frozen, not optimised for inference: the same operations on the network's own weights, run without Python
-    between them). step(x, h, xl, bt, g2) -> (his logits, his memory after the frame); net.zl and net.legs_add left as step leaves them.
+    between them). step(x, h, xl, bt, g2, ab) -> (his logits, his memory after the frame); net.zl and net.legs_add left as step leaves
+    them (ab: the game's target_absent of the seats, [n, 17] bool: 3.0e, change 19).
 
     What the trace holds as fixed: every choice step makes in Python for a save, which no number of the frame decides: the rule fade's g
     and its mask, the brain token's gate (the token in or out, its log), the attention's kept rows (from its gate) and its embedding path
     (fast_emb), the turn's opening (turn_mid_g), the holding places' mask (hold_targets), the weapon keys' mask (wkey_rule, 3.0e), the
-    movement maps and the rule fade's columns
+    mask of the targets that lead nowhere on or off (absent_on, 3.0e change 19: the array itself is an argument), the movement maps and
+    the rule fade's columns
     (the layouts loaded), the arguments' shapes, types and device and which are given, grad and inference mode, the network's train or
     eval mode. key() reads them all on every call; one that is not as it was when the trace was made drops the trace for good (said on
     the standard error) and the eager step plays from that call on. On the server none changes after the save is loaded (only the
@@ -126,14 +128,15 @@ class TracedStep:
         self.fn = self.key0 = None
         self.state, self.checked, self.why = "new", 0, None   # (state: new, checking, on, off)
 
-    def key(self, x, h, xl, bt, g2):
+    def key(self, x, h, xl, bt, g2, ab):
         """(values, objects): everything the trace holds as fixed (see the class's note); the objects compared by identity"""
         from teacher import torch_policy as TP
         net, at = self.net, self.net.attn
         gate = getattr(at, "gate", None)
         sig = lambda t: None if t is None else (tuple(t.shape), t.dtype, str(t.device), bool(t.requires_grad))   # noqa: E731
-        vals = (tuple(sig(t) for t in (x, h, xl, bt)), None if g2 is None else tuple(sig(t) for t in g2),
+        vals = (tuple(sig(t) for t in (x, h, xl, bt, ab)), None if g2 is None else tuple(sig(t) for t in g2),
                 float(net.rfg), float(at.bgate), bool(net.hold_targets), getattr(net, "wkey_rule", None) is not None,
+                bool(getattr(net, "absent_on", False)),
                 float(getattr(net, "turn_mid_g", 0.0)), bool(at.fast_emb),
                 None if gate is None else (gate._version, gate.data_ptr()), bool(net.training), bool(at.training),
                 torch.is_grad_enabled(), torch.is_inference_mode_enabled())
@@ -147,36 +150,36 @@ class TracedStep:
         self.state, self.fn, self.why = "off", None, why
         self.say("NETWORK TRACE OFF, the eager step plays from here: {}".format(why))
 
-    def _eager(self, x, h, xl, bt, g2):
-        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)
+    def _eager(self, x, h, xl, bt, g2, ab):
+        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)
         return lg, h2
 
-    def _make(self, x, h, xl, bt, g2):
-        if any(t is None for t in (x, h, xl, bt)) or g2 is None or len(g2) != 6 or any(t is None for t in g2):
-            self._drop("the trace needs every argument given (xl, bt and the item picker's six adds)")
+    def _make(self, x, h, xl, bt, g2, ab):
+        if any(t is None for t in (x, h, xl, bt, ab)) or g2 is None or len(g2) != 6 or any(t is None for t in g2):
+            self._drop("the trace needs every argument given (xl, bt, the item picker's six adds and the targets that lead nowhere)")
             return
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                fn = torch.jit.trace(_Step(self.net), (x, h, xl, bt) + tuple(g2), check_trace=False)
+                fn = torch.jit.trace(_Step(self.net), (x, h, xl, bt) + tuple(g2) + (ab,), check_trace=False)
         except Exception as e:                               # noqa: BLE001 - the eager step plays
             self._drop("the trace could not be made ({!r})".format(e))
             return
-        self.fn, self.key0, self.state = fn, self.key(x, h, xl, bt, g2), "checking"
+        self.fn, self.key0, self.state = fn, self.key(x, h, xl, bt, g2, ab), "checking"
 
-    def __call__(self, x, h, xl, bt, g2):
+    def __call__(self, x, h, xl, bt, g2, ab):
         if self.state == "new":
-            self._make(x, h, xl, bt, g2)
+            self._make(x, h, xl, bt, g2, ab)
         if self.state == "off":
-            return self._eager(x, h, xl, bt, g2)
-        if not self._same(self.key(x, h, xl, bt, g2)):
+            return self._eager(x, h, xl, bt, g2, ab)
+        if not self._same(self.key(x, h, xl, bt, g2, ab)):
             self._drop("a condition the trace holds as fixed is not as it was when it was made (its key: {} against {})".format(
-                self.key(x, h, xl, bt, g2)[0], self.key0[0]))
-            return self._eager(x, h, xl, bt, g2)
+                self.key(x, h, xl, bt, g2, ab)[0], self.key0[0]))
+            return self._eager(x, h, xl, bt, g2, ab)
         if self.state == "checking":
-            lg, h2 = self._eager(x, h, xl, bt, g2)
+            lg, h2 = self._eager(x, h, xl, bt, g2, ab)
             la = self.net.legs_add
-            t_lg, t_h2, t_la = self.fn(x, h, xl, bt, *g2)
+            t_lg, t_h2, t_la = self.fn(x, h, xl, bt, *g2, ab)
             bad = [nm for nm, a, b in (("logits", lg, t_lg), ("memory", h2, t_h2), ("the movement part's add", la, t_la))
                    if la is None or not _bits_equal(a, b)]
             if bad:
@@ -188,7 +191,7 @@ class TracedStep:
                     self.say("network trace on: its first {} calls equal to the bit to the eager step's (logits, memory, the movement "
                              "part's add)".format(self.checked))
             return lg, h2
-        lg, h2, la = self.fn(x, h, xl, bt, *g2)
+        lg, h2, la = self.fn(x, h, xl, bt, *g2, ab)
         self.net.zl, self.net.legs_add = h2, la
         return lg, h2
 
@@ -297,20 +300,22 @@ class TorchSide:
         """the trainer's norm(): (obs - mean) / sqrt(var + 1e-8), clipped to +-10, rounded to half precision"""
         return np.clip((obs - self.mean) * self.inv_std, -10, 10).astype(np.float16).astype(np.float32)
 
-    def pre(self, obs, xl, pose, zmap, kf):
-        """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512])"""
+    def pre(self, obs, xl, pose, zmap, kf, absent):
+        """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512]).
+        absent: (3.0e, change 19) the game's target_absent of his seats [n, 17] (bool), masked where his network's ABSENT_TARGET_MASK is on"""
         net, dev = self.net, self.dev
         T_ = lambda a_: torch.from_numpy(np.ascontiguousarray(a_)).to(dev)       # noqa: E731
         x = T_(self.norm(obs))
         self.TOK.see(obs)
         bt = T_(self.TOK.features(np.asarray(pose, np.float32), np.asarray(zmap))).float()
         kft = T_(np.asarray(kf, np.float32))
+        ab = T_(np.asarray(absent, bool))
         with torch.no_grad():
             xl_t = T_(np.asarray(xl, np.float32))
             if self.traced is not None:                        # (the trainer's own step, or its trace checked against it: TracedStep)
-                lg, h = self.traced(x, self.h, xl_t, bt, self.H2S.adds(net.head2))
+                lg, h = self.traced(x, self.h, xl_t, bt, self.H2S.adds(net.head2), ab)
             else:
-                lg, _, h = net.step(x, self.h, xl=xl_t, bt=bt, g2=self.H2S.adds(net.head2), value=False)
+                lg, _, h = net.step(x, self.h, xl=xl_t, bt=bt, g2=self.H2S.adds(net.head2), value=False, absent=ab)
             zl = h
             self.last_legs_add = net.legs_add
             s_keep = self.H2S.s
@@ -432,6 +437,7 @@ class TorchSeats:
         if hasattr(env, "fight_feat") and any(p.fight_due for _, p, _ in self.sides):
             fight22.reader_fx(env)                            # (as the numpy driver: the game's fight_feat() at a keep reading; the lever reads none of it)
         xlu_ = env.legs_prep()
+        tab_ = np.asarray(env.tabsent, bool)                  # (3.0e, change 19: the targets that lead nowhere, made by the frame's observe())
         pz_, zz_ = btoken.pose_from_env(env, self.mp)
         reset_np = np.asarray(env.hp[:n]) <= 0
         if done is not None:
@@ -443,7 +449,7 @@ class TorchSeats:
         grp = []
         for i, (seats, pol, _) in enumerate(self.sides):
             obs_ = pol.statement.flatten(groups)[seats]
-            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats])
+            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats])
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():

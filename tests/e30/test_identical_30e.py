@@ -34,7 +34,7 @@ from tests.d30 import common as C  # noqa: E402
 SAVE_30D = os.path.join("data", "runs", "duel_gru_3_0d", "keep", "policy_end_30d.pt")
 SAVE_30E = os.path.join("data", "runs", "start_30e_from_30d", "control_30d_end.pt")
 NEW_GROUPS = ("weapon choice",)
-NEW_NAMES = ("LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED")    # (3.0e's per-player names, game/game_seats.py SEAT_OWN)
+NEW_NAMES = ("LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED", "ABSENT_TARGET_MASK")    # (3.0e's per-player names, game/game_seats.py SEAT_OWN)
 NEW_LINES = ("es_stack",)                                    # (3.0e's delay line: the believed stack of "weapon choice")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)

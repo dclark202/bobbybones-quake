@@ -101,7 +101,8 @@ def step(save, rows_path, which, mask, out):
         net.eval()
         if not mask:
             net.wkey_rule = None
-        lg, v, h = net.step(T(X), torch.zeros(len(X), TP.H))
+        lg, v, h = net.step(T(X), torch.zeros(len(X), TP.H), absent=torch.zeros(len(X), TP.N_TARGET, dtype=torch.bool))   # (change 19:
+        #   recorded rows have no game beside them; nothing absent, so a save whose block masks scores them as one that does not)
         res["scores"], res["value"], res["memory"] = lg.numpy(), v.numpy(), h.numpy()
         if net.wkey_rule is not None:
             res["usable"] = TP.wkey_usable(T(X), net.wkey_rule).numpy()

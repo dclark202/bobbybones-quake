@@ -261,6 +261,16 @@ def d30e(G, S):
           "own, or owns with less than a round, is set to {} (\"never\") after every add, read from his own inputs ('owns <weapon>', "
           "'ammo: <weapon>'), in the rollout's draw, the learner's recomputation, the checks and the server alike (teacher/torch_policy.py "
           "wkey_mask): the weapons in key order {}.".format(S.WEAPON_KEY_MASK, PS.WKEY_OUT, ", ".join(TP.WKEY_WEAPONS)), "",
+          "### The targets that lead nowhere", "",
+          "Where his network's ABSENT_TARGET_MASK is true (the per-player block above: {}), the score of every target that leads nowhere "
+          "for him for the whole round is set to {} (\"never\") after every add of the hands' scores but the slow plan's pull and the "
+          "fight lever (finite; the lever adds to \"the enemy\" only), in the rollout's draw, the learner's recomputation, the item "
+          "picker's own term, the checks and the server alike (teacher/torch_policy.py target_mask): a kind of item the map has not "
+          "(as the railgun on Lost World, or the second yellow armor on a map with one), the lightning "
+          "gun where it does not exist for him (his LG_PG_IN_GAME false, or a round drawn without it), a holding place the map has not. "
+          "The game's own answer (game/game_targets_route.py target_absent: the condition _trip_goal reads) is made with his inputs "
+          "each frame and shipped beside them. Never \"none\" or \"the enemy\", and never a target whose item is taken and comes "
+          "back.".format(S.ABSENT_TARGET_MASK, PS.ABSENT_OUT), "",
           "### Games without the lightning gun and the plasma gun", "",
           "For a seat whose LG_PG_IN_GAME is false ({} for his seats), or in a round drawn without them (both seats), the {} items "
           "of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's "

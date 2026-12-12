@@ -36,6 +36,9 @@ SEAT_OWN = {
     # the draw's per-seat reader)
     "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),
     "HOLD_TARGETS": (np.bool_, S.HOLD_TARGETS, "the pros' eight holding places among his targets"),
+    # (3.0e, change 19) the network's own: the targets that lead nowhere for him this round never drawn (teacher/torch_policy.py
+    # target_mask on the game's target_absent); the game keeps it a seat (the checks, the server's settings check)
+    "ABSENT_TARGET_MASK": (np.bool_, S.ABSENT_TARGET_MASK, "a target that leads nowhere for him for the whole round is never drawn"),
     # (3.1, W-105) the trace his senses use (game/game_sense_trace.py)
     "SENSE_POINT": (np.bool_, S.SENSE_POINT, "his senses trace a thin line (a point), as the real game's sight; off: a 2-unit box"),
     # (3.0e) the weapons that exist for him (game/lgpg.py), the weapon keys he may draw (the network's own: teacher/torch_policy.py

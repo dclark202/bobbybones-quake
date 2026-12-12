@@ -24,8 +24,9 @@ from teacher.train.setup_layout30 import head_masks
 from teacher.train.worker30 import Fingers
 
 
-SHM_FIELDS = ("obs", "wrows", "waim", "legs_x", "rew", "done", "aux")   # (each worker's large arrays: in its shared-memory slot; wrows,
-#                                                              waim: 3.0e's weapon rows and aim points, game/weapon_rows.py)
+SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux")   # (each worker's large arrays: in its shared-memory
+#                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
+#                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
                 "rj_lab", "win_pack", "keep_feat")                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
@@ -176,6 +177,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.RP_["wait"] += tp4_ - tp3_
         g = _gather(ctx, res)
         rs.obs, rs.wrows, rs.waim, rs.legs_x, rs.aux = g["obs"], g["wrows"], g["waim"], g["legs_x"], g["aux"]
+        rs.tabsent = g["tabsent"]                            # (3.0e, change 19) the next frame's targets that lead nowhere
         rs.b_rew[t] = torch.from_numpy(g["rew"]).to(dev)
         rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
         pay4_ = torch.from_numpy(g["pay4"]).to(dev)
@@ -251,7 +253,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
             rs.TOK_.load(st_)
         xT_ = torch.from_numpy(PR_.norm(ctx, rs.obs)).to(dev)
         lgT_, vT_, hT_ = net.step(xT_, rs.h, xl=torch.from_numpy(rs.legs_x).to(dev),
-                                  bt=btT_, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None)
+                                  bt=btT_, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=torch.from_numpy(rs.tabsent).to(dev))
         if rs.FG_["F"] is not None:
             htr_f = net.head2.trk.trunk(tracker_.inp(ctx.TRK_L, rs.BS_.s, xT_))
             xr_f = fightnet_.raw_lever(ctx.FL, rs.BS_.s, tracker_.readable(net.head2.trk.l3(htr_f)), xT_,
@@ -283,7 +285,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         ctl_b = control_.batch(ctx.CTL_RING[0], ctx.CTL_G0[upd], rs.b_aux, ctx.TRK_IX, int(ctx.CTL_L["horizon"]))
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
-    C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
+    C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, tabsent=rs.tabsent, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
              rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_)
     HELD_R = (rs.HG_PLAY, [float(x_) for x_ in rs.HD_CNT.cpu()]) if ctx.HELD else None
     if ctx.HELD:
@@ -348,5 +350,5 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         plan=PLAN_R, held=HELD_R, b_pull=rs.b_pull, pull=PULL_R, plan_rows=PLAN_ROWS, b_xp=rs.b_xp,
         trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT, b_hfr=rs.b_hfr if ctx.HELD else None,
         b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
-        tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, b_wpn=rs.b_wpn, b_wrow=rs.b_wrow, b_waft=rs.b_waft, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
+        tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, b_tabs=rs.b_tabs, b_wpn=rs.b_wpn, b_wrow=rs.b_wrow, b_waft=rs.b_waft, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
     )

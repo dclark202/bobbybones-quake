@@ -68,7 +68,8 @@ def main():
         net, _, _ = TP.load(ck)
         net.eval()
         with torch.no_grad():
-            outs.append(net.step(x, torch.zeros(len(x), TP.H)))
+            outs.append(net.step(x, torch.zeros(len(x), TP.H), absent=torch.from_numpy(np.asarray(env.tabsent, bool))))   # (change 19: the
+            #                                                                         game's own targets that lead nowhere, read where the block masks)
     (l0, v0, h0), (l1, v1, h1) = outs
     dl = (l1 - l0).double()
     rest = torch.cat([dl[:, :row], dl[:, row + 1:]], 1)

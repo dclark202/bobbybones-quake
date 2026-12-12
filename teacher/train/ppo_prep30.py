@@ -94,6 +94,10 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
     lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
+    ab_ = pol.absent_of(ctx30.hsel(ctx, u.B_TABS, 1, chunk) if u.B_TABS is not None else None)   # (3.0e, change 19) the targets that led
+    lg_out_ = TP.absent_mask(lg_out_, ab_)                   # nowhere on each frame, as the rollout's draw read them: the same mask
+    if ctx.H2:
+        u.HO2_[0]["absent"] = ab_                            # (the item picker's own term masks its target scores the same: ppo_loss30)
     if ctx.MA_ON:
         ac_ = u.b_act[:, chunk]
         wr_, wp_, wa_ = played_rows(ctx, u, chunk)
@@ -193,6 +197,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         ctx.PLAN_ST[0] = R.get("plan")
     u.B_KP = R.get("b_kp")
     u.B_WPN, u.B_WROW, u.B_WAFT = R.get("b_wpn"), R.get("b_wrow"), R.get("b_waft")   # (3.0e, card 18) the weapon that played, its row
+    u.B_TABS = R.get("b_tabs")                               # (3.0e, change 19) the targets that led nowhere, each frame (host, bool)
     #                                                                                     and the trigger's facts after the turn (version 2)
     u.MA_ACC = torch.zeros(10, dtype=torch.float64, device=dev)
     u.B_PULL, u.PULL_R = R.get("b_pull"), R.get("pull")

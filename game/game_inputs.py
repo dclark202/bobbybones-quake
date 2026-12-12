@@ -83,7 +83,8 @@ class GameInputsPart:
     # ---------------------------------------------------------------- observation
     def observe(self):
         """the inputs of every seat, by group: {group: [seats, its inputs]}, each group's columns in the order game/inputs_declared.py
-        declares them; and (3.0e, card 18) the weapon rows, kept on the game as wrows [seats, 9, game/weapon_rows.py WIDTH]"""
+        declares them; and (3.0e, card 18) the weapon rows, kept on the game as wrows [seats, 9, game/weapon_rows.py WIDTH]; (3.0e,
+        change 19) the targets that lead nowhere for him this round, kept as tabsent [seats, len(INTENTS)] bool (target_absent)"""
         state = self.state
         pos, vel, ground = state[:, :3], state[:, 3:6], state[:, 6]
         n_seats = self.n
@@ -220,7 +221,8 @@ class GameInputsPart:
                 self._v02_update(F)                          # first group that reads it (as the inputs' old order had it)
             out[group.name] = getattr(self, group.function)(F).astype(np.float32)
         self.wrows = self._weapon_rows(F)                    # (3.0e, card 18) the nine weapon rows a seat (game/weapon_rows.py)
-        return out
+        self.tabsent = self.target_absent()                  # (3.0e, change 19) the targets that lead nowhere for him this round, beside the
+        return out                                           # inputs of the same frame (the network's target mask reads it)
 
     def _sight_error(self, known, eye, visible, n_seats, reaction_frames, focus_pick):
         """the enemy's place as his sight reads it, from the place he knows (known, as old as his reaction time): the

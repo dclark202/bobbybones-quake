@@ -25,6 +25,7 @@ BEFORE_30E = dict(
     LG_PG_IN_GAME=True,       # the lightning gun, the plasma gun, their pads and their ammo boxes exist for him
     WEAPON_KEY_MASK=False,    # a weapon key for a weapon he does not own, or owns with no ammo, could be drawn (a press thrown away)
     ROCKET_INPUTS_OWNED=False,    # the rocket aim, the splash places and the rocket's lead only with the rocket launcher in his hand
+    ABSENT_TARGET_MASK=False,     # (change 19) a target that leads nowhere for him for the whole round could be drawn (and led nowhere)
 )
 
 

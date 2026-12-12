@@ -133,6 +133,7 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ps_ = TP.player_settings(ck_)
     ctx.SNAP_DICE[k_], ctx.SNAP_HOLD[k_] = ps_["aim_dice_memory_ms"], ps_["hold_targets"]
     ctx.SNAP_WMASK[k_] = ps_["wkey_mask"]                    # (3.0e) its own weapon keys' mask
+    ctx.SNAP_ABSENT[k_] = ps_["absent_target_mask"]          # (3.0e, change 19) its own mask of the targets that lead nowhere
     if ck_.get("head2") is not None:                         # (3.0e) its own pull floor. (W-126) A file without the item picker (the
         ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)              # anchors b11, b12d, v060_end) has no plan, so no pull and no floor of its own:
     #                                                          its seats' pull is 0 (_make_load_net sets its pull_g 0), whatever floor stands
@@ -155,7 +156,7 @@ def setup_league(ctx):
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]
     ctx.learn = (~ctx.snap_players).float()
-    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_WMASK", "SNAP_FLOOR", "SNAP_BLOCK", "SNAP_PART",
+    for name in ("snaps", "SNAP_G", "SNAP_FG", "SNAP_TMG", "SNAP_DICE", "SNAP_HOLD", "SNAP_WMASK", "SNAP_ABSENT", "SNAP_FLOOR", "SNAP_BLOCK", "SNAP_PART",
                  "SNAP_NS", "LG_NAME"):
         setattr(ctx, name, [] if name == "snaps" else {})
     ctx.OPP_NAME, ctx.OPP_NS = [None], [False]

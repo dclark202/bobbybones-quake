@@ -172,8 +172,8 @@ def worker(job_path, out_path, frames_cap):
     D.frame = frame_rec
 
     class MSide(TS.TorchSide):
-        def pre(self, obs, xl, pose, zmap, kf):
-            lg, zl = super().pre(obs, xl, pose, zmap, kf)
+        def pre(self, obs, xl, pose, zmap, kf, absent):     # (3.0e, change 19: the targets that lead nowhere, passed on)
+            lg, zl = super().pre(obs, xl, pose, zmap, kf, absent)
             self.m_lg, self.m_zl, self.m_legs = lg, zl, self.last_legs_add
             return lg, zl
 

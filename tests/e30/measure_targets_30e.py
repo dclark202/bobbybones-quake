@@ -62,7 +62,7 @@ def one(mp, games, frames, seed, out):
     TS.head2_.pull_vec = pull_vec
     real_pre = TS.TorchSide.pre
 
-    def pre(self, obs, xl, pose, zmap, kf):
+    def pre(self, obs, xl, pose, zmap, kf, absent):
         net = self.net
         real_step = net.step
 
@@ -73,7 +73,7 @@ def one(mp, games, frames, seed, out):
         net.step = step
         cur.pop("pull", None)
         try:
-            out_ = real_pre(self, obs, xl, pose, zmap, kf)
+            out_ = real_pre(self, obs, xl, pose, zmap, kf, absent)
         finally:
             del net.step
         rows = [TP.HD_I0 + i for i in I]

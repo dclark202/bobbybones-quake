@@ -40,7 +40,9 @@ WS_XCROSS = WS_XSHOT + NW
 # railgun; his target changes (one life, from a target to another or to none: the checks' own rule, checks/view_readouts.py)
 WS_LIVE = WS_XCROSS + NW
 WS_LIVE_LG, WS_LIVE_RG, WS_TCHG = WS_LIVE + 1, WS_LIVE + 2, WS_LIVE + 3
-WS_N = WS_LIVE + 4
+# (3.0e, change 19) his target readings by target (one column each of INTENTS): what he reads instead where a target is masked
+WS_LIVE_T = WS_LIVE + 4
+WS_N = WS_LIVE_T + len(INTENTS)
 XRING = 4                                                    # the crosshair-on-the-point readings kept a seat: the shot's frame -1 .. +1 and one before
 LG_INTENT = INTENTS.index("LG")                              # his target "the lightning gun" (the plasma gun is no target)
 RG_INTENT = INTENTS.index("RG")                              # (a readout's) his target "the railgun"
@@ -134,6 +136,8 @@ class GameLgPgPart:
         W[a, k, WS_LIVE] += live[a]
         W[a, k, WS_LIVE_LG] += live[a] & (tgt[a] == LG_INTENT)
         W[a, k, WS_LIVE_RG] += live[a] & (tgt[a] == RG_INTENT)
+        lv_ = a[live[a]]                                     # (change 19) the readings by target
+        np.add.at(W, (lv_, kind[lv_], WS_LIVE_T + np.clip(tgt[lv_], 0, len(INTENTS) - 1)), 1)
         chg = alive & self._ws_alive0 & (tgt != self._ws_int0) & (self._ws_int0 > 0)
         W[seats[chg], kind[chg], WS_TCHG] += 1
         self._ws_int0, self._ws_alive0 = tgt.copy(), alive.copy()
@@ -181,7 +185,8 @@ def weapon_split_record(W, weapons, dt=DT):
     and plasma": {...}}: minutes alive; per weapon shots a minute, hit rate (hits / shots, the game's own counts), share of his frags,
     share of his time in hand; rail shots a minute while owning a loaded railgun; the share of the frames with the enemy noticed in view
     beyond 768 units while owning a loaded railgun or rocket launcher that he holds the lightning gun; his target the lightning gun and
-    the railgun as shares of his time, of his target choices (rail) and of all his target readings; target changes a minute (one life,
+    the railgun as shares of his time, of his target choices (rail) and of all his target readings, (change 19) every target's share of
+    his target readings (target_of_readings); target changes a minute (one life,
     the checks' rule); (card 18, never paid) per weapon the share of his trigger's frames with it in hand, ready and the enemy noticed
     in view that have the crosshair off the point, and the share of its shots fired within one frame of the crosshair crossing onto the
     point, each with its count"""
@@ -203,6 +208,8 @@ def weapon_split_record(W, weapons, dt=DT):
             target_lightning_time=round(float(w[WS_TGT_LG] / w[WS_ALIVE]), 4) if w[WS_ALIVE] > 0 else None,
             target_lightning_of_readings=round(float(w[WS_LIVE_LG] / w[WS_LIVE]), 4) if w[WS_LIVE] > 0 else None,
             target_rail_of_readings=round(float(w[WS_LIVE_RG] / w[WS_LIVE]), 4) if w[WS_LIVE] > 0 else None,
+            target_of_readings=({INTENTS[j]: round(float(w[WS_LIVE_T + j] / w[WS_LIVE]), 4) for j in range(len(INTENTS))}
+                                if w[WS_LIVE] > 0 else None),
             target_readings=int(w[WS_LIVE]),
             target_changes_a_minute=round(float(w[WS_TCHG] / mins), 3) if mins > 0 else None,
             trigger_off_the_point={wn: round(float(w[WS_TRIG_OFF + j] / w[WS_TRIG + j]), 4) for j, wn in enumerate(weapons) if w[WS_TRIG + j] > 0},

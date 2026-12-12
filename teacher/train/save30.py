@@ -39,12 +39,13 @@ PLAYER_NAMES = dict(
     senses=("ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED",                 # (3.0d) what he is told
             "SENSE_POINT",                                                    # (3.1, W-105) the trace his senses use
             "ROCKET_INPUTS_OWNED"),                                           # (3.0e) the rocket inputs for an owned launcher
-    targets=("ENEMY_WAY", "HOLD_TARGETS"),                                    # (3.0d) where his targets lead
+    targets=("ENEMY_WAY", "HOLD_TARGETS",                                     # (3.0d) where his targets lead
+             "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
     weapons=("LG_PG_IN_GAME", "WEAPON_KEY_MASK"))                             # (3.0e) the weapons that exist for him, the keys he may draw
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
-              "ROCKET_INPUTS_OWNED", "LG_PG_IN_GAME", "WEAPON_KEY_MASK")
+              "ROCKET_INPUTS_OWNED", "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK")
 
 
 def _settings_30c():

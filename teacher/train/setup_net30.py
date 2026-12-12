@@ -188,6 +188,7 @@ def setup_net(ctx):
     elif ctx.MA_CK[1]:
         raise SystemExit("NOT STARTED: the start save has the movement-and-aim part and the settings say move_aim false")
     pol.hold_targets = ctx.HOLD_T
+    pol.absent_on = ctx.ABSENT_ON                            # (3.0e, change 19) his own ABSENT_TARGET_MASK: the settings file's, written into his saves
     pol = pol.to(dev)
     with torch.no_grad():
         for k_, v_ in ctx.LEGS_SD.items():

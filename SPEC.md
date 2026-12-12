@@ -1622,6 +1622,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 
 | Name | Value | Description |
 |---|---|---|
+| ABSENT_TARGET_MASK | true | (3.0e, change 19) true: a target that leads nowhere for him for the whole round (a kind of item the map has not, e.g. the railgun on Lost World or the second yellow armor on five maps; the lightning gun where it does not exist for him, game/lgpg.py; a holding place the map has not) is never drawn: its score "never" before his target is drawn (the game's target_absent, shipped beside his inputs; teacher/torch_policy.py target_mask); false (3.0d and every save made before it): it may be drawn and leads nowhere [on or off] |
 | ENEMY_WAY | true | true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off] |
 | HOLD_TARGETS | false | true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off] |
 
@@ -2635,6 +2636,10 @@ From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/l
 ### The weapon keys he cannot use
 
 Where his network's WEAPON_KEY_MASK is true (the per-player block above: True), the weapon key's score for a weapon he does not own, or owns with less than a round, is set to -10000.0 ("never") after every add, read from his own inputs ('owns <weapon>', 'ammo: <weapon>'), in the rollout's draw, the learner's recomputation, the checks and the server alike (teacher/torch_policy.py wkey_mask): the weapons in key order rocket launcher, railgun, lightning gun, machine gun, shotgun, grenade launcher, plasma gun, heavy machine gun, gauntlet.
+
+### The targets that lead nowhere
+
+Where his network's ABSENT_TARGET_MASK is true (the per-player block above: True), the score of every target that leads nowhere for him for the whole round is set to -10000.0 ("never") after every add of the hands' scores but the slow plan's pull and the fight lever (finite; the lever adds to "the enemy" only), in the rollout's draw, the learner's recomputation, the item picker's own term, the checks and the server alike (teacher/torch_policy.py target_mask): a kind of item the map has not (as the railgun on Lost World, or the second yellow armor on a map with one), the lightning gun where it does not exist for him (his LG_PG_IN_GAME false, or a round drawn without it), a holding place the map has not. The game's own answer (game/game_targets_route.py target_absent: the condition _trip_goal reads) is made with his inputs each frame and shipped beside them. Never "none" or "the enemy", and never a target whose item is taken and comes back.
 
 ### Games without the lightning gun and the plasma gun
 

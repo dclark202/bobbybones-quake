@@ -1,9 +1,9 @@
 """A rollout worker: one simulator process running `matches` games on one map (worker()), and the numpy packers of what it sends.
 
-Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, aux, legs_x,
+Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, tabsent, aux, legs_x,
 route_items, fingers); the trainer answers with its shared-memory slot ("shm"). Each "step" message is (actions, the movement
 network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
-wrows (3.0e: the weapon rows), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
+wrows (3.0e: the weapon rows), tabsent (3.0e, change 19), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
 frame ("delta": counters and per-seat lists). Never imports torch at module level."""
 import os
 import sys
@@ -115,6 +115,7 @@ def worker(remote, map_name, matches, seed):
     try:
         remote.send(dict(                                     # (the first frame: the shared memory's shapes are read from it)
             obs=E_.flatten(env.observe()), wrows=np.array(env.wrows, np.float32, copy=True), waim=np.array(env.waim, np.float32, copy=True),
+            tabsent=np.array(env.tabsent, bool, copy=True),   # (3.0e, change 19: the targets that lead nowhere for each seat this round)
             aux=env.aux(), legs_x=env.legs_prep(),
             route_items=sorted(set(E_.INTENTS.index(l_) for l_ in (getattr(env, "route_goal", None) or ())
                                    if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),
@@ -156,6 +157,7 @@ def worker(remote, map_name, matches, seed):
                 shm_slot["obs"][:] = obs
                 shm_slot["wrows"][:] = env.wrows                # (3.0e, card 18: the nine weapon rows a seat, made by observe(),
                 shm_slot["waim"][:] = env.waim                  # and the aim points' raw numbers)
+                shm_slot["tabsent"][:] = env.tabsent            # (3.0e, change 19: the targets that lead nowhere, made by observe())
                 shm_slot["legs_x"][:] = lx_
                 shm_slot["rew"][:] = rew
                 shm_slot["done"][:] = done

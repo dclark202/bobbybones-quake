@@ -195,14 +195,14 @@ def test_trace(g):
     call0 = ts.__call__
 
     class Watch:
-        def __call__(self, x, h, xl, bt, g2):
+        def __call__(self, x, h, xl, bt, g2, ab):
             st = ts.state
-            lg, h2 = call0(x, h, xl, bt, g2)
+            lg, h2 = call0(x, h, xl, bt, g2, ab)
             seen["checked_at"].append(st)
-            seen["args"] = (x, h, xl, bt, g2)
+            seen["args"] = (x, h, xl, bt, g2, ab)
             if st == "on":                                   # every call the trace answers: eager on the same arguments, compared
                 t_la = net.legs_add
-                e_lg, _, e_h2 = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)
+                e_lg, _, e_h2 = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)
                 seen["cmp"].append(bits_equal(lg, e_lg) and bits_equal(h2, e_h2) and bits_equal(t_la, net.legs_add))
                 net.zl, net.legs_add = h2, t_la
             return lg, h2
@@ -220,35 +220,35 @@ def test_trace(g):
             "the trace's {} answers (logits, memory, the movement part's add) each equal to the bit to the eager step's on the same "
             "arguments".format(len(seen["cmp"])))
     C.check(any("trace on" in m for m in said), "its switch to the trace is said: {}".format(said[-1:] if said else said))
-    x, h, xl, bt, g2 = seen["args"]
+    x, h, xl, bt, g2, ab = seen["args"]
     with torch.no_grad():                                    # (the network's own weights: a weight changed in place, the trace answers as eager)
-        t0 = ts.fn(x, h, xl, bt, *g2)[0]
+        t0 = ts.fn(x, h, xl, bt, *g2, ab)[0]
         b0 = net.pi.bias.clone()
         net.pi.bias.add_(0.01)
-        t_lg = ts.fn(x, h, xl, bt, *g2)[0]
-        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)[0]
+        t_lg = ts.fn(x, h, xl, bt, *g2, ab)[0]
+        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)[0]
         net.pi.bias.copy_(b0)
-        t_back = ts.fn(x, h, xl, bt, *g2)[0]
+        t_back = ts.fn(x, h, xl, bt, *g2, ab)[0]
     C.check(bits_equal(t_lg, e_lg) and not bits_equal(t_lg, t0) and bits_equal(t_back, t0),
             "the trace reads the network's own weights: a weight changed in place, its logits are the eager step's under it, and its "
             "first ones when it is put back")
     with torch.inference_mode():
         bad = TS.TracedStep(net, check_frames=3, say=said.append)    # (a trace that answers differently while it is checked)
-        bad(x, h, xl, bt, g2)
+        bad(x, h, xl, bt, g2, ab)
         fn0 = bad.fn
         bad.fn = lambda *a: (fn0(*a)[0] + 1e-6,) + tuple(fn0(*a)[1:])
-        lg_b, _ = bad(x, h, xl, bt, g2)
-        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)[0]
+        lg_b, _ = bad(x, h, xl, bt, g2, ab)
+        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)[0]
         C.check(bad.state == "off" and bits_equal(lg_b, e_lg) and "differ" in (bad.why or ""),
                 "a trace whose logits differ while it is checked is dropped for good and the eager step answers ({})".format(bad.why))
         bg0 = float(net.attn.bgate)                          # (a condition the trace holds as fixed changes: the brain token's gate)
         net.attn.bgate = bg0 * 0.5
-        lg_t, _ = ts(x, h, xl, bt, g2)
-        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)[0]
+        lg_t, _ = ts(x, h, xl, bt, g2, ab)
+        e_lg = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)[0]
         st = ts.state
         net.attn.bgate = bg0
-        lg_after, _ = ts(x, h, xl, bt, g2)
-        e_after = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False)[0]
+        lg_after, _ = ts(x, h, xl, bt, g2, ab)
+        e_after = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab)[0]
         C.check(st == "off" and bits_equal(lg_t, e_lg) and ts.state == "off" and bits_equal(lg_after, e_after) and "fixed" in (ts.why or ""),
                 "the brain token's gate changed after the trace was made: dropped for good, the eager step answers under the new gate "
                 "and after it is put back")
