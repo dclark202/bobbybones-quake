@@ -209,6 +209,38 @@ counterfactual teaches the choice and the trigger, not the aim.
 **What this is not.** No pay for holding or choosing a weapon, no weapon taken away, no drill, nothing dealt to him, no
 lesson on his hands.
 
+### C. Decided 12-12, third round (W-157): more beliefs, more counterfactuals
+
+**C1. More the brain keeps of the enemy** (owner: "he is chasing me, he is shooting at me ... he is going for mega/red armor").
+The teacher's brain already reads out what the enemy is going for, over all his targets, as a lesson nothing reads
+(`teacher/ahead.py`, `target`). From it: **he is coming for me, he is going for the mega, he is going for the red armor.** New:
+**he is shooting at me** (his shots seen or heard, with "turned toward me" and the damage being taken). Also: **where the enemy
+will be when a switch completes** (his believed distance in half a second against each weapon's reach, his rows and the
+enemy's; the brain already predicts his place a second on); **"a shot now would hit", per weapon** (the trigger's side of the
+worth readout); **the enemy is out of ammo, or nearly, for the weapon in his hand** (from the ammo belief).
+
+**C2. A readout goes straight to the part whose choice it bears on, not only through his memory** (owner: "we need the GRU
+memory, but asking it to do *everything* in terms of forcing him to use the right things is optimistic"). Each lands as new
+inputs at zero weight on that part. The audit of which fact goes where is with the owner (W-157's list).
+
+**C3. The counterfactual teaches his item choice** (owner: "By 'penalizing' him for not having or using the rail at distance,
+he *should* learn how to use it right?"; "let's press this further and fully utilize the counterfactual idea"). The damage a
+missing weapon would have added in his fights (B6's price) is also a learning signal, for his item choice only: at each of his
+target decisions a weapon's pad is credited by its price. **Ammo by the same sum:** a weapon with no ammo is a weapon he
+lacks, so its ammo box carries the price. At a modest weight at first: A1 flatters a weapon he has not practised.
+
+**C4. The aim is scored for every step he could have made** (owner: "we're basically doing a mini gradient descent problem
+on the aim and fire network? I like this"; "Let's do it. This is a fantastic idea"). On a frame with a clear line to the
+enemy, for an instant weapon: each of the 61 turn steps and 35 pitch steps is run through his real hand
+(`game/game_hand.py` `hand_turn`, its inertia and limits) and the simulator says whether the shot would have hit. His turn
+and pitch odds are moved toward the steps that hit. He still sees the enemy late and aims with a human hand; only the judging
+uses the truth, as all his pay does. Its details (click weapons between shots, projectiles, the dice, the usual pay's share)
+are with the owner (W-157's list).
+
+**C5. "You were this close to finishing the fight"** (owner: "I think this is a great idea. We should discuss it more and
+possibly include it here ... This kind of learning is exactly what I keep sort of forgetting we can do"). At a fight's end
+the simulator knows the margin: the stack the winner had left. Under discussion: W-157's list.
+
 ## The stretch item: fight or leave, by playing both out
 
 Owner: "write the fight or leave as a stretch item now, i think some experimentation to see how well it actually works would
@@ -294,4 +326,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 to W-156 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-157 (section C); W-151 to W-156 (B9: the enemy's state into the weapon choice; his weapons and ammo kept by the brain, as rows of the same weapon knowledge).
