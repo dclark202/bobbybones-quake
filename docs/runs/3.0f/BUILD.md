@@ -1,7 +1,7 @@
-# ANSWERS to the numbered questions below (the design session, 2026-12-12, W-165)
+# ANSWERS to the numbered questions below (the design session, 2026-12-12, W-166)
 
 Each is a hand-set choice of the design session unless marked "owner"; each goes in the card's hand-set table with what would
-show it wrong. The owner has been told of 3, 16 and 17 (W-165).
+show it wrong. The owner has been told of 3, 16 and 17 (W-166).
 
 1. **Both.** Each signal's term is gated per output as PPO gates: where that output's own chance ratio against the played
    odds has already moved past 1 plus or minus the trainer's clip in the direction the signal pushes, the signal's gradient
