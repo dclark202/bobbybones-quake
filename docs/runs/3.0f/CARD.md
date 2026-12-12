@@ -138,6 +138,23 @@ per-weapon layers paid no size cost and grew all run. Every new or per-weapon la
 aim and trigger layers on the frames their weapon is in his hand (so the rail's layer is not shrunk while the rail is in the
 bag), the click trigger, the chooser, the body keys' weight on the row.
 
+**B9. The enemy's state feeds the weapon choice directly** (owner 12-12: "The enemy's state needs to feed into weapon choice
+... enemy weapon in hands <--- crucial ... The idea being that your weapon choice is sort of a rock paper scissors game with
+the opponent. I think this is a missing piece"). Today these facts reach the chooser only through his memory. The chooser reads
+one block about the enemy, the same beside every weapon's row, every fact as his own senses give it (seen with his sight delay,
+or believed):
+- his believed health and armor;
+- his believed distance, and his speed: toward or away from him, and across his view;
+- seen now, and how long since he was;
+- **the weapon in the enemy's hand:** which one, as last seen, and how old that sighting is; and that weapon's own fixed facts
+  from the same table his rows use (damage a hit, seconds between shots, reach, instant or a shell), with **his distance
+  against the enemy's reach**. "He holds lightning and I am beyond its reach" is then a number he is given, not one to work out;
+- the enemy firing, as seen or heard; the height between them, and which of them is higher.
+What the learning signal does and does not carry of this: A1 scores the damage he would deal, which depends on where the enemy
+is and how he moves, so the enemy's state shapes it. It does not score the damage he would take, because within 1.5 s that is
+the same whichever weapon he holds. The part of "rock paper scissors" that is about what the enemy's weapon does to him over
+the next seconds reaches the choice through these inputs and the usual pay's share (B1), not through A1.
+
 **Accepted** (owner: "this is just something we accept"): a weapon's own aim layer learns only while it is in his hand. The
 counterfactual teaches the choice and the trigger, not the aim.
 
@@ -172,6 +189,7 @@ be warranted."
 | Rail shots a minute while owning it | 0.65 | 0.19 |
 | Lightning in hand beyond its reach while owning rail or rockets | 52% | 71% |
 | Weapon in hand by distance (close, middle, far): no longer flat | flat | |
+| Weapon in hand by the weapon the enemy holds: differs | not read | |
 | Rail fired with the crosshair off the point | 51% | 48% |
 | Rocket and rail share of frags, and that it holds to the end | 9.5%; 0.4% | 7.2%; 0.0% |
 | His lightning hit rate | 40.5% | 42.8% |
@@ -191,6 +209,7 @@ be warranted."
 | All nine rows into his memory at zero weight | The start check is not level |
 | The switch charge and the randomness bonus removed | His weapon odds collapse onto one weapon in the first updates before the chooser has learnt |
 | The shell for projectiles flies as the game's own | Its hits do not match real rockets fired from the same aim |
+| The enemy's weapon as last seen, with its age (B9) | His choice does not differ by the enemy's weapon at the same distance: weapon in hand by the enemy's weapon, as a readout |
 
 ## Weaknesses, unasked
 
@@ -227,4 +246,4 @@ be warranted."
 ## Record
 
 - 2026-12-12: W-142 (ownership), W-143 (the drill rejected), W-145 (the idea), W-146 and W-147 (the outline, Gemini's post
-  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card).
+  mortem read), W-148 and W-149 (the network read; the decisions), W-150 (this card), W-151 (B9: the enemy's state into the weapon choice).
