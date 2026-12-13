@@ -10,7 +10,7 @@ start = "data/runs/start_30f_from_30d"  # 3.0d's end made 3.0f-shaped (teacher/t
 #                                         block, SIDE_TABLES and COUNTERFACTUALS on), opt.pt, metrics.jsonl (3.0d's record), snapshots/ (3.0d's
 #                                         league converted to list 30e, each under its own block), control_30d_end.pt
 updates = 100                           # the owner's length (card "The run": "100 updates 12 hrs") ...
-until = "2026-12-13 00:00"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start to 12 hours on
+until = "2026-12-13 18:45"              # ... or this local time, whichever comes first: set at the start (12-13 06:45) to 12 hours on
 #                                         (START.md); the start script refuses a stop time less than an hour away
 
 [checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py), card rule 21

@@ -1,0 +1,28 @@
+ok    1. policy.pt loads strictly into its own network (policy_check.load) and its 3.0f parts play
+ok    1. policy.pt plays through the checks' player (TorchSide, strict load) with its side part on
+ok    1. control_30d_end.pt: plays through the checks' player as itself (no side part) and loads into the learner's 3.0f shape with its side part off (plays_f30 False)
+ok    1. snapshots\anchor_13b.pt: loads into the learner's 3.0f shape with its side part off (plays_f30 False)
+ok    1. snapshots\snap_28609.pt: loads into the learner's 3.0f shape with its side part off (plays_f30 False)
+ok    2. every weight his save shares with the control (3.0d's end, list 30e): 155 of 155 equal to the bit
+ok    2. 63 new weights; nonzero only the seeded hidden layers (['move_aim.v3.ch_w', 'move_aim.v3.ch_z', 'side.efp_w', 'side.efp_z', 'side.erows', 'side.rows', 'side.sit', 'side.town']), the click trigger, wfade and the ahead's prior spreads: others nonzero []
+ok    2. the readout ahead's new layer's bias is its made prior (spreads [-0.201, -1.9008]) and wfade is 1
+ok    2. every layer through which a new part reaches his play at zero (15 names; the lever's fight facts too): nonzero []
+ok    2. the click trigger an exact copy of 3.0d's fire rows (pi 105:107) and fire head (4 tensors), its start anchors equal to it
+ok    3. his block: the settings file's whole (62 names), AIM_DICE_MEMORY_MS 127.0 (3.0d's end's), SIDE_TABLES True, COUNTERFACTUALS True; read back by the checks' reader (6 parts); differences {}
+ok    3. the control's block: 3.0d's end's own, unchanged
+ok    4. opt.pt's groups by name, the trainer's order: ['trk', 'bel', 'trz', 'btok', 'ahead', 'h2', 'wpn', 'move_aim'] (3.0f's own groups are added by the trainer with zero moments)
+ok    4. the group move_aim: 18 weights, the part's outside its version-3 block in its order, every moment its weight's shape; the version-2 row weights at zero moments
+converted C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30e_from_30d\control_30d_end.pt -> C:\Users\dacla\AppData\Local\Temp\v3replay_sw50fxam\start_30f_test.pt
+games played (98 s): exits [0, 0, 0, 0, 0, 0]; work folder C:\Users\dacla\AppData\Local\Temp\v3replay_sw50fxam
+ok    bloodrun: the converted save with the forcing off against 3.0d's end, 2000 frames of 4 matches: every action, input group, pay, done flag, both sides' final scores and memory to the bit; differences (name: first frame, frames): none
+ok    bloodrun: the lockstep's driving game (3.0d's end) against 3.0d's end alone, 2000 frames: equal on every frame (the converted save stepped beside it disturbs nothing); differences: none
+ok    bloodrun: lockstep, 16000 seat-frames: the converted save's memory equal to 3.0d's on every one (bad 0); its 145 scores equal on every seat-frame not forced off (bad 0), and on the 1336 forced-off ones every score but the fire output's two (bad 0); its actions equal but the fire on forced-off seat-frames (bad 0), the fire there never drawn (bad 0); click kind by weapon (bad 0)
+bloodrun: click-weapon seat-frames 3934 ({'rl': 3934, 'rg': 0, 'lg': 0, 'mg': 0, 'sg': 0, 'gl': 0, 'pg': 0, 'hmg': 0, 'g': 0}), forced off {'rl': 1336, 'rg': 0, 'lg': 0, 'mg': 0, 'sg': 0, 'gl': 0, 'pg': 0, 'hmg': 0, 'g': 0} (1336 of 16000 seat-frames, 8.35%); 3.0d's end drew 'fire' on 469 of the forced-off ones (the frames the forcing changed)
+ok    campgrounds: the converted save with the forcing off against 3.0d's end, 2000 frames of 4 matches: every action, input group, pay, done flag, both sides' final scores and memory to the bit; differences (name: first frame, frames): none
+ok    campgrounds: the lockstep's driving game (3.0d's end) against 3.0d's end alone, 2000 frames: equal on every frame (the converted save stepped beside it disturbs nothing); differences: none
+ok    campgrounds: lockstep, 16000 seat-frames: the converted save's memory equal to 3.0d's on every one (bad 0); its 145 scores equal on every seat-frame not forced off (bad 0), and on the 406 forced-off ones every score but the fire output's two (bad 0); its actions equal but the fire on forced-off seat-frames (bad 0), the fire there never drawn (bad 0); click kind by weapon (bad 0)
+campgrounds: click-weapon seat-frames 1670 ({'rl': 1670, 'rg': 0, 'lg': 0, 'mg': 0, 'sg': 0, 'gl': 0, 'pg': 0, 'hmg': 0, 'g': 0}), forced off {'rl': 406, 'rg': 0, 'lg': 0, 'mg': 0, 'sg': 0, 'gl': 0, 'pg': 0, 'hmg': 0, 'g': 0} (406 of 16000 seat-frames, 2.54%); 3.0d's end drew 'fire' on 87 of the forced-off ones (the frames the forcing changed)
+0 failure(s)
+
+ok    5. tests/f30/test_part_v3_replay.py --save (policy.pt's network, 3.0d's block, side tables and labels on; 2000 frames, bloodrun,campgrounds): exit 0
+0 failure(s)

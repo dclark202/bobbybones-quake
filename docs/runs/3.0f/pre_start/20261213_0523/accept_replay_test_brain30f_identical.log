@@ -1,0 +1,27 @@
+ok    3.0d's end: the widened network holds the four new parts (('ahead30f', 'trk30f', 'shots30f', 'h2x30f')), 8 new tensors, made by FILL
+ok    3.0d's end: every weight of the file loaded into the widened network unchanged
+ok    3.0d's end: the probe can fail: with small weights on the new layers the brain, the item picker's input and the lever move ({'brain': True, 'pre': True, 'lever': True})
+ok    3.0d's end: the game's fr_shot gave 248 perceived shots over 2000 frames (the new input carried numbers)
+ok    3.0d's end: state equal to the bit on 2000 of 2000 frames
+ok    3.0d's end: ahead equal to the bit on 250 of 250 ticks
+ok    3.0d's end: track equal to the bit on 250 of 250 ticks
+ok    3.0d's end: trackz equal to the bit on 250 of 250 ticks
+ok    3.0d's end: tracker equal to the bit on 250 of 250 ticks
+ok    3.0d's end: pre equal to the bit on 250 of 250 ticks
+ok    3.0d's end: head equal to the bit on 250 of 250 ticks
+ok    3.0d's end: lever equal to the bit on 250 of 250 ticks
+ok    3.0d's end: the learner's path (belief.seq over 2000 frames with the shot counts; ahead and track on its states) equal to the bit
+ok    3.0e's end: the widened network holds the four new parts (('ahead30f', 'trk30f', 'shots30f', 'h2x30f')), 8 new tensors, made by FILL
+ok    3.0e's end: every weight of the file loaded into the widened network unchanged
+ok    3.0e's end: the probe can fail: with small weights on the new layers the brain, the item picker's input and the lever move ({'brain': True, 'pre': True, 'lever': True})
+ok    3.0e's end: the game's fr_shot gave 248 perceived shots over 2000 frames (the new input carried numbers)
+ok    3.0e's end: state equal to the bit on 2000 of 2000 frames
+ok    3.0e's end: ahead equal to the bit on 250 of 250 ticks
+ok    3.0e's end: track equal to the bit on 250 of 250 ticks
+ok    3.0e's end: trackz equal to the bit on 250 of 250 ticks
+ok    3.0e's end: tracker equal to the bit on 250 of 250 ticks
+ok    3.0e's end: pre equal to the bit on 250 of 250 ticks
+ok    3.0e's end: head equal to the bit on 250 of 250 ticks
+ok    3.0e's end: lever equal to the bit on 250 of 250 ticks
+ok    3.0e's end: the learner's path (belief.seq over 2000 frames with the shot counts; ahead and track on its states) equal to the bit
+0 failure(s)
