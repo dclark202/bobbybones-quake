@@ -34,11 +34,14 @@ def pin():
             raise SystemExit("could not set the processor affinity mask")
         if not k32.SetPriorityClass(h, BELOW_NORMAL):
             raise SystemExit("could not set below-normal priority")
+    else:
+        os.sched_setaffinity(0, {c for c in range(CORE_MASK.bit_length()) if CORE_MASK >> c & 1})
+        os.nice(max(0, 10 - os.nice(0)))                     # (Linux: nice 10 stands for below normal; children inherit both)
 
 
 def child_flags():
     import subprocess
-    return getattr(subprocess, "CREATE_NO_WINDOW", NO_WINDOW) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", BELOW_NORMAL)
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)   # (0 on Linux)
 
 
 PATH_ROOTS = []                          # (root, as): a string that starts with the game's data folder hashes as if it started with the

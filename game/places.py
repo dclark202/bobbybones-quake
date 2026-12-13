@@ -338,6 +338,7 @@ def file_bytes(d, key, sf_key):
             np.lib.format.write_array(one, arrays[name], allow_pickle=False)
             info = zipfile.ZipInfo(name + ".npy", date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 0                           # (zipfile writes 3 on Linux: the files are the same bytes on both)
             info.external_attr = 0o600 << 16
             zf.writestr(info, one.getvalue())
     return buf.getvalue()

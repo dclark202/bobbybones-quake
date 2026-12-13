@@ -1,5 +1,5 @@
 # A run that continues 3.0d's end with 3.0d's own trainer values (docs/guide/TRAIN.md). Copy this file to
-# docs/runs/<your run>/run.toml, change the name and the stop time, then start it with tools/train30_start.ps1 -Run <your run>.
+# docs/runs/<your run>/run.toml, change the name and the stop time, then start it with tools/train30_start.ps1 (Linux: .sh) -Run <your run>.
 # The trainer's other values are settings/train30.toml's, the game's settings/game.toml's: change the game only there.
 # Every key in [run] and [checks] is required (teacher/train/settings30.py run_file).
 
@@ -20,7 +20,7 @@ h2_choice_warm = 0                      # the item picker is not held still at t
 aim_dice_memory_ms = 127.0              # where 3.0d's schedule ended
 h2_cpay = 1.0                           # where 3.0d's schedule ended
 lr_warm_start = 28635.88                # 3.0d's end save's clock ('minutes'): the learning rate warms up again from here over lr_warm minutes
-# The machine: settings/train30.toml's workers (30 simulator processes) and trainer_cpu_mask ("C03C3": the trainer on logical cores
-# 0, 1, 6-9, 18 and 19) are the owner's PC's. On another, set both here, e.g. for a PC with 8 logical cores:
+# The machine: settings/train30.toml's workers (30 simulator processes) and trainer_cpu_mask ("FF": the trainer on logical cores
+# 0 to 7 as Linux numbers them; "C03C3" on Windows) are the owner's PC's. On another, set both here, e.g. for a PC with 8 logical cores:
 # workers = 6
 # trainer_cpu_mask = "FF"

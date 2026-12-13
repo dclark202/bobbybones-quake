@@ -17,7 +17,7 @@
 #   (c) a game    python server/check_game.py --data <data> --session <the game's session> --container-log <docker logs saved>;
 #                 pass: the game played at least 4 minutes and no error line (the brain's own "closed after N frames, 0 errors" is
 #                 not one: check_game.py's search lists it, SERVER.md and PUBLIC_CHECKS.md read it as none)
-# Python on the PC: QLBOT2_PY, else the pinned interpreter settings/interpreter.toml names under the user's folder.
+# Python on the PC: QLBOT2_PY, else the pinned interpreter settings/interpreter.toml names (Windows: under the user's folder; Linux: in the main checkout).
 # Exit 0 when every check passes, 1 otherwise.
 set -e
 export MSYS_NO_PATHCONV=1
@@ -29,7 +29,7 @@ WHAT="$1"
 DATA_ROOT="${DATA_ROOT:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/data}"
 if [ -n "$QLBOT2_PY" ]; then PY="$QLBOT2_PY"
 elif [ -n "$USERPROFILE" ]; then PY="$(winpath "$USERPROFILE")/$(grep -E '^\s*windows\s*=' settings/interpreter.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-else PY=python3; fi
+else PY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/$(grep -E '^\s*linux\s*=' settings/interpreter.toml | sed -E 's/.*"([^"]+)".*/\1/')"; fi
 STAMP="$(date +%Y%m%d-%H%M%S)"
 PASS=(); FAIL=()
 verdict() { if [ "$2" = 0 ]; then PASS+=("$1"); echo "PASS $1"; else FAIL+=("$1"); echo "FAIL $1"; fi; }

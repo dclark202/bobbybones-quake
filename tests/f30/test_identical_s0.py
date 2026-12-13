@@ -55,8 +55,8 @@ LATER = {"kqown": "deleted by 092cac90 (W-179, S6: the old lock's quiet readings
          "stats: wsplit_f": "added by 092cac90 (W-179, S6: the same)"}
 LIB_ATTRS = ("lib", "fast")                                   # (a World's handles into the library file it loaded: not state)
 PER_FRAME = ("kown", "intent_live", "keep_live", "_ws_int0")    # (the frame's own; the others are counters, summed from the first frame on)
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
 def world_view(w):

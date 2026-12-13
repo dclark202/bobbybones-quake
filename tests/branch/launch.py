@@ -13,9 +13,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from checks.run import MAPS  # noqa: E402
 
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
-PY = r"C:\Users\dacla\anaconda3\python.exe"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+PY = r"C:\Users\dacla\anaconda3\python.exe" if os.name == "nt" else sys.executable
 
 
 def main():

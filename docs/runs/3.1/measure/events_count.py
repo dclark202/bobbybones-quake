@@ -28,8 +28,8 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 HERE = os.path.dirname(os.path.abspath(__file__))
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 SAVE = os.path.join(ROOT, "data", "runs", "duel_gru_3_0d", "keep", "policy_end_30d.pt")
 
 CLASSES = ("mega", "red", "yellow", "green", "weapon", "h50", "h25", "bubble", "shard", "ammo")

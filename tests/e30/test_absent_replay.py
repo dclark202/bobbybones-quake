@@ -30,8 +30,8 @@ from tests.d30 import common as C  # noqa: E402
 from tests.e30.test_part_v2_replay import compare  # noqa: E402
 
 START = os.path.join("data", "runs", "start_30e_from_30d")
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
 def main():

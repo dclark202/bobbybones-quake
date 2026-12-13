@@ -6,7 +6,7 @@ bot while nobody is on). The server runs in Docker; the network runs inside it t
 ## What you need
 
 - Windows with [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, and [Git for Windows](https://git-scm.com/)
-  (its Git Bash runs `server/start.sh`)
+  (its Git Bash runs `server/start.sh`); or Linux with Docker (any terminal; your user in the `docker` group)
 - Quake Live from Steam (to play, and for its maps)
 - Python 3.12.7 with this repository's requirements (only to copy the maps once; see [TRAIN.md](TRAIN.md), steps 1 and 2)
 - About 10 GB of disk: the server image is about 3.7 GB

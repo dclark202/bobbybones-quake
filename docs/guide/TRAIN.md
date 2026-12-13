@@ -5,7 +5,7 @@ The trainer starts from a save (a network with its optimizer and its league of p
 
 ## What you need
 
-- Windows, Python **3.12.7** exactly ([python.org](https://www.python.org/downloads/release/python-3127/)): the game refuses to load
+- Windows or Linux (what differs on Linux: [below](#on-linux)), Python **3.12.7** exactly ([python.org](https://www.python.org/downloads/release/python-3127/)): the game refuses to load
   under any other interpreter, numpy or scipy, because its numbers depend on them (`settings/interpreter.toml`)
 - Microsoft C++ Build Tools 2022 (or Visual Studio 2022) with "Desktop development with C++", for the physics engine's library
 - Quake Live from Steam, for its maps
@@ -58,6 +58,26 @@ The trainer starts from a save (a network with its optimizer and its league of p
 4. Stop it with `powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run <your run>`; continue a stopped run with
    `-Resume` on the start.
 5. Play your network: `SAVE="$PWD/data/runs/<name>/policy.pt" bash server/start.sh` ([SERVE.md](SERVE.md)).
+
+## On Linux
+
+Run on CachyOS since 2026-12-13. The same steps, with these commands in place of the PowerShell ones:
+
+   ```bash
+   uv venv --python 3.12.7 .venv                      # Python, then the requirements
+   uv pip install --python .venv/bin/python -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu126 --index-strategy unsafe-best-match
+   bash game/engine/build.sh                          # gcc: data/game/libqsim.so
+   .venv/bin/python tools/setup/maps.py
+   .venv/bin/python -m tests.server.test_seat
+   bash tools/train30_start.sh -Run <your run> -DryRun
+   bash tools/train30_start.sh -Run <your run>
+   bash tools/train30_stop.sh -Run <your run>
+   ```
+
+- The scripts take .venv's Python (`settings/interpreter.toml` [where] linux) unless `QLBOT2_PY` names another.
+- `trainer_cpu_mask`: Linux and Windows number the same cores differently. `lscpu --extended` shows the fast ones (the highest MAXMHZ).
+- Memory: a swap file takes the place of Windows' page file. The simulator's processes hand their data over in `/dev/shm`.
+- The game plays very slightly differently from Windows (another compiler and maths library), so a save is compared on one system.
 
 ## Changing things
 

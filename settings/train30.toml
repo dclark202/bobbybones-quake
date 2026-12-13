@@ -158,7 +158,7 @@ runs_dir                     = "data/runs"              # the folder the run's o
 seed                         = 0                        # seed of the trainer's own torch and numpy random streams [integer]
 snapshot_min                 = 20                       # a new league snapshot every this many real minutes (time.time(), not the training clock) [minutes of wall-clock time]
 steps                        = 384                      # rollout length T for every player (384 = 9.6 s) [frames (1/40 s) per rollout]
-trainer_cpu_mask             = "C03C3"                  # printed by start30.py; tools/train30_start.ps1 starts the trainer with /affinity set to this mask [hex CPU affinity mask]
+trainer_cpu_mask             = "FF"                     # printed by start30.py; tools/train30_start.sh starts the trainer held to this mask (taskset; Windows: train30_start.ps1, /affinity). The owner's eight fast cores: FF as Linux numbers them, C03C3 as Windows does [hex CPU affinity mask]
 turn_mid_g                   = 1.0                      # the save's value plays (3.0c's end save holds it); this must name the same value or the trainer refuses to start; opening of the mid turn/pitch steps [share 0..1]
 way_trips_min                = 30                       # the way measure counts a pair of places from this many trips (record only) [count of trips]
 workers                      = 30                       # simulator processes, each running `matches` games on one map [count of worker processes]

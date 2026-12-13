@@ -27,13 +27,13 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPS = ("bloodrun", "aerowalk", "lostworld", "sinister", "furiousheights", "battleforged", "campgrounds", "hektik", "toxicity", "cure")
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 PEOPLE = "people: the owner 0.91 / 2%; the pros 1.37 / 7%"
 
 
 def lower_priority():
-    """this process below normal (Windows), no graphics card (the check's games play on the CPU: checks/torch_seats.py device())"""
+    """this process below normal (Windows; Linux: nice 10), no graphics card (the check's games play on the CPU: checks/torch_seats.py device())"""
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     if os.name == "nt":
         import ctypes
@@ -42,6 +42,8 @@ def lower_priority():
         k32.GetCurrentProcess.restype = wintypes.HANDLE
         k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
         k32.SetPriorityClass(k32.GetCurrentProcess(), BELOW_NORMAL)
+    else:
+        os.nice(max(0, 10 - os.nice(0)))                     # (Linux: nice 10 stands for below normal; children inherit it)
 
 
 def seat_settings(t, S):

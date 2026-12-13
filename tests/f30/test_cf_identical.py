@@ -77,6 +77,8 @@ def compare(a, b, skip=()):
             if k not in x["state"] or k not in y["state"]:
                 only.add(k)
                 continue
+            if "<skipped>" in (x["state"][k], y["state"][k]):    # (a slow attribute, hashed on the full digests only: which are slow
+                continue                                         # is by the clock, so two processes may differ on one near 5 ms)
             if x["state"][k] != y["state"][k]:
                 bad.append((t, "state." + k))
         if len(bad) > 20:

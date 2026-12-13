@@ -30,9 +30,10 @@ folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the re
    word. The numbers are his to judge.
 6. Set `until` in `docs/runs/<run>/run.toml` to the stop time he gives (`"YYYY-MM-DD HH:MM"`, local). Edit it as text with the editor
    tool (no BOM; a PowerShell `Set-Content` adds one and the start refuses the file).
-7. The dry run: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -DryRun`; it must end with
+7. The dry run: `bash tools/train30_start.sh -Run <run> -DryRun` (on Windows `powershell -ExecutionPolicy Bypass -File
+   tools\train30_start.ps1` with the same switches, here and below); it must end with
    `DRY RUN: every check passed`.
-8. The start: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run>`. Say the time it started (the
+8. The start: `bash tools/train30_start.sh -Run <run>`. Say the time it started (the
    `trainer started` line of `docs/runs/<run>/start.log`).
 9. One commit (rules 17, 30): a `WORKLOG.csv` row (columns `id,date,kind,title,question,what was done,result,produced,decided / next,status`;
    kind `run`, title `<run>: started`, status `running`; appended with Python's csv writer, `lineterminator='\r\n'`), `STATE.md`'s
@@ -44,9 +45,9 @@ folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the re
 
 Only on the owner's word for this run (rule 18).
 
-- Stop: `powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run <run> -DryRun` (what would stop), then without
+- Stop: `bash tools/train30_stop.sh -Run <run> -DryRun` (what would stop), then without
   `-DryRun`. The reaper ends the rest; the run's checks are left to finish.
-- Resume: `powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -Resume` (`until` still at least an hour away).
+- Resume: `bash tools/train30_start.sh -Run <run> -Resume` (`until` still at least an hour away).
 - Record: a `WORKLOG.csv` row (his words, the time, the update it stopped or resumed at) and `STATE.md`, in one commit.
 
 ## Close (rule 22, unasked, when the run has ended)

@@ -33,5 +33,11 @@ if command -v powershell >/dev/null 2>&1; then
         echo "helpers: none running"
     fi
 else
-    echo "helpers: not looked for (no PowerShell here)"
+    H="$(pgrep -af 'python.*(helpers(_30d)?|mind_view|local_games)\.py' | cut -c1-170 || true)"
+    if [ -n "$H" ]; then
+        echo "helpers still running (they end by themselves ten minutes after their container stops; nothing stopped here):"
+        echo "$H" | sed 's/^/   /'
+    else
+        echo "helpers: none running"
+    fi
 fi

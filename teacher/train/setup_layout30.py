@@ -99,9 +99,10 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     w_map = [maps[w % len(maps)] for w in range(a.workers)]
     ctx.w_group, ctx.w_match, ctx.w_map = w_group, w_match, w_map
     pipes, procs = [], []
+    mpc = mp.get_context("spawn")                            # (a fresh process on every system: Linux's fork is unsafe once CUDA is in use)
     for w in range(len(w_map)):
-        p_main, p_work = mp.Pipe()
-        proc = mp.Process(target=worker, args=(p_work, w_map[w], w_match[w], 3000 + w), daemon=True)
+        p_main, p_work = mpc.Pipe()
+        proc = mpc.Process(target=worker, args=(p_work, w_map[w], w_match[w], 3000 + w), daemon=True)
         proc.start()
         pipes.append(p_main)
         procs.append(proc)

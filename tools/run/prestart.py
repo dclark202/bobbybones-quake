@@ -14,7 +14,7 @@ a. the "off = identical" replay tests the run names in docs/runs/<run>/tools.tom
    each run as `<pinned python> -m <module> <args>` from the repository's root; "{tree:<commit>}" is a checkout of that commit apart
    (an existing git worktree at it, else one made with `git worktree add --detach` in <repository>/../qlbot2_trees/<commit>). Passed =
    exit 0. None named: said so, nothing guessed.
-b. the start script's dry run on the run's own file (tools/train30_start.ps1 -Run <run> -DryRun) with its `until` set for the dry run to
+b. the start script's dry run on the run's own file (tools/train30_start.sh, on Windows .ps1, -Run <run> -DryRun) with its `until` set for the dry run to
    now + 3 h (the start script refuses a stop time under an hour away) and the file's bytes put back exactly afterwards (written as
    bytes: no byte-order mark). Passed = exit 0 and "DRY RUN: every check passed".
 c. two updates at full size: docs/runs/<run>/pre_start/<stamp>/accept_run.toml, the run's file with name = "<name>_accept_<stamp>",
@@ -46,7 +46,7 @@ sys.path.insert(0, HERE)
 import runfiles as RF  # noqa: E402
 
 ROOT = RF.ROOT
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ACCEPT_UPDATES = 2
 UNTIL_HOURS = 3
 WAIT_UPDATES_MIN = 90          # the longest wait for the two updates (W-129: 15 minutes)
@@ -156,10 +156,14 @@ def record_line(s):
 # ---------------------------------------------------------------- the machine
 
 def pinned_python():
-    """the pinned interpreter as the start script finds it: QLBOT2_PY, else %USERPROFILE%/<settings/interpreter.toml [where] windows>"""
+    """the pinned interpreter as the start script finds it: QLBOT2_PY, else settings/interpreter.toml [where]: Windows %USERPROFILE%/<windows>,
+    Linux <the repository's root>/<linux>"""
     if os.environ.get("QLBOT2_PY"):
         return os.environ["QLBOT2_PY"]
-    w = RF.load_toml(os.path.join(ROOT, "settings", "interpreter.toml"))["where"]["windows"]
+    where = RF.load_toml(os.path.join(ROOT, "settings", "interpreter.toml"))["where"]
+    if os.name != "nt":
+        return os.path.join(ROOT, *where["linux"].split("/"))
+    w = where["windows"]
     return os.path.join(os.environ.get("USERPROFILE", os.path.expanduser("~")), *w.split("/"))
 
 
@@ -224,7 +228,10 @@ def tree_for(commit, dry, say):
     return path, cmd
 
 
-def powershell(args):
+def start_script(args):
+    """the start script's command: tools/train30_start.ps1 on Windows, tools/train30_start.sh elsewhere (the same switches)"""
+    if os.name != "nt":
+        return ["bash", os.path.join(ROOT, "tools", "train30_start.sh")] + args
     return ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
             os.path.join(ROOT, "tools", "train30_start.ps1")] + args
 
@@ -316,7 +323,7 @@ def main(argv=None):
     # b. the dry run on the real run file
     say("")
     say("b. the start script's dry run on {} with until = \"{}\" for the dry run, its bytes put back after".format(rf, until))
-    cmd_b = powershell(["-Run", o.run, "-DryRun"])
+    cmd_b = start_script(["-Run", o.run, "-DryRun"])
     log_b = os.path.join(out_dir, "accept_real_run_file_dryrun.log")
     say("   {}{} > {}".format(tag, " ".join(cmd_b), log_b))
     if not o.dry:
@@ -349,7 +356,7 @@ def main(argv=None):
     say("   {}write {}: name = \"{}\", updates = {}, until = \"{}\"; every other byte the run file's".format(tag, acc, tname, ACCEPT_UPDATES,
                                                                                                          until))
     log_c = os.path.join(out_dir, "accept_start.log")
-    cmd_c = powershell(["-Run", o.run, "-RunFile", acc, "-LogFile", log_c])
+    cmd_c = start_script(["-Run", o.run, "-RunFile", acc, "-LogFile", log_c])
     say("   {}{}".format(tag, " ".join(cmd_c)))
     tlog = os.path.join(test_folder, "trainer.log")
     say("   {}wait (up to {} min) for \"update {} done\" in {}, or a Traceback / Error / REFUSED there, or its trainer gone".format(

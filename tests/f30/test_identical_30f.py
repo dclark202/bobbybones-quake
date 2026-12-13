@@ -37,8 +37,8 @@ NEW_NAMES = ("SIDE_TABLES",)
 NEW_LINES = ("fr shots", "fr hum")
 NEW_ATTRS = ("fr_w", "fr_age", "fr_poss", "fr_seen_t", "fr_sw_w", "fr_sw_left", "fr_prev_seen_w", "fr_prev_elife", "erows", "erows_known",
              "sit", "sit_known", "wrows_add", "wrows_known", "waim_floor")
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
 def child(tree, save, map_name, seed, frames, out_path, mode):

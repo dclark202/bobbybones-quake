@@ -30,8 +30,8 @@ from tests.d30 import common as C  # noqa: E402
 START = os.path.join("data", "runs", "start_30e_from_30d")
 SAVES = ("policy.pt", "control_30d_end.pt")
 READOUTS = ("wsplit", "_wsplit_his", "stats: wsplit")         # (the weapon readouts' counters: card 18 widens them; nothing of the game reads them)
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
 def compare(A, B):
