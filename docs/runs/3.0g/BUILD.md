@@ -61,14 +61,50 @@ it does X instead, because Y" to the design session; it never builds less and no
 
 ## Stage G1: one match copied inside the game, exactly
 
+**Decided by the design session after the inventory** (`measure/STATE_INVENTORY.md`, sections 4 and 5): the game draws from
+one stream for the whole game, in seat order, with draws whose count depends on play, and the seats' actions come from
+torch's shared stream, which the learner's thread also draws from. No copy can be given its source's numbers by position.
+So the dice are made per match first (G1a), then the copy (G1b).
+
+### G1a: the dice belong to the match
+
+1. **A draw is a pure function** of (the match's dice key, the match's own frame count, the draw's site, the seat's side in
+   the match, the index within the draw). No stream, no state but the key and the frame count. Uniform and normal numbers
+   of the same distributions as today; a vectorised integer hash in numpy (and the same function in torch for the seats'
+   draws), not a generator object per match.
+2. **Every match has a dice key**, made from the game's seed and the match's index at set-up, and a frame count; both are
+   per-match state. A copy takes its source's key and frame count. So a copy draws, for the same frame, purpose and seat,
+   the same number as its source, whatever either has played since.
+3. **Every draw a match's play reads goes through it:** the game's `rng` and its other play streams (the inventory's list:
+   `stag_rng`, `ct_rng`, `trend_rng`, `brain_rng`, `rng_mom`, `rng_keep`, `je_rng`, `item_rows.rng`, `dg_st["rng"]`, the
+   movement network's `teacher.rng`), and the seats' draws in the one draw path the trainer, the checks and the server share
+   (`teacher/train/draw30.py`: every output's draw by the number given, in place of `torch.multinomial` on the shared stream;
+   the leans, the body's and the held draw's numbers). A site is named by a string and numbered by a fixed hash of the name,
+   so a new site moves no other. A site drawn several times in a frame for one seat (a spread per pellet) passes its own
+   count. Set-up streams with fixed seeds stay as they are. Streams made and never drawn are deleted (`ahead_rng`, `ins_rng`).
+4. **The learner's own draws** (`torch.randperm` and the learner-only generators) are not play and stay; after this stage
+   the rollout thread draws nothing from torch's shared stream. Prove it (a run with the learner's seed changed plays the
+   same games).
+5. **Tests:** each distribution's mean, spread and independence across sites, seats and frames; a match's play does not
+   depend on what the other matches of the game are (the same match key in a game of 3 matches and of 7 plays the same
+   frames, to the bit); every "on = off identical" replay still passes (both sides now draw the new way); the suites pass.
+6. **The play is the same game:** 3.0d's end against itself, a small check (the size the design session's brief gives), with
+   hit rates by weapon, speed, damage a minute and the record beside the same numbers before this stage. Report them side by
+   side. The numbers of a game are new; its odds must not be.
+
+### G1b: the copy
+
 1. A call on the batched game that copies the whole state of match `i` into match `j` of the same game, both seats: the
    game's arrays by seat and by match, the engine's player state (`qsim_save_one` / `qsim_load_one`; if the engine keeps more
    per player than that call saves, extend the call in `game/engine/sim_api.c` and rebuild by `game/engine/build.sh`, with
    the save-load proof test), shells in flight, items and their timers, the senses', the hand's, the brain's and the fingers'
    kept state, the aim label's kept state, and every other per-match thing the frame reads.
    `docs/runs/3.0g/measure/STATE_INVENTORY.md` lists them (written before this stage by a reader; check it, do not trust it).
-2. The same dice: a copy draws, frame by frame, the same random numbers as its source match for every stream the match's play
-   reads. Where a stream is shared across the game's matches, give the copy slot its source's draws by position.
+2. The same dice: by G1a, copying the dice key and the frame count. Seat numbers kept inside state are renumbered to the
+   slot's seats; the slot's own identity (its seats' partners, groups, settings blocks, which network plays each seat) is not
+   copied: a copy lands only in a slot whose seats are played by the same networks under the same seat blocks, so copy slots
+   are kept in each such group (self-play matches, league matches by opponent). Rings and frame lists are copied whole.
+   The frame's reply to the trainer and what the trainer last wrote into the game move with the match (inventory 5.1, 5.2).
 3. The seat side: both seats' network memories, the seat runner's state (`teacher/seat30f.py`), and the seats' action draws
    copied or made common the same way, in the trainer's rollout.
 4. Proof (the card's "the copy is exact"): on each of the ten maps, from at least 20 moments in play, a copy given his real
