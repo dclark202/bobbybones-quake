@@ -1,0 +1,37 @@
+# 3.0f's own file (docs/runs/3.0f/CARD.md; BUILD.md; WORKLOG.csv W-162 to W-177): 3.0c's network made 3.0f-shaped from 3.0d's end on the
+# carried trainer (teacher/train/trainer30.py). How to start and stop it: START.md beside this file. Built 12-13 (stage S6); not started.
+# The trainer's other values are settings/train30.toml's (its [f30] table holds every 3.0f value of the card's hand-set table and of
+# BUILD.md's ANSWERS: the signals' weights and units, the cap, the alarms, the size costs and decays; its ent_heads the weapon's 0.02),
+# the game's settings/game.toml's (CLAUDE.md rule 6: no game setting here).
+
+[run]
+name = "duel_gru_3_0f"                  # the run folder: data/runs/duel_gru_3_0f (outside git)
+start = "data/runs/start_30f_from_30d"  # 3.0d's end made 3.0f-shaped (teacher/train/make_start_30f.py): policy.pt (the settings file's player
+#                                         block, SIDE_TABLES and COUNTERFACTUALS on), opt.pt, metrics.jsonl (3.0d's record), snapshots/ (3.0d's
+#                                         league converted to list 30e, each under its own block), control_30d_end.pt
+updates = 100                           # the owner's length (card "The run": "100 updates 12 hrs") ...
+until = "2026-12-13 00:00"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start to 12 hours on
+#                                         (START.md); the start script refuses a stop time less than an hour away
+
+[checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py), card rule 21
+control = "data/runs/start_30f_from_30d/control_30d_end.pt"   # 3.0d's end converted to list 30e, under its own saved block (3.0d's), playing
+#                                         as itself (no side part): the one control
+label = "control_30d_end"
+
+[settings]                              # 3.0f's own values of trainer settings: every value 3.0d ended at (the card: "From 3.0d's end")
+move_aim = true                         # (3.0d's B) the movement-and-aim part beside the hands (version 3 in his save)
+move_aim_cost = 0.01                    # (3.0d's B; card 3f "the body keys' weight on the row: the part's size cost, as today") its size cost
+aim_dice_memory_ms = 127.0              # (3.0d's D) the aim's dice memory 3.0d ended at; written into his saves
+h2_cpay = 1.0                           # (3.0d's F) the item picker's pay is his whole pay, as 3.0d ended
+h2_choice_warm = 0                      # (card 3e) the item picker is not held still at the start
+lr_warm_start = 28635.88381752173       # the learning rate warms up again from 3.0f's start, as 3.0d's and 3.0e's did: 0.1 x lr at the start save's
+#                                         minute (3.0d's end's 'minutes') to the full lr 60 training minutes later (lr_warm)
+pull_floor = 0.01                       # (card "Dropped from 3.0e", 15) back to 3.0d's 0.01; the rail target alone gets 0.05 where his rail price is
+#                                         above zero (card 3e: head2_train.target_floor, read by the one seat runner teacher/seat30f.py)
+
+[[schedule]]                            # (card 3a; BUILD.md ANSWERS 5) the old weapon scores' share of the weapon key's scores (pi rows 107:117,
+name = "wfade"                          # held: no learning): 1 at run-update 0, a straight line to 0 at run-update 24 (update 25), then 0. The rows
+from_value = 1.0                        # are taken out of his saves at the run's end (START.md, "Closing")
+to_value = 0.0
+from_update = 0
+to_update = 24

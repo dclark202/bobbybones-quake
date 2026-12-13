@@ -1,4 +1,4 @@
-"""(3.0e; CLAUDE.md rule 20) 3.0e's start (teacher/train/make_start_30e.py, the conversion teacher/train/inputs_30e.py start_from_30d) gives
+"""(3.0e; CLAUDE.md rule 20) 3.0e's start (made by 3.0e's maker, teacher/train/make_start_30e.py, moved to make_start_30f.py by 3.0f's S6; the conversion teacher/train/inputs_30e.py start_from_30d) gives
 what 3.0d's end gives: every converted save, on the same frames, read through list 30e, plays as the original read through list 30d.
 Feeds the decision: may 3.0e start from data/runs/start_30e_from_30d (do his start, the control and the league read the eleven new inputs
 at weight 0 and every other input as before)?
@@ -12,7 +12,7 @@ one process (list 30d, its own norm) and the converted in another (list 30e, its
 hands' encoder, the brain, the attention's tokens, the item picker's columns, its tracker's, the fight lever's) and the whole hands'
 network one step from a zero memory (every output's scores, the value, the memory after): the largest difference relative to each
 output's largest value under 1e-5. With his mask on, the weapon key's scores differ only where wkey_usable says the key is not usable.
-His policy.pt is compared with its railgun target's one-time lift taken back (card 17; the lift's own test: tests/e30/test_rg_lift.py)."""
+His policy.pt is compared with its railgun target's one-time lift taken back (card 17, read from the start folder's start_record.json; the lift's code and its own test were deleted with it by 3.0f's S6, W-177)."""
 import argparse
 import os
 import subprocess
@@ -59,7 +59,7 @@ def step(save, rows_path, which, mask, out):
     ck = torch.load(save, weights_only=False, map_location="cpu")
     rec_p = os.path.join(os.path.dirname(save), "start_record.json")
     if os.path.basename(save) == "policy.pt" and os.path.exists(rec_p):   # (card 17: his railgun target's lift taken back here; its own test
-        import json                                          # is tests/e30/test_rg_lift.py)
+        import json                                          # was tests/e30/test_rg_lift.py, deleted by 3.0f's S6)
         lift = json.load(open(rec_p, encoding="utf-8"))["rg_lift"]
         b = ck["model"]["pi.bias"].clone()
         b[int(lift["row"])] = torch.tensor(float(lift["before"]), dtype=b.dtype)

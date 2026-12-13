@@ -8,6 +8,7 @@ network, rec["d30f"], under stable names (the paths tools.toml reads: PATHS). Re
                                                norm on its outputs' scores before the cap, the usual pay's on the same, the share of
                                                minibatches scaled down, its frames a minibatch, the share of them its gate closed, the alarm
   d30f.alarms                                  the signals whose alarm is on (also printed as FLAG lines)
+  d30f.alarm_count                             (S6) how many: a number the run tools' alarms compare (docs/runs/3.0f/tools.toml)
   d30f.aim_grad.{c2c,freelook,ppo,size}        (G-11 1) the pushes on turn and pitch: the aim label's, freelook's, the usual pay's, the size cost's
   d30f.speed_out_of_view                       (G-11 2) his speed with the enemy out of view (the game's own "aware" counters), alarm under 295
   d30f.hit_rate.{rl,pg}                        (G-11 3) the rocket's and plasma's hit rates (the weapon readouts)
@@ -37,7 +38,7 @@ network, rec["d30f"], under stable names (the paths tools.toml reads: PATHS). Re
 import numpy as np
 import torch
 
-PATHS = ("d30f.wfade", "d30f.alarms", "d30f.speed_out_of_view", "d30f.en_share_contact", "d30f.aim_err_before_ready.rg") + tuple(
+PATHS = ("d30f.wfade", "d30f.alarms", "d30f.alarm_count", "d30f.speed_out_of_view", "d30f.en_share_contact", "d30f.aim_err_before_ready.rg") + tuple(
     "d30f.push.{}.{}".format(s, k) for s in ("weapon", "fire", "aim", "freelook", "price", "dodge")
     for k in ("signal", "levelled", "usual", "ratio", "scale", "capped_share", "unscaled_share", "frames", "gated_share", "alarm")) + tuple(
     "d30f.aim_grad." + k for k in ("c2c", "freelook", "ppo", "size")) + ("d30f.hit_rate.rl", "d30f.hit_rate.pg") + tuple(
@@ -124,6 +125,7 @@ def record(ctx, u, rec):
     push, aim = u.F30_PUSH.record(float(a.f30_alarm_capped), float(a.f30_alarm_low))
     out["push"], out["aim_grad"] = push, aim
     out["alarms"] = [k for k, v in push.items() if v["alarm"]]
+    out["alarm_count"] = len(out["alarms"])
     for k in out["alarms"]:
         print("FLAG (3.0f, the bounding rule): the {} signal's alarm: scaled down by the cap in {} of the minibatches, its push after the "
               "level {} (scale {}) against the usual pay's {}".format(k, push[k]["capped_share"], push[k]["levelled"], push[k]["scale"],

@@ -27,6 +27,17 @@ WS_LIVE_LG, WS_LIVE_RG, WS_TCHG = WS_LIVE + 1, WS_LIVE + 2, WS_LIVE + 3
 # (3.0e, change 19) his target readings by target (one column each of INTENTS): what he reads instead where a target is masked
 WS_LIVE_T = WS_LIVE + 4
 WS_N = WS_LIVE_T + len(INTENTS)
+# (3.0f S6, the card's "What it should show": more varied across the main three, more appropriate) a second set of counters a seat,
+# wsplit_f (kept apart so wsplit stays 3.0e's to the bit): frames owning a loaded rocket launcher, a loaded lightning gun, all three loaded
+# (rail, rockets, lightning); with the enemy noticed in view, the weapon in his hand by the enemy's distance (DIST_BANDS: close, middle,
+# far) and by the weapon he sees in the enemy's hand (the game's as-seen record on those frames: what his eyes give)
+WF_OWN_RL, WF_OWN_LG, WF_OWN_ALL3 = 0, 1, 2
+WF_DIST = 3                                                  # + band x NW + his weapon
+WF_VSW = WF_DIST + 3 * NW                                    # + the enemy's weapon as seen x NW + his weapon
+WF_N = WF_VSW + NW * NW
+DIST_BANDS = (300.0, 768.0)                                  # (a readout's, never the game's) close under 300 units, middle to the lightning
+#                                                              gun's reach (768), far beyond
+BAND_NAMES = ("close", "middle", "far")
 XRING = 4                                                    # the crosshair-on-the-point readings kept a seat: the shot's frame -1 .. +1 and one before
 LG_INTENT = INTENTS.index("LG")                              # (a readout's) his target "the lightning gun"
 RG_INTENT = INTENTS.index("RG")                              # (a readout's) his target "the railgun"
@@ -39,6 +50,8 @@ class GameWeaponReadoutsPart:
         """the readouts' counters.
         Sets on the game: wsplit, wsplit_wc, _wsplit_his, _ws_on, _ws_pend, _ws_int0, _ws_alive0"""
         self.wsplit = np.zeros((self.n, WS_N))               # the weapon readouts by seat (see WS_*)
+        self.wsplit_f = np.zeros((self.n, WF_N))             # (3.0f S6) and the second set (see WF_*)
+        self._wsplit_f_his = np.zeros(WF_N)
         self.wsplit_wc = np.zeros((self.n, NW, 2))           # the shots and hits counted so far (seat_wc's, at the last frame)
         self._wsplit_his = np.zeros(WS_N)
         self._ws_on = np.zeros((XRING, self.n, NW), bool)   # (card 18's readouts) the last readings of the crosshair on each weapon's point
@@ -75,6 +88,7 @@ class GameWeaponReadoutsPart:
         f = seats[far]
         W[f, WS_FAR] += 1
         W[f, WS_FAR_LG] += self.weapon[f] == LG
+        self._weapon_split_f(seats, a, alive, enemy, own_rg, own_rl)
         tgt = np.asarray(self.intent[:n], np.int64)
         W[a, WS_TGT_LG] += tgt[a] == LG_INTENT
         W[a, WS_TGT_RG] += tgt[a] == RG_INTENT
@@ -98,6 +112,28 @@ class GameWeaponReadoutsPart:
             self.stats["wsplit"] = np.zeros(WS_N)
         self.stats["wsplit"] += W[his].sum(0) - self._wsplit_his
         self._wsplit_his = W[his].sum(0)
+        if "wsplit_f" not in self.stats:
+            self.stats["wsplit_f"] = np.zeros(WF_N)
+        self.stats["wsplit_f"] += self.wsplit_f[his].sum(0) - self._wsplit_f_his
+        self._wsplit_f_his = self.wsplit_f[his].sum(0)
+
+    def _weapon_split_f(self, seats, a, alive, enemy, own_rg, own_rl):
+        """(3.0f S6) a frame of the second set (wsplit_f, see WF_*): the main three owned and loaded; with the enemy noticed in view his
+        weapon in hand by the enemy's distance and by the weapon he sees in the enemy's hand. Read only; nothing of the game changes"""
+        n = self.n
+        F = self.wsplit_f
+        own_lg = self.has[:n, LG] & (self.ammo[:n, LG] >= 1.0)
+        F[a, WF_OWN_RL] += own_rl[a]
+        F[a, WF_OWN_LG] += own_lg[a]
+        F[a, WF_OWN_ALL3] += (own_rg & own_rl & own_lg)[a]
+        v_ = seats[alive & np.asarray(self.visible, bool)[:n]]
+        dist = np.linalg.norm(self.state[enemy[v_], :3] - self.state[v_, :3], axis=1)
+        np.add.at(F, (v_, WF_DIST + np.digitize(dist, DIST_BANDS) * NW + self.weapon[v_]), 1)
+        seen_ = getattr(self, "_enemy_as_seen", None)        # (made by observe(); none before the game's first observe)
+        if seen_ is not None:
+            ew = np.asarray(seen_["weapon"], np.int64)[:n][v_]
+            k_ = ew >= 0
+            np.add.at(F, (v_[k_], WF_VSW + ew[k_] * NW + self.weapon[v_[k_]]), 1)
 
     def _weapon_split_aim(self, W, seats, alive):
         """(3.0e, card 18's two readouts; never paid) the trigger fired with the crosshair off the point, and the shots within one frame
@@ -170,6 +206,26 @@ def weapon_split_record(W, weapons, dt=DT):
         target_rail_of_choices=round(float(w[WS_CHOICE_RG] / w[WS_CHOICE]), 4) if w[WS_CHOICE] > 0 else None,
         owning_loaded_rail=round(float(w[WS_OWN_RG] / w[WS_ALIVE]), 4) if w[WS_ALIVE] > 0 else None,
     )
+
+
+def weapon_split_f_record(W, Wf, weapons):
+    """(3.0f S6) the second set's readouts of summed counters Wf [WF_N] beside the first set's W [WS_N] (its frames alive) -> {...}: the
+    share of his time owning each of the main three loaded and all three; with the enemy in view, his weapon in hand by the enemy's distance
+    (close, middle, far) and by the weapon he sees in the enemy's hand, each with its frames"""
+    w, f = np.asarray(W, np.float64), np.asarray(Wf, np.float64)
+    al = w[WS_ALIVE]
+    return dict(
+        owning_loaded=({"rl": round(float(f[WF_OWN_RL] / al), 4), "rg": round(float(w[WS_OWN_RG] / al), 4),
+                        "lg": round(float(f[WF_OWN_LG] / al), 4), "all_three": round(float(f[WF_OWN_ALL3] / al), 4)} if al > 0 else None),
+        in_hand_by_distance={b: _shares(f[WF_DIST + k * NW:WF_DIST + (k + 1) * NW], weapons) for k, b in enumerate(BAND_NAMES)},
+        in_hand_by_enemy_weapon={en: _shares(f[WF_VSW + e * NW:WF_VSW + (e + 1) * NW], weapons) for e, en in enumerate(weapons)})
+
+
+def _shares(c, weapons):
+    """(3.0f S6) frames by his weapon in hand -> {frames, share per weapon} (no shares where no frame)"""
+    c = np.asarray(c, np.float64)
+    t = float(c.sum())
+    return dict(frames=int(t), **({wn: round(float(c[j] / t), 4) for j, wn in enumerate(weapons)} if t > 0 else {}))
 
 
 def rail_by_map(by_map):

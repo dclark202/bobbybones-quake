@@ -262,12 +262,9 @@ def wkey_rule(statement, obs_mean, obs_var):
             c = names.index(("weapons", "ammo: " + w))
             ammo.append(c)
             ammo_at.append((0.5 / cap - m[c]) / s[c])
-    ex = ("weapon choice", "nearest lightning gun: exists")     # (list 30e: the kind of round, for the readout; -1 in an older list)
-    exc = names.index(ex) if ex in names else -1
     return dict(own=torch.tensor(own, dtype=torch.long), own_at=torch.tensor(own_at, dtype=torch.float32),
                 ammo=torch.tensor(ammo, dtype=torch.long), ammo_at=torch.tensor(ammo_at, dtype=torch.float32),
-                hold=torch.tensor(hold, dtype=torch.long), hold_at=torch.tensor(hold_at, dtype=torch.float32),
-                lg_exists=exc, lg_exists_at=float((0.5 - m[exc]) / s[exc]) if exc >= 0 else 0.0)
+                hold=torch.tensor(hold, dtype=torch.long), hold_at=torch.tensor(hold_at, dtype=torch.float32))
 
 
 def wkey_usable(x, rule):
@@ -326,21 +323,12 @@ def absent_mask(lg, absent):
 
 def wkey_keep_frame(lg, x, rule, mine):
     """(3.0e, a readout only) the weapon key's chance of "no switch" on a frame: p(keep) + p(the key of the weapon in his hand), from his
-    final scores lg [n, 145] and his normalised inputs x (the weapon in hand, and the kind of round by "nearest lightning gun: exists":
-    0 in a round without lightning and plasma) -> [2 kinds (the real game, without the two), 2 (the sum of the chance, the seat-frames)]
-    over the seats mine (bool [n])"""
+    final scores lg [n, 145] and his normalised inputs x (the weapon in hand) -> [2] (the sum of the chance, the seat-frames) over the seats
+    mine (bool [n]). (3.0f, S6) Its split by kind of round (3.0e's rounds without lightning and plasma) is gone with those rounds"""
     p = torch.softmax(lg[..., HAND_O:HAND_O + HAND_D].float(), -1)
     held = x[..., rule["hold"].to(x.device)] > rule["hold_at"].to(device=x.device, dtype=x.dtype)
     stay = p[..., 0] + (p[..., 1:] * held.to(p.dtype)).sum(-1)
-    if rule["lg_exists"] >= 0:
-        without = x[..., int(rule["lg_exists"])] < float(rule["lg_exists_at"])
-    else:
-        without = torch.zeros_like(stay, dtype=torch.bool)
-    out = torch.zeros(2, 2, dtype=torch.float64, device=lg.device)
-    for k, m_ in ((0, mine & ~without), (1, mine & without)):
-        out[k, 0] = stay[m_].double().sum()
-        out[k, 1] = m_.double().sum()
-    return out
+    return torch.stack([stay[mine].double().sum(), mine.double().sum()])
 
 
 def mid30_off(g_, dev_, dt_):                                # [3163-3170]

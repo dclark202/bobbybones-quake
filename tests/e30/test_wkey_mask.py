@@ -130,17 +130,15 @@ def main():
     ck_m = dict(ck, player=dict(ck["player"], WEAPON_KEY_MASK=True))
     net2, _, _ = TP.load(ck_m)
     C.check(net2.wkey_rule is not None, "TP.load of a save whose block says WEAPON_KEY_MASK true: the mask set")
-    # 4b. the readout wkey_keep_frame: p(keep) + p(the key of the weapon in hand), on the real rows (list 30d: no "exists" column, every
-    # row the real game)
+    # 4b. the readout wkey_keep_frame: p(keep) + p(the key of the weapon in hand), on the real rows
     held_idx = np.array([[float(np.asarray(I30D.flatten(g))[s_, st.index(("weapons", "holding " + w))]) for w in TP.WKEY_WEAPONS]
                          for s_ in range(len(rows))]).argmax(1)
     p_ = torch.softmax(lg1[:, o0:o0 + d].double(), -1).numpy()
     want_ = p_[:, 0] + p_[np.arange(len(rows)), 1 + held_idx]
     mine_ = torch.ones(len(rows), dtype=torch.bool)
     got_ = TP.wkey_keep_frame(lg1, rows, rule, mine_).numpy()
-    C.check(abs(got_[0, 0] - want_.sum()) < 1e-6 and got_[0, 1] == len(rows) and got_[1, 1] == 0,
-            "wkey_keep_frame: p(keep) + p(the key in hand) summed over {} seats {:.4f} (by hand {:.4f}), all in the real game".format(
-                len(rows), got_[0, 0], want_.sum()))
+    C.check(abs(got_[0] - want_.sum()) < 1e-6 and got_[1] == len(rows),
+            "wkey_keep_frame: p(keep) + p(the key in hand) summed over {} seats {:.4f} (by hand {:.4f})".format(len(rows), got_[0], want_.sum()))
     # 5. the learner's recomputation
     from teacher.train import ppo_prep30
     src = inspect.getsource(ppo_prep30.seq_pass)

@@ -35,7 +35,7 @@ def main():
     W[LP.WS_CHOICE], W[LP.WS_CHOICE_LG], W[LP.WS_CHOICE_RG] = 40, 4, 10
     W[LP.WS_LIVE], W[LP.WS_LIVE_LG], W[LP.WS_LIVE_RG], W[LP.WS_TCHG] = 200, 10, 30, 12
     W[LP.WS_TRIG + 1], W[LP.WS_TRIG_OFF + 1], W[LP.WS_XSHOT + 1], W[LP.WS_XCROSS + 1] = 8, 2, 6, 3
-    r = d30e_record(W, ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"), np.array([[30.0, 40.0], [9.0, 10.0]]), {"campgrounds": W})
+    r = d30e_record(W, ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"), np.array([39.0, 50.0]), {"campgrounds": W})   # (3.0f S6: the readout [sum, seat-frames], its split by kind of round gone)
     C.check(r["minutes"] == 2.0 and r["shots_a_minute"]["rg"] == 3.0 and r["hit_rate"]["rg"] == 0.5 and r["frag_share"]["rg"] == 0.75
             and r["in_hand"]["rg"] == 0.25 and r["rail_shots_a_minute_owning_rail"] == 6.0 and r["lightning_far_owning_rail_or_rockets"] == 0.25
             and r["target_lightning_time"] == 0.1 and r["target_lightning_of_readings"] == 0.05 and r["target_rail_of_readings"] == 0.15

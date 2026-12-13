@@ -313,20 +313,22 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
         played_vs_learner_logp=u.LOGP_ERR,                   # (3.0e, card 18: the whole action's log-probability, stored vs recomputed)
     )
     rec["d30e"] = d30e_record(u.agg.get("wsplit"), ctx.WEAPONS, u.R.get("wkeep"),
-                              {m_: v_["wsplit"] for m_, v_ in u.agg_map.items() if "wsplit" in v_})
+                              {m_: v_["wsplit"] for m_, v_ in u.agg_map.items() if "wsplit" in v_}, u.agg.get("wsplit_f"))
 
 
-def d30e_record(ws, weapons, wkeep=None, by_map=None):
+def d30e_record(ws, weapons, wkeep=None, by_map=None, wsf=None):
     """(3.0e) the weapon readouts of his seats (the game's stats["wsplit"]: game/weapon_readouts.py WS_*) and his weapon key's chance of
     no switch. Diagnostic only, never paid"""
     import weapon_readouts as LP
     out = {}
     if wkeep is not None:                                    # (his weapon key: p(keep) + p(the key of the weapon in hand), every frame of his)
-        wk_ = np.asarray(wkeep, np.float64).reshape(-1, 2).sum(0)
+        wk_ = np.asarray(wkeep, np.float64)
         out["weapon_key_no_switch"] = round(float(wk_[0] / wk_[1]), 4) if wk_[1] > 0 else None
     if ws is None:
         return out
     out.update(LP.weapon_split_record(np.asarray(ws, np.float64), weapons))
+    if wsf is not None:                                      # (3.0f S6) owning the main three; in hand by distance and by the enemy's weapon
+        out.update(LP.weapon_split_f_record(np.asarray(ws, np.float64), np.asarray(wsf, np.float64), weapons))
     if by_map:
         out["rail_by_map"] = LP.rail_by_map(by_map)
     return out

@@ -1,9 +1,9 @@
 # 3.0f: the card
 
-**Status: decided; being built (owner's go 12-12, W-164).** Decided 2026-12-12 (`WORKLOG.csv` W-142 to W-164). The build plan is
-`docs/runs/3.0f/BUILD.md`; its numbered questions are what the card does not yet say precisely enough to build. Once it is built
-Gemini reviews the code against this card (owner: "once it's built we'll have gemini review the CODE and make sure it aligns with
-the card").
+**Status: decided; built, not started (owner's go to build 12-12, W-164; built 12-12 to 12-13, W-165 to W-177).** Decided 2026-12-12
+(`WORKLOG.csv` W-142 to W-164). The build plan is `docs/runs/3.0f/BUILD.md` (its ANSWERS first); how to start it: `START.md`. Rule 20's
+three tests and the 200-game start check wait for the owner's word. Once it is built Gemini reviews the code against this card (owner:
+"once it's built we'll have gemini review the CODE and make sure it aligns with the card").
 
 ## The aim, in the owner's words
 
@@ -539,6 +539,11 @@ be warranted."
   4. **Its cost** in rollout time, measured.
 - Used as a learning signal only if it passes. It would feed the choice of "the enemy" as his target against leaving. Item and
   position choices stay with the meld.
+- **Measured, and not in 3.0f** (`WORKLOG.csv` W-162, W-168): 903 moments x 4 seed sets on the ten maps, 3.0d's end against itself
+  from an exact copy of the game: the difference between the branches against its spread across dice was 0.36 to 0.38 raw and 0.09 to
+  0.14 with the noise's share removed (signal against noise about 0.11: the dice move the outcome more than the choice); all four seed
+  sets agreed on the sign at 20 to 24% of moments; its cost 6 to 12 times the rollout's own play. To be tried again in the meld, with the
+  critic that sees the truth judging each branch's end; the exact game copy (`tests/branch/`) is kept for it.
 
 ## What the build must also do
 
@@ -708,7 +713,89 @@ The values marked "Gemini" are its second review's (`docs/runs/3.0f/GEMINI_REVIE
 ## Open
 
 1. `BUILD.md`'s numbered questions: where the card is not yet precise enough to build, and the values marked "none proposed".
-2. "What the monitoring session reads": written with the build (its stage 6), when the readouts' names exist.
+2. ~~"What the monitoring session reads"~~: written with the build (stage S6, W-177), below.
+
+## What the monitoring session reads
+
+Written 12-13 with the build (stage S6, W-177), from this card's own lines; nothing here is a new aim. The monitoring session reads each
+line against the run's numbers and says what it sees; it never judges the run (the skill monitor-run). In this section every span in
+backticks is a readout path and nothing else is: a path into the run's update records (one an update, his seats in training), or,
+starting "summary.", a path into a check (200 games against 3.0d's end; "{he,opponent}" reads his seat | 3.0d's end, so 3.0d's level is
+beside his in every check). Fetched with `python tools/run/readout.py --run 3.0f --path <paths>` (and `--check-series`, `--checks`,
+`--key`). "Before" is the start row of --path (3.0d's last training record; it holds no "d30f" path) and the start check against 3.0d's
+end (on the owner's word). "No number: cannot be read" means no readout holds it: the session says so and does not guess.
+
+**The pass marks, in the owner's words:** "weapon usage more varied, specifically across the main three. more appropriate usage. lg at
+unhittable range DOWN, rail usage UP." He set directions, not levels.
+
+**More varied across the main three.**
+- Weapon in hand and frags across lightning, rockets and rail, more even than 3.0d's end: in the checks
+  `summary.seats.{he,opponent}.weapons.in_hand.{rl,rg,lg}` and `summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg}`; in training
+  `d30f.weapons.in_hand.{rl,rg,lg}` and `d30f.weapons.frag_share.{rl,rg,lg}`. The card: more even than 3.0d's (the opponent column); the
+  rocket and rail share of frags holds to the end (3.0e's end 9.5% and 0.4%, 3.0d's 7.2% and 0.0%).
+- Owning the main three loaded: `summary.seats.{he,opponent}.weapons.owning_loaded.{rg,rl,lg,all_three}`; in training
+  `d30f.weapons.owning_loaded.{rg,rl,lg,all_three}`. The card's table: 3.0e's end 7.2%, 40.2%, 71.1%; 3.0d's end rail 11.3%. The owner:
+  "Good players own all three weapons *most* of the time"; no level.
+
+**More appropriate.**
+- Weapon in hand by distance, no longer flat: `summary.seats.{he,opponent}.weapons.in_hand_by_distance.{close,middle,far}.{rl,rg,lg}`
+  (close under 300 units, middle to 768, far beyond; the frames with the enemy in view). 3.0e at update 80 held rockets 29%, 30%, 31%.
+- Weapon in hand by the weapon the enemy holds (as his eyes give it), differing:
+  `summary.seats.{he,opponent}.weapons.in_hand_by_enemy_weapon.{rl,rg,lg}.{rl,rg,lg}`. No level.
+
+**Lightning at unhittable range down.**
+- `summary.seats.{he,opponent}.weapons.lightning_far_owning_rail_or_rockets` and `d30f.weapons.lightning_far_owning_rail_or_rockets`.
+  3.0e's end 52%, 3.0d's 71%. The hand-set table: still over 60% at update 20 shows the chooser's scale too weak or the usual pay's 0.2
+  drowning it (an alarm in tools.toml).
+
+**Rail usage up.**
+- Rail shots a minute while owning it: `summary.seats.{he,opponent}.weapons.rail_shots_a_minute_owning_rail` and
+  `d30f.weapons.rail_shots_a_minute_owning_rail` (3.0e's end 0.65, 3.0d's 0.19); the rail's time in hand and frags in the lines above.
+- Rail fired with the crosshair off the point, and shots on a crossing: `summary.seats.{he,opponent}.weapons.trigger_off_the_point.{rg,rl}`,
+  `summary.seats.{he,opponent}.weapons.shots_on_crossing.{rg,rl}`; in training `d30f.trigger_off_the_point.{rg,rl,sg}`,
+  `d30f.shots_on_crossing.{rg,rl,sg}`. 3.0e's end 51%, 3.0d's 48% off the point; a falling off-the-point share is good only if the
+  crossing shots do not fall with it (G-11 5).
+
+**His lightning hit rate and the record.**
+- `summary.seats.{he,opponent}.hit_rates.{lg,rl,rg}`, `d30f.weapons.hit_rate.{lg,rl,rg}`. 3.0e's end 40.5%, 3.0d's 42.8%; the
+  hand-set table: under 0.39 in updates 1 to 20 shows the aim's three-frame judgement or its 0.15 share too strong (an alarm).
+- `summary.win_rate` at every check (rule 21: 200 games every 20 updates against 3.0d's end). A check under 40% is flagged at once
+  (rule 18; an alarm). 3.0e's end 58-142.
+
+**Read in the first 20 updates (the assumption most likely to sink the run, F-20).**
+- Real damage dealt in the 1.5 s after a switch against what the weapon counterfactual predicted, by weapon:
+  `d30f.after_switch.dealt.{rl,rg,lg}` beside `d30f.after_switch.predicted.{rl,rg,lg}`; and dealt minus taken:
+  `d30f.after_switch.dealt_minus_taken.{rl,rg,lg}`. No level: shown wrong if the real damage after a switch is far below the prediction
+  (by weapon; the rail's beyond 768 units below the others: no number by distance: cannot be read).
+
+**The bounding rule (2i) and the five readouts of G-11.**
+- Each signal's push beside the usual pay's (W-178: levelled with it automatically): `d30f.push.{weapon,fire,aim,freelook,price,dodge}.{signal,levelled,usual,ratio,scale,capped_share}`;
+  their gradient on his memory against the usual pay's `d30f.memory.ratio.{gru,enc,attn}` (W-177: alarm over 3); any alarm
+  `d30f.alarm_count` (its names at `d30f.alarms`). ANSWERS 4: scaled down by the cap in more than half the minibatches, or a push under a
+  hundredth of the usual pay's (an alarm).
+- 1. The pushes on turn and pitch: `d30f.aim_grad.{c2c,freelook,ppo,size}`. No level.
+- 2. His speed with the enemy out of view: `d30f.speed_out_of_view` (3.0d's 311 at update 100): alarm under 295.
+- 3. The rocket's and plasma's hit rates `d30f.hit_rate.{rl,pg}`, the rail's aim error on the frame before it is ready
+  `d30f.aim_err_before_ready.rg`. Shown wrong: no smaller than 3.0d's (3.0d's in training: no number: cannot be read before the run).
+- 4. "The enemy" as his target in contact: `d30f.en_share_contact` (3.0d's 15.0% at update 100): alarm under 10%.
+- 5. The every-frame part against the truth: `d30f.every_frame.{rank_corr,hit_bce}`; shots on a crossing and off the point above.
+- The dodge: the movement part's add on threat frames, the body keys' part and the whole, beside off them:
+  `d30f.legs_add_threat.{body,all,off_body,off_all}` beside `d30f.push.dodge.signal`. Shown wrong if it does not fall while the dodge
+  signal is strong (no level).
+
+**The rest of the hand-set table.**
+- The old weapon scores' fade: `d30f.wfade` (1 at the start, 0 from update 25). Shown wrong if the share of frames he keeps his weapon stays
+  near 3.0e's start (98.9%): `d30f.weapons.weapon_key_no_switch`.
+- The randomness bonus at 0.02: an owned weapon not in hand under 0.2% of his odds on quiet frames in updates 1 to 10: no number: cannot be
+  read (the readouts hold no odds by quiet frame).
+- The price and the rail's floor: `d30f.price.{rl,rg,lg,rail_floor_share}`; the rail as his target `d30f.weapons.target_rail_of_readings`
+  (by map: no number in training records but 3.0e's `d30f.weapons.rail_by_map`); shown wrong if under 1% on Battleforged and Campgrounds
+  at update 20 (too weak or blocked by the pull).
+- The labels finished: `d30f.labels.{weapon,fire,aim_rows,freelook_rows,price}`; the fight ledger `d30f.ledger.{fights,margin,wrong_weapon,shots,lacked}`.
+- The brain's new readouts' lessons: `d30f.brain.ahead30f`, `d30f.brain.tracker30f` (the tracker's lesson has no rows on a process's
+  first update: its labels look 10 s ahead, past one rollout).
+- The learner reads what played: `d30.played_vs_learner_logp.{mean_err,max_err}` (an alarm over 1e-3).
+- Time each part takes: `d30f.secs.{tables,seat,labels,signals}`.
 
 ## Record
 

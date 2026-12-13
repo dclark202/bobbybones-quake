@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
+from teacher.seat30f import died_of  # noqa: E402  (3.0f S6: the step before's deaths for the one seat runner)
 
 SAVE_30D = os.path.join("data", "runs", "start_30e_from_30d", "control_30d_end.pt")
 
@@ -117,12 +118,12 @@ def names_frames(conv, mp, frames):
     st = dict(frames=0, seat_frames=0, bad=[0] * len(cols), known_bad=0, pad_bad=0, nonconst=0, four=0)
     seen = [set() for _ in cols]
     drv.start(env)
-    groups, _, done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     try:
         for t in range(frames):
             cap.clear()
             pad_game = np.asarray(env.pad, np.float32)[:n].copy()
-            a = drv.frame(env, groups, done=done)
+            a = drv.frame(env, groups, done=done, died=died_of(info_))
             st["four"] += len(cap)
             tw = cap[-1]
             for j, ((g, nm), c) in enumerate(zip(decl, cols)):
@@ -136,7 +137,7 @@ def names_frames(conv, mp, frames):
             st["pad_bad"] += int((np.abs(raw_pad - np.clip(pad_game / 300.0, -1, 1)) > 1e-6).sum())
             st["frames"] += 1
             st["seat_frames"] += n
-            groups, _, done, _ = env.step(a)
+            groups, _, done, info_ = env.step(a)
     finally:
         SF.pack = real
     st["nonconst"] = sum(len(s) > 1 for s in seen)
@@ -184,10 +185,10 @@ def live_checks(conv, mp):
     side = TS.TorchSide(conv, 1)
     drv = TS.TorchSeats([(np.arange(n), side, 23)], mp)
     drv.start(env)
-    groups, _, done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     for _ in range(120):
-        a = drv.frame(env, groups, done=done)
-        groups, _, done, _ = env.step(a)
+        a = drv.frame(env, groups, done=done, died=died_of(info_))
+        groups, _, done, info_ = env.step(a)
     net, part = side.net, side.net.move_aim
     xn = side.norm(side.statement.flatten(groups))
     x = torch.from_numpy(xn)
@@ -275,12 +276,12 @@ def old_vs_new(conv, old, mp, frames):
         side = TS.TorchSide(path, 1)
         drv = TS.TorchSeats([(np.arange(n), side, 31)], mp)
         drv.start(env)
-        groups, _, done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+        groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
         rec = []
         for t in range(frames):
-            a = drv.frame(env, groups, done=done)
+            a = drv.frame(env, groups, done=done, died=died_of(info_))
             rec.append((a.copy(), bits(drv.last[0]["logits"]).copy(), bits(side.h).copy()))
-            groups, _, done, _ = env.step(a)
+            groups, _, done, info_ = env.step(a)
         out.append((rec, side.net.side.n_feat, side.net.side.n_town))
     (rn, wn, tn), (ro, wo, to) = out
     bad = dict(act=0, logits=0, memory=0)
@@ -308,7 +309,8 @@ def main():
     settings.use(settings.DEFAULT)
     work = tempfile.mkdtemp(prefix="town_")
     ck = torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")
-    ck3 = SF.convert_30f(ck)
+    from teacher.train.make_start_30f import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+    ck3 = f30_shape(ck)
     conv = os.path.join(work, "start_30f_town.pt")
     torch.save(ck3, conv)
     ck_old = strip_town(ck3)

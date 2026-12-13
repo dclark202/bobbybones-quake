@@ -11,7 +11,10 @@ from his own senses only?
       put back after), every weapon (the shotgun at its expected pellets);
    b. the enemy's reload against the game's true reload (the enemy's fire_cd as old as his sight delay) on the frames he saw the shot;
    c. "seen or heard in his possession" only for weapons the enemy truly held since the enemy's last death he knows of;
-   d. "in his hand as last known" equals the weapon seen on every frame the enemy is noticed in view;
+   d. "in his hand as last known" equals the weapon seen on every frame the enemy is noticed in view with a picture newer than the
+      enemy's last death he knows of; and (S6) on the frames he still sees the dying enemy after knowing of the death (the picture as old
+      as his sight delay, the death known at once), that picture is not taken: the record holds only evidence newer than the death
+      (nothing, or a newer shot, hum or pickup), never the dead life's weapon;
    e. the rocket's floor point off hand equals the group's in hand on the same frame (the one computation called seat by seat), and the
       lead of a rocket launcher he does not own equals the group's lead for that seat;
    f. "in half a second": the predicted distance against the true distance 20 frames later, beside the distance now;
@@ -54,7 +57,7 @@ def part1_real(E, maps, frames):
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
-    tot = dict(kill=0, kill_bad=0, reload=0, reload_diffs=[], poss=0, poss_bad=0, seen=0, seen_bad=0, floor=0, floor_bad=0, lead=0,
+    tot = dict(kill=0, kill_bad=0, reload=0, reload_diffs=[], poss=0, poss_bad=0, seen=0, seen_bad=0, stale=0, stale_bad=0, floor=0, floor_bad=0, lead=0,
                lead_bad=0, half=[], heard_reset=0, sight_bad=0, facts_bad=0, frames=0)
     for mi, mp in enumerate(maps):
         env = E.new_game(mp, 4, 300 + mi)
@@ -146,9 +149,14 @@ def part1_real(E, maps, frames):
                     tot["reload_diffs"].append(float(v) * 1.5 - true_cd)
             # d. last known = seen weapon while noticed in view
             vis = np.asarray(F.visible, bool)
-            for s in np.nonzero(vis)[0]:
+            dly = np.asarray(env.sight_delay_frames, np.float64)[:n] * E.DT
+            fresh = el > dly                                 # (the picture is newer than the death he knows of)
+            for s in np.nonzero(vis & fresh)[0]:
                 tot["seen"] += 1
                 tot["seen_bad"] += int(env.fr_w[s] != int(env._enemy_as_seen["weapon"][s]))
+            for s in np.nonzero(vis & ~fresh)[0]:            # (the dying enemy still in view: nothing older than the death is held)
+                tot["stale"] += 1
+                tot["stale_bad"] += int(not (env.fr_w[s] == -1 or env.fr_age[s] + dly[s] < el[s]))
             # f. half a second
             T = env._wr["tables"]
             if t >= 0:
@@ -187,8 +195,10 @@ def part1_real(E, maps, frames):
                 len(rd), float(np.abs(rd).max()) if len(rd) else -1, float(rd.mean()) if len(rd) else -1))
     C.check(tot["poss"] > 0 and tot["poss_bad"] == 0, "1c. seen or heard in his possession: {} marks, {} for a weapon the enemy did not hold "
             "since his last known death".format(tot["poss"], tot["poss_bad"]))
-    C.check(tot["seen"] > 100 and tot["seen_bad"] == 0, "1d. in his hand as last known = the weapon seen, on {} frames in view: {} differ".format(
-        tot["seen"], tot["seen_bad"]))
+    C.check(tot["seen"] > 100 and tot["seen_bad"] == 0, "1d. in his hand as last known = the weapon seen, on {} frames in view with a "
+            "picture newer than the enemy's last known death: {} differ".format(tot["seen"], tot["seen_bad"]))
+    C.check(tot["stale_bad"] == 0, "1d. the dying enemy still in view after his death is known ({} seat-frames): the record holds nothing "
+            "older than the death on {} of them".format(tot["stale"], tot["stale"] - tot["stale_bad"]))
     C.check(tot["floor"] > 0 and tot["floor_bad"] == 0, "1e. the rocket's floor point made off hand, seat by seat, equals the group's in "
             "hand: {} of {} differ".format(tot["floor_bad"], tot["floor"]))
     C.check(tot["lead"] > 0 and tot["lead_bad"] == 0, "1e. the rocket's lead for a seat without the launcher equals the group's lead for that "

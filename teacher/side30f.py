@@ -387,7 +387,10 @@ def held_of(side, trow):
 def weapon_scores(side, lg_, cs, held):
     """(card 3a) the weapon key's scores: the old ones (pi's, with the item picker's add) times wfade, plus the chooser's (cs [..., 9]):
     its score for the weapon in his hand (held [..., 9]) on "press nothing" and on that weapon's key, each other weapon's on its key"""
-    wk = lg_[..., HAND_O:HAND_O + HAND_D] * side.wfade.to(lg_.dtype)
+    if side.cfg.get("old_weapon_rows", True):                # (the run's end: drop_old_weapon_rows; then the old rows are read by nothing)
+        wk = lg_[..., HAND_O:HAND_O + HAND_D] * side.wfade.to(lg_.dtype)
+    else:
+        wk = torch.zeros_like(lg_[..., HAND_O:HAND_O + HAND_D])
     add = torch.cat([(cs * held.to(cs.dtype)).sum(-1, keepdim=True), cs], -1).to(lg_.dtype)
     return torch.cat([lg_[..., :HAND_O], wk + add, lg_[..., HAND_O + HAND_D:]], -1)
 
@@ -518,6 +521,25 @@ def fill_side(net, sd):
     part = getattr(net, "move_aim", None)
     if part is not None and getattr(part, "v3", None) is not None:
         part.v3_on = bool(has_side)
+
+
+def drop_old_weapon_rows(ck):
+    """(BUILD.md ANSWERS 5, rule 7; called at 3.0f's end: teacher/train/close_30f.py) a 3.0f save whose old weapon scores' share has
+    faded to 0 (its side.wfade 0) -> a new checkpoint dict (the old one untouched) in which the weapon key's scores are the chooser's alone:
+    the old weapon rows of pi (HAND_O:HAND_O + HAND_D, weight and bias) are zero and read by nothing (the side config's "old_weapon_rows"
+    False: weapon_scores reads no old score), wfade 0. The rows stay as zero rows of pi's one layer of 145 (his other outputs' rows share
+    it; the meld's network has no such layer). Refused where wfade is not 0: the rows would still play"""
+    import copy
+    sd = ck["model"]
+    if float(sd["side.wfade"]) != 0.0:
+        raise ValueError("the old weapon scores still play (side.wfade {}): they are dropped only once faded to 0".format(float(sd["side.wfade"])))
+    new = copy.deepcopy({k: v for k, v in ck.items() if k != "model"})
+    m = {k: v.clone() for k, v in sd.items()}
+    m["pi.weight"][HAND_O:HAND_O + HAND_D] = 0.0
+    m["pi.bias"][HAND_O:HAND_O + HAND_D] = 0.0
+    new["model"] = m
+    new["side"] = dict(ck["side"], old_weapon_rows=False)
+    return new
 
 
 def convert_30f(ck):

@@ -118,11 +118,9 @@ class GameTargetsIntentPart:
             fight_kind = np.where(fight_asked, (keep_bits // FG_KIND) % 4, 0)
             fight_cand = np.where(fight_asked, np.clip((keep_bits // FG_CAND) % 16, 0, FG_NC - 1), 0)
             fight_asked = fight_asked & self._fg_valid(fight_kind, fight_cand)
-            self.kqown = np.zeros(n_seats, bool)
         else:
             keep_decides = keep_reads = np.zeros(n_seats, bool)
             self.kown = np.zeros(n_seats, bool)
-            self.kqown = np.zeros(n_seats, bool)
         if keep_col is None or len(keep_col) < n_seats:
             fight_asked, fight_kind, fight_cand = np.zeros(n_seats, bool), np.zeros(n_seats, np.int64), np.zeros(n_seats, np.int64)
         # (a reading at once ends an arrival)

@@ -18,7 +18,7 @@ from teacher.train import inputs_30d, inputs_30e
 
 STATEMENTS = {"30d": inputs_30d, "30e": inputs_30e,         # (3.0e: list 30e, 30d's with the ten "weapon choice" inputs; a 30d save plays
               "30f": inputs_30e}                             # in the checks and on the server as it is, and in 3.0e's run converted to 30e by
-#                                                              teacher/train/make_start_30e.py; a 3.0c-era save is converted to 30d first,
+#                                                              3.0e's maker, now teacher/train/make_start_30f.py; a 3.0c-era save is converted to 30d first,
 #                                                              teacher/train/make_start_30d.py). (3.0f, F-04) list 30f: for now list 30e's
 #                                                              names and widths exactly; stage S6 gives it its own module and content
 

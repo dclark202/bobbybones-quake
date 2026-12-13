@@ -434,7 +434,10 @@ class ServerGame:
         t_net = time.perf_counter()
         # ---- the network and the frame's draw (the checks' one player)
         done = np.zeros(n, np.int64)
-        a = self.drv.frame(env, groups, clock=None, done=done)
+        died = np.zeros(n, bool)                             # (3.0f: the one seat runner's deaths, the real game's of this frame)
+        for e_ in events:
+            died[int(e_["victim"])] = True
+        a = self.drv.frame(env, groups, clock=None, done=done, died=died)
         t_end = time.perf_counter()
         if forced is not None:
             a = np.asarray(forced, np.int64).copy()

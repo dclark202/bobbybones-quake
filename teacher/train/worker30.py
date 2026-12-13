@@ -74,22 +74,16 @@ def f30_arrays(env):
 
 
 def f30_lost_now(env):
-    """(3.0f, stage S5) [n] bool: a fight he lost closed on the step just made (game/ledger.py: its close's result "lost"), for the
-    stack he was short by (teacher/fill30f.py short_step: a fact he knows, his own death); all False while no label is made"""
-    out = np.zeros(env.n, bool)
-    C = getattr(env, "cf", None)
-    if C is None or not hasattr(C, "fights_closed"):
-        return out
-    for F in list(C.fights_closed) + list(C.ledger[-64:]):
-        if F["t_close"] == C.t and F["result"] == "lost":
-            out[F["seat"]] = True
-    return out
+    """(3.0f, stage S5) [n] bool: a fight he lost closed on the step just made: the one seat runner's reading of the game
+    (teacher/seat30f.py lost_now; the checks and the server read the same)"""
+    from teacher import seat30f
+    return seat30f.lost_now(env)
 
 
 def f30_map_has(env):
-    """(3.0f, stage S5) [3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (teacher/fill30f.py map_has)"""
-    ws = {int(d[1]) for d in env.item_def if d[0] == "wp"}
-    return np.array([w in ws for w in (0, 1, 2)], bool)
+    """(3.0f, stage S5) [3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (teacher/seat30f.py map_has)"""
+    from teacher import seat30f
+    return seat30f.map_has(env)
 
 
 def f30_labels(env, T, last_ledger):

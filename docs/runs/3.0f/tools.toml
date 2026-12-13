@@ -1,0 +1,187 @@
+# 3.0f's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-13 with the build (stage S6,
+# WORKLOG.csv W-177); the run reads nothing here.
+
+# rule 20's "off = identical" replays, as 3.0f's build stages ran them; "{tree:<commit>}" is a checkout of that commit apart. Each compares
+# 3.0d's end's play (or 3.0d's end made 3.0f-shaped, every new weight zero) with what it was before the stage, to the bit
+[[prestart.replay]]
+module = "tests.f30.test_identical_s0"              # S0 (W-175): the deletions change no number of 3.0d's end's game (against the commit before them)
+args = ["{tree:47a3cf96}"]
+
+[[prestart.replay]]
+module = "tests.f30.test_cf_dodge_identical"        # S2's dodge (W-176): the new engine library and the dodge's label, on and off, change nothing of the game
+args = []
+
+[[prestart.replay]]
+module = "tests.f30.test_brain30f_identical"        # S4b (W-170): 3.0d's end in the widened layouts (the brain's shot count, the new readouts, the item
+args = []                                           # facts, the fight facts at zero): the brain, the readouts, the item picker and the lever to the bit
+
+[[prestart.replay]]
+module = "tests.f30.test_start_30f"                 # S4a, S1b, S6: the start folder (strict loads, every new weight zero, the block, opt.pt's groups) and
+args = []                                           # its network under 3.0d's block plays as 3.0d's end but for the click trigger's forced-off frames
+
+[[prestart.replay]]
+module = "tests.f30.test_learner_off_30f"           # S5 (W-174): with every new term at 0 and wfade 1, the usual PPO term's value and gradient on 3.0d's
+args = []                                           # parameters as without the 3.0f parts
+
+[readout]
+# one line an update (metrics.jsonl): d30f = 3.0f's readouts (teacher/train/metrics_30f.py PATHS), d30 = 3.0d's that stay
+update = [
+  "d30f.wfade",
+  "d30f.alarm_count",
+  "d30f.push.{weapon,fire,aim,freelook,price,dodge}.{signal,levelled,usual,ratio,scale,capped_share}",
+  "d30f.memory.ratio.{gru,enc,attn}",
+  "d30f.clip.{norm,bound_share}",
+  "d30f.aim_grad.{c2c,freelook,ppo,size}",
+  "d30f.speed_out_of_view",
+  "d30f.legs_add_threat.{body,all,off_body,off_all}",
+  "d30f.weapons.frag_share.{rl,rg,lg}",
+  "d30f.weapons.in_hand.{rl,rg,lg}",
+  "d30f.weapons.owning_loaded.{rl,rg,lg,all_three}",
+  "d30f.weapons.rail_shots_a_minute_owning_rail",
+  "d30f.weapons.lightning_far_owning_rail_or_rockets",
+  "d30f.weapons.hit_rate.{rl,rg,lg}",
+  "d30f.hit_rate.{rl,pg}",
+  "d30f.aim_err_before_ready.rg",
+  "d30f.en_share_contact",
+  "d30f.every_frame.{rank_corr,hit_bce}",
+  "d30f.shots_on_crossing.{rg,rl,sg}",
+  "d30f.trigger_off_the_point.{rg,rl,sg}",
+  "d30f.after_switch.{dealt,predicted,dealt_minus_taken}.{rl,rg,lg}",
+  "d30f.price.{rl,rg,lg,rail_floor_share}",
+  "d30f.labels.{weapon,fire,aim_rows,freelook_rows,price}",
+  "d30f.ledger.{fights,margin,wrong_weapon,shots,lacked}",
+  "d30f.secs.{tables,seat,labels,signals}",
+  "d30.played_vs_learner_logp.{mean_err,max_err}",
+  "d30.move_aim_rms.{aim_weapon,fire_weapon}",
+  "kl",
+]
+# every 3.0f path of an update record, grouped (teacher/train/metrics_30f.py PATHS), for readout.py --path
+all_30f = [
+  "d30f.{wfade,alarms,alarm_count,speed_out_of_view,en_share_contact}",
+  "d30f.aim_err_before_ready.rg",
+  "d30f.push.{weapon,fire,aim,freelook,price,dodge}.{signal,levelled,usual,ratio,scale,capped_share,unscaled_share,frames,gated_share,alarm}",
+  "d30f.memory.{usual,signals,ratio}.{gru,enc,attn}",
+  "d30f.memory.alarm",
+  "d30f.clip.{norm,bound_share}",
+  "d30f.aim_grad.{c2c,freelook,ppo,size}",
+  "d30f.hit_rate.{rl,pg}",
+  "d30f.every_frame.{err_by_weapon,rank_corr,hit_bce}",
+  "d30f.{shots_on_crossing,trigger_off_the_point}.{rg,rl,sg}",
+  "d30f.after_switch.{dealt,predicted,dealt_minus_taken}.{rl,rg,lg}",
+  "d30f.legs_add_threat.{body,all,off_body,off_all,frames}",
+  "d30f.labels.{weapon,fire,aim_rows,freelook_rows,price}",
+  "d30f.price.{rl,rg,lg,rail_floor_share}",
+  "d30f.ledger.{fights,margin,start_gap,wrong_weapon,shots,lacked,short_by,taken,dealt}",
+  "d30f.secs.{tables,seat,labels,signals}",
+  "d30f.brain.{ahead30f,tracker30f}",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "d30f.weapons.frag_share.{rl,rg,lg}",
+  "d30f.weapons.lightning_far_owning_rail_or_rockets",
+  "d30f.weapons.rail_shots_a_minute_owning_rail",
+  "d30f.alarm_count",
+]
+# each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
+check = [
+  "summary.win_rate",
+  "summary.seats.{he,opponent}.weapons.owning_loaded.{rg,rl,lg,all_three}",
+  "summary.seats.{he,opponent}.weapons.rail_shots_a_minute_owning_rail",
+  "summary.seats.{he,opponent}.weapons.lightning_far_owning_rail_or_rockets",
+  "summary.seats.{he,opponent}.weapons.in_hand_by_distance.{close,middle,far}.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.in_hand_by_enemy_weapon.{rl,rg,lg}.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.trigger_off_the_point.{rg,rl}",
+  "summary.seats.{he,opponent}.weapons.shots_on_crossing.{rg,rl}",
+  "summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.in_hand.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.hit_rates.{lg,rl,rg}",
+  "summary.seats.{he,opponent}.speed",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.win_rate",
+  "summary.seats.he.weapons.frag_share.{rl,rg,lg}",
+  "summary.seats.he.weapons.in_hand.{rl,rg,lg}",
+  "summary.seats.he.weapons.owning_loaded.all_three",
+  "summary.seats.he.weapons.rail_shots_a_minute_owning_rail",
+  "summary.seats.he.weapons.lightning_far_owning_rail_or_rockets",
+  "summary.seats.he.hit_rates.{lg,rl,rg}",
+]
+
+[monitor]
+hourly_minutes = 60                   # the hourly line's period
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "the old weapon scores' share (wfade) from 1 at the start to 0 at update 25, then 0; every other value fixed for the run's 100 updates (12 hours at most)"
+expect = "the start plays as 3.0d's end but for four named differences (card 'Before the start'); the start check against 3.0d's end is the owner's to read"
+# Alarms. A check's number ("summary. ...") is read on the check at that update (his seat against 3.0d's end in the opponent's); an
+# update's number on that update's metrics.jsonl record; "any" on every check, or every update record.
+[[monitor.alarm]]                     # rule 18 and the card's "The run": a check under 40% is flagged at once
+at = "any"
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "a check under 40% against 3.0d's end"
+
+[[monitor.alarm]]                     # card 2i point 4, BUILD.md ANSWERS 4: any signal's alarm (scaled down by the cap in over half its minibatches, or its push under a hundredth of the usual pay's)
+at = "any"
+path = "d30f.alarm_count"
+op = ">"
+value = 0
+text = "a counterfactual signal's alarm is on (d30f.alarms names it; its push and the usual pay's at d30f.push.<signal>)"
+
+[[monitor.alarm]]                     # (W-177, W-178: the signals reach his memory) their gradient on his memory's GRU over 3 x the usual pay's
+at = "any"
+path = "d30f.memory.ratio.gru"
+op = ">"
+value = 3
+text = "the signals' gradient on his memory (the GRU) over 3 times the usual pay's (the trainer's FLAG; d30f.memory.alarm)"
+
+[[monitor.alarm]]                     # the trainer's own check that the learner reads what played (3.0d's card: off by more than 1e-3)
+at = "any"
+path = "d30.played_vs_learner_logp.max_err"
+op = ">"
+value = 0.001
+text = "the learner's log-chances against the played ones off by more than 1e-3 (what it learns from is not what played)"
+
+[[monitor.alarm]]                     # card G-11 2: his speed with the enemy out of view (3.0d's 311 at update 100)
+at = "any"
+path = "d30f.speed_out_of_view"
+op = "<"
+value = 295
+text = "his speed with the enemy out of view under 295 (3.0d's 311): freelook pulling against strafe jumping"
+
+[[monitor.alarm]]                     # card G-11 4: "the enemy" as his target in contact (3.0d's 15.0% at update 100)
+at = "any"
+path = "d30f.en_share_contact"
+op = "<"
+value = 0.10
+text = "'the enemy' as his target in contact under 10% (3.0d's 15.0%): the weapon price over-collecting"
+
+[[monitor.alarm]]                     # card 2e: the movement part's add on threat frames should fall while the dodge's push is strong; no number
+at = "any"
+path = "d30f.legs_add_threat.body"
+value = "d30f.legs_add_threat.off_body"
+why = "the card names no level: the body keys' add on threat frames beside off them, and its trend from update 1, are shown; the session reads them beside d30f.push.dodge"
+text = "the movement part's add on the body keys on threat frames does not fall while the dodge signal is strong (card 2e)"
+
+[[monitor.alarm]]                     # card's hand-set table: lightning beyond its reach while owning rail or rockets over 60% at update 20
+at = [20]
+path = "summary.seats.he.weapons.lightning_far_owning_rail_or_rockets"
+op = ">"
+value = 0.6
+text = "update 20: lightning in hand beyond its reach while owning rail or rockets still over 60% (the chooser's scale too weak, or the usual pay's 0.2 drowns it)"
+
+[[monitor.alarm]]                     # card's hand-set table: the aim, full-speed turns or the lightning hit rate in updates 1 to 20
+at = "any"
+path = "d30f.weapons.hit_rate.lg"
+op = "<"
+value = 0.39
+text = "his lightning hit rate under 0.39 (the aim judged over three frames, or its share 0.15, too strong)"
+
+[[monitor.alarm]]                     # card's hand-set table: the click trigger, off the point does not fall (no number in its words)
+at = "any"
+path = "summary.seats.he.weapons.trigger_off_the_point.rg"
+value = "summary.seats.opponent.weapons.trigger_off_the_point.rg"
+why = "the card names no level: his and 3.0d's shown at every check (3.0d's end 48%)"
+text = "the rail's off-the-point share does not fall; or shots on a crossing fall with it (card 3c)"

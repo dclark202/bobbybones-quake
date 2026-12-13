@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
+from teacher.seat30f import died_of  # noqa: E402  (3.0f S6: the step before's deaths for the one seat runner)
 
 SAVE_30D = os.path.join("data", "runs", "start_30e_from_30d", "control_30d_end.pt")
 
@@ -90,12 +91,12 @@ def real_frames(main_root, conv_path, mp, frames):
     draw30.frame = spy
     net, part = side.net, side.net.move_aim
     drv.start(env)
-    groups, _, done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     st = dict(frames=0, seat_frames=0, click_bad=[0] * 4, click_n=[0] * 4, forced=0, forced_fire=0, forced_lp_bad=0, learn_bad=0,
               sf_bad=0, cb_bad=0, efp_bad=0, mask_rows=0)
     TT, PT = drv.TT, drv.PT
     for t in range(frames):
-        a = drv.frame(env, groups, done=done)
+        a = drv.frame(env, groups, done=done, died=died_of(info_))
         o = cap["out"]
         g = o["groups"][0]
         z, base, f30 = g.z, g.base, g.f30
@@ -130,14 +131,15 @@ def real_frames(main_root, conv_path, mp, frames):
             lg_l, kind_l, fm_l = MA.learn_scores(part, base, z, p11, ti, pi_, TT, PT, row=o["row"], wpn=torch.from_numpy(np.asarray(o["wpn"])),
                                                  after=o["after"], rd=rd, click_base=f30["click_base"], ready=ready)
             st["learn_bad"] += int((bits(lg_l) != bits(g.logits)).any(-1).sum()) + int((fm_l != fm).sum())
-            tr, te, ts, tw = (torch.from_numpy(x) for x in pk)
+            tr, te, ts, tw = (torch.from_numpy(x) for x in side.last_side)   # (S6: the tables as played: the seat runner's, the brain's
+            #                                                    placeholders filled; the learner stores these)
             sf2, _ = SF.side_inputs(net, tr, te, ts, f30["efp_r"], tw)
             st["sf_bad"] += int((bits(sf2) != bits(f30["sf"])).any(-1).sum())
             lg_pi = net.pi(z)
             st["cb_bad"] += int((bits(SF.click_base(part, z, lg_pi, net.pi)) != bits(f30["click_base"])).any(-1).sum())
         st["frames"] += 1
         st["seat_frames"] += n
-        groups, _, done, _ = env.step(a)
+        groups, _, done, info_ = env.step(a)
     draw30.frame = real
     return st
 
@@ -160,11 +162,11 @@ def name_checks(main_root, conv_path, mp):
     side0 = TS.TorchSide(os.path.join(main_root, SAVE_30D), 1)
     drv = TS.TorchSeats([(np.arange(n), side, 11)], mp)
     drv.start(env)
-    groups, _, done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     rng = np.random.default_rng(5)
     for _ in range(120):                                      # (a game under way: weapons picked up, the enemy met)
-        a = drv.frame(env, groups, done=done)
-        groups, _, done, _ = env.step(a)
+        a = drv.frame(env, groups, done=done, died=died_of(info_))
+        groups, _, done, info_ = env.step(a)
     net = side.net
     x = torch.from_numpy(side.norm(side.statement.flatten(groups)))
     pose, zmap = TS.btoken.pose_from_env(env, mp)
@@ -312,7 +314,7 @@ def name_checks(main_root, conv_path, mp):
         net.move_aim.keys[2].weight.mul_(200.0)
         net.move_aim.v3.read_keys.bias.copy_(torch.randn(net.move_aim.v3.read_keys.bias.shape, generator=torch.Generator().manual_seed(3)) * 2)
     for _ in range(40):
-        acts = drv.frame(env, groups, done=done)
+        acts = drv.frame(env, groups, done=done, died=died_of(info_))
         o_ = cap["out"]
         g_ = o_["groups"][0]
         k0, k1 = o_["keys0"], o_["act"][:, :3]
@@ -324,7 +326,7 @@ def name_checks(main_root, conv_path, mp):
             rd = SF.reader_input(g_.f30["sf"], o_["row_full"])
             ks = net.move_aim.with_keys(g_.base, g_.z, rd)
         bad_lg += int((bits(ks[:, :9]) != bits(g_.logits[:, :9])).any(-1).sum())
-        groups, _, done, _ = env.step(acts)
+        groups, _, done, info_ = env.step(acts)
     draw30.frame = real
     with torch.no_grad():
         net.move_aim.v3.read_keys.bias.zero_()
@@ -403,7 +405,8 @@ def main():
     torch.set_num_threads(1)
     work = tempfile.mkdtemp(prefix="v3names_")
     conv = os.path.join(work, "start_30f_test.pt")
-    torch.save(SF.convert_30f(torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")), conv)
+    from teacher.train.make_start_30f import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+    torch.save(f30_shape(torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")), conv)
     import settings
     settings.use(settings.DEFAULT)
     coupling_checks()

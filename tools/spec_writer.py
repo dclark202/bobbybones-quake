@@ -133,7 +133,7 @@ def write(G, D, F, K):
     L += ["| view cone | 55 deg each side (22 zoomed): game_hand.fov |", "| field of view | FOV_H {:g} x FOV_V {:g} deg |".format(
         float(G.math.degrees(G.FOV_H)), float(G.math.degrees(G.FOV_V))), ""]
     L += d30(G, S)
-    L += d30e(G, S)
+    L += d30f(G, S)
     L += ["## Names that do not do what they say", "", "Findings of the names' suite (tests/names/findings.py):", ""]
     for key in sorted(F.FINDINGS):
         L.append("- " + cell(F.text(key)))
@@ -223,18 +223,19 @@ def d30(G, S):
     return L
 
 
-RUN_3_0E = os.path.join("docs", "runs", "3.0e", "run.toml")
+RUN_3_0F = os.path.join("docs", "runs", "3.0f", "run.toml")
 
 
-def d30e(G, S):
-    """3.0e: what changes from 3.0d (its card, docs/runs/3.0e/CARD.md), from the code and the two trainer files"""
+def d30f(G, S):
+    """3.0f (and 3.0e's that it keeps): what changes from 3.0d (docs/runs/3.0f/CARD.md, docs/runs/3.0e/CARD.md), from the code and the two
+    trainer files (settings/train30.toml, docs/runs/3.0f/run.toml)"""
     from teacher import policy_shape as PS
     from teacher import torch_policy as TP
     from teacher.train import inputs_30e as I
     from teacher.train import settings30
     import weapon_readouts as LP
     T = settings30.load()
-    R = settings30.run_file(os.path.join(ROOT, RUN_3_0E), T)
+    R = settings30.run_file(os.path.join(ROOT, RUN_3_0F), T)
     sched = {x["name"]: x for x in R["schedules"]}
 
     def val(name):
@@ -244,9 +245,10 @@ def d30e(G, S):
                 x["from_value"], x["from_update"], x["to_value"], x["to_update"])
         return "{!r} ({})".format(getattr(T, name), "the run's [settings]" if name in R["settings"] else "settings/train30.toml")
 
-    L = ["## 3.0e: what changes from 3.0d", "",
+    L = ["## 3.0f (with what it keeps of 3.0e): what changes from 3.0d", "",
          "From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/weapon_readouts.py, game/game_pay.py, "
-         "teacher/torch_policy.py) and the run's values (settings/train30.toml, `{}`).".format(RUN_3_0E.replace(os.sep, "/")), "",
+         "teacher/torch_policy.py, teacher/side30f.py, teacher/seat30f.py) and the run's values (settings/train30.toml, `{}`).".format(
+             RUN_3_0F.replace(os.sep, "/")), "",
          "### The inputs the network reads (list 30e)", "",
          "{} inputs a seat: list 30d's (above) with the {} inputs of the group 'weapon choice' at columns {} to {}, inside the hands' "
          "part: the brain reads the first {}, the hands' encoder the first {}, the last {} no first layer reads. A save of list 30d "
@@ -273,17 +275,87 @@ def d30e(G, S):
           "### The damage pay", "",
           "A point he deals pays a point's damage pay (game/game_pay.py _step_damage_pay). A point of his own splash costs DMG_TAKEN_W "
           "({}) x a point's pay, as a point of the enemy's damage; falls and hazards cost 1.".format(S.DMG_TAKEN_W), "",
-          "### His targets: the pull's floor, the decay, the railgun's start", "",
+          "### His targets: the pull's floor, the decay", "",
           "The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own "
-          "(head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0e's run the "
-          "trainer's pull_floor: {}. No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's "
-          "rows; h2_l2 ({}) decays the fight lever's net and the slow plan. 3.0e's start lifted his railgun target's bias once, to the "
-          "rocket launcher target's mean score before the pull on 3.0d's end's readings (data/runs/start_30e_from_30d/start_record.json; "
-          "teacher/train/make_start_30e.py rg_lift).".format(val("pull_floor"), val("h2_l2")), "",
-          "The weapon readouts (game/weapon_readouts.py WS_*) are counted, never paid.", ""]
-    assert LP.WS_N > 0
+          "(head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0f's run the "
+          "trainer's pull_floor: {}; (card 3e) on the railgun target only, where his rail price input is above zero, {} "
+          "(teacher/head2_train.py target_floor, read through the one seat runner teacher/seat30f.py). No decoupled decay shrinks his "
+          "target rows, the item picker's target scores or the weapon key's rows; h2_l2 ({}) decays the fight lever's net and the slow "
+          "plan.".format(val("pull_floor"), _h2t_floor(), val("h2_l2")), "",
+          "The weapon readouts (game/weapon_readouts.py WS_*, WF_*) are counted, never paid.", ""]
+    assert LP.WS_N > 0 and LP.WF_N > 0
     L += card18(G)
+    L += f30_parts(G, S, T, val)
     return L
+
+
+def _h2t_floor():
+    from teacher import head2_train as H2T
+    return H2T.RAIL_FLOOR
+
+
+def f30_parts(G, S, T, val):
+    """3.0f's own (docs/runs/3.0f/CARD.md): the side tables, the network's new parts, the counterfactual signals and their bounding rule,
+    the brain's new readouts, the old weapon scores' fade, from the code and the trainer's [f30] values"""
+    import enemy_rows as ER
+    import situation as SI
+    import weapon_rows as WR
+    from teacher import ahead as AH
+    from teacher import fightnet as FN
+    from teacher import head2_np as H2N
+    from teacher import side30f as SF
+    from teacher import tracker as TR
+    notes = toml_notes_train()
+    L = ["### 3.0f: the side tables (game/weapon_rows.py, game/enemy_rows.py, game/situation.py; the card's section 1)", "",
+         "Made by observe() for every seat whose per-player SIDE_TABLES is on (the block above: {}), stored once beside the frame, not in the "
+         "flat inputs: his nine weapon rows ({} columns and {} added, each with a known flag, worked out for a weapon he does not own "
+         "too), the enemy's nine rows ({} columns, from his own senses: game/fair_records.py), the situation block ({} columns, {} of "
+         "them the brain's beliefs filled by the one seat runner), and his own facts taken by name from his inputs ({} columns, "
+         "teacher/side30f.py TOWN). Every cell a value and a known flag. The enemy's rows: {}. The block: {}.".format(
+             S.SIDE_TABLES, len(WR.COLUMNS), len(WR.ADD_COLUMNS), len(ER.COLUMNS), len(SI.COLUMNS), len(SI.PLACEHOLDERS),
+             len(SF.TOWN), ", ".join(ER.COLUMNS), ", ".join(SI.COLUMNS)), "",
+         "### 3.0f: the network's new parts (teacher/side30f.py; the card's sections 3a to 3d)", "",
+         "The side part (one layer of {} over each kind of row, pooled; its add to his memory's input {} wide, at zero), the every-frame "
+         "part ({} wide, on his memory before the frame and the tables, its gradient cut from the brain: each weapon's worth over the "
+         "next 1.5 s and 'a shot now would hit'), the weapon chooser ({} wide, one network over the nine weapons: his memory, the "
+         "weapon's row, the enemy's row of it, the every-frame answers, the side features; its score for the weapon in hand on 'press "
+         "nothing' too), the movement-and-aim part version 3 (four reading layers at zero: the keys, the aim, the hold trigger, the "
+         "click trigger), the click trigger for the weapons {} (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot "
+         "fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is "
+         "known. The old weapon key scores (pi rows {}:{}) are held (no learning) and played x wfade: {}.".format(
+             SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
+             ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("wfade")), "",
+         "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
+         "the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of play fed by the "
+         "every-frame part's answers, never the truth; the stack he was short by; the brain's answers).".format(
+             ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS) + "; " + ", ".join(H2N.X30F_SEAT), len(FN.X30F_SEAT)), "",
+         "### 3.0f: the brain's new readouts and its shot count (the card's section 4)", "",
+         "The tracker's new outputs ({}), the readout ahead's ({}: his place in half a second; where he next appears and its chance "
+         "within 2 s), trained on the simulator's truth, cut from the game's losses; the brain reads the count of the enemy's shots he "
+         "perceived by weapon over each tick (game/fair_records.py fr_shot; belief.shots at zero).".format(", ".join(TR.OUTS30F),
+                                                                                                        ", ".join(AH.X30F_PARTS)), "",
+         "### 3.0f: the counterfactual signals and their bounding rule (the card's sections 2 and 2i; settings/train30.toml [f30])", "",
+         "Worked out by the game for every seat whose COUNTERFACTUALS is on (the block above: {}), after the fact, drawing no random "
+         "number (game/cf_*.py); learning signals for one choice each, never pay (teacher/train/cf_loss30f.py).".format(S.COUNTERFACTUALS),
+         "", "| Name | Value | Description |", "|---|---|---|"]
+    for nm, (v, d) in sorted(notes.items()):
+        L.append("| {} | {} | {} |".format(nm, cell(v), cell(d)))
+    L += [""]
+    return L
+
+
+def toml_notes_train():
+    """{name: (value as written, description)} of settings/train30.toml's [f30] table, from the file's own lines"""
+    out, on = {}, False
+    for ln in open(os.path.join(ROOT, "settings", "train30.toml"), encoding="utf-8"):
+        s_ = ln.strip()
+        if s_.startswith("["):
+            on = s_ == "[f30]"
+            continue
+        m = re.match(r"^([A-Za-z_0-9]+)\s*=\s*([^#]+?)\s*(?:#\s*(.*))?$", s_) if on else None
+        if m:
+            out[m.group(1)] = (m.group(2), m.group(3) or "")
+    return out
 
 
 def card18(G):
@@ -291,7 +363,7 @@ def card18(G):
     import weapon_rows as WR
     from teacher.train import move_aim as MA
     L = ["### The aim and the trigger know the weapon (card 18)", "",
-         "The movement-and-aim part is version 2 in his saves ({} hidden; teacher/train/move_aim.py): the aim's and the fire's hidden "
+         "The movement-and-aim part is version 3 in 3.0f's saves (version 2's shape and its block, above; {} hidden; teacher/train/move_aim.py): the aim's and the fire's hidden "
          "layers read, beside what they read in version 1, the row of the weapon that will be in his hand this frame; each has nine more "
          "final layers, one a weapon, reading [its hidden layer, the row], the one of that weapon added to the shared final layer's add; "
          "the fire's hidden layer and its per-weapon layers also read the trigger's facts after the turn (below). Every new weight starts "

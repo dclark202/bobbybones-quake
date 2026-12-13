@@ -20,7 +20,7 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             ins_s0, ins_s00, ins_sok, ins_spfire, ins_spk, ins_spn, ins_st, ins_t, ins_tg, ins_unseen, ins_v, ins_vis_t, ins_w,
             ins_wake_f, ins_when, ins_when0, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
             intent_live, intent_new, intent_paid, intent_phi, intent_phi0, intent_seek, intent_t, intent_teach, item_loss, item_seek,
-            keep_in, keep_live, khit_t, kown, kqown, ks_b0, ks_b0k, ks_out, ks_s0, ks_s0k, ks_tick, last_spawn, nm_bud, nm_pay, out_qt,
+            keep_in, keep_live, khit_t, kown, ks_b0, ks_b0k, ks_out, ks_s0, ks_s0k, ks_tick, last_spawn, nm_bud, nm_pay, out_qt,
             route_item, seek_phi"""
         self.intent_paid = np.zeros(self.n, np.float32)     # what the current trip has paid (taken back if abandoned)
         self.intent_teach = np.zeros(self.n, np.int64)      # what a simple rule would go for (the intention head's teacher)
@@ -41,7 +41,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.keep_in = None                                 # the keep column of this frame (None: every frame a reading)
         self.keep_live = np.zeros(self.n, bool)             # the readings his keep choice decided
         self.kown = np.zeros(self.n, bool)                  # his readings are the keep choice's (its coin on this frame)
-        self.kqown = np.zeros(self.n, bool)                 # ... and its quiet readings the quiet layer's (the quiet coin there)
         self.ks_b0 = np.zeros((self.n, 3), np.float32)      # his belief of the enemy's place when the target was chosen,
         self.ks_b0k = np.zeros(self.n, bool)                # whether he had one, his believed stack of the enemy then and whether he had one,
         self.ks_s0 = np.zeros(self.n, np.float32)           # the signals made at the last head's tick (held between ticks)

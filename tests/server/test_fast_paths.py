@@ -2,7 +2,7 @@
 decision: may 3.0d's server play through them (the brain's frame faster on one core, his inputs, scores, memories and draws equal to the
 bit to the code before them)?
 
-    python -m tests.server.test_fast_paths [--save data/runs/duel_gru_3_0d/policy.pt]
+    python -m tests.server.test_fast_paths [--save data/runs/duel_gru_3_0d/policy.pt] [--save30f <a 3.0f save>] [--frames30f 400]
 
   draw30's switch      teacher/train/draw30.py frame(log_probs=False): step 6 is not computed (no distribution made, no log-probability
                        asked: each group's .ds and .lps None) and nothing else changes against log_probs=True: the actions, the keys that
@@ -14,7 +14,10 @@ bit to the code before them)?
                        memory and the movement part's add equal to the bit to the eager step's on the same arguments; the trace reads
                        the network's own weights (a weight changed in place: the trace's answer is eager's); a difference while it is
                        checked drops it for good (the eager step answers); a condition it holds as fixed changed (the brain token's
-                       gate) drops it for good and the eager step answers under the new value
+                       gate) drops it for good and the eager step answers under the new value; (3.0f, S6) a 3.0f save (--save30f: the
+                       start's, or any 3.0f save) on the server in a child process: the trace takes the side tables as arguments and
+                       returns net.f30's tensors; on every call it answers, its logits, memory, the movement part's add and net.f30's
+                       tensors equal to the bit to the eager step's; its ms a server frame beside 3.0d's on the same frames (printed)
   the fast draw        runtime/fast_dist.py FastCat.sample(gen) on one row on the CPU: 52,000 draws (4,000 frames of the 13 outputs'
                        sizes, scores of every spread, masked values) equal to torch.multinomial's from a generator seeded alike, the two
                        generators' states equal after; the process's own check (fast_draw_agrees) passes and turned the fast draw on;
@@ -195,7 +198,7 @@ def test_trace(g):
     call0 = ts.__call__
 
     class Watch:
-        def __call__(self, x, h, xl, bt, g2, ab):
+        def __call__(self, x, h, xl, bt, g2, ab, side=None):
             st = ts.state
             lg, h2 = call0(x, h, xl, bt, g2, ab)
             seen["checked_at"].append(st)
@@ -252,6 +255,82 @@ def test_trace(g):
         C.check(st == "off" and bits_equal(lg_t, e_lg) and ts.state == "off" and bits_equal(lg_after, e_after) and "fixed" in (ts.why or ""),
                 "the brain token's gate changed after the trace was made: dropped for good, the eager step answers under the new gate "
                 "and after it is put back")
+
+
+def trace30f_child(save, frames, out_path):
+    """(3.0f S6) one save on the server (ServerGame, Blood Run, the frames of server_frames): the trace with the side tables, checked against
+    the eager step on every call it answers (logits, memory, the movement part's add, and net.f30's tensors the draw reads); and the ms of
+    each server frame (ServerGame.frame whole, and its network-and-draw part ms_network) once the trace plays -> json"""
+    import json
+    import time
+    import numpy as np
+    import torch
+    from checks import torch_seats as TS
+    from server import seat as SE
+    g = SE.ServerGame(save, "bloodrun", seed=5, run="trace_test")
+    side, ts = g.side, g.side.traced
+    net = side.net
+    call0 = ts.__call__
+    cmp, states = [], []
+
+    class Watch:
+        def __call__(self, x, h, xl, bt, g2, ab, side=None):
+            st = ts.state
+            lg, h2 = call0(x, h, xl, bt, g2, ab, side=side)
+            states.append(st)
+            if st == "on":
+                t_la, t_f = net.legs_add, dict(net.f30) if net.f30 is not None else None
+                e_lg, _, e_h2 = net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=side)
+                ok = bits_equal(lg, e_lg) and bits_equal(h2, e_h2) and bits_equal(t_la, net.legs_add)
+                if side is not None:
+                    ok = ok and all(bits_equal(t_f[k], net.f30[k]) for k in TS.F30_OUT)
+                cmp.append(bool(ok))
+                net.zl, net.legs_add = h2, t_la
+                if t_f is not None:
+                    net.f30 = t_f
+            return lg, h2
+    side.traced = Watch()
+    frame = server_frames(g)
+    with torch.inference_mode():
+        for _ in range(TS.TRACE_CHECK_FRAMES + 20):
+            frame()
+    side.traced = ts                                         # (the timing: the trace as the server plays it, nothing beside it)
+    ms, ms_net = [], []
+    with torch.inference_mode():
+        for _ in range(frames):
+            t0 = time.perf_counter()
+            out = frame()
+            ms.append(1000.0 * (time.perf_counter() - t0))
+            ms_net.append(float(out["ms_network"]))
+    json.dump(dict(f30=bool(side.f30), state=ts.state, why=ts.why, checked=ts.checked, cmp_n=len(cmp), cmp_ok=sum(cmp),
+                   ms_frame_median=float(np.median(ms)), ms_frame_p90=float(np.percentile(ms, 90)),
+                   ms_network_median=float(np.median(ms_net)), ms_network_p90=float(np.percentile(ms_net, 90)), frames=frames),
+              open(out_path, "w"))
+
+
+def test_trace_30f(save30f, save30d, frames):
+    """(3.0f S6) a 3.0f save plays the server through the trace (its side tables among the trace's arguments) to the bit as the eager step;
+    its ms a server frame beside 3.0d's on the same frames (one seat, one core: the process's torch threads, as the server's)"""
+    import json
+    import tempfile
+    res = {}
+    for nm, sv in (("3.0f", save30f), ("3.0d", save30d)):
+        op = os.path.join(tempfile.mkdtemp(prefix="trace30f_"), "out.json")
+        r = subprocess.run([sys.executable, "-m", "tests.server.test_fast_paths", "--trace30f", sv, str(frames), op], cwd=C.ROOT,
+                           capture_output=True, text=True, creationflags=C.child_flags())
+        if r.returncode != 0 or not os.path.exists(op):
+            C.check(False, "{}: the server's child failed (exit {}): {}".format(nm, r.returncode, r.stderr[-1500:]))
+            return
+        res[nm] = json.load(open(op))
+    f = res["3.0f"]
+    C.check(f["f30"] and f["state"] == "on" and f["cmp_n"] > 0 and f["cmp_ok"] == f["cmp_n"],
+            "a 3.0f save on the server: its side part plays, the trace is on (checked {} calls; {}), and its {} answers (logits, memory, the "
+            "movement part's add, net.f30's {}) equal to the bit to the eager step's".format(f["checked"], f["why"], f["cmp_n"], ", ".join(
+                __import__("checks.torch_seats", fromlist=["F30_OUT"]).F30_OUT)))
+    print("   ms a server frame, one seat, {} frames after the trace is on: 3.0f median {:.2f} (90th {:.2f}), its network and draw {:.2f} "
+          "({:.2f}); 3.0d median {:.2f} (90th {:.2f}), its network and draw {:.2f} ({:.2f})".format(
+              f["frames"], f["ms_frame_median"], f["ms_frame_p90"], f["ms_network_median"], f["ms_network_p90"], res["3.0d"]["ms_frame_median"],
+              res["3.0d"]["ms_frame_p90"], res["3.0d"]["ms_network_median"], res["3.0d"]["ms_network_p90"]), flush=True)
 
 
 # ---------------------------------------------------------------------------------------------------------------- the fast draw
@@ -343,16 +422,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", default=os.path.join(root, "data", "runs", "duel_gru_3_0d", "policy.pt"))
     ap.add_argument("--cache-map", default=None, help="(the child process of one map's small items' facts)")
+    ap.add_argument("--save30f", default=os.path.join(root, "data", "runs", "start_30f_from_30d", "policy.pt"),
+                    help="(3.0f) a 3.0f save for the server's trace with the side tables and its ms a frame")
+    ap.add_argument("--frames30f", type=int, default=400)
+    ap.add_argument("--trace30f", nargs=3, default=None, help="(the child process of one save's trace and ms on the server)")
     a = ap.parse_args()
     if a.cache_map:
         cache_child(a.cache_map)
         C.finish()
+    if a.trace30f:
+        import torch
+        torch.set_num_threads(1)
+        trace30f_child(a.trace30f[0], int(a.trace30f[1]), a.trace30f[2])
+        return
     from server import seat as SE
     g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")   # (first: the game loads the settings under the save's block)
     test_fast_draw()
     test_draw_switch_many()
     test_draw_switch_server_shape(g.env)
     test_trace(g)
+    test_trace_30f(a.save30f, a.save, a.frames30f)
     for m in CACHE_MAPS:
         r = subprocess.run([sys.executable, "-m", "tests.server.test_fast_paths", "--cache-map", m], cwd=C.ROOT, capture_output=True, text=True,
                            creationflags=C.child_flags())

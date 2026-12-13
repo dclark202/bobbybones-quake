@@ -126,7 +126,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
                 self.b.start(env)
                 super().start(env)
 
-            def frame(self, env, groups, clock=None, done=None):
+            def frame(self, env, groups, clock=None, done=None, died=None):
                 import teacher.btoken as BT
                 import teacher.fight22 as F22
                 import teacher.head2 as H2
@@ -146,7 +146,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
                     return rec["pose"][-1]
                 env.legs_prep, H2.np_kf_end, BT.pose_from_env = legs_rec, kf_rec, pose_rec
                 try:
-                    a = super().frame(env, groups, clock=clock, done=done)
+                    a = super().frame(env, groups, clock=clock, done=done, died=died)
                 finally:
                     env.legs_prep, H2.np_kf_end, BT.pose_from_env = real[0], real[1], real[2]
                 keep = (env.fg_score, env.legs_lg)           # then the converted save's on the same numbers, the game left as 3.0d's
@@ -157,7 +157,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
                 F22.reader_fx = lambda e_: None
                 env.brain_in = lambda ans_: None
                 try:
-                    self.b.frame(env, groups, clock=None, done=done)
+                    self.b.frame(env, groups, clock=None, done=done, died=died)
                 finally:
                     env.legs_prep, H2.np_kf_end, BT.pose_from_env, F22.reader_fx, env.brain_in = real
                     env.fg_score, env.legs_lg = keep
@@ -235,7 +235,8 @@ def main():
     if o.save:                                               # (S1b: e.g. a save made before his own facts, tests/f30/test_town.py)
         torch.save(torch.load(o.save, weights_only=False, map_location="cpu"), conv)
     else:
-        torch.save(side30f.convert_30f(ck), conv)
+        from teacher.train.make_start_30f import f30_shape   # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+        torch.save(f30_shape(ck), conv)
     print("converted {} -> {}".format(src, conv), flush=True)
     env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",
                 CUDA_VISIBLE_DEVICES="-1", QLBOT2_DATA=os.path.join(main_root, "data", "game"))

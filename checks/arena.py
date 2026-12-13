@@ -157,7 +157,9 @@ def play(job):
         raise ValueError("a check game is one whole game: {} minutes asked, the game's is {:g} s".format(minutes, float(E.GAME_LEN)))
     env.stag_first[:] = False                                # every match begins a whole game at 0:00 on the first step: the training's
     env._game_draw = lambda m_: (env._game_start(int(m_)), True)[1]   # staggered first games and its pro starts never in a check game
-    groups, _, prev_done, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    groups, _, prev_done, info0_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
+    from teacher.seat30f import died_of                      # (3.0f, S6: the step before's deaths for the one seat runner)
+    prev_died = died_of(info0_)
     if not (env.game > 0).all() or env.g_tick.any() or not prev_done.all():
         raise RuntimeError("the check's games did not all begin at 0:00: game {} clock {}".format(env.game.tolist(), env.g_tick.tolist()))
     env.round_len = env.arena_len = 1e9                      # (a match's game ends by the game's own clock and overtime: its done)
@@ -213,12 +215,13 @@ def play(job):
         def clock_():
             sty_hold["sty0"] = np.where(env.script == 0, env.style, 0) if NS_ > 1 else SZ_
             sc_.before()
-        a = drv.frame(env, groups, clock=clock_, done=prev_done)
+        a = drv.frame(env, groups, clock=clock_, done=prev_done, died=prev_died)
         if in_reg:
             VR_.add_turn(ev, pol.last_logits, pol.dims, E.TURN)
             VR_.add_turn(od, opp_pol.last_logits, opp_pol.dims, E.TURN)
         sty0 = sty_hold["sty0"]
         groups, r, prev_done, info = env.step(a)
+        prev_died = died_of(info)                            # (3.0f, S6)
         if in_reg:
             drv.watch.after(env, info["events"])
         died = np.zeros(n, bool)
@@ -327,6 +330,7 @@ def play(job):
             import copy as _cp
             kills_reg, vr_keys = kills.copy(), np.asarray(env.seat_keys, np.float64).copy()
             ws_reg = np.asarray(env.wsplit, np.float64).copy()   # (3.0e) the weapon readouts (game/weapon_readouts.py), by seat
+            wf_reg = np.asarray(env.wsplit_f, np.float64).copy()   # (3.0f S6) and their second set (wsplit_f), by seat
             reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first], {k: np.array(env.stats[k], np.float64).copy() for k in SK})
     if not (game_frames >= REG).all():
         raise RuntimeError("games shorter than the regulation: {}".format(game_frames.tolist()))
@@ -339,6 +343,7 @@ def play(job):
                 st={k: (st_reg[k] - st0[k]).tolist() for k in SK},
                 swc=[swc_final[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 wsplit=[ws_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
+                wsplit_f=[wf_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 view=VR_.result(side, vr_keys),
                 device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 

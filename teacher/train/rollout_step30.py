@@ -11,10 +11,8 @@ import torch
 from teacher import change_kinds as chgk_
 from teacher import control as control_
 from teacher import fightnet as fightnet_
-from teacher import fill30f as fill30f_
 from teacher import head2 as head2_
-from teacher import head2_train as h2t_
-from teacher import side30f as side30f_
+from teacher import seat30f as seat30f_
 from teacher import torch_policy as TP
 from teacher import tracker as tracker_
 from teacher import win_value as wv_
@@ -24,70 +22,8 @@ from teacher.train import pre_rollout30 as PR_
 from teacher.train.setup_layout30 import bel_check
 
 
-# ---- (3.0f, stage S5) THE SEAT'S SIDE OF THE SIDE TABLES, one frame at a time (the card's sections 1, 3d, 3e; teacher/fill30f.py). Written as
-# the one seat runner's frame (BUILD.md S4/S6: teacher/seat30f.py, called by the trainer, the checks and the server alike, rule 9): it reads
-# only the game's arrays and the network's answers, and holds per seat the brain's answers of its last tick, the price of a missing weapon,
-# the stack he was short by. Stage S6 moves it to teacher/seat30f.py and has checks/torch_seats.py and server/seat.py call it.
-class Side30f:
-    """per seat: the brain's last answers (fill30f.answers / tracker_answers), whether they are known in this life, his yaw at that tick,
-    the price's fading average [n, 3] and its input as read, the stack he was short by [n]. map_has [n, 3]: the map has the rocket launcher,
-    railgun, lightning gun"""
-
-    def __init__(self, n, map_has):
-        self.n = int(n)
-        self.map_has = np.asarray(map_has, bool)
-        self.price = np.zeros((self.n, 3))
-        self.price_in = np.zeros((self.n, 3))
-        self.short = np.zeros(self.n)
-        self.known = np.zeros(self.n, bool)
-        self.yaw_tick = np.zeros(self.n)
-        self.ans = None
-        self.trk = np.zeros((self.n, len(tracker_.OUTS)))
-        self.trk_x = np.zeros((self.n, len(tracker_.OUTS30F)))
-        self.sit = self.sit_known = None
-
-    def end_life(self, gone):
-        """a death or a round's end: the brain's answers are no longer known in this life"""
-        self.known &= ~np.asarray(gone, bool)
-
-    def tables(self, A, yaw_now, pitch_now, tables, x=None, x_names=None):
-        """the frame's tables as the network reads them (side30f.pack), the brain's placeholders filled from its last answers
-        (fill30f.fill) on copies of the game's arrays A (wrows, wrows_add, wrows_known, erows, erows_known, sit, sit_known)"""
-        import situation as SI_                              # (the game's: the trainer has game/ on its path)
-        sit, sk = np.array(A["sit"], np.float64), np.array(A["sit_known"], np.float64)
-        er, ek = np.array(A["erows"], np.float64), np.array(A["erows_known"], np.float64)
-        if self.ans is not None:
-            seen = sit[:, SI_.IX["the enemy seen now"]] > 0.5
-            fill30f_.fill(sit, sk, er, ek, self.ans, self.known, seen, yaw_now, pitch_now, self.yaw_tick)
-        self.sit, self.sit_known = sit.astype(np.float32), sk.astype(np.float32)
-        src = SimpleNamespace(wrows=A["wrows"], wrows_add=A["wrows_add"], wrows_known=A["wrows_known"], erows=er.astype(np.float32),
-                              erows_known=ek.astype(np.float32), sit=self.sit, sit_known=self.sit_known)
-        return side30f_.pack(src, tables, x=x, x_names=x_names)
-
-    def tick(self, net, sb, tin, ah_L, yaw, trk_mod):
-        """the brain ticked: its answers held for the fill until the next tick"""
-        ans = fill30f_.answers(net, sb, ah_L)
-        self.trk, self.trk_x = fill30f_.tracker_answers(trk_mod, tin)
-        ans.update(trk=self.trk, trk_x=self.trk_x)
-        self.ans = ans
-        self.yaw_tick = np.asarray(yaw, np.float64).copy()
-        self.known[:] = True
-
-    def after_step(self, efp_r, trow, owned_ix, ammo_ix, alive, in_view, game_start, lost_now):
-        """after the network's step: the price fed by the every-frame part's worth (damage points), faded; the stack short. trow [n, 9, cols]
-        his rows as read (owned and ammo by their columns: a weapon with an ammo share of 0 he lacks)"""
-        has = np.asarray(trow[:, :, owned_ix]) > 0.5
-        ammo = (np.asarray(trow[:, :, ammo_ix]) > 0.0).astype(np.float64)
-        est = np.asarray(efp_r[..., 0], np.float64) * 100.0
-        self.price = fill30f_.price_step(self.price, est, has, ammo, alive, in_view, game_start)
-        self.price_in = fill30f_.price_input(self.price, has, ammo, self.map_has)
-        self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
-
-    def h2_seat(self):
-        return fill30f_.h2_seat(self.price_in, self.short, self.trk, self.trk_x)
-
-    def lever_seat(self):
-        return fill30f_.lever_seat(self.price_in, self.short, self.sit, self.sit_known, self.trk_x)
+# (3.0f) The seat's side of the side tables, the price, the stack he was short by, the item facts and the rail's floor run in THE ONE SEAT
+# RUNNER, teacher/seat30f.py SeatRunner (rule 9: the checks' player and the server call the same; stage S6 moved it there from here).
 
 
 def f30_pack_known(trow, terow, tsit, nv):
@@ -305,7 +241,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     if rs.F30:
         _init_f30(ctx, rs, net, C, T, N, dev)
     rs.D30_ = torch.zeros(24, dtype=torch.float64, device=dev)
-    rs.WKEEP_ = torch.zeros(2, 2, dtype=torch.float64, device=dev)   # (3.0e, a readout) the weapon key's p(no switch), by kind of round
+    rs.WKEEP_ = torch.zeros(2, dtype=torch.float64, device=dev)   # (3.0e, a readout) the weapon key's p(no switch): its sum, the seat-frames
     rs.TMU_ = None
     rs.ALLN_ = torch.arange(N, device=dev)
     rs.ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
@@ -318,13 +254,12 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f30_arr = C["f30"]
     rs.FS = C.get("f30_seats")
     if rs.FS is None:
-        rs.FS = C["f30_seats"] = Side30f(N, C["f30_map_has"])
+        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N, C["f30_map_has"])
     cfg = net.side.cfg
     tb = cfg["tables"]
     rs.F30_NV = (len(tb["row"]), len(tb["erow"]), len(tb["sit"]))
     rs.F30_KB = (9 * rs.F30_NV[0] + 9 * rs.F30_NV[1] + rs.F30_NV[2] + 7) // 8
-    rs.F30_OWN = list(tb["row"]).index("owned")
-    rs.F30_AMMO = list(tb["row"]).index("ammo")
+    rs.F30_OWN, rs.F30_AMMO = seat30f_.owned_ammo_ix(tb)
     rs.F30_TOWN = tb.get("town") is not None
     net.side.wfade.fill_(float(ctx.a.wfade))                 # (ANSWERS 5) the old weapon scores' share this rollout plays (the run's clock)
     rs.f_trow = torch.zeros(T, N, 9, rs.F30_NV[0], dtype=torch.float16)
@@ -468,8 +403,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rs.TL0_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float().clone()
             fl_ = rs.PFLS_
             if rs.F30:                                       # (3.0f, card 3e) the rail target's floor where his rail price is above zero
-                prg_ = torch.from_numpy(rs.FS.price_in[:, 1].astype(np.float32)).to(dev) * rs.MINE_P
-                fl_ = h2t_.target_floor(rs.PFLS_ if torch.is_tensor(rs.PFLS_) else float(rs.PFLS_), prg_, rs.NI_H).to(dev)
+                fl_ = rs.FS.floor(rs.PFLS_ if torch.is_tensor(rs.PFLS_) else float(rs.PFLS_), rs.NI_H, mine=rs.MINE_P).to(dev)
             pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, fl_)
             logits = head2_.add_bias(logits, pv_ * rs.MINE_P[:, None], ctx.HD_I0)
             rs.b_pull[t] = (pv_ * rs.MINE_P[:, None]).half()
