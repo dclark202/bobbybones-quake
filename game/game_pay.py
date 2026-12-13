@@ -10,7 +10,7 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
 
     def _step_costs_sounds_and_counters(self, rec):
         """The pay begins (the jerk cost, the books); the sound clocks; jumps and teleports heard; the speed history; this
-        frame's fall damage worked out; the weapon-switch and blind-fire costs; the frame's counters; the movement rounds' pay.
+        frame's fall damage worked out; the blind-fire cost; the frame's counters; the movement rounds' pay.
         Reads from the step's record: fire, jerk, n_seats, policy, seat_kind, state, state_before, switched, waiting, walk, way_left
         Hands on: fall_dmg, fallers, pay_game, reward, way_left
         Changes on the game: pain_t, phi, r_long, shot_t, snd_t, sp_hist, stats, trail_t, wb_cb"""
@@ -39,10 +39,8 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
         if rec.waiting is not None:                                 # (RESPAWN_QL) a body waiting to respawn takes no fall damage
             rec.fall_dmg = np.where(rec.waiting, 0.0, rec.fall_dmg)
         rec.fallers = np.nonzero(rec.fall_dmg > 0)[0]
-        rec.reward -= SWITCH_COST * COST_FIRE_W * rec.switched
-        # his weapon switches, counted whatever the switch cost is (FADE_V takes it to 0)
+        # his weapon switches, counted
         self.stats["w_switch"] = self.stats.get("w_switch", 0.0) + float(np.sum(np.asarray(rec.switched) * (self.script == 0)))
-        self._ps("weapon_switch", rec.reward)
         self._ps("hop", rec.reward)
         blind = rec.fire & (self.seen_t > 1.0) & (rec.seat_kind != MOVE)
         if BLIND_RULE:                                       # (rockets by where they land, below; plasma and grenades free)
@@ -168,26 +166,21 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
         taken = dmg_taken + rec.fall_dmg                            # from the opponent, own splash and falls alike
         self.stats["soak"] += float(self.soak[self.script == 0].sum())
         self.soak[:] = 0.0
-        # (3.0e, LG_DMG_PAY; owner 12-11: dealt only) a lightning point he deals pays lg_dmg_pay x a point's pay (lg_dealt: the frame's
-        # lightning points, the damage book's); a lightning point he takes costs what every other enemy point costs. The damage pay below
-        # is the one place a point is paid
-        lg_off = 1.0 - float(self.lg_dmg_pay)
-        dealt_paid = dealt - lg_off * rec.damage_book["lg_dealt"]    # (in dealt's own type: at lg_dmg_pay 1 the very numbers of before)
         if DMG_ENEMY_ONLY:                                   # (the weight on an enemy's damage, and (3.0e) on his own splash: falls and
             taken_cost = (np.asarray(taken, np.float64)      # hazards at full cost)
                           - (1.0 - self.dmg_taken_w) * (np.asarray(rec.damage_book["dmg_enemy"], np.float64)
                                                         + np.asarray(rec.damage_book["dmg_self"], np.float64)))
-            rec.reward += (self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)).astype(np.float32)
-            self.wb_cb += self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)
+            rec.reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)).astype(np.float32)
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt_paid)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
                 self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * taken_cost)
         else:
             taken_cost = self.dmg_taken_w * np.asarray(taken, np.float64)
-            rec.reward += (self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)).astype(np.float32)   # taken against dealt
-            self.wb_cb += self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)   # (WIN_W: combat)
+            rec.reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)).astype(np.float32)   # taken against dealt
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)   # (WIN_W: combat)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt_paid)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
                 self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * taken_cost)
         if NEAR_MISS:                                        # the near misses of this frame: paid to the shooter, charged to the enemy (never in dealt)
             rec.reward += self.nm_pay[:len(rec.reward)].astype(rec.reward.dtype)
@@ -273,9 +266,8 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
             off_node_s = _norm(route.nodes[node] - rec.state[:, :3], axis=1) / 320.0
             item_up = self.item_up[np.arange(rec.n_seats) // (self._others_arr().shape[1] + 1)]
             rec.way_left = np.full(rec.n_seats, 15.0, np.float32)
-            absent = self.lgpg_absent()                      # (3.0e) an item that does not exist for him is none of his to go for
             for goal, label in enumerate(self.route_goal):
-                usable = item_up[:, self.route_item[goal]] & ~absent[:rec.n_seats, self.route_item[goal]] & (
+                usable = item_up[:, self.route_item[goal]] & (
                     (self.hp < 200)
                     if label == "MH"
                     else (self.armor < 200) if label == "RA" else ~self.has[:, WEAPONS.index(label.lower())]

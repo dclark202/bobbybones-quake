@@ -203,7 +203,7 @@ class GameCFWeaponPart:
             dry = self._cf_dry = _Dry(self)
         n = len(s)
         st = dict(dmg_taken=np.zeros(n, np.float32), dmg_enemy=np.zeros(n, np.float32), dmg_self=np.zeros(n, np.float32),
-                  lg_dealt=np.zeros(n, np.float32), attacker=np.full(n, -1), kill_w={}, kicked=False, by={}, killer=np.full(n, -1))
+                  attacker=np.full(n, -1), kill_w={}, kicked=False, by={}, killer=np.full(n, -1))
         GameWeaponsProjPart._explode(dry, int(seat), int(wpn), ep, direct_on, hit_dir, s, st, back=back)
         if self.cf.log is not None:                          # (a test's record of the bursts: tests/f30)
             self.cf.log.append((self.cf.t, int(seat), int(wpn), np.array(ep, np.float32), direct_on, float(st["dmg_enemy"][en]),

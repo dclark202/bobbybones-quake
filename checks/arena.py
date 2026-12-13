@@ -8,8 +8,8 @@ are duel_eval's, unchanged in meaning.
     python -m checks.arena <job.json> <out.json>
 
 A job (json): settings (a settings file's path), player (the [player] block laid over it, or null: the file's own), map, games (two-seat
-matches in the game), minutes, seed, he / opp (save paths), swap (he on the odd seats), seat_settings (each side's own target hold,
-free contact, weapon choice and delays: {"he": {...}, "opp": {...}}, as the first repository's check gave them per seat), blocks
+matches in the game), minutes, seed, he / opp (save paths), swap (he on the odd seats), seat_settings (each side's own free contact,
+weapon choice and delays: {"he": {...}, "opp": {...}}, as the first repository's check gave them per seat), blocks
 (each side's save's whole [player] block as one table: {"he": {...}, "opp": {...}}). The games play on the CPU (checks/torch_seats.py device()).
 
 What the first repository's play() did that is not here: the scripted opponents (a check here is two saved players), the measuring hooks
@@ -122,7 +122,7 @@ def play(job):
     sw_ = int(swap)
     he_s, op_s = np.arange(sw_, env.n, 2), np.arange(1 - sw_, env.n, 2)
     set_ = set_delays(E, env, [(he_s, ss["he"]["react_ms"], ss["he"]["acquire_ms"]), (op_s, ss["opp"]["react_ms"], ss["opp"]["acquire_ms"])])
-    for attr, key, base in (("hold_seat", "hold", E.INTENT_HOLD), ("contact_seat", "contact", E.CONTACT_FREE), ("wown_seat", "wown", E.WEAPON_OWN)):
+    for attr, key, base in (("contact_seat", "contact", E.CONTACT_FREE), ("wown_seat", "wown", E.WEAPON_OWN)):
         v_ = np.full(env.n, float(base), np.float32)
         v_[he_s], v_[op_s] = float(ss["he"][key]), float(ss["opp"][key])
         setattr(env, attr, v_)
@@ -177,11 +177,11 @@ def play(job):
                       "pick_drop_new", "self_dmg", "fall_dmg", "lob", "sc_frags_w"]
           + [w + x for w in E.WEAPONS for x in ("_frags", "_shots", "_hits")] if k in env.stats]
     for k_, n_, on_ in (("big_seq", 6, bool(E.BIG_PICK_SEQ)), ("rg_far", 4, E.RG_FAR_PRICE > 0),
-                        ("weapon_own", 2, bool(E.WEAPON_FREE)), ("keep", 16, hasattr(env, "keep_feat")),
+                        ("weapon_own", 2, bool(E.WEAPON_FREE)),
                         ("keep2", 14, hasattr(env, "kown")), ("cmb", 1 + 4 * len(E.CMB_KINDS), bool(E.COMBAT))):
         if on_:
             env.stats.setdefault(k_, np.zeros(n_))
-    SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb") if k in env.stats]
+    SK += [k for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep2", "cmb") if k in env.stats]
     st0 = {k: np.array(env.stats[k], np.float64).copy() for k in SK}
     side = (np.arange(n) + int(swap)) % 2
     from checks.d30_readouts import Watch                     # (3.0d) the card's readouts (docs/runs/3.0d/CARD.md) at every check, both sides (checks/d30_readouts.py)
@@ -326,7 +326,7 @@ def play(job):
         if t + 1 == REG:                                     # the regulation's end: its readouts, as the first repository's check kept them
             import copy as _cp
             kills_reg, vr_keys = kills.copy(), np.asarray(env.seat_keys, np.float64).copy()
-            ws_reg = np.asarray(env.wsplit, np.float64).copy()   # (3.0e) the weapon readouts by kind of round (game/lgpg.py), by seat
+            ws_reg = np.asarray(env.wsplit, np.float64).copy()   # (3.0e) the weapon readouts (game/weapon_readouts.py), by seat
             reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first], {k: np.array(env.stats[k], np.float64).copy() for k in SK})
     if not (game_frames >= REG).all():
         raise RuntimeError("games shorter than the regulation: {}".format(game_frames.tolist()))

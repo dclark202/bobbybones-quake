@@ -18,7 +18,7 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             ins_ctg, ins_cur, ins_cwh, ins_dead_t, ins_drill, ins_drill_arm, ins_drill_t, ins_drill_w, ins_dtick, ins_dw, ins_gap,
             ins_heard_t, ins_in, ins_noise, ins_norow, ins_o, ins_ook, ins_p, ins_pain_p, ins_pok, ins_q, ins_rng, ins_rt, ins_rt_ok,
             ins_s0, ins_s00, ins_sok, ins_spfire, ins_spk, ins_spn, ins_st, ins_t, ins_tg, ins_unseen, ins_v, ins_vis_t, ins_w,
-            ins_wake_f, ins_when, ins_when0, int_tick, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
+            ins_wake_f, ins_when, ins_when0, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
             intent_live, intent_new, intent_paid, intent_phi, intent_phi0, intent_seek, intent_t, intent_teach, item_loss, item_seek,
             keep_in, keep_live, khit_t, kown, kqown, ks_b0, ks_b0k, ks_out, ks_s0, ks_s0k, ks_tick, last_spawn, nm_bud, nm_pay, out_qt,
             route_item, seek_phi"""
@@ -38,9 +38,9 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.intent_changed = np.zeros(self.n, bool)
         self.intent_new = np.ones(self.n, bool)             # just spawned: read the head at once
         self.intent_done = np.zeros(self.n, bool)           # the chosen item was taken since the choice
-        self.keep_in = None                                 # the keep column of this frame (None: the lock rule)
+        self.keep_in = None                                 # the keep column of this frame (None: every frame a reading)
         self.keep_live = np.zeros(self.n, bool)             # the readings his keep choice decided
-        self.kown = np.zeros(self.n, bool)                  # this second of his readings is the keep choice's (the coin at his last lock reading)
+        self.kown = np.zeros(self.n, bool)                  # his readings are the keep choice's (its coin on this frame)
         self.kqown = np.zeros(self.n, bool)                 # ... and its quiet readings the quiet layer's (the quiet coin there)
         self.ks_b0 = np.zeros((self.n, 3), np.float32)      # his belief of the enemy's place when the target was chosen,
         self.ks_b0k = np.zeros(self.n, bool)                # whether he had one, his believed stack of the enemy then and whether he had one,
@@ -132,7 +132,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.ins_rt_ok = False
         self.ins_dtick = 0
         self.ins_rng = np.random.default_rng(int(su.seed) + 772101)    # the drills' own stream
-        self.int_tick = 0
         self.intent_seek = 0.0                              # reward per second of the chosen way gained
         self.item_loss = 0.5                                # an enemy's mega or red costs this share of its pickup reward
 

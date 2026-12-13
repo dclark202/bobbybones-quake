@@ -71,9 +71,8 @@ GROUP = Group('weapon choice', "what he needs to choose a weapon: the enemy in t
                         "the same, up-down (Quake's sign: + = down)", 'degrees per frame / 30', 'not clipped', 'own state', False,
                         0.000141742, 0.0314109),
                   Input('nearest lightning gun: exists',
-                        "1 when the map has a lightning gun and it exists for him; 0 on a map without one, for a seat whose LG_PG_IN_GAME "
-                        "is off and in a round without lightning and plasma (game/lgpg.py; as the other slots' 'exists', game_inputs."
-                        "_item_blocks, which the lightning gun's slot has not)", 'flag', '0 or 1', 'map knowledge', False, 0.588232, 0.492154),
+                        "1 when the map has a lightning gun; 0 on a map without one (as the other slots' 'exists', game_inputs._item_blocks, "
+                        "which the lightning gun's slot has not)", 'flag', '0 or 1', 'map knowledge', False, 0.588232, 0.492154),
               ))
 
 
@@ -135,8 +134,8 @@ class GameWeaponChoicePart:
         turn = getattr(self, "view_turn", None)
         if turn is not None:
             out[:, 8:10] = np.asarray(turn[:n_seats], np.float32) / TURN_SCALE
-        # the lightning gun exists for him (owner 12-11: "we just need to null the weapon")
+        # the map has a lightning gun
         from game_base3 import SLOTS
-        out[:, 10] = float(len(self.slot_items[SLOTS.index("LG")]) > 0) * ~self.lgpg_off()[:n_seats]
+        out[:, 10] = float(len(self.slot_items[SLOTS.index("LG")]) > 0)
         return out
 

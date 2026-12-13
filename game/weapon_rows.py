@@ -162,7 +162,7 @@ AFTER_COLUMNS = tuple(x[0] for x in AFTER)
 def after_turn(raw, dyaw, dpitch):
     """(W-128) the trigger's facts after the turn: raw [seats, len(AIM_RAW)] the aim point's raw numbers of the weapon that will be in his
     hand (waim's row; or [seats, 9, len(AIM_RAW)] every weapon's, dyaw and dpitch then [seats, 1]), dyaw, dpitch [seats] how far his view
-    will have moved (or has moved: game/lgpg.py's readouts) when a shot leaves (game_hand.shot_view_change) -> [..., len(AFTER)] float32"""
+    will have moved (or has moved: game/weapon_readouts.py) when a shot leaves (game_hand.shot_view_change) -> [..., len(AFTER)] float32"""
     raw = np.asarray(raw, np.float64)
     ok = raw[..., 4] > 0.5
     yaw = (raw[..., 0] - np.asarray(dyaw, np.float64) + 180.0) % 360.0 - 180.0     # (wrapped: an aim point behind him stays behind him)
@@ -329,10 +329,10 @@ class GameWeaponRowsPart:
         R[:, :, c("seconds until it could fire")] = np.minimum(np.where(np.isfinite(secs), secs, READY_CAP) / READY_CAP, 1.0)
         R[:, :, c("ammo")] = np.where(weapons[None, :] == G, 1.0, ammo / np.asarray(AMMO_MAX, np.float64)[None, :])
         # ---- the enemy's place, seen or believed (the group "weapon choice"'s)
-        self.wr_seen = np.zeros(n, bool)                     # (the enemy noticed in view, he alive: read by game/lgpg.py's readouts)
+        self.wr_seen = np.zeros(n, bool)                     # (the enemy noticed in view, he alive: read by game/weapon_readouts.py)
         self.waim = np.zeros((n, NW, len(AIM_RAW)), np.float32)   # (the aim point's raw numbers, for the trigger's facts after the turn)
         self.wr_now = np.zeros((n, 3), np.float32)
-        self.wr_pitch0 = np.asarray(self.pitch[:n], np.float64).copy()   # (his pitch as the rows read it: game/lgpg.py's readouts)
+        self.wr_pitch0 = np.asarray(self.pitch[:n], np.float64).copy()   # (his pitch as the rows read it: game/weapon_readouts.py)
         if any_on:
             self.waim_floor = np.zeros((n, len(AIM_RAW)), np.float32)
             self.wrows_add = np.zeros((n, NW, len(ADD)), np.float32)

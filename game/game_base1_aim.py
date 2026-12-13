@@ -28,14 +28,14 @@ LOADOUTS = {   # weapons owned at spawn, ammo
     "mg": ((), {MG: 100}),
 }
 # forward, strafe, vertical (none / jump / crouch), turn, pitch, fire, weapon (keep/...), walk
-# Intention (2026-10-06, v8): an explicit choice of what to go for, read once a second (INTENT_EVERY frames, staggered
-# by player) and held in between: nothing, the mega, the red armor, the rocket launcher, the railgun, the lightning
+# Intention (2026-10-06, v8): an explicit choice of what to go for (v8: read once a second and held in between; 3.0f S0: that
+# reading and the hold are deleted, intend() reads it at his keep readings, five a second, see below): nothing, the mega, the red armor, the rocket launcher, the railgun, the lightning
 # gun. Changing it costs INTENT_SWITCH. Travel toward the chosen item pays (env.intent_seek per second of the way
 # gained, while the item is up or comes up before he gets there), taking it pays env.item_reward. The choice is an
 # input back to him, with the way to it, so "follow the arrow" is easy and "which arrow" is the decision.
-# (Corrected 2026-12-05: the above is v8's design. What runs now: "once a second" is the lock rule only, for a seat with
-# no keep column; with the trainer's held draw (--held 1, HELD_G; 2.1c on, 3.0a at HELD_G 1) the keep column makes every
-# head tick (every HEAD_EVERY = 8 frames, five a second) a reading, and the target changes there when his scores plus the
+# (Corrected 2026-12-05: the above is v8's design. What runs now: with the trainer's held draw (--held 1, HELD_G; 2.1c on, 3.0a
+# at HELD_G 1) the keep column makes every head tick (every HEAD_EVERY = 8 frames, five a second) a reading (3.0f S0: the lock
+# rule of a seat with no keep column deleted: such a seat is read every frame), and the target changes there when his scores plus the
 # trip's held random numbers put another first (intend()). INTENT_SWITCH is unset 0.02 but 0 since 1.5a (3.0a: 0). The
 # travel pay is intent_seek x item_reward x the item's INTENT_VALUE: 3.0a's command has --item-reward 0, so the way and
 # the pickup pay nothing through it; items are paid by the point (ITEM_PT_LO / ITEM_PT_HI) and BIG_PICK_SEQ.)
@@ -68,12 +68,9 @@ FIGHT_TARGET = False
 # network always drives: his legs are a branch of his own network that reads the way (legs_prep, LEGS_IN) and feeds
 # what it suggests into his own key choices (the trainer's --legs-feat, --legs-gate). Within HOLD_R of the place there
 # is no way, so the branch is given nothing (_legs_who); outside it the way back is given again and he walks it or not
-# by his own choice. With the trainer's held draw the hold below is not INTENT_HOLD's: see the note under INTENTS.)
-# Before he has reached it the choice holds as an item's does (INTENT_HOLD), unless TARGETS_FREE=1: then a place
-# can be left at any reading, as "nothing" can. TARGETS_FREE=2 (2026-10-12): a place is left at any reading for an
-# ITEM and for nothing else (a place held for 8 s cost him the mega: a place opened at 5% of his readings was 22% of
-# his time and 38% of the frags against the same network on Blood Run); so an item is chosen when he would have
-# chosen it from "nothing", and a place is not dropped for "nothing" or another place at the next reading. Nothing is paid for it: no pay for the way, none for speed on it, no
+# by his own choice. With the trainer's held draw there is no hold (3.0f S0: the lock, INTENT_HOLD, deleted).)
+# (v8 to 3.0e: before he had reached it the choice held as an item's did (INTENT_HOLD), and TARGETS_FREE let a place be
+# left at a reading for an item; both deleted with the lock in 3.0f S0.) Nothing is paid for it: no pay for the way, none for speed on it, no
 # pay for being there, and leaving it costs nothing (INTENT_SWITCH is not charged). In an item run or a jump run the
 # target is given, so a place is never one there. The item rule's lesson (intent_teach, the intention's teacher): where
 # the rule names no item its label is -1 with the switch on, and the trainer leaves such a frame out, so that what he
@@ -82,7 +79,6 @@ FIGHT_TARGET = False
 # A game server's plugin, which does not call step(): note_holds() every frame (the place reached).
 HOLD_INTENT, HOLD_SLOTS = 9, 8                             # the first place among the intentions; how many
 TARGETS = True
-TARGETS_FREE = int(S.TARGETS_FREE)
 #   WEAPON_FREE=1  (v0.5.0, a PLAY_VAR; owner 2026-10-26: "Make the loophole fix") a weapon he holds is no target. Weapons come
 #                  back every 5 s and a chosen weapon, once taken, stayed his "done" target with his way and legs still pointing
 #                  at its spawn; choosing it again began no new trip. So a weapon was a free "hold this spawn" order: v0.4.4 sat
@@ -102,7 +98,7 @@ WEAPON_OWN = True
 # v0.5.0's other loophole fixes (owner, 2026-10-26, the audit of v0.4.4's simulator; RESULTS 2026-10-26), each off by default:
 #   SPEED_LOS=1        the speed pay (SPEED_PAY) only while the enemy is out of his LINE OF SIGHT: before, out of his view cone
 #                      was enough, so facing away from the enemy kept it coming (a pay for not looking)
-#   GONE_BELIEF=1      a choice held for INTENT_HOLD is let go early when its item is gone and not back in time ("gone"):
+#   GONE_BELIEF=1      (v0.5.0; its hold, INTENT_HOLD, deleted in 3.0f S0) a choice is ended when its item is gone and not back in time ("gone"):
 #                      judged by what he knows of the item (ITEM_BELIEF's bel_t), not the truth (a free probe of the item
 #                      clocks out of his sight: a new reading taken early meant "it was taken")
 #   TELEFRAG=1         a teleport that comes out on the other player kills him (the game's G_KillBox; the frag is the
@@ -127,10 +123,10 @@ assert INTENTS[HOLD_INTENT] == "H1" and len(INTENTS) == HOLD_INTENT + HOLD_SLOTS
 # that is his legs: make it again when that network or the walking map changes); a map without the file has no second
 # or third ways. WAY_UNTESTED=1 takes the ways that were never measured too (the tool's own passes, and checks).
 #   The choice: one more output, the last (WAY_HEAD; N_WAYS choices: the shortest, the second, the third), read on the
-# frames the intention is read and only on them (intend(): its tick, and INTENT_HOLD holds both), and held between.
+# frames the intention is read and only on them (intend()), and held between.
 # So the way is chosen with the target; at a later reading he may keep the target and change the way, which is no
 # change of intention: nothing is charged (INTENT_SWITCH), nothing given back, the trip and its seconds go on (and
-# INTENT_HOLD, which counts from the target's choice, does not start again). In an item run or a jump run the way is
+# the target's age does not start again). In an item run or a jump run the way is
 # the shortest. A scripted player's way is the shortest.
 #   What follows the way: the inputs "his way" (seconds to go, the next step: _intent), his legs (the movement
 # network is shown that set's steps and seconds: copies of its own field made the same way, _move_ways), the trip's pay
@@ -157,7 +153,6 @@ assert INTENTS[HOLD_INTENT] == "H1" and len(INTENTS) == HOLD_INTENT + HOLD_SLOTS
 WAYS = False
 WAY_HEAD, N_WAYS = 12, 3
 WT_EVERY, WT_MAX, WT_MIN_S, WT_MAX_S = 4, 202, 1.0, 20.0   # a trip's path: a point every WT_EVERY frames, at most WT_MAX; the trips that count
-INTENT_EVERY = 40
 INTENT_SWITCH = S.INTENT_SWITCH     # (1.4b, owner 2026-11-03: the switch cost "can just go") a change of target's cost; unset: 0.02
 BLIND_FIRE_W = S.BLIND_FIRE_W        # (1.4c, owner 2026-11-04: "make sure its out in 1.4c") a factor on BLIND_FIRE_COST; unset: 1
 # (1.7, owner 2026-11-04 night and 11-05: "chase an enemy, decide to cut the enemy off X seconds into the future, decide to hold
@@ -313,7 +308,7 @@ AHEAD_IN = True
 # (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the
 # hands' and every learner's) is the judge WITH the items (wh_raw), not the item-blind judge (wb_raw). Off: as before, to the bit
 JUDGE_PAY = S.JUDGE_PAY
-# (12:50) A choice holds for INTENT_HOLD seconds unless the item was taken or he died ("none" can be left at any read);
+# (12:50; its hold, INTENT_HOLD, deleted in 3.0f S0) A choice holds unless the item was taken or he died;
 # the way to the chosen item is worth its pickup (INTENT_VALUE x env.item_reward), paid in parts as the way is gained,
 # so a whole trip never pays more than the item itself.
 # Pay for keeping a stack (owner, 2026-10-07: "good players maintain stack; bad players spawn and immediately start

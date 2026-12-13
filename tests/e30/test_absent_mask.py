@@ -9,21 +9,20 @@ mask take out exactly the targets that lead nowhere for the whole round, and not
     python -m tests.e30.test_absent_mask [--frames 3000]
 
 1. the game's answer against the truth made apart from it, on every frame of --frames on Lost World (no railgun), Campgrounds (no second
-   yellow armor) and Toxicity (every item), each with match 0 played as a round without lightning and plasma, a seat of match 1 with
-   LG_PG_IN_GAME false and the other matches the real game, later rounds drawn with or without the two at 0.5, random actions: for every seat and target, absent equals "no item of the
-   kind exists for him" (the map's items by kind, as the route goals are made, less the items lgpg_absent takes from him) or "a holding
-   place past the map's"; observe()'s tabsent is target_absent; every 50th frame _trip_goal from where each seat stands gives -1 for
+   yellow armor) and Toxicity (every item), random actions: for every seat and target, absent equals "no item of the kind exists on the
+   map" (the map's items by kind, as the route goals are made) or "a holding place past the map's" (3.0f S0: 3.0e's rounds without
+   lightning and plasma deleted); observe()'s tabsent is target_absent; every 50th frame _trip_goal from where each seat stands gives -1 for
    exactly the absent item and holding-place targets; a target whose item is taken (every item of the kind gone) is not absent; his
    inputs: "nearest railgun: exists" and "nearest lightning gun: exists" are 1 - absent on every frame, while the second yellow armor
    (and the mega, the red armor, the rocket launcher, the first yellow armor, the holding places) has no such input (its travel time,
    0 where it is absent, is printed beside its value where it is not): his inputs do not carry the answer for every target, so it is
    shipped beside them;
 2. the mask on the network: TP.load sets absent_on from the block (his start save true; the control, 3.0d's end false); on real frames
-   (the checks' player, his start save against the control, Lost World without lightning and plasma, Campgrounds): every absent target's
+   (the checks' player, his start save against the control, Lost World, Campgrounds): every absent target's
    score out of Policy.step exactly ABSENT_OUT, every other score equal to the unmasked step's to the bit; a network whose mask is off
    gives the same scores with or without the array, to the bit; a network whose mask is on refuses a frame without the array;
 3. the draws: a million of the frame's draw (draw30.frame) and a million of the held draw's Gumbel pick, from the checks' player's final
-   scores (after the pull and the lever) of the frame and seat where the lightning gun target had its largest chance unmasked: the
+   scores (after the pull and the lever) of the frame and seat where the railgun target (absent on Lost World) had its largest chance unmasked: the
    absent targets 0 times;
 4. the server's trace (TracedStep, the array an argument): its logits equal the eager step's to the bit with the absent targets at
    ABSENT_OUT; the array is in the trace's key;
@@ -47,8 +46,7 @@ MAPS = ("lostworld", "campgrounds", "toxicity")
 
 def kind_truth(env, E):
     """[seats, len(INTENTS)] bool made apart from target_absent: the item kinds with no item for the seat (the map's items labelled as
-    _setup_routes labels them, the second yellow armor the map's second; less the items lgpg_absent takes from him) and the holding
-    places past the map's"""
+    _setup_routes labels them, the second yellow armor the map's second) and the holding places past the map's"""
     import numpy as np
     n, I = env.n, E.INTENTS
     labels, ya = [], 0
@@ -58,12 +56,11 @@ def kind_truth(env, E):
             ya += 1
             lab = "YA" if ya == 1 else ("YA2" if ya == 2 else None)
         labels.append(lab)
-    gone = env.lgpg_absent()                                 # [seats, items]
     out = np.zeros((n, len(I)), bool)
     for k, lab in enumerate(I):
         if lab in E.ROUTE_ITEMS:
             mine = np.array([lb == lab for lb in labels], bool)
-            out[:, k] = (mine[None, :] & ~gone).sum(1) == 0
+            out[:, k] = int(mine.sum()) == 0
         elif k >= E.HOLD_INTENT:
             out[:, k] = (k - E.HOLD_INTENT) >= len(env.hold_pos)
     return out
@@ -79,12 +76,7 @@ def part1(E, frames, rng):
     ya2 = dict(zero_absent=0, absent=0, zero_present=0, present=0)
     for mp in MAPS:
         env = E.new_game(mp, 4, 11)
-        env.no_lgpg_p = 0.5                                  # (the rounds that follow: drawn with or without the two, as in 3.0e's run)
         G = 2
-        env.lgpg_round[:] = False
-        env.lgpg_round[0] = True                             # (match 0: a round without lightning and plasma)
-        env.set_seat_block(np.array([2]), dict(LG_PG_IN_GAME=False))   # (match 1's first seat: his LG_PG_IN_GAME off)
-        env.lgpg_strip(np.arange(env.n))
         groups = env.observe()
         bad = dict(truth=0, observe=0, trip=0, rg_input=0, lg_input=0)
         n_tr, n_taken, n_taken_absent = 0, 0, 0
@@ -129,8 +121,6 @@ def part1(E, frames, rng):
                     mp, frames, env.n, n_tr, bad, names))
         C.check(n_taken_absent == 0, "{}: a kind with every item taken is not absent: {} seat-frames with every item of a present kind "
                                      "taken, {} of them absent".format(mp, n_taken, n_taken_absent))
-        C.check(bool(seen_absent[I.index("LG")] > 0), "{}: the lightning gun target absent where it does not exist for him on {} of {} "
-                                                      "seat-frames".format(mp, int(seen_absent[I.index("LG")]), frames * env.n))
         if mp == "lostworld":
             C.check(bool(seen_absent[I.index("RG")] == frames * env.n),
                     "Lost World: the railgun target absent on every seat-frame ({})".format(int(seen_absent[I.index("RG")])))
@@ -163,15 +153,13 @@ def part2to4(E, main_root, frames):
             "3.0d's end (its block lacks the name): the network's own settings say no mask")
     best = dict(p=-1.0)
     stats = dict(rows=0, absent=0, out_bad=0, keep_bad=0, off_bad=0, p_max=0.0)
-    for mp, lgpg in (("lostworld", True), ("campgrounds", False)):
+    for mp in ("lostworld", "campgrounds"):
         env = E.new_game(mp, 2, 5)
-        env.no_lgpg_p = 1.0 if lgpg else 0.0                 # (every round drawn without the two on Lost World here, with them on Campgrounds)
         n = env.n
         sides = [(np.arange(0, n, 2), he), (np.arange(1, n, 2), op)]
         for seats, s in sides:
             s.start(len(seats))
         groups, _, _, _ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
-        C.check(bool(env.lgpg_round.all()) == lgpg, "{}: every round {} lightning and plasma".format(mp, "without" if lgpg else "with"))
         TT = torch.tensor(np.asarray(E.TURN, np.float32))
         PT = torch.tensor(np.asarray(E.PITCH, np.float32))
         lean = torch.zeros(n, 2, dtype=torch.float64)
@@ -216,7 +204,7 @@ def part2to4(E, main_root, frames):
                     p = torch.softmax(lg[:, t0:t0 + nt].double(), -1)
                     stats["p_max"] = max(stats["p_max"], float(p[ab].max()) if bool(ab.any()) else 0.0)
                     pu = torch.softmax(cap["un"][:, t0:t0 + nt].double(), -1)
-                    j = I.index("LG")
+                    j = I.index("RG")
                     if bool(ab[:, j].any()):
                         r = int(torch.argmax(torch.where(ab[:, j], pu[:, j], torch.full_like(pu[:, j], -1.0))))
                         if float(pu[r, j]) > best["p"]:
@@ -232,7 +220,7 @@ def part2to4(E, main_root, frames):
                 a[seats] = s.post(out["act"][out["groups"][i].rows])
             groups, _, _, _ = env.step(a)
     C.check(stats["absent"] > 0 and stats["out_bad"] == 0 and stats["keep_bad"] == 0,
-            "Policy.step on {} of his seat-frames (Lost World without lightning and plasma, Campgrounds): {} absent seat-targets, {} not at "
+            "Policy.step on {} of his seat-frames (Lost World, Campgrounds): {} absent seat-targets, {} not at "
             "ABSENT_OUT; every other score the unmasked step's to the bit ({} differ)".format(
                 stats["rows"], stats["absent"], stats["out_bad"], stats["keep_bad"]))
     C.check(stats["off_bad"] == 0, "a network whose mask is off: the scores with the array and without it equal to the bit ({} differ)".format(
@@ -262,14 +250,11 @@ def part2to4(E, main_root, frames):
         gn = -torch.log(-torch.log(torch.rand(N, nt, generator=torch.Generator().manual_seed(30 + k)).clamp(1e-12, 1.0 - 1e-7)))
         held += int(np.isin((torch.log_softmax(li, -1) + gn).argmax(-1).numpy(), abs_idx).sum())
     C.check(hits == 0 and held == 0,
-            "{} frame draws and {} held-draw picks from the row where the lightning gun target's unmasked chance was largest ({:.4f}, {}, "
+            "{} frame draws and {} held-draw picks from the row where the railgun target's unmasked chance was largest ({:.4f}, {}, "
             "frame {}; absent there: {}): absent targets drawn {} and {} times".format(
                 drawn, K * N, best["p"], best["map"], best["t"], [I[j] for j in abs_idx], hits, held))
     # 4. the server's trace
     env = E.new_game("lostworld", 1, 7)
-    env.no_lgpg_p = 1.0
-    env.lgpg_round[:] = True
-    env.lgpg_strip(np.arange(env.n))
     groups = env.observe()
     seats = np.array([0])
     he.start(1)

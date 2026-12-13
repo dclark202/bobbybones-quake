@@ -248,7 +248,7 @@ def seat_table(v, doc):
         i, j = e.find("{"), e.find("}")
         if i >= 0 and [c.strip() for c in e[i + 1:j].split(",")] == ["he", "opponent"]:
             for rest in RF.expand(e[j + 1:]):
-                rows.append([rest.lstrip(".").replace("weapons_by_round.", ""),
+                rows.append([rest.lstrip(".").replace("weapons.", ""),
                              R.fmt(RF.get_path(doc, e[:i] + "he" + rest)), R.fmt(RF.get_path(doc, e[:i] + "opponent" + rest))])
         else:
             for q in RF.expand(e):
@@ -337,7 +337,7 @@ def page(v, kind):
         rows = []
         for u, d in v.done_checks:
             s = d["summary"]
-            ws = ["/".join(pct(RF.get_path(d, "summary.seats.{}.weapons_by_round.real game.frag_share.{}".format(seat, w)))
+            ws = ["/".join(pct(RF.get_path(d, "summary.seats.{}.weapons.frag_share.{}".format(seat, w)))
                            for w in ("rg", "rl", "lg")) for seat in ("he", "opponent")]
             rows.append([run.update_of(u), "{}-{}".format(s.get("won"), s.get("lost")), pct(s.get("win_rate")), pct(s.get("frag_share"))] + ws)
         out += ["Every check against {}:".format(run.control), ""] + md_table(
@@ -347,7 +347,7 @@ def page(v, kind):
         if tc:
             out += ["", "His numbers across the checks:", ""] + md_table(
                 [""] + ["update {}".format(run.update_of(u)) for u, _ in v.done_checks],
-                [[c.replace("summary.seats.", "").replace("weapons_by_round.", "")] + [R.fmt(RF.get_path(d, c)) for _, d in v.done_checks]
+                [[c.replace("summary.seats.", "").replace("weapons.", "")] + [R.fmt(RF.get_path(d, c)) for _, d in v.done_checks]
                  for c in tc])
     else:
         out.append("No check has a result yet.")

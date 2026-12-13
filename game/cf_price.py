@@ -41,8 +41,6 @@ class GameCFPricePart:
             C.g_tick = np.asarray(self.g_tick).copy()
             C.on_map = np.array([self._cf_map_has(w) for w in PRICE_W], bool)
         on_map = np.repeat(C.on_map[None, :], n, 0)
-        if hasattr(self, "lgpg_off"):                       # (the lightning gun where it does not exist for him: game/lgpg.py)
-            on_map[:, PRICE_W.index(LG)] &= ~np.asarray(self.lgpg_off(), bool)[:n]
         C.vis0[r] = self._cf_s0["vis"]
         C.item_up[t % ITEM_RING], C.item_t[t % ITEM_RING] = np.asarray(self.item_up), t
         # ---- the price: a game's start sets it to 0; faded on alive frames; fed by the label of frame t - (WINDOW - 1)

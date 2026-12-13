@@ -223,8 +223,6 @@ class GameSensesHearingPart:
         kind, val, resp, cap, lab = self.item_def[k]
         cat = 0 if lab == "MH" else 1 if lab == "RA" else 2 if kind == "wp" else 3
         idx = np.arange(self.n) if who is None else np.asarray(who)
-        if getattr(self, "lgpg_item", None) is not None and self.lgpg_item[k]:     # (3.0e) not heard by a seat for whom it does not exist
-            idx = idx[~self.lgpg_off()[idx]]
         near = _norm(self.state[idx, :3] - self.item_pos[k][None, :], axis=1) < HEAR_EVT
         near &= self._hear_ok(idx, pos=self.item_pos[k])
         self.item_rows.came_back(k, idx, near)               # (3.1, W-102: heard coming back, the item rows' belief corrected)

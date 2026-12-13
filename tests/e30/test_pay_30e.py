@@ -1,19 +1,15 @@
-"""(3.0e, cards 2 and 8; CLAUDE.md rule 8) The damage pay: a lightning point he deals pays LG_DMG_PAY x a point's pay, and one he takes
-costs what every other enemy point costs (owner 12-11: dealt only) (game/game_pay.py _step_damage_pay, env.lg_dmg_pay: the settings
-file's LG_DMG_PAY, the trainer's lg_dmg_pay by the run's schedule), and a
-point of his own splash costs DMG_TAKEN_W x a point's pay, as a point of the enemy's damage (it cost 1 before 3.0e); falls and hazards
-still cost 1. Feeds the decision: does the pay pay what its names say (may 3.0e's schedule of lightning's damage pay, and card 8, start)?
+"""(3.0e, card 8; CLAUDE.md rule 8) The damage pay: a point he deals pays a point's pay; a point of his own splash costs DMG_TAKEN_W x a
+point's pay, as a point of the enemy's damage (it cost 1 before 3.0e); falls and hazards still cost 1 (game/game_pay.py
+_step_damage_pay). (3.0f S0: card 2's lightning damage pay, LG_DMG_PAY, deleted; its part of this test with it.) Feeds the decision: does
+the pay pay what its names say?
 
     python -m tests.e30.test_pay_30e [--frames 2400]
 
-Two games of the same seed and the same random actions (every seat owning every weapon with full ammunition each frame, firing at
-his enemy, lightning on the even seats and rockets on the odd, so lightning, rockets and own splash all happen), one at lg_dmg_pay 1 and
-one at 0.25: the game's state never reads the pay, so
-the two games are the same frame for frame. On every frame of both, from the damage book (dealt, taken, by an enemy, his own splash,
-lightning's dealt and taken) the damage pay's two terms as the rule says are computed and compared with the pay the game booked by term
-(PAY_SPLIT: dmg_dealt, dmg_taken), to 1e-6 a seat-frame; the reward of the two games differs by exactly the lightning part
-(dmg_reward x 0.75 x lightning dealt) and the taken term is the same in both; a frame with his own splash costs DMG_TAKEN_W x
-dmg_reward a point of it. Also the list of every pay term proportional to damage points, read from the pay code (printed)."""
+One game (every seat owning every weapon with full ammunition each frame, firing at his enemy, lightning on the even seats and rockets on
+the odd, so lightning, rockets and own splash all happen). On every frame, from the damage book (dealt, taken, by an enemy, his own
+splash) the damage pay's two terms as the rule says are computed and compared with the pay the game booked by term (PAY_SPLIT: dmg_dealt,
+dmg_taken), to 1e-6 a seat-frame; a frame with his own splash alone costs DMG_TAKEN_W x dmg_reward a point of it. Also the list of every
+pay term proportional to damage points, read from the pay code (printed)."""
 import argparse
 import os
 import sys
@@ -24,21 +20,10 @@ sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
 
-def lg_taken_now(env, b):
-    """the lightning points each seat took this frame: the dealer's lightning points, booked to his enemy (a duel: one enemy each)"""
-    import numpy as np
-    out = np.zeros(env.n, np.float64)
-    lgd = np.asarray(b["lg_dealt"], np.float64)
-    en = env._others_arr()[:, 0]
-    out[en] += lgd
-    return out
-
-
-def play(lg_pay, frames, seed=21):
+def play(frames, seed=21):
     import numpy as np
     import duel_env_ffa as E
     env = E.new_game("campgrounds", 8, seed)
-    env.lg_dmg_pay = float(lg_pay)
     env.observe()
     rng = np.random.default_rng(seed)
     rows = []
@@ -49,9 +34,7 @@ def play(lg_pay, frames, seed=21):
         b = rec.damage_book
         rows.append(dict(dealt=np.array([sum(v for (i, j), v in b["by"].items() if i == s and j != s) for s in range(env.n)], np.float64),
                          taken=np.asarray(b["dmg_taken"], np.float64) + np.asarray(rec.fall_dmg, np.float64)[:env.n],
-                         enemy=np.asarray(b["dmg_enemy"], np.float64), own=np.asarray(b["dmg_self"], np.float64),
-                         lgd=np.asarray(b["lg_dealt"], np.float64),
-                         lgt=lg_taken_now(env, b)))
+                         enemy=np.asarray(b["dmg_enemy"], np.float64), own=np.asarray(b["dmg_self"], np.float64)))
     env._step_damage_pay = wrapped
     out = []
     up = np.array([0, 0, E.VIEW_H], np.float32)
@@ -93,42 +76,30 @@ def main():
     import numpy as np
     sys.path.insert(0, os.path.join(ROOT, "game"))
     import duel_env_ffa as E
-    envA, A = play(1.0, o.frames)
-    envB, B = play(0.25, o.frames)
+    envA, A = play(o.frames)
     w, rew = float(envA.dmg_taken_w), float(envA.dmg_reward)
     C.check(bool(E.DMG_ENEMY_ONLY) and bool(E.PAY_SPLIT), "the pay's switches as the settings file has them: DMG_ENEMY_ONLY on, PAY_SPLIT on")
-    tot = dict(lgd=0.0, lgt=0.0, own=0.0, enemy=0.0, frames_own=0)
-    worst = [0.0, 0.0, 0.0]
-    same = True
-    for a, b in zip(A, B):
-        same &= bool(np.array_equal(a["dealt"], b["dealt"]) and np.array_equal(a["taken"], b["taken"]) and np.array_equal(a["lgt"], b["lgt"]))
-        for L, x in ((1.0, a), (0.25, b)):
-            dd = rew * (x["dealt"] - (1 - L) * x["lgd"])
-            dt = -rew * (x["taken"] - (1 - w) * (x["enemy"] + x["own"]))
-            worst[0] = max(worst[0], float(np.abs(dd - x["dd"]).max()), float(np.abs(dt - x["dt"]).max()))
-        diff = b["r"] - a["r"]
-        want = rew * (-0.75 * a["lgd"])
-        worst[1] = max(worst[1], float(np.abs(b["dt"] - a["dt"]).max()))
-        worst[1] = max(worst[1], float(np.abs(diff - want).max()))
-        tot["lgd"] += float(a["lgd"].sum())
-        tot["lgt"] += float(a["lgt"].sum())
-        tot["own"] += float(a["own"].sum())
-        tot["enemy"] += float(a["enemy"].sum())
-        if a["own"].sum() > 0:
+    tot = dict(dealt=0.0, own=0.0, enemy=0.0, frames_own=0)
+    worst = [0.0, 0.0]
+    for x in A:
+        dd = rew * x["dealt"]
+        dt = -rew * (x["taken"] - (1 - w) * (x["enemy"] + x["own"]))
+        worst[0] = max(worst[0], float(np.abs(dd - x["dd"]).max()), float(np.abs(dt - x["dt"]).max()))
+        tot["dealt"] += float(x["dealt"].sum())
+        tot["own"] += float(x["own"].sum())
+        tot["enemy"] += float(x["enemy"].sum())
+        if x["own"].sum() > 0:
             tot["frames_own"] += 1
-            only_own = (a["own"] > 0) & (a["enemy"] == 0) & (a["taken"] == a["own"])
+            only_own = (x["own"] > 0) & (x["enemy"] == 0) & (x["taken"] == x["own"])
             if only_own.any():                               # (a seat whose frame's damage is his own splash alone)
-                worst[2] = max(worst[2], float(np.abs(-a["dt"][only_own] - w * rew * a["own"][only_own]).max()))
-    C.check(same, "the two games are the same frame for frame (the game never reads the pay)")
-    C.check(tot["lgd"] > 0 and tot["lgt"] > 0 and tot["own"] > 0,
-            "{} frames: lightning points dealt {:.0f}, taken {:.0f}; his own splash {:.0f} points on {} frames; the enemy's {:.0f}".format(
-                o.frames, tot["lgd"], tot["lgt"], tot["own"], tot["frames_own"], tot["enemy"]))
-    C.check(worst[0] < 1e-6, "the booked damage pay (dmg_dealt, dmg_taken) is the rule's at lg_dmg_pay 1 and 0.25 on every seat-frame "
-            "(largest difference {:.3g})".format(worst[0]))
-    C.check(worst[1] < 1e-5, "lg_dmg_pay 0.25 against 1: the reward differs by dmg_reward x 0.75 x lightning dealt and nothing else; the "
-            "taken term the same: a lightning point taken costs as any enemy point (largest difference {:.3g})".format(worst[1]))
-    C.check(worst[2] < 1e-6, "a point of his own splash costs DMG_TAKEN_W ({}) x dmg_reward, as a point of the enemy's damage (largest "
-            "difference {:.3g})".format(w, worst[2]))
+                worst[1] = max(worst[1], float(np.abs(-x["dt"][only_own] - w * rew * x["own"][only_own]).max()))
+    C.check(tot["dealt"] > 0 and tot["own"] > 0,
+            "{} frames: points dealt {:.0f}; his own splash {:.0f} points on {} frames; the enemy's {:.0f}".format(
+                o.frames, tot["dealt"], tot["own"], tot["frames_own"], tot["enemy"]))
+    C.check(worst[0] < 1e-6, "the booked damage pay (dmg_dealt, dmg_taken) is the rule's on every seat-frame (largest difference "
+            "{:.3g})".format(worst[0]))
+    C.check(worst[1] < 1e-6, "a point of his own splash costs DMG_TAKEN_W ({}) x dmg_reward, as a point of the enemy's damage (largest "
+            "difference {:.3g})".format(w, worst[1]))
     print("the pay terms proportional to damage points (game/game_pay.py _step_damage_pay): dmg_dealt and dmg_taken (the frame's damage "
           "pay; through them the judge's combat part wb_cb and the item picker's fight part, teacher/fight22.py groups); HIGH_PAY's "
           "hit-height part ({}, off) and NEAR_PAY's near misses ({}, splash weapons only) are not scaled".format(E.HIGH_PAY, E.NEAR_PAY))

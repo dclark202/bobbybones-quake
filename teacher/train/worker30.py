@@ -268,8 +268,8 @@ def worker(remote, map_name, matches, seed):
             elif cmd == "times":
                 remote.send(dict(tw_))
                 tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)
-            elif cmd == "curriculum":                        # (3.0e: and the chance of a round without lightning and plasma, and
-                env.close_p, env.round_len, env.dmg_reward, env.intent_seek, env.no_lgpg_p, env.lg_dmg_pay = data   # lightning's damage pay)
+            elif cmd == "curriculum":
+                env.close_p, env.round_len, env.dmg_reward, env.intent_seek = data
                 remote.send(True)
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))

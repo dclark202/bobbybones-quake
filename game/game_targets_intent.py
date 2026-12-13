@@ -98,14 +98,13 @@ class GameTargetsIntentPart:
         return kf_
 
     def intend(self, choice, who, way=None):
-        """the intention head: read once a second per player (staggered), at once after a spawn; held in between.
-        who = the players it applies to (the game-server plugin passes one). Returns who was read this frame.
-        With a keep column (env.step; see KEEP_FEAT): in a second the coin gave to the keep choice, read at its keep readings
-        (five a second) instead. way is not read."""
+        """the target choice, read again continuously (no lock, no minimum hold: docs/design/PRINCIPLES.md point 1). With the keep
+        column (env.step's last: d + 2 c + 4 r), a seat whose keep coin c is on is read at its network's keep readings r (five a second:
+        the frame after the head's tick) and at once after a spawn; at a reading not forced (his target not ended) his own decision d
+        says whether the target changes. A seat with no keep column (or its coin off) is read every frame and takes what it chooses.
+        who = the players it applies to (the game-server plugin passes one). Returns who was read this frame. way is not read."""
         n_seats = self.n
-        self.int_tick += 1
-        lock_reading = ((self.int_tick + np.arange(n_seats)) % INTENT_EVERY == 0)
-        keep_col = getattr(self, "keep_in", None)            # the keep column: d + 2 c + 4 r, or -1 (the lock rule)
+        keep_col = getattr(self, "keep_in", None)            # the keep column: d + 2 c + 4 r, or -1 (none)
         if keep_col is not None and len(keep_col) >= n_seats:
             keep_bits = np.asarray(keep_col[:n_seats], np.int64)
             has_keep = keep_bits >= 0
@@ -114,7 +113,7 @@ class GameTargetsIntentPart:
                 has_keep & ((keep_bits & 2) > 0),
                 has_keep & ((keep_bits & 4) > 0),
             )
-            self.kown = np.where(lock_reading, keep_coin, self.kown[:n_seats]) & has_keep    # (the coin at his lock reading: the next second)
+            self.kown = keep_coin & has_keep                 # (his readings are the keep choice's)
             fight_asked = has_keep & ((keep_bits & FG_ASK) > 0)
             fight_kind = np.where(fight_asked, (keep_bits // FG_KIND) % 4, 0)
             fight_cand = np.where(fight_asked, np.clip((keep_bits // FG_CAND) % 16, 0, FG_NC - 1), 0)
@@ -129,18 +128,17 @@ class GameTargetsIntentPart:
         # (a reading at once ends an arrival)
         self.intent_arr = self.intent_arr[:n_seats] & ~self.intent_new[:n_seats] & ~self.intent_gone[:n_seats] & (self.intent[:n_seats] > 0)
         keep_owns = self.kown
-        keep_reading = who & keep_owns & (keep_reads | self.intent_new)     # the keep choice's readings: five a second in its seconds
-        live = (who & ~keep_owns & (lock_reading | self.intent_new)) | keep_reading
+        keep_reading = who & keep_owns & (keep_reads | self.intent_new)     # the keep choice's readings: five a second
+        live = keep_reading | (who & ~keep_owns)             # (a seat without the keep choice: every frame)
         contact_on = CONTACT_FREE > 0 or self.contact_seat is not None
-        if contact_on:                                       # (CONTACT_FREE) a contact begins: drawn once, a reading at once if it is free
-            if self.ct_in is None or len(self.ct_in) != n_seats:
+        if contact_on:                                       # (CONTACT_FREE) a contact begins: drawn once, free or not (the rule's lesson
+            if self.ct_in is None or len(self.ct_in) != n_seats:     # is silent in a free contact: game_targets)
                 self.ct_in, self.ct_free = np.zeros(n_seats, bool), np.zeros(n_seats, bool)
             in_contact = self.seen_t[:n_seats] < CONTACT_S
             contact_new = in_contact & ~self.ct_in
             free_share = CONTACT_FREE if self.contact_seat is None else self.contact_seat[:n_seats]
             self.ct_free = np.where(contact_new, self.ct_rng.random(n_seats) < free_share, self.ct_free & in_contact)
             self.ct_in = in_contact
-            live = live | (who & contact_new & self.ct_free & ~keep_owns)   # (in the keep choice's seconds its own readings)
         choice = np.asarray(choice, np.int64)
         choice = np.where(choice >= HOLD_INTENT + self.hold_n, 0, choice)     # (a holding place: only one the map has)
         # the seats that may choose a big weapon they hold with its ammo (the others' such choice reads as "nothing")
@@ -155,33 +153,13 @@ class GameTargetsIntentPart:
         self.stats["weapon_own"] = self.stats.get("weapon_own", np.zeros(2)) + weapon_own_counts
         choice = np.where(fight_asked, EN_INTENT, choice)
         no_target = (self.intent == 0)
-        # a choice holds (INTENT_HOLD)
-        may = no_target | self.intent_done | (self.intent_t >= (INTENT_HOLD if self.hold_seat is None else self.hold_seat[:n_seats])) | self.intent_gone
-        may = may | ((self.intent >= HOLD_INTENT) & (choice >= 1) & (choice < HOLD_INTENT))
-        if contact_on:
-            may = may | self.ct_free
-        forced = no_target | self.intent_done | self.intent_gone | self.intent_new
         ended = no_target | (self.intent_done & ~self.intent_arr) | self.intent_gone | self.intent_new   # (an arrival is not an end)
         keep_own_choice = keep_reading & ~ended              # the keep choice: a seat's own decision at a reading not forced
-        rule_may = may
-        may = np.where(keep_own_choice, keep_decides, np.where(keep_reading, True, may))    # (its forced readings count, as the lock rule's)
+        may = np.where(keep_own_choice, keep_decides, True)
         self.keep_live = keep_own_choice
-        unforced = live & ~forced                                # (stats["keep"]) the readings not forced: who decided, what came of it
-        held = unforced & ~may                                   # ... held (the rule's lock or his keep)
         differs = choice != self.intent
         contact_now = self.seen_t[:n_seats] < CONTACT_S
         heard = (self.snd_t[:n_seats].min(1) < 1.0) | (self.pain_t[:n_seats] < 1.0)
-        keep_counts = self.stats.get("keep")
-        if keep_counts is None or len(keep_counts) != 16:
-            keep_counts = np.zeros(16)
-        keep_counts += np.array([(unforced & ~keep_own_choice).sum(), (unforced & ~keep_own_choice & ~rule_may).sum(),
-                                 (unforced & ~keep_own_choice & ~rule_may & differs).sum(), keep_own_choice.sum(), (keep_own_choice & may).sum(),
-                                 (keep_own_choice & may & differs).sum(), (keep_own_choice & ~may & differs).sum(),
-                                 (keep_own_choice & contact_now).sum(), (keep_own_choice & contact_now & may).sum(), (live & forced).sum(),
-                                 (held & ~contact_now & heard).sum(), (held & ~contact_now & heard & differs).sum(),
-                                 (held & ~contact_now & ~heard).sum(), (held & ~contact_now & ~heard & differs).sum(),
-                                 (unforced & may & ~contact_now & heard & differs).sum(), (unforced & ~contact_now & heard).sum()], np.float64)
-        self.stats["keep"] = keep_counts
         if keep_reading.any() or "keep2" in self.stats:      # (stats["keep2"]) the keep choice's seconds and readings
             keep2_counts = self.stats.get("keep2")
             if keep2_counts is None or len(keep2_counts) != 14:
@@ -204,7 +182,7 @@ class GameTargetsIntentPart:
         changed = live & (choice != self.intent)
         fight_kind_next = np.where(fight_asked, fight_kind + 1, 0)
         changed = changed | (live & ((fight_kind_next != self.fgt_k[:n_seats]) | (fight_asked & (fight_cand != self.fgt_c[:n_seats]))))
-        # a forced reading of the keep choice that drew the same target: a new choice of it (the lock rule keeps "reached")
+        # a forced reading of the keep choice that drew the same target: a new choice of it
         same_again = keep_reading & ended & live & ~changed & (self.intent > 0)
         if contact_on and "contact" in self.stats:
             self.stats["contact"] += (float(contact_new.sum()), float((contact_new & self.ct_free).sum()), float((live & self.ct_free).sum()),

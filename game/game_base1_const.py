@@ -138,7 +138,6 @@ MG_SPREAD = 1.4                                        # degrees; 0 = none (duel
 SELF_FACTOR, SPAWN_HP, VIEW_H = 0.5, 125.0, 26.0
 SWITCH = 0.425                                         # seconds from the switch command until the new weapon can fire
                                                        # (measured: 17 frames, weaponlab set 3; was a guessed 0.1)
-SWITCH_COST = 0.02                                     # reward cost per weapon switch (0.002 was drowned out by the entropy bonus)
 BLIND_FIRE_COST = 0.003                                # per frame of holding fire with no enemy seen for over a second (was 0.0005)
 MOUSE_SMOOTH_FINE = 0.2                                # less view inertia for small corrections (commands up to 1 degree)
 NORMAL, AIM, DRILL, MOVE = range(4)                    # round kinds
@@ -248,7 +247,6 @@ TURN_CAP = 30.0                                        # fastest flick, degrees 
 # MOTOR_NOISE, MOTOR_BASE: per-player settings, a value a seat (3.0d stage 2b: game/game_seats.py) (0.10, 0.05 at level 3) hand noise: this share of the view movement, plus a little, per frame (0.14 until 2026-10-06 evening, owner: tune up)
 RELOAD_JITTER, RELOAD_JITTER_MAX = 0.05, 0.12          # slow weapons: random extra delay after the reload (mean, max seconds)
 DMG_TAKEN_W = 2.0                                      # damage taken (any source) weighs this much against damage dealt
-FIRE_TOGGLE_COST = 0.003                               # reward cost each time the fire button changes (holding is free)
 LOAD_GUNS = (0, 1, 2, 4, 5, 6, 7)                      # weapons that random loadouts draw from (all but machine gun, gauntlet)
 #                                                       older note: default 25 ms (one frame): what a player knows about the opponent lags.
                                                        # Was 6 (150 ms) up to duel_gru_v2; per run: env.react_frames / --react-ms

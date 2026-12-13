@@ -63,8 +63,8 @@ class GameSetupArenaPart:
         the spawn weapons; the scripted players' state; the movement teacher's labels.
         Reads from the set-up's record: close_p, dmg_reward, drill_weapons, group, loadout, n_matches, seed, substeps
         Sets on the game: _level, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, brain_seed, close_p,
-            contact_seat, ct_free, ct_in, ct_rng, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, fire_prev, hold_ahead,
-            hold_seat, human_aim, hunt_t, intent_gone, item_reward, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
+            contact_seat, ct_free, ct_in, ct_rng, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, hold_ahead,
+            human_aim, hunt_t, intent_gone, item_reward, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
             mode, move_len, persona_force, persona_p, react_frames, react_seat, rng, route_x, run_k, run_stuck, runner_p, sc_dir,
             sc_fwd, sc_jump, sc_look, sc_persona, sc_stuck, sc_t, sc_wpn, script, sg_spawn, spawn_yaw, spawns, stag_first, stag_rng,
             substeps, teach, teacher, vis_run, watch_t, wown_seat, x_goal, x_watch, xpts"""
@@ -79,14 +79,12 @@ class GameSetupArenaPart:
         self.react_frames = REACT_FRAMES
         self.acquire_frames = ACQUIRE_FRAMES
         self.react_seat = self.acquire_seat = None             # the delays one a seat, in a check of two networks; None: the one number
-        self.hold_seat = None                                  # INTENT_HOLD one a seat (seconds), in a check of two networks; None: the one number
         self.contact_seat = None                               # CONTACT_FREE one a seat, in a check of two networks; None: the one number
         self.wown_seat = None                                  # the weapon-ownership rule one a seat, in a check of two networks; None: the one setting
         self.ct_in = self.ct_free = None                       # (CONTACT_FREE) in contact; this contact is free
         self.ct_rng = np.random.default_rng(int(su.seed) + 771235)     # (its draw: a stream of its own)
         self.vis_run = np.zeros(su.group * su.n_matches, np.int64)       # frames the opponent has been in view without a break
         self.acquired = np.zeros(su.group * su.n_matches, bool)          # in view long enough to have been noticed
-        self.fire_prev = np.zeros(su.group * su.n_matches, bool)
         self.human_aim = True                           # flick cap, hand noise and reload jitter for policy players
         # spawn weapons in normal rounds: share of rounds with 1-2 random weapons each / the real duel spawn
         # (machine gun + gauntlet) / every weapon. Sets are drawn per player at the start of each round.
@@ -265,7 +263,7 @@ class GameSetupArenaPart:
         self.tele_out = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 1], np.float32).reshape(-1, 3)
         self.pads = np.array([at for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self.pad_dest = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
-        self._lgpg_setup(su)                                 # (3.0e) the lightning gun's and the plasma gun's items, per seat (game/lgpg.py)
+        self._weapon_readouts_setup(su)                      # (3.0e) the weapon readouts' counters (game/weapon_readouts.py)
 
     def _setup_routes(self, su):
         """The ways to the big items and the weapons (the route field), from the nav file: the route goals and their items, the
@@ -401,8 +399,6 @@ class GameSetupArenaPart:
         self.focus_on = True
         self.vel_frames = max(0, int(round(VEL_DELAY_MS / 1000.0 / DT)))   # delay on the enemy's velocity (see observe)
         self.dmg_taken_w = DMG_TAKEN_W                  # weight of damage taken against damage dealt
-        self.lg_dmg_pay = float(S.LG_DMG_PAY)           # (3.0e) a lightning point's damage pay, times this (the trainer's curriculum sets it)
-        self.no_lgpg_p = float(S.NO_LG_PG_P)            # (3.0e) the chance a round is played without lightning and plasma (game/lgpg.py)
         self.key_limits = True                          # finger limits on the movement keys (KEY_RATE)
         self.fov_sight = True                           # geometry only inside the field of view
         self.key_last = np.tile(np.array([1, 1, 0], np.int64), (su.seats2, 1))    # the key states in effect
@@ -438,7 +434,7 @@ class GameSetupArenaPart:
         self.mv = np.zeros((su.seats, 2), np.float32)          # mouse velocity (yaw, pitch) in degrees per frame
         self.hb = np.zeros((su.seats, 2), np.float32)          # the view's velocity after the hand's bandwidth
         self.evd_hist = {}                              # the delay lines of the enemy's events, by block
-        self.seat_wc = np.zeros((su.seats, NW, 2))      # (the checks' readouts; 3.0e: the weapon readouts by kind of round, game/lgpg.py,
+        self.seat_wc = np.zeros((su.seats, NW, 2))      # (the checks' readouts; 3.0e: the weapon readouts, game/weapon_readouts.py,
         #                                                 in training too) [seat, weapon, shots / hits]
         self.seat_keys = None                           # (tools/duel_eval.py's readouts) [seat, made / refused] key actions: None in training
         self._delay_history_frames, self._sight_delay_rows = 1, np.zeros(su.seats, np.int64)

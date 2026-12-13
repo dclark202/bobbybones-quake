@@ -84,7 +84,7 @@ GOALS = {"none": "no goal: no way", "MH": "the mega health (the nearest by way w
                "believes the enemy at (game/enemy_way.py), and seeing him marks the arrival only; for a seat whose ENEMY_WAY is off "
                "(3.0c), to the item's or holding place's goal nearest in seconds to that place (tests/known_faults.py)"}
 
-LIMITS = ("TURN_CAP", "MOUSE_SMOOTH", "MOUSE_SMOOTH_FINE", "ZOOM", "FINGER_HOLD", "ZOOM_HOLD", "INTENT_EVERY",
+LIMITS = ("TURN_CAP", "MOUSE_SMOOTH", "MOUSE_SMOOTH_FINE", "ZOOM", "FINGER_HOLD", "ZOOM_HOLD",
           "LEGS_EVERY", "HEAR", "HEAR_EVT", "EAR_RANGE", "HUM_RANGE", "FOCUS_SECS", "FOCUS_REFILL", "FOCUS_LOSS", "UNSEEN", "DT")
 
 
@@ -107,8 +107,8 @@ def write(G, D, F, K):
     assert len(OUTPUTS) == len(G.ACTION_DIMS)
     for c, ((nm, ch), dim) in enumerate(zip(OUTPUTS, G.ACTION_DIMS)):
         L += ["### {}. {} ({} choices)".format(c, nm, int(dim)), ""] + ["- " + x for x in ch(G)] + [""]
-    L += ["## Goals", "", "The intention's choices (INTENTS), read once every {} frames per seat (staggered) and at once after a spawn; "
-          "the target held {} s (INTENT_HOLD).".format(G.INTENT_EVERY, S.INTENT_HOLD), "",
+    L += ["## Goals", "", "The intention's choices (INTENTS), read at his network's keep readings (five a second) and at once after a "
+          "spawn or when his target ends; no hold (game/game_targets_intent.py intend).", "",
           "| # | Goal | Where its way leads |", "|---|---|---|"]
     for k, g in enumerate(G.INTENTS):
         where = GOALS.get(g, "holding place {} of the map's list (sim/pro_holds/<map>.json, the file's order; the pros' data); out of his "
@@ -232,7 +232,7 @@ def d30e(G, S):
     from teacher import torch_policy as TP
     from teacher.train import inputs_30e as I
     from teacher.train import settings30
-    import lgpg as LP
+    import weapon_readouts as LP
     T = settings30.load()
     R = settings30.run_file(os.path.join(ROOT, RUN_3_0E), T)
     sched = {x["name"]: x for x in R["schedules"]}
@@ -245,8 +245,8 @@ def d30e(G, S):
         return "{!r} ({})".format(getattr(T, name), "the run's [settings]" if name in R["settings"] else "settings/train30.toml")
 
     L = ["## 3.0e: what changes from 3.0d", "",
-         "From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/lgpg.py, game/game_pay.py, teacher/torch_policy.py, "
-         "teacher/train/setup_league30.py) and the run's values (settings/train30.toml, `{}`).".format(RUN_3_0E.replace(os.sep, "/")), "",
+         "From the code (teacher/train/inputs_30e.py, game/inputs_weapon_choice.py, game/weapon_readouts.py, game/game_pay.py, "
+         "teacher/torch_policy.py) and the run's values (settings/train30.toml, `{}`).".format(RUN_3_0E.replace(os.sep, "/")), "",
          "### The inputs the network reads (list 30e)", "",
          "{} inputs a seat: list 30d's (above) with the {} inputs of the group 'weapon choice' at columns {} to {}, inside the hands' "
          "part: the brain reads the first {}, the hands' encoder the first {}, the last {} no first layer reads. A save of list 30d "
@@ -266,30 +266,13 @@ def d30e(G, S):
           "for him for the whole round is set to {} (\"never\") after every add of the hands' scores but the slow plan's pull and the "
           "fight lever (finite; the lever adds to \"the enemy\" only), in the rollout's draw, the learner's recomputation, the item "
           "picker's own term, the checks and the server alike (teacher/torch_policy.py target_mask): a kind of item the map has not "
-          "(as the railgun on Lost World, or the second yellow armor on a map with one), the lightning "
-          "gun where it does not exist for him (his LG_PG_IN_GAME false, or a round drawn without it), a holding place the map has not. "
+          "(as the railgun on Lost World, or the second yellow armor on a map with one), a holding place the map has not. "
           "The game's own answer (game/game_targets_route.py target_absent: the condition _trip_goal reads) is made with his inputs "
           "each frame and shipped beside them. Never \"none\" or \"the enemy\", and never a target whose item is taken and comes "
           "back.".format(S.ABSENT_TARGET_MASK, PS.ABSENT_OUT), "",
-          "### Games without the lightning gun and the plasma gun", "",
-          "For a seat whose LG_PG_IN_GAME is false ({} for his seats), or in a round drawn without them (both seats), the {} items "
-          "of the two (weapon pads and ammo boxes, game/lgpg.py) do not exist for him. The chance of such a round: the settings file's "
-          "NO_LG_PG_P {} (the checks, the server); in 3.0e's run the trainer's no_lgpg_p: {}.".format(
-              S.LG_PG_IN_GAME, "lightning and plasma", S.NO_LG_PG_P, val("no_lgpg_p")), "",
           "### The damage pay", "",
-          "A lightning point he deals pays LG_DMG_PAY x a point's damage pay; one he takes costs as every other enemy point "
-          "(game/game_pay.py _step_damage_pay; the "
-          "settings file's {}; in 3.0e's run the trainer's lg_dmg_pay: {}). A point of his own splash costs DMG_TAKEN_W ({}) x a point's "
-          "pay, as a point of the enemy's damage; falls and hazards cost 1.".format(S.LG_DMG_PAY, val("lg_dmg_pay"), S.DMG_TAKEN_W), "",
-          "### The league's fixed opponents", "",
-          "At run-updates {} his save is kept as snapshots/{}u<n>.pt with LG_PG_IN_GAME false; a rollout's league opponent is one of "
-          "them with the chance {} once one is kept, else an anchor with anchor_p {}, else a snapshot.".format(
-              val("nolgpg_anchor_at"), "anchor_nolgpg_", val("nolgpg_anchor_p"), val("anchor_p")), "",
-          "### The rocket inputs", "",
-          "Where his ROCKET_INPUTS_OWNED is true ({} for his seats), the rocket aim, the splash places and the lead are live whenever he "
-          "owns a rocket launcher with a rocket (the lead at the rocket's {} units a second with a weapon of no lead of its own in his "
-          "hand); else with the rocket launcher in his hand (the lead: a projectile weapon in his hand).".format(
-              S.ROCKET_INPUTS_OWNED, int(G.LEAD_SPEED[G.RL])), "",
+          "A point he deals pays a point's damage pay (game/game_pay.py _step_damage_pay). A point of his own splash costs DMG_TAKEN_W "
+          "({}) x a point's pay, as a point of the enemy's damage; falls and hazards cost 1.".format(S.DMG_TAKEN_W), "",
           "### His targets: the pull's floor, the decay, the railgun's start", "",
           "The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own "
           "(head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0e's run the "
@@ -297,7 +280,7 @@ def d30e(G, S):
           "rows; h2_l2 ({}) decays the fight lever's net and the slow plan. 3.0e's start lifted his railgun target's bias once, to the "
           "rocket launcher target's mean score before the pull on 3.0d's end's readings (data/runs/start_30e_from_30d/start_record.json; "
           "teacher/train/make_start_30e.py rg_lift).".format(val("pull_floor"), val("h2_l2")), "",
-          "The weapon readouts by kind of round (game/lgpg.py WS_*) are counted, never paid.", ""]
+          "The weapon readouts (game/weapon_readouts.py WS_*) are counted, never paid.", ""]
     assert LP.WS_N > 0
     L += card18(G)
     return L

@@ -125,18 +125,15 @@ SENSE_POINT = true                       # (3.1, W-105) true: his senses trace a
 
 SIDE_TABLES = true                       # (3.0f S1) true: beside his inputs, the side tables (stored once beside the frame, not in the flat inputs): his nine weapon rows worked out for a weapon he does not own too (the aim point, the expected damage of a hit, "a hit would kill", the own splash risk; the rocket's floor point without the launcher in hand) with the added columns and every cell's known flag (game/weapon_rows.py wrows_add, wrows_known, waim_floor), the enemy's nine weapon rows (game/enemy_rows.py erows), the situation block (game/situation.py sit), kept from the fair records of the enemy's weapons (game/fair_records.py); false (every save made before 3.0f plays it, game/settings_30c.py BEFORE_30F): none of them, and nothing else changes [on or off]
 
-ROCKET_INPUTS_OWNED = true               # (3.0e) true: the rocket aim (24 inputs: the backstop, the floor and wall points by the enemy, the splash places on an unseen enemy) and the rocket's lead (6 inputs) are live whenever he owns a rocket launcher with a rocket, the lead at the rocket's speed when the weapon in his hand has none of its own; false (3.0d; a save made before 3.0e plays it, game/settings_30c.py BEFORE_30E): only with the rocket launcher in his hand (the lead: a projectile weapon in his hand) [on or off]
-
 [player.weapons]
-# The weapons he may have and the weapon keys he may draw (per player, 3.0e on; a save made before 3.0e plays 3.0d's value, game/settings_30c.py BEFORE_30E)
-LG_PG_IN_GAME = true                     # (3.0e) true: the lightning gun, the plasma gun, their pads and their ammo boxes exist for him; false: he cannot take them and his inputs, item beliefs and targets show their pads as a map without them does (game/lgpg.py); a round without them (NO_LG_PG_P) plays both seats false [on or off]
+# The weapon keys he may draw (per player, 3.0e on; a save made before 3.0e plays 3.0d's value, game/settings_30c.py BEFORE_30E)
 WEAPON_KEY_MASK = true                   # (3.0e) true: a weapon key for a weapon he does not own, or owns with no ammo, is never drawn (the network's scores for it "never": teacher/torch_policy.py wkey_mask, read from his own inputs); false (3.0d and every older save): it may be drawn, a press the game throws away [on or off]
 COUNTERFACTUALS = true                   # (3.0f S2) true: the counterfactual labels are worked out for his seats (game/cf_common.py: what each weapon, firing or holding, each aim step would have done, from the game's truth after the fact; learning signals only, never pay, docs/runs/3.0f/LABELS_BUILT.md); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off]
 
 [player.targets]
 # Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
 HOLD_TARGETS = false                     # true (3.0c): the pros' eight holding places are among his targets; false (3.0d): their scores are taken out before his target is drawn (the network's own setting: his seats play the file's value, the trainer writes it into his saves) [on or off]
-ABSENT_TARGET_MASK = true                # (3.0e, change 19) true: a target that leads nowhere for him for the whole round (a kind of item the map has not, e.g. the railgun on Lost World or the second yellow armor on five maps; the lightning gun where it does not exist for him, game/lgpg.py; a holding place the map has not) is never drawn: its score "never" before his target is drawn (the game's target_absent, shipped beside his inputs; teacher/torch_policy.py target_mask); false (3.0d and every save made before it): it may be drawn and leads nowhere [on or off]
+ABSENT_TARGET_MASK = true                # (3.0e, change 19) true: a target that leads nowhere for him for the whole round (a kind of item the map has not, e.g. the railgun on Lost World or the second yellow armor on five maps; a holding place the map has not) is never drawn: its score "never" before his target is drawn (the game's target_absent, shipped beside his inputs; teacher/torch_policy.py target_mask); false (3.0d and every save made before it): it may be drawn and leads nowhere [on or off]
 ENEMY_WAY = true                         # true: the target "the enemy" leads to the standing point nearest the place he believes the enemy at (his seen place while seen), and seeing the enemy marks the arrival only (the hunt ends when the enemy dies or nothing is believed of him); false (3.0c): it leads to the item or holding place nearest in seconds to that place, and seeing the enemy ends the hunt [on or off]
 
 [inputs]
@@ -150,7 +147,6 @@ DODGE_G = 1.0                            # (code's note) (no note in the code) [
 FG_IN_G = 1.0                            # (code's note) (2.2b) a factor on the hands' new inputs (N_FG); 1 by default (the attention gate opens them) [gate, 0 to 1]
 # (code's note) (no note in the code) [text]
 FIN_RATE = "45.00,30.00,15.00;25.00,22.00,20.00;48.00,38.00,0.00;18.00,15.00,12.00;40.00,15.00,5.00;25.00,12.00,4.00;50.00,30.00,12.00;35.00,28.00,20.00;40.00,0.00,0.00"
-INTENT_HOLD = 8.0                        # (code's note) (v11: longer, with a release when the item is gone, see intend) [number]; from 3.0c's live file at its end (live_checks.json)
 INTENT_SWITCH = 0.0                      # (code's note) a change of target's cost; unset: 0.02 [number]
 LEGS_RLD_G = 0.0                         # (code's note) (no note in the code) [gate, 0 to 1]
 MOVE25B_G = 0.0                          # (code's note) (no note in the code) [gate, 0 to 1]
@@ -161,11 +157,9 @@ OUT_LIVE = 1.5                           # (code's note) (1.7b, OUT_LIVE=s; docs
 RAIM_BELIEF = 1.0                        # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 SIGHT24_G = 1.0                          # (code's note) (no note in the code) [gate, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 SPACE_GATE = 1.0                         # (code's note) (no note in the code) [number]
-TARGETS_FREE = 2.0                       # (code's note) (no note in the code) [number]
 
 [rounds]
 # The round mix of training and the rounds' set-up (the trainer's worker and curriculum included)
-NO_LG_PG_P = 0.0                         # (3.0e) the chance a round (a whole game, a pro start, an ordinary round) is played without the lightning gun and the plasma gun: drawn once a round, on its own random stream; such a round plays both seats with LG_PG_IN_GAME false whatever their saves say, a pro start's two players without the two weapons and their ammo. 0 here (the checks, the server); a run's schedule sets it in training (settings/train30.toml no_lgpg_p) [share, 0 to 1]
 BOT_P = 0.0                              # (code's note) (no note in the code) [share, 0 to 1]
 CLOSE_P = 0.0                            # (code's note) (no note in the code) [share, 0 to 1]
 CLOSE_P_FIRST = 1.0                      # (code's note) (no note in the code) [number]
@@ -204,11 +198,9 @@ BIG_PICK_SEQ = "0.10,0.06,0.05"          # (code's note) in the life pays nothin
 CEDE_W = 0.0                             # (code's note) ... the free pickup's charge; unset: 0.1 [weight]; from 3.0c's live file at its end (live_checks.json)
 CONTEST = true                           # (code's note) and in possible sightlines'): RAIL_PICK_PAY (0.15, live) when he takes a railgun while he holds none, once a life, zero-sum as every item's pay (the t ... [on or off]
 CONTEST_W = 0.0                          # (code's note) (2.2c, CONTEST) the share of the item's pay full pressure moves; unset: 0.8 [weight]; from 3.0c's live file at its end (live_checks.json)
-COST_FIRE_W = 0.0                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
 COST_JERK_W = 0.0                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
 COVER_PAY = 0.0                          # (code's note) (no note in the code) [pay]
 DMG_ENEMY_ONLY = true                    # (code's note) (no note in the code) [on or off]
-LG_DMG_PAY = 1.0                         # (3.0e; owner 12-11: dealt only) the damage pay of a lightning point he deals, times this (the damage pay's dealt part, and with it the item picker's fight part); a lightning point he takes costs as every other enemy point (DMG_TAKEN_W); frags and the win pay untouched. 1 here; a run's schedule sets it in training (settings/train30.toml lg_dmg_pay) [factor]
 DMG_REWARD = 0.005                       # (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json)
 DMG_TAKEN_W = 0.9                        # (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json)
 EDGE_PAY = 0.0                           # (code's note) (2.0b) the pay by the place, live; unset: 0 [pay]

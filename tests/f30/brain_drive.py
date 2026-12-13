@@ -40,7 +40,7 @@ class BrainGame:
                         nav=nav_ if os.path.exists(nav_) else None)
         he_s, op_s = np.arange(0, env.n, 2), np.arange(1, env.n, 2)
         set_delays(E, env, [(he_s, ss["he"]["react_ms"], ss["he"]["acquire_ms"]), (op_s, ss["opp"]["react_ms"], ss["opp"]["acquire_ms"])])
-        for attr, key, base in (("hold_seat", "hold", E.INTENT_HOLD), ("contact_seat", "contact", E.CONTACT_FREE),
+        for attr, key, base in (("contact_seat", "contact", E.CONTACT_FREE),
                                 ("wown_seat", "wown", E.WEAPON_OWN)):
             v_ = np.full(env.n, float(base), np.float32)
             v_[he_s], v_[op_s] = float(ss["he"].get(key, base)), float(ss["opp"].get(key, base))

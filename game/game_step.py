@@ -91,7 +91,7 @@ class GameStepPart:
         self._step_run_pay(rec)
         self._step_stack_and_drops(rec)
         self._step_respawns_and_deaths(rec)
-        self._weapon_split(rec)                              # (3.0e) the weapon readouts by kind of round (game/lgpg.py; read only)
+        self._weapon_split(rec)                              # (3.0e) the weapon readouts (game/weapon_readouts.py; read only)
         self._step_round_ends(rec)
         self._cf_end(rec)                               # (3.0f S2) what happened this frame; the labels whose windows close now
         self._step_sight_and_hearing(rec)
@@ -206,7 +206,6 @@ class GameStepPart:
             dist_xy = _norm(rec.state[:, None, :2] - self.item_pos[None, :, :2], axis=2)
             dist_z = np.abs(rec.state[:, None, 2] - self.item_pos[None, :, 2])
             touching = (dist_xy < 36) & (dist_z < PICK_Z) & np.repeat(self.item_up, self.G, axis=0) & (self.hp > 0)[:, None]
-            touching &= ~self.lgpg_absent()                   # (3.0e) the lightning's and plasma's pads and boxes, where they do not exist for him
             for seat, item in zip(*np.nonzero(touching)):
                 group = seat // self.G
                 if not self.item_up[group, item]:

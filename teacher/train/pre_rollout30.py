@@ -59,9 +59,8 @@ def pre_rollout(ctx, upd):
             p_.copy_(q_)
     close_p, round_len, dmg_reward = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD
     seek_now = a.intent_seek_w * S.INTENT_SEEK
-    no_lgpg_p, lg_dmg_pay = float(a.no_lgpg_p), float(a.lg_dmg_pay)   # (3.0e, cards 1 and 2: the run's schedules, this update's values)
     for p in ctx.pipes:
-        p.send(("curriculum", (close_p, round_len, dmg_reward, seek_now, no_lgpg_p, lg_dmg_pay)))
+        p.send(("curriculum", (close_p, round_len, dmg_reward, seek_now)))
     for p in ctx.pipes:
         p.recv()
     if time.time() - ctx.last_snap > a.snapshot_min * 60:
@@ -84,9 +83,8 @@ def pre_rollout(ctx, upd):
         save_checkpoint(ctx, os.path.join(ctx.out, "snapshots", snap_name), mins)
         ctx.LG_NAME[k_new] = ctx.RUN["run"]["name"] + "/" + snap_name
     if ctx.snaps:
-        ctx.vs_nolgpg = bool(ctx.nolgpg_anchors) and np.random.random() < a.nolgpg_anchor_p   # (3.0e, card 3) first: a fixed opponent
-        ctx.vs_anchor = (not ctx.vs_nolgpg) and bool(ctx.anchors) and np.random.random() < a.anchor_p   # without lightning and plasma
-        pool_ = ctx.nolgpg_anchors if ctx.vs_nolgpg else ctx.anchors if ctx.vs_anchor else ctx.snaps
+        ctx.vs_anchor = bool(ctx.anchors) and np.random.random() < a.anchor_p
+        pool_ = ctx.anchors if ctx.vs_anchor else ctx.snaps
         sd_o_ = pool_[np.random.randint(len(pool_))]
         k_ = id(sd_o_)
         ctx.OPP_NAME[0] = ctx.LG_NAME.get(k_)
@@ -131,7 +129,6 @@ def pre_rollout(ctx, upd):
     for p in ctx.pipes:
         p.recv()
     return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, seek_now=seek_now, vs_anchor=ctx.vs_anchor,
-                vs_nolgpg=bool(ctx.snaps) and ctx.vs_nolgpg, no_lgpg_p=no_lgpg_p, lg_dmg_pay=lg_dmg_pay,
                 has_snaps=bool(ctx.snaps), n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),
                 opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
 

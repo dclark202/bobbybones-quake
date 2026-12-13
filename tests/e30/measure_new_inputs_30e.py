@@ -1,7 +1,7 @@
 """(3.0e, card 7, 11, 13, 14) The averages and spreads of the eleven new inputs of list 30e (the group "weapon choice",
 game/inputs_weapon_choice.py), measured on 3.0d's end playing itself in this game with the settings file as it is (every seat under the
-file's [player] block, 3.0e's: the rocket inputs for an owned launcher, the senses' thin line) and half its rounds without lightning
-and plasma (NO_LG_PG_P 0.5, the run's first value), through the checks' arena as it is
+file's [player] block: the senses' thin line; 3.0f S0: 3.0e's rocket inputs for an owned launcher and its rounds without lightning
+and plasma deleted, so every round the real game), through the checks' arena as it is
 (checks/arena.py play()), the game's step() wrapped only to add up the eleven inputs of every seat on every frame (the game makes every
 group whatever list a network reads). Feeds the decision: the declared averages and spreads list 30e's start is made with
 (teacher/train/inputs_30e.py, teacher/train/make_start_30e.py). The pattern of tests/d30/measure_new_inputs.py (3.0d's nine).
@@ -35,15 +35,8 @@ def names():
 
 
 def run_start_settings(folder):
-    """the settings file as 3.0e's run starts its games: NO_LG_PG_P at the schedule's first value, 0.5 (half the rounds without lightning
-    and plasma: the averages see both kinds of round), everything else the file's"""
-    import re
-    src = open(os.path.join(ROOT, "settings", "game.toml"), encoding="utf-8").read()
-    out, n = re.subn(r"(?m)^NO_LG_PG_P = [0-9.]+", "NO_LG_PG_P = 0.5", src)
-    assert n == 1
-    p = os.path.join(folder, "game_run_start.toml")
-    open(p, "w", encoding="utf-8").write(out)
-    return p
+    """the settings file the games play: the file as it is (3.0f S0: 3.0e's rounds without lightning and plasma deleted)"""
+    return os.path.join(ROOT, "settings", "game.toml")
 
 
 def one(mp, games, minutes, seed, out):

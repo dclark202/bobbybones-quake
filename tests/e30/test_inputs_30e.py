@@ -1,7 +1,7 @@
-"""(3.0e, cards 6, 7, 11, 12, 13, 14; CLAUDE.md rule 8) The eleven "weapon choice" inputs (game/inputs_weapon_choice.py) each against what its
-name says, and the rocket inputs for an owned launcher (game/game_inputs_belief.py rocket_ready, inputs_groups.py _in_lead) by the
-per-player ROCKET_INPUTS_OWNED. Feeds the decision: may the eleven go into list 30e and the rocket inputs be live off-hand (do they hold
-what their names say, from his own senses and state)?
+"""(3.0e, cards 11, 12, 13, 14; CLAUDE.md rule 8) The eleven "weapon choice" inputs (game/inputs_weapon_choice.py) each against what its
+name says, and the rocket inputs with the rocket launcher in his hand only (game/game_inputs_belief.py _raim, inputs_groups.py _in_lead;
+3.0f S0: 3.0e's rocket inputs for an owned launcher, ROCKET_INPUTS_OWNED, deleted). Feeds the decision: do the eleven and the rocket
+inputs hold what their names say, from his own senses and state?
 
     python -m tests.e30.test_inputs_30e [--frames 600]
 
@@ -17,11 +17,10 @@ seat, each input against its definition worked out here from the game's own stat
   7, 8. "a rail / a direct rocket would kill him": the game's armor rule on the believed stack (80, 100);
   9, 10. "his view's turn": his view's yaw and pitch change over the frame (the game's own yaw and pitch before and after, within the
      engine's angle step; respawns, teleporters, rounds' ends and the pitch's clip left out) / 30;
-  11. the rocket inputs, live off-hand: a seat with ROCKET_INPUTS_OWNED on, the lightning gun in hand and a loaded rocket launcher owned,
-     has its rocket aim's "backstop: on" 1 and the lead live at the rocket's speed (flight time = distance / 1,000 within his sight
-     error); the same seat with it off (3.0d's) has both 0; a seat without a rocket has both 0;
-  12. "nearest lightning gun: exists" (the owner's of 12-11) and the plasma gun's "exists": 1 in the real game on a map with them, 0 for
-     a seat whose LG_PG_IN_GAME is off (the other seat's 1) and for both seats in a round without them."""
+  11. the rocket inputs with the launcher in hand only: a seat with the rocket launcher in hand has its rocket aim's "backstop: on" 1 and
+     the lead live; the same seat with the lightning gun in hand and a loaded rocket launcher owned has both 0 (3.0d's game);
+  12. "nearest lightning gun: exists" (the owner's of 12-11) and the plasma gun's "exists": 1 for both seats on a map with them
+     (Campgrounds)."""
 import argparse
 import os
 import sys
@@ -150,52 +149,38 @@ def main():
     want = ok & (np.linalg.norm(place.astype(np.float64) - F_.eye.astype(np.float64), axis=1) <= 768.0)
     C.check(bool((x[:, 0] == want).all()), "the enemy within 768 of his eyes, by the place he sees him at or believes him at; 0 believing nothing "
             "({} of {} seats 1)".format(int(want.sum()), n))
-    # 11: the rocket inputs off-hand
-    a = np.zeros((n, len(E.ACTION_DIMS)), np.int64)
-    a[:, :3] = 1
-    a[:, 3], a[:, 4] = len(E.TURN) // 2, len(E.PITCH) // 2
-    for _ in range(400):                                     # (a seat with his enemy noticed in view: the lead is shown then)
-        if np.asarray(env.visible, bool).any():
-            break
-        env.step(np.stack([rng.integers(0, dd, n) for dd in E.ACTION_DIMS], 1))
-    s0 = int(np.argmax(np.asarray(env.visible, bool)))
-    env.has[s0] = True
-    env.ammo[s0] = E.AMMO_MAX
-    env.weapon[s0] = E.LG
+    # 11: the rocket inputs with the launcher in hand only: the even seats hold the rocket launcher, the odd the lightning gun with a
+    #     loaded rocket launcher owned, on every frame of 600
     ra = D.col("rocket aim", "backstop: on")
     lead_t = D.col("lead", "the shot's flight time")
-    res = {}
-    for on in (True, False):
-        env.set_seat_values(np.array([s0]), dict(ROCKET_INPUTS_OWNED=on))
-        g = env.observe()
-        res[on] = (float(g["rocket aim"][s0, ra]), float(g["lead"][s0, lead_t]), bool(np.asarray(env.visible, bool)[s0]))
-    env.set_seat_values(np.array([s0]), dict(ROCKET_INPUTS_OWNED=True))
-    env.ammo[s0, E.RL] = 0.0
-    g = env.observe()
-    none_ = (float(g["rocket aim"][s0, ra]), float(g["lead"][s0, lead_t]))
-    C.check(res[True][0] == 1.0 and res[False][0] == 0.0 and none_[0] == 0.0,
-            "the rocket aim with the lightning gun in hand and a loaded rocket launcher owned: 'backstop: on' {} with ROCKET_INPUTS_OWNED on, "
-            "{} off (3.0d's), {} with no rocket".format(res[True][0], res[False][0], none_[0]))
-    C.check(res[True][1] > 0 and res[True][2] and res[False][1] == 0.0 and none_[1] == 0.0,
-            "the lead with the lightning gun in hand: live with it on ({}, the enemy in view: {}), 0 off ({}), 0 with no rocket ({})".format(
-                res[True][1], res[True][2], res[False][1], none_[1]))
-    # 12: "nearest lightning gun: exists", and the plasma gun's "exists", by the seat's own LG_PG_IN_GAME and the round's draw
+    rl_seat = np.arange(n) % 2 == 0
+    cnt = dict(rl_on=0, rl_lead=0, rl_frames=0, lg_on=0, lg_lead=0, lg_frames=0)
+    for _ in range(600):
+        env.has[:, E.RL] = env.has[:, E.LG] = True
+        env.ammo[:, E.RL], env.ammo[:, E.LG] = E.AMMO_MAX[E.RL], E.AMMO_MAX[E.LG]
+        env.weapon[:] = np.where(rl_seat, E.RL, E.LG)
+        a = np.stack([rng.integers(0, dd, n) for dd in E.ACTION_DIMS], 1)
+        a[:, 6] = 0                                          # (the weapon key: keep)
+        g, _, _, _ = env.step(a)
+        alive = env.hp[:n] > 0
+        rl_ = rl_seat & alive & (env.weapon == E.RL)
+        lg_ = ~rl_seat & alive & (env.weapon == E.LG)
+        cnt["rl_frames"] += int(rl_.sum())
+        cnt["rl_on"] += int((g["rocket aim"][rl_, ra] == 1.0).sum())
+        cnt["rl_lead"] += int((g["lead"][rl_, lead_t] > 0).sum())
+        cnt["lg_frames"] += int(lg_.sum())
+        cnt["lg_on"] += int((g["rocket aim"][lg_, ra] != 0.0).sum())
+        cnt["lg_lead"] += int((g["lead"][lg_] != 0.0).any(1).sum())
+    C.check(cnt["rl_on"] == cnt["rl_frames"] > 0 and cnt["rl_lead"] > 0 and cnt["lg_frames"] > 0 and cnt["lg_on"] == 0 and cnt["lg_lead"] == 0,
+            "the rocket inputs with the launcher in hand only: 'backstop: on' 1 on {} of {} seat-frames with the rocket launcher in hand "
+            "(the lead live on {}); with the lightning gun in hand and a loaded rocket launcher owned, the rocket aim on {} and the lead on "
+            "{} of {} seat-frames".format(cnt["rl_on"], cnt["rl_frames"], cnt["rl_lead"], cnt["lg_on"], cnt["lg_lead"], cnt["lg_frames"]))
+    # 12: "nearest lightning gun: exists", and the plasma gun's "exists": the map's
     ex_lg = [x.name for x in D.BY_NAME["weapon choice"].inputs].index("nearest lightning gun: exists")
     ex_pg = D.col("items", "nearest plasma gun: exists")
-    s1 = s0 ^ 1
-    env.set_seat_values(np.array([s0]), dict(LG_PG_IN_GAME=False))
     g = env.observe()
-    seat_off = (g["weapon choice"][s0, ex_lg], g["items"][s0, ex_pg], g["weapon choice"][s1, ex_lg], g["items"][s1, ex_pg])
-    env.set_seat_values(np.array([s0]), dict(LG_PG_IN_GAME=True))
-    env.lgpg_round[s0 // 2] = True
-    g = env.observe()
-    round_off = (g["weapon choice"][s0, ex_lg], g["items"][s0, ex_pg], g["weapon choice"][s1, ex_lg], g["items"][s1, ex_pg])
-    env.lgpg_round[s0 // 2] = False
-    g = env.observe()
-    on_ = (g["weapon choice"][s0, ex_lg], g["items"][s0, ex_pg])
-    C.check(seat_off == (0.0, 0.0, 1.0, 1.0) and round_off == (0.0, 0.0, 0.0, 0.0) and on_ == (1.0, 1.0),
-            "'nearest lightning gun: exists' and the plasma gun's 'exists' (Campgrounds has both): his seat off {}, the other seat on; a round "
-            "without the two {} (both seats); the real game {}".format(seat_off, round_off, on_))
+    C.check(bool((g["weapon choice"][:, ex_lg] == 1.0).all() and (g["items"][:, ex_pg] == 1.0).all()),
+            "'nearest lightning gun: exists' and the plasma gun's 'exists' (Campgrounds has both): 1 for every seat")
     C.finish()
 
 

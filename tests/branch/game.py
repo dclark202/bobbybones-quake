@@ -58,7 +58,7 @@ class Game:
                         nav=nav_ if os.path.exists(nav_) else None)
         he_s, op_s = np.arange(0, env.n, 2), np.arange(1, env.n, 2)
         set_delays(E, env, [(he_s, ss["he"]["react_ms"], ss["he"]["acquire_ms"]), (op_s, ss["opp"]["react_ms"], ss["opp"]["acquire_ms"])])
-        for attr, key, base in (("hold_seat", "hold", E.INTENT_HOLD), ("contact_seat", "contact", E.CONTACT_FREE), ("wown_seat", "wown", E.WEAPON_OWN)):
+        for attr, key, base in (("contact_seat", "contact", E.CONTACT_FREE), ("wown_seat", "wown", E.WEAPON_OWN)):
             v_ = np.full(env.n, float(base), np.float32)
             v_[he_s], v_[op_s] = float(ss["he"][key]), float(ss["opp"][key])
             setattr(env, attr, v_)
@@ -80,13 +80,11 @@ class Game:
             env.lab_force = dict(kind=E.NORMAL, arena=3)
             env.arena_len = 1e9
         env.round_t[:] = 1e9
-        self.pay_was = dict(dmg_reward=float(env.dmg_reward), dmg_taken_w=float(env.dmg_taken_w), lg_dmg_pay=float(getattr(env, "lg_dmg_pay", 1.0)))
+        self.pay_was = dict(dmg_reward=float(env.dmg_reward), dmg_taken_w=float(env.dmg_taken_w))
         if train_pay:                                        # the trainer's pay values (duel_env_ffa's trainer set-up, the curriculum's message)
             S = settings.read(job["settings"])
             env.dmg_reward, env.dmg_taken_w = float(S.DMG_REWARD), float(S.DMG_TAKEN_W)
-            if hasattr(env, "lg_dmg_pay"):
-                env.lg_dmg_pay = float(S.LG_DMG_PAY)
-        self.pay_used = dict(dmg_reward=float(env.dmg_reward), dmg_taken_w=float(env.dmg_taken_w), lg_dmg_pay=float(getattr(env, "lg_dmg_pay", 1.0)))
+        self.pay_used = dict(dmg_reward=float(env.dmg_reward), dmg_taken_w=float(env.dmg_taken_w))
         drv = Driver([(np.array([0]), pol, seed), (np.array([1]), opp, seed + 1)], mp, device=dev)
         drv.start(env)
         env.stag_first[:] = False

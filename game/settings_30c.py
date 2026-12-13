@@ -22,9 +22,7 @@ BEFORE_31 = dict(
 # (3.0e) the per-player names 3.0e added, at the value each had in 3.0d's game: what a save made before 3.0e plays (3.0d's end, the
 # control; the league's older files), read by the same three as BEFORE_31
 BEFORE_30E = dict(
-    LG_PG_IN_GAME=True,       # the lightning gun, the plasma gun, their pads and their ammo boxes exist for him
     WEAPON_KEY_MASK=False,    # a weapon key for a weapon he does not own, or owns with no ammo, could be drawn (a press thrown away)
-    ROCKET_INPUTS_OWNED=False,    # the rocket aim, the splash places and the rocket's lead only with the rocket launcher in his hand
     ABSENT_TARGET_MASK=False,     # (change 19) a target that leads nowhere for him for the whole round could be drawn (and led nowhere)
 )
 
@@ -52,8 +50,11 @@ def added_after_30d():
 
 
 # (W-073) the per-player names the game no longer has, read by nothing when they were deleted (3.0d): a save made before holds them in
-# its block; they are dropped by this list, by name (game/game_seats.py set_seat_block), and any other unknown name is refused
-RETIRED = ("SURPRISE_MS", "AIM2_SMOOTH_K", "VEL_MIN")
+# its block; they are dropped by this list, by name (game/game_seats.py set_seat_block), and any other unknown name is refused.
+# (3.0f S0) LG_PG_IN_GAME (3.0e's games without lightning and plasma) and ROCKET_INPUTS_OWNED (3.0e's rocket inputs for an owned
+# launcher) deleted: a 3.0e save holds them; it is read with the names dropped and plays 3.0f's game (the lightning gun and the plasma
+# gun always exist, the rocket inputs with the launcher in hand), not the game it trained in (BUILD.md ANSWERS 16: accepted)
+RETIRED = ("SURPRISE_MS", "AIM2_SMOOTH_K", "VEL_MIN", "LG_PG_IN_GAME", "ROCKET_INPUTS_OWNED")
 
 
 def block_30c(file_block):

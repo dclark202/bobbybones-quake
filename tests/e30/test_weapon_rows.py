@@ -37,7 +37,7 @@ own senses and inventory, and is the weapon the one the game puts in his hand)?
    noise's (its size reported); on scripted frames (the enemy still, the noise off, his view set at random near the enemy, a rail fired
    every frame) "crosshair on the point after the turn" agrees with the shot's own line (its first substep's yaw, its end pitch, from
    his eye) against the enemy's box at the predicted place, and the rail's own hit on the true enemy is reported; the readout "fires
-   with the crosshair off the point" (game/lgpg.py) counts exactly the shots whose "on the point after the turn" is 0 (the review's final
+   with the crosshair off the point" (game/weapon_readouts.py) counts exactly the shots whose "on the point after the turn" is 0 (the review's final
    point 2: the shot's own view, not the frame's start).
 7. (the review's final point 1) after_turn wraps the left-right error: an aim point at -178 degrees after a turn of +8 reads +174."""
 import argparse
@@ -446,7 +446,7 @@ def part5_now(E):
 def part6_after(E, frames):
     import numpy as np
     import game_hand as GH
-    import lgpg as LP
+    import weapon_readouts as LP
     import weapon_rows as WR
     IX = WR.IX
     for noisy in (False, True):
@@ -516,13 +516,13 @@ def part6_after(E, frames):
         eye0, yaw0 = g._eye(g.state)[0].astype(np.float32), float(g.yaw[0])
         h0 = float(g.seat_wc[0, E.RG, 1])
         s0 = float(g.seat_wc[0, E.RG, 0])
-        trig0 = g.wsplit[0, :, LP.WS_TRIG + E.RG].sum()
-        off0 = g.wsplit[0, :, LP.WS_TRIG_OFF + E.RG].sum()
+        trig0 = g.wsplit[0, LP.WS_TRIG + E.RG].sum()
+        off0 = g.wsplit[0, LP.WS_TRIG_OFF + E.RG].sum()
         before_on = bool(g.wrows[0, E.RG, IX["crosshair on the point"]] > 0.5)
         g.step(a)
-        if g.wsplit[0, :, LP.WS_TRIG + E.RG].sum() == trig0 + 1:
+        if g.wsplit[0, LP.WS_TRIG + E.RG].sum() == trig0 + 1:
             rd_n += 1
-            rd_ok += int((g.wsplit[0, :, LP.WS_TRIG_OFF + E.RG].sum() - off0 == 1) == (aft[0, 4] < 0.5))
+            rd_ok += int((g.wsplit[0, LP.WS_TRIG_OFF + E.RG].sum() - off0 == 1) == (aft[0, 4] < 0.5))
             rd_flick += int(before_on != bool(aft[0, 4] > 0.5))
         if float(g.seat_wc[0, E.RG, 0]) == s0 + 1 and known and t > 20:
             ys, ps = np.radians(yaw0 + float(g.view_turn[0, 0]) * float(g.substeps[0]) / 25.0), np.radians(float(g.pitch[0]))
@@ -538,7 +538,7 @@ def part6_after(E, frames):
             "shot's own line (its first substep's yaw, its end pitch) against the box at the predicted place on {} of {} shots ({} on the "
             "box); with the rail's own hit on the true enemy (his sight error in it) on {}".format(agree, tot, pos, rail_agree))
     C.check(rd_n >= 100 and rd_ok == rd_n and rd_flick > 0,
-            "6c. the readout 'fires with the crosshair off the point' (game/lgpg.py) judges each shot at the view it leaves with: on {} of {} "
+            "6c. the readout 'fires with the crosshair off the point' (game/weapon_readouts.py) judges each shot at the view it leaves with: on {} of {} "
             "trigger frames in view it counts off exactly where 'on the point after the turn' (the game's hand, the noise off) is 0; on {} "
             "of them the frame's start (before the turn) would have said otherwise".format(rd_ok, rd_n, rd_flick))
     # 7. (the review's final point 1) an aim point behind him stays behind him after the turn: the error wrapped to (-180, 180]

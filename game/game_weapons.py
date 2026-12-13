@@ -2,7 +2,6 @@
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_weapons_proj import GameWeaponsProjPart  # noqa: E402
 import events as _events  # noqa: E402  (W-101: the list of what he perceived)
-from lgpg import LGPG  # noqa: E402  (3.0e: the lightning gun and the plasma gun)
 
 
 def sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg):
@@ -82,7 +81,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
             from_weapon = state[seats, :3] - self.drop_pos[match, slot][None, :]
             near_idx = np.nonzero(
                 (np.hypot(from_weapon[:, 0], from_weapon[:, 1]) < 36) & (np.abs(from_weapon[:, 2]) < PICK_Z) & (self.hp[seats] > 0)
-                & ~(self.lgpg_off()[seats] & (int(self.drop_w[match, slot]) in LGPG))   # (3.0e) not his to take where they do not exist for him
             )[0]
             if not len(near_idx):
                 continue
@@ -143,7 +141,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
         drop_dir = (to_drop / dist_units[:, :, None]).astype(np.float32)
         in_view_cone = (
             (drop_weapon >= 0) & ((drop_dir * F.view_dir[:, None, :]).sum(2) > self.fov()[2][:n_seats, None]) & (dist_units < 1500.0)
-            & ~(self.lgpg_off()[:n_seats, None] & np.isin(drop_weapon, LGPG))   # (3.0e) none such where they do not exist for him
         )
         seen = np.zeros(drop_weapon.shape, bool)
         seat_idx, slot_idx = np.nonzero(in_view_cone)
@@ -224,8 +221,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
         st["dmg_taken"][v] += took_h
         if int(i) != int(v):                                # (DMG_ENEMY_ONLY)
             st["dmg_enemy"][v] += took_h
-            if wpn == LG:                                   # (3.0e, LG_DMG_PAY) a lightning point he dealt, as "by" books it
-                st["lg_dealt"][i] += float(dmg)
         self.stats["dmg_h"] += float(dmg) * (self.script[i] == 0)
         self.stats["dmg_from_script"] += float(dmg) * (self.script[v] == 0 and self.script[i] != 0)
         st["attacker"][v] = i
@@ -287,7 +282,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
             dmg_taken=np.zeros(rec.n_seats, np.float32),
             dmg_enemy=np.zeros(rec.n_seats, np.float32),
             dmg_self=np.zeros(rec.n_seats, np.float32),     # (3.0e) his own splash on himself (priced as the enemy's damage)
-            lg_dealt=np.zeros(rec.n_seats, np.float32),     # (3.0e, LG_DMG_PAY) the lightning's points he dealt an enemy (as "by" books them)
             attacker=np.full(rec.n_seats, -1),
             kill_w={},
             kicked=False,
@@ -341,11 +335,11 @@ class GameWeaponsPart(GameWeaponsProjPart):
         self._ps("course", rec.reward)
 
     def _step_trigger(self, rec):
-        """The trigger: reloads, an empty gun switched, the fire-toggle cost, ammo used, blind rockets, which shots leave this
+        """The trigger: reloads, an empty gun switched, ammo used, blind rockets, which shots leave this
         frame (rockets and instant shots now, the others queued for the next), the shots, steps and landings heard, his belief's noise.
-        Reads from the step's record: duck_at_start, fire, n_seats, reward, seat_ids, seat_kind, state, state_before, waiting
+        Reads from the step's record: duck_at_start, fire, n_seats, reward, seat_ids, seat_kind, state, state_before
         Hands on: reward, shots_first_sub, shots_out, shots_weapon, target_duck, target_state
-        Changes on the game: ammo, cool, fire_cd, fire_prev, fire_q, fire_w, lgd_fire, stats, weapon"""
+        Changes on the game: ammo, cool, fire_cd, fire_q, fire_w, lgd_fire, stats, weapon"""
         # fire: a shot leaves one frame after the command
         self.cool = np.maximum(0.0, self.cool - DT)
         self.fire_cd = np.maximum(0.0, self.fire_cd - DT)
@@ -360,7 +354,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             self.weapon[dry_seats] = AUTO_ORDER[usable[:, AUTO_ORDER].argmax(1)]
             self.cool[dry_seats] = np.maximum(self.cool[dry_seats], NOAMMO_WAIT + SWITCH)
             self.stats["auto_switch"] += len(dry_seats)
-        self.trig_shoots, self.trig_weapon = shoots.copy(), self.weapon.copy()   # (3.0e: the frame's shots by weapon, for game/lgpg.py's readouts)
+        self.trig_shoots, self.trig_weapon = shoots.copy(), self.weapon.copy()   # (3.0e: the frame's shots by weapon, for game/weapon_readouts.py)
         self.cool = np.where(shoots, W_REFIRE[self.weapon], self.cool)
         self.fire_cd = np.where(shoots, W_REFIRE[self.weapon], self.fire_cd)
         if self.human_aim:                                  # nobody fires on the exact frame the reload ends
@@ -370,12 +364,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
             jitter_s = jitter_s * (np.asarray(self._sa("AIM3_RELOAD"), np.float64) * np.ones(rec.n_seats)).astype(np.float32)
             self._cf_keep("reload_spread", jitter_s)     # (3.0f S2: the draw kept for the labels, unchanged)
             self.cool = self.cool + slow_reload * jitter_s
-        if rec.waiting is not None:                                 # (RESPAWN_QL) a body waiting to respawn pays nothing for the trigger
-            rec.reward -= FIRE_TOGGLE_COST * COST_FIRE_W * ((rec.fire != self.fire_prev) & ~rec.waiting)
-        else:
-            rec.reward -= FIRE_TOGGLE_COST * COST_FIRE_W * (rec.fire != self.fire_prev)
-        self._ps("fire_toggle", rec.reward)
-        self.fire_prev = rec.fire.copy()
         uses_ammo = shoots & (self.weapon != G)                    # ammo is finite in every round kind
         if getattr(self, "inf_ammo", False):               # test-suite aim rooms: ammo never runs out
             uses_ammo = uses_ammo & False

@@ -72,8 +72,9 @@ def main():
             and "ctx.OPP_FLOOR[0] = float(ctx.SNAP_FLOOR.get(k_" in src_p,
             "the rollout's floor a seat: his the trainer's, a league seat's its league file's own (setup_league30, pre_rollout30)")
     from teacher.train import settings30
-    T = settings30.load()
-    R = settings30.run_file(os.path.join(ROOT, "docs", "runs", "3.0e", "run.toml"), T)
+    import tomllib
+    with open(os.path.join(ROOT, "docs", "runs", "3.0e", "run.toml"), "rb") as fh:   # (read as written: 3.0e's run file names trainer
+        R = tomllib.load(fh)                                                       # settings deleted in 3.0f S0, so the trainer no longer loads it)
     C.check(R["settings"].get("pull_floor") == 0.1 and settings30.load().pull_floor == 0.01,
             "the run's pull_floor 0.1 in its own [settings]; settings/train30.toml's default 0.01")
     C.finish()

@@ -6,14 +6,6 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 class GameInputsBeliefPart:
     """the rocket aim (and with it the splash places)"""
 
-    def rocket_ready(self, n_seats=None):
-        """(3.0e, cards 6 and 12) [seats] bool: the seats the rocket inputs are live for: the rocket launcher in his hand, or, for a seat
-        whose ROCKET_INPUTS_OWNED is on, owned with a rocket or more (3.0d's game: in his hand only)"""
-        n_seats = self.n if n_seats is None else n_seats
-        in_hand = self.weapon[:n_seats] == RL
-        owned = np.asarray(self.seat("ROCKET_INPUTS_OWNED"), bool)[:n_seats] & self.has[:n_seats, RL] & (self.ammo[:n_seats, RL] >= 1.0)
-        return in_hand | owned
-
     def _backstop_frac(self, who, own_eye, aim_dir):
         """[len(who)] the share of RAIM_FAR (4096 units) a line from each seat's eye along his view runs before it meets a wall or a floor
         (each seat's own trace: SENSE_POINT): where a rocket fired now would burst. One computation, read by the rocket aim and by the
@@ -118,7 +110,7 @@ class GameInputsBeliefPart:
         n_seats = self.n
         out = np.zeros((n_seats, N_RAIM), np.float32)
         self._splash_places = np.zeros((n_seats, 4), np.float32)
-        who = np.nonzero(self.rocket_ready(n_seats) & (self.hp[:n_seats] > 0))[0]    # (3.0e: in hand, or owned and loaded: rocket_ready)
+        who = np.nonzero((self.weapon[:n_seats] == RL) & (self.hp[:n_seats] > 0))[0]    # (the rocket launcher in his hand, alive)
         if not len(who):
             return out
         own_eye = F.eye[who].astype(np.float32)

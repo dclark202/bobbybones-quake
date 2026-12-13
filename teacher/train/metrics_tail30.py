@@ -68,8 +68,7 @@ def _add_agg_game_rec(ctx, u, rec):
             league=dict(games=int(g_[4]), won=int(g_[5]), drawn=int(g_[6]), lost=int(g_[7]),
                         frag_diff=round(float(g_[8] / l_), 2), win_pay_a_game=round(float(g_[9] / l_), 3),
                         flat_pay_a_game=round(float(g_[10] / l_), 3),
-                        opponent_now=("fixed, without lightning and plasma" if (u.R_SN and u.R_VN) else "anchor" if (u.R_SN and u.R_VA)
-                                      else "snapshot" if u.R_SN else "himself")),
+                        opponent_now="anchor" if (u.R_SN and u.R_VA) else "snapshot" if u.R_SN else "himself"),
             pay_size=dict(win=round(float(g_[11] / n_), 3), flat=round(float(g_[12] / n_), 3)),
             by_map={m_: [int(x_) for x_ in np.atleast_1d(v_["games"])[[0, 1, 4, 5, 6, 7]]]
                     for m_, v_ in agg_map.items() if "games" in v_ and float(np.atleast_1d(v_["games"])[[0, 1]].sum()) > 0},
@@ -313,20 +312,18 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
         move_aim_grad=round(float(u.MA_ACC[5]) / max(1.0, float(u.MA_ACC[6])), 6) if ctx.MA_ON else None,
         played_vs_learner_logp=u.LOGP_ERR,                   # (3.0e, card 18: the whole action's log-probability, stored vs recomputed)
     )
-    rec["d30e"] = d30e_record(u.agg.get("wsplit"), ctx.WEAPONS, u.RM, u.R.get("wkeep"),
+    rec["d30e"] = d30e_record(u.agg.get("wsplit"), ctx.WEAPONS, u.R.get("wkeep"),
                               {m_: v_["wsplit"] for m_, v_ in u.agg_map.items() if "wsplit" in v_})
 
 
-def d30e_record(ws, weapons, RM, wkeep=None, by_map=None):
-    """(3.0e) the weapon readouts of his seats by kind of round (the game's stats["wsplit"]: game/lgpg.py WS_*), this update's chance of
-    a round without lightning and plasma and lightning's damage pay, and whether the league's opponent was a fixed one without them.
-    Diagnostic only, never paid"""
-    import lgpg as LP
-    out = dict(no_lgpg_p=RM.get("no_lgpg_p"), lg_dmg_pay=RM.get("lg_dmg_pay"), vs_fixed_without=bool(RM.get("vs_nolgpg")))
-    if wkeep is not None:                                    # (his weapon key: p(keep) + p(the key of the weapon in hand), by kind of round)
-        wk_ = np.asarray(wkeep, np.float64)
-        out["weapon_key_no_switch"] = {nm_: (round(float(wk_[k_, 0] / wk_[k_, 1]), 4) if wk_[k_, 1] > 0 else None)
-                                       for k_, nm_ in enumerate(("real game", "without lightning and plasma"))}
+def d30e_record(ws, weapons, wkeep=None, by_map=None):
+    """(3.0e) the weapon readouts of his seats (the game's stats["wsplit"]: game/weapon_readouts.py WS_*) and his weapon key's chance of
+    no switch. Diagnostic only, never paid"""
+    import weapon_readouts as LP
+    out = {}
+    if wkeep is not None:                                    # (his weapon key: p(keep) + p(the key of the weapon in hand), every frame of his)
+        wk_ = np.asarray(wkeep, np.float64).reshape(-1, 2).sum(0)
+        out["weapon_key_no_switch"] = round(float(wk_[0] / wk_[1]), 4) if wk_[1] > 0 else None
     if ws is None:
         return out
     out.update(LP.weapon_split_record(np.asarray(ws, np.float64), weapons))

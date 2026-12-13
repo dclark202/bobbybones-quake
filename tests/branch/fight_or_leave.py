@@ -8,7 +8,7 @@ seat 0 his) and at each moment (his item picker's reading, both alive, the enemy
   L: held at his highest-scoring target at the moment that is not the enemy and not masked;
 everything else his own draws, the enemy free, then 160 more frames free (6 s in all). Both branches of a seed set reseed every
 random stream of the game and both sides alike (common random numbers). Read per branch at 4 s and 6 s:
-  pay: his pay a frame (the game's reward for seat 0, under the trainer's DMG_REWARD / DMG_TAKEN_W / LG_DMG_PAY), discounted by gamma
+  pay: his pay a frame (the game's reward for seat 0, under the trainer's DMG_REWARD / DMG_TAKEN_W), discounted by gamma
   trainer: pay + gamma^H v(H) + [the long head's return - the short head's] on r_long (ppo_prep30._gae with long_c 1)
   dmg: the damage he dealt minus the damage he took (the game's pay terms dmg_dealt and dmg_taken over the pay's own factors)
 

@@ -20,15 +20,15 @@ from checks.torch_seats import Record  # noqa: E402
 
 END_30D = os.path.join(MAIN, "data", "runs", "duel_gru_3_0d", "keep", "policy_end_30d.pt")
 CONTROL = os.path.join(MAIN, "data", "runs", "start_30d_from_30c", "control_30c_end.pt")
-KEYS = ("hold", "contact", "wown", "react_ms", "acquire_ms")
+KEYS = ("contact", "wown", "react_ms", "acquire_ms")      # (3.0f S0: the target hold, INTENT_HOLD, deleted)
 
 
 def before_fix(t, S):
-    """checks/run.py seat_settings as it was before B-11's fix (W-089), kept here only to show what changed"""
+    """checks/run.py seat_settings as it was before B-11's fix (W-089), kept here only to show what changed (less the target hold,
+    deleted in 3.0f S0)"""
     ev = t._ck_record["env_vars"]
     blk, _ = t.player_block()
-    v = ev.get("INTENT_HOLD")
-    return dict(hold=float(v) if v not in (None, "") else float(S.INTENT_HOLD), contact=float(ev.get("CONTACT_FREE") or 0),
+    return dict(contact=float(ev.get("CONTACT_FREE") or 0),
                 wown=1.0 if str(ev.get("WEAPON_OWN") or "0") not in ("0", "", "0.0") else 0.0,
                 react_ms=float(blk["eyes"]["REACT_MS"]), acquire_ms=float(blk["eyes"]["ACQUIRE_MS"]))
 
@@ -73,15 +73,15 @@ def main():
             and new["wown"] == (1.0 if E.WEAPON_OWN else 0.0) and new["contact"] == 1.0 and new["wown"] == 1.0,
             "3.0d's end plays contact {} and wown {} (the file's CONTACT_FREE {}, the game's WEAPON_OWN {}); before the fix {} and {}".format(
                 new["contact"], new["wown"], S.CONTACT_FREE, E.WEAPON_OWN, old["contact"], old["wown"]))
-    C.check(all(new[k] == old[k] for k in ("hold", "react_ms", "acquire_ms")),
-            "3.0d's end: hold, react_ms, acquire_ms unchanged ({})".format({k: new[k] for k in ("hold", "react_ms", "acquire_ms")}))
+    C.check(all(new[k] == old[k] for k in ("react_ms", "acquire_ms")),
+            "3.0d's end: react_ms, acquire_ms unchanged ({})".format({k: new[k] for k in ("react_ms", "acquire_ms")}))
 
     # (2) the control (3.0c's end; env_vars name both): exactly what it gave before
     t = Record(CONTROL)
     ev = t._ck_record["env_vars"]
     old, new = before_fix(t, S), R.seat_settings(t, S)
-    C.check(new == old and set(new) == set(KEYS), "the control: {} (env_vars INTENT_HOLD {!r}, CONTACT_FREE {!r}, WEAPON_OWN {!r}); "
-            "before the fix {}".format(new, ev.get("INTENT_HOLD"), ev.get("CONTACT_FREE"), ev.get("WEAPON_OWN"), old))
+    C.check(new == old and set(new) == set(KEYS), "the control: {} (env_vars CONTACT_FREE {!r}, WEAPON_OWN {!r}); "
+            "before the fix {}".format(new, ev.get("CONTACT_FREE"), ev.get("WEAPON_OWN"), old))
 
     # (3) a record that names them keeps its own values, a 0 included; the fallback only where a name is absent
     cases = [({"CONTACT_FREE": "0", "WEAPON_OWN": "0"}, 0.0, 0.0), ({"CONTACT_FREE": "0.0", "WEAPON_OWN": "0.0"}, 0.0, 0.0),

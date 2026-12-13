@@ -1,6 +1,5 @@
 """Movement/route teachers, trip goals, route inputs, and intent rules."""
 from game_base3 import *  # noqa: F401,F403
-from lgpg import LG_INTENT  # noqa: E402  (3.0e: "the lightning gun" leads nowhere where it does not exist for him)
 
 
 class GameTargetsRoutePart:
@@ -191,10 +190,10 @@ class GameTargetsRoutePart:
                 if ok_.any():
                     gi[new_[ok_]] = self._en_goal(self.route if R is None else R, q_[ok_], np.asarray(bel_)[q_[ok_]],
                                                   np.asarray(node)[new_[ok_]])
-        if who is not None or len(gi) == self.n:             # (3.0e) "the lightning gun" leads nowhere for a seat for whom it does not
-            seats_ = np.arange(self.n) if who is None else np.asarray(who)   # exist, as on a map without it (game/lgpg.py): the targets
-            it_ = np.clip(np.asarray(intent, np.int64), 0, len(INTENTS) - 1)  # that lead nowhere for the whole round (target_absent, the
-            gi = np.where(self.target_absent()[seats_, it_], -1, gi)         # one answer the network's mask reads)
+        if who is not None or len(gi) == self.n:             # (3.0e) the targets that lead nowhere for the whole round (target_absent,
+            seats_ = np.arange(self.n) if who is None else np.asarray(who)   # the one answer the network's mask reads)
+            it_ = np.clip(np.asarray(intent, np.int64), 0, len(INTENTS) - 1)
+            gi = np.where(self.target_absent()[seats_, it_], -1, gi)
         return gi
 
     def target_absent(self):
@@ -203,16 +202,13 @@ class GameTargetsRoutePart:
         - an item's kind (the mega, the red armor, the rocket launcher, the railgun, the lightning gun, the yellow armors) the map has
           not: no route goal of it (intent_gi -1, no several items of it; e.g. the railgun on Lost World, the second yellow armor on
           five maps); every item kind where the map has no walking map;
-        - the lightning gun for a seat for whom it does not exist (his LG_PG_IN_GAME off, or his round drawn without it: lgpg_off);
         - a holding place the map has not (its row past the map's places: intent_gi -1).
         Never "none" (0) and never "the enemy" (EN_INTENT): where they lead depends on the moment. A target whose item is taken and comes
         back, or that leads nowhere for a moment only (a jump run's ways without the holding places' rows), is not absent. The map's part
-        is read from intent_gi and intent_more (the map's, set at the set-up), the round's part from lgpg_off, both at every call"""
+        is read from intent_gi and intent_more (the map's, set at the set-up) at every call"""
         gi = np.asarray(self.intent_gi, np.int64)
         on_map = np.array([k not in (0, EN_INTENT) and gi[k] < 0 and k not in self.intent_more for k in range(len(INTENTS))], bool)
-        out = np.repeat(on_map[None, :], self.n, 0)
-        out[:, LG_INTENT] |= self.lgpg_off()
-        return out
+        return np.repeat(on_map[None, :], self.n, 0)
 
     def _alt(self):
         """the players whose ways are not the walking map's, with their ways: those of a jump run (every jump in use), and
@@ -264,8 +260,6 @@ class GameTargetsRoutePart:
             for seats_on, ways in other_ways:
                 secs = np.where(seats_on, ways.T[goal, node], secs)
             value, col = np.minimum((secs + off_node_s) / 10.0, 2.0) * (secs < 1e8), ROUTE_ITEMS.index(label)
-            if label == "LG":                                # (3.0e) no way to it where it does not exist for him: 0, as on a map without it
-                value = np.where(self.lgpg_off(), 0.0, value)
             if self.route_goal.index(label) == goal:
                 out[:, col] = value
             else:                                            # another item of the same kind: the nearer one's seconds

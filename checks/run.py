@@ -45,8 +45,8 @@ def lower_priority():
 
 
 def seat_settings(t, S):
-    """a save's own settings a seat (the first repository's watcher's hold_args and the check's delays): its target hold, its chance of
-    a free contact, whether it may choose to own a weapon, its reaction and notice delays.
+    """a save's own settings a seat (the first repository's watcher's hold_args and the check's delays): its chance of a free contact,
+    whether it may choose to own a weapon, its reaction and notice delays.
 
     (B-11, CLAUDE.md rule 10) The free contact and weapon-own: a value the save's env_vars hold wins (a first-repository save, 3.0c's end:
     its env_vars name both; an empty string there is the first repository's unset environment variable, read as it read it: 0 and off).
@@ -56,11 +56,10 @@ def seat_settings(t, S):
     (game/game_base1_aim.py, read from the source: game_weapon_own)"""
     ev = t._ck_record["env_vars"]
     blk, _ = t.player_block()
-    v = ev.get("INTENT_HOLD")
     contact = float(ev["CONTACT_FREE"] or 0) if "CONTACT_FREE" in ev else float(S.CONTACT_FREE)
     wown = (1.0 if str(ev["WEAPON_OWN"] or "0") not in ("0", "", "0.0") else 0.0) if "WEAPON_OWN" in ev else \
         (1.0 if game_weapon_own() else 0.0)
-    return dict(hold=float(v) if v not in (None, "") else float(S.INTENT_HOLD), contact=contact, wown=wown,
+    return dict(contact=contact, wown=wown,
                 react_ms=float(blk["eyes"]["REACT_MS"]), acquire_ms=float(blk["eyes"]["ACQUIRE_MS"]))
 
 
@@ -144,7 +143,7 @@ def aggregate(mp, res, minutes):
         if vw_ is not None:
             row[who].update(VRM.finish_side(vw_, al * 0.025))
             row[who]["view_raw"] = vw_
-        if res[0].get("wsplit"):                             # (3.0e) the weapon readouts by kind of round (game/lgpg.py), the map's games
+        if res[0].get("wsplit"):                             # (3.0e) the weapon readouts (game/weapon_readouts.py), the map's games
             row[who]["wsplit_raw"] = np.sum([np.array(r["wsplit"][s_]) for r in res], 0).tolist()
         if res[0].get("d30"):                                # (3.0d, the torch check) the card's readouts (checks/d30_readouts.py)
             from checks import d30_readouts as D30_
@@ -155,7 +154,7 @@ def aggregate(mp, res, minutes):
     if "key_changes" in st:
         row["keys_all_seats"] = dict(changes=float(st["key_changes"]), blocked=float(st["key_blocked"]),
                                      blocked_share=round(float(st["key_blocked"]) / max(1.0, float(st["key_changes"]) + float(st["key_blocked"])), 4))
-    row["st_raw"] = {k: np.asarray(st[k], np.float64).tolist() for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep", "keep2", "cmb",
+    row["st_raw"] = {k: np.asarray(st[k], np.float64).tolist() for k in ("rail", "big_seq", "rg_far", "weapon_own", "keep2", "cmb",
                                                                  "ez_pass", "ez_pick", "ez_big", "ez_dmg", "st_stuck", "st_jump", "nr", "nr_kind", "pick23")
                      if k in st}
     if st:
@@ -249,10 +248,10 @@ def summary(res):
                 sm_ = VR_.merge_side(sm_, raw_)
                 al_ += float(raw_["target"][1] + raw_["target"][3]) * VR_.DT
         d_.update(VR_.finish_side(sm_, al_) if sm_ is not None else {})
-        if all(v[w_].get("wsplit_raw") for v in ok.values()):   # (3.0e) the weapon readouts by kind of round, the maps pooled
+        if all(v[w_].get("wsplit_raw") for v in ok.values()):   # (3.0e) the weapon readouts, the maps pooled
             sys.path.insert(0, os.path.join(HERE, "game"))
-            import lgpg as LP_
-            d_["weapons_by_round"] = LP_.weapon_split_record(np.sum([np.array(v[w_]["wsplit_raw"]) for v in ok.values()], 0),
+            import weapon_readouts as LP_
+            d_["weapons"] = LP_.weapon_split_record(np.sum([np.array(v[w_]["wsplit_raw"]) for v in ok.values()], 0),
                                                             ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"))
             d_["rail_by_map"] = LP_.rail_by_map({k_: v[w_]["wsplit_raw"] for k_, v in ok.items()})
         if all(v[w_].get("d30_raw") for v in ok.values()):    # (3.0d) the card's readouts, the maps pooled
@@ -293,8 +292,8 @@ def summary_lines(s, label):
     if he.get("d30") and op.get("d30"):
         from checks import d30_readouts as D30_
         L += [D30_.line("he", he["d30"]), D30_.line("opponent", op["d30"])]
-    for nm_, d_ in (("he", he), ("the opponent", op)):    # (3.0e) the weapon readouts of the real game (a check plays no round without the two)
-        rg_ = (d_.get("weapons_by_round") or {}).get("real game")
+    for nm_, d_ in (("he", he), ("the opponent", op)):    # (3.0e) the weapon readouts
+        rg_ = d_.get("weapons")
         if rg_:
             L.append("3.0e weapons, {} ({} minutes alive): frag share {}; in hand {}; shots a minute {}; hit rate {}; rail shots a minute owning "
                      "rail {}; lightning in hand, the enemy in view past 768 while owning rail or rockets: {} ({} frames)".format(

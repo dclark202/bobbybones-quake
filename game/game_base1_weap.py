@@ -253,8 +253,8 @@ RULE_CONTEST = S.RULE_CONTEST
 RULE_HUNT = S.RULE_HUNT
 # b1.3a (owner, 2026-11-01: "look around, notice the enemy, do chip damage, and decide if he wants to fight instead"), off by default:
 #   CONTACT_FREE=<chance>  (a PLAY_VAR and live) a contact is a stretch with the enemy seen or heard within CONTACT_S seconds (seen_t: his own
-#                 senses). When one begins it is free with this chance: a reading at once, the target lock (INTENT_HOLD) does not hold
-#                 while it lasts, and the item rule's lesson is silent (a negative label, the openings' too). Out of contact the lock stands.
+#                 senses). When one begins it is free with this chance: the item rule's lesson is silent while it lasts (a negative label,
+#                 the openings' too). (3.0f S0: its reading at once and its release of the target lock deleted with the lock.)
 #                 The draw has a stream of its own, so the off simulator is today's in fixed runs. env.contact_seat [players], in a check of two
 #                 networks: each seat's own chance. Counted: stats["contact"] (begun, free, readings in free contact, changes, changes to the enemy).
 #   DMG_ENEMY_ONLY=1      (a training switch) dmg_taken_w applies to damage from an enemy only: his own splash, falls and hazards stay at full cost.
@@ -264,8 +264,8 @@ CONTACT_S = S.CONTACT_S
 #   KEEP_ZONE=1  (a PLAY_VAR and live) the keep choice (1.7a's: the keep column) is split by where he is. In contact (the enemy seen or
 #                heard within CONTACT_S) or at an arrival (intent_arr) its zone layer decides, as 1.7a's did (bit 0 of the column). In
 #                quiet (neither) a reading is the quiet layer's (bit 9 of the column: 512) only in a second whose quiet coin (bit 10: 1024,
-#                taken with the keep coin at his lock reading) gave it to the quiet layer; otherwise the lock rule (INTENT_HOLD) decides
-#                there as before. The quiet coin's share is the network's keepq_g (the trainer's KEEPQ_G). env.keep_live: 1 where the
+#                taken with the keep coin) gave it to the quiet layer; otherwise the keep choice decides there as before (3.0f S0: the
+#                lock rule, INTENT_HOLD, deleted). The quiet coin's share is the network's keepq_g (the trainer's KEEPQ_G). env.keep_live: 1 where the
 #                zone layer decided, 2 where the quiet layer did (an int8; 0 nowhere). With KEEP_ZONE=0: 1.7a's keep choice, unchanged.
 #   KEEP_SIG=1   (a PLAY_VAR) the change signals of his TARGET (the instruction's, 2.1a, taken out from behind INSTR for the target):
 #                keep_feat() gains KSIG columns after its seven: his target is an item that is there or back within his way to it by
@@ -280,11 +280,10 @@ DMG_ENEMY_ONLY = S.DMG_ENEMY_ONLY
 # b1.3a (owner, 2026-11-01: "We need to price ALL the health/armor on the map"; "remove fire toggle, jerk, weapon switch"), off by default:
 #   ITEM_RATE_HP, ITEM_RATE_AR  (live) pay a point of health or armor actually gained, on every such item, bubbles and shards too; zero-sum: the enemy loses as much.
 #                 With either above 0 they take ITEM_FLAT's place on health and armor. Both 0: as before. Counted: stats["pick_by"] (for H5, H25, H50, MH, A5, A25, A50, A100: pickups, points gained).
-#   COST_FIRE_W   (live; 1: as before) a factor on the shot's price (SHOT_COST, RG_FAR_PRICE), the fire-toggle cost and the weapon-switch cost
-#   COST_JERK_W   (live; 1: as before) a factor on the jerk cost. Neither touches an ammunition count or a human limit.
+#   COST_JERK_W   (live; 1: as before) a factor on the jerk cost. It touches no ammunition count and no human limit. (3.0f S0: COST_FIRE_W,
+#                 the fire-toggle cost and the weapon-switch cost it multiplied, at 0, deleted)
 ITEM_RATE_HP = S.ITEM_RATE_HP
 ITEM_RATE_AR = S.ITEM_RATE_AR
-COST_FIRE_W = S.COST_FIRE_W
 COST_JERK_W = S.COST_JERK_W
 PICK_BY = {("hp", 5): 0, ("hp", 25): 1, ("hp", 50): 2, ("hp", 100): 3, ("ar", 5): 4, ("ar", 25): 5, ("ar", 50): 6, ("ar", 100): 7}
 # b1.2d (owner, 2026-11-02: "trend the speed pay down and spread it out over the small items", "combat still wins out";

@@ -41,11 +41,8 @@ SEAT_OWN = {
     "ABSENT_TARGET_MASK": (np.bool_, S.ABSENT_TARGET_MASK, "a target that leads nowhere for him for the whole round is never drawn"),
     # (3.1, W-105) the trace his senses use (game/game_sense_trace.py)
     "SENSE_POINT": (np.bool_, S.SENSE_POINT, "his senses trace a thin line (a point), as the real game's sight; off: a 2-unit box"),
-    # (3.0e) the weapons that exist for him (game/lgpg.py), the weapon keys he may draw (the network's own: teacher/torch_policy.py
-    # wkey_mask), the rocket inputs for an owned launcher (game_inputs_belief._in_rocket_aim, inputs_groups._in_lead)
-    "LG_PG_IN_GAME": (np.bool_, S.LG_PG_IN_GAME, "the lightning gun, the plasma gun, their pads and their ammo boxes exist for him"),
+    # (3.0e) the weapon keys he may draw (the network's own: teacher/torch_policy.py wkey_mask)
     "WEAPON_KEY_MASK": (np.bool_, S.WEAPON_KEY_MASK, "a weapon key for a weapon he does not own, or owns with no ammo, is never drawn"),
-    "ROCKET_INPUTS_OWNED": (np.bool_, S.ROCKET_INPUTS_OWNED, "the rocket inputs are live whenever he owns a rocket launcher with ammo"),
     # (3.0f S1) the tables beside his inputs (game/weapon_rows.py, enemy_rows.py, situation.py, fair_records.py)
     "SIDE_TABLES": (np.bool_, S.SIDE_TABLES, "the side tables: his rows for unowned weapons too, the enemy's rows, the situation block"),
     # (3.0f S2) the counterfactual labels (game/cf_common.py): worked out for his seats; off: nothing of them is computed or kept
@@ -140,7 +137,7 @@ class GameSeatsPart:
         if unknown:
             raise ValueError("a network's player block names {}: neither a per-player name of the settings file nor a retired one "
                              "(game/settings_30c.py RETIRED)".format(unknown))
-        flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before W-073 holds them; nothing reads them)
+        flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before their deletion holds them; nothing reads them)
         full = dict({k: v for k, v in dict(BEFORE_30D, **added_after_30d()).items() if k not in flat}, **flat)
         return self.set_seat_values(seats, full)
 
@@ -167,6 +164,4 @@ class GameSeatsPart:
             self.seat_aim = sa
         if "KEY_BURST" in values:
             self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
-        if "LG_PG_IN_GAME" in values and hasattr(self, "lgpg_item"):   # (3.0e) a save without the two: he owns neither from now
-            self.lgpg_strip(seats)
         return {k: v for k, v in values.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}

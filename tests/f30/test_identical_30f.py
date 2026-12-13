@@ -15,7 +15,7 @@ hashed apart (wrows x owned, waim x owned).
   off: everything equal; the attributes only this tree has listed (the new arrays, None); the per-seat names and the delay lines compared
       by name (a name one tree alone has, SIDE_TABLES and another stage's, listed).
   on: inputs, actions, pay, done, info, owned rows equal; every attribute equal but the side tables' own (NEW_ATTRS), the frame's scratch
-      (_wr: the rows' kept values), the delay lines' new keys ("fr shots", "fr hum"), wrows and waim (compared owned-only), game/lgpg.py's
+      (_wr: the rows' kept values), the delay lines' new keys ("fr shots", "fr hum"), wrows and waim (compared owned-only), game/weapon_readouts.py's
       readout ring _ws_on (the crosshair on every weapon's point, from waim's rows; its counters compared in stats); the frames where an
       unowned row differs from the reference counted (it must, somewhere: else the change did nothing). The rocket's floor point columns
       of an owned launcher not in his hand are compared apart: made off hand with the name on (asked), equal with it off."""
@@ -151,7 +151,7 @@ def compare(A, B, mode):
     diffs, counts, only, unowned = [], dict(frames=n, groups=0, attributes=0), set(), 0
     skip = set()
     if mode == "on":
-        skip = set(NEW_ATTRS) | {"_wr", "wrows", "waim", "wr_now", "_ws_on"}   # (_ws_on: game/lgpg.py's readout ring of the crosshair
+        skip = set(NEW_ATTRS) | {"_wr", "wrows", "waim", "wr_now", "_ws_on"}   # (_ws_on: game/weapon_readouts.py's readout ring of the crosshair
         #                                                    on every weapon's point, made from waim's rows; its counters, stats, compared)
     for t in range(n):
         a, b = A["frames"][t], B["frames"][t]

@@ -1,7 +1,6 @@
 """(carry stage 4) the game's set-up (its build) and a seat's new life: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_setup_arena import GameSetupArenaPart  # noqa: E402
-from lgpg import LGPG  # noqa: E402  (3.0e)
 from item_rows import ItemRows  # noqa: E402  (3.1: the map's items as rows, W-102)
 
 
@@ -172,8 +171,7 @@ class GameSetupPart(GameSetupArenaPart):
         else:
             owned, start_ammo = LOADOUTS[self.loadout]
             if self.loadout == "all":
-                owned = tuple(gun for gun in owned if gun in self.map_weapons and (self.sg_spawn or gun != SG)
-                              and not (gun in LGPG and self.lgpg_off()[i]))     # (3.0e: not where they do not exist for him)
+                owned = tuple(gun for gun in owned if gun in self.map_weapons and (self.sg_spawn or gun != SG))
                 start_ammo = {gun: rounds for gun, rounds in start_ammo.items() if gun in owned or gun == MG}
             if self.load_sets[i] is not None and self.script[i] != 2:   # this round's drawn weapon set
                 owned = self.load_sets[i]
@@ -199,7 +197,6 @@ class GameSetupPart(GameSetupArenaPart):
             for weapon in ((GL, PG) if self.sc_persona[i] == LOBBER else (RG,)):
                 self.has[i, weapon] = True
                 self.ammo[i, weapon] = AMMO_MAX[weapon]
-        self.lgpg_strip([i])                                 # (3.0e) the lightning gun and the plasma gun, where they do not exist for him
 
     def _spawn(self, i, avoid, close=None):
         game_ = GAME_ON and bool(self.game[self._match_of(i)])    # (a whole game or a late round: a spawn point, away from the enemy)

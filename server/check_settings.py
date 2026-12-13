@@ -73,7 +73,6 @@ def main():
                ("the dice's keep share", sv["dice_keep_share"], math.exp(-25.0 / block["hand"]["AIM_DICE_MEMORY_MS"])),
                ("the network's hold_targets", sv["network"]["hold_targets"], block["targets"]["HOLD_TARGETS"]),
                ("the network's absent_target_mask", sv["network"]["absent_target_mask"], block["targets"]["ABSENT_TARGET_MASK"]),
-               ("hold_seat (the item hold: the settings file's)", sv["hold_seat"], None),
                ("contact_seat (the free contact: the settings file's)", sv["contact_seat"], None),
                ("wown_seat (weapon-own: the game's)", sv["wown_seat"], None),
                ("no_switch (the save's env_vars)", sv["no_switch"], str((ck.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0"))]

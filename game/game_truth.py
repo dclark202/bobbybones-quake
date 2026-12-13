@@ -1,6 +1,5 @@
 """(carry stage 4) the truth labels the trainer learns from (aux) and the counters: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
-from lgpg import LG_INTENT  # noqa: E402  (3.0e)
 import brain_truth_30f  # noqa: E402  (3.0f S4b: the brain's new readouts' truth)
 
 
@@ -308,8 +307,6 @@ class GameTruthPart:
                 if intent == EN_INTENT or not len(goal_rows):
                     continue
                 way_s = self.route.T[goal_rows][:, enemy_node].min(0)
-                if intent == LG_INTENT:                      # (3.0e) no such landmark where it does not exist for him (game/lgpg.py)
-                    way_s = np.where(self.lgpg_off()[:n_seats], 1e8, way_s)
                 nearest_landmark = np.where(way_s < best_s, intent, nearest_landmark)
                 best_s = np.minimum(best_s, way_s)
         out[:, col["en_near"]] = np.where(sees_players, nearest_landmark, -1)

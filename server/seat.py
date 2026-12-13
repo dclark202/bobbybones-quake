@@ -235,7 +235,7 @@ class ServerGame:
                     react_seat=None if env.react_seat is None else np.asarray(env.react_seat).tolist(),
                     acquire_seat=None if env.acquire_seat is None else np.asarray(env.acquire_seat).tolist(),
                     level=float(env.level), no_walk=bool(env.no_walk), network=dict(self.side.settings), dice_keep_share=float(self.side.r),
-                    no_switch=bool(self.side.no_switch), hold_seat=None if env.hold_seat is None else np.asarray(env.hold_seat).tolist(),
+                    no_switch=bool(self.side.no_switch),
                     contact_seat=None if env.contact_seat is None else np.asarray(env.contact_seat).tolist(),
                     wown_seat=None if env.wown_seat is None else np.asarray(env.wown_seat).tolist(),
                     settings_file=S.path, interpreter=_interp(), code=code)
