@@ -1,0 +1,138 @@
+# 3.0g: the build plan
+
+The design is `CARD.md` beside this file; every decision in the owner's words is `WORKLOG.csv` W-184. This file is the
+brief for the workers who build it (`CLAUDE.md` rule 24). A worker builds, tests and measures; it does not design and it does
+not decide. Where the card cannot be built as written, the worker stops that part and reports "this is not what was asked:
+it does X instead, because Y" to the design session; it never builds less and notes it in the code (rule 2).
+
+## Rules for every stage
+
+- Read `CLAUDE.md` and the card first. Read the code path before changing it.
+- The machine is Linux (CachyOS). Python is `.venv`. Nothing unattended opens a window. No job at full size (30 workers, a
+  200-game check, two updates at full size) without the owner's word: small runs only (a few workers, a few updates), and
+  say how long each took.
+- Never touch an existing run folder under `data/runs/`. New small runs go in their own folders named `duel_gru_3_0g_tiny_*`.
+  Never delete anything outside git's tracked files.
+- Git: explicit `git add <files>` of your own files only; never rebase; no push; commits end with the Co-Authored-By line.
+  Uncommitted work of other sessions is in the tree (`BACKLOG.md`, `docs/design/*.md`, untracked files): leave it alone and
+  never add it.
+- `WORKLOG.csv`: one row per stage, written when the stage starts and filled when it ends, appended with Python's `csv`
+  module (CRLF line ends, ten columns). Never rewrite the file from a slice of it: read every row, change yours, write every
+  row back. The stage's commit carries its row.
+- Rule 7: what the card drops is deleted with its tests, settings and readouts, not left at a neutral value.
+- Rule 8: every new name gets a test of what it does.
+- Rule 9: one code path for the trainer, the checks and the server (the one seat runner, `teacher/seat30f.py`).
+- Words in everything the owner reads: a frame without a shot is "does not fire", never "hold". No coined names.
+- New code and names are `g30` / `d30g` where 3.0f's were `f30` / `d30f`; parts kept from 3.0f keep their names.
+
+## Stage G0: the deletions and the pilot's fixes
+
+1. Delete (code, settings, tests, readouts, docs' mentions that state them as current):
+   - the weapon label by replay and what only it feeds: `game/cf_weapon.py`'s label (`cfw`, `cfw_real`, the chain, the
+     rockets' two aim points), the ledger built on it (`game/ledger.py`'s counterfactual rows, `d30f.ledger`), `d30f.after_switch`;
+   - the fire label, both halves: `game/cf_fire.py`, `cff`, the learner's fire term;
+   - the dodge label: `game/cf_dodge.py`, `cfd*`, the learner's `dodge_term`, its cost test. Keep the engine's
+     `qsim_save_one` / `qsim_load_one` and their tests: stage G1 uses them;
+   - the freelook label: `game/cf_freelook.py`, the learner's freelook part of the aim loop, `f30_freelook_bell`;
+   - the price's shift of the item picker: the learner's price term, `cfp`, `C.price` as a label. Keep the price as the item
+     picker's input (`teacher/fill30f.py` `price_input` and what feeds it); its feed changes in stage G3;
+   - rockets and plasma in the aim label (`game/cf_aim.py` `AIM_W`, `_cf_aim_meet`, the floor box);
+   - `RAIL_FLOOR` and `head2_train.target_floor`'s rail part;
+   - `f30_share_weapon`, `f30_share_aim` (the usual pay at full share on every output);
+   - `Level`'s per-minibatch matching for every label but the aim (its new rule is stage G3's).
+   What `game/cf_common.py` keeps is what the aim label for instant weapons needs. Say in the report what was kept and why.
+2. Fix:
+   - the side part out of the main step limit, clipped on its own (`teacher/train/ppo_epoch30.py:47-52`);
+   - decay on the aim part's shared layers (the part's output must not grow as it did: `d30.move_aim_rms.aim` 0.17 to 25.8);
+     build it as `PRINCIPLES.md` 6.3 says (a pull toward where it started), with its readout.
+3. Check in the code, and fix where true, three findings of the first review that were never checked
+   (`docs/runs/3.0f/GEMINI_CODE_REVIEW.md` b.1 with f.3, f.1, f.2): the truth's line-of-sight gating the seat runner's
+   "short" input; the enemy's weapon pickups known with no delay; the enemy's death clearing records with no delay and from
+   anywhere. Each fix uses his own delayed senses. Report each as true or false with the lines.
+4. Re-derive from `data/runs/duel_gru_3_0f/metrics.jsonl` (records 145 to 244 are 3.0d's 100 updates): the 90th percentile of
+   the turn output's and the pitch output's move per update (`kl_heads[3]`, `kl_heads[4]`), the usual pay's push on his memory
+   in 3.0f's updates 1 to 8 against the labels' (`d30f.memory`), `d30.move_aim_rms.aim` at 3.0d's end and 3.0f's end. Write
+   them to `docs/runs/3.0g/measure/numbers.md` with the script. These set stage G3's budget and cap.
+5. Tests: the suites that cover what was touched pass on Linux; a 3.0d save still plays to the bit ("off = identical"); a
+   small trainer run (3 workers, 3 updates, from `data/runs/start_30f_from_30d`) runs through with the aim label alone.
+6. Close 3.0f in the docs (rule 22): `STATE.md` (3.0f failed, the owner's word; 3.0g is next and being built), `DEVIATIONS.md`
+   rows that 3.0f's deleted parts made void, `docs/design/` pages that describe a deleted label as current.
+
+## Stage G1: one match copied inside the game, exactly
+
+1. A call on the batched game that copies the whole state of match `i` into match `j` of the same game, both seats: the
+   game's arrays by seat and by match, the engine's player state (`qsim_save_one` / `qsim_load_one`; if the engine keeps more
+   per player than that call saves, extend the call in `game/engine/sim_api.c` and rebuild by `game/engine/build.sh`, with
+   the save-load proof test), shells in flight, items and their timers, the senses', the hand's, the brain's and the fingers'
+   kept state, the aim label's kept state, and every other per-match thing the frame reads.
+   `docs/runs/3.0g/measure/STATE_INVENTORY.md` lists them (written before this stage by a reader; check it, do not trust it).
+2. The same dice: a copy draws, frame by frame, the same random numbers as its source match for every stream the match's play
+   reads. Where a stream is shared across the game's matches, give the copy slot its source's draws by position.
+3. The seat side: both seats' network memories, the seat runner's state (`teacher/seat30f.py`), and the seats' action draws
+   copied or made common the same way, in the trainer's rollout.
+4. Proof (the card's "the copy is exact"): on each of the ten maps, from at least 20 moments in play, a copy given his real
+   choices plays out as its source match for 240 frames: every action, pay, pay term, input group, network memory and game
+   attribute of the match equal. Use the replay compare of `tests/replay/common.py`. A difference is a missed piece of
+   state: find it, never loosen the compare.
+5. The cost of one copy call and of stepping copy slots, measured.
+
+## Stage G2: the moments and the copies in the rollout
+
+1. Copy slots: a share of each worker's matches (`g30_copy_share`, one third) hold no game of their own. Free slots are not
+   learnt from; do not step what need not be stepped.
+2. Sampling, on any frame (no grid), for seats the learner plays, as the card's table: the three kinds of moment, their
+   options, their lengths (`g30_len_weapon` 120, `g30_len_fire` 60, `g30_len_strafe` 40 frames), the copy frames' shares
+   by kind (one half, one quarter, one quarter), at most one moment alive per real match, none in a rollout's last 40
+   frames, a copy still running at the rollout's end ends there. Every eligibility test is the game's own rule (the weapon
+   key's hold, `fire_ready`, the finger rules through `game/keys_will_play.py`): a given choice is always one the game plays.
+3. The given choice: on the copy's first frame his draw of that one output is replaced by the option; every other output
+   is drawn as usual with that choice known (the order of choices: weapon, body keys, turn and pitch, fire). From the next
+   frame he is free. An unowned main weapon is put in his hands as its pad gives it (weapon and the pad's ammo) and is the
+   weapon in hand; it stays his in that copy.
+4. Storage for the learner: the copies' frames as ordinary frames of their slot, with: the frame's memory at the copy's
+   start (so the learner recomputes the played scores to the bit, as `ppo_prep30.py`'s check demands); a mark on the given
+   frame and its output; the copy's end marked as a cut valued by his value output, not as a death or a round's end.
+   Per moment, at the real match's frame: the kind, the options played, each option's value (the pay over the copy's
+   length plus the value output at its end, discounted as the trainer discounts; the real match's from its own frames).
+5. Name tests (rule 8): the given weapon is in his hand after the switch time; the fire leaves or does not; the strafe key
+   on that frame is the given one; an unowned weapon arrives with the pad's ammo; he is free from the next frame; a slot is
+   freed at the copy's end; only lightning, rail and rockets are ever given; the real match's play is unchanged by being
+   copied (to the bit, against a run with copies off).
+
+## Stage G3: the learner
+
+1. The credit term (card section 2) on the weapon key, the fire output (the click trigger's frames) and the strafe output,
+   at the real match's frame of the moment: the options played, their chances renormalised over them, each moved by its
+   chance times (its value less their average under those chances), scaled as the usual pay's advantage is in that
+   minibatch; the clip gate and the cap of 3 as 3.0f's `_term`; no multiplier. The usual pay's term on that output left out
+   on that frame and on each copy's given frame; every other output and frame ordinary.
+2. The every-frame part's lesson: at a weapon moment, each main weapon's value less his best owned weapon's, from the copies
+   (owned and unowned); nothing on other frames. Check every reader of the every-frame part's outputs and report what each
+   now gets. The price input: that prediction's fading average, zero for an owned weapon, as built.
+3. The aim label's bounds (card section 4): the multiplier measured over a whole update after one warm update, only falling;
+   the budget on turn and on pitch at twice 3.0d's 90th percentile (stage G0's numbers), the label stopping on that output
+   for the rest of the update; its push on his memory capped at half the usual pay's; the decay of G0.
+4. Readouts under `d30g` as the card's "What the monitoring session reads", each with its alarm line.
+5. Tests: the term's values against a hand computation on a made-up moment; a copy's frames train (their log-chances match
+   the played ones); two updates of a small run with copies on; the "off = identical" replay.
+
+## Stage G4: the run's files and the measurements
+
+1. `teacher/train/make_start_30g.py` and the start folder `data/runs/start_30g_from_30d` (3.0d's end, 3.0g-shaped, the
+   control beside it); `docs/runs/3.0g/run.toml`, `tools.toml`, `START.md`; `tools/run/prestart.py --run 3.0g` and the start
+   and stop scripts working on Linux; `settings/train30.toml`'s `[g30]` table holding every hand-set value of the card.
+2. The small run's measurements (the card's "Measured in a small run"): worker time per frame with copies on against off;
+   the share of copy slots idle; for each kind, the spread of the options' values against the spread of repeat copies of one
+   option (other dice), at the card's lengths. Written to `docs/runs/3.0g/measure/`.
+3. The Linux tests owed since W-185 that are small: the test sweep, `tests.names` to its end with the 2 of 920 toxicity
+   ranges explained against the Windows commit, the start script's dry run. The heavy ones (two updates at full size, the
+   200-game check, the start check) are listed in `START.md` with how long and how much memory each is expected to take
+   from the small run, and wait for the owner.
+4. `SPEC.md` written again by its tool; `DEVIATIONS.md`; `STATE.md`; `docs/guide/` and the run skill where 3.0g differs;
+   a `MONITOR.md` for the monitoring session from the card's readouts.
+
+## Report, at the end of each stage
+
+What was built, with files; what each test showed, with its numbers; what was not done and why; every place the build does
+other than the card; every finding along the way in one line. Numbers the design session will pass on must come with where
+they were read.

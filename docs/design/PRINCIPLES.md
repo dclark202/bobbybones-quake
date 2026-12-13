@@ -73,16 +73,25 @@ A new part or signal:
 
 ## 7. Use the simulator's truth
 
-The simulator made the truth, so it can score choices he did not make. Use that where the rest of the game does not change
-with the choice; do not where everything after the choice changes.
+The simulator made the truth, so it can pay for choices he did not make. It does so by playing them: the game is copied at
+a moment, the other choice is given for one frame, both networks play on, and he learns from that play. The owner, 12-13:
+"Anything we're paying this way has to be able to 'let the game play out' with the choices made, learn from them, and pay
+accordingly."
 
-- **Where it fits:** which weapon, fire or hold, each aim step, where to look, which keys under fire. The same enemy and the
-  same next moments, one thing swapped. **Decided** (W-145); 3.0f is its first run. The owner: "We have to use the fact the
-  we create the truth AND can calculate the actual pay even for choices he did not make."
-- **Where it does not, yet:** fight or leave. **Proven** not to work by replaying the game both ways (W-162: 903 moments, four
-  sets of dice each; the dice moved the outcome more than the choice did, and the cost was 6 to 12 times the rollout's
-  play). To be tried again in the meld, with the critic that sees the whole truth judging where each branch ends.
-- These scores teach; they are never added to his pay, and they never hold him to an action (rule 14).
+- **By copies played on:** which weapon, fire or not with a click weapon, which way to strafe under fire. **Decided**
+  (W-184); 3.0g is its first run. The copies' frames are training play. The real match alone continues; the best copy is
+  never kept as the game; the given choice lasts one frame.
+- **By replay, only where nothing can react inside the replay's time:** each aim step of an instant weapon (the shot leaves
+  50 ms after the step; the enemy sees him 100 ms late). **Proven** in 3.0f's pilot (lightning's hit rate 43.5% to 57.5%).
+  The owner: "that's the only appropriate use".
+- **Not by replay with one thing swapped.** **Proven** wrong in 3.0f's pilot (13-187): the recorded enemy and his own
+  recorded body never react to the swapped choice, so the rail reloaded free of fire, knockback did nothing and the click
+  trigger learnt to wait for a crossing seen in hindsight (W-183, W-184).
+- **One moment's answer is not a label.** W-162 (fight or leave, 903 moments, four sets of dice each): the dice moved the
+  outcome more than the choice did. A copy's result is used as pay, right on average over many moments, never as the
+  answer for its moment.
+- What cannot be paid for correctly (rocket knockback) is learnt by playing it (the owner, 12-13).
+- Nothing here holds him to an action (rule 14).
 
 ## 8. New parts are built in the meld's form
 
