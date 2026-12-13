@@ -72,6 +72,7 @@ class GameStepPart:
         rec = StepRecord()                              # (the frame's values handed from phase to phase)
         rec.actions = actions
         self._en_reset()                                # (ENEMY_WAY: the hunting seats' slots and rows are made anew each frame)
+        self._cf_begin(rec)                             # (3.0f S2) the counterfactual labels: the frame-start facts (reads only)
         self._step_take_actions(rec)
         self._step_target(rec)
         self._step_keys_mouse_and_weapon(rec)
@@ -79,7 +80,9 @@ class GameStepPart:
         self._step_costs_sounds_and_counters(rec)
         self._step_telefrags_falls_lava(rec)
         self._step_trigger(rec)
+        self._cf_before_shots(rec)                      # (3.0f S2) the labels' shots: traced, or launched as shells that deal nothing
         self._step_shots(rec)
+        self._cf_before_flight(rec)                     # (3.0f S2) the shells that deal nothing fly (reads only)
         self._step_projectiles(rec)
         self._step_damage_pay(rec)
         self._step_items(rec)
@@ -90,6 +93,7 @@ class GameStepPart:
         self._step_respawns_and_deaths(rec)
         self._weapon_split(rec)                              # (3.0e) the weapon readouts by kind of round (game/lgpg.py; read only)
         self._step_round_ends(rec)
+        self._cf_end(rec)                               # (3.0f S2) what happened this frame; the labels whose windows close now
         self._step_sight_and_hearing(rec)
         return self._step_finish(rec)
 

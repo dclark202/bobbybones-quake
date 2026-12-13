@@ -458,7 +458,7 @@ class GameHandPart:
         # what the trigger reads of the turn to come, shot_view_change)
         pad_held = (rec.act[:, 9] == 1) if rec.act.shape[1] > 9 else np.zeros(rec.n_seats, bool)
         rec.yaw_turn, rec.pitch_turn, rec.jerk = hand_turn(self, rec.act[:, 3], rec.act[:, 4], pad_held, rec.waiting,
-                                                           noise=lambda shape: self.rng.normal(0, 1, shape))
+                                                           noise=lambda shape: self._cf_keep("hand_noise", self.rng.normal(0, 1, shape)))   # (3.0f S2: kept for the labels, unchanged)
         self.view_turn = _stack([rec.yaw_turn, rec.pitch_turn], 1).astype(np.float32)    # (3.0e, card 14) what turned his view: an input
         # weapon switch (only to weapons owned)
         weapon_wanted = weapon_after_key(self.weapon, rec.act[:, 6], self.has[rec.seat_ids], rec.waiting)

@@ -131,6 +131,7 @@ ROCKET_INPUTS_OWNED = true               # (3.0e) true: the rocket aim (24 input
 # The weapons he may have and the weapon keys he may draw (per player, 3.0e on; a save made before 3.0e plays 3.0d's value, game/settings_30c.py BEFORE_30E)
 LG_PG_IN_GAME = true                     # (3.0e) true: the lightning gun, the plasma gun, their pads and their ammo boxes exist for him; false: he cannot take them and his inputs, item beliefs and targets show their pads as a map without them does (game/lgpg.py); a round without them (NO_LG_PG_P) plays both seats false [on or off]
 WEAPON_KEY_MASK = true                   # (3.0e) true: a weapon key for a weapon he does not own, or owns with no ammo, is never drawn (the network's scores for it "never": teacher/torch_policy.py wkey_mask, read from his own inputs); false (3.0d and every older save): it may be drawn, a press the game throws away [on or off]
+COUNTERFACTUALS = true                   # (3.0f S2) true: the counterfactual labels are worked out for his seats (game/cf_common.py: what each weapon, firing or holding, each aim step would have done, from the game's truth after the fact; learning signals only, never pay, docs/runs/3.0f/LABELS_BUILT.md); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off]
 
 [player.targets]
 # Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)

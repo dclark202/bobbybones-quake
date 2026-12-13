@@ -33,6 +33,7 @@ BEFORE_30E = dict(
 BEFORE_30F = dict(
     SIDE_TABLES=False,        # no side tables: his weapon rows for owned weapons only, the rocket's floor point with the launcher in hand,
                               # no enemy rows, no situation block, no fair records (game/situation.py _side_tables)
+    COUNTERFACTUALS=False,    # (3.0f S2) no counterfactual label is worked out for his seats (game/cf_common.py: nothing computed or kept)
 )
 
 

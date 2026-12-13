@@ -48,6 +48,8 @@ SEAT_OWN = {
     "ROCKET_INPUTS_OWNED": (np.bool_, S.ROCKET_INPUTS_OWNED, "the rocket inputs are live whenever he owns a rocket launcher with ammo"),
     # (3.0f S1) the tables beside his inputs (game/weapon_rows.py, enemy_rows.py, situation.py, fair_records.py)
     "SIDE_TABLES": (np.bool_, S.SIDE_TABLES, "the side tables: his rows for unowned weapons too, the enemy's rows, the situation block"),
+    # (3.0f S2) the counterfactual labels (game/cf_common.py): worked out for his seats; off: nothing of them is computed or kept
+    "COUNTERFACTUALS": (np.bool_, S.COUNTERFACTUALS, "the counterfactual labels are worked out for this seat (game/cf_common.py)"),
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added

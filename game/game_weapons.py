@@ -342,6 +342,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             # (drawn as always: the stream is the same)
             jitter_s = np.minimum(self.rng.exponential(RELOAD_JITTER, rec.n_seats), RELOAD_JITTER_MAX).astype(np.float32)
             jitter_s = jitter_s * (np.asarray(self._sa("AIM3_RELOAD"), np.float64) * np.ones(rec.n_seats)).astype(np.float32)
+            self._cf_keep("reload_spread", jitter_s)     # (3.0f S2: the draw kept for the labels, unchanged)
             self.cool = self.cool + slow_reload * jitter_s
         if rec.waiting is not None:                                 # (RESPAWN_QL) a body waiting to respawn pays nothing for the trigger
             rec.reward -= FIRE_TOGGLE_COST * COST_FIRE_W * ((rec.fire != self.fire_prev) & ~rec.waiting)

@@ -55,9 +55,10 @@ from weapon_rows import GameWeaponRowsPart  # noqa: E402
 from fair_records import GameFairRecordsPart  # noqa: E402  (3.0f S1: the fair records of the enemy's weapons)
 from enemy_rows import GameEnemyRowsPart  # noqa: E402  (3.0f S1: the enemy's nine weapon rows)
 from situation import GameSituationPart  # noqa: E402  (3.0f S1: the situation block; _side_tables)
+from cf_common import GameCounterfactualsPart  # noqa: E402  (3.0f S2: the counterfactual labels)
 
 
-class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart, GameLgPgPart, GameWeaponChoicePart, GameWeaponRowsPart, GameFairRecordsPart, GameEnemyRowsPart, GameSituationPart):
+class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, GameTargetsPart, GameSensesPart, GameLegsPart, GameTruthPart, GameHandPart, GameInputsPart, GameWeaponsPart, GamePayPart, GameInputsBeliefPart, GameInputGroupsPart, GameInputsTeacherOnlyPart, GameJumpsPart, GameKeysPart, GameStepPart, GameSeatsPart, GameEnemyWayPart, GameSlidePart, GameSenseTracePart, GameLgPgPart, GameWeaponChoicePart, GameWeaponRowsPart, GameFairRecordsPart, GameEnemyRowsPart, GameSituationPart, GameCounterfactualsPart):
     MOVE = MOVE
     # the per-player names a seat may hold a value of its own of (checks/run.py reads this tuple from the source: no comment inside it):
     # the eyes' (read through _sa) and, from 3.0d's stage 2b on, the hand's and the keys' and 3.0d's own (game/game_seats.py SEAT_OWN)
@@ -68,7 +69,7 @@ class DuelEnv(GameSetupPart, GameScriptedPart, GameDrillsPart, GameRoundsPart, G
                 "AIM5_LEAD",
                 "PAD_DEG", "HB_CODIR", "FIRE_HOLD", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS",
                 "ENEMY_WAY", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_ITEM_SEEN", "AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "SENSE_POINT",
-                "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED", "ABSENT_TARGET_MASK", "SIDE_TABLES")
+                "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ROCKET_INPUTS_OWNED", "ABSENT_TARGET_MASK", "SIDE_TABLES", "COUNTERFACTUALS")
 
 
 # the inputs the game gives: by group, as game/inputs_declared.py declares them; observe() and step() return {group: [seats, inputs]}.
