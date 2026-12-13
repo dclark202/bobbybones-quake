@@ -19,6 +19,7 @@ The labels (docs/runs/3.0f/LABELS_BUILT.md says every array, its shape, its fram
   cf_aim.py     cfa   2c: every turn and pitch step he could have drawn, scored by a hit of the settled view
   cf_freelook.py cfl  2d: where the enemy next comes into a clear line, with no enemy in a clear line now
   cf_price.py   cfp   2f: the price of a missing rocket launcher, railgun, lightning gun (the truth side), and the pad's reach
+  cf_dodge.py   cfd   2e: the dodge: what each body-key combination his fingers could play would have cost him in damage over four frames
   ledger.py           2h: the fight ledger, readouts in stats"""
 import collections
 import inspect
@@ -248,6 +249,7 @@ class GameCFCommonPart:
                            pitch=np.asarray(self.pitch[:n]).copy(), seen_t=np.asarray(self.seen_t[:n]).copy(),
                            hand=HandState(self), points=self.cf_aim_points(), vis=np.asarray(self.visible, bool)[:n].copy())
         self._cf_cross(r)
+        self._cfd_begin(rec)                                 # (3.0f, the dodge) his movement state saved; the combinations he could play
 
     def _cf_before_shots(self, rec):
         """(just before the frame's shots leave) the shots the labels need this frame: instant ones traced now, shells launched"""
@@ -259,12 +261,14 @@ class GameCFCommonPart:
         C.jit[r] = 0.0 if spread is None else np.asarray(spread, np.float32)[:n]
         C.slow[r] = bool(self.human_aim) & (np.asarray(self.script[:n]) == 0)
         self._cf_shots_now(rec)
+        self._cfd_shots(rec)                                 # (3.0f, the dodge) what moved him; the frame's real shots
 
     def _cf_before_flight(self, rec):
         """(just before the projectiles fly) the shells that deal nothing fly this frame"""
         if not self.__dict__.get("_cf_on_now"):
             return
         self._cf_fly(rec)
+        self._cfd_flight(rec)                                # (3.0f, the dodge) the state the shells fly against
 
     def _cf_end(self, rec):
         """(after the round's end) what really happened this frame; the windows that close now are finished"""
@@ -296,6 +300,7 @@ class GameCFCommonPart:
         self._cf_aim_end(rec)
         self._cf_price_end(rec)
         self._cf_ledger_end(rec)
+        self._cfd_end(rec)                                   # (3.0f, the dodge) the label of the frame three back worked out
 
     # ------------------------------------------------------------------ the aim points (S1's rows)
     def cf_aim_points(self):
@@ -365,6 +370,12 @@ class GameCFCommonPart:
             out["cfp_due"] = np.swapaxes(C.cfp_due[li] & kept[:, None, None], 0, 1)
             out["cfp_ready"] = np.swapaxes(ready, 0, 1)
             out["cfp_ok"] = np.swapaxes(C.cfp_ok[li] & ready, 0, 1)
+        if hasattr(C, "cfd"):                                # (3.0f, the dodge: cf_dodge.py)
+            for nm in ("cfd", "cfd_mask", "cfd_played", "cfd_due", "cfd_ok", "cfd_skip"):
+                a = getattr(C, nm)[li]
+                if a.dtype == bool:
+                    a = a & kept.reshape((-1,) + (1,) * (a.ndim - 1))
+                out[nm] = np.swapaxes(a, 0, 1)
         if hasattr(C, "cfl"):                                # (the freelook label: cf_freelook.py)
             for nm in ("cfl_due", "cfl_ok"):
                 out[nm] = np.swapaxes(getattr(C, nm)[li] & kept[:, None], 0, 1)
@@ -379,8 +390,9 @@ from cf_aim import GameCFAimPart  # noqa: E402
 from cf_freelook import GameCFFreelookPart  # noqa: E402
 from cf_price import GameCFPricePart  # noqa: E402
 from ledger import GameCFLedgerPart  # noqa: E402
+from cf_dodge import GameCFDodgePart  # noqa: E402                (3.0f, the dodge)
 
 
 class GameCounterfactualsPart(GameCFCommonPart, GameCFWeaponPart, GameCFFirePart, GameCFAimPart, GameCFFreelookPart, GameCFPricePart,
-                              GameCFLedgerPart):
+                              GameCFLedgerPart, GameCFDodgePart):
     """the counterfactual labels (see the module's note)"""

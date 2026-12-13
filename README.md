@@ -22,7 +22,7 @@ the server plays.
 
 ## How he is built
 
-- **Simulator** (`game/`): ioquake3's player movement and collision compiled into one library (`game/engine/`, `qsim.dll` /
+- **Simulator** (`game/`): ioquake3's player movement and collision compiled into one library (`game/engine/`, `qsim5.dll` /
   `libqsim.so`) with Quake Live's settings, loading the game's own maps; a numpy game layer adds the weapons, items, sounds, clock
   and score as measured on a real server, and runs thousands of players at once on one PC.
 - **The game's settings** (`settings/game.toml`): one file is the game, read by training, the checks and the server alike.

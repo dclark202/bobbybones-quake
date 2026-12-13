@@ -351,6 +351,22 @@ API void qsim_step_one(int i, const signed char *move, const float *angles, int 
     touch_triggers(ps);
 }
 
+/* (3.0f, the dodge's label game/cf_dodge.py; the owner's word 12-12) one player's whole movement state (his playerState_t: every
+   flag, timer and the command time) copied to a buffer the caller holds, and put back from it. Nothing else is read or written: no
+   other player, no copy of qsim_backup's, no setting, no map. qsim_save_one(i, buf): with buf NULL only the size is returned (so the
+   caller can make its buffer); returns the bytes written, sizeof(playerState_t), or 0 when there is no player i. qsim_load_one(i, buf):
+   returns the bytes read, or 0 when there is no player i or no buffer. */
+API int qsim_save_one(int i, void *buf) {
+    if (i < 0 || i >= nplayers) return 0;
+    if (buf) memcpy(buf, &players[i], sizeof(playerState_t));
+    return (int)sizeof(playerState_t);
+}
+API int qsim_load_one(int i, const void *buf) {
+    if (i < 0 || i >= nplayers || !buf) return 0;
+    memcpy(&players[i], buf, sizeof(playerState_t));
+    return (int)sizeof(playerState_t);
+}
+
 /* ---------------- map triggers: jump pads and teleporters (game code, not Pmove) ---------------- */
 #define MAX_SIM_TRIGGERS 64
 typedef struct { clipHandle_t model; int type; vec3_t a; float angle; } sim_trigger_t;   /* type 0 push, 1 teleport */

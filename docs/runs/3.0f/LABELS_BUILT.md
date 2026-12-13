@@ -2,7 +2,8 @@
 
 **Status: built 2026-12-12 (`WORKLOG.csv` W-171).** What the game hands the learner (S5) for each of the card's counterfactuals, read from the code
 (`game/cf_common.py`, `cf_weapon.py`, `cf_fire.py`, `cf_aim.py`, `cf_freelook.py`, `cf_price.py`, `ledger.py`). Every label is a learning
-signal for one choice and is never added to his pay. The dodge (2e) is **not built**: see the end.
+signal for one choice and is never added to his pay. The dodge (2e, `cfd`, `cf_dodge.py`) was built after the others (W-176), on the
+owner's word to add two calls to the engine's library: see its section.
 
 ## The switch and the hooks
 
@@ -39,7 +40,7 @@ its windows has landed; a window whose shells still fly waits for them (at most 
 | ledger | `env.cf_ledger()` -> (rows, short [seats]) | 2g's rows and 2f's stack he was short by | a fight's row when its labels are finished |
 
 The names follow `docs/runs/3.0f/BUILD.md`'s S2 table where it has one (`cfw`, `cff`, `cfa`, `cfl`, `cfp`); its `cfh` ("a shot now would
-hit", per weapon, every frame) and `cfd` (2e) are not built.
+hit", per weapon, every frame) is not built; `cfd` (2e) is built (W-176, its own section below).
 
 ## 2a, `cfw` (`cf_weapon.py`)
 
@@ -108,17 +109,46 @@ the start gap, the wrong weapon (2a's best less his real, / 60 a frame), the sho
 (the price's feed, / 60), the stack he was short by, real taken and dealt. The four are parallel and are not claimed to sum to the
 margin. Kept on `env.cf`, not in `stats` (stats is the game's: the labels change nothing of it).
 
-## Not built: 2e, the dodge (`cfd`)
+## 2e, the dodge, `cfd` (`cf_dodge.py`; W-176)
 
-The movement world keeps each player's whole state (flags, timers, command time) inside the engine library, with two copies a player only
-(`game/engine/sim_api.c` `bak0`, `bak1`, written by the game each frame). Running a body copy forward four frames **with his real views
-of those frames** (ANSWERS 8b) can only be done on frame t + 3, from his state at frame t's start, which no call keeps that long; and the
-alternatives (up to 27 combinations) each need a state of their own across the four frames. Players do not touch in the movement code
-(each `Pmove` traces the world only), but the world has no slots beyond the game's seats (`qsim_create(n)`). **The fix:** two calls in the
-library, a player's state saved to and loaded from a buffer the caller holds (`qsim_save_one`, `qsim_load_one`), and a rebuild of
-`qsim.dll` (BACKLOG B-17: the engine's library goes live only on the owner's word). **The cost, measured:** `w.step` of 336 players one
-substep 0.29 ms; `step_one` 4.6 us a player; `restore_one` 0.4 us. With a snapshot call, one threat seat's 9 playable combinations x 12
-substeps cost about 0.5 ms; at a fifth of 336 seats under threat about 33 ms a frame (40% of the game's 81 ms step with random actions).
+**The library.** Two calls added to the engine (`game/engine/sim_api.c`): `qsim_save_one(i, buf)` copies player i's whole movement state
+(his `playerState_t`, 468 bytes: every flag, timer and the command time) into a buffer the caller holds (with no buffer it answers the
+size), `qsim_load_one(i, buf)` puts it back; nothing else is read or written. No movement rule touched. Built by `game/engine/build.bat`
+(MSVC 19.44.35211, Build Tools 2022, the flags unchanged: `/O2 /LD /MD /W2 /D_CRT_SECURE_NO_WARNINGS /DNDEBUG`) to a new file,
+`data/game/qsim5.dll`; the settings loader names it (`settings/__init__.py` QSIM_DLL), `game/qsim.py` wraps the two calls
+(`World.state_size`, `save_one`, `load_one`; fast forms in `w.fast`). The library before them is kept: `data/game/qsim.dll` untouched
+(a process may hold it) and a copy, `data/game/qsim_kept_2026-12-12_before_save_load.dll` (sha256 a264d7b0...). Not tracked by git.
+
+**The label** (the module's note says it in full). Frame t is **due** for a seat his network plays, alive on t, when the enemy is in his
+view, or an enemy shell (in flight, or leaving on t) would pass within its splash radius of his box within 0.3 s on a flight with no wall,
+or he really took damage (the enemy's or his own splash) on t .. t + 3. Every combination of forward/back, strafe, jump/crouch his fingers
+can play on t (the game's finger rule on a copy, every draw of the three outputs, his other outputs as drawn) is held four frames with his
+walk key of t (a finger that frees inside them keeps the combination's value; **the played combination is held like the others**), his
+body replayed from his state saved at t's start with the game's move and his real view of each substep, crouch kept under a low ceiling as
+the game keeps it, no knockback; then the real shots of those frames against the replayed body: the enemy's instant shots (the machine
+guns with the spread the game drew, read from a copy of its stream) on his box at each frame's start, the shotgun by its rule, the enemy's
+shells (in flight and fired in the window) launched and flown as the game does against his replayed body, his own shells (fired from his
+replayed place), every burst by the game's burst code on the copy that changes nothing, with the frame's own waits to respawn. Cost: the
+enemy's damage + 0.9 x his own splash, to his real death or the round's end (that frame in); fall, lava and telefrags not counted.
+His real state is loaded back after the replays.
+
+| Name (`cf_take`) | Shape, type | Holds | Ready |
+|---|---|---|---|
+| `cfd` | `[seats, T, 27]` float32 | (cost of the combination - cost of the played one) / 25; 0 where not playable. Index fb x 9 + strafe x 3 + jump/crouch, each the output's value (fb 0 back, 1 none, 2 forward; strafe 0 left, 1 none, 2 right; jump/crouch 0 none, 1 jump, 2 crouch) | `cfd_ok` |
+| `cfd_mask` | `[seats, T, 27]` bool | the combinations his fingers could play on t | `cfd_ok` |
+| `cfd_played` | `[seats, T]` int8 | the played combination's index (-1 not due) | with `cfd_due` |
+| `cfd_due` | `[seats, T]` bool | a threat frame | at t + 3 |
+| `cfd_ok` | `[seats, T]` bool | finished (frame t + 3 played) and valid; a due seat whose keys the finger copy cannot answer (KEY_EVERY not 1, or the game played other keys than the copy: 0 such frames in the tests) is due and not ok | at t + 3 |
+| `cfd_skip` | `[seats, T]` bool | ok and all equal without replays: one playable combination, or nothing of the four frames can reach any alternative (the reach test, exact: the module's note) | at t + 3 |
+
+**Tests** (`tests/f30/`): `test_qsim_save_load.py` (the two calls alone), `test_qsim_rebuild.py` (the new library against the kept one in
+the commit before's tree), `test_cf_dodge.py` (the name test), `test_cf_dodge_identical.py` (on changes nothing), `measure_cf_dodge_cost.py`.
+Their numbers: `WORKLOG.csv` W-176.
+
+**The cost** (`measure_cf_dodge_cost.py`: 168 matches, 336 seats, Bloodrun, 3.0d's end playing every seat, 300 frames after 300): the
+game's step 70.3 ms a frame without the labels, S2's labels 38.7 ms, **the dodge 32.0 ms (45.6% of the step)**: the save and the finger
+copy at the frame's start 1.51, the frame's record 0.38, the threat test 0.37, the reach test 1.35, the replays' moves 18.05, their instant
+shots 1.81, their shells 7.97. Due 50.6 seat-frames a frame (15.1%); replayed 34.2 a frame, 15.7 combinations each; the rest skipped.
 
 ## Costs (`tests/f30/measure_cf_cost.py`: 168 matches, 336 seats, Bloodrun, 3.0d's end playing every seat, 300 frames after 300)
 

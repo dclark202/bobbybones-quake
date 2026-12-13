@@ -10,7 +10,7 @@
 #
 # Also needed, outside pip:
 #   - Microsoft C++ Build Tools 2022 (or Visual Studio 2022 with "Desktop development with C++"): game/engine/build.bat builds the
-#     physics engine's library, data/game/qsim.dll
+#     physics engine's library, data/game/qsim5.dll
 #   - Quake Live from Steam: tools/setup/maps.py copies the ten duel maps out of its pak00.pk3
 #   - for a local game server: Docker Desktop and Git Bash (server/start.sh); the server's image installs its own Python and packages
 numpy==2.0.2
