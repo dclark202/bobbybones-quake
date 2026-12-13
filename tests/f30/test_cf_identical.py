@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
-LABEL_ATTRS = ("cf", "_cf_on_now", "_cf_kept", "_cf_s0", "_cf_enemy", "_cf_dry", "_cf_los")
+LABEL_ATTRS = ("cf", "_cf_on_now", "_cf_kept", "_cf_s0", "_cf_enemy")
 LEAVE = ("events_kept", "item_rows", "_pvs_key")              # (held by identity, not by value: their hash differs between any two games, as
 #                                                             tests/e30/test_identical_30e.py leaves them)
 BY_ID = {                                                    # (caches keyed by an object's identity: hashed by their values, as 3.0e's test)

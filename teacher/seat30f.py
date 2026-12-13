@@ -1,6 +1,6 @@
 """(3.0f, stage S6) THE ONE SEAT RUNNER (CLAUDE.md rule 9; the card's "What the build must also do"; BUILD.md S4 and S6): the seat's side of
-the situation block, the price of a missing weapon, the stack he was short by, the item picker's and the fight lever's item facts and the
-rail target's floor, one frame at a time. The trainer's rollout (teacher/train/rollout_step30.py, rollout30.py), the checks' player
+the situation block, the price of a missing weapon, the stack he was short by, the item picker's and the fight lever's item facts, one
+frame at a time. The trainer's rollout (teacher/train/rollout_step30.py, rollout30.py), the checks' player
 (checks/torch_seats.py TorchSide) and the server (server/seat.py, through TorchSeats) all hold one SeatRunner per network's seats and call
 the same methods in the same order:
 
@@ -13,7 +13,6 @@ the same methods in the same order:
                                                      answers as read and faded; the stack he was short by
     R.tick(net, sb, tin, ah_L, yaw, trk)             at the brain's tick: its answers held for the fill until the next tick
     R.h2_seat(), R.lever_seat()                      the item picker's and the lever's seat numbers (fill30f)
-    R.floor(base, n_target)                          the pull's floor by target: the rail's loosened where his rail price is above zero
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
 
 What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, map_has, died_of), so a
@@ -93,17 +92,6 @@ class SeatRunner:
     def lever_seat(self):
         return fill30f_.lever_seat(self.price_in, self.short, self.sit, self.sit_known, self.trk_x)
 
-    def floor(self, base, n_target, mine=None):
-        """(card 3e) the pull's floor [n, n_target] (torch): base (the save's floor, a number or [n, 1]) on every target, the rail target's
-        0.05 where his rail price input is above zero (head2_train.target_floor); mine [n] (torch, 0 or 1): the seats whose network this
-        runner's prices are (the trainer's league seats keep the base: their price times 0)"""
-        import torch
-        from teacher import head2_train as h2t_
-        prg = torch.from_numpy(self.price_in[:, 1].astype(np.float32))
-        if mine is not None:
-            prg = prg.to(mine.device) * mine
-        return h2t_.target_floor(base, prg, n_target)
-
 
 class _Src:
     """the arrays side30f.pack reads, by attribute"""
@@ -154,16 +142,12 @@ def view_of(env, seats=None):
 
 
 def lost_now(env):
-    """[n] bool: a fight he lost closed on the step just made (game/ledger.py: its close's result "lost"), for the stack he was short by
-    (fill30f.short_step: a fact he knows, his own death); all False while the game makes no label"""
-    out = np.zeros(env.n, bool)
+    """[n] bool: a fight he lost closed on the step just made (game/ledger.py lost_now: the fight opened and closed by his own delayed
+    senses), for the stack he was short by (fill30f.short_step); all False while the game works out no fight's close (COUNTERFACTUALS off)"""
     C = getattr(env, "cf", None)
-    if C is None or not hasattr(C, "fights_closed"):
-        return out
-    for F in list(C.fights_closed) + list(C.ledger[-64:]):
-        if F["t_close"] == C.t and F["result"] == "lost":
-            out[F["seat"]] = True
-    return out
+    if C is None or getattr(C, "lost_now", None) is None:
+        return np.zeros(env.n, bool)
+    return np.asarray(C.lost_now, bool)[:env.n].copy()
 
 
 def map_has(env):

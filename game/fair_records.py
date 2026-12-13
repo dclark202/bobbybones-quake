@@ -15,10 +15,15 @@ Every piece of evidence is taken as old as his reaction time, as his inputs take
   - the hum: the railgun's or the lightning gun's hum, heard within HUM_RANGE (500 units; game_senses_hearing.hear sets ear_hum to the
     weapon when the nearest sound he heard was the hum, ear_t its seconds), through a delay line of its own ("fr hum");
   - a weapon taken: note_take's own rule for the stack belief (the enemy noticed in view, or the pickup within earshot and sent by the
-    game, _evt_reach and _hear1), at once as note_take has it (game_senses_hunt.note_take calls _fr_took).
-A piece of evidence counts only if it is newer than the enemy's last death he knows of (e_life, the seconds since it, set to 0 by
-note_death for those who know): its true age (its age at the pick plus his sight delay) under e_life. A death he knows of clears the
-records; so does a round's start (game_senses_hunt._v02_round calls _fr_round, the one place the simulator and the server reset a round).
+    game, _evt_reach and _hear1), noted when note_take has it (game_senses_hunt.note_take calls _fr_took) and taken through a delay line
+    of its own ("fr took"), as old as his reaction time; a take from before the round's start does not count (3.0g G0: the review's f.1,
+    docs/runs/3.0f/GEMINI_CODE_REVIEW.md; before, it was known on the frame it happened);
+  - the enemy's death: the seconds since his last death he knows of (e_life, set to 0 by note_death for every player of the match, the
+    game's death message) through a delay line of its own ("fr elife"), as old as his reaction time, as his flat inputs read it (3.0g G0:
+    the review's f.2; before, the records were cleared on the frame of the death).
+A piece of evidence counts only if it is newer than the enemy's last death he knows of: its age at the pick under the delayed e_life. A
+death he knows of clears the records; so does a round's start (game_senses_hunt._v02_round calls _fr_round, the one place the simulator
+and the server reset a round).
 
 The records (each [seats], kept on the game, made at the first observe() with a seat's SIDE_TABLES on):
   fr_w          the weapon in the enemy's hand as last known (-1: none known)
@@ -60,6 +65,8 @@ class GameFairRecordsPart:
         self.fr_prev_elife = np.full(n, FR_NONE_AGE, np.float64)
         self.fr_shot = np.zeros((n, NW), np.float32)         # (3.0f S4b) the shots perceived on this frame, by weapon
         self.fr_prev_shot_age = np.full(n, FR_NONE_AGE, np.float64)
+        self.fr_took_now = np.zeros((n, NW), bool)           # (3.0g G0) the weapons he noted taken since the last update, to the delay line
+        self.fr_round_f = np.zeros(n, np.int64)              # (3.0g G0) frames since the round's start (a delayed take before it is void)
 
     def _fr_clear(self, rows):
         self.fr_w[rows] = -1
@@ -77,6 +84,8 @@ class GameFairRecordsPart:
         self._fr_clear(rows)
         self.fr_seen_t[rows] = FR_NONE_AGE
         self.fr_prev_elife[rows] = FR_NONE_AGE
+        self.fr_took_now[rows] = False
+        self.fr_round_f[rows] = 0
 
     def _fr_took(self, i, it):
         """player i took item it (game_senses_hunt.note_take): a weapon taken is in his possession for every other player who sees him
@@ -91,7 +100,7 @@ class GameFairRecordsPart:
             sees = bool(self.acquired[j]) if a2_ is None else bool(a2_[j, (self._slot(i) - self._slot(j)) % (a2_.shape[1] + 1) - 1])
             if sees or (_norm(self.state[j, :3] - self.state[i, :3]) < self._evt_reach(j) and self._hear1(j, i)):
                 if self.foe[j] == i:
-                    self.fr_poss[j, w] = True
+                    self.fr_took_now[j, w] = True            # (3.0g G0) known his reaction time later (_fr_update)
 
     def _fr_update(self, F):
         """the records brought up to this frame (observe() calls it after its groups, before the tables, when a seat's SIDE_TABLES is on)"""
@@ -101,8 +110,11 @@ class GameFairRecordsPart:
         rows = np.arange(n)
         enemy = np.asarray(F.enemy, np.int64)[:n]
         slot = self._slot(enemy)
-        e_life = np.asarray(self.e_life[rows, slot], np.float64)
-        delay_s = np.asarray(self.sight_delay_frames, np.float64)[:n] * DT
+        delay_f = np.asarray(self.sight_delay_frames, np.int64)[:n]
+        delay_s = delay_f.astype(np.float64) * DT
+        e_life = np.asarray(self._evd("fr elife", np.asarray(self.e_life[rows, slot], np.float64)), np.float64)   # (3.0g G0, f.2: as old
+        #                                                    as his reaction time, as his flat inputs read it)
+        self.fr_round_f = self.fr_round_f + 1
         # ---- a death he knows of since the frame before: everything known of the enemy's weapons is void
         died = e_life < self.fr_prev_elife
         if died.any():
@@ -115,8 +127,8 @@ class GameFairRecordsPart:
         ended = (self.fr_sw_w >= 0) & (self.fr_sw_left <= 1e-9)
         self.fr_sw_w[ended], self.fr_sw_left[ended] = -1, 0.0
 
-        def after_death(age):                                # the evidence's true age under the time since his last known death
-            return (np.asarray(age, np.float64) + delay_s) < e_life
+        def after_death(age):                                # the evidence (its age at the pick) newer than his last known death
+            return np.asarray(age, np.float64) < e_life
         # ---- sight: the enemy noticed in view (as old as his reaction time), the weapon at the same pick
         seen = np.asarray(F.visible, bool)[:n] & after_death(np.zeros(n))
         seen_w = np.asarray(self._enemy_as_seen["weapon"], np.int64)[:n]
@@ -133,6 +145,10 @@ class GameFairRecordsPart:
         hum = self._evd("fr hum", np.stack([np.asarray(self.ear_hum[:n], np.float64), np.asarray(self.ear_t[:n], np.float64)], 1))
         hum_w, hum_age = hum[:, 0].astype(np.int64), hum[:, 1]
         hum_ok = (hum_w >= 0) & (hum_age < FR_NONE_AGE - 1.0) & after_death(hum_age)
+        # ---- (3.0g G0, f.1) a weapon he noted taken, as old as his reaction time, newer than the round's start and his last known death
+        took = np.asarray(self._evd("fr took", self.fr_took_now), bool) & (delay_f < self.fr_round_f)[:, None] & after_death(np.zeros(n))[:, None]
+        self.fr_took_now = np.zeros((n, NW), bool)
+        self.fr_poss |= took
         # ---- in his hand as last known: the newest of the three
         for ok, w_, age_ in ((shot_ok, shot_w, shot_age), (hum_ok, hum_w, hum_age), (seen, seen_w, np.zeros(n))):
             newer = ok & (age_ <= self.fr_age)

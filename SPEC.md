@@ -1628,7 +1628,7 @@ Carried whole by a saved network (CLAUDE.md rule 10).
 
 | Name | Value | Description |
 |---|---|---|
-| COUNTERFACTUALS | true | (3.0f S2) true: the counterfactual labels are worked out for his seats (game/cf_common.py: what each weapon, firing or holding, each aim step would have done, from the game's truth after the fact; learning signals only, never pay, docs/runs/3.0f/LABELS_BUILT.md); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off] |
+| COUNTERFACTUALS | true | (3.0f S2; 3.0g G0) true: for his seats the game works out the aim label of the instant weapons (game/cf_aim.py: what each turn and pitch step would have hit, from the game's truth after the fact; a learning signal only, never pay) and the fight's close from his own delayed senses (game/ledger.py: the seat runner's "the stack he was short by" reads it); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off] |
 | WEAPON_KEY_MASK | true | (3.0e) true: a weapon key for a weapon he does not own, or owns with no ammo, is never drawn (the network's scores for it "never": teacher/torch_policy.py wkey_mask, read from his own inputs); false (3.0d and every older save): it may be drawn, a press the game throws away [on or off] |
 
 ## Limits in the code (not settings)
@@ -2644,7 +2644,7 @@ A point he deals pays a point's damage pay (game/game_pay.py _step_damage_pay). 
 
 ### His targets: the pull's floor, the decay
 
-The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own (head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0f's run the trainer's pull_floor: 0.01 (the run's [settings]); (card 3e) on the railgun target only, where his rail price input is above zero, 0.05 (teacher/head2_train.py target_floor, read through the one seat runner teacher/seat30f.py). No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's rows; h2_l2 (0.01 (settings/train30.toml)) decays the fight lever's net and the slow plan.
+The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own (head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0f's run the trainer's pull_floor: 0.01 (the run's [settings]), on every target. No decoupled decay shrinks his target rows, the item picker's target scores or the weapon key's rows; h2_l2 (0.01 (settings/train30.toml)) decays the fight lever's net and the slow plan.
 
 The weapon readouts (game/weapon_readouts.py WS_*, WF_*) are counted, never paid.
 
@@ -2716,9 +2716,9 @@ The item picker's item facts (routes: mega health: travel time, routes: red armo
 
 The tracker's new outputs (has_rl, has_rg, has_lg, has_mg, has_sg, has_gl, has_pg, has_hmg, has_g, ammo_rl, ammo_rg, ammo_lg, ammo_mg, ammo_sg, ammo_gl, ammo_pg, ammo_hmg, ammo_g, ens_q10, ens_q50, ens_q90, shoot_me, aims_me, dealt5, taken5, margin, low_ammo), the readout ahead's (fut05, next: his place in half a second; where he next appears and its chance within 2 s), trained on the simulator's truth, cut from the game's losses; the brain reads the count of the enemy's shots he perceived by weapon over each tick (game/fair_records.py fr_shot; belief.shots at zero).
 
-### 3.0f: the counterfactual signals and their bounding rule (the card's sections 2 and 2i; settings/train30.toml [f30])
+### 3.0f: the aim signal and its bounding rule (3.0f's card, sections 2c and 2i; settings/train30.toml [f30] and [g30])
 
-Worked out by the game for every seat whose COUNTERFACTUALS is on (the block above: True), after the fact, drawing no random number (game/cf_*.py); learning signals for one choice each, never pay (teacher/train/cf_loss30f.py).
+Worked out by the game for every seat whose COUNTERFACTUALS is on (the block above: True), after the fact, drawing no random number (game/cf_aim.py: the aim label of the instant weapons; game/ledger.py: the fight's close from his own delayed senses, which the stack he was short by reads); the aim label a learning signal for turn and pitch, never pay (teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels.
 
 | Name | Value | Description |
 |---|---|---|
@@ -2726,22 +2726,18 @@ Worked out by the game for every seat whose COUNTERFACTUALS is on (the block abo
 | f30_alarm_capped | 0.5 | (ANSWERS 4) the alarm: a signal scaled down by the cap in more than this share of an update's minibatches [share 0..1] |
 | f30_alarm_low | 0.01 | (ANSWERS 4) the alarm: a signal's push under this x the usual pay's on the same scores (it is not teaching) [factor] |
 | f30_cap | 3.0 | (ANSWERS 2) a signal's gradient on its outputs' scores is at most this x the usual pay's whole PPO term's on the same scores over the minibatch; scaled down to it when above [factor] |
-| f30_cf_fire_unit | 25.0 | (card 2b; the builder's, as the weapon's: the card names none) the fire-or-hold signal's damage in units of this many points [damage points] |
-| f30_cf_price_unit | 5.0 | (card 2f, Gemini) the price counted in units of this many damage points [damage points] |
-| f30_cf_weapon_unit | 25.0 | (card 3a, Gemini) the weapon signal's damage counted in units of this many points [damage points] |
 | f30_chooser_decay | 0.01 | (card 3f) the chooser's plain weight decay: p -= lr x this x p after each step [decoupled decay (per step, times the group's lr)] |
 | f30_click_pull | 0.01 | (card 3f) the click trigger's pull toward where it started: this x the mean square of its two scores less their starting values [weight on a loss term] |
 | f30_efp_w | 1.0 | (card 3d; the builder's) weight of the every-frame part's own lesson (squared error on the worth / 100, cross entropy on the hit) [weight on a loss term] |
-| f30_freelook_bell | 25.0 | (card 2d, Gemini) the bell's width around the direction of the enemy's next appearance [degrees] |
 | f30_level | 1.0 | (owner 12-13, option A) each signal is scaled automatically so its push on its outputs' scores is this x the usual pay's push on the same scores (running averages of both pushes; the scale carries no gradient); the gate and the cap apply after it [ratio] |
 | f30_level_decay | 0.99 | (owner 12-13, the builder's value) the running averages of the two pushes a signal: avg <- decay x avg + (1 - decay) x this minibatch's, over the minibatches with enough of its frames (1,080 minibatches an update at full size: about the last 100) [factor per minibatch] |
 | f30_level_min_frames | 50 | (owner 12-13, the builder's value) a minibatch with fewer of a signal's frames than this is left unscaled (scale 1) and counted in the readout, and does not move its averages [frames (seat-frames of the minibatch)] |
 | f30_read_pull | 0.01 | (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory, the every-frame part and the item picker's target layer: p -= lr x this x (p - where it started) [decoupled decay] |
 | f30_readout_decay | 0.01 | (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the item picker's item facts (head2.xinp), the lever's fight facts (xin): plain decay [decoupled decay] |
 | f30_scale_max | 1000000.0 | (owner 12-13, the builder's value) the level's scale is never above this (a backstop; the tiny run's weakest signal, the price, needed about 2e5 at its start) [factor] |
-| f30_share_aim | 0.15 | (card 2c, Gemini) the usual pay's share on turn and pitch on the aim label's judged frames; 1 elsewhere [share 0..1] |
-| f30_share_weapon | 0.2 | (card 3a) the usual pay's share on the weapon output where a shot could land (some weapon's finished label above 0); 1 elsewhere [share 0..1] |
 | f30_weapon_decay | 0.01 | (card 3f) the per-weapon layers of the aim and both triggers: p_w -= lr x this x (the share of his frames weapon w was in his hand this rollout) x p_w [decoupled decay] |
+| g30_aim_pull | 10.0 | (stage G0; the card, section 4; PRINCIPLES 6.3; the builder's value) the aim's shared layers (its hidden layer, its shared final layer, the hidden layer's weight on the weapon row) pulled toward where they started after each step: p -= lr x this x (p - its start) (a weight pushed the same way every step settles about 1 / this from its start; with no push its distance falls to exp(-lr x this) a step) [decoupled pull (per step, times the group's lr)] |
+| g30_side_clip | 0.5 | (stage G0; the card, section 4) the side part's gradient clipped on its own to this norm, out of the main step limit (as each other part's own clip in the trainer) [gradient norm] |
 | wfade | 1.0 | (ANSWERS 5) the old weapon key scores' share (pi rows 107:117, held), x this; the run's file schedules it 1 -> 0 over run-updates 0 to 24 (updates 1 to 25), 0 from update 25 on; each rollout plays the value of its run-update and its update learns at the same [share 0..1] |
 
 ## Names that do not do what they say

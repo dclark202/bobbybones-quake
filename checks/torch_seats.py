@@ -30,7 +30,7 @@ The 3.0d readouts the check adds (checks/d30_readouts.py) read each frame throug
 (teacher/seat30f.py SeatRunner, the trainer's rollout's and the server's too: rule 9): the frame's side tables with the brain's placeholders
 filled from its last tick (SeatRunner.tables), read in its step; after the step the price of a missing weapon and the stack he was short by
 (after_step); the brain's shot count (the game's fr_shot) in the brain's frame and, at its tick, the brain's answers held (tick); the item
-picker's item facts at its tick (h2_seat), the lever's fight facts at a keep reading (lever_seat), the rail target's floor in the pull (floor).
+picker's item facts at its tick (h2_seat), the lever's fight facts at a keep reading (lever_seat).
 The driver gives each frame the deaths of the step before (TorchSeats.frame's died, the game's truth row "died": seat30f.died_of) beside
 done. The draw redraws its body keys from a stream of the driver's own (body_gen, seeded from his side's seed + 3006) and forces its click
 trigger off where the weapon cannot fire (draw30.frame).
@@ -404,8 +404,7 @@ class TorchSide:
                 if bool(rf.any()):
                     self.pl_odds = self.pl_odds.clone()
                     self.pl_odds[rf] = head2_.plan_odds(net.head2, s_keep[rf]).float()
-                fl_ = R_.floor(self.pull_floor, self.NT).to(dev) if self.f30 else self.pull_floor   # (3.0f, card 3e: the rail's floor)
-                lg = head2_.add_bias(lg, head2_.pull_vec(self.pl_odds[:, self.pull_h], self.pull_g, fl_), TP.HD_I0)
+                lg = head2_.add_bias(lg, head2_.pull_vec(self.pl_odds[:, self.pull_h], self.pull_g, self.pull_floor), TP.HD_I0)
             lg = head2_.add_bias(lg, fightnet_.lever_vec(fightnet_.lever_add(self.fg_lev, self.lev_g, torch), self.NT, torch), TP.HD_I0)
             self.last_target_logits = lg[:, self.si].float().cpu().numpy()
             lsm = torch.log_softmax(lg[:, self.si].float(), -1)

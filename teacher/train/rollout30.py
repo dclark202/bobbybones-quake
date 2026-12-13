@@ -142,34 +142,23 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
 
 
 def f30_labels(ctx, T):
-    """(3.0f, stage S5) the rollout's finished counterfactual labels from every worker (worker30.f30_labels), joined in seat order as the
-    learner keeps them: arrays [T, N, ...] (cfw float32, cfw_ok, cfw_real, cff, cff_ok, cfp, cfp_ok, cfa_ok, cfl_ok), the aim's and
-    freelook's judged rows (t, seat and their grids or errors), the fight ledger's rows booked. A frame whose label is not finished is not
-    ok and teaches nothing (the last 1.5 s of the rollout among them)"""
+    """(3.0f, stage S5; 3.0g G0) the rollout's finished aim labels from every worker (worker30.f30_labels), joined in seat order as the
+    learner keeps them: cfa_ok [T, N] and the judged rows (t, seat, the grid, the errors, the weapon). A frame whose label is not finished
+    is not ok and teaches nothing (the last two frames of the rollout among them)"""
     for p in ctx.pipes:
         p.send(("cf_labels", T))
     res = [p.recv() for p in ctx.pipes]
     if any(r_ is None for r_ in res):
         return None
-    out = {}
-    for k_ in ("cfw", "cfw_ok", "cfw_real", "cff", "cff_ok", "cfp", "cfp_ok", "cfa_ok", "cfl_ok", "cfd", "cfd_mask", "cfd_ok"):
-        if k_ not in res[0]:                                 # (the dodge's arrays only where the game makes them)
-            continue
-        a_ = np.concatenate([r_[k_] for r_ in res], 0)              # [N, T, ...]
-        out[k_] = torch.from_numpy(np.ascontiguousarray(np.swapaxes(a_, 0, 1)))
-    for k_ in ("cfw", "cff", "cfw_real", "cfp", "cfd"):
-        if k_ in out:
-            out[k_] = out[k_].float()
-    for nm_ in ("cfa_rows", "cfl_rows"):
-        parts = [(w_, r_[nm_]) for w_, r_ in enumerate(res) if r_[nm_] is not None]
-        if not parts:
-            out[nm_] = None
-            continue
-        d_ = {k_: np.concatenate([p_[k_] for _, p_ in parts]) for k_ in parts[0][1]}
-        d_["seat"] = np.concatenate([p_["seat"].astype(np.int64) + ctx.w_off[w_] for w_, p_ in parts])
-        d_["t"] = d_["t"].astype(np.int64)
-        out[nm_] = {k_: torch.from_numpy(np.ascontiguousarray(v_)) for k_, v_ in d_.items()}
-    out["ledger"] = [dict(row_, seat=int(row_["seat"]) + int(ctx.w_off[w_])) for w_, r_ in enumerate(res) for row_ in r_["ledger"]]
+    out = dict(cfa_ok=torch.from_numpy(np.ascontiguousarray(np.swapaxes(np.concatenate([r_["cfa_ok"] for r_ in res], 0), 0, 1))))
+    parts = [(w_, r_["cfa_rows"]) for w_, r_ in enumerate(res) if r_["cfa_rows"] is not None]
+    if not parts:
+        out["cfa_rows"] = None
+        return out
+    d_ = {k_: np.concatenate([p_[k_] for _, p_ in parts]) for k_ in parts[0][1]}
+    d_["seat"] = np.concatenate([p_["seat"].astype(np.int64) + ctx.w_off[w_] for w_, p_ in parts])
+    d_["t"] = d_["t"].astype(np.int64)
+    out["cfa_rows"] = {k_: torch.from_numpy(np.ascontiguousarray(v_)) for k_, v_ in d_.items()}
     return out
 
 
@@ -345,8 +334,8 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         t_lb = time_.perf_counter()
         C["f30_gs"] = rs.F30_GS
         F30R_ = dict(trow=rs.f_trow, terow=rs.f_terow, tsit=rs.f_tsit, known=rs.f_known, nv=rs.F30_NV, efp=rs.f_efp, shot=rs.f_shot,
-                     ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, wfree=rs.f_wfree, price=rs.f_price, owned=rs.f_owned,
-                     wfade=float(net.side.wfade), lt=rs.F30_LT.cpu().numpy(), town=rs.F30_TOWN, x30=rs.FX30_,
+                     ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, price=rs.f_price,
+                     wfade=float(net.side.wfade), town=rs.F30_TOWN, x30=rs.FX30_,
                      lab=f30_labels(ctx, T), secs=dict(rs.F30_SECS))
         F30R_["secs"]["labels"] = time_.perf_counter() - t_lb
 

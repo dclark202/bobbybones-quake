@@ -128,7 +128,7 @@ SIDE_TABLES = true                       # (3.0f S1) true: beside his inputs, th
 [player.weapons]
 # The weapon keys he may draw (per player, 3.0e on; a save made before 3.0e plays 3.0d's value, game/settings_30c.py BEFORE_30E)
 WEAPON_KEY_MASK = true                   # (3.0e) true: a weapon key for a weapon he does not own, or owns with no ammo, is never drawn (the network's scores for it "never": teacher/torch_policy.py wkey_mask, read from his own inputs); false (3.0d and every older save): it may be drawn, a press the game throws away [on or off]
-COUNTERFACTUALS = true                   # (3.0f S2) true: the counterfactual labels are worked out for his seats (game/cf_common.py: what each weapon, firing or holding, each aim step would have done, from the game's truth after the fact; learning signals only, never pay, docs/runs/3.0f/LABELS_BUILT.md); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off]
+COUNTERFACTUALS = true                   # (3.0f S2; 3.0g G0) true: for his seats the game works out the aim label of the instant weapons (game/cf_aim.py: what each turn and pitch step would have hit, from the game's truth after the fact; a learning signal only, never pay) and the fight's close from his own delayed senses (game/ledger.py: the seat runner's "the stack he was short by" reads it); false (every save made before 3.0f, game/settings_30c.py BEFORE_30F): nothing of them is worked out, and the game is the same to the bit [on or off]
 
 [player.targets]
 # Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)

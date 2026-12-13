@@ -9,9 +9,7 @@
 2. The price accumulator: its feed is how much more a weapon he lacks would deal than his best usable one; it fades by exp(-0.025 / 60) a
    frame alive, to exp(-1) of itself after a minute alive with no enemy in view; it is carried through a death unchanged; 0 at a game's
    start; the input is 0 for a weapon he has with ammo and for a weapon the map lacks. The stack short: max(0, - margin) at a lost fight.
-3. The rail target's floor (teacher/head2_train.py target_floor): at a price of 0 the pull equals the plain floor's to the bit (a number and
-   a [B, 1] floor); above 0, 0.05 on the railgun target only.
-4. The constants copied from the game: the rail target is INTENTS' "RG", the enemy, mega and red armor targets; the tracker's AMMO_MAX and
+4. The constants copied from the game: the enemy, mega and red armor targets are INTENTS'; the tracker's AMMO_MAX and
    W_REFIRE; the lethal stack (game/brain_truth_30f.py lethal_np) against would_kill by brute force on a grid of stacks.
 5. The tracker's labels of the moment (now30f): "out of ammo or nearly" by its threshold, "in view and turned toward me" asked only unseen,
    ammo asked only where he owns the weapon.
@@ -118,39 +116,13 @@ def t_price():
     C.check(np.allclose(sh, [(1 - F.RHO) * 50.0, 0.0, 0.0]), "2. the stack short: max(0, - the predicted margin) at a lost fight's close")
 
 
-def t_floor():
-    import torch
-    from teacher import head2_train as HT
-    g = torch.Generator().manual_seed(5)
-    odds = torch.softmax(torch.randn(64, 17, generator=g) * 4.0, -1)
-    odds[:10, 4] = 1e-5                                      # the plan never picks the rail there
-    zero = torch.zeros(64)
-    a = HT.pull_vec(odds, 2.0, 0.01)
-    b = HT.pull_vec(odds, 2.0, HT.target_floor(0.01, zero))
-    fl = torch.full((64, 1), 0.01)
-    c = HT.pull_vec(odds, torch.full((64, 1), 2.0), fl)
-    d = HT.pull_vec(odds, torch.full((64, 1), 2.0), HT.target_floor(fl, zero))
-    C.check(torch.equal(a, b) and torch.equal(c, d), "3. the rail floor at a price of 0: the pull equal to the bit to the plain floor's "
-            "(a number and a [B, 1] floor)")
-    pr = torch.zeros(64)
-    pr[:5] = 1.0
-    e = HT.pull_vec(odds, 2.0, HT.target_floor(0.01, pr))
-    rows, other = slice(0, 5), [j for j in range(17) if j != 4]
-    want = (2.0 * torch.log(torch.clamp(odds[rows, 4], min=0.05))).half().float()
-    C.check(torch.equal(e[rows, 4], want) and torch.equal(e[:, other], a[:, other]) and torch.equal(e[5:], a[5:])
-            and float(e[0, 4]) > float(a[0, 4]),
-            "3. above 0: the rail target's pull at the floor 0.05 ({:.2f} in place of {:.2f}) on those seats only, every other target "
-            "unchanged".format(float(e[0, 4]), float(a[0, 4])))
-
-
 def t_constants():
     import duel_env_ffa as E
     import brain_truth_30f as BT
     from inputs_weapon_choice import would_kill
     from teacher import fill30f as F
-    from teacher import head2_train as HT
     from teacher import tracker as tracker_
-    C.check(E.INTENTS.index("RG") == HT.RG_TARGET and E.INTENTS.index("EN") == F.EN_TARGET and E.INTENTS.index("MH") == F.MH_TARGET
+    C.check(E.INTENTS.index("EN") == F.EN_TARGET and E.INTENTS.index("MH") == F.MH_TARGET
             and E.INTENTS.index("RA") == F.RA_TARGET, "4. the targets' numbers are the game's INTENTS'")
     C.check(tuple(float(x) for x in E.AMMO_MAX) == tracker_.AMMO_MAX and np.allclose(E.W_REFIRE, tracker_.W_REFIRE),
             "4. the tracker's AMMO_MAX and W_REFIRE are the game's")
@@ -281,7 +253,6 @@ def main():
     import duel_env_ffa  # noqa: F401  (the game's names on the path)
     t_fill()
     t_price()
-    t_floor()
     t_constants()
     t_now()
     t_shots()

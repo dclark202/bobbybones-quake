@@ -27,28 +27,6 @@ def pull_vec(odds_h, g, floor):
     return (g * torch.log(odds_h.float().clamp(min=float(floor)))).half().float()
 
 
-# (3.0f S4b; the card's 3e, owner: "let's 'free up' the rail because he's learned to hate it so much. Leave the other weapons be") THE
-# RAIL TARGET'S FLOOR: on the railgun target only (RG_TARGET, the game's INTENTS.index("RG"); a test holds them equal), while his price
-# input for the rail is above zero, the pull's floor is RAIL_FLOOR in place of the network's own (0.01 in 3.0d's end): a target the plan
-# never picks is pushed down g x 5.99 there, not 9.21. Every other target, and the rail's at a price of 0, keep the network's floor. The one
-# floor every player of the pull reads (the trainer's rollout, the checks, the server): pull_vec(odds, g, target_floor(floor, price_rg))
-RG_TARGET = 4
-RAIL_FLOOR = 0.05
-
-
-def target_floor(floor, price_rg, n_target=17):
-    """the pull's floor a target [B, n_target] (torch): the network's floor (a number or [B, 1]) on every target, RAIL_FLOOR on the
-    railgun's where price_rg [B] (his rail price input) is above zero. At a price of 0 every entry is the floor: pull_vec's numbers as with
-    the plain floor, to the bit (max(odds, floor) is the same number either way)"""
-    import torch
-    p = torch.as_tensor(price_rg, dtype=torch.float32)
-    B = p.shape[0]
-    f = floor.float().reshape(-1, 1).to(p.device) if torch.is_tensor(floor) else torch.full((1, 1), float(floor), device=p.device)
-    out = f.expand(B, int(n_target)).clone()
-    out[:, RG_TARGET] = torch.where(p > 0, torch.full_like(p, RAIL_FLOOR), out[:, RG_TARGET])
-    return out
-
-
 def gae(rew, val, done, gamma, lam):
     """the head's advantages and returns: rew, done [T, B], val [T + 1, B]"""
     import torch

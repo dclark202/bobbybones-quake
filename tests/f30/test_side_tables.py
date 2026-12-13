@@ -27,7 +27,13 @@ from his own senses only?
    view: flagged on the new weapon's row with 0.425 s less his sight delay, counting down to 0; a rail he sees fired: the reload column
    against the enemy's true reload.
 3. Fairness: three games identical but for a hidden switch and a hidden weapon given to the enemy out of his senses: every side-table
-   value of the watching seat equal to the bit on every frame."""
+   value of the watching seat equal to the bit on every frame.
+4. (3.0g G0; the review's f.1 and f.2, docs/runs/3.0f/GEMINI_CODE_REVIEW.md) His senses' delay on the records (Campgrounds, one match):
+   a. the enemy in view takes the railgun (the game's own note_take): "seen or heard in his possession" of the railgun turns on on the
+      first frame whose pick, his sight delay back, is the take's frame, and not before;
+   b. the enemy, out of sight with the rocket launcher as last known, dies (the game's own note_death): the record is cleared on the
+      first frame whose pick, his sight delay back, is the death's frame, and not before.
+   (1c, 1d and 1g read the enemy's last known death as old as his sight delay, as the records do.)"""
 import argparse
 import os
 import sys
@@ -96,6 +102,7 @@ def part1_real(E, maps, frames):
         fire_hist, pos_hist = [], []
         union = np.zeros((n, E.NW), bool)
         elife_prev = np.full(n, 99.0)
+        el_hist = []                                         # (3.0g G0) the enemy's e_life by frame: the records read it as old as his sight delay
         for t in range(frames):
             a = rand_actions(E, n, rng)
             a[:, 6] = np.where(rng.random(n) < 0.1, a[:, 6], 0)
@@ -107,8 +114,10 @@ def part1_real(E, maps, frames):
             enemy = np.asarray(F.enemy, np.int64)
             slot = env._slot(enemy)
             rows = np.arange(n)
-            # c. the truth since the last death of the enemy he knows of
-            el = np.asarray(env.e_life[rows, slot], np.float64)
+            # c. the truth since the last death of the enemy he knows of (3.0g G0, the review's f.2: he knows of it his sight delay late)
+            el_hist.append(np.asarray(env.e_life[rows, slot], np.float64).copy())
+            dk = np.asarray(env.sight_delay_frames, np.int64)[:n]
+            el = np.array([el_hist[max(0, len(el_hist) - 1 - int(dk[s]))][s] for s in range(n)])
             union[el < elife_prev] = False
             elife_prev = el.copy()
             union |= np.asarray(env.has, bool)[enemy]
@@ -149,14 +158,13 @@ def part1_real(E, maps, frames):
                     tot["reload_diffs"].append(float(v) * 1.5 - true_cd)
             # d. last known = seen weapon while noticed in view
             vis = np.asarray(F.visible, bool)
-            dly = np.asarray(env.sight_delay_frames, np.float64)[:n] * E.DT
-            fresh = el > dly                                 # (the picture is newer than the death he knows of)
+            fresh = el > 0.0                                 # (the picture is newer than the death he knows of: el as old as the picture)
             for s in np.nonzero(vis & fresh)[0]:
                 tot["seen"] += 1
                 tot["seen_bad"] += int(env.fr_w[s] != int(env._enemy_as_seen["weapon"][s]))
             for s in np.nonzero(vis & ~fresh)[0]:            # (the dying enemy still in view: nothing older than the death is held)
                 tot["stale"] += 1
-                tot["stale_bad"] += int(not (env.fr_w[s] == -1 or env.fr_age[s] + dly[s] < el[s]))
+                tot["stale_bad"] += int(not (env.fr_w[s] == -1 or env.fr_age[s] < el[s]))
             # f. half a second
             T = env._wr["tables"]
             if t >= 0:
@@ -165,7 +173,7 @@ def part1_real(E, maps, frames):
             # g. sight only
             heard_reset = (np.asarray(F.since_seen) < 1e-6) & ~vis
             tot["heard_reset"] += int((heard_reset & (env.fr_seen_t > 0)).sum())
-            tot["sight_bad"] += int(((env.fr_seen_t == 0) != (vis & (np.asarray(env.e_life[rows, slot]) > env.sight_delay_frames * E.DT))).sum())
+            tot["sight_bad"] += int(((env.fr_seen_t == 0) != (vis & (el > 0.0))).sum())
             # h. facts against their sources
             S_, K_ = env.sit, env.sit_known
             ok = np.array_equal(S_[:, SI.IX["the enemy seen now"]], vis.astype(np.float32))
@@ -366,11 +374,48 @@ def part3_fairness(E):
                 "bit on {} of {} frames".format(case, len(games["base"]) - bad, len(games["base"])))
 
 
+def part4_delays(E):
+    """4 (see the module's note): the frame each piece of news arrives against his sight delay, frame by frame"""
+    import numpy as np
+    g = E.new_game("campgrounds", 1, 81)
+    g.step(null(E, g.n))
+    A, B_see = _line(E, g, 500.0)
+    B_hid = _hidden(E, g, A)
+    g.has[:] = True
+    g.has[1, E.RG] = False
+    g.ammo[:] = E.AMMO_MAX
+    g.hp[:] = 200.0
+    g.weapon[1] = E.RL
+    _hold(E, g, A, B_see, 40)
+    it = next((k for k, d in enumerate(g.item_def) if d[0] == "wp" and int(d[1]) == E.RG), None)
+    if it is None:
+        C.check(False, "4a. Campgrounds has a railgun pad")
+        return
+    pre = bool(g.fr_poss[0, E.RG])
+    g.has[1, E.RG] = True
+    g.note_take(1, it)                                       # (the take, noted on the frame the next step plays)
+    rec = _hold(E, g, A, B_see, 12, each=lambda g_: (bool(g_.fr_poss[0, E.RG]), int(g_.sight_delay_frames[0])))
+    first = next((i for i, x in enumerate(rec) if x[0]), None)
+    want = next((i for i, x in enumerate(rec) if i - x[1] >= 0), None)
+    C.check(not pre and first is not None and first == want and rec[first][1] > 0, "4a. the railgun the enemy took in view: in his "
+            "possession from step {} after the take, his sight delay then {} frames (the first step whose pick reaches the take: {})".format(
+                first, rec[first][1] if first is not None else None, want))
+    _hold(E, g, A, B_hid, 10, face=False)
+    pre = int(g.fr_w[0])
+    g.note_death(1, 0)                                       # (the enemy dies out of his sight: the game's death message)
+    rec = _hold(E, g, A, B_hid, 12, face=False, each=lambda g_: (int(g_.fr_w[0]), int(g_.sight_delay_frames[0])))
+    first = next((i for i, x in enumerate(rec) if x[0] == -1), None)
+    want = next((i for i, x in enumerate(rec) if i - x[1] >= 0), None)
+    C.check(pre == E.RL and first is not None and first == want and all(x[0] == E.RL for x in rec[:first]), "4b. the enemy's death out "
+            "of sight: the record (the rocket launcher as last known) cleared from step {} after the death, his sight delay then {} frames "
+            "(the first step whose pick reaches the death: {})".format(first, rec[first][1] if first is not None else None, want))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=1200)
     ap.add_argument("--maps", default="bloodrun,campgrounds,lostworld")
-    ap.add_argument("--parts", default="1,2,3")
+    ap.add_argument("--parts", default="1,2,3,4")
     o = ap.parse_args()
     C.setup()
     import duel_env_ffa as E
@@ -381,6 +426,8 @@ def main():
         part2_scripted(E)
     if "3" in parts:
         part3_fairness(E)
+    if "4" in parts:
+        part4_delays(E)
     C.finish()
 
 

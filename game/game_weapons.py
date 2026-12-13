@@ -362,7 +362,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
             # (drawn as always: the stream is the same)
             jitter_s = np.minimum(self.rng.exponential(RELOAD_JITTER, rec.n_seats), RELOAD_JITTER_MAX).astype(np.float32)
             jitter_s = jitter_s * (np.asarray(self._sa("AIM3_RELOAD"), np.float64) * np.ones(rec.n_seats)).astype(np.float32)
-            self._cf_keep("reload_spread", jitter_s)     # (3.0f S2: the draw kept for the labels, unchanged)
             self.cool = self.cool + slow_reload * jitter_s
         uses_ammo = shoots & (self.weapon != G)                    # ammo is finite in every round kind
         if getattr(self, "inf_ammo", False):               # test-suite aim rooms: ammo never runs out

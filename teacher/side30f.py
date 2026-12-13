@@ -19,8 +19,9 @@ THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "
   - the every-frame part (card 3d, 128 wide): for each of the nine weapons, from his memory before the frame (detached), the brain's
     token of its last tick (detached), the weapon's row, the enemy's row of the same weapon and the situation block: [what it would deal
     from here over 1.5 s, in units of 100 damage points; "a shot now would hit", as a log-odds]. Its gradient reaches no other part (its
-    inputs are detached; what reads its answers reads them detached). It is a readout taught by its own lesson (stage S5, on S2's labels
-    cfw and cfh); its last layer starts at zero. Its answers, rounded to half precision, fill the block's 18 places held for them
+    inputs are detached; what reads its answers reads them detached). It is a readout taught by its own lesson (teacher/train/cf_loss30f.py
+    efp_lesson: the hit answer on the aim label's played cell; 3.0g G0 deleted the weapon label, the worth answer's lesson, which stage G3
+    gives again from the copies); its last layer starts at zero. Its answers, rounded to half precision, fill the block's 18 places held for them
     (situation.COLUMNS "the brain: the worth of <weapon>" as the damage in units of 100, "the brain: a shot now would hit with <weapon>"
     as a chance), known 1.
   - the reading layers (ANSWERS 13: one layer of 64 per kind of row, pooled): his rows through one shared layer (72 -> 64, tanh), mean

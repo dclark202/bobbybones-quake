@@ -11,7 +11,8 @@ the trainer's rollout, the checks and the server alike, CLAUDE.md rule 9).
    Added to on frames with the enemy in view, faded on every alive frame by RHO (a minute of play: exp(-0.025 / 60) a frame), carried
    through his deaths (no fade while dead), 0 at a game's start. The input is zero for a weapon he has with ammo, or the map lacks.
 3. The stack he was short by (2g, ANSWERS 9): from his belief, the brain's predicted margin of the fight (the tracker's "margin") held at
-   the frame a fight he lost closes (by the ledger's definition, game/ledger.py), max(0, - margin); the same fading average.
+   the frame a fight he lost closes (game/ledger.py: the fight opened and closed by his own delayed senses), max(0, - margin); the same
+   fading average.
 4. The item picker's and the fight lever's seat numbers (head2_np.X30F_SEAT, fightnet.X30F_SEAT), in their units, rounded to half
    precision where the network reads them.
 Numpy throughout (the seat runner's arrays); nothing here draws a random number."""
@@ -190,7 +191,7 @@ def price_input(state, has, ammo, map_has):
 
 
 def short_step(state, lost_now, margin_pred, alive, game_start):
-    """[n] the stack he was short by after this frame: where a fight he lost closes on this frame (lost_now: the ledger's), the brain's
+    """[n] the stack he was short by after this frame: where a fight he lost closes on this frame (lost_now: game/ledger.py's), the brain's
     predicted margin held from its last tick (margin_pred, lethal points, + his) gives max(0, - margin_pred); faded as the price"""
     return fade_step(state, np.maximum(-np.asarray(margin_pred, np.float64), 0.0), alive, lost_now, game_start)
 

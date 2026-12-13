@@ -1,11 +1,12 @@
-"""(3.0f, S2; card 2c, second review G-01; docs/runs/3.0f/BUILD.md ANSWERS 6 and 7) The aim with a clear line: every turn step and pitch
-step he could have drawn, scored by whether a shot at the view his hand settles on would hit. Methods of the game (DuelEnv), part of
-GameCounterfactualsPart.
+"""(3.0f, S2; card 2c, second review G-01; docs/runs/3.0f/BUILD.md ANSWERS 6 and 7; 3.0g: the instant weapons only) The aim with a clear
+line: every turn step and pitch step he could have drawn, scored by whether a shot at the view his hand settles on would hit. Methods of the
+game (DuelEnv), part of GameCounterfactualsPart.
 
 A frame t is judged when he and the enemy are alive, the line from his eye to the enemy's middle is clear (the truth, at the frame's end),
-and the weapon in his hand (after the frame's weapon key) is an instant weapon or the rocket launcher or the plasma gun (the grenade
-launcher has no label); a click weapon (railgun, shotgun, rocket launcher, gauntlet) only on a frame its reload is within 0.25 s of
-over (its ready frames included).
+and the weapon in his hand (after the frame's weapon key) is an instant weapon (AIM_W: the railgun, the lightning gun, the machine guns,
+the shotgun, the gauntlet); a click weapon among them (the railgun, the shotgun, the gauntlet) only on a frame its reload is within 0.25 s
+of over (its ready frames included). 3.0g (docs/runs/3.0g/CARD.md section 4): the rocket launcher and the plasma gun are not judged (their
+shells were scored against where the enemy walked with no such shell coming).
 
 The hand: a copy of his hand's state at the frame's start (game_hand.HandState) is run through the game's own hand code (hand_turn) for
 three frames: on frame t the step judged (turn bin i, pitch bin j) with the hand noise he really drew on frame t; on frames t+1 and t+2
@@ -17,10 +18,9 @@ the 61 x 35 grid is put together from them; where the mouse is lifted in the air
 still), the seat's whole grid is run cell by cell.
 
 The hit (ANSWERS 7, 0 or 1): the line from the eye along the cell's view, out to the weapon's reach, meets the enemy's box where he truly
-is at the first substep of frame t+2 (instant weapons), or, for the rocket and the plasma gun, at the true meeting point (his real place
-on the frame a shell leaving then would reach him, at the weapon's speed, found in hindsight; and for the rocket also the floor under it
-within FLOOR_BOX units of that place); and the line from the eye to that box is clear (traced to the box's middle and its eight corners;
-where one of the nine is blocked, each meeting cell's own line is traced).
+is at the first substep of frame t+2; and the line from the eye to that box is clear (traced to the box's middle and its eight corners;
+where one of the nine is blocked, each meeting cell's own line is traced). The enemy sees him 100 ms late, so the enemy's place then does
+not depend on the step judged.
 
 Kept for each judged frame (cf.cfa[t]): the seats, the weapon, the 61 x 35 grid of hits packed in bits (numpy packbits of the grid read
 row by row, turn bin first), the settled error of each turn row and each pitch row to the target's middle in degrees (float16), for "closer
@@ -28,14 +28,13 @@ is better" (cfa_err_turn [k, 61], cfa_err_pitch [k, 35]: the pair's error is the
 each output's score from them with the odds he had."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import hand_turn, pitch_after  # noqa: E402
-from cf_common import SHOT_RING, LABEL_RING, FLOOR_BOX  # noqa: E402
+from cf_common import SHOT_RING, LABEL_RING  # noqa: E402
 
 AIM_LEAD_S = 0.25                                            # a click weapon is judged from this long before its reload is over
 CLOSER = 0.1                                                 # "closer is better" when no cell hits: - CLOSER x min(error / 15 degrees, 1)
 CLOSER_DEG = 15.0
-MEET_MAX = 60                                                # the meeting point is looked for this many frames ahead at most
-CLICK_AIM = (RG, SG, RL, G)
-AIM_W = (RG, LG, MG, SG, HMG, G, RL, PG)
+CLICK_AIM = (RG, SG, G)                                      # the click weapons among AIM_W (judged near their ready frames)
+AIM_W = (RG, LG, MG, SG, HMG, G)                             # (3.0g) the instant weapons: the only ones judged
 NT, NP = len(TURN), len(PITCH)
 T0, P0 = NT // 2, NP // 2                                    # the middle bins: no command
 
@@ -121,7 +120,6 @@ class GameCFAimPart:
         eye_end = self._eye(rec.state)[:n].astype(np.float32)
         mid = (rec.state[enemy, :3] + np.array([0, 0, 4.0], np.float32)).astype(np.float32)
         clear = self.w.lines(eye_end, mid, mask=self.sight) >= 0.999
-        self._cf_los = (clear, eye_end, mid)                 # (the freelook label's: a clear line at the frame's end, any direction)
         held = C.held1[r]
         cool_after = np.maximum(np.float32(0.0), C.cool0[r] - DT)
         switched = C.held0[r] != held
@@ -129,7 +127,7 @@ class GameCFAimPart:
         judged = (C.on[r] & C.alive0[r] & C.en_alive0[r] & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r] & clear & np.isin(held, AIM_W)
                   & (~np.isin(held, CLICK_AIM) | click_ok))
         C.view[t] = dict(eye1=self._eye(rec.state_sub1)[:n].astype(np.float32), yaw_start=s0["yaw"], seen_t=s0["seen_t"],
-                         en1=rec.state_sub1[enemy, :3].astype(np.float32), en_end=rec.state[enemy, :3].astype(np.float32),
+                         en1=rec.state_sub1[enemy, :3].astype(np.float32),
                          en_duck=np.asarray(self.duck)[enemy].copy(), pitch_start=s0["pitch"],
                          yaw_turn=np.asarray(rec.yaw_turn)[:n].copy(), pitch_turn=np.asarray(rec.pitch_turn)[:n].copy(),
                          act=np.asarray(rec.act)[:n].copy(), noise=self.__dict__.get("_cf_kept", {}).get("hand_noise"),
@@ -147,13 +145,9 @@ class GameCFAimPart:
 
     def _cf_aim_end(self, rec):
         self._cf_aim_keep(rec)
-        self._cf_freelook_end(rec)
         C, t = self.cf, self.cf.t
         if (t - 2) in C.hand:
             self._cf_aim_settle(t - 2)
-        for t0 in [x for x in C.hand if isinstance(x, tuple)]:
-            if t0[1] <= t:
-                self._cf_aim_meet(t0)
 
     def cf_aim_settle_views(self, t0, seats, cmds_turn, cmds_pitch, real=False):
         """the views a shot leaves with on frame t0 + 2 for these seats with frame t0's commands cmds_turn, cmds_pitch [rows] (rows: a
@@ -195,8 +189,7 @@ class GameCFAimPart:
         return gone
 
     def _cf_aim_settle(self, t0):
-        """frame t0's judged seats: their settled views for every bin; instant weapons are scored now, the rocket's and the plasma's
-        once the meeting frame is known"""
+        """frame t0's judged seats: their settled views for every bin, scored against the enemy's box at the shot's frame"""
         C = self.cf
         H = C.hand.pop(t0)
         seats, weapon = H["seats"], H["weapon"]
@@ -229,42 +222,12 @@ class GameCFAimPart:
         V2 = C.view[t0 + 2]
         eye = V2["eye1"][seats]
         entry = dict(seats=seats, weapon=weapon, eye=eye, gy=gy, gp=gp, cy=yaw[:, :NT], cp=pitch[:, NT:])
-        inst = ~np.isin(weapon, (RL, PG))
-        if inst.any():
-            q = np.nonzero(inst)[0]
-            box = V2["en1"][seats[q]]
-            duck = V2["en_duck"][seats[q]]
-            self._cf_aim_score(t0, entry, q, box, duck, None)
-        if (~inst).any():
-            q = np.nonzero(~inst)[0]
-            C.hand[("meet", t0 + 2 + MEET_MAX, t0)] = dict(entry=entry, rows=q)
+        q = np.arange(len(seats))
+        self._cf_aim_score(t0, entry, q, V2["en1"][seats], V2["en_duck"][seats])
 
-    def _cf_aim_meet(self, key):
-        """the rocket's and the plasma's judged frames, once every frame up to the last a meeting may need is known"""
-        C = self.cf
-        D = C.hand.pop(key)
-        t0 = key[2]
-        entry, q = D["entry"], D["rows"]
-        seats = entry["seats"][q]
-        t_shot = t0 + 2
-        eye = entry["eye"][q]
-        speed = np.where(entry["weapon"][q] == RL, P_SPEED[RL], P_SPEED[PG])
-        en = C.view[t_shot]["en1"][seats]
-        m = np.full(len(q), t_shot)
-        for _ in range(3):                                   # the frame a shell leaving then reaches where he truly is then
-            d = _norm(en - eye, axis=1)
-            m = t_shot + np.ceil(d / (speed * DT)).astype(np.int64)
-            ok = m <= t_shot + MEET_MAX
-            m = np.minimum(m, t_shot + MEET_MAX)
-            en = np.stack([C.view[int(f)]["en_end"][s] if int(f) in C.view else en[j] for j, (f, s) in enumerate(zip(m, seats))])
-        duck = np.array([C.view[int(f)]["en_duck"][s] if int(f) in C.view else False for f, s in zip(m, seats)], bool)
-        good = ok & np.array([int(f) in C.view for f in m], bool)
-        if good.any():
-            self._cf_aim_score(t0, entry, q[good], en[good], duck[good], entry["weapon"][q][good] == RL)
-
-    def _cf_aim_score(self, t0, entry, q, box, duck, rocket):
-        """the hits of rows q of a judged frame's entry against the enemy's box at `box` [len(q), 3] (his origin), crouched `duck`; rocket
-        [len(q)] bool (or None): the floor under the box within FLOOR_BOX units counts too. Writes cf.cfa[t0] and cfa_ok"""
+    def _cf_aim_score(self, t0, entry, q, box, duck):
+        """the hits of rows q of a judged frame's entry against the enemy's box at `box` [len(q), 3] (his origin), crouched `duck`, out to
+        the weapon's reach. Writes cf.cfa[t0] and cfa_ok"""
         C = self.cf
         seats, weapon = entry["seats"][q], entry["weapon"][q]
         eye = entry["eye"][q].astype(np.float32)
@@ -272,7 +235,7 @@ class GameCFAimPart:
         gy, gp = entry["gy"][q].astype(np.float32), entry["gp"][q].astype(np.float32)   # (float32: a hit is a cell's line on a box)
         yr, pr = np.radians(gy), np.radians(gp)
         d = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], -1)        # [k, 61, 35, 3]
-        reach = np.where(np.isin(weapon, (RL, PG)), float(W_RANGE[RG]), W_RANGE[weapon].astype(np.float64))
+        reach = W_RANGE[weapon].astype(np.float64)
         top = np.where(duck, TOP_DUCK, TOP)
         box = np.asarray(box, np.float32)
         lo = box + MINS
@@ -285,17 +248,6 @@ class GameCFAimPart:
         tf = np.fmin.reduce(np.fmax(t1, t2), axis=-1)
         meet = (tf >= np.maximum(tn, 0.0)) & (tn <= reach[:, None, None])
         entry_t = np.maximum(tn, 0.0)
-        if rocket is not None and np.any(rocket):            # the floor under him within FLOOR_BOX units of his place
-            start = (box + np.array([0, 0, 0.0])).astype(np.float32)
-            frac = self.w.rays(start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
-            fz = np.where(frac < 1.0, start[:, 2] - frac * 1024.0, box[:, 2] - 24.0) + PF_LIFT
-            with np.errstate(divide="ignore", invalid="ignore"):
-                tz = (fz[:, None, None] - eye[:, 2, None, None]) / d[..., 2]
-            px = eye[:, 0, None, None] + d[..., 0] * tz - box[:, 0, None, None]
-            py = eye[:, 1, None, None] + d[..., 1] * tz - box[:, 1, None, None]
-            on_floor = (tz > 0) & (np.hypot(px, py) <= FLOOR_BOX) & np.asarray(rocket)[:, None, None]
-            entry_t = np.where(meet, entry_t, np.where(on_floor, tz, entry_t))
-            meet = meet | on_floor
         hits = np.zeros_like(meet)
         some = np.nonzero(meet.any((1, 2)))[0]
         clear9 = np.zeros(k, bool)

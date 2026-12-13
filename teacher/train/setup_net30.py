@@ -212,19 +212,24 @@ def _f30_start(ctx):
     anc = getattr(ctx, "F30_ANCHOR_CK", None) or {}
     ctx.F30_ANCHOR = {}
     for n_, p_ in pol.named_parameters():
-        if n_.startswith(F30_PULL_PFX):
+        if n_.startswith(F30_PULL_PFX + G30_AIM_PULL_PFX):
             a_ = anc.get(n_)
             ctx.F30_ANCHOR[n_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(p_.shape)
                                   else p_.detach().clone())
 
 
-# (3.0f, stage S5; card 3f, BUILD.md ANSWERS 3) the parts a signal reaches that pay a pull toward where they started (decoupled, after each
+# (3.0f, stage S5; card 3f, BUILD.md ANSWERS 3) the parts a signal reached that pay a pull toward where they started (decoupled, after each
 # step: p -= lr x f30_read_pull x (p - its start)): the side part's reading layers, his own facts' layer, its add to his memory and the
-# every-frame part; the four reading layers of the version-3 block; the item picker's target layer (the weapon price reaches it)
+# every-frame part; the four reading layers of the version-3 block; the item picker's target layer (3.0f's weapon price reached it; 3.0g
+# deleted that term and kept the pull: the usual pay trains the layer). (3.0g G0: the dodge's three, the keys head, the movement part's gate
+# and motor layers, pulled only on updates whose rollout had the dodge's label, left with the label)
 F30_PULL_PFX = ("side.rows.", "side.erows.", "side.sit.", "side.town.", "side.mem.", "side.efp_z.", "side.efp_w.", "side.efp_out.",
-                "move_aim.v3.read_keys.", "move_aim.v3.read_aim.", "move_aim.v3.read_hold.", "move_aim.v3.read_click.", "head2.target.",
-                "move_aim.keys.", "legs_gate.", "legs_motor.")
-F30_PULL_DODGE = ("move_aim.keys.", "legs_gate.", "legs_motor.")   # (the dodge's: pulled only on updates whose rollout has its label)
+                "move_aim.v3.read_keys.", "move_aim.v3.read_aim.", "move_aim.v3.read_hold.", "move_aim.v3.read_click.", "head2.target.")
+# (3.0g, stage G0; docs/runs/3.0g/CARD.md section 4, PRINCIPLES 6.3) the aim's shared layers, pulled toward where they started at their own
+# rate (p -= lr x g30_aim_pull x (p - its start), after each step): its hidden layer, its shared final layer and its hidden layer's weight on
+# the weapon row (the layers every weapon's aim reads; the per-weapon final layers keep f30_weapon_decay). Their anchors are kept with the
+# others (F30_ANCHOR, the save's "f30_anchor")
+G30_AIM_PULL_PFX = ("move_aim.aim.0.", "move_aim.aim.2.", "move_aim.wrow.aim_in")
 
 
 def setup_net(ctx):

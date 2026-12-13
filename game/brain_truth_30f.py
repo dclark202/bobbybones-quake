@@ -15,9 +15,9 @@ is changed (the only state kept is this module's own clocks, bt_*, read by nothi
                             body's middle; or the enemy's damage reached him. A death of either clears it
   en_aims_me                1: now, the enemy has him in view by the game's sight test of the enemy's seat and is turned within FACE_DEG
                             (15 degrees, Gemini's value, the card's section 4) of the line from the enemy's eye to his body's middle
-  en_los                    1: the line from his eye to the enemy's middle (the enemy's origin + 4 units, the freelook label's point:
-                            game/cf_aim.py) is clear, in any direction, both alive (the freelook label's "clear line": its definition,
-                            computed here for every seat every frame)"""
+  en_los                    1: the line from his eye to the enemy's middle (the enemy's origin + 4 units, the aim label's point:
+                            game/cf_aim.py) is clear, in any direction, both alive (the "clear line" of 3.0f's freelook label, deleted
+                            by 3.0g: its definition, computed here for every seat every frame)"""
 import numpy as np
 
 from game_base1_const import DT, WEAPONS

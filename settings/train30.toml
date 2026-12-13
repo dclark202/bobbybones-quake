@@ -164,8 +164,8 @@ way_trips_min                = 30                       # the way measure counts
 workers                      = 30                       # simulator processes, each running `matches` games on one map [count of worker processes]
 
 [f30]
-# (3.0f, stage S5; docs/runs/3.0f/CARD.md 2i, 3a, 3f, 3g and its hand-set table; BUILD.md ANSWERS 1 to 5) the counterfactual signals'
-# weights and units, the bounding rule's cap and alarm, the size costs and decays, the old weapon scores' share. Read by
+# (3.0f, stage S5; docs/runs/3.0f/CARD.md 2i, 3a, 3f, 3g and its hand-set table; BUILD.md ANSWERS 1 to 5; 3.0g G0: the aim signal alone
+# is left) the aim signal's bounding rule's cap and alarm, its level, the size costs and decays, the old weapon scores' share. Read by
 # teacher/train/cf_loss30f.py, ppo_epoch30.py, ppo_loss30.py, rollout_step30.py, aux_track30.py, aux_fight30.py
 wfade                        = 1.0                      # (ANSWERS 5) the old weapon key scores' share (pi rows 107:117, held), x this; the run's file schedules it 1 -> 0 over run-updates 0 to 24 (updates 1 to 25), 0 from update 25 on; each rollout plays the value of its run-update and its update learns at the same [share 0..1]
 f30_cap                      = 3.0                      # (ANSWERS 2) a signal's gradient on its outputs' scores is at most this x the usual pay's whole PPO term's on the same scores over the minibatch; scaled down to it when above [factor]
@@ -175,12 +175,6 @@ f30_level                    = 1.0                      # (owner 12-13, option A
 f30_level_decay              = 0.99                     # (owner 12-13, the builder's value) the running averages of the two pushes a signal: avg <- decay x avg + (1 - decay) x this minibatch's, over the minibatches with enough of its frames (1,080 minibatches an update at full size: about the last 100) [factor per minibatch]
 f30_scale_max                = 1000000.0                # (owner 12-13, the builder's value) the level's scale is never above this (a backstop; the tiny run's weakest signal, the price, needed about 2e5 at its start) [factor]
 f30_level_min_frames         = 50                       # (owner 12-13, the builder's value) a minibatch with fewer of a signal's frames than this is left unscaled (scale 1) and counted in the readout, and does not move its averages [frames (seat-frames of the minibatch)]
-f30_cf_weapon_unit           = 25.0                     # (card 3a, Gemini) the weapon signal's damage counted in units of this many points [damage points]
-f30_share_weapon             = 0.2                      # (card 3a) the usual pay's share on the weapon output where a shot could land (some weapon's finished label above 0); 1 elsewhere [share 0..1]
-f30_cf_fire_unit             = 25.0                     # (card 2b; the builder's, as the weapon's: the card names none) the fire-or-hold signal's damage in units of this many points [damage points]
-f30_share_aim                = 0.15                     # (card 2c, Gemini) the usual pay's share on turn and pitch on the aim label's judged frames; 1 elsewhere [share 0..1]
-f30_freelook_bell            = 25.0                     # (card 2d, Gemini) the bell's width around the direction of the enemy's next appearance [degrees]
-f30_cf_price_unit            = 5.0                      # (card 2f, Gemini) the price counted in units of this many damage points [damage points]
 f30_efp_w                    = 1.0                      # (card 3d; the builder's) weight of the every-frame part's own lesson (squared error on the worth / 100, cross entropy on the hit) [weight on a loss term]
 f30_aim_cost                 = 0.001                    # (card 3f, W-163) the shared aim's add, centred on each of turn and pitch, costs this x the sum of its 96 squares (a frame's mean) [weight on a loss term]
 f30_click_pull               = 0.01                     # (card 3f) the click trigger's pull toward where it started: this x the mean square of its two scores less their starting values [weight on a loss term]
@@ -188,3 +182,8 @@ f30_chooser_decay            = 0.01                     # (card 3f) the chooser'
 f30_read_pull                = 0.01                     # (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory, the every-frame part and the item picker's target layer: p -= lr x this x (p - where it started) [decoupled decay]
 f30_weapon_decay             = 0.01                     # (card 3f) the per-weapon layers of the aim and both triggers: p_w -= lr x this x (the share of his frames weapon w was in his hand this rollout) x p_w [decoupled decay]
 f30_readout_decay            = 0.01                     # (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the item picker's item facts (head2.xinp), the lever's fight facts (xin): plain decay [decoupled decay]
+
+[g30]
+# (3.0g; docs/runs/3.0g/CARD.md, BUILD.md) the run's own hand-set values. Read by teacher/train/ppo_epoch30.py
+g30_side_clip                = 0.5                      # (stage G0; the card, section 4) the side part's gradient clipped on its own to this norm, out of the main step limit (as each other part's own clip in the trainer) [gradient norm]
+g30_aim_pull                 = 10.0                     # (stage G0; the card, section 4; PRINCIPLES 6.3; the builder's value) the aim's shared layers (its hidden layer, its shared final layer, the hidden layer's weight on the weapon row) pulled toward where they started after each step: p -= lr x this x (p - its start) (a weight pushed the same way every step settles about 1 / this from its start; with no push its distance falls to exp(-lr x this) a step) [decoupled pull (per step, times the group's lr)]

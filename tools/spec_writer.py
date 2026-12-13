@@ -278,20 +278,14 @@ def d30f(G, S):
           "### His targets: the pull's floor, the decay", "",
           "The slow plan's pull adds pull_g x log(max(plan odds, floor)) to his target scores; the floor is each save's own "
           "(head2.slowplan.floor, read by its player in every seat: the checks, the server, the league's seats); in 3.0f's run the "
-          "trainer's pull_floor: {}; (card 3e) on the railgun target only, where his rail price input is above zero, {} "
-          "(teacher/head2_train.py target_floor, read through the one seat runner teacher/seat30f.py). No decoupled decay shrinks his "
+          "trainer's pull_floor: {}, on every target. No decoupled decay shrinks his "
           "target rows, the item picker's target scores or the weapon key's rows; h2_l2 ({}) decays the fight lever's net and the slow "
-          "plan.".format(val("pull_floor"), _h2t_floor(), val("h2_l2")), "",
+          "plan.".format(val("pull_floor"), val("h2_l2")), "",
           "The weapon readouts (game/weapon_readouts.py WS_*, WF_*) are counted, never paid.", ""]
     assert LP.WS_N > 0 and LP.WF_N > 0
     L += card18(G)
     L += f30_parts(G, S, T, val)
     return L
-
-
-def _h2t_floor():
-    from teacher import head2_train as H2T
-    return H2T.RAIL_FLOOR
 
 
 def f30_parts(G, S, T, val):
@@ -334,9 +328,11 @@ def f30_parts(G, S, T, val):
          "within 2 s), trained on the simulator's truth, cut from the game's losses; the brain reads the count of the enemy's shots he "
          "perceived by weapon over each tick (game/fair_records.py fr_shot; belief.shots at zero).".format(", ".join(TR.OUTS30F),
                                                                                                         ", ".join(AH.X30F_PARTS)), "",
-         "### 3.0f: the counterfactual signals and their bounding rule (the card's sections 2 and 2i; settings/train30.toml [f30])", "",
+         "### 3.0f: the aim signal and its bounding rule (3.0f's card, sections 2c and 2i; settings/train30.toml [f30] and [g30])", "",
          "Worked out by the game for every seat whose COUNTERFACTUALS is on (the block above: {}), after the fact, drawing no random "
-         "number (game/cf_*.py); learning signals for one choice each, never pay (teacher/train/cf_loss30f.py).".format(S.COUNTERFACTUALS),
+         "number (game/cf_aim.py: the aim label of the instant weapons; game/ledger.py: the fight's close from his own delayed senses, "
+         "which the stack he was short by reads); the aim label a learning signal for turn and pitch, never pay "
+         "(teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels.".format(S.COUNTERFACTUALS),
          "", "| Name | Value | Description |", "|---|---|---|"]
     for nm, (v, d) in sorted(notes.items()):
         L.append("| {} | {} | {} |".format(nm, cell(v), cell(d)))
@@ -345,12 +341,12 @@ def f30_parts(G, S, T, val):
 
 
 def toml_notes_train():
-    """{name: (value as written, description)} of settings/train30.toml's [f30] table, from the file's own lines"""
+    """{name: (value as written, description)} of settings/train30.toml's [f30] and [g30] tables, from the file's own lines"""
     out, on = {}, False
     for ln in open(os.path.join(ROOT, "settings", "train30.toml"), encoding="utf-8"):
         s_ = ln.strip()
         if s_.startswith("["):
-            on = s_ == "[f30]"
+            on = s_ in ("[f30]", "[g30]")
             continue
         m = re.match(r"^([A-Za-z_0-9]+)\s*=\s*([^#]+?)\s*(?:#\s*(.*))?$", s_) if on else None
         if m:

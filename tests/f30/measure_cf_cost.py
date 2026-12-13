@@ -1,6 +1,7 @@
-"""(3.0f S2) The labels' cost a frame as a share of the game's step, on a worker's size of game: 168 matches (336 seats), 3.0d's end playing
-every seat (tests/f30/cf_drive.py), the name on. Feeds the decision: what do the labels cost the trainer's workers (the card's weaknesses,
-S5's planning)? The game's step is timed with the network's step left out; each label's part by its own methods' clock.
+"""(3.0f S2; 3.0g G0) The aim label's and the fight's close's cost a frame as a share of the game's step, on a worker's size of game: 168
+matches (336 seats), 3.0d's end playing every seat (tests/f30/cf_drive.py), the name on. Feeds the decision: what does what is left of
+3.0f's labels cost the trainer's workers (3.0g's planning of the copies' cost)? The game's step is timed with the network's step left out;
+each part by its own methods' clock.
 
     python -m tests.f30.measure_cf_cost [--map bloodrun] [--frames 400] [--warm 200]"""
 import argparse
@@ -14,11 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
-PARTS = {"frame facts and crossings": ("_cf_begin",), "2a/2b shots (instant, launches)": ("_cf_shots_now",),
-         "2a/2b shells' flight": ("_cf_fly",), "2a windows": ("_cf_weapon_close",), "2b fire or hold": ("_cf_fire_close",),
-         "2c aim grid (with 2d inside it)": ("_cf_aim_end",), "2d freelook (inside 2c's)": ("_cf_freelook_end",),
-         "2e price and pads": ("_cf_price_end",), "2g ledger": ("_cf_ledger_end",)}
-NESTED = ("2d freelook (inside 2c's)",)                      # (timed inside another part: not added again)
+PARTS = {"frame facts": ("_cf_begin", "_cf_before_shots"), "2c aim grid": ("_cf_aim_end",), "the fight's close": ("_cf_ledger_end",)}
 
 
 def main():
@@ -60,15 +57,12 @@ def main():
     total[0] = 0.0
     for t in range(a.frames):
         G.step()
-    labels = sum(v for k, v in clock.items() if k not in NESTED)
+    labels = sum(clock.values())
     game = total[0] - labels
     print("seats {}, frames {}, map {}: the game's step {:.1f} ms a frame without the labels; the labels {:.1f} ms ({:.1%} of the step)"
           .format(env.n, a.frames, a.map, game / a.frames * 1000, labels / a.frames * 1000, labels / game))
     for part, v in clock.items():
         print("  {:36s} {:7.2f} ms a frame  {:6.1%}".format(part, v / a.frames * 1000, v / game))
-    cf = env.cf
-    print("  shells in flight now {}, windows waiting {} / {}".format(len(cf.ghosts.seat) if cf.ghosts else 0, len(cf.pending_w),
-                                                                    len(cf.pending_f)))
 
 
 if __name__ == "__main__":

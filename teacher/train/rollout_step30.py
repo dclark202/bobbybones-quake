@@ -22,7 +22,7 @@ from teacher.train import pre_rollout30 as PR_
 from teacher.train.setup_layout30 import bel_check
 
 
-# (3.0f) The seat's side of the side tables, the price, the stack he was short by, the item facts and the rail's floor run in THE ONE SEAT
+# (3.0f) The seat's side of the side tables, the price, the stack he was short by and the item facts run in THE ONE SEAT
 # RUNNER, teacher/seat30f.py SeatRunner (rule 9: the checks' player and the server call the same; stage S6 moved it there from here).
 
 
@@ -271,11 +271,8 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f_ready = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.f_kind = torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.f_mask = torch.ones(T, N, dtype=torch.bool, device=dev)
-    rs.f_wfree = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.f_price = torch.zeros(T, N, 3, dtype=torch.float16)
-    rs.f_owned = torch.zeros(T, N, 9, dtype=torch.bool)
     rs.FX30_ = torch.zeros(T // ctx.BK, rs.NM_F, fightnet_.x30f_width(ctx.FL), dtype=torch.float16) if fightnet_.x30f_width(ctx.FL) else None
-    rs.F30_LT = torch.zeros(6, dtype=torch.float64, device=dev)   # (the movement part's add on threat frames: n, body, all; off threat: n, body, all)
     rs.F30_GS = np.ones(N, bool)                             # (a game's start: the price's and the stack's reset; the carry's first frame counts)
     if C.get("f30_gs") is not None:
         rs.F30_GS = C["f30_gs"]
@@ -295,7 +292,6 @@ def _f30_tables(ctx, rs, net, xc_np, t):
     rs.f_trow[t], rs.f_terow[t], rs.f_tsit[t] = torch.from_numpy(rv), torch.from_numpy(ev), torch.from_numpy(sv)
     rs.f_known[t] = torch.from_numpy(kb)
     rs.f_shot[t] = torch.from_numpy(np.asarray(rs.f30_arr["fr_shot"]) > 0.5).to(torch.int8)
-    rs.f_owned[t] = torch.from_numpy(pk[0][:, :, rs.F30_OWN] > 0.5)
     rs.F30_PK = pk
     rs.F30_SECS["tables"] += time_.perf_counter() - t0_
     return tuple(torch.from_numpy(np.ascontiguousarray(a_)).to(ctx.dev) for a_ in pk)
@@ -334,17 +330,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                              rs.F30_LOST)
             rs.f_price[t] = torch.from_numpy(rs.FS.price_in).half()
             rs.F30_SECS["seat"] += time_.perf_counter() - t1_
-            if net.legs_add is not None:                     # (the dodge's readout, card 2e: the movement part's add on threat frames)
-                la_ = net.legs_add.float()
-                sit_np = rs.FS.sit
-                import situation as SI_
-                shell_ = (rs.FS.sit_known[:, SI_.IX["the nearest enemy shell: seconds to its closest pass"]] > 0.5) & (
-                    sit_np[:, SI_.IX["the nearest enemy shell: seconds to its closest pass"]] * 2.0 < 0.3)
-                thr_ = torch.from_numpy((rs.aux[:, rs.AUXI_["en_in_view"]] > 0.5) | shell_).to(ctx.dev) & rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
-                oth_ = ~thr_ & rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
-                bn_, an_ = la_[:, :9].norm(dim=-1).double(), la_.norm(dim=-1).double()
-                rs.F30_LT += torch.stack([thr_.sum().double(), (bn_ * thr_).sum(), (an_ * thr_).sum(),
-                                          oth_.sum().double(), (bn_ * oth_).sum(), (an_ * oth_).sum()])
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
             rs.b_vh[t] = head2_.value(net.head2, ctx.H2S.s, rs.h)
@@ -401,9 +386,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                 rs.PL_ = torch.where(rfp_[:, None, None], od_, rs.PL_)
             rs.PREF_ = rs.PREF_ | rfp_
             rs.TL0_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float().clone()
-            fl_ = rs.PFLS_
-            if rs.F30:                                       # (3.0f, card 3e) the rail target's floor where his rail price is above zero
-                fl_ = rs.FS.floor(rs.PFLS_ if torch.is_tensor(rs.PFLS_) else float(rs.PFLS_), rs.NI_H, mine=rs.MINE_P).to(dev)
+            fl_ = rs.PFLS_                                   # (his floor, or each league seat's own: one number for every target)
             pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, fl_)
             logits = head2_.add_bias(logits, pv_ * rs.MINE_P[:, None], ctx.HD_I0)
             rs.b_pull[t] = (pv_ * rs.MINE_P[:, None]).half()
@@ -508,10 +491,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
                                       torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1],
                                       f30=onet.f30 if (so_ is not None) else None))
-        if rs.F30:                                           # (3.0f, card 3a) the weapon finger free: a weapon key can be pressed this frame
-            wkh_ = rs.FING_.wkey_hold                        # (none yet: every finger free, as game/game_keys.py starts it at 4)
-            rs.f_wfree[t] = (torch.ones(N, dtype=torch.bool, device=dev) if wkh_ is None
-                             else torch.from_numpy(np.asarray(wkh_) + 1 >= 4).to(dev))
         D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, ctx.DGEN, ctx.TURN_T, ctx.PITCH_T,
                               rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
                               body_gen=(ctx.BGEN if rs.F30 else None))

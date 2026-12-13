@@ -101,7 +101,7 @@ def make_module(H, L, seed=4043):
 # as before. A layout holds them by its entry "x30f" (layout30f); a save without it has none.
 #   fut05  the enemy's place in half a second, in his facing of NOW (forward, left, up; thousands of units), with two log spreads (across
 #          the floor, up and down): fut's Gaussians at a fourth horizon
-#   next   where the enemy next comes into a clear line from his eye, in any direction, within NEXT_S seconds (the freelook label's truth,
+#   next   where the enemy next comes into a clear line from his eye, in any direction, within NEXT_S seconds (the truth of
 #          game/brain_truth_30f.py en_los: the first frame after this one with the line from his eye to the enemy's middle clear, no death
 #          of either and no round's end before it): the direction from his eye then to the enemy's middle then, turned to his facing now
 #          (forward, left, up: a unit vector, its loss the squared error of the raw three), and the chance it comes within NEXT_S (a logit).

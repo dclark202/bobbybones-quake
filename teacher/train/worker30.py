@@ -86,46 +86,32 @@ def f30_map_has(env):
     return seat30f.map_has(env)
 
 
-def f30_labels(env, T, last_ledger):
-    """(3.0f, stage S5) the finished counterfactual labels of the last T steps (env.cf_take; docs/runs/3.0f/LABELS_BUILT.md) as the
-    trainer stores them, with the judged frames' aim and freelook entries flattened to rows (frame index in the rollout 0 .. T-1, seat),
-    and the fight ledger's rows booked since the last call. None while no label is made"""
+def f30_labels(env, T):
+    """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
+    and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon). None
+    while no label is made"""
     C = getattr(env, "cf", None)
     if C is None:
-        return None, last_ledger
+        return None
     t1 = int(C.t) + 1
     t0 = t1 - int(T)
     L = env.cf_take(t0, t1)
-    out = {k_: L[k_] for k_ in ("cfw", "cfw_ok", "cfw_real", "cff", "cff_ok", "cfd", "cfd_mask", "cfd_ok") if k_ in L}   # (cfd: the dodge,
-    #                                                          2e, where the game makes it: its arrays [seats, frames, 27], cfd_mask the playable ones, cfd_ok [seats, frames]: game/cf_dodge.py)
-    if "cfp_price" in L:
-        out["cfp"], out["cfp_ok"] = L["cfp_price"], L["cfp_ok"]
-    out["cfa_ok"] = L["cfa_ok"]
-    out["cfl_ok"] = L.get("cfl_ok")
-
-    def rows(d, okn, keys):
-        fr, se, cols = [], [], {k_: [] for k_ in keys}
-        ok = L.get(okn)
-        for t_, e_ in sorted(d.items()):
-            i_ = int(t_) - t0
-            s_ = np.asarray(e_["seats"], np.int64)
-            keep = ok[s_, i_] if ok is not None else np.ones(len(s_), bool)
-            if not keep.any():
-                continue
-            fr.append(np.full(int(keep.sum()), i_, np.int16))
-            se.append(s_[keep].astype(np.int16))
-            for k_ in keys:
-                v_ = np.asarray(e_[k_])
-                cols[k_].append(v_[keep] if v_.ndim >= 1 and len(v_) == len(s_) else np.full(int(keep.sum()), v_))
-        if not fr:
-            return None
-        return dict(t=np.concatenate(fr), seat=np.concatenate(se), **{k_: np.concatenate(v_) for k_, v_ in cols.items()})
-    out["cfa_rows"] = rows(L.get("cfa", {}), "cfa_ok", ("hits", "err_turn", "err_pitch", "weapon"))
-    out["cfl_rows"] = rows(L.get("cfl", {}), "cfl_ok", ("err_turn", "err_pitch", "w", "turn"))
-    led = list(getattr(C, "ledger", []))
-    n_new = len(led) - last_ledger if len(led) >= last_ledger else len(led)
-    out["ledger"] = led[-n_new:] if n_new > 0 else []
-    return out, len(led)
+    out = dict(cfa_ok=L["cfa_ok"])
+    fr, se, cols = [], [], {k_: [] for k_ in ("hits", "err_turn", "err_pitch", "weapon")}
+    ok = L["cfa_ok"]
+    for t_, e_ in sorted(L["cfa"].items()):
+        i_ = int(t_) - t0
+        s_ = np.asarray(e_["seats"], np.int64)
+        keep = ok[s_, i_]
+        if not keep.any():
+            continue
+        fr.append(np.full(int(keep.sum()), i_, np.int16))
+        se.append(s_[keep].astype(np.int16))
+        for k_ in cols:
+            cols[k_].append(np.asarray(e_[k_])[keep])
+    out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), **{k_: np.concatenate(v_) for k_, v_ in cols.items()})
+                       if fr else None)
+    return out
 
 
 class Fingers:
@@ -190,7 +176,6 @@ def worker(remote, map_name, matches, seed):
             f30=f30_arrays(env),                              # (3.0f, stage S5: the side tables and the perceived shots, or None)
             f30_map_has=f30_map_has(env),
         ))
-        n_ledger = 0
         last = {k: np.copy(v) for k, v in env.stats.items()}
         tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)
         t_idle = time.perf_counter()
@@ -256,9 +241,8 @@ def worker(remote, map_name, matches, seed):
             elif cmd == "brain_g":
                 env.set_brain_g(data)
                 remote.send(True)
-            elif cmd == "cf_labels":                         # (3.0f, stage S5: the rollout's finished labels, at its end)
-                lab_, n_ledger = f30_labels(env, int(data), n_ledger)
-                remote.send(lab_)
+            elif cmd == "cf_labels":                         # (3.0f, stage S5: the rollout's finished aim labels, at its end)
+                remote.send(f30_labels(env, int(data)))
             elif cmd == "times":
                 remote.send(dict(tw_))
                 tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)
