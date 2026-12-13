@@ -27,16 +27,27 @@ Version 2 (3.0e, card 18, decided 12-11, W-124, W-125): the aim and the trigger 
 Every version-2 weight starts at zero, so a version-2 part made from a version-1 one adds, on every frame, exactly what that one adds. A
 version-1 part reads no row and no weapon (a row given to it is not read): 3.0d's end, the control and every league file keep it.
 
-Version 3 (3.0f, the review's F-04; stage S3 built its gate and loader only): version 2's shape (reads_row: the row, the facts after the
-turn, the per-weapon layers, exactly as version 2) and its own "v3" block: a config entry "v3" (its names) and a module part.v3 whose
-weights' names start with V3_PFX. Both empty until stage S4 adds its parts; teacher/policy_check.py zeroes the block where a version-1
-or -2 file is loaded into a version-3 network (zero_move_aim_v3).
+Version 3 (3.0f, the review's F-04; stage S4a, the card's 3a to 3c): version 2's shape (reads_row: the row, the facts after the turn, the
+per-weapon layers, exactly as version 2) and its own block part.v3 (teacher/side30f.py V3Block; its config cfg["v3"], its weights' names
+start with V3_PFX):
+- four reading layers at zero, one each for the keys, the aim, the hold trigger and the click trigger, each adding to its head's hidden
+  sum from rd = [the side features, the full table row of the weapon that will be in his hand] (side30f.reader_input);
+- the weapon chooser (its scores go onto the weapon key's in the network's step: teacher/torch_policy.py, side30f.weapon_scores);
+- the click trigger: for the click weapons (side30f.CLICK) its own two fire scores and fire add replace the old (with_fire_v3), a copy of
+  them at the start (side30f.make_v3), equal to the bit; on a click weapon's frame that cannot fire (game/game_weapons.py fire_ready)
+  the fire is forced off: its scores (0, side30f.FIRE_OUT), the frame's fire left out of the learner (the mask with_fire_v3 returns).
+In a frame (teacher/train/draw30.py): the keys drawn with version 1's add (keys_add without rd); the weapon that will be in his hand
+known; the keys re-scored with rd (with_keys(lg, z, rd)) and redrawn by the coupling (side30f.couple); the aim with rd; the fire by
+with_fire_v3. A version-3 part loaded from a file without the block (3.0d's, 3.0e's: teacher/policy_check.py FILL) plays as the file's
+own version: v3_on False, rd never given, with_fire_v3 never called.
 
 The order inside a frame (the draw) and the learner's recomputation of the same scores from what was stored are `play_scores` and
 `learn_scores` below: the learner's scores are the played ones when it is given the same z, the keys that played, the weapon that played
 and its row, and the steps drawn."""
 import torch
 from torch import nn
+
+from teacher import side30f as SF
 
 MEMORY = 512
 DIMS = (3, 3, 3, 61, 35, 2)                                  # forward/back, strafe, jump/crouch, turn, pitch, fire: the hands' first six outputs
@@ -106,7 +117,9 @@ class MoveAim(nn.Module):
             self.fire = _head(self.memory + N_PLAYED + N_STEP, self.hidden[2], 1)
         self.wrow = (RowPart(len(self.row), self.hidden[1], self.hidden[2], self.dims[3] + self.dims[4], after=len(self.after_cols))
                      if self.reads_row else None)
-        self.v3 = nn.Module() if self.version == 3 else None   # (3.0f) version 3's own weights (V3_PFX): none until stage S4 adds them
+        self.v3 = (SF.V3Block(self.v3_cfg, self.memory, self.hidden, len(self.row), len(self.after_cols), N_PLAYED, N_STEP)
+                   if self.version == 3 else None)           # (3.0f) version 3's own block (V3_PFX)
+        self.v3_on = self.version == 3                       # (3.0f) the block plays (policy_check.FILL: False for a file without it)
         off = [0]
         for d in self.dims:
             off.append(off[-1] + d)
@@ -137,30 +150,62 @@ class MoveAim(nn.Module):
         return torch.cat([self._row(z, row), after.to(z.dtype)], -1)
 
     # ---------------------------------------------------------------- what each head adds
-    def keys_add(self, z):
-        """[..., 9]: added to forward/back, strafe, jump/crouch"""
-        return self.keys(z)
+    def _rd(self, z, rd):
+        """(version 3) a reading layer's input, or None: given only to a version-3 part whose block plays"""
+        if rd is None:
+            return None
+        if not (self.version == 3 and self.v3_on):
+            raise ValueError("the side features were given to a part whose version-3 block does not play (version {}, v3_on {})".format(
+                self.version, self.v3_on))
+        return rd.to(z.dtype)
 
-    def _aim_hidden(self, z, played11, row=None):
+    def keys_add(self, z, rd=None):
+        """[..., 9]: added to forward/back, strafe, jump/crouch; (version 3, rd given) with the keys' reading layer in its hidden sum"""
+        if rd is None:
+            return self.keys(z)
+        return self.keys[2](self.keys[1](self.keys[0](z) + self.v3.read_keys(self._rd(z, rd))))
+
+    def _aim_hidden(self, z, played11, row=None, rd=None):
         pre = self.aim[0](torch.cat([z, played11.to(z.dtype)], -1))
         if self.reads_row:
             pre = pre + self._row(z, row) @ self.wrow.aim_in.T
+        if rd is not None:
+            pre = pre + self.v3.read_aim(self._rd(z, rd))
         return self.aim[1](pre)
 
-    def _fire_hidden(self, z, played11, turn_deg, pitch_deg, row=None, after=None):
+    def _fire_hidden(self, z, played11, turn_deg, pitch_deg, row=None, after=None, rd=None):
         st = step_numbers(turn_deg, pitch_deg).to(z.dtype)
         pre = self.fire[0](torch.cat([z, played11.to(z.dtype), st], -1))
         if self.reads_row:
             pre = pre + self._fire_in(z, row, after) @ self.wrow.fire_in.T
+        if rd is not None:
+            pre = pre + self.v3.read_hold(self._rd(z, rd))
         return self.fire[1](pre)
 
-    def aim_shared(self, z, played11, row=None):
+    def aim_shared(self, z, played11, row=None, rd=None):
         """[..., 96]: the aim's shared final layer's add (version 1: the whole add)"""
-        return self.aim[2](self._aim_hidden(z, played11, row))
+        return self.aim[2](self._aim_hidden(z, played11, row, rd))
 
-    def fire_shared(self, z, played11, turn_deg, pitch_deg, row=None, after=None):
+    def fire_shared(self, z, played11, turn_deg, pitch_deg, row=None, after=None, rd=None):
         """[..., 1]: the fire's shared final layer's add (version 1: the whole add)"""
-        return self.fire[2](self._fire_hidden(z, played11, turn_deg, pitch_deg, row, after))
+        return self.fire[2](self._fire_hidden(z, played11, turn_deg, pitch_deg, row, after, rd))
+
+    def click_add(self, z, played11, turn_deg, pitch_deg, row, wpn, after, rd, start=False):
+        """(version 3) [..., 1]: the click trigger's add to its "fire" score, the same operations in the same order as the hold's
+        (fire_add): its own fire head, its own row weights, its reading layer, its own per-weapon final layers. start: at its starting
+        weights (the pull toward its start, card 3f)"""
+        k = self.v3.click
+        g = (lambda nm: getattr(k, "start_" + nm.replace(".", "_"))) if start else (lambda nm: k.get_parameter(nm))
+        st = step_numbers(turn_deg, pitch_deg).to(z.dtype)
+        x0 = torch.cat([z, played11.to(z.dtype), st], -1)
+        pre = nn.functional.linear(x0, g("fire.0.weight"), g("fire.0.bias"))
+        fin = self._fire_in(z, row, after)
+        pre = pre + fin @ g("fire_in").T
+        if rd is not None:
+            pre = pre + self.v3.read_click(self._rd(z, rd))
+        h = torch.tanh(pre)
+        out = nn.functional.linear(h, g("fire.2.weight"), g("fire.2.bias"))
+        return out + _per_weapon(g("fire_w"), g("fire_b"), torch.cat([h, fin], -1), wpn)
 
     def aim_weapon(self, z, played11, row, wpn):
         """(version 2) [..., 96]: the per-weapon final layer's add of the weapon wpn [...] that will be in his hand"""
@@ -172,40 +217,62 @@ class MoveAim(nn.Module):
         h = self._fire_hidden(z, played11, turn_deg, pitch_deg, row, after)
         return _per_weapon(self.wrow.fire_w, self.wrow.fire_b, torch.cat([h, self._fire_in(z, row, after)], -1), wpn)
 
-    def aim_add(self, z, played11, row=None, wpn=None):
-        """[..., 96]: added to turn (61) and pitch (35): the shared final layer's add and (version 2) the weapon's own"""
+    def aim_add(self, z, played11, row=None, wpn=None, rd=None):
+        """[..., 96]: added to turn (61) and pitch (35): the shared final layer's add and (version 2) the weapon's own; (version 3, rd
+        given) the aim's reading layer in its hidden sum"""
         if self.version == 1:
             return self.aim_shared(z, played11)
         if wpn is None:
             raise ValueError("a version-2 part adds the weapon's own layer: the weapon that will be in his hand is not given")
-        h = self._aim_hidden(z, played11, row)
+        h = self._aim_hidden(z, played11, row, rd)
         return self.aim[2](h) + _per_weapon(self.wrow.aim_w, self.wrow.aim_b, torch.cat([h, self._row(z, row)], -1), wpn)
 
-    def fire_add(self, z, played11, turn_deg, pitch_deg, row=None, wpn=None, after=None):
-        """[..., 1]: added to the fire score: the shared final layer's add and (version 2) the weapon's own"""
+    def fire_add(self, z, played11, turn_deg, pitch_deg, row=None, wpn=None, after=None, rd=None):
+        """[..., 1]: added to the fire score: the shared final layer's add and (version 2) the weapon's own; (version 3, rd given) the hold
+        trigger's reading layer in its hidden sum"""
         if self.version == 1:
             return self.fire_shared(z, played11, turn_deg, pitch_deg)
         if wpn is None:
             raise ValueError("a version-2 part adds the weapon's own layer: the weapon that will be in his hand is not given")
-        h = self._fire_hidden(z, played11, turn_deg, pitch_deg, row, after)
+        h = self._fire_hidden(z, played11, turn_deg, pitch_deg, row, after, rd)
         return self.fire[2](h) + _per_weapon(self.wrow.fire_w, self.wrow.fire_b, torch.cat([h, self._fire_in(z, row, after)], -1), wpn)
 
     # ---------------------------------------------------------------- placed on the hands' scores
-    def with_keys(self, lg, z):
-        ad = self.keys_add(z).to(lg.dtype)
+    def with_keys(self, lg, z, rd=None):
+        ad = self.keys_add(z, rd).to(lg.dtype)
         return torch.cat([lg[..., :self.off[3]] + ad, lg[..., self.off[3]:]], -1)
 
-    def with_aim(self, lg, z, played11, row=None, wpn=None):
-        ad = self.aim_add(z, played11, row, wpn).to(lg.dtype)
+    def with_aim(self, lg, z, played11, row=None, wpn=None, rd=None):
+        ad = self.aim_add(z, played11, row, wpn, rd).to(lg.dtype)
         return torch.cat([lg[..., :self.off[3]], lg[..., self.off[3]:self.off[5]] + ad, lg[..., self.off[5]:]], -1)
 
-    def with_fire(self, lg, z, played11, turn_deg, pitch_deg, row=None, wpn=None, after=None):
-        ad = self.fire_add(z, played11, turn_deg, pitch_deg, row, wpn, after).to(lg.dtype)
+    def with_fire(self, lg, z, played11, turn_deg, pitch_deg, row=None, wpn=None, after=None, rd=None):
+        ad = self.fire_add(z, played11, turn_deg, pitch_deg, row, wpn, after, rd).to(lg.dtype)
         i = self.off[5] + FIRE_ON
         return torch.cat([lg[..., :i], lg[..., i:i + 1] + ad, lg[..., i + 1:]], -1)
 
+    def with_fire_v3(self, lg, z, played11, turn_deg, pitch_deg, row, wpn, after, rd, click_base, ready):
+        """(version 3, card 3c) the fire output's final scores: on a hold weapon (wpn not in side30f.CLICK) the old scores with the hold
+        trigger's add (with_fire); on a click weapon the click trigger's (its base scores click_base [..., 2], side30f.click_base, and its
+        add on "fire"); on a click weapon's frame that cannot fire (ready [...] False) "never fire" (0, side30f.FIRE_OUT), so the draw plays
+        "hold" with chance 1 and its log-chance is 0. -> (scores [..., all], click [...] bool, fire_mask [...] bool: False where forced
+        off, the frames the learner leaves out of the fire output)"""
+        hold = self.with_fire(lg, z, played11, turn_deg, pitch_deg, row, wpn, after, rd)
+        i = self.off[5]
+        ca = self.click_add(z, played11, turn_deg, pitch_deg, row, wpn, after, rd).to(lg.dtype)
+        cb = click_base.to(lg.dtype)
+        click_sc = torch.cat([cb[..., :1], cb[..., 1:2] + ca], -1)
+        never = torch.tensor([0.0, SF.FIRE_OUT], dtype=lg.dtype, device=lg.device).expand_as(click_sc)
+        w = torch.as_tensor(wpn, device=lg.device).long()
+        is_click = torch.zeros_like(w, dtype=torch.bool)
+        for c in self.v3.click_weapons:
+            is_click = is_click | (w == c)
+        rdy = torch.as_tensor(ready, device=lg.device).bool()
+        fire_sc = torch.where(is_click[..., None], torch.where(rdy[..., None], click_sc, never), hold[..., i:i + 2])
+        return torch.cat([hold[..., :i], fire_sc, hold[..., i + 2:]], -1), is_click, ~(is_click & ~rdy)
+
     # ---------------------------------------------------------------- the cost on its size
-    def size_cost(self, z, played11, turn_deg, pitch_deg, weight=WEIGHT, mask=None, row=None, after=None):
+    def size_cost(self, z, played11, turn_deg, pitch_deg, weight=WEIGHT, mask=None, row=None, after=None, rd=None):
         """weight x (mean of the keys' add squared + the shared aim's + the shared fire's), each the mean over its numbers and the frames
         (mask: the frames counted, [...]); z detached, so the cost moves the part's weights and nothing else. (version 2) The per-weapon
         final layers' adds are not charged: they are not in the cost's graph (their gradient from it is 0); the row reaches the cost
@@ -213,8 +280,9 @@ class MoveAim(nn.Module):
         z = z.detach()
         rw = None if row is None else row.detach()
         af = None if after is None else after.detach()
-        adds = (self.keys_add(z), self.aim_shared(z, played11.detach(), rw),
-                self.fire_shared(z, played11.detach(), turn_deg.detach(), pitch_deg.detach(), rw, af))
+        r3 = None if rd is None else rd.detach()             # (version 3: the reading layers in the heads' sums, as played)
+        adds = (self.keys_add(z, r3), self.aim_shared(z, played11.detach(), rw, r3),
+                self.fire_shared(z, played11.detach(), turn_deg.detach(), pitch_deg.detach(), rw, af, r3))
         if mask is None:
             return weight * sum((ad * ad).mean() for ad in adds)
         m = mask.to(z.dtype)[..., None]
@@ -275,10 +343,21 @@ def play_scores(part, lg, z, draw_keys, keys_played, draw_aim, turn_table, pitch
     return lg, p11, t_i, p_i, drawn4, wpn, row, after
 
 
-def learn_scores(part, lg, z, p11, turn_i, pitch_i, turn_table, pitch_table, row=None, wpn=None, after=None):
+def learn_scores(part, lg, z, p11, turn_i, pitch_i, turn_table, pitch_table, row=None, wpn=None, after=None, rd=None, click_base=None,
+                 ready=None):
     """the learner's scores from what was stored (the 11 numbers of the keys that played, the turn and pitch steps; version 2 the weapon
     that played [T, N], its row [T, N, width] and the trigger's facts after the turn [T, N, len(AFTER)]): the same three adds in the same
-    order on the hands' recomputed scores lg [T, N, all] read from z [T, N, 512]"""
+    order on the hands' recomputed scores lg [T, N, all] read from z [T, N, 512]. (Version 3 whose block plays: rd [T, N, 264] the
+    reading layers' input (side30f.reader_input of the side features and the full row of the weapon that played), click_base [T, N, 2]
+    (side30f.click_base on the recomputed pi scores), ready [T, N] bool (the stored fire_ready): the keys with rd (the scores the coupled
+    keys were drawn from), the aim with rd, the fire by with_fire_v3. -> lg, or with version 3 (lg, click [T, N], fire_mask [T, N]))"""
+    if part.version == 3 and part.v3_on:
+        if rd is None or click_base is None or ready is None:
+            raise ValueError("a version-3 part's learner reads rd, click_base and ready as the frame was played")
+        lg = part.with_keys(lg, z, rd)
+        lg = part.with_aim(lg, z, p11, row, wpn, rd)
+        return part.with_fire_v3(lg, z, p11, turn_table[turn_i.long()], pitch_table[pitch_i.long()], row, wpn, after, rd, click_base,
+                                 ready)
     lg = part.with_keys(lg, z)
     lg = part.with_aim(lg, z, p11, row, wpn)
     return part.with_fire(lg, z, p11, turn_table[turn_i.long()], pitch_table[pitch_i.long()], row, wpn, after)

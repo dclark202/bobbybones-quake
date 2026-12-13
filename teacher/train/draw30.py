@@ -20,6 +20,15 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
      fingers' source: the game itself, or the trainer's copy of the workers'), taken off the weapon's aim point (game/weapon_rows.py
      after_turn on the game's waim), rounded to half precision; W-128) (move_aim.with_fire); fire drawn from its final odds by the
      exact coupling with the draw of step 1 (fire_couple)
+  (3.0f, card 3b and 3c) with a network whose version-3 block plays (its part's v3_on, the side part's answers left by its step in
+     Group.f30): after step 2's weapon, the three body keys re-scored with the keys' reading layer on [the side features, the full table
+     row of that weapon] (move_aim.with_keys(base, z, rd)) and redrawn from the first draw by the coupling (side30f.couple: the first draw
+     kept wherever the new odds allow, one uniform a seat and key from body_gen, a stream of the caller's own: drawn from dice_gen it
+     would move every later frame's numbers), then the keys that will play asked again where a key changed; steps 3 and 5 with the
+     reading layers; in step 5 the click trigger's scores on a click weapon and the fire forced off on a click weapon's frame that cannot
+     fire (game/game_weapons.py fire_ready, on the fingers' state and the weapon that will be in his hand), by move_aim.with_fire_v3; then
+     fire by the same coupling as today. With every new weight at zero no score, no draw and no number of the streams of 3.0d's play
+     changes, apart from the forced-off frames
   6. every output's log-probability under its network's final scores, of that network's own draws (on a seat it plays: what was played);
      only the trainer reads them: a caller that reads none (checks/torch_seats.py, the checks' and the server's one player) passes
      log_probs=False and step 6 is not computed (each group's .ds and .lps None; its .own its draws with its played rows as played, as with
@@ -39,6 +48,7 @@ import numpy as np
 import torch
 
 from runtime.fast_dist import FastCat
+from teacher import side30f as SF
 from teacher import torch_policy as TP
 from teacher.train import move_aim as MA
 
@@ -51,6 +61,12 @@ def _game_modules():
     import aim_dice as AD                                    # (game/ on the path, as the trainer and the checks have it)
     import keys_will_play as KWP
     return AD, KWP
+
+
+def _ready(fingers, wpn):
+    """(3.0f, card 3c) a fire on this frame would leave, by the game's own rule (game/game_weapons.py fire_ready), read at call time"""
+    import game_weapons as GW
+    return np.asarray(GW.fire_ready(fingers, wpn), bool)
 
 
 def after_turn_facts(fingers, aims, wpn, turn_i, pitch_i, pad_key):
@@ -79,10 +95,21 @@ class Group:
     """one network's rows in the frame (see the module's note). rows: LongTensor [n] of the frame's seats; plays: BoolTensor [n], the rows
     whose draws are played (every seat of the frame is played by exactly one group)"""
 
-    def __init__(self, logits, z, part, rows, plays, keep_share):
+    def __init__(self, logits, z, part, rows, plays, keep_share, f30=None):
         self.logits, self.z, self.part = logits, z, part
         self.rows, self.plays, self.r = rows, plays, float(keep_share)
-        self.act = self.own = self.ds = self.lps = None
+        self.f30 = f30                                       # (3.0f) what the network's step left (Policy.f30) where its side part plays
+        self.act = self.own = self.ds = self.lps = self.base = None
+
+    @property
+    def plays_v3(self):
+        """(3.0f) this network's version-3 block plays"""
+        p = self.part
+        if p is None or int(getattr(p, "version", 1)) != 3 or not getattr(p, "v3_on", False):
+            return False
+        if self.f30 is None:
+            raise ValueError("a network whose version-3 block plays was given to the draw without what its step left (Group f30)")
+        return True
 
 
 def fire_couple(f0, p0, p1, u):
@@ -116,7 +143,8 @@ def _place(N, groups, part_of, like):
     return out
 
 
-def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, sample_gen=None, log_probs=True, rows=None, aims=None):
+def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, sample_gen=None, log_probs=True, rows=None, aims=None,
+          trow=None, body_gen=None):
     """one frame's draw for N seats (N = len(who)). groups: [Group] in the order their outputs are drawn (the rollout: his network, then
     the league file's). fingers: the game's finger state before the frame (the game itself, or the trainer's Fingers of the workers').
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
@@ -125,25 +153,34 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
     reads no log-probability, see the module's note). rows: (3.0e, card 18) every seat's nine weapon rows, numpy [N, 9, width] (the
     game's wrows; read only with a version-2 part in the frame, which needs them); aims: (W-128) every seat's aim points' raw numbers,
     numpy [N, 9, len(weapon_rows.AIM_RAW)] (the game's waim; with a version-2 part); fingers then also carries the hands' state
-    (game_hand.HandState reads it).
+    (game_hand.HandState reads it). trow: (3.0f) every seat's full table rows [N, 9, 72] (teacher/side30f.py pack, as the networks read
+    them); body_gen: the body keys' coupling stream (a torch.Generator on the CPU); both needed where a version-3 block plays; fingers
+    then also carries cool, fire_cd and ammo (game_weapons.fire_ready reads them).
     -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play on the seats a network with the part plays (None without a part in the frame),
             wpn [N] int64 numpy the weapon that will be in each seat's hand, row [N, width] float32 tensor its row as read, after
             [N, len(AFTER)] float32 tensor the trigger's facts after the turn as read (all None without a version-2 part in the frame),
-            lean [N, 2] after this frame, groups (each with .logits its final scores, .ds their distributions, .own its draws with its
+            lean [N, 2] after this frame, (3.0f, with a version-3 block in the frame; else None) keys0 [N, 3] the body keys as first drawn,
+            row_full [N, 72] the full table row of the weapon that will be in his hand as read, ready [N] bool numpy (fire_ready),
+            fire_kind [N] int8 (1 a click weapon on a seat a version-3 block plays, else 0), fire_mask [N] bool (False where the fire was
+            forced off: the learner leaves that frame's fire out), groups (each with .logits its final scores, .ds their distributions, .own its draws with its
             played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False))"""
     AD, KWP = _game_modules()
     N = len(who)
     dev = groups[0].logits.device
     for g in groups:                                         # 1. the part's add to the keys; every output drawn, network by network
         if g.part is not None:
+            g.base = g.logits                                # (3.0f: the scores before the keys' add, re-scored in 3b)
             g.logits = g.part.with_keys(g.logits, g.z)
         ds = TP.dists(g.logits)
         g.act = torch.stack([sample(d, sample_gen) for d in ds], -1)
         g.own = g.act.clone()
     act = _place(N, groups, lambda g: g.act, None)
     any_part = any(g.part is not None for g in groups)
-    any_v2 = any(g.part is not None and int(getattr(g.part, "version", 1)) == 2 for g in groups)
+    any_v2 = any(g.part is not None and g.part.reads_row for g in groups)   # (3.0e: a part that reads the weapon row: version 2 or 3)
+    v3s = [g for g in groups if g.plays_v3]
     kp = p11 = wpn = row = wpn_t = after = None
+    keys0 = row_full = ready = fire_kind = fire_mask = None
+    rd_of = {}
     if any_part:                                             # 2. the keys that will play; 3. the part's add to turn and pitch
         with_part = np.zeros(N, bool)                        # (the seats a network with the part plays: only they are asked)
         for g in groups:
@@ -152,7 +189,7 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
         who_p = np.asarray(who, bool) & with_part
         if any_v2:                                           # (3.0e, card 18) the weapon that will be in his hand, and its row
             for g in groups:
-                if g.part is not None and int(getattr(g.part, "version", 1)) == 2:
+                if g.part is not None and g.part.reads_row:
                     _row_names_checked(g.part)
             if rows is None or aims is None:
                 raise ValueError("a version-2 movement-and-aim part reads the weapon rows and the aim points: the frame was given none")
@@ -160,13 +197,40 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
             row_np = np.asarray(rows)[np.arange(N), wpn].astype(np.float16).astype(np.float32)
             row = torch.from_numpy(np.ascontiguousarray(row_np)).to(dev)
             wpn_t = torch.from_numpy(np.asarray(wpn, np.int64)).to(dev)
+            if v3s:                                          # (3.0f, card 3b) the body keys re-scored with the weapon known, redrawn
+                if trow is None or body_gen is None:
+                    raise ValueError("a version-3 block reads the full table rows and redraws the body keys from a stream of its own: "
+                                     "the frame was given trow {} and body_gen {}".format(trow is not None, body_gen is not None))
+                trow_t = torch.as_tensor(np.asarray(trow, np.float32)).to(dev)
+                row_full = trow_t[torch.arange(N, device=dev), wpn_t]
+                ub = torch.rand((N, 3), generator=body_gen, dtype=torch.float64).to(dev)
+                keys0 = act[:, :3].clone()
+                act = act.clone()
+                for g in v3s:
+                    sel = (lambda v: v) if (g.rows.numel() == N and _all(g.rows)) else (lambda v, r_=g.rows: None if v is None else v[r_])
+                    rd = SF.reader_input(g.f30["sf"], sel(row_full))
+                    rd_of[id(g)] = rd
+                    first = g.logits
+                    g.logits = g.part.with_keys(g.base, g.z, rd)
+                    ga = g.act.clone()
+                    for j in range(3):
+                        sl = slice(OFFS[j], OFFS[j + 1])
+                        p0 = torch.softmax(first[:, sl].double(), -1)
+                        p1 = torch.softmax(g.logits[:, sl].double(), -1)
+                        ga[:, j] = SF.couple(g.act[:, j], p0, p1, sel(ub)[:, j]).to(ga.dtype)
+                    g.act, g.own = ga, ga.clone()
+                    pr = g.rows[g.plays]
+                    act[pr, :3] = ga[g.plays][:, :3]
+                if bool((act[:, :3] != keys0).any()):        # (a key moved: the keys that will play asked again; the weapon is the same)
+                    kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_p)
+                ready = _ready(fingers, wpn)
         else:
             kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_p)
         p11 = MA.eleven(torch.from_numpy(kp)).to(dev)
         for g in groups:
             if g.part is not None:
                 sel = (lambda v: v) if (g.rows.numel() == N and _all(g.rows)) else (lambda v, r_=g.rows: None if v is None else v[r_])
-                g.logits = g.part.with_aim(g.logits, g.z, sel(p11), sel(row), sel(wpn_t))
+                g.logits = g.part.with_aim(g.logits, g.z, sel(p11), sel(row), sel(wpn_t), rd_of.get(id(g)))
     lga = _place(N, groups, lambda g: g.logits, None)
     fresh = torch.randn((N, 2), generator=dice_gen, dtype=torch.float64).to(dev)   # 4. the leans, then turn and pitch through the dice
     rs = reset[:, None].expand(-1, 2)
@@ -184,10 +248,21 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
         if any_v2:                                           # (W-128) the trigger's facts after this frame's turn
             after = torch.from_numpy(after_turn_facts(fingers, aims, wpn, t_i.cpu().numpy(), p_i.cpu().numpy(),
                                                       act[:, 9].cpu().numpy())).to(dev)
+        if v3s:
+            ready_t = torch.from_numpy(ready).to(dev)
+            fire_kind = torch.zeros(N, dtype=torch.int8, device=dev)
+            fire_mask = torch.ones(N, dtype=torch.bool, device=dev)
         for g in groups:
             if g.part is not None:
                 sel = (lambda v: v) if (g.rows.numel() == N and _all(g.rows)) else (lambda v, r_=g.rows: None if v is None else v[r_])
-                g.logits = g.part.with_fire(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after))
+                if id(g) in rd_of:                           # (3.0f, card 3c) the hold or the click trigger; forced off where it cannot fire
+                    g.logits, kd, fm = g.part.with_fire_v3(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after),
+                                                           rd_of[id(g)], g.f30["click_base"], sel(ready_t))
+                    pr = g.rows[g.plays]
+                    fire_kind[pr] = kd[g.plays].to(torch.int8)
+                    fire_mask[pr] = fm[g.plays]
+                else:
+                    g.logits = g.part.with_fire(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after))
         lgf = _place(N, groups, lambda g: g.logits, None)
         pf1 = torch.softmax(lgf[:, FIRE_SL].double(), -1)[:, 1]
         act[:, 5] = fire_couple(act[:, 5], pf0, pf1, torch.rand(N, generator=dice_gen, dtype=torch.float64).to(dev))
@@ -199,7 +274,8 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
             g.lps = [d.log_prob(g.own[:, i]) for i, d in enumerate(g.ds)]
         else:
             g.ds = g.lps = None
-    return dict(act=act, keys=kp, lean=zn, groups=groups, wpn=wpn, row=row, after=after)
+    return dict(act=act, keys=kp, lean=zn, groups=groups, wpn=wpn, row=row, after=after, keys0=keys0, row_full=row_full, ready=ready,
+                fire_kind=fire_kind, fire_mask=fire_mask)
 
 
 def _all(rows):

@@ -14,10 +14,10 @@ On the CPU, seconds. In one process:
   4. the refusals stand: a key outside the network and every part of policy_shape.PARTS refused; a key of the network missing from the
      file refused; a brain token whose width is not its own feature list's refused (check_torch); a version-2 or -3 file into a lower
      network refused; a list other than 30d, 30e, 30f refused;
-  5. the movement-and-aim part's version 3 (version 2's shape and an empty "v3" block): its config carries "v3" and makes the same part
-     again; it adds exactly what version 2 adds with the same weights; a config without the block, and version 4, refused; a weight put
-     under the block (as stage S4 will) is read as version 3, refused by a version-2 network and zeroed when a version-2 file is loaded
-     into a version-3 network; a save whose part is version 3 loads (TP.load) and its part adds what its version-2 part did;
+  5. the movement-and-aim part's version 3 (version 2's shape and its block, stage S4a's teacher/side30f.py V3Block): its config carries
+     "v3" and makes the same part again; without the block's reading layers given it adds exactly what version 2 adds with the same
+     weights; a config without the block, and version 4, refused; a 3.0f save (side30f.convert_30f) is read as version 3, refused by a
+     version-2 network, and a version-2 file loaded into the version-3 network plays as itself (the block out of play);
   6. list 30f: a save naming it is read as list 30e's names and widths."""
 import copy
 import os
@@ -155,19 +155,19 @@ def part4(ck_e, ck_d, net_e, net_d):
 
 def part5(ck_e):
     import torch
-    from torch import nn
+    from teacher import side30f as SF
     from teacher import torch_policy as TP
     from teacher.train import move_aim as MA
     import weapon_rows as WR
     c2 = dict(ck_e["move_aim"])
-    c3 = dict(c2, version=3, v3={})
+    c3 = dict(c2, version=3, v3=SF.config_v3(SF.config(int(ck_e["btoken"]["dim"]))))
     p2, p3 = MA.make(c2), MA.make(c3)
     sd2 = p2.state_dict()
     g = torch.Generator().manual_seed(9)
     with torch.no_grad():
         for k, v in sd2.items():
             v.copy_(torch.randn(v.shape, generator=g) * 0.1)
-    p3.load_state_dict(sd2, strict=True)
+    miss, extra = p3.load_state_dict(sd2, strict=False)
     N = 512
     z = torch.randn(N, 512, generator=g)
     p11 = MA.eleven(torch.stack([torch.randint(0, 3, (N,), generator=g), torch.randint(0, 3, (N,), generator=g),
@@ -180,27 +180,27 @@ def part5(ck_e):
               and torch.equal(p2.fire_add(z, p11, td, pd, row, wpn, aft), p3.fire_add(z, p11, td, pd, row, wpn, aft)))
     cfg_ok = p3.config() == dict(c3) and MA.make(p3.config()).config() == p3.config() and p3.reads_row and p3.v3 is not None
     bad = dict(no_block=refused(lambda: MA.make(dict(c2, version=3))), v4=refused(lambda: MA.make(dict(c2, version=4))))
-    C.check(eq and cfg_ok and all(bad.values()) and set(p3.state_dict()) == set(sd2),
-            "5a. version 3 (version 2's shape, an empty v3 block): config {} carries v3 and remakes itself: {}; adds what version 2 adds "
-            "with the same weights to the bit ({} cases): {}; the same weights' names: {}; refused: {}".format(
-                sorted(p3.config()), cfg_ok, N, eq, set(p3.state_dict()) == set(sd2), bad))
-    # a save whose part is version 3 (its v3 block empty): loads, plays as its version 2
-    ck3 = dict(ck_e, move_aim=c3)
+    names_ok = not extra and miss and all(k.startswith(MA.V3_PFX) for k in miss)
+    C.check(eq and cfg_ok and all(bad.values()) and names_ok,
+            "5a. version 3 (version 2's shape and its block, teacher/side30f.py V3Block, S4a): config {} carries v3 and remakes itself: {}; "
+            "without the block's reading layers given it adds what version 2 adds with the same weights to the bit ({} cases): {}; "
+            "version 2's weights' names its own, the block's under {}: {}; refused: {}".format(
+                sorted(p3.config()), cfg_ok, N, eq, MA.V3_PFX, names_ok, bad))
+    # a 3.0f save (3.0e's end made 3.0f-shaped, side30f.convert_30f): loads; read as version 3; refused by a version-2 network; a version-2
+    # file loaded into the version-3 network plays as itself (the block out of play)
+    ck3 = SF.convert_30f(ck_e)
     net3, _, _ = TP.load(ck3)
     net2, _, _ = TP.load(ck_e)
-    with torch.no_grad():
-        eq3 = torch.equal(net3.move_aim.fire_add(z, p11, td, pd, row, wpn, aft), net2.move_aim.fire_add(z, p11, td, pd, row, wpn, aft))
-    # a weight under the block, as stage S4 will put one: read as version 3; refused by a version-2 network; zeroed from a version-2 file
-    net3.move_aim.v3.w = nn.Parameter(torch.ones(4))
-    sd3 = {"move_aim." + k: v for k, v in net3.move_aim.state_dict().items()}
-    v3_read = TP.move_aim_version(sd3) == 3 and TP.move_aim_version(ck_e["model"]) == 2
-    r3 = refused(lambda: TP.load_net(copy.deepcopy(net2), dict(ck_e["model"], **sd3)))
+    v3_read = TP.move_aim_version(ck3["model"]) == 3 and TP.move_aim_version(ck_e["model"]) == 2 and net3.f30_on and net3.move_aim.v3_on
+    r3 = refused(lambda: TP.load_net(copy.deepcopy(net2), ck3["model"]))
     TP.load_net(net3, ck_e["model"])
-    zeroed = float(net3.move_aim.v3.w.abs().sum()) == 0.0
-    C.check(net3.move_aim.version == 3 and eq3 and v3_read and r3 and zeroed,
-            "5b. a save with a version-3 part loads and its part adds what its version-2 part did: {}; a weight under move_aim.v3. is "
-            "read as version 3: {}; such a file refused by a version-2 network: {}; a version-2 file into the version-3 network zeroes "
-            "the block: {}".format(eq3, v3_read, r3, zeroed))
+    with torch.no_grad():
+        eq3 = (torch.equal(net3.move_aim.fire_add(z, p11, td, pd, row, wpn, aft), net2.move_aim.fire_add(z, p11, td, pd, row, wpn, aft))
+               and torch.equal(net3.move_aim.aim_add(z, p11, row, wpn), net2.move_aim.aim_add(z, p11, row, wpn)))
+    C.check(net3.move_aim.version == 3 and eq3 and v3_read and r3 and not net3.f30_on and not net3.move_aim.v3_on,
+            "5b. a 3.0f save loads with its block in play and is read as version 3: {}; refused by a version-2 network: {}; a version-2 file "
+            "loaded into the version-3 network plays as itself (the block out of play, f30_on {}; its adds those of the version-2 "
+            "network to the bit: {})".format(v3_read, r3, net3.f30_on, eq3))
 
 
 def part6(ck_e):

@@ -266,7 +266,8 @@ class _KeyState:
     holds counted on), tiled for the counterfactual draws"""
     NAMES = ("key_hold", "key_tok", "key_last", "walk_last", "fire_last", "mouse_hold", "zoom", "wkey_hold", "weapon",
              "fire_hold", "key_burst", "key_rate", "key_every",     # (these four: each seat's own, game_seats.py's properties)
-             "has", "rsp_wait")                                     # (3.0e, card 18: what the weapon key plays, game/keys_will_play.py)
+             "has", "rsp_wait",                                     # (3.0e, card 18: what the weapon key plays, game/keys_will_play.py)
+             "cool", "fire_cd", "ammo")                             # (3.0f, card 3c: a fire would leave, game/game_weapons.py fire_ready)
 
     def __init__(self, env, k, who):
         for nm_ in self.NAMES:

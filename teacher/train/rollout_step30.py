@@ -214,7 +214,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.OPP_PART_R = bool(ctx.OPP_PART[0]) if has_snaps else False
     rs.h2cpg_ = float(a.h2_cpay)
     rs.b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if ctx.MA_ON else None
-    rs.MA_V2 = bool(ctx.MA_ON and int(getattr(net.move_aim, "version", 1)) == 2)
+    rs.MA_V2 = bool(ctx.MA_ON and net.move_aim.reads_row)   # (3.0f: the part reads the weapon row: version 2 or 3)
     rs.AFTER_W = len(net.move_aim.after_cols) if rs.MA_V2 else 0
     rs.b_wpn = torch.zeros(T, N, dtype=torch.int8, device=dev) if rs.MA_V2 else None    # (3.0e, card 18) the weapon that played, and its
     rs.b_wrow = torch.zeros(T, N, rs.wrows.shape[-1], dtype=torch.float16) if rs.MA_V2 else None   # row as read (on the host, as b_lx),

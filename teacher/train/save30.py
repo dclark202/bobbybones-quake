@@ -39,14 +39,16 @@ PLAYER_NAMES = dict(
     keys=("FIRE_HOLD", "JUMP_EVERY", "KEY_BURST", "KEY_EVERY", "KEY_RATE", "KEY_SETS", "NO_WALK"),
     senses=("ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED",                 # (3.0d) what he is told
             "SENSE_POINT",                                                    # (3.1, W-105) the trace his senses use
-            "ROCKET_INPUTS_OWNED"),                                           # (3.0e) the rocket inputs for an owned launcher
+            "ROCKET_INPUTS_OWNED",                                            # (3.0e) the rocket inputs for an owned launcher
+            "SIDE_TABLES"),                                                   # (3.0f S1) the side tables beside his inputs
     targets=("ENEMY_WAY", "HOLD_TARGETS",                                     # (3.0d) where his targets lead
              "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
-    weapons=("LG_PG_IN_GAME", "WEAPON_KEY_MASK"))                             # (3.0e) the weapons that exist for him, the keys he may draw
+    weapons=("LG_PG_IN_GAME", "WEAPON_KEY_MASK",                              # (3.0e) the weapons that exist for him, the keys he may draw
+             "COUNTERFACTUALS"))                                              # (3.0f S2) the counterfactual labels worked out for his seats
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
-              "ROCKET_INPUTS_OWNED", "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK")
+              "ROCKET_INPUTS_OWNED", "LG_PG_IN_GAME", "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "COUNTERFACTUALS")
 
 
 def _settings_30c():
@@ -59,12 +61,12 @@ def _settings_30c():
 
 def before_30d():
     """{name: value} of every per-player name 3.0d and later runs added, at the value it had in the game before it (game/settings_30c.py:
-    BEFORE_30D, 3.0c's values of 3.0d's names; after_30d(), 3.0d's values of the names added after 3.0d): what a save made before the
-    name plays when its block lacks it"""
+    BEFORE_30D, 3.0c's values of 3.0d's names; added_after_30d(), 3.0d's values of every name added after 3.0d, 3.0f's included): what a
+    save made before the name plays when its block lacks it"""
     m = _settings_30c()
-    out = dict(m.BEFORE_30D, **m.after_30d())
+    out = dict(m.BEFORE_30D, **m.added_after_30d())
     assert set(out) == {k for names in PLAYER_NAMES.values() for k in names} - set(_OLD_NAMES), \
-        "BEFORE_30D and after_30d() are not the names added since 3.0c"
+        "BEFORE_30D and added_after_30d() are not the names added since 3.0c"
     return out
 
 

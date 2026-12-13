@@ -22,6 +22,7 @@ MOVE_AIM_PFX = "move_aim."                                   # (3.0d, B) the mov
 PARTS = dict(
     rdr_emb="rdr_emb",                                       # (2.2e) the rail drill's vector: ten of the league's anchors predate it
     move_aim=MOVE_AIM_PFX,                                   # (3.0d) the movement-and-aim part: no league file before 3.0d has it
+    side="side.",                                            # (3.0f) the side part (teacher/side30f.py): no file before 3.0f has it
 )
 # (3.0f S4b) the brain's new readouts and inputs and the item picker's item facts: no file before 3.0f has them (each made at zero; a file
 # without them plays as its own: policy_check._fill_30f)

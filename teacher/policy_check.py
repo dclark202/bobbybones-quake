@@ -32,6 +32,7 @@ LAYOUTS = dict(
     RF_L=lambda ck: dict(ck["rule_fade"], readers=True, blind=True),
     UNI=lambda ck: LU_.as_layout(ck["legs_unify"]),
     INPUTS_CK=lambda ck: ck["inputs"],
+    SIDE=lambda ck: ck.get("side"),                          # (3.0f) the side part's config (teacher/side30f.py config), None before 3.0f
 )
 
 
@@ -152,28 +153,30 @@ def zero_move_aim_row(part):
                 p_.zero_()
 
 
-def zero_move_aim_v3(part):
-    """(3.0f) a version-3 part's own weights (its "v3" block) made zero: it then adds exactly what a version-2 part of its other weights
-    adds (the block holds no weights until stage S4 adds them)"""
-    if getattr(part, "v3", None) is not None:
-        with torch.no_grad():
-            for p_ in part.v3.parameters():
-                p_.zero_()
+def zero_move_aim_v3(net):
+    """(3.0f) a version-3 part loaded from a file without its block: the block made as side30f.make_v3 makes it (its reading layers and the
+    chooser's last layer zero, the click trigger a copy of what was loaded) and left out of play (v3_on False): the part then plays
+    exactly as the file's own version (teacher/side30f.py fill_v3)"""
+    from teacher import side30f
+    if getattr(net.move_aim, "v3", None) is not None:
+        side30f.fill_v3(net)
 
 
 def _fill_move_aim(net, v_file):
     """what a network's movement-and-aim part becomes where the file holds less of it: no part in the file, its adds zeroed (it plays as
     a network without the part); a version-1 part, its weapon-row weights zeroed (it plays as its own version 1 to the bit); a version-1
-    or -2 part into a version-3 network, its v3 block zeroed (it plays as its own version)"""
+    or -2 part into a version-3 network, its v3 block out of play (zero_move_aim_v3: it plays as its own version)"""
     part = net.move_aim
     if v_file == 0:
         zero_move_aim(part)
-        zero_move_aim_v3(part)
+        zero_move_aim_v3(net)
     elif v_file == 1:
         zero_move_aim_row(part)
-        zero_move_aim_v3(part)
+        zero_move_aim_v3(net)
     elif v_file == 2:
-        zero_move_aim_v3(part)
+        zero_move_aim_v3(net)
+    elif getattr(part, "v3", None) is not None:
+        part.v3_on = True
 
 
 # (3.0f, F-04) what load_net does to a part the network holds (its entry in policy_shape.PARTS) where the file it loads may lack it,
@@ -181,7 +184,13 @@ def _fill_move_aim(net, v_file):
 FILL = dict(
     rdr_emb=lambda net, sd: None,
     move_aim=lambda net, sd: _fill_move_aim(net, move_aim_version(sd)),
+    side=lambda net, sd: _fill_side(net, sd),
 )
+
+
+def _fill_side(net, sd):
+    from teacher import side30f
+    side30f.fill_side(net, sd)
 
 
 def _fill_30f(net, sd, pfx):
@@ -233,6 +242,7 @@ def load_net(net, sd):
     odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not k_.startswith(pfx)]
     held = tuple(PARTS[p_] for p_ in net.parts)
     odd += [k_ for k_ in bad.missing_keys if k_.startswith(pfx) and not k_.startswith(held)]
+    odd += [k_ for k_ in bad.unexpected_keys if k_.startswith(PARTS["side"])]   # (3.0f: a file's side part a network lacks: refused)
     assert not odd, "the network does not fit: {}".format(odd)
     for p_ in net.parts:
         FILL[p_](net, sd)
@@ -247,6 +257,8 @@ def net_of(ck):
     net.parts = tuple(net.parts) + parts_30f(net)            # (3.0f S4b) the brain's and the item picker's 3.0f parts its layouts hold
     if has_move_aim(ck["model"]):
         add_move_aim(net, ck["move_aim"])
+    if net.side is not None and (net.move_aim is None or int(net.move_aim.version) != 3):
+        raise ValueError("a network with the side part (3.0f) plays it with a version-3 movement-and-aim part")
     ps = player_settings(ck)
     net.hold_targets = ps["hold_targets"]
     net.absent_on = ps["absent_target_mask"]                 # (3.0e, change 19) its own mask of the targets that lead nowhere

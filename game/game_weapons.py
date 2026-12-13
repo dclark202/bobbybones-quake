@@ -16,6 +16,32 @@ def sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg):
     return int(round(SG_PELLETS * min(1.0, max(0.0, hit_share))))
 
 
+def fire_leaves(cool, ammo_w, weapon, has_w):
+    """the trigger's own test (_step_trigger): a fire on this frame leaves with the weapon in his hand, from the reload left after this
+    frame's DT is taken off (cool), his ammo for that weapon (ammo_w: the gauntlet needs none) and his owning it (has_w), each [seats]
+    -> (leaves [seats] bool, ammo_ok [seats] bool). One function for the trigger and fire_ready below"""
+    ammo_ok = (ammo_w > 0) | (weapon == G)
+    return (cool <= 1e-4) & ammo_ok & has_w, ammo_ok
+
+
+def fire_ready(S, wpn):
+    """(3.0f, card 3c) "a fire on this frame would leave": for each seat, by the game's own rule, from the state before the frame (S: the
+    game, or a copy of its fingers' state holding weapon, cool, fire_cd, ammo, has and rsp_wait: game_base2_keys._KeyState, the
+    trainer's Fingers of the workers') and the weapon that will be in his hand this frame (wpn [seats], game/keys_will_play.py
+    weapon=True). The frame's own order (_step_keys_mouse_and_weapon, then _step_trigger): a switch to another weapon sets the reload to
+    at least the last shot's lock plus SWITCH (so a frame that switches never fires); the reload is lowered by DT; then the trigger's
+    test (fire_leaves); a seat waiting to respawn fires nothing (its fire is let go, RESPAWN_QL). Changes nothing -> [seats] bool"""
+    wpn = np.asarray(wpn, np.int64)
+    in_hand = np.asarray(S.weapon, np.int64)[:len(wpn)]
+    cool0 = np.asarray(S.cool)[:len(wpn)]
+    switched = wpn != in_hand
+    cool = np.where(switched, np.maximum(cool0, np.asarray(S.fire_cd)[:len(wpn)] + SWITCH), cool0)
+    cool = np.maximum(0.0, cool - DT)
+    ar = np.arange(len(wpn))
+    leaves, _ = fire_leaves(cool, np.asarray(S.ammo)[ar, wpn], wpn, np.asarray(S.has)[ar, wpn])
+    return leaves & ~(np.asarray(S.rsp_wait)[:len(wpn)] > 0)
+
+
 class GameWeaponsPart(GameWeaponsProjPart):
     """fire, hits, splash, missiles, knockback, dropped weapons"""
 
@@ -324,8 +350,8 @@ class GameWeaponsPart(GameWeaponsProjPart):
         self.cool = np.maximum(0.0, self.cool - DT)
         self.fire_cd = np.maximum(0.0, self.fire_cd - DT)
         rec.shots_out, rec.shots_weapon = self.fire_q, self.fire_w
-        ammo_ok = (self.ammo[rec.seat_ids, self.weapon] > 0) | (self.weapon == G)
-        shoots = rec.fire & (self.cool <= 1e-4) & ammo_ok & self.has[rec.seat_ids, self.weapon]
+        leaves, ammo_ok = fire_leaves(self.cool, self.ammo[rec.seat_ids, self.weapon], self.weapon, self.has[rec.seat_ids, self.weapon])
+        shoots = rec.fire & leaves                                 # (fire_leaves: the one test, read by fire_ready too)
         self.lgd_fire = rec.fire & (self.weapon == LG) & ammo_ok & self.has[rec.seat_ids, self.weapon] & (self.hp > 0)
         dry_seats = np.nonzero(rec.fire & (self.cool <= 1e-4) & ~ammo_ok & (self.script == 0) & (self.hp > 0))[0]
         if len(dry_seats):

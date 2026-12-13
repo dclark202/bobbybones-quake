@@ -26,6 +26,10 @@ settings file, his block laid over it; the other side's eyes per seat where the 
 
 The 3.0d readouts the check adds (checks/d30_readouts.py) read each frame through `self.watch` (None: nothing read).
 
+(3.0f) A save whose side part plays (teacher/side30f.py; Policy.plays_f30) reads the frame's side tables (side30f.pack from the game,
+by the names its network was made on) in its step, and the draw redraws its body keys from a stream of the driver's own (body_gen,
+seeded from his side's seed + 3006) and forces its click trigger off where the weapon cannot fire (draw30.frame).
+
 The draw is made without its log-probabilities (draw30.frame's step 6, log_probs=False): nothing here or in what reads a frame (the
 readouts, the server) reads them; only the trainer does.
 
@@ -43,6 +47,7 @@ from teacher import btoken
 from teacher import fight22
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
+from teacher import side30f
 from teacher import torch_policy as TP
 from teacher import tracker as tracker_
 
@@ -166,7 +171,12 @@ class TracedStep:
             return
         self.fn, self.key0, self.state = fn, self.key(x, h, xl, bt, g2, ab), "checking"
 
-    def __call__(self, x, h, xl, bt, g2, ab):
+    def __call__(self, x, h, xl, bt, g2, ab, side=None):
+        if side is not None:                                 # (3.0f) the side tables are not among the trace's arguments: the eager step
+            if self.state != "off":
+                self._drop("a 3.0f network's step reads the side tables, which the trace does not take")
+            lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=side)
+            return lg, h2
         if self.state == "new":
             self._make(x, h, xl, bt, g2, ab)
         if self.state == "off":
@@ -254,6 +264,7 @@ class TorchSide:
         self.round_secs = float(ck.get("round_secs") or 120.0)
         self.last_logits = self.last_target_logits = self.last_legs_add = None
         self.traced = TracedStep(self.net) if trace else None   # (trace: the server's; the checks play the eager step)
+        self.f30 = self.net.plays_f30()                       # (3.0f) its side part plays: it reads the side tables (side30f.pack)
         self.n = 0
 
     # ---- the driver's calls
@@ -299,9 +310,10 @@ class TorchSide:
         """the trainer's norm(): (obs - mean) / sqrt(var + 1e-8), clipped to +-10, rounded to half precision"""
         return np.clip((obs - self.mean) * self.inv_std, -10, 10).astype(np.float16).astype(np.float32)
 
-    def pre(self, obs, xl, pose, zmap, kf, absent):
+    def pre(self, obs, xl, pose, zmap, kf, absent, side=None):
         """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512]).
-        absent: (3.0e, change 19) the game's target_absent of his seats [n, 17] (bool), masked where his network's ABSENT_TARGET_MASK is on"""
+        absent: (3.0e, change 19) the game's target_absent of his seats [n, 17] (bool), masked where his network's ABSENT_TARGET_MASK is on.
+        side: (3.0f) his seats' side tables (side30f.pack's three arrays), read where his side part plays"""
         net, dev = self.net, self.dev
         T_ = lambda a_: torch.from_numpy(np.ascontiguousarray(a_)).to(dev)       # noqa: E731
         x = T_(self.norm(obs))
@@ -309,12 +321,14 @@ class TorchSide:
         bt = T_(self.TOK.features(np.asarray(pose, np.float32), np.asarray(zmap))).float()
         kft = T_(np.asarray(kf, np.float32))
         ab = T_(np.asarray(absent, bool))
+        sd_ = None if not self.f30 else tuple(T_(np.asarray(a_, np.float32)) for a_ in side)
         with torch.no_grad():
             xl_t = T_(np.asarray(xl, np.float32))
             if self.traced is not None:                        # (the trainer's own step, or its trace checked against it: TracedStep)
-                lg, h = self.traced(x, self.h, xl_t, bt, self.H2S.adds(net.head2), ab)
+                lg, h = self.traced(x, self.h, xl_t, bt, self.H2S.adds(net.head2), ab, **({"side": sd_} if self.f30 else {}))
             else:
-                lg, _, h = net.step(x, self.h, xl=xl_t, bt=bt, g2=self.H2S.adds(net.head2), value=False, absent=ab)
+                lg, _, h = net.step(x, self.h, xl=xl_t, bt=bt, g2=self.H2S.adds(net.head2), value=False, absent=ab,
+                                    **({"side": sd_} if self.f30 else {}))
             zl = h
             self.last_legs_add = net.legs_add
             s_keep = self.H2S.s
@@ -409,6 +423,7 @@ class TorchSeats:
         self.dev = torch.device(device)
         self.gen = torch.Generator(device=self.dev).manual_seed(self.sides[0][2])
         self.dgen = torch.Generator().manual_seed(self.sides[0][2] + 3005)   # (on the CPU, as the trainer's DGEN: draw30 moves its numbers)
+        self.bgen = torch.Generator().manual_seed(self.sides[0][2] + 3006)   # (3.0f: the body keys' coupling, a stream of its own)
         self.TT = torch.tensor(np.asarray(B.TURN, np.float32), device=self.dev)
         self.PT = torch.tensor(np.asarray(B.PITCH, np.float32), device=self.dev)
         self.last = [None] * len(self.sides)
@@ -445,17 +460,25 @@ class TorchSeats:
             reset_np = np.ones(n, dtype=bool)
         reset = torch.from_numpy(reset_np).to(self.dev)       # (a new life or round: the lean starts fresh)
         self.first = False
+        pk_ = None
+        for _, pol, _ in self.sides:                          # (3.0f) the side tables, by the names each side's network was made on
+            if getattr(pol, "f30", False):
+                pk_ = side30f.pack(env, pol.net.side.cfg["tables"])
         grp = []
         for i, (seats, pol, _) in enumerate(self.sides):
             obs_ = pol.statement.flatten(groups)[seats]
-            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats])
-            grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r))
+            f30_ = getattr(pol, "f30", False)                 # (a side without a network, server/seat.py NullSide: no side tables)
+            sk_ = dict(side=tuple(a_[seats] for a_ in pk_)) if f30_ else {}
+            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats], **sk_)
+            grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r,
+                               f30=pol.net.f30 if f30_ else None))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():
             out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, self.dgen, self.TT, self.PT, sample_gen=self.gen,
                           log_probs=False,                  # (no log-probability is read here: see the module's note)
                           rows=getattr(env, "wrows", None),   # (3.0e, card 18: the weapon rows observe() made; a version-2 part reads them,
-                          aims=getattr(env, "waim", None))    # and the aim points' raw numbers, for the trigger's facts after the turn)
+                          aims=getattr(env, "waim", None),    # and the aim points' raw numbers, for the trigger's facts after the turn)
+                          trow=None if pk_ is None else pk_[0], body_gen=self.bgen)   # (3.0f: the full table rows; the body keys' stream)
         self.lean = out["lean"]
         for i, (seats, pol, _) in enumerate(self.sides):
             g = out["groups"][i]

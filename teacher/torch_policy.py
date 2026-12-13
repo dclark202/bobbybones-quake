@@ -16,7 +16,11 @@ THE API
         layouts load and play side by side in one process). ck: the checkpoint dict.
     Policy(layouts) the network of these layouts (policy_check.layouts_of(ck)); net.parts: the parts it holds beyond 3.0c's own
       (policy_shape.PARTS); net.ugm: its legs guide's maps a device (policy_check.ugm_for)
-    net.step(x, h, xl=None, bt=None, g2=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
+    net.step(x, h, xl=None, bt=None, g2=None, side=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
+      (3.0f) a network with the side part (net.side, its save's "side"; teacher/side30f.py) whose file holds it (net.f30_on) reads
+      side = (trow, terow, tsit), the frame's tables (side30f.pack): the every-frame part's answers, the side features' add to his memory's
+      input, the weapon key's scores = the old ones held and times wfade + the chooser's; it leaves net.f30 (the side features, the click
+      trigger's base scores, the every-frame part's answers as computed and as read, the chooser's scores) for the frame's draw
       (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
       to are "never" (wkey_mask, read from x); wkey_rule(statement, obs_mean, obs_var), wkey_usable(x, rule), wkey_mask(lg, x, rule)
       (3.0e, change 19) net.step(..., absent=a): with net.absent_on (the save's ABSENT_TARGET_MASK on: load sets it), the scores of the
@@ -112,6 +116,7 @@ from teacher import belief as belief_
 from teacher import control as control_
 from teacher import head2 as head2_
 from teacher import legs_unify as LU_
+from teacher import side30f as side30f_
 from teacher.policy_shape import (ABSENT_OUT, ACTION_DIMS, BRAIN_PFX, BTOK_GATE, H, HOLD_OUT, LEGS_D,  # noqa: F401 (the network's
                                     LEGS_SMOOTH_M, MOVE_AIM_PFX, RULE_FADE_G, TURN_MID_G, WKEY_OUT)   # shape, read as TP.<name>)
 from teacher.policy_check import (  # noqa: F401 (the network's loader and checks, read as TP.<name>)
@@ -414,6 +419,12 @@ class Policy(nn.Module):                                     # [3246-3562]
         #                                                      WEAPON_KEY_MASK is on (its save's player block); None: unmasked, as 3.0d
         self.absent_on = False                               # (3.0e, change 19) the network's own ABSENT_TARGET_MASK (its save's player block;
         #                                                      none: false, as every save before it): targets that lead nowhere "never"
+        self.side = None                                     # (3.0f) the side part (teacher/side30f.py) where the network's layouts hold one
+        if L.get("SIDE") is not None:
+            self.side = side30f_.SidePart(L["SIDE"])
+            self.parts = tuple(self.parts) + ("side",)
+        self.f30_on = self.side is not None                  # (3.0f) the side part and the version-3 block play (FILL: False for a file without)
+        self.f30 = None                                      # (3.0f) what the frame's step leaves for the draw (step's note)
 
     def hx(self, x):
         """(--rule-fade) the inputs as the hands read them: the rule-made columns times (1 - rfg); x itself at 0"""
@@ -467,11 +478,24 @@ class Policy(nn.Module):                                     # [3246-3562]
         assert uni_["gate"]
         return dadd, gfn
 
-    def step(self, x, h, xl=None, bt=None, g2=None, value=True, absent=None):
+    def plays_f30(self):
+        """(3.0f) the side part and the version-3 block play: the network holds them and its file did (f30_on)"""
+        if self.side is None or not self.f30_on:
+            return False
+        if self.move_aim is None or int(self.move_aim.version) != 3 or not self.move_aim.v3_on:
+            raise ValueError("a network whose side part plays plays it with a version-3 movement-and-aim part whose block plays")
+        return True
+
+    def step(self, x, h, xl=None, bt=None, g2=None, value=True, absent=None, side=None):
         """one frame of his hands, the one code path of the trainer's rollout and the checks' seats: (his logits, his value [n] or None
         when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
         and motor added to his logits, or None) for the readers of the frame. absent: (3.0e, change 19) the game's target_absent of the
-        frame's seats [n, 17] (bool), read where the network's ABSENT_TARGET_MASK is on (absent_of)."""
+        frame's seats [n, 17] (bool), read where the network's ABSENT_TARGET_MASK is on (absent_of). side: (3.0f) the frame's tables
+        (trow, terow, tsit: teacher/side30f.py pack), read where the side part plays (plays_f30); it then leaves self.f30 (dict: sf the side
+        features, click_base, efp the every-frame part's answers [n, 9, 2] with their gradient, efp_r as read, chooser [n, 9], held [n, 9])"""
+        f30 = self.plays_f30()
+        if f30 and (side is None or bt is None):
+            raise ValueError("a 3.0f network reads the frame's side tables and the brain's token: not given")
         dadd, gadd = self.uni_parts(xl)                      # (--legs-feat, --legs-gate; xl: the branch's inputs of this frame)
         x_in = x                                             # (3.0e) his inputs as given, read by the weapon keys' mask
         x = self.hx(x)                                       # (--rule-fade) the hands' inputs (the brain is given its own, unfaded)
@@ -480,13 +504,26 @@ class Policy(nn.Module):                                     # [3246-3562]
         ein_ = e if dadd is None else e + dadd               # (--legs-feat: only his fast GRU reads the legs' features)
         if g2 is not None:                                   # (--head2) the strategy head's plan into his fast GRU's input
             ein_ = ein_ + g2[0]
+        if f30:                                              # (3.0f) the every-frame part (on his memory before the frame), its answers in
+            trow, terow, tsit = side                         # the block, the side features and their add to his memory's input
+            efp = self.side.efp(h, bt, trow, terow, tsit)
+            efp_r = side30f_.efp_read(efp)
+            sf, _ = side30f_.side_inputs(self, trow, terow, tsit, efp_r)
+            ein_ = ein_ + self.side.mem(sf)
+        h_prev = h
         h = self.gru(ein_, h)
         self.zl = h                                          # (what the outputs read: his memory)
         lg_ = self.pi(h)
+        self.f30 = None
+        if f30:                                              # (3.0f) the old weapon scores held (ANSWERS 5); the click trigger's base scores
+            lg_, cb = side30f_.pi_scores(self, lg_, h)
         if g2 is not None:                                   # (--head2) ... and its bias on his intention's logits
             lg_ = head2_.mix_in(lg_, g2, HD_I0)              # (b1.4a: and the mix)
             if len(g2) > 5 and g2[5] is not None:            # (1.5a) ... and its weapon scores on the weapon key's
                 lg_ = wkey_add(lg_, g2[5])
+        if f30:                                              # (3.0f, card 3a) the weapon key: the old scores times wfade + the chooser's
+            lg_, cs, held = side30f_.weapon_key(self, lg_, h, trow, terow, efp_r, sf)
+            self.f30 = dict(sf=sf, click_base=cb, efp=efp, efp_r=efp_r, chooser=cs, held=held, h_prev=h_prev)
         self.legs_add = gadd(h) if gadd is not None else None
         lg = self.out_(lg_, h, (lambda _: self.legs_add) if self.legs_add is not None else None)
         lg = wkey_mask(lg, x_in, self.wkey_rule)             # (3.0e, card 4) a weapon he cannot switch to: "never"
