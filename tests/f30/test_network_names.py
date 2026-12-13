@@ -104,7 +104,7 @@ def real_frames(main_root, conv_path, mp, frames):
         ti, pi_ = o["act"][:, 3], o["act"][:, 4]
         td, pd = TT[ti], PT[pi_]
         with torch.no_grad():
-            pk = SF.pack(env, net.side.cfg["tables"])
+            pk = SF.pack(env, net.side.cfg["tables"], x=side.norm(drv.last[0]["obs"]), x_names=side.input_names)   # (S1b: with his own facts)
             trow = torch.from_numpy(pk[0])
             # 1. the click trigger against 3.0d's fire, each click weapon in his hand
             for ci, w in enumerate(SF.CLICK):
@@ -130,8 +130,8 @@ def real_frames(main_root, conv_path, mp, frames):
             lg_l, kind_l, fm_l = MA.learn_scores(part, base, z, p11, ti, pi_, TT, PT, row=o["row"], wpn=torch.from_numpy(np.asarray(o["wpn"])),
                                                  after=o["after"], rd=rd, click_base=f30["click_base"], ready=ready)
             st["learn_bad"] += int((bits(lg_l) != bits(g.logits)).any(-1).sum()) + int((fm_l != fm).sum())
-            tr, te, ts = (torch.from_numpy(x) for x in pk)
-            sf2, _ = SF.side_inputs(net, tr, te, ts, f30["efp_r"])
+            tr, te, ts, tw = (torch.from_numpy(x) for x in pk)
+            sf2, _ = SF.side_inputs(net, tr, te, ts, f30["efp_r"], tw)
             st["sf_bad"] += int((bits(sf2) != bits(f30["sf"])).any(-1).sum())
             lg_pi = net.pi(z)
             st["cb_bad"] += int((bits(SF.click_base(part, z, lg_pi, net.pi)) != bits(f30["click_base"])).any(-1).sum())
@@ -174,7 +174,7 @@ def name_checks(main_root, conv_path, mp):
         g2 = tuple(None if t is None else t.detach() for t in side.H2S.adds(net.head2))
     ab = torch.from_numpy(np.asarray(env.tabsent, bool))
     h0 = side.h.clone()
-    pk = tuple(torch.from_numpy(v) for v in SF.pack(env, net.side.cfg["tables"]))
+    pk = tuple(torch.from_numpy(v) for v in SF.pack(env, net.side.cfg["tables"], x=x.numpy(), x_names=side.input_names))   # (S1b: four)
     with torch.no_grad():
         lg_a, _, h_a = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
         f30 = dict(net.f30)
@@ -195,7 +195,7 @@ def name_checks(main_root, conv_path, mp):
     hp = h0.clone().requires_grad_(True)
     btg = bt.clone().requires_grad_(True)
     net.zero_grad(set_to_none=True)
-    efp = net.side.efp(hp, btg, *pk)
+    efp = net.side.efp(hp, btg, *pk[:3])
     efp.sum().backward()
     own = [net.side.efp_out.weight, net.side.efp_out.bias]  # (its hidden layers' grads are 0 behind its last layer at zero)
     others = [nm for nm, p in net.named_parameters() if p.grad is not None and not nm.startswith("side.efp_") and float(p.grad.abs().sum()) > 0]

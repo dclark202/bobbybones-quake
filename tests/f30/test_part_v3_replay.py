@@ -5,6 +5,7 @@ every new weight at zero, the click trigger an exact copy; the side tables on) p
 3.0f's start save this way, the start check expecting 3.0d's play but for the forced-off frames?
 
     python -m tests.f30.test_part_v3_replay [--maps bloodrun,campgrounds] [--frames 2000] [--games 4] [--seed 731] [--work <folder>]
+        [--save <a 3.0f-shaped save to play in place of the one converted here>]
 
 3.0d's end is data/runs/start_30e_from_30d/control_30d_end.pt (list 30e, its part version 1); the converted save is written into the work
 folder (outside git). Three games a map, each in a process of its own (below normal, no window), each save against itself:
@@ -217,6 +218,7 @@ def main():
     ap.add_argument("--games", type=int, default=4)
     ap.add_argument("--seed", type=int, default=731)
     ap.add_argument("--work", default=None)
+    ap.add_argument("--save", default=None)                  # (S1b) a 3.0f-shaped save to play in place of the one converted here
     ap.add_argument("--child", nargs=8, default=None)
     o = ap.parse_args()
     if o.child:
@@ -230,7 +232,10 @@ def main():
     src = os.path.join(main_root, SAVE_30D)
     conv = os.path.join(work, "start_30f_test.pt")
     ck = torch.load(src, weights_only=False, map_location="cpu")
-    torch.save(side30f.convert_30f(ck), conv)
+    if o.save:                                               # (S1b: e.g. a save made before his own facts, tests/f30/test_town.py)
+        torch.save(torch.load(o.save, weights_only=False, map_location="cpu"), conv)
+    else:
+        torch.save(side30f.convert_30f(ck), conv)
     print("converted {} -> {}".format(src, conv), flush=True)
     env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",
                 CUDA_VISIBLE_DEVICES="-1", QLBOT2_DATA=os.path.join(main_root, "data", "game"))

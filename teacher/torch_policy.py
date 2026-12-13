@@ -18,7 +18,7 @@ THE API
       (policy_shape.PARTS); net.ugm: its legs guide's maps a device (policy_check.ugm_for)
     net.step(x, h, xl=None, bt=None, g2=None, side=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
       (3.0f) a network with the side part (net.side, its save's "side"; teacher/side30f.py) whose file holds it (net.f30_on) reads
-      side = (trow, terow, tsit), the frame's tables (side30f.pack): the every-frame part's answers, the side features' add to his memory's
+      side = (trow, terow, tsit[, town]), the frame's tables (side30f.pack; town, his own facts, where its side config holds them): the every-frame part's answers, the side features' add to his memory's
       input, the weapon key's scores = the old ones held and times wfade + the chooser's; it leaves net.f30 (the side features, the click
       trigger's base scores, the every-frame part's answers as computed and as read, the chooser's scores) for the frame's draw
       (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
@@ -491,7 +491,8 @@ class Policy(nn.Module):                                     # [3246-3562]
         when value is False, his memory after the frame). Leaves self.zl (that memory) and self.legs_add (what the movement part's gate
         and motor added to his logits, or None) for the readers of the frame. absent: (3.0e, change 19) the game's target_absent of the
         frame's seats [n, 17] (bool), read where the network's ABSENT_TARGET_MASK is on (absent_of). side: (3.0f) the frame's tables
-        (trow, terow, tsit: teacher/side30f.py pack), read where the side part plays (plays_f30); it then leaves self.f30 (dict: sf the side
+        (trow, terow, tsit, and (S1b) town where the network reads his own facts: teacher/side30f.py pack), read where the side part plays
+        (plays_f30); it then leaves self.f30 (dict: sf the side
         features, click_base, efp the every-frame part's answers [n, 9, 2] with their gradient, efp_r as read, chooser [n, 9], held [n, 9])"""
         f30 = self.plays_f30()
         if f30 and (side is None or bt is None):
@@ -505,10 +506,11 @@ class Policy(nn.Module):                                     # [3246-3562]
         if g2 is not None:                                   # (--head2) the strategy head's plan into his fast GRU's input
             ein_ = ein_ + g2[0]
         if f30:                                              # (3.0f) the every-frame part (on his memory before the frame), its answers in
-            trow, terow, tsit = side                         # the block, the side features and their add to his memory's input
+            trow, terow, tsit = side[:3]                     # the block, the side features and their add to his memory's input
+            town = side[3] if len(side) > 3 else None        # (S1b) his own facts, pack's fourth table, where the network reads them
             efp = self.side.efp(h, bt, trow, terow, tsit)
             efp_r = side30f_.efp_read(efp)
-            sf, _ = side30f_.side_inputs(self, trow, terow, tsit, efp_r)
+            sf, _ = side30f_.side_inputs(self, trow, terow, tsit, efp_r, town)
             ein_ = ein_ + self.side.mem(sf)
         h_prev = h
         h = self.gru(ein_, h)

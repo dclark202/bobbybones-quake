@@ -255,6 +255,7 @@ class TorchSide:
         self.NT = int(self.H2L["n_target"])
         self.si = slice(TP.HD_I0, TP.HD_I0 + self.NT)
         names = [tuple(x) for x in ck["input_names"]]
+        self.input_names = names                              # (3.0f S1b: his own facts are taken from his inputs by these names)
         self.ahead_in = any(g == "b22c ahead" for g, _ in names)
         self.settings = TP.player_settings(ck)                # (rule 10) HOLD_TARGETS (on the network), AIM_DICE_MEMORY_MS
         self.r = AD.keep_share(self.settings["aim_dice_memory_ms"])
@@ -313,7 +314,7 @@ class TorchSide:
     def pre(self, obs, xl, pose, zmap, kf, absent, side=None):
         """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512]).
         absent: (3.0e, change 19) the game's target_absent of his seats [n, 17] (bool), masked where his network's ABSENT_TARGET_MASK is on.
-        side: (3.0f) his seats' side tables (side30f.pack's three arrays), read where his side part plays"""
+        side: (3.0f) his seats' side tables (side30f.pack's arrays: three, or four with his own facts), read where his side part plays"""
         net, dev = self.net, self.dev
         T_ = lambda a_: torch.from_numpy(np.ascontiguousarray(a_)).to(dev)       # noqa: E731
         x = T_(self.norm(obs))
@@ -468,7 +469,9 @@ class TorchSeats:
         for i, (seats, pol, _) in enumerate(self.sides):
             obs_ = pol.statement.flatten(groups)[seats]
             f30_ = getattr(pol, "f30", False)                 # (a side without a network, server/seat.py NullSide: no side tables)
-            sk_ = dict(side=tuple(a_[seats] for a_ in pk_)) if f30_ else {}
+            sk_ = {}                                          # (3.0f) his seats' tables; (S1b) with his own facts from his input vector, by name
+            if f30_:
+                sk_ = dict(side=side30f.pack(env, pol.net.side.cfg["tables"], seats=seats, x=pol.norm(obs_), x_names=pol.input_names))
             lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats], **sk_)
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r,
                                f30=pol.net.f30 if f30_ else None))

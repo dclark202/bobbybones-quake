@@ -160,7 +160,7 @@ def part5(ck_e):
     from teacher.train import move_aim as MA
     import weapon_rows as WR
     c2 = dict(ck_e["move_aim"])
-    c3 = dict(c2, version=3, v3=SF.config_v3(SF.config(int(ck_e["btoken"]["dim"]))))
+    c3 = dict(c2, version=3, v3=SF.config_v3(SF.config(int(ck_e["btoken"]["dim"]), input_names=ck_e["input_names"])))
     p2, p3 = MA.make(c2), MA.make(c3)
     sd2 = p2.state_dict()
     g = torch.Generator().manual_seed(9)
