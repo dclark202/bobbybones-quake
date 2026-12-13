@@ -79,7 +79,10 @@ So the dice are made per match first (G1a), then the copy (G1b).
    `stag_rng`, `ct_rng`, `trend_rng`, `brain_rng`, `rng_mom`, `rng_keep`, `je_rng`, `item_rows.rng`, `dg_st["rng"]`, the
    movement network's `teacher.rng`), and the seats' draws in the one draw path the trainer, the checks and the server share
    (`teacher/train/draw30.py`: every output's draw by the number given, in place of `torch.multinomial` on the shared stream;
-   the leans, the body's and the held draw's numbers). A site is named by a string and numbered by a fixed hash of the name,
+   the leans, the body's and the held draw's numbers). A choice among options is drawn as the largest of (score + a Gumbel
+   number keyed to the seat, the output and the option), so a small change in his odds rarely changes the draw (Gemini's
+   review of the card, 5.3); numbers drawn only on some frames today (the held draw's) are keyed the same way, so drawing
+   them or not moves nothing else. A site is named by a string and numbered by a fixed hash of the name,
    so a new site moves no other. A site drawn several times in a frame for one seat (a spread per pellet) passes its own
    count. Set-up streams with fixed seeds stay as they are. Streams made and never drawn are deleted (`ahead_rng`, `ins_rng`).
 4. **The learner's own draws** (`torch.randperm` and the learner-only generators) are not play and stay; after this stage
@@ -173,3 +176,40 @@ So the dice are made per match first (G1a), then the copy (G1b).
 What was built, with files; what each test showed, with its numbers; what was not done and why; every place the build does
 other than the card; every finding along the way in one line. Numbers the design session will pass on must come with where
 they were read.
+
+## Changes after Gemini's review of the card (`GEMINI_CARD_REVIEW.md`), adopted by the design session 12-13
+
+These replace the lines above where they differ. Items waiting on the owner (the old weapon scores' fade, a judge that sees
+the truth for a copy's end, whether strafe and click-fire copies stay) are not here; the stages they touch are briefed when
+he has answered.
+
+- **G0, corrected in G3:** the aim part's pull was put on the shared layers at 10; the pilot's growth was in the per-weapon
+  layers (`move_aim.wrow.aim_w`, `aim_b`: 0.13 to 71 and 0.015 to 8.4 in the saved weights, Gemini 10.2; `aim_weapon` 0.0069
+  to 25.12 in the records, G0's report). One moderate pull toward the start on every layer that writes the aim scores, shared
+  and per-weapon alike, and the size cost on the whole aim add. Its strength is hand-set, between 0.1 and 0.3; say what
+  distance a steady push settles at.
+- **G2:** a copy running at a rollout's end carries on into the next rollout; a moment whose copies cannot finish inside the
+  rollout gets no credit term and its copies are play only. No blackout at a rollout's end. Shares of copy frames: weapon
+  0.65, click fire up to 0.20, strafe up to 0.15; a free slot takes click fire if under its share, else strafe if under
+  its, else weapon. Weapon moments where he owns two or more main weapons loaded are sampled three times as readily as the
+  others. Each kind is switched by its own setting so a kind can be left out whole.
+- **G2, the aim label inside it (`game/cf_aim.py`):** score against the box the real shot tests (`tbox`, `tduck`, stored at
+  `:135` and unread; `:226` uses the place a substep later); the machine guns and the shotgun by their spread's hit chance on
+  the box, not the centre ray.
+- **G3, the credit term:** the options played always include what the real match played, whatever it was (the machine gun
+  too); on the weapon key "press nothing" and "press the held weapon's key" are one option, their chances summed; each played
+  option's score moves by its chance times (its value less the played options' average under his chances), with his real
+  chances, not chances scaled up to sum to one; the given output is left out of the frame's joint ratio in the rollout's and
+  the learner's log-chance alike, on the real match's frame and on each copy's given frame; the value outputs' lesson is left
+  out on each copy's given frame; an option's value includes the long-horizon win value as the usual pay's advantage does.
+  The credit terms' push on his memory is counted with the aim label's under the cap of half the usual pay's.
+- **G3, the every-frame part:** its worth answer is for the three main weapons; the other six are marked not known. Its hit
+  answer keeps its lesson from the aim label's grid.
+- **G3, readouts added:** the share of frames he keeps his weapon; the chooser's scores' spread; `move_aim_rms.aim_weapon`;
+  the enemy as his target in contact; played against learner log-chance on copy slots alone.
+- **G4, the small run's test of each kind:** the paired test of W-162 (`tests/branch/analyse.py`): at 200 or more moments
+  of a kind, the options played under four sets of common dice; the variance of the options' difference between moments
+  against within a moment; signal against noise for one copy. Pass marks from the data: the between-moment share is above
+  chance (the F test at 1%), and signal against noise is at least 16 divided by the kind's effective moments over five
+  updates. Not "different options against repeat copies", which the card first said.
+- **Plasma** has no aim label and no copies; it learns from the usual pay alone. Said in `DEVIATIONS.md`.
