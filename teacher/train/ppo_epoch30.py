@@ -66,10 +66,10 @@ def f30_shares(ctx, u, chunk):
     above zero; 1 elsewhere) and on turn and pitch (f30_share_aim on the aim label's judged frames; 1 elsewhere) -> {output: [T, n]}"""
     a = ctx.a
     L = u.F30L
-    cw = L["cfw"][:, chunk].to(ctx.dev)
-    shot = L["cfw_ok"][:, chunk].to(ctx.dev) & (cw > 0).any(-1)
+    cw = ctx30.hsel(ctx, L["cfw"], 1, chunk)                # (the labels are kept on the host: the minibatch's seats by the host index)
+    shot = ctx30.hsel(ctx, L["cfw_ok"], 1, chunk) & (cw > 0).any(-1)
     sw = torch.where(shot, torch.full_like(cw[..., 0], float(a.f30_share_weapon)), torch.ones_like(cw[..., 0]))
-    sa = torch.where(L["cfa_ok"][:, chunk].to(ctx.dev), torch.full_like(sw, float(a.f30_share_aim)), torch.ones_like(sw))
+    sa = torch.where(ctx30.hsel(ctx, L["cfa_ok"], 1, chunk), torch.full_like(sw, float(a.f30_share_aim)), torch.ones_like(sw))
     return {CF_.WEAPON_J: sw, CF_.TURN_J: sa, CF_.PITCH_J: sa}
 
 
@@ -102,8 +102,7 @@ def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lp_parts, a_lp):
     attention and GRU, and the side part's add to it; the bounding is measured on the scores as before): the chooser's, the aim's, the
     triggers', the body keys' (the movement network itself read detached)"""
     pol, f3 = ctx.pol, u.F3X[0]
-    dev = ctx.dev
-    L = {k_: (v_[:, chunk].to(dev) if torch.is_tensor(v_) and v_.dim() >= 2 else v_) for k_, v_ in u.F30L.items()
+    L = {k_: (ctx30.hsel(ctx, v_, 1, chunk) if torch.is_tensor(v_) and v_.dim() >= 2 else v_) for k_, v_ in u.F30L.items()
          if k_ in ("cfw", "cfw_ok", "cff", "cff_ok", "cfp", "cfp_ok", "cfa_ok", "cfd", "cfd_mask", "cfd_ok")}
     P = {j: ds[j].probs for j in CF_.BODY_J + (CF_.TURN_J, CF_.PITCH_J, CF_.FIRE_J, CF_.WEAPON_J)}
     r = {j: (ds[j].log_prob(A[..., j]).detach() - u.LPJ_PX[:, chunk, j]).clamp(max=30.0).exp() for j in P}
@@ -132,7 +131,7 @@ def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lp_parts, a_lp):
             ugm_.place(pol.legs_motor(h2b_.detach()) * ok_[..., None])
         body_d = part.keys_add(hs_d, f3["rd"]) + la_[..., :9]
     X = dict(P=P, r=r, A=A, hm1=hm1, wgt=wgt, wsum=wsum, a_lp=a_lp, lab=L, held_ix=held.argmax(-1),
-             owned=u.F30R["owned"][:, chunk].to(dev), wfree=u.F30R["wfree"][:, chunk], fire_mask=u.F30R["mask"][:, chunk],
+             owned=ctx30.hsel(ctx, u.F30R["owned"], 1, chunk), wfree=u.F30R["wfree"][:, chunk], fire_mask=u.F30R["mask"][:, chunk],
              rows=dict(aim=_rows(ctx, u, "cfa", chunk), freelook=_rows(ctx, u, "cfl", chunk)),
              adds=dict(weapon=torch.cat([(cs_d * held).sum(-1, keepdim=True), cs_d], -1), aim=aim_d, fire=fire_d, body=body_d),
              h2=getattr(u, "F30_H2", None), efp=f3["efp"])
@@ -153,7 +152,7 @@ def _f30_memory_push(ctx, pg, sig):
         out[nm] = {}
         for k_, ps_ in parts.items():
             g_ = torch.autograd.grad(x_, ps_, retain_graph=True, allow_unused=True) if x_.requires_grad else [None] * len(ps_)
-            out[nm][k_] = float(torch.sqrt(sum(((gg_.double() ** 2).sum() for gg_ in g_ if gg_ is not None), torch.zeros((), dtype=torch.float64))))
+            out[nm][k_] = float(sum(float((gg_.double() ** 2).sum()) for gg_ in g_ if gg_ is not None)) ** 0.5   # (on the host: a number)
     out["ratio"] = {k_: (round(out["signals"][k_] / out["usual"][k_], 4) if out["usual"][k_] > 0 else None) for k_ in parts}
     return out
 

@@ -19,7 +19,16 @@ window. Every frame: the actions drawn, the pay, the done flags, the info, every
   The lock's leftover (the keep choice owns his readings from the first frame instead of from his first once-a-second lock reading):
       the attributes KEEP_BOOKS (which frames are readings, and their counters: the weapon readouts' reading columns WS_LIVE,
       WS_LIVE_LG, WS_LIVE_RG, WS_LIVE_T among them) are compared and their differing frames counted apart; everything else, his targets
-      included, must be equal."""
+      included, must be equal.
+
+  The engine's world (owner's question, 12-13): a game's `w` (qsim.World) and the movement part's (`teacher.w`) hold the library they
+      loaded (`lib`) and its function objects (`fast`): handles into a file, not state. This tree loads data/game/qsim5.dll (the dodge's
+      library, 5e8fe9f1, W-176), the reference qsim.dll. So the world is compared by its own attributes without those two, and by its
+      players' whole movement state read from the library (qsim_save_one: "w: players", "teacher: players") where the library has the call.
+      Each map is played three times: the reference with its own library, the reference with this tree's library (QLBOT2_QSIM), and this
+      tree: the first two must be equal on everything (the two libraries play alike: tests/f30/test_qsim_rebuild.py's proof, again here),
+      the last two on everything and the players' bytes, frame by frame.
+  Attributes a later stage added or deleted, named with the commit: LATER."""
 import argparse
 import json
 import os
@@ -40,9 +49,35 @@ GONE_STATS = ("keep",)
 GONE_TERMS = ("weapon_switch", "fire_toggle")
 KEEP_BOOKS = ("kown", "intent_live", "keep_live", "stats: keep2", "stats: weapon_own", "stats: contact", "_ws_int0", "wsplit: readings",
               "_wsplit_his: readings", "stats: wsplit: readings")
+LATER = {"kqown": "deleted by 092cac90 (W-179, S6: the old lock's quiet readings, dead)",
+         "wsplit_f": "added by 092cac90 (W-179, S6: the weapon readouts' second set, never paid)",
+         "_wsplit_f_his": "added by 092cac90 (W-179, S6: the same)",
+         "stats: wsplit_f": "added by 092cac90 (W-179, S6: the same)"}
+LIB_ATTRS = ("lib", "fast")                                   # (a World's handles into the library file it loaded: not state)
 PER_FRAME = ("kown", "intent_live", "keep_live", "_ws_int0")    # (the frame's own; the others are counters, summed from the first frame on)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 BELOW_NORMAL = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0x00004000)
+
+
+def world_view(w):
+    """a qsim.World's own attributes without the library's handles (LIB_ATTRS)"""
+    return dict(cls=type(w).__name__, **{k: v for k, v in vars(w).items() if k not in LIB_ATTRS})
+
+
+def player_bytes(w):
+    """every player's whole movement state as the library keeps it (qsim_save_one), or None where the library has no such call"""
+    import ctypes
+    import numpy as np
+    lib = w.lib
+    if not hasattr(lib, "qsim_save_one"):
+        return None
+    f = lib["qsim_save_one"]
+    f.argtypes, f.restype = [ctypes.c_int, ctypes.c_void_p], ctypes.c_int
+    size = int(f(0, None))
+    out = np.zeros((int(w.n), size), np.uint8)
+    for i in range(int(w.n)):
+        f(i, out[i].ctypes.data)
+    return out
 
 
 def child(tree, save, map_name, seed, frames, out_path):
@@ -102,6 +137,19 @@ def child(tree, save, map_name, seed, frames, out_path):
                 for x, f_ in BY_ID.items():
                     if x in st and st[x] != D.SKIPPED and getattr(env, x, None) is not None:
                         st[x] = D.digest(f_(getattr(env, x)))
+                for nm_, obj_ in (("w", getattr(env, "w", None)), ("teacher", getattr(env, "teacher", None))):
+                    if obj_ is None:                         # (the engine's world without the library's handles; its players' bytes)
+                        continue
+                    wo_ = obj_ if nm_ == "w" else getattr(obj_, "w", None)
+                    if nm_ == "w":
+                        st["w"] = D.digest(world_view(obj_))
+                    elif wo_ is not None and st.get("teacher") != D.SKIPPED:
+                        st["teacher"] = D.digest(dict(cls=type(obj_).__name__, **{k_: (world_view(v_) if v_ is wo_ else v_)
+                                                                                    for k_, v_ in vars(obj_).items()}))
+                    if wo_ is not None:
+                        pb_ = player_bytes(wo_)
+                        if pb_ is not None:
+                            st[nm_ + ": players"] = D.digest(pb_)
                 st.pop("seat_settings", None)                # (by name)
                 for k_, v_ in env.seat_settings.items():
                     st["seat_settings: " + k_] = D.digest(v_)
@@ -170,7 +218,7 @@ def gone(k):
     return any(k in ("stats: pay_terms: " + t_, "pt: " + t_) for t_ in GONE_TERMS)
 
 
-def compare(A, B):
+def compare(A, B, same_code=False):
     """(differences [(frame, what)], the keep books' differing frames {name: [first, count]}, counts, attributes only in one tree)"""
     n = min(len(A["frames"]), len(B["frames"]))
     diffs, books, counts, only = [], {}, dict(frames=n, groups=0, attributes=0, terms=0), set()
@@ -191,7 +239,9 @@ def compare(A, B):
                 diffs.append((t, "pay term " + tm))
         for k in set(a["state"]) | set(b["state"]):
             if (k in a["state"]) != (k in b["state"]):
-                if not (k in a["state"] and gone(k)):
+                if same_code and k.endswith(": players"):     # (the reference's own library cannot give the players' bytes)
+                    continue
+                if not (k in a["state"] and gone(k)) and k not in LATER:
                     only.add(("reference" if k in a["state"] else "this tree") + ": " + k)
                 continue
             if a["state"][k] == "<skipped>" or b["state"][k] == "<skipped>":
@@ -227,12 +277,14 @@ def main():
     save = os.path.join(main_root, SAVE_30D)
     runs = []
     t0 = time.time()
+    new_lib = os.path.join(main_root, "data", "game", "qsim5.dll")
     for mp in o.maps.split(","):
-        for tag, tree in (("ref", os.path.abspath(o.tree)), ("this", ROOT)):
+        for tag, tree, lib in (("ref", os.path.abspath(o.tree), None), ("ref_newlib", os.path.abspath(o.tree), new_lib), ("this", ROOT, None)):
             out = os.path.join(work, "ident_s0_{}_{}.json".format(mp, tag))
+            e_ = dict(env_, QLBOT2_QSIM=lib) if lib else env_
             runs.append((mp, tag, out, subprocess.Popen([sys.executable, os.path.abspath(__file__), "--child", tree, save, mp, str(o.seed),
                                                          str(o.frames), out], cwd=tree, creationflags=NO_WINDOW | BELOW_NORMAL,
-                                                        stdout=open(out + ".log", "w"), stderr=subprocess.STDOUT, env=env_)))
+                                                        stdout=open(out + ".log", "w"), stderr=subprocess.STDOUT, env=e_)))
     for r in runs:
         r[3].wait()
     print("games played ({:.0f} s): exits {}".format(time.time() - t0, [(r[0], r[1], r[3].returncode) for r in runs]), flush=True)
@@ -241,8 +293,18 @@ def main():
         if not all(os.path.exists(p) for p in paths.values()):
             C.check(False, "{}: a game did not finish (logs: {})".format(mp, [p + ".log" for p in paths.values()]))
             continue
-        A, B = (json.load(open(paths[k])) for k in ("ref", "this"))
-        diffs, books, counts, only = compare(A, B)
+        A, A2, B = (json.load(open(paths[k])) for k in ("ref", "ref_newlib", "this"))
+        d2, b2, c2, o2 = compare(A, A2, same_code=True)
+        f2 = {}
+        for t_, what in d2:
+            f2.setdefault(what, [t_, 0])[1] += 1
+        C.check(c2["frames"] >= o.frames and not f2 and not o2 and not b2,
+                "{}: the reference with its own library (qsim.dll) against the reference with this tree's (qsim5.dll): {} frames, {} attribute "
+                "hashes, every input, action, pay, done and info: differences {}; attributes one alone has {}".format(
+                    mp, c2["frames"], c2["attributes"], f2 or "none", o2 or "none"))
+        npl = sum(1 for fa_, fb_ in zip(A2["frames"], B["frames"]) if "w: players" in fa_["state"] and "w: players" in fb_["state"])
+        C.check(npl >= o.frames, "{}: the players' whole movement state (the library's bytes) compared on {} frames".format(mp, npl))
+        diffs, books, counts, only = compare(A2, B)
         first = {}
         for t_, what in diffs:
             first.setdefault(what, [t_, 0])[1] += 1
@@ -251,7 +313,8 @@ def main():
                 "frame); differences (by name: first frame, frames): {}".format(mp, counts["frames"], counts["groups"], counts["terms"],
                                                                                 counts["attributes"], first or "none"))
         C.check(not only, "{}: attributes one tree alone has, beyond the deleted ones {} (and the per-player names {}, the counters {}, "
-                "the pay terms {}): {}".format(mp, list(DELETED), list(GONE_NAMES), list(GONE_STATS), list(GONE_TERMS), only or "none"))
+                "the pay terms {}) and the later stages' {}: {}".format(mp, list(DELETED), list(GONE_NAMES), list(GONE_STATS), list(GONE_TERMS),
+                                                                       sorted(LATER), only or "none"))
         late = {k: v for k, v in books.items() if v[0] >= 40 or (k in PER_FRAME and v[2] >= 40)}
         C.check(not late, "{}: the keep books differ only from the first second (before his first once-a-second lock reading in the "
                 "reference): the frame's own ({}) on frames under 40 only, the counters from then on: {} (by name: first frame, frames, "
