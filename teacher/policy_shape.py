@@ -23,3 +23,11 @@ PARTS = dict(
     rdr_emb="rdr_emb",                                       # (2.2e) the rail drill's vector: ten of the league's anchors predate it
     move_aim=MOVE_AIM_PFX,                                   # (3.0d) the movement-and-aim part: no league file before 3.0d has it
 )
+# (3.0f S4b) the brain's new readouts and inputs and the item picker's item facts: no file before 3.0f has them (each made at zero; a file
+# without them plays as its own: policy_check._fill_30f)
+PARTS.update(
+    ahead30f="ahead.x30f.",                                  # the readout ahead's new last layer (the place in 0.5 s, where he next appears)
+    trk30f="head2.trk.x30f.",                                # the tracker's new last layer (the bag and ammo, the stack, shooting, the margin)
+    shots30f="belief.shots.",                                # the brain's shot count input
+    h2x30f="head2.xinp.",                                    # the item picker's item facts' layer
+)

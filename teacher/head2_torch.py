@@ -1,8 +1,8 @@
 """PyTorch modules and sequence helpers for the strategy head (teacher/head2.py)."""
 if __package__:
-    from .head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS
+    from .head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS, x30f_width
 else:
-    from head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS
+    from head2_np import CLIP, GOAL_AGE, GOAL_X, PARTS, x30f_width
 
 # ---- the torch part (proof 6a), copied from the first repository's sim/head2.py at 47f2017: goal_u (197-206), slowplan_layout (239-243), u_width (422-423), u0_width (426-428), make_module (482-634), feats (637-663), has_weapon (666-668), pre (671-686), outs (689-693), value (696-698), control_t (707-722), State (775-864), seq (867-925), add_bias (1097-1101), mix_in (1104-1115). Cut W-073 (in no save 3.0d plays; a layout holding one is refused): the fight odds, shadow win value, instruction and read-back inputs (fight_t, the slow halves' sb_at), the combat order and the fire push (State's order and fire parts, has_cmb, has_fire), control_t's "none" and "both" readouts, _offs (no caller)
 import math
@@ -32,8 +32,8 @@ def u_width(L):
 
 
 def u0_width(L):
-    """(1.5a) u's width before the weapon part's inputs: what inp reads"""
-    return u_width(L) - int(L["widths"].get("wobs", 0))
+    """(1.5a) u's width before the weapon part's inputs: what inp reads ((3.0f S4b) and before the item facts)"""
+    return u_width(L) - int(L["widths"].get("wobs", 0)) - x30f_width(L)
 
 
 def make_module(L, seed=4044):
@@ -76,6 +76,11 @@ def make_module(L, seed=4044):
                     nn.init.zeros_(l_.weight)
                     nn.init.zeros_(l_.bias)
                 self.register_buffer("wadd", torch.zeros(()))
+            if x30f_width(L):                                # (3.0f S4b) the item facts' layer, at zero (no draw: the stream as before)
+                with torch.random.fork_rng(devices=[]):
+                    self.xinp = nn.Linear(x30f_width(L), int(L["inp"]))
+                nn.init.zeros_(self.xinp.weight)
+                nn.init.zeros_(self.xinp.bias)
             if L.get("slowplan"):                            # (2.1d, the pull) the slow plan inside the head: sim/slowplan.py's module (its
                 from teacher import slowplan as slowplan_                 # own random stream: every older layer's draw as before; its last layer at zero),
                 self.plan = slowplan_.make_module(slowplan_layout(L))    # the pull's strength and its horizon (an index)
@@ -105,15 +110,21 @@ def make_module(L, seed=4044):
         return Head2()
 
 
-def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, hands=None, goal=None):
+def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, hands=None, goal=None, x30f=None):
     """u [B, u_width] (float32 holding half-precision numbers) from the parts (a part None or off: zeros). obs: his
     normalised inputs [B, all inputs] (the columns are taken here). A layout with a part not in PARTS (the fight odds, the shadow
-    win value, the instruction, the slow halves' read-back: cut W-073, no save 3.0d plays has one) is refused"""
+    win value, the instruction, the slow halves' read-back: cut W-073, no save 3.0d plays has one) is refused. (3.0f S4b) x30f: the
+    seat's numbers of the item facts [B, len(x30f_seat)] (teacher/fill30f.py h2_seat), after the route columns taken from obs here"""
     import torch
     odd_ = [p for p, w in L["widths"].items() if int(w) and p not in PARTS]
     if odd_:
         raise ValueError("the item picker's layout has inputs 3.0c's network does not read: {}".format(odd_))
-    src = dict(brain=brain, trk=trk, trz=trz, ahead=ahead, ctrl=ctrl, obs=obs, hands=hands, wobs=obs, goal=goal)
+    if x30f_width(L) and obs is not None and x30f is not None:
+        o_ = obs.float()[:, torch.as_tensor(L["x30f_cols"], dtype=torch.long, device=obs.device)]
+        x30f = torch.cat([o_, x30f.float().to(o_.device)], 1)
+    elif x30f_width(L) and x30f is not None:
+        raise ValueError("the item facts need his inputs (obs) for their route columns")
+    src = dict(brain=brain, trk=trk, trz=trz, ahead=ahead, ctrl=ctrl, obs=obs, hands=hands, wobs=obs, goal=goal, x30f=x30f)
     ref = next(v for v in src.values() if v is not None)
     B = ref.shape[0]
     cols = []
@@ -141,13 +152,28 @@ def has_weapon(mod):
     return mod is not None and hasattr(mod, "wsc")
 
 
+def has_x30f(mod):
+    """(3.0f S4b) the module has the item facts' layer"""
+    return mod is not None and hasattr(mod, "xinp")
+
+
 def pre(mod, u):
-    """the GRU's input from u: tanh(inp(u)); (1.5a) with the weapon part tanh(inp(u before wobs) + winp(wobs))"""
+    """the GRU's input from u: tanh(inp(u)); (1.5a) with the weapon part tanh(inp(u before wobs) + winp(wobs)); (3.0f S4b) with the
+    item facts (u's last columns) xinp(x30f) added inside the tanh (at zero: the same numbers, to the bit)"""
     import torch
-    if not has_weapon(mod):
-        return torch.tanh(mod.inp(u))
+    if not has_x30f(mod):
+        if not has_weapon(mod):
+            return torch.tanh(mod.inp(u))
+        n0 = int(mod.inp.in_features)
+        return torch.tanh(mod.inp(u[..., :n0].contiguous()) + mod.winp(u[..., n0:].contiguous()))
+    nx = int(mod.xinp.in_features)
     n0 = int(mod.inp.in_features)
-    return torch.tanh(mod.inp(u[..., :n0].contiguous()) + mod.winp(u[..., n0:].contiguous()))
+    ux = u[..., u.shape[-1] - nx:].contiguous()
+    if not has_weapon(mod):
+        z = mod.inp(u[..., :n0].contiguous())
+    else:
+        z = mod.inp(u[..., :n0].contiguous()) + mod.winp(u[..., n0:u.shape[-1] - nx].contiguous())
+    return torch.tanh(z + mod.xinp(ux))
 
 
 def outs(mod, s):

@@ -94,6 +94,48 @@ def o22_tracker_rows(ctx, g0, b_aux_, b_done_, T_, IX):
     return nb_, cb_, ctt_
 
 
+# ---- (3.0f S4b) the tracker's new readouts' labels (teacher/tracker.py OUTS30F): those of the moment kept per ring row when the row is
+# kept (trk30f_put_now, by the rollout at the row's frame: its aux row), those of the next 5 s from a ring of frames (ctx.TRK30F_HIST, a
+# tracker.History30f as long as the near ring, h_near + 1 frames), made for the rows o22_tracker_rows gives (trk30f_rows). The frame g of the
+# ring is the frame read at g (the rollout's aux row t, g = g0 + t); its round's end is the done of the step into it
+
+
+def trk30f_put_now(ctx, g, aux_row):
+    """at a kept tracker row's frame g: the labels of the moment from that frame's aux rows [N, C] (numpy)"""
+    Y_, M_ = tracker_.now30f(aux_row, ctx.TRK_IX)
+    ctx.TRK30F_NOW[int(g)] = (torch.from_numpy(Y_).half(), torch.from_numpy(M_))
+
+
+def trk30f_rows(ctx, g0, b_aux_, b_done_, T_, nb_):
+    """this rollout's frames into the ring, and the new readouts' labels of the rows nb_ (o22_tracker_rows' near rows: q, i) ->
+    (Y30 [R, len(OUTS30F)] float32, M30 bool) or None"""
+    H_ = ctx.TRK30F_HIST
+    dprev_ = ctx.TRK30F_LASTDONE if ctx.TRK30F_LASTDONE is not None else torch.zeros(ctx.N, dtype=torch.bool)
+    for t_ in range(T_):
+        H_.put(g0 + t_, b_aux_[t_], ctx.TRK_IX, dprev_)
+        dprev_ = b_done_[t_].cpu() > 0
+    ctx.TRK30F_LASTDONE = dprev_
+    if nb_ is None:
+        return None
+    Rn_ = len(nb_["q"])
+    Y_ = torch.zeros(Rn_, len(tracker_.OUTS30F))
+    M_ = torch.zeros(Rn_, len(tracker_.OUTS30F), dtype=torch.bool)
+    W_ = int(tracker_.FIGHT_W)
+    for q_ in torch.unique(nb_["q"]).tolist():
+        s_ = torch.nonzero(nb_["q"] == q_, as_tuple=True)[0]
+        i_ = nb_["i"][s_]
+        now_ = ctx.TRK30F_NOW.get(int(q_))
+        if now_ is not None:
+            Y_[s_], M_[s_] = now_[0][i_].float(), now_[1][i_]
+        if H_.has(q_, q_ + W_ + 1):
+            yn_, mn_ = tracker_.near30f(H_, q_, W_)
+            for j_ in (tracker_.X_DEALT, tracker_.X_TAKEN, tracker_.X_MARGIN):
+                Y_[s_, j_], M_[s_, j_] = yn_[i_, j_], mn_[i_, j_]
+    for g_ in [g_ for g_ in ctx.TRK30F_NOW if g_ < g0 - 2 * ctx.T - int(ctx.TRK_L["h_near"])]:
+        del ctx.TRK30F_NOW[g_]
+    return Y_, M_
+
+
 def o22_part(ctx, name):
     e_ = sys.exc_info()[1]
     if isinstance(e_, getattr(torch.cuda, "OutOfMemoryError", ())) or "out of memory" in str(e_).lower():
@@ -162,9 +204,26 @@ def o22_tracker_learn(ctx, R):
     for g_ in [g_ for g_ in ctx.TRK_CTLT if lo_ is not None and g_ < lo_]:
         del ctx.TRK_CTLT[g_]
     loss_ = None
+    y30_, m30_ = None, None
+    if hasattr(pol.head2.trk, "x30f"):                       # (3.0f S4b) the new readouts' labels on the near rows (none on the control rows)
+        t30_ = R.get("trk30f")
+        if t30_ is None:
+            raise ValueError("the tracker has the new readouts: the rollout must give their labels (R['trk30f'], trk30f_rows)")
+        nc_ = int(len(cb_["X"])) if cb_ is not None else 0
+        y30_ = torch.cat([t30_[0], torch.zeros(nc_, len(tracker_.OUTS30F))]) if nb_ is not None else torch.zeros(nc_, len(tracker_.OUTS30F))
+        m30_ = torch.cat([t30_[1], torch.zeros(nc_, len(tracker_.OUTS30F), dtype=torch.bool)]) if nb_ is not None else \
+            torch.zeros(nc_, len(tracker_.OUTS30F), dtype=torch.bool)
+        if nb_ is not None:
+            with torch.no_grad():
+                P30_ = tracker_.readable30f(pol.head2.trk.both(nb_["X"].to(dev).float())[1]).cpu()
+            k30_ = t30_[1].float()
+            st_["tracker30f"] = {nm_: dict(n=int(k30_[:, j_].sum()), mean_label=round(float((t30_[0][:, j_] * k30_[:, j_]).sum() / k30_[:, j_].sum().clamp(min=1.0)), 4),
+                                           mean_readout=round(float((P30_[:, j_] * k30_[:, j_]).sum() / k30_[:, j_].sum().clamp(min=1.0)), 4))
+                                 for j_, nm_ in enumerate(tracker_.OUTS30F)}
     if Xs_ and (ctx.H2FZ is None or not ctx.H2FZ.own_adam_frozen("trk.")):
         with ctx.PLAN_LOCK:
-            loss_ = tracker_.learn(pol.head2.trk, ctx.TRK_OPT, torch.cat(Xs_), torch.cat(Ys_), torch.cat(Ms_), a.out22_lr, dev, ctx.TRK_GEN)
+            loss_ = tracker_.learn(pol.head2.trk, ctx.TRK_OPT, torch.cat(Xs_), torch.cat(Ys_), torch.cat(Ms_), a.out22_lr, dev, ctx.TRK_GEN,
+                                   Y30=y30_, M30=m30_)
         for p_ in pol.head2.trk.parameters():
             p_.grad = None
     st_["tracker"] = dict(acc_.record(), rows_near=int(len(nb_["X"])) if nb_ is not None else 0,

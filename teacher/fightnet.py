@@ -81,6 +81,74 @@ def norm_in(L, x, xp=np):
     return z_.clamp(-IN_CLIP, IN_CLIP).half().float()
 
 
+# ---- (3.0f S4b; BUILD.md ANSWERS 17, the card's 3e and section 1, G-05) THE FIGHT FACTS: the lever's new inputs, read by a layer of their
+# own (xin: Linear(x30f width -> hid), at zero) added to l1's output. Its columns (lever_x30f): the travel times to his seven route targets
+# (his own normalised inputs by name, as head2's X30F_OBS), then the seat's numbers (X30F_SEAT, made by teacher/fill30f.py): the three
+# fading prices and the stack he was short by; the situation block's enemy part (game/situation.py's first 15 columns, values then their
+# known flags); the brain's fight's margin and damage each way in 5 s (who dies first it reads already, in "trk"). Rounded to half
+# precision. A layout holds them by its entry "x30f" (layout30f); a save without it has none
+X30F_ENEMY = 15                                               # (game/situation.py: the enemy's columns, 0 .. 14)
+X30F_SEAT = ("price: rocket launcher", "price: railgun", "price: lightning gun", "the stack he was short by") + tuple(
+    "the enemy block {}".format(i_) for i_ in range(X30F_ENEMY)) + tuple("the enemy block {} known".format(i_) for i_ in range(X30F_ENEMY)) + (
+    "the brain: the fight's margin", "the brain: damage I deal in 5 s", "the brain: damage he deals in 5 s")
+
+
+def layout30f(L, input_names, enemy_names=None):
+    """(3.0f S4b) a lever's layout with the fight facts (its "x30f" entry): the route columns found by name in the network's own input list,
+    the seat's numbers named (enemy_names: game/situation.py's first 15 column names, put in place of the numbered ones where given)"""
+    from teacher.head2_np import X30F_OBS
+    names = [tuple(x) for x in input_names]
+    cols = [names.index(tuple(x)) for x in X30F_OBS]
+    seat = list(X30F_SEAT)
+    if enemy_names is not None:
+        en = list(enemy_names)[:X30F_ENEMY]
+        seat = seat[:4] + en + [nm_ + ": known" for nm_ in en] + seat[4 + 2 * X30F_ENEMY:]
+    return dict(L, x30f=dict(obs_cols=cols, obs_names=[list(x) for x in X30F_OBS], seat=seat, width=len(cols) + len(seat)))
+
+
+def x30f_width(L):
+    return int((L or {}).get("x30f", {}).get("width", 0))
+
+
+def zero_x30f(mod):
+    """the fight facts' layer at zero (what a file without it loads as)"""
+    import torch
+    with torch.no_grad():
+        mod.xin.weight.zero_()
+        mod.xin.bias.zero_()
+
+
+X30F_DECAY = 0.01                                             # (the card's 3f: the new input layers pay a weight decay of 0.01, hand-set)
+
+
+def x30f_decay(mod, lr, w=X30F_DECAY):
+    """(3.0f S4b) decoupled decay on the fight facts' layer (as l2_decay's): p -= lr x w x p"""
+    import torch
+    if not hasattr(mod, "xin") or w <= 0:
+        return
+    with torch.no_grad():
+        mod.xin.weight.mul_(1.0 - float(lr) * float(w))
+
+
+def lever_x30f(L, xobs, seat):
+    """(3.0f S4b) the fight facts [B, x30f width] (torch): the route columns of his normalised inputs xobs [B, all inputs], then the seat's
+    numbers seat [B, len(x30f seat)] (teacher/fill30f.py lever_seat), rounded to half precision"""
+    import torch
+    X = L["x30f"]
+    o_ = xobs.float()[:, torch.as_tensor(X["obs_cols"], dtype=torch.long, device=xobs.device)]
+    return torch.cat([o_, seat.float().to(o_.device)], 1).half().float()
+
+
+def load_lever(mod, sd):
+    """(3.0f S4b) a lever's weights from a file: a file without the fight facts' layer loads into a lever with it, the layer at zero (the
+    lever plays as the file's own); every other key strict"""
+    bad = mod.load_state_dict(sd, strict=False)
+    odd = [k_ for k_ in list(bad.missing_keys) + list(bad.unexpected_keys) if not (k_.startswith("xin.") and k_ in bad.missing_keys)]
+    assert not odd, "the lever does not fit: {}".format(odd)
+    if bad.missing_keys:
+        zero_x30f(mod)
+
+
 # ---- the torch part (proof 6a), copied from the first repository's sim/fightnet.py at 47f2017: lever_vec (121-130)
 
 
@@ -146,9 +214,20 @@ def make_module(L):
                 with torch.no_grad():
                     self.l3.weight.zero_()
                     self.l3.bias.zero_()
+                if x30f_width(L):                            # (3.0f S4b) the fight facts' layer, at zero (no draw: the stream as before)
+                    with torch.random.fork_rng(devices=[]):
+                        self.xin = nn.Linear(x30f_width(L), int(L["hid"]))
+                    zero_x30f(self)
 
-            def forward(self, x):
-                o_ = self.l3(torch.relu(self.l2(torch.relu(self.l1(x.float())))))
+            def forward(self, x, x30f=None):
+                """x [B, width] (norm_in's); (3.0f S4b) x30f [B, x30f width] (lever_x30f's) where the layout has the fight facts:
+                added to the first layer's output (at zero: the same numbers, to the bit)"""
+                if not hasattr(self, "xin"):
+                    o_ = self.l3(torch.relu(self.l2(torch.relu(self.l1(x.float())))))
+                    return o_[:, 0], o_[:, 1:3]
+                if x30f is None:
+                    raise ValueError("the lever reads the fight facts (its layout's x30f): lever_x30f must be given")
+                o_ = self.l3(torch.relu(self.l2(torch.relu(self.l1(x.float()) + self.xin(x30f.float())))))
                 return o_[:, 0], o_[:, 1:3]
         return LeverNet()
     assert int(L.get("version", 0)) == VERSION, "fightnet: layout version {} expected".format(VERSION)

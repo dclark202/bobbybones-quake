@@ -2,8 +2,33 @@
 np_mix_in and the rest: no caller in this repository; the checks play the torch network) and the layout constants of the parts no save
 3.0d plays holds (the combat order, the keep choice's quiet layer, the fight odds, shadow win value, instruction and read-back inputs)."""
 import numpy as np
-PARTS = ("brain", "trk", "trz", "ahead", "ctrl", "obs", "hands", "goal", "wobs")   # (u's parts in order; (1.5a) wobs: the weapon part's inputs;
-#                                                                                 a layout with any other part is refused: head2_torch.feats)
+PARTS = ("brain", "trk", "trz", "ahead", "ctrl", "obs", "hands", "goal", "wobs", "x30f")   # (u's parts in order; (1.5a) wobs: the weapon
+#                                                     part's inputs; (3.0f S4b) x30f: the item facts; a layout with any other part is refused: head2_torch.feats)
+# (3.0f S4b; BUILD.md ANSWERS 17, G-09; the card's 3e) THE ITEM FACTS, the part "x30f" at the end of u, read by a layer of its own (xinp, at
+# zero) added to inp's: tanh(inp(u0) [+ winp(wobs)] + xinp(x30f)). At zero the head answers as without it, to the bit. Its columns: the
+# travel times to his seven route targets (his own normalised inputs by name, as obs_cols: X30F_OBS), then the seat's numbers (X30F_SEAT:
+# the fading prices of the three weapons, the stack he was short by, and the brain's who dies first and the fight's margin; made by
+# teacher/fill30f.py, rounded to half precision as every part of u). Item facts go to the item picker and the fight lever only (ANSWERS 17)
+X30F_OBS = (("routes", "mega health: travel time"), ("routes", "red armor: travel time"), ("routes", "rocket launcher: travel time"),
+            ("routes", "railgun: travel time"), ("routes", "lightning gun: travel time"), ("routes", "yellow armor: travel time"),
+            ("routes", "second yellow armor: travel time"))
+X30F_SEAT = ("price: rocket launcher", "price: railgun", "price: lightning gun", "the stack he was short by", "the brain: I die first",
+             "the brain: he dies first", "the brain: the fight's margin")
+
+
+def layout30f(L, input_names):
+    """(3.0f S4b) an item picker's layout with the item facts (the part "x30f"): its obs columns found by name in the network's own input
+    list (input_names: [[group, name], ...], the save's), the seat's numbers named"""
+    names = [tuple(x) for x in input_names]
+    cols = [names.index(tuple(x)) for x in X30F_OBS]
+    w = dict(L["widths"], x30f=len(cols) + len(X30F_SEAT))
+    return dict(L, widths=w, on=dict(L["on"], x30f=1), x30f_cols=cols, x30f_names=[list(x) for x in X30F_OBS], x30f_seat=list(X30F_SEAT))
+
+
+def x30f_width(L):
+    return int(L["widths"].get("x30f", 0)) if L is not None else 0
+
+
 KEEP_FEAT = 7                                                # (1.7a) the simulator's keep_feat() columns (duel_env.KEEP_FEAT)
 CLIP = 10.0
 

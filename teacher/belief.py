@@ -31,6 +31,21 @@ def layout(obs_dim, hid=256, every=8):
     return dict(version=VERSION, obs_dim=int(obs_dim), hid=int(hid), every=int(every), summary="mean+max", reads="obs_norm")
 
 
+# (3.0f S4b; BUILD.md ANSWERS 15, Gemini's remainder of F-08) THE SHOT COUNT: the enemy's shots he perceived, by weapon, counted over each
+# tick's frames (the game's fr_shot [seats, 9], game/fair_records.py: a shot seen or heard, as old as his reaction time), divided by
+# SHOTS_PER, read by a layer of its own (shots: Linear(9 -> 2 hid), at zero) whose output is added to the tick's summary (the GRU's input).
+# The mean and max of 8 frames keep that a shot came, not how many: rapid lightning (20 a second) and machine-gun fire (10) need the count
+# for the ammo belief. At zero weights the summary gets exactly zero added: the brain answers as without it, to the bit. A layout holds it
+# by its entry "shots" (the count's width, 9); a save without it has none.
+SHOTS_W = 9
+SHOTS_PER = 4.0                                              # (a tick's 8 frames hold at most 4 lightning shots: the count / 4)
+
+
+def layout30f(L):
+    """a belief layout with the shot count (its "shots" entry)"""
+    return dict(L, shots=SHOTS_W, shots_per=SHOTS_PER)
+
+
 def describe(L):
     return "belief (v0.4.0 A): its own memory of {} beside the policy's; reads the {} normalised inputs ({} -> {}, tanh), a tick every {} " \
            "frames ({:.2f} s) on the mean and max of the frames since the last ({} -> GRU {})".format(
@@ -48,6 +63,10 @@ def make_module(L, seed=4040):
             super().__init__()
             self.inp = nn.Linear(int(L["obs_dim"]), int(L["hid"]))
             self.gru = nn.GRUCell(2 * int(L["hid"]), int(L["hid"]))
+            if L.get("shots"):                               # (3.0f S4b) the shot count's layer, at zero (made after the draws above)
+                self.shots = nn.Linear(int(L["shots"]), 2 * int(L["hid"]))
+                zero_shots(self)
+                self.shots_per = float(L.get("shots_per", SHOTS_PER))
 
         def enc(self, x):
             x = x[..., :self.inp.in_features]                # (b1.2c) the brain reads the inputs it was made with; later ones are the hands'
@@ -56,6 +75,23 @@ def make_module(L, seed=4040):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(int(seed))
         return Belief()
+
+
+def zero_shots(mod):
+    """(3.0f S4b) the shot count's layer at zero (what a file without it loads as)"""
+    import torch
+    with torch.no_grad():
+        mod.shots.weight.zero_()
+        mod.shots.bias.zero_()
+
+
+def has_shots(mod):
+    return hasattr(mod, "shots")
+
+
+def _need_shots(mod, shots):
+    if has_shots(mod) and shots is None:
+        raise ValueError("the brain reads the enemy's shots by weapon (its layout's 'shots'): the game's fr_shot must be given")
 
 
 class State:
@@ -69,20 +105,29 @@ class State:
         self.sum = torch.zeros(n, H, device=dev)
         self.mx = torch.full((n, H), SPIKE_FLOOR, device=dev)
         self.cnt = torch.zeros(n, device=dev)
+        self.shc = torch.zeros(n, SHOTS_W, device=dev)          # (3.0f S4b) the enemy's shots perceived since the last tick, by weapon
 
-    def frame(self, mod, x, tick):
+    def frame(self, mod, x, tick, shots=None):
         """one frame for every seat: x [n, obs_dim] the normalised inputs the policy read; tick: step the GRU (after this
-        frame is gathered). -> True if it ticked"""
+        frame is gathered); (3.0f S4b) shots [n, 9] the game's fr_shot of this frame (needed where the brain has the shot count).
+        -> True if it ticked"""
         import torch
+        _need_shots(mod, shots)
         u = mod.enc(x)
         self.sum = self.sum + u
         self.mx = torch.maximum(self.mx, u)
         self.cnt = self.cnt + 1.0
+        if shots is not None and has_shots(mod):
+            self.shc = self.shc + torch.as_tensor(shots, dtype=torch.float32, device=self.shc.device)
         if tick:
-            self.s = mod.gru(torch.cat([self.sum / self.cnt[:, None], self.mx], 1), self.s)
+            e = torch.cat([self.sum / self.cnt[:, None], self.mx], 1)
+            if has_shots(mod):
+                e = e + mod.shots(self.shc / mod.shots_per)
+            self.s = mod.gru(e, self.s)
             self.sum = torch.zeros_like(self.sum)
             self.mx = torch.full_like(self.mx, SPIKE_FLOOR)
             self.cnt = torch.zeros_like(self.cnt)
+            self.shc = torch.zeros_like(self.shc)
         return tick
 
     def reset(self, d):
@@ -92,7 +137,21 @@ class State:
         self.s = self.s * k[:, None]
         self.sum = self.sum * k[:, None]
         self.cnt = self.cnt * k
+        self.shc = self.shc * k[:, None]
         self.mx = torch.where(d[:, None] > 0.5, torch.full_like(self.mx, SPIKE_FLOOR), self.mx)
+
+
+def shot_counts(shots, done, K):
+    """(3.0f S4b) the ticks' shot counts over a rollout: shots [T, B, 9] the game's fr_shot, done [T, B] -> [T/K, B, 9]: the frames that
+    count toward a tick as summaries() counts them (after the last reset before it), summed"""
+    import torch
+    T, B, _ = shots.shape
+    W = T // K
+    d = (done.detach() > 0.5).float().view(W, K, B)
+    dk = torch.cat([d[:, :K - 1], torch.zeros_like(d[:, :1])], 1)
+    c = torch.flip(torch.cumsum(torch.flip(dk, [1]), 1), [1])
+    ok = (c < 0.5).float()[..., None]
+    return (shots.float().view(W, K, B, -1) * ok).sum(1)
 
 
 def summaries(u, done, K):
@@ -129,12 +188,17 @@ def tick_resets(done, K):
     return rst, torch.cat([rst[1:], torch.zeros_like(rst[:1])], 0)
 
 
-def seq(mod, x, done, s0, K, gru_fn=None):
+def seq(mod, x, done, s0, K, gru_fn=None, shots=None):
     """the belief over a rollout's whole sequences, under the gradient: x [T, B, obs_dim] the normalised inputs, done [T, B],
     s0 [B, H] the state kept at the rollout's start -> the state after each tick [T/K, B, H] (the same numbers as State
-    frame by frame). gru_fn: the trainer's gru_seq (the library's GRU, cut at the resets), else a loop over the ticks"""
+    frame by frame). gru_fn: the trainer's gru_seq (the library's GRU, cut at the resets), else a loop over the ticks.
+    (3.0f S4b) shots [T, B, 9]: the game's fr_shot of each frame (needed where the brain has the shot count). A rollout starts on a
+    tick's first frame, so nothing is counted from the rollout before"""
+    _need_shots(mod, shots)
     u = mod.enc(x)
     inp, rst = summaries(u, done, K)
+    if has_shots(mod):
+        inp = inp + mod.shots(shot_counts(shots, done, K) / mod.shots_per)
     W = inp.shape[0]
     h0 = s0 * (1.0 - rst[0])[:, None]
     if gru_fn is not None:                                          # gru_seq: h_k = cell(e_k, h_{k-1} * (1 - dn_{k-1})), dn_k = rst_{k+1}

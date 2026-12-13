@@ -1,6 +1,7 @@
 """(carry stage 4) the truth labels the trainer learns from (aux) and the counters: methods of the game (DuelEnv), moved here verbatim from the one module."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from lgpg import LG_INTENT  # noqa: E402  (3.0e)
+import brain_truth_30f  # noqa: E402  (3.0f S4b: the brain's new readouts' truth)
 
 
 class GameTruthPart:
@@ -336,6 +337,8 @@ class GameTruthPart:
         if FIGHT_TRUTH:                                      # (FIGHT_TRUTH) no label here: step()'s _fight_step gives it
             out[:, col["fo_win"]] = -1.0
             out[:, col["fo_lose"]] = -1.0
+        if TRACK_TRUTH:                                      # (3.0f S4b) the brain's new readouts' truth (game/brain_truth_30f.py)
+            brain_truth_30f.cols(self, out, col, state, enemy, st, died, ARMOR_ABSORB)
         return out
 
     def _fight_step(self, done, out, st, died):

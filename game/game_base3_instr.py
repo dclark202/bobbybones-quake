@@ -283,6 +283,14 @@ FIGHT_D = int(round(FIGHT_H / DT))
 FIGHT_PF = int(round(FIGHT_PRE / DT))
 if FIGHT_TRUTH:
     AUX_COLS = AUX_COLS + ("fo_win", "fo_lose", "fo_age", "fo_ok")
+# (3.0f S4b; the card's section 4) with TRACK_TRUTH, the truth of the brain's new readouts (game/brain_truth_30f.py says what each holds):
+# the enemy's nine weapons and his ammo for each, his health and armor, the lethal stack of each (the game's armor rule), the enemy's death
+# in the step, "he is shooting at me", "he has me in view and is turned toward me", a clear line from his eye to the enemy (the freelook
+# label's). Labels only, never inputs, never paid, never read by the simulator itself
+AUX_30F = tuple("en_has_" + w_ for w_ in WEAPONS) + tuple("en_ammo_" + w_ for w_ in WEAPONS) + (
+    "en_hp", "en_armor", "me_lethal", "en_lethal", "en_died", "en_shoot_me", "en_aims_me", "en_los")
+if TRACK_TRUTH:
+    AUX_COLS = AUX_COLS + AUX_30F
 KNOWN_R, KNOWN_T = 300.0, 3.0
 SPAWN_MAX = 32                                             # a padding size for the brain's answer over a map's spawn points (the twelve maps have 6 to 14)
 # JUDGE_ITEMS=<file.json> (1.9a; the owner, 2026-11-12: "Judge with items. As long as the head understands the value of items, we're good";

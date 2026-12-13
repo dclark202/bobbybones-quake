@@ -36,6 +36,9 @@ def fg_learn_lever(ctx, FGR, update):
     a, dev, E_, BK, FN, FN_OPT = ctx.a, ctx.dev, ctx.E_, ctx.BK, ctx.FN, ctx.FN_OPT
     t0_ = time.time()
     X, V0, pay, dn = FGR["X"], FGR["V"].to(dev), FGR["pay"].to(dev), FGR["done"].to(dev)
+    X30 = FGR.get("X30")                                     # (3.0f S4b) the fight facts [J, NM, x30f width] as played (fightnet.lever_x30f)
+    if fightnet_.x30f_width(ctx.FL) and X30 is None:
+        raise ValueError("the lever reads the fight facts: the rollout must store them (FGR['X30'])")
     J_, NMf = X.shape[0], X.shape[1]
     T_ = J_ * BK
     payJ = pay[:T_].reshape(J_, BK, NMf, 3).sum(1)
@@ -78,6 +81,12 @@ def fg_learn_lever(ctx, FGR, update):
         for g_ in FN_OPT.param_groups:
             g_["lr"] = float(a.fight22_lr)
         Xf_ = X.reshape(J_ * NMf, -1)
+        X30f_ = X30.reshape(J_ * NMf, -1) if X30 is not None else None
+
+        def fn_(x_, rows_=None, x30_=None):                  # (3.0f S4b) the lever with its fight facts where it has them
+            if X30f_ is None:
+                return FN(x_)
+            return FN(x_, (X30f_[rows_] if x30_ is None else x30_).to(dev).float())
         Rdf_, Rwf_ = Rd_.reshape(-1), Rw_.reshape(-1)
         for _ in range(max(1, int(a.fight_epochs))):
             pm_ = torch.randperm(J_ * NMf, generator=ctx.TRK_GEN)
@@ -87,14 +96,14 @@ def fg_learn_lever(ctx, FGR, update):
                 if rr_.numel() == 0:
                     continue
                 xb_ = Xf_[rr_].to(dev).float()
-                _, Vb_ = FN(xb_)
+                _, Vb_ = fn_(xb_, rr_)
                 lv_ = 0.5 * ((Vb_[:, 0] - Rdf_[rr_.to(dev)]) ** 2).mean() + 0.5 * ((Vb_[:, 1] - Rwf_[rr_.to(dev)]) ** 2).mean()
                 loss_ = lv_
                 e_ = eb_[b_] if b_ < len(eb_) else None
                 if e_ is not None and len(e_):
                     e_ = e_.to(dev)
                     xe_ = X[jE_[e_].cpu(), sE_[e_].cpu()].to(dev).float()
-                    Le_, _ = FN(xe_)
+                    Le_, _ = fn_(xe_, x30_=None if X30 is None else X30[jE_[e_].cpu(), sE_[e_].cpu()])
                     lvv_ = fightnet_.lever_vec(ev_["g"].to(dev)[e_].float() * Le_, ctx.ACTION_DIMS[ctx.I_HEAD], torch)
                     it_l = ev_["it"].to(dev)[e_].float()
                     lp0_ = ev_["lp"].to(dev)[e_].float()
@@ -113,11 +122,13 @@ def fg_learn_lever(ctx, FGR, update):
                 torch.nn.utils.clip_grad_norm_(FN.parameters(), 1.0)
                 FN_OPT.step()
                 fightnet_.l2_decay(FN, a.h2_l2, a.fight22_lr, step_mult=1.0, all_layers=bool(a.norm_sum_l2), lever_row_mult=1.0)
+                fightnet_.x30f_decay(FN, a.fight22_lr)               # (3.0f S4b, the card's 3f: the new input layer's decay)
                 L_["v"] += float(lv_)
                 L_["n"] += 1
         with torch.no_grad():
-            xs_ = Xf_[torch.randperm(J_ * NMf, generator=ctx.TRK_GEN)[:8192]].to(dev).float()
-            Ls_, _ = FN(xs_)
+            rs_ = torch.randperm(J_ * NMf, generator=ctx.TRK_GEN)[:8192]
+            xs_ = Xf_[rs_].to(dev).float()
+            Ls_, _ = fn_(xs_, rs_)
             SH_ = dict(lever_mean=round(float(Ls_.mean()), 5), lever_abs=round(float(Ls_.abs().mean()), 5),
                        lever_max=round(float(Ls_.abs().max()), 5), lever_sd=round(float(Ls_.std()), 5), **fightnet_.sizes(FN))
     for p_ in FN.parameters():

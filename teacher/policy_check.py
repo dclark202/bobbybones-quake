@@ -182,6 +182,36 @@ FILL = dict(
     rdr_emb=lambda net, sd: None,
     move_aim=lambda net, sd: _fill_move_aim(net, move_aim_version(sd)),
 )
+
+
+def _fill_30f(net, sd, pfx):
+    """(3.0f S4b) a new layer of the brain's or the item picker's the file lacks: made as at the start (zero; the prior spreads of the
+    half-second place), so the network plays as the file's own. A file that holds it keeps its own"""
+    if any(str(k_).startswith(pfx) for k_ in sd):
+        return
+    from teacher import ahead as ahead_
+    from teacher import belief as belief_
+    from teacher import tracker as tracker_
+    if pfx == PARTS["ahead30f"]:
+        ahead_.zero_x30f(net.ahead)
+    elif pfx == PARTS["trk30f"]:
+        tracker_.zero_x30f(net.head2.trk)
+    elif pfx == PARTS["shots30f"]:
+        belief_.zero_shots(net.belief)
+    elif pfx == PARTS["h2x30f"]:
+        with torch.no_grad():
+            net.head2.xinp.weight.zero_()
+            net.head2.xinp.bias.zero_()
+
+
+def parts_30f(net):
+    """(3.0f S4b) the 3.0f parts of the brain and the item picker the network holds (Policy made them from its layouts)"""
+    held = dict(ahead30f=hasattr(net.ahead, "x30f"), trk30f=hasattr(getattr(net.head2, "trk", None), "x30f"),
+                shots30f=hasattr(net.belief, "shots"), h2x30f=hasattr(net.head2, "xinp"))
+    return tuple(p_ for p_, h_ in held.items() if h_)
+
+
+FILL.update({p_: (lambda net, sd, p_=p_: _fill_30f(net, sd, PARTS[p_])) for p_ in ("ahead30f", "trk30f", "shots30f", "h2x30f")})  # (3.0f S4b)
 assert set(FILL) == set(PARTS), "every part of policy_shape.PARTS says what a file lacking it loads as (FILL)"
 
 
@@ -214,6 +244,7 @@ def net_of(ck):
     (load does both)"""
     from teacher import torch_policy as TP
     net = TP.Policy(layouts_of(ck))
+    net.parts = tuple(net.parts) + parts_30f(net)            # (3.0f S4b) the brain's and the item picker's 3.0f parts its layouts hold
     if has_move_aim(ck["model"]):
         add_move_aim(net, ck["move_aim"])
     ps = player_settings(ck)

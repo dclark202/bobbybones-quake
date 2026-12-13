@@ -28,6 +28,10 @@ The records (each [seats], kept on the game, made at the first observe() with a 
   fr_sw_w       the weapon the enemy is seen changing to (-1: none): the weapon seen changed between two consecutive frames both in view,
                 with no death he knows of between them
   fr_sw_left    seconds until that switch is done: SWITCH (0.425 s) less his sight delay when seen, counted down
+  fr_shot       [seats, 9] float32 (3.0f S4b, BUILD.md ANSWERS 15): 1 on the weapon of an enemy shot he perceives on this frame (the shots'
+                record above, as old as his reaction time, newer than the enemy's last known death: its age fell since the frame before, a
+                new shot seen or heard), else 0. The brain counts them over its tick (teacher/belief.py, the input "shots"), so rapid
+                lightning and machine-gun fire is not lost to the tick's pooling
 Draws no random number; changes nothing any other part of the game reads."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
@@ -37,7 +41,8 @@ ARRAYS = (("fr_w", "[seats] int64: the weapon in the enemy's hand as last known,
           ("fr_poss", "[seats, 9] bool: seen or heard in his possession since his last known death"),
           ("fr_seen_t", "[seats] float64: seconds since the enemy was last noticed in view (sight only; 99 none)"),
           ("fr_sw_w", "[seats] int64: the weapon he is seen changing to, -1 none"),
-          ("fr_sw_left", "[seats] float64: seconds until that switch is done"))
+          ("fr_sw_left", "[seats] float64: seconds until that switch is done"),
+          ("fr_shot", "[seats, 9] float32: an enemy shot perceived on this frame, by weapon (3.0f S4b: the brain's shot count)"))
 
 
 class GameFairRecordsPart:
@@ -53,6 +58,8 @@ class GameFairRecordsPart:
         self.fr_sw_left = np.zeros(n, np.float64)
         self.fr_prev_seen_w = np.full(n, -1, np.int64)     # the weapon seen on the frame before (-1: not in view)
         self.fr_prev_elife = np.full(n, FR_NONE_AGE, np.float64)
+        self.fr_shot = np.zeros((n, NW), np.float32)         # (3.0f S4b) the shots perceived on this frame, by weapon
+        self.fr_prev_shot_age = np.full(n, FR_NONE_AGE, np.float64)
 
     def _fr_clear(self, rows):
         self.fr_w[rows] = -1
@@ -119,6 +126,10 @@ class GameFairRecordsPart:
         shot_age, shot_w = shots[:, 0], shots[:, 1].astype(np.int64)
         shot_from = np.asarray(getattr(self, "shot_src", enemy)[:n], np.int64)
         shot_ok = (shot_age < FR_NONE_AGE - 1.0) & ((shot_from == enemy) | (self.G == 2)) & after_death(shot_age)
+        new_shot = shot_ok & (shot_age < self.fr_prev_shot_age - 1e-6)     # (3.0f S4b) the record's age fell: a new shot perceived
+        self.fr_prev_shot_age = shot_age.copy()
+        self.fr_shot = np.zeros((n, NW), np.float32)
+        self.fr_shot[rows[new_shot], shot_w[new_shot]] = 1.0
         hum = self._evd("fr hum", np.stack([np.asarray(self.ear_hum[:n], np.float64), np.asarray(self.ear_t[:n], np.float64)], 1))
         hum_w, hum_age = hum[:, 0].astype(np.int64), hum[:, 1]
         hum_ok = (hum_w >= 0) & (hum_age < FR_NONE_AGE - 1.0) & after_death(hum_age)
