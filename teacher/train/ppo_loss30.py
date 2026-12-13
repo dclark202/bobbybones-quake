@@ -107,8 +107,9 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
     ty_ = ctx30.hsel(ctx, u.TRK_Y, 1, chunk, ci_).float()
     tm_ = ctx30.hsel(ctx, u.TRK_M, 1, chunk, ci_).float() * wgt.index_select(0, u.TRK_TFD)
     lay_ = TP.gru_layout(belief_.tick_resets(u.DN_H[:, ci_], ctx.BK)[1], dev)
+    sh_ = (ctx30.hsel(ctx, u.F30R["shot"], 1, chunk, ci_).float() if (belief_.has_shots(pol.belief) and u.F30R is not None) else None)
     bs_ = belief_.seq(pol.belief, u.XS_[0], u.b_done[:, chunk], u.BS0[chunk], ctx.BK,
-                      gru_fn=(lambda c_, e_, h_, d_: TP.gru_seq(c_, e_, h_, d_, lay=lay_))).float()
+                      gru_fn=(lambda c_, e_, h_, d_: TP.gru_seq(c_, e_, h_, d_, lay=lay_)), shots=sh_).float()
     tl_, tp_ = track_.loss(pol.track(bs_), ty_, ctx.TRK_PARTS, tm_)
     if u.ah_w > 0:
         ay_ = tuple(ctx30.hsel(ctx, y_, 1, chunk, ci_) for y_ in u.AH_Y)
@@ -116,6 +117,13 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
         ao_ = pol.ahead(bs_)
         al_, ap_, an_ = ahead_.loss(ao_, ctx.AH_L, ay_, ctx.AH_PARTS, am_)
         tl_ = tl_ + (u.ah_w / u.trk_w) * al_
+        if getattr(u, "AH30_Y", None) is not None:          # (3.0f S4b) the new readouts' lesson: the place in half a second, where he next appears
+            y30_ = tuple(ctx30.hsel(ctx, y_, 1, chunk, ci_) for y_ in u.AH30_Y)
+            l30_, p30_, n30_ = ahead_.loss30f(pol.ahead.x30f_out(bs_), ctx.AH_L, y30_, ctx.AH_L["x30f"]["weights"], am_)
+            tl_ = tl_ + (u.ah_w / u.trk_w) * l30_
+            if epoch == 0:
+                with torch.no_grad():
+                    u.ah30_acc += ctx30.HC_(torch.cat([p30_ * n30_.clamp(min=1.0), n30_]).double())
         if epoch == 0:
             with torch.no_grad():
                 u.ah_acc += ctx30.HC_(torch.cat([ap_ * an_.clamp(min=1.0), an_, ahead_.errors(ao_, ay_, am_) * an_[0], an_[0:1]]).double())
@@ -145,6 +153,41 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
             n_ = tm_.sum()
             u.tk_acc += ctx30.HC_(torch.cat([tp_ * n_, n_[None]]).double())
     return loss + u.trk_w * tl_
+
+
+def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
+    """(3.0f, card 3f; PRINCIPLES 6.3) the version-3 part's size costs, his memory read detached (they move the part's weights only):
+    move_aim_cost x (the mean square of the keys' add + of the shared fire's add), as before; the shared aim's add CENTRED (turn and pitch
+    each less its own mean: a shift of every bin changes no odds) at f30_aim_cost x the sum of its 96 squares, a frame's mean (in place of
+    0.01 x the mean over 96); the click trigger's pull toward where it started: f30_click_pull x the mean square of its two scores less
+    their starting values, on his click weapons' frames that can fire. The reading layers enter the adds as played (rd)"""
+    a, pol = ctx.a, ctx.pol
+    f3 = u.F3X[0]
+    part = pol.move_aim
+    zd, rd = z.detach(), f3["rd"].detach()
+    m = mask.to(zd.dtype)
+    den = m.sum().clamp(min=1.0)
+    ka = part.keys_add(zd, rd)
+    aa = part.aim_shared(zd, p11.detach(), None if row is None else row.detach(), rd)
+    fa = part.fire_shared(zd, p11.detach(), td.detach(), pd.detach(), None if row is None else row.detach(),
+                          None if after is None else after.detach(), rd)
+    nt = part.dims[3]
+    ac = torch.cat([aa[..., :nt] - aa[..., :nt].mean(-1, keepdim=True), aa[..., nt:] - aa[..., nt:].mean(-1, keepdim=True)], -1)
+    cost = float(a.move_aim_cost) * (((ka * ka).mean(-1) * m).sum() / den + ((fa * fa).mean(-1) * m).sum() / den)
+    cost = cost + float(a.f30_aim_cost) * (((ac * ac).sum(-1)) * m).sum() / den
+    mc = m * (f3["click"].to(m.dtype) if f3.get("click") is not None else 0.0) * f3["fmask"].to(m.dtype)
+    if float(mc.sum()) > 0:
+        from torch.nn import functional as Fn_
+        wpn, aft = f3["wpn"], f3["after"]
+        kc = part.v3.click
+        c_now = Fn_.linear(zd, kc.base_w, kc.base_b)
+        c_st = Fn_.linear(zd, kc.start_base_w, kc.start_base_b)
+        ad_now = part.click_add(zd, p11.detach(), td.detach(), pd.detach(), row.detach(), wpn, aft.detach(), rd)
+        ad_st = part.click_add(zd, p11.detach(), td.detach(), pd.detach(), row.detach(), wpn, aft.detach(), rd, start=True)
+        d_ = torch.cat([c_now[..., :1] - c_st[..., :1], (c_now[..., 1:2] + ad_now) - (c_st[..., 1:2] + ad_st).detach()], -1)
+        cost = cost + float(a.f30_click_pull) * ((d_ * d_).mean(-1) * mc).sum() / mc.sum().clamp(min=1.0)
+    u.F30_SIZE = dict(aim_centred=ac.detach(), mask=m)
+    return cost
 
 
 def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epoch):
@@ -179,6 +222,11 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
         pg2t_ = torch.min(r2_ * ah_, r2_.clamp(1 - ctx.clip, 1 + ctx.clip) * ah_)
         pg2t_ = torch.where(ah_ < 0, torch.max(pg2t_, 3.0 * ah_), pg2t_)
         pg2_ = -(u.ISW2[:, chunk] * pg2t_ * m2_).sum() / ms2_
+        if u.F3X[0] is not None and lmx_.requires_grad:     # (3.0f, card 2f) what the weapon price's term reads of the item picker
+            gu2_ = torch.autograd.grad(pg2_, lmx_, retain_graph=True)[0]
+            co2_ = (ho2_["k"] + ho2_["a"]) if u.H2ADD else ho2_["k"]
+            u.F30_H2 = dict(lmx=lmx_, r2=r2_, m2=m2_, ms2=ms2_, g_usual=gu2_.detach(),
+                            z_add=co2_ * pol.head2.target(ho2_["s_held"].detach()) * ho2_["alive"][..., None])
         if u.H2ADD and epoch == 0:
             hs2_ = (1.0 - ho2_["k"]) * ho2_["hands_g"]
             hc2_ = hs2_ - hs2_.mean(-1, keepdim=True)
@@ -248,7 +296,10 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
         p11c_ = MA_.eleven(u.B_KP[:, chunk]).to(hs_all.dtype)
         tdc_, pdc_ = ctx.TURN_T[A[..., 3].long()], ctx.PITCH_T[A[..., 4].long()]
         wrc_, wpc_, wac_ = PP_.played_rows(ctx, u, chunk)          # (3.0e, card 18: version 2's row; the cost is not charged on the per-weapon layers)
-        mac_ = pol.move_aim.size_cost(hs_all[..., :ctx.H], p11c_, tdc_, pdc_, weight=float(a.move_aim_cost), mask=wgt > 0, row=wrc_, after=wac_)
+        if u.F3X[0] is not None:                            # (3.0f, card 3f) the size costs of the version-3 part
+            mac_ = f30_size_cost(ctx, u, hs_all[..., :ctx.H], p11c_, tdc_, pdc_, wgt > 0, wrc_, wac_)
+        else:
+            mac_ = pol.move_aim.size_cost(hs_all[..., :ctx.H], p11c_, tdc_, pdc_, weight=float(a.move_aim_cost), mask=wgt > 0, row=wrc_, after=wac_)
         loss_extra = loss_extra + mac_
         if epoch == 0:
             with torch.no_grad():

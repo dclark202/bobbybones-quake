@@ -68,6 +68,8 @@ def league_block(ck_, f_):
 
 
 def save_checkpoint(ctx, path, minutes, run_updates=None, player=None):
+        **({"side": pol.layouts["SIDE"], "f30_anchor": {k_: v_.detach().cpu() for k_, v_ in getattr(ctx, "F30_ANCHOR", {}).items()}}
+           if getattr(pol, "side", None) is not None else {}),   # (3.0f, stage S5: the side part's config; where the pulled parts started)
     """Save a network: policy.pt (and opt.pt beside it) or a league file. Each file is written whole and then put in place, so a stop
     never leaves half a file. run_updates: the run-updates the network has learnt (policy.pt; the clock a restart continues from,
     settings30.run_clock). player: names of the [player] block saved in place of his own (3.0e: a fixed opponent without lightning and

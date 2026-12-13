@@ -22,6 +22,23 @@ from teacher.train.ctx30 import require
 from teacher.train.worker30 import Fingers
 
 
+def _opt_new_last(mod, pfx, make, saved):
+    """(3.0f, stage S5) an Adam over mod's parameters whose 3.0f tensors (names starting pfx: the lever's fight facts' layer, the tracker's
+    new readouts) learn in a group of their own after the old one, so an optimizer state saved before 3.0f (one group) loads as it is and the
+    new tensors start with zero moments; a state saved with both groups loads whole"""
+    old_ = [p_ for n_, p_ in mod.named_parameters() if not n_.startswith(pfx)]
+    new_ = [p_ for n_, p_ in mod.named_parameters() if n_.startswith(pfx)]
+    opt = make(old_)
+    n_saved = len(saved["param_groups"]) if saved is not None else None
+    if new_ and n_saved != 1:
+        opt.add_param_group({"params": new_})
+    if saved is not None:
+        opt.load_state_dict(saved)
+    if new_ and n_saved == 1:
+        opt.add_param_group({"params": new_})
+    return opt
+
+
 def _setup_win_value_and_rings(ctx):
     a, dev = ctx.a, ctx.dev
     ctx.CTL_GEN = torch.Generator().manual_seed(4046)
@@ -104,19 +121,15 @@ def _setup_slowplan_and_fight(ctx):
     ctx.FL = FL
     require(fightnet_.is_lever(FL), "the save's fight network is not the lever (layout version {})".format(FL.get("version")))
     FN = fightnet_.make_module(FL).to(dev)
-    FN.load_state_dict({k_: torch.as_tensor(np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_))
-                        for k_, v_ in ctx.FG_CK["model"].items()})
+    fightnet_.load_lever(FN, {k_: torch.as_tensor(np.asarray(v_.detach().cpu().numpy() if hasattr(v_, "detach") else v_))
+                              for k_, v_ in ctx.FG_CK["model"].items()})   # (3.0f S4b: a file without the fight facts' layer: it at zero)
     ctx.FN = FN
     ctx.FN_ACT, ctx.FN_OPP = copy.deepcopy(FN).eval(), copy.deepcopy(FN).eval()
-    ctx.FN_OPT = torch.optim.Adam(FN.parameters(), lr=a.fight22_lr, eps=1e-8)
-    if ctx.FG_CK.get("opt") is not None:
-        ctx.FN_OPT.load_state_dict(ctx.FG_CK["opt"])
+    ctx.FN_OPT = _opt_new_last(FN, "xin.", lambda ps_: torch.optim.Adam(ps_, lr=a.fight22_lr, eps=1e-8), ctx.FG_CK.get("opt"))
     require(float(ctx.E_.DODGE_G) == 1.0, "NOT STARTED: DODGE_G {} (settings/game.toml): the dodge token's gate is the save's (0, open), "
             "set for DODGE_G 1 only".format(ctx.E_.DODGE_G))
     ctx.TRK_L = ctx.H2L["trk22"]
-    ctx.TRK_OPT = torch.optim.Adam(pol.head2.trk.parameters(), lr=a.out22_lr)
-    if ctx.TRK22_OPT_CK is not None:
-        ctx.TRK_OPT.load_state_dict(ctx.TRK22_OPT_CK)
+    ctx.TRK_OPT = _opt_new_last(pol.head2.trk, "x30f.", lambda ps_: torch.optim.Adam(ps_, lr=a.out22_lr), ctx.TRK22_OPT_CK)
     ctx.TRK_GEN = torch.Generator().manual_seed(2203)
     for sd_ in ctx.snaps + ctx.anchors:
         nm_ = ctx.LG_NAME.get(id(sd_))
@@ -187,7 +200,13 @@ def _setup_h2_gates_and_carry(ctx):
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
                      tmg=ctx.TURN_MID_G[0],
-                     bs=belief_.State(ctx.N, ctx.BEL_L, dev))
+                     bs=belief_.State(ctx.N, ctx.BEL_L, dev),
+                     f30=ctx.f30, f30_map_has=ctx.f30_map_has)       # (3.0f, stage S5: the side tables of the first frame; the maps' weapons)
+    ctx.BGEN = torch.Generator().manual_seed(int(a.seed) + 3006)   # (3.0f, card 3b: the body keys' coupling, a stream of its own, as the checks')
+    if hasattr(pol.head2.trk, "x30f"):                      # (3.0f S4b) the tracker's new readouts: the frames of their 5 s windows
+        from teacher import tracker as tracker_
+        ctx.TRK30F_HIST = tracker_.History30f(ctx.N, int(ctx.H2L["trk22"]["h_near"]) + 2 * ctx.T + tracker_.FIGHT_W + 4 * ctx.BK)
+        ctx.TRK30F_NOW, ctx.TRK30F_LASTDONE = {}, None
 
 
 def setup_heads(ctx):

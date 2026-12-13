@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from teacher import btoken as btoken_
+from teacher import fightnet as fightnet_
 from teacher.train import settings30
 from teacher.train.setup_league30 import export_sd, learner_block, save_checkpoint
 
@@ -118,7 +119,7 @@ def pre_rollout(ctx, upd):
         fo_ = ctx.SNAP_FN.get(k_)
         ctx.FN_OPP_ON[0] = fo_ is not None
         if fo_ is not None:
-            ctx.FN_OPP.load_state_dict(fo_[0])
+            fightnet_.load_lever(ctx.FN_OPP, fo_[0])          # (3.0f S4b: a league lever without the fight facts' layer: it at zero)
             ctx.FN_OPP_D[0] = fo_[1]
         else:
             ctx.FN_OPP_D[0] = 0.0

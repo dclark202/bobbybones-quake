@@ -122,7 +122,7 @@ def fg_learn_lever(ctx, FGR, update):
                 torch.nn.utils.clip_grad_norm_(FN.parameters(), 1.0)
                 FN_OPT.step()
                 fightnet_.l2_decay(FN, a.h2_l2, a.fight22_lr, step_mult=1.0, all_layers=bool(a.norm_sum_l2), lever_row_mult=1.0)
-                fightnet_.x30f_decay(FN, a.fight22_lr)               # (3.0f S4b, the card's 3f: the new input layer's decay)
+                fightnet_.x30f_decay(FN, a.fight22_lr, float(a.f30_readout_decay))   # (3.0f, card 3f: the new input layer's decay)
                 L_["v"] += float(lv_)
                 L_["n"] += 1
         with torch.no_grad():

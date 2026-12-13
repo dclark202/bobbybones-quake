@@ -207,7 +207,7 @@ def o22_tracker_learn(ctx, R):
     y30_, m30_ = None, None
     if hasattr(pol.head2.trk, "x30f"):                       # (3.0f S4b) the new readouts' labels on the near rows (none on the control rows)
         t30_ = R.get("trk30f")
-        if t30_ is None:
+        if t30_ is None and nb_ is not None:                 # (3.0f, stage S5: no near rows this rollout, no labels: none asked)
             raise ValueError("the tracker has the new readouts: the rollout must give their labels (R['trk30f'], trk30f_rows)")
         nc_ = int(len(cb_["X"])) if cb_ is not None else 0
         y30_ = torch.cat([t30_[0], torch.zeros(nc_, len(tracker_.OUTS30F))]) if nb_ is not None else torch.zeros(nc_, len(tracker_.OUTS30F))
@@ -224,6 +224,9 @@ def o22_tracker_learn(ctx, R):
         with ctx.PLAN_LOCK:
             loss_ = tracker_.learn(pol.head2.trk, ctx.TRK_OPT, torch.cat(Xs_), torch.cat(Ys_), torch.cat(Ms_), a.out22_lr, dev, ctx.TRK_GEN,
                                    Y30=y30_, M30=m30_)
+            if hasattr(pol.head2.trk, "x30f"):               # (3.0f, card 3f; PRINCIPLES 6.3) the new readouts' last layer: a plain decay
+                with torch.no_grad():
+                    pol.head2.trk.x30f.weight.mul_(1.0 - float(a.out22_lr) * float(a.f30_readout_decay))
         for p_ in pol.head2.trk.parameters():
             p_.grad = None
     st_["tracker"] = dict(acc_.record(), rows_near=int(len(nb_["X"])) if nb_ is not None else 0,

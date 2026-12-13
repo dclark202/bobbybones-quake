@@ -11,7 +11,10 @@ import torch
 from teacher import change_kinds as chgk_
 from teacher import control as control_
 from teacher import fightnet as fightnet_
+from teacher import fill30f as fill30f_
 from teacher import head2 as head2_
+from teacher import head2_train as h2t_
+from teacher import side30f as side30f_
 from teacher import torch_policy as TP
 from teacher import tracker as tracker_
 from teacher import win_value as wv_
@@ -19,6 +22,82 @@ from teacher.train import aux_track30 as AT_
 from teacher.train import draw30 as DRAW30_
 from teacher.train import pre_rollout30 as PR_
 from teacher.train.setup_layout30 import bel_check
+
+
+# ---- (3.0f, stage S5) THE SEAT'S SIDE OF THE SIDE TABLES, one frame at a time (the card's sections 1, 3d, 3e; teacher/fill30f.py). Written as
+# the one seat runner's frame (BUILD.md S4/S6: teacher/seat30f.py, called by the trainer, the checks and the server alike, rule 9): it reads
+# only the game's arrays and the network's answers, and holds per seat the brain's answers of its last tick, the price of a missing weapon,
+# the stack he was short by. Stage S6 moves it to teacher/seat30f.py and has checks/torch_seats.py and server/seat.py call it.
+class Side30f:
+    """per seat: the brain's last answers (fill30f.answers / tracker_answers), whether they are known in this life, his yaw at that tick,
+    the price's fading average [n, 3] and its input as read, the stack he was short by [n]. map_has [n, 3]: the map has the rocket launcher,
+    railgun, lightning gun"""
+
+    def __init__(self, n, map_has):
+        self.n = int(n)
+        self.map_has = np.asarray(map_has, bool)
+        self.price = np.zeros((self.n, 3))
+        self.price_in = np.zeros((self.n, 3))
+        self.short = np.zeros(self.n)
+        self.known = np.zeros(self.n, bool)
+        self.yaw_tick = np.zeros(self.n)
+        self.ans = None
+        self.trk = np.zeros((self.n, len(tracker_.OUTS)))
+        self.trk_x = np.zeros((self.n, len(tracker_.OUTS30F)))
+        self.sit = self.sit_known = None
+
+    def end_life(self, gone):
+        """a death or a round's end: the brain's answers are no longer known in this life"""
+        self.known &= ~np.asarray(gone, bool)
+
+    def tables(self, A, yaw_now, pitch_now, tables, x=None, x_names=None):
+        """the frame's tables as the network reads them (side30f.pack), the brain's placeholders filled from its last answers
+        (fill30f.fill) on copies of the game's arrays A (wrows, wrows_add, wrows_known, erows, erows_known, sit, sit_known)"""
+        import situation as SI_                              # (the game's: the trainer has game/ on its path)
+        sit, sk = np.array(A["sit"], np.float64), np.array(A["sit_known"], np.float64)
+        er, ek = np.array(A["erows"], np.float64), np.array(A["erows_known"], np.float64)
+        if self.ans is not None:
+            seen = sit[:, SI_.IX["the enemy seen now"]] > 0.5
+            fill30f_.fill(sit, sk, er, ek, self.ans, self.known, seen, yaw_now, pitch_now, self.yaw_tick)
+        self.sit, self.sit_known = sit.astype(np.float32), sk.astype(np.float32)
+        src = SimpleNamespace(wrows=A["wrows"], wrows_add=A["wrows_add"], wrows_known=A["wrows_known"], erows=er.astype(np.float32),
+                              erows_known=ek.astype(np.float32), sit=self.sit, sit_known=self.sit_known)
+        return side30f_.pack(src, tables, x=x, x_names=x_names)
+
+    def tick(self, net, sb, tin, ah_L, yaw, trk_mod):
+        """the brain ticked: its answers held for the fill until the next tick"""
+        ans = fill30f_.answers(net, sb, ah_L)
+        self.trk, self.trk_x = fill30f_.tracker_answers(trk_mod, tin)
+        ans.update(trk=self.trk, trk_x=self.trk_x)
+        self.ans = ans
+        self.yaw_tick = np.asarray(yaw, np.float64).copy()
+        self.known[:] = True
+
+    def after_step(self, efp_r, trow, owned_ix, ammo_ix, alive, in_view, game_start, lost_now):
+        """after the network's step: the price fed by the every-frame part's worth (damage points), faded; the stack short. trow [n, 9, cols]
+        his rows as read (owned and ammo by their columns: a weapon with an ammo share of 0 he lacks)"""
+        has = np.asarray(trow[:, :, owned_ix]) > 0.5
+        ammo = (np.asarray(trow[:, :, ammo_ix]) > 0.0).astype(np.float64)
+        est = np.asarray(efp_r[..., 0], np.float64) * 100.0
+        self.price = fill30f_.price_step(self.price, est, has, ammo, alive, in_view, game_start)
+        self.price_in = fill30f_.price_input(self.price, has, ammo, self.map_has)
+        self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
+
+    def h2_seat(self):
+        return fill30f_.h2_seat(self.price_in, self.short, self.trk, self.trk_x)
+
+    def lever_seat(self):
+        return fill30f_.lever_seat(self.price_in, self.short, self.sit, self.sit_known, self.trk_x)
+
+
+def f30_pack_known(trow, terow, tsit, nv):
+    """the stored form of the tables (the learner reads them back to the bit): the values in half precision (pack already rounded them) and
+    every known flag (0 or 1) packed in bits. nv: the values' widths (row, erow, sit) -> (row values, erow values, sit values, bits)"""
+    kn = np.concatenate([trow[..., nv[0]:].reshape(len(trow), -1), terow[..., nv[1]:].reshape(len(terow), -1), tsit[..., nv[2]:]], 1)
+    if not np.isin(kn, (0.0, 1.0)).all():
+        raise ValueError("a known flag of the side tables is not 0 or 1: the stored bits would not be what the network read")
+    return (trow[..., :nv[0]].astype(np.float16), terow[..., :nv[1]].astype(np.float16), tsit[..., :nv[2]].astype(np.float16),
+            np.packbits(kn.astype(bool), axis=1))
 
 
 def _ensure_trk_rings(ctx, upd):
@@ -219,12 +298,72 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_wpn = torch.zeros(T, N, dtype=torch.int8, device=dev) if rs.MA_V2 else None    # (3.0e, card 18) the weapon that played, and its
     rs.b_wrow = torch.zeros(T, N, rs.wrows.shape[-1], dtype=torch.float16) if rs.MA_V2 else None   # row as read (on the host, as b_lx),
     rs.b_waft = torch.zeros(T, N, rs.AFTER_W, dtype=torch.float16) if rs.MA_V2 else None    # and the trigger's facts after the turn (W-128)
+    rs.f30_arr = C.get("f30")                                # (3.0f, stage S5) the game's side tables and perceived shots of this frame
+    rs.AUXI_ = {c_: i_ for i_, c_ in enumerate(E_.AUX_COLS)}
+    rs.F30_LOST = C.get("f30_lost") if C.get("f30_lost") is not None else np.zeros(N, bool)
+    rs.F30 = bool(net.plays_f30())                           # (3.0f, stage S5) his network's side part plays: the tables, the labels, the signals
+    if rs.F30:
+        _init_f30(ctx, rs, net, C, T, N, dev)
     rs.D30_ = torch.zeros(24, dtype=torch.float64, device=dev)
     rs.WKEEP_ = torch.zeros(2, 2, dtype=torch.float64, device=dev)   # (3.0e, a readout) the weapon key's p(no switch), by kind of round
     rs.TMU_ = None
     rs.ALLN_ = torch.arange(N, device=dev)
     rs.ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
     return rs
+
+
+def _init_f30(ctx, rs, net, C, T, N, dev):
+    """(3.0f, stage S5) a rollout's buffers of the side tables as read, the every-frame part's answers as read, the brain's shot counts, the
+    trigger's facts (fire_ready, the trigger played, the fire's mask), the weapon finger free; the seat runner from the carry"""
+    rs.f30_arr = C["f30"]
+    rs.FS = C.get("f30_seats")
+    if rs.FS is None:
+        rs.FS = C["f30_seats"] = Side30f(N, C["f30_map_has"])
+    cfg = net.side.cfg
+    tb = cfg["tables"]
+    rs.F30_NV = (len(tb["row"]), len(tb["erow"]), len(tb["sit"]))
+    rs.F30_KB = (9 * rs.F30_NV[0] + 9 * rs.F30_NV[1] + rs.F30_NV[2] + 7) // 8
+    rs.F30_OWN = list(tb["row"]).index("owned")
+    rs.F30_AMMO = list(tb["row"]).index("ammo")
+    rs.F30_TOWN = tb.get("town") is not None
+    net.side.wfade.fill_(float(ctx.a.wfade))                 # (ANSWERS 5) the old weapon scores' share this rollout plays (the run's clock)
+    rs.f_trow = torch.zeros(T, N, 9, rs.F30_NV[0], dtype=torch.float16)
+    rs.f_terow = torch.zeros(T, N, 9, rs.F30_NV[1], dtype=torch.float16)
+    rs.f_tsit = torch.zeros(T, N, rs.F30_NV[2], dtype=torch.float16)
+    rs.f_known = torch.zeros(T, N, rs.F30_KB, dtype=torch.uint8)
+    rs.f_efp = torch.zeros(T, N, 9, 2, dtype=torch.float16)
+    rs.f_shot = torch.zeros(T, N, 9, dtype=torch.int8)
+    rs.f_ready = torch.zeros(T, N, dtype=torch.bool, device=dev)
+    rs.f_kind = torch.zeros(T, N, dtype=torch.int8, device=dev)
+    rs.f_mask = torch.ones(T, N, dtype=torch.bool, device=dev)
+    rs.f_wfree = torch.zeros(T, N, dtype=torch.bool, device=dev)
+    rs.f_price = torch.zeros(T, N, 3, dtype=torch.float16)
+    rs.f_owned = torch.zeros(T, N, 9, dtype=torch.bool)
+    rs.FX30_ = torch.zeros(T // ctx.BK, rs.NM_F, fightnet_.x30f_width(ctx.FL), dtype=torch.float16) if fightnet_.x30f_width(ctx.FL) else None
+    rs.F30_LT = torch.zeros(6, dtype=torch.float64, device=dev)   # (the movement part's add on threat frames: n, body, all; off threat: n, body, all)
+    rs.F30_GS = np.ones(N, bool)                             # (a game's start: the price's and the stack's reset; the carry's first frame counts)
+    if C.get("f30_gs") is not None:
+        rs.F30_GS = C["f30_gs"]
+    rs.F30_SECS = dict(tables=0.0, seat=0.0)
+
+
+def _f30_tables(ctx, rs, net, xc_np, t):
+    """(3.0f, stage S5) this frame's tables, filled and packed (the seat runner), stored; -> the network's side tuple on the card"""
+    import time as time_
+    t0_ = time_.perf_counter()
+    yaw_ = rs.aux[:, rs.AUXI_["yaw"]]
+    pit_ = rs.aux[:, rs.AUXI_["pitch"]]
+    tb = net.side.cfg["tables"]
+    pk = rs.FS.tables(dict(rs.f30_arr, wrows=rs.wrows), yaw_, pit_, tb,
+                      x=xc_np if rs.F30_TOWN else None, x_names=ctx.INPUT_NAMES_CK if rs.F30_TOWN else None)
+    rv, ev, sv, kb = f30_pack_known(pk[0], pk[1], pk[2], rs.F30_NV)
+    rs.f_trow[t], rs.f_terow[t], rs.f_tsit[t] = torch.from_numpy(rv), torch.from_numpy(ev), torch.from_numpy(sv)
+    rs.f_known[t] = torch.from_numpy(kb)
+    rs.f_shot[t] = torch.from_numpy(np.asarray(rs.f30_arr["fr_shot"]) > 0.5).to(torch.int8)
+    rs.f_owned[t] = torch.from_numpy(pk[0][:, :, rs.F30_OWN] > 0.5)
+    rs.F30_PK = pk
+    rs.F30_SECS["tables"] += time_.perf_counter() - t0_
+    return tuple(torch.from_numpy(np.ascontiguousarray(a_)).to(ctx.dev) for a_ in pk)
 
 
 def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
@@ -246,13 +385,40 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     rs.b_tabs[t] = tab_h_
     tab_ = tab_h_.to(dev)
     O22_FR = rs.O22_NOW
+    side_ = _f30_tables(ctx, rs, net, xc_.numpy(), t) if rs.F30 else None   # (3.0f, stage S5) the side tables as the network reads them
     with torch.no_grad():
-        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=tab_)
+        logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=tab_, side=side_)
+        f30n_ = net.f30 if rs.F30 else None
+        if rs.F30:                                           # (3.0f) the every-frame part's answers as read; the price, the stack short
+            import time as time_
+            t1_ = time_.perf_counter()
+            efp_np = f30n_["efp_r"].float().cpu().numpy()
+            rs.f_efp[t] = torch.from_numpy(efp_np).half()
+            al_np = (rs.FG_["st"][:, 5] > 0).cpu().numpy()
+            rs.FS.after_step(efp_np, rs.F30_PK[0], rs.F30_OWN, rs.F30_AMMO, al_np, rs.aux[:, rs.AUXI_["en_in_view"]] > 0.5, rs.F30_GS,
+                             rs.F30_LOST)
+            rs.f_price[t] = torch.from_numpy(rs.FS.price_in).half()
+            rs.F30_SECS["seat"] += time_.perf_counter() - t1_
+            if net.legs_add is not None:                     # (the dodge's readout, card 2e: the movement part's add on threat frames)
+                la_ = net.legs_add.float()
+                sit_np = rs.FS.sit
+                import situation as SI_
+                shell_ = (rs.FS.sit_known[:, SI_.IX["the nearest enemy shell: seconds to its closest pass"]] > 0.5) & (
+                    sit_np[:, SI_.IX["the nearest enemy shell: seconds to its closest pass"]] * 2.0 < 0.3)
+                thr_ = torch.from_numpy((rs.aux[:, rs.AUXI_["en_in_view"]] > 0.5) | shell_).to(ctx.dev) & rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
+                oth_ = ~thr_ & rs.MINE_F & (rs.FG_["st"][:, 5] > 0)
+                bn_, an_ = la_[:, :9].norm(dim=-1).double(), la_.norm(dim=-1).double()
+                rs.F30_LT += torch.stack([thr_.sum().double(), (bn_ * thr_).sum(), (an_ * thr_).sum(),
+                                          oth_.sum().double(), (bn_ * oth_).sum(), (an_ * oth_).sum()])
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
             rs.b_vh[t] = head2_.value(net.head2, ctx.H2S.s, rs.h)
             s_keep_, s_keep_o_ = ctx.H2S.s, ctx.H2O.s
-        bt_ = rs.BS_ is not None and rs.BS_.frame(net.belief, x, (t + 1) % BK == 0)
+        shots_ = (torch.from_numpy(np.asarray(rs.f30_arr["fr_shot"], np.float32)).to(dev)   # (3.0f S4b: the brain's shot count)
+                  if (rs.f30_arr is not None and hasattr(net.belief, "shots")) else None)
+        bt_ = rs.BS_ is not None and rs.BS_.frame(net.belief, x, (t + 1) % BK == 0, shots=shots_)
+        if bt_ and rs.F30:                                   # (3.0f) the brain ticked: its answers held for the block's fill
+            rs.FS.tick(net, rs.BS_.s, tracker_.inp(ctx.TRK_L, rs.BS_.s, x), ctx.AH_L, rs.aux[:, rs.AUXI_["yaw"]], net.head2.trk)
         if bt_ and not ctx.O22_OFF[0]:
             try:
                 if ctx.TRK_RING[0].kept(ctx.TRK_G0[upd] + t):
@@ -261,6 +427,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                     tr_ = torch.stack([o_f_[rs.FOE_, 0] / 100.0, o_f_[rs.FOE_, 1] / 100.0, o_f_[:, 2] / 100.0,
                                        o_f_[:, 3] / 100.0, o_f_[:, 4], al_[rs.FOE_], al_], 1)
                     ctx.TRK_RING[0].push(ctx.TRK_G0[upd] + t, torch.cat([tracker_.inp(ctx.TRK_L, rs.BS_.s, x).cpu(), tr_], 1))
+                    if hasattr(net.head2.trk, "x30f"):       # (3.0f S4b) the new readouts' labels of the moment, at the kept row's frame
+                        AT_.trk30f_put_now(ctx, ctx.TRK_G0[upd] + t, rs.aux)
                 if ctx.TRKC_RING[0].kept(ctx.TRK_G0[upd] + t):
                     ctx.TRKC_RING[0].push(ctx.TRK_G0[upd] + t, x[:, torch.as_tensor(ctx.TRK_L["obs_cols"], dtype=torch.long, device=dev)])
             except Exception:
@@ -272,12 +440,13 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rd_ = dict(brain=sb_, trk=net.track(sb_), trz=net.trackz(sb_) if ctx.TRZ else None,
                        ahead=net.ahead(sb_) if ctx.AH else None, obs=x)
             GU_ = head2_.goal_u(ctx.H2L, rs.HD_["kf"], rs.HD_["on"]) if (ctx.HELD and head2_.has_goal(ctx.H2L)) else None
-            u2_ = head2_.feats(ctx.H2L, hands=rs.h, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)), goal=GU_, **rd_)
+            x30h_ = (torch.from_numpy(rs.FS.h2_seat()).to(dev) if (rs.F30 and head2_.has_x30f(net.head2)) else None)   # (3.0f) the item facts
+            u2_ = head2_.feats(ctx.H2L, hands=rs.h, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)), goal=GU_, x30f=x30h_, **rd_)
             rs.b_u2[t // BK] = u2_.half().cpu()
             ctx.H2S.tick(net.head2, u2_)
             if has_snaps and onet.h2_open:
                 ctx.H2O.tick(onet.head2, head2_.feats(ctx.H2L, hands=rs.h_opp, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)),
-                                                      goal=GU_, **rd_))
+                                                      goal=GU_, x30f=x30h_, **rd_))
         if bt_ and rs.TOK_ is not None:
             rs.TOK_.answer(None, net.track(rs.BS_.s).float().cpu().numpy(),
                            net.trackz(rs.BS_.s).float().cpu().numpy() if ctx.TRZ else None, pose_, zm_)
@@ -297,7 +466,11 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                 rs.PL_ = torch.where(rfp_[:, None, None], od_, rs.PL_)
             rs.PREF_ = rs.PREF_ | rfp_
             rs.TL0_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float().clone()
-            pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, rs.PFLS_)
+            fl_ = rs.PFLS_
+            if rs.F30:                                       # (3.0f, card 3e) the rail target's floor where his rail price is above zero
+                prg_ = torch.from_numpy(rs.FS.price_in[:, 1].astype(np.float32)).to(dev) * rs.MINE_P
+                fl_ = h2t_.target_floor(rs.PFLS_ if torch.is_tensor(rs.PFLS_) else float(rs.PFLS_), prg_, rs.NI_H).to(dev)
+            pv_ = head2_.pull_vec(rs.PL_.gather(1, rs.PHS_[:, None, None].expand(-1, 1, rs.NI_H)).squeeze(1), rs.PGS_, fl_)
             logits = head2_.add_bias(logits, pv_ * rs.MINE_P[:, None], ctx.HD_I0)
             rs.b_pull[t] = (pv_ * rs.MINE_P[:, None]).half()
             rs.b_xp[t] = x[rs.PRF_].float()
@@ -312,13 +485,20 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             xr_f = fightnet_.raw_lever(ctx.FL, rs.BS_.s, trr_f, x, torch.log_softmax(rs.TL0_, -1), s_keep_,
                                        rs.h[:, :ctx.H], kfp_[:, 2].long(), kfp_[:, 0], torch)
             xn_f = fightnet_.norm_in(ctx.FL, xr_f, torch)
-            L_f, V_f = ctx.FN_ACT(xn_f)
+            x30_f = None
+            if fightnet_.x30f_width(ctx.FL):                 # (3.0f) the fight facts (the league's lever reads them through its own layer)
+                seat_f = rs.FS.lever_seat() if rs.F30 else np.zeros((N, len(ctx.FL["x30f"]["seat"])), np.float32)
+                x30_f = fightnet_.lever_x30f(ctx.FL, x, torch.from_numpy(seat_f))
+                if rs.F30:
+                    rs.FX30_[j_f] = x30_f[rs.MI_F].half().cpu()
+            L_f, V_f = ctx.FN_ACT(xn_f, x30_f) if x30_f is not None else ctx.FN_ACT(xn_f)
             rs.FC_[46] += (~torch.isfinite(L_f)).sum() + (~torch.isfinite(V_f)).sum()
             if not bool(torch.isfinite(L_f).all()):
                 print("MAJOR PROBLEM: the lever is not finite on {} seats".format(int((~torch.isfinite(L_f)).sum())), flush=True)
                 L_f, V_f = torch.nan_to_num(L_f), torch.nan_to_num(V_f)
             rs.FG_["lev"] = torch.where(rs.MINE_F, L_f.float(), torch.zeros_like(rs.FG_["lev"]))
             rs.FG_["xo"] = (xr_f, None, None, trr_f)
+            rs.FG_["x30"] = x30_f
             rs.FX_[j_f] = xn_f[rs.MI_F].half().cpu()
             rs.FV_[j_f] = V_f[rs.MI_F].float()
             pe_f = rs.MI_F[(torch.arange(rs.NM_F, device=dev) % max(1, int(a.fight_pass_every))) == (j_f % max(1, int(a.fight_pass_every)))]
@@ -363,9 +543,10 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         lo_s = None
         if has_snaps and len(SNAP_IDX) > 0:
             g2_o_ = tuple(t_[SNAP_IDX] if t_ is not None else None for t_ in ctx.H2O.adds(onet.head2)) if (ctx.H2 and onet.h2_open) else None
-            lo_s, _, h_o_ = onet.step(x[SNAP_IDX], rs.h_opp[SNAP_IDX],
+            so_ = tuple(a_[SNAP_IDX] for a_ in side_) if (side_ is not None and onet.plays_f30()) else None   # (3.0f: a league file
+            lo_s, _, h_o_ = onet.step(x[SNAP_IDX], rs.h_opp[SNAP_IDX],                               # of 3.0f's shape reads the tables too)
                                       xl=xlu_[SNAP_IDX],
-                                      bt=(bt_t[SNAP_IDX] if bt_t is not None else None), g2=g2_o_, absent=tab_[SNAP_IDX])
+                                      bt=(bt_t[SNAP_IDX] if bt_t is not None else None), g2=g2_o_, absent=tab_[SNAP_IDX], side=so_)
             rs.h_opp[SNAP_IDX] = h_o_
             if rs.PIH_PLAY and rs.PO_ON:
                 lo_s = head2_.add_bias(lo_s, PVO_[SNAP_IDX], ctx.HD_I0)
@@ -379,18 +560,31 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                 xr_o[:, o1_:o1_ + int(ctx.H2L["size"])] = s_keep_o_[SNAP_IDX].float()
                 o2_ = o1_ + int(ctx.H2L["size"])
                 xr_o[:, o2_:o2_ + ctx.H] = rs.h_opp[SNAP_IDX, :ctx.H].float()
-                Lo_, _ = ctx.FN_OPP(fightnet_.norm_in(ctx.FL, xr_o, torch))
+                xo30_ = rs.FG_.get("x30")
+                Lo_, _ = (ctx.FN_OPP(fightnet_.norm_in(ctx.FL, xr_o, torch), xo30_[SNAP_IDX]) if xo30_ is not None
+                          else ctx.FN_OPP(fightnet_.norm_in(ctx.FL, xr_o, torch)))
                 rs.FG_["lev"][SNAP_IDX] = torch.nan_to_num(Lo_.float())
             elif not rs.FGO_:
                 rs.FG_["lev"][SNAP_IDX] = 0.0
             rs.FG_["levadd"][SNAP_IDX] = fightnet_.lever_add(rs.FG_["lev"][SNAP_IDX], float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0, torch)
             lo_s = head2_.add_bias(lo_s, fightnet_.lever_vec(rs.FG_["levadd"][SNAP_IDX], ctx.ACTION_DIMS[ctx.I_HEAD], torch), ctx.HD_I0)
-        G30_ = [DRAW30_.Group(logits, net.zl, net.move_aim if ctx.MA_ON else None, rs.ALLN_, ~ctx.snap_players if has_snaps else rs.ALLT_, rs.DR_[0])]
+        G30_ = [DRAW30_.Group(logits, net.zl, net.move_aim if ctx.MA_ON else None, rs.ALLN_, ~ctx.snap_players if has_snaps else rs.ALLT_, rs.DR_[0],
+                              f30=f30n_)]
         if has_snaps and len(SNAP_IDX) > 0:
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
-                                      torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1]))
+                                      torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1],
+                                      f30=onet.f30 if (so_ is not None) else None))
+        if rs.F30:                                           # (3.0f, card 3a) the weapon finger free: a weapon key can be pressed this frame
+            wkh_ = rs.FING_.wkey_hold                        # (none yet: every finger free, as game/game_keys.py starts it at 4)
+            rs.f_wfree[t] = (torch.ones(N, dtype=torch.bool, device=dev) if wkh_ is None
+                             else torch.from_numpy(np.asarray(wkh_) + 1 >= 4).to(dev))
         D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, ctx.DGEN, ctx.TURN_T, ctx.PITCH_T,
-                              rows=rs.wrows, aims=rs.waim)
+                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
+                              body_gen=(ctx.BGEN if rs.F30 else None))
+        if rs.F30 and D30O_["ready"] is not None:           # (3.0f, card 3c) the trigger's facts as played
+            rs.f_ready[t] = torch.from_numpy(np.asarray(D30O_["ready"], bool)).to(dev)
+            rs.f_kind[t] = D30O_["fire_kind"].to(dev)
+            rs.f_mask[t] = D30O_["fire_mask"].to(dev)
         act, rs.DZ_ = D30O_["act"], D30O_["lean"]
         if ctx.MA_ON:
             rs.b_kp[t] = torch.from_numpy(D30O_["keys"]).to(device=dev, dtype=torch.int8)

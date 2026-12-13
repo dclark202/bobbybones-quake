@@ -123,7 +123,12 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
             ShmArraySpec("aux", f["aux"].shape, f["aux"].dtype),
-        ])
+        ] + [ShmArraySpec(k_, v_.shape, v_.dtype) for k_, v_ in (f.get("f30") or {}).items()])   # (3.0f, stage S5: worker30.F30_SHM)
+    f30_ = [f.get("f30") is not None for f in first]
+    if any(f30_) and not all(f30_):
+        raise SystemExit("NOT STARTED: some workers' games make the side tables and some do not (SIDE_TABLES)")
+    from teacher.train.worker30 import F30_SHM
+    ctx.SHM_F30 = tuple(F30_SHM) if all(f30_) else ()
     ctx.shm_pool = ShmPool(worker_specs)
     for p, desc in zip(pipes, ctx.shm_pool.descriptors):
         p.send(("shm", desc))
@@ -326,6 +331,8 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.wrows = np.concatenate([f["wrows"] for f in first])  # (3.0e, card 18: the weapon rows of the first frame,
     ctx.waim = np.concatenate([f["waim"] for f in first])    # and the aim points' raw numbers)
     ctx.tabsent = np.concatenate([f["tabsent"] for f in first])   # (3.0e, change 19: the targets that lead nowhere for each seat this round)
+    ctx.f30 = ({k_: np.concatenate([f["f30"][k_] for f in first]) for k_ in ctx.SHM_F30} if ctx.SHM_F30 else None)   # (3.0f, stage S5)
+    ctx.f30_map_has = np.concatenate([np.tile(f["f30_map_has"][None], (len(f["obs"]), 1)) for f in first])
     ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
     ctx.N, ctx.H = len(ctx.obs), a.hidden

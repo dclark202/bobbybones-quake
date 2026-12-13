@@ -68,7 +68,7 @@ def main():
     src = open(os.path.join(ROOT, "teacher", "train", "rollout_step30.py"), encoding="utf-8").read()
     src_l = open(os.path.join(ROOT, "teacher", "train", "setup_league30.py"), encoding="utf-8").read()
     src_p = open(os.path.join(ROOT, "teacher", "train", "pre_rollout30.py"), encoding="utf-8").read()
-    C.check("rs.PFLS_ = (rs.PFL_ if rs.PFLO_ == rs.PFL_" in src and "rs.PGS_, rs.PFLS_)" in src and "ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)" in src_l
+    C.check("rs.PFLS_ = (rs.PFL_ if rs.PFLO_ == rs.PFL_" in src and "fl_ = rs.PFLS_" in src and "rs.PGS_, fl_)" in src and "ctx.SNAP_FLOOR[k_] = TP.pull_floor(ck_)" in src_l
             and "ctx.OPP_FLOOR[0] = float(ctx.SNAP_FLOOR.get(k_" in src_p,
             "the rollout's floor a seat: his the trainer's, a league seat's its league file's own (setup_league30, pre_rollout30)")
     from teacher.train import settings30

@@ -13,6 +13,7 @@ from teacher import win_value as wv_
 from teacher.train import aux_fight30 as AF_
 from teacher.train import aux_track30 as AT_
 from teacher.train.metrics_build30 import add_aux_and_track_rec, add_head2_pull_rec, build_base_rec
+from teacher.train import metrics_30f as M30F_
 from teacher.train.metrics_tail30 import add_unify_and_tail_rec
 from teacher.train.pre_rollout30 import run_check
 from teacher.train.setup_league30 import keep_nolgpg_anchor, save_checkpoint
@@ -105,6 +106,7 @@ def emit_metrics(ctx, u):
     add_head2_pull_rec(ctx, u, rec)
     add_aux_and_track_rec(ctx, u, rec)
     add_unify_and_tail_rec(ctx, u, rec, t_end)
+    M30F_.record(ctx, u, rec)                                # (3.0f, stage S5) the 3.0f network's readouts, rec["d30f"]
     ctx.log.write(json.dumps(rec) + "\n")
     ctx.log.flush()
     print("update {} done: run-update {}{}".format(

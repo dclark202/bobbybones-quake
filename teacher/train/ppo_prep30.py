@@ -12,6 +12,7 @@ import torch
 from teacher import ahead as ahead_
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
+from teacher import side30f as side30f_
 from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
@@ -30,10 +31,38 @@ def played_at(ctx, u):
     if ctx.RF:
         pol.rfg = u.RFG_R
     pol.turn_mid_g = u.TMG_R
+    if getattr(u, "F30R", None) is not None:                  # (3.0f) the old weapon scores' share the rollout played (ANSWERS 5)
+        pol.side.wfade.fill_(float(u.F30R["wfade"]))
 
 
-def h2pi_(ctx, u, hs_):
+def f30_tables(ctx, u, chunk, xs_):
+    """(3.0f, stage S5) the side tables of the seats `chunk` as the rollout's step read them [T, n, ...] on the card: the stored values and
+    known bits back to the network's (trow, terow, tsit), and his own facts (town) from his stored inputs xs_ [T, n, inputs] by name, as the
+    step's pack made them (side30f.town_table: the same columns, rounded to half precision, known 1)"""
+    F3 = u.F30R
+    ci_ = ctx30.hchunk(ctx, chunk)
+    R_, E_, S_ = F3["nv"]
+    rv = ctx30.hsel(ctx, F3["trow"], 1, chunk, ci_).float()
+    ev = ctx30.hsel(ctx, F3["terow"], 1, chunk, ci_).float()
+    sv = ctx30.hsel(ctx, F3["tsit"], 1, chunk, ci_).float()
+    from teacher.train.cf_loss30f import unpack_bits
+    kn = unpack_bits(ctx30.hsel(ctx, F3["known"], 1, chunk, ci_), 9 * R_ + 9 * E_ + S_)
+    T_, n_ = kn.shape[0], kn.shape[1]
+    trow = torch.cat([rv, kn[..., :9 * R_].reshape(T_, n_, 9, R_)], -1)
+    terow = torch.cat([ev, kn[..., 9 * R_:9 * R_ + 9 * E_].reshape(T_, n_, 9, E_)], -1)
+    tsit = torch.cat([sv, kn[..., 9 * R_ + 9 * E_:]], -1)
+    town = None
+    if F3["town"]:
+        cols = torch.as_tensor(side30f_.town_cols(ctx.INPUT_NAMES_CK, ctx.pol.side.cfg["tables"]["town"]), device=xs_.device)
+        v_ = xs_[..., cols].half().float()
+        town = torch.cat([v_, torch.ones_like(v_)], -1)
+    return trow, terow, tsit, town
+
+
+def h2pi_(ctx, u, hs_, f3=None):
     lg_ = ctx.pol.pi(hs_)
+    if f3 is not None:                                       # (3.0f) the old weapon rows held, the click trigger's base (side30f.pi_scores)
+        lg_, f3["cb"] = side30f_.pi_scores(ctx.pol, lg_, hs_)
     if ctx.H2:
         ho2_ = u.HO2_[0]
         ho2_["hands_int"] = lg_[..., ctx.HD_I0:ctx.HD_I0 + int(ctx.H2L["n_target"])].detach()
@@ -62,13 +91,21 @@ def played_rows(ctx, u, chunk):
 
 
 def seq_pass(ctx, u, chunk, hh, xs_over=None):
-    """Run encoder, attention, head2 sequence, GRU, and policy/value heads for one player chunk."""
+    """Run encoder, attention, head2 sequence, GRU, and policy/value heads for one player chunk. (3.0f) For a network whose side part plays:
+    the side tables as stored (f30_tables), the side features' add to his memory's input, the held old weapon rows and the chooser on the
+    weapon key, the version-3 part's scores (move_aim.learn_scores with the reading layers' input, the click trigger's base and fire_ready
+    as played), the every-frame part on his memory before each frame (its lesson); what the signals read left in u.F3X[0]"""
     pol, dev, T = ctx.pol, ctx.dev, ctx.T
+    f3 = {} if (getattr(u, "F30R", None) is not None and pol.plays_f30()) else None
     xs_ = ctx30.hsel(ctx, u.b_obs, 0, chunk).float().transpose(0, 1).contiguous()
     if xs_over is not None:
         xs_ = xs_over.float()
     if ctx.BEL:
         u.XS_[0] = xs_
+    if f3 is not None:
+        f3["trow"], f3["terow"], f3["tsit"], f3["town"] = f30_tables(ctx, u, chunk, xs_)
+        f3["efp_r"] = ctx30.hsel(ctx, u.F30R["efp"], 1, chunk).float()
+        f3["sf"], _ = side30f_.side_inputs(pol, f3["trow"], f3["terow"], f3["tsit"], f3["efp_r"], f3["town"])
     xs_in_ = xs_                                             # (3.0e) his inputs as stored, read by the weapon keys' mask
     xs_ = pol.hx(xs_)
     e_ = pol.enc(xs_)
@@ -89,8 +126,12 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         ho2_["out"] = None
         ho2_["lev"] = fightnet_.lever_vec(u.B_LEV[:, chunk].float(), ctx.ACTION_DIMS[ctx.I_HEAD], torch) if u.B_LEV is not None else None
         u.HO2_[0] = ho2_
+    if f3 is not None:                                       # (3.0f) the side features' add to his memory's input (after every add, as the step)
+        eg_ = eg_ + pol.side.mem(f3["sf"])
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
-    lg_in_ = h2pi_(ctx, u, hs_a)
+    lg_in_ = h2pi_(ctx, u, hs_a, f3)
+    if f3 is not None:                                       # (3.0f, card 3a) the weapon key: the old scores x wfade + the chooser's
+        lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
     lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
@@ -101,8 +142,25 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     if ctx.MA_ON:
         ac_ = u.b_act[:, chunk]
         wr_, wp_, wa_ = played_rows(ctx, u, chunk)
-        lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
-                                   ac_[..., 3], ac_[..., 4], ctx.TURN_T, ctx.PITCH_T, row=wr_, wpn=wp_, after=wa_)
+        if f3 is None:
+            lg_out_ = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype),
+                                       ac_[..., 3], ac_[..., 4], ctx.TURN_T, ctx.PITCH_T, row=wr_, wpn=wp_, after=wa_)
+        else:                                                # (3.0f, cards 3b, 3c) the reading layers, the click trigger, the forced-off fire
+            f3["row_full"] = f3["trow"].gather(2, wp_.clamp(0, 8)[..., None, None].expand(-1, -1, 1, f3["trow"].shape[-1])).squeeze(2)
+            f3["rd"] = side30f_.reader_input(f3["sf"], f3["row_full"])
+            f3["ready"] = u.F30R["ready"][:, chunk]
+            f3["p11"] = MA_.eleven(u.B_KP[:, chunk]).to(hs_a.dtype)
+            f3["row"], f3["wpn"], f3["after"] = wr_, wp_, wa_
+            lg_out_, f3["click"], f3["fmask"] = MA_.learn_scores(pol.move_aim, lg_out_, hs_a, f3["p11"], ac_[..., 3], ac_[..., 4],
+                                                                 ctx.TURN_T, ctx.PITCH_T, row=wr_, wpn=wp_, after=wa_, rd=f3["rd"],
+                                                                 click_base=f3["cb"], ready=f3["ready"])
+    if f3 is not None:                                       # (3.0f, card 3d) the every-frame part on his memory before each frame (its lesson)
+        dn_ = u.b_done[:, chunk]
+        hp_ = torch.cat([hh[None].to(hs_a.dtype), hs_a[:-1] * (1.0 - dn_[:-1])[..., None]], 0)
+        bt3_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).float()
+        f3["efp"] = pol.side.efp(hp_, bt3_, f3["trow"], f3["terow"], f3["tsit"])
+        f3["hs"] = hs_a
+        u.F3X[0] = f3
     v_out_ = ctx.pol.v(hs_a).squeeze(-1)
     v2_out_ = pol.v2(hs_a)
     return lg_out_.float(), v_out_.float(), hs_a.float(), (v2_out_.float() if v2_out_ is not None else None)
@@ -135,13 +193,23 @@ def _gae(ctx, u):
     return adv, ret, ret2, long_c, long_gap
 
 
+def f30_masks(u, chunk, hm):
+    """(3.0f, card 3c) the fire output left out on a click weapon's frames forced off (the stored fire_mask), on the head masks hm"""
+    if getattr(u, "F30R", None) is None:
+        return hm
+    fm_ = u.F30R["mask"][:, chunk].float()
+    hm = list(hm)
+    hm[5] = fm_ if hm[5] is None else hm[5] * fm_
+    return hm
+
+
 def _logp_err(ctx, u, lgp_, ch_d_, wpm_):
     """(3.0e, card 18) the learner's log-probability of every frame's whole action (each output under its mask, and the legs'), worked
     out from what the rollout stored with the weights it played (lgp_: seq_pass's scores of the seats ch_d_ under the played state),
     against the one the rollout stored (b_logp) -> dict(max_err, mean_err, frames) over his learning frames (wpm_). The played and the
     recomputed scores are one computation (draw30.frame and move_aim.learn_scores: the keys, the weapon and its row as played)"""
     with torch.no_grad():
-        hm_ = head_masks(ctx, u.b_dec[:, ch_d_], u.b_live[:, ch_d_], u.b_lo[:, ch_d_], u.b_act[:, ch_d_])
+        hm_ = f30_masks(u, ch_d_, head_masks(ctx, u.b_dec[:, ch_d_], u.b_live[:, ch_d_], u.b_lo[:, ch_d_], u.b_act[:, ch_d_]))
         lp_ = 0
         for j, dd in enumerate(TP.dists(lgp_)):
             lp_ = lp_ + dd.log_prob(u.b_act[:, ch_d_, j]) * (1.0 if hm_[j] is None else hm_[j])
@@ -197,6 +265,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         ctx.PLAN_ST[0] = R.get("plan")
     u.B_KP = R.get("b_kp")
     u.B_WPN, u.B_WROW, u.B_WAFT = R.get("b_wpn"), R.get("b_wrow"), R.get("b_waft")   # (3.0e, card 18) the weapon that played, its row
+    u.F30R = R.get("f30")                                    # (3.0f, stage S5) the side tables, labels and trigger facts as played
+    u.F3X = [None]
     u.B_TABS = R.get("b_tabs")                               # (3.0e, change 19) the targets that led nowhere, each frame (host, bool)
     #                                                                                     and the trigger's facts after the turn (version 2)
     u.MA_ACC = torch.zeros(10, dtype=torch.float64, device=dev)
@@ -213,7 +283,6 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         del l_[:-ctx.WAY_KEEP]
     u.mins, u.LIVE_REC, u.close_p, u.seek_now = RM["mins"], RM["live_rec"], RM["close_p"], RM["seek_now"]
     u.R_VA, u.R_SN, u.R_NS = RM["vs_anchor"], RM["has_snaps"], RM["n_snaps"]
-    u.R_VN = bool(RM.get("vs_nolgpg"))                       # (3.0e, card 3) the league's opponent is a fixed one without lightning and plasma
     u.PEND = None
     if time.time() - ctx.t_start < ctx.RUN_MINUTES * 60 and not (ctx.RU0 + update >= ctx.RUN_UPDATES):
         u.PEND = launch(ctx, update + 1)
@@ -244,14 +313,17 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         V_PX = torch.zeros(T, N, device=dev)
         V2_PX = torch.zeros(T, N, 2, device=dev)
         old_h = torch.zeros(T, N, len(ctx.ACTION_DIMS), device=dev) if (a.kl_heads and (update % a.kl_heads == 0 or update <= 20)) else None
+        LPJ_PX = torch.zeros(T, N, 7, device=dev) if u.F30R is not None else None   # (3.0f: the body keys, turn, pitch, fire, weapon key at the played weights)
         t_px = time.time()
         for chunk, ch_h in zip(torch.arange(N, device=dev).chunk(_px_merges), torch.arange(N).chunk(_px_merges)):
             ctx.CHK_[:] = [ch_h, chunk]
             lg_, v_, _, v2_ = seq_pass(ctx, u, chunk, u.h0[chunk])
-            hm_ = head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk])
+            hm_ = f30_masks(u, chunk, head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk]))
             lp_ = 0
             for j, dd in enumerate(TP.dists(lg_)):
                 l_ = dd.log_prob(u.b_act[:, chunk, j])
+                if LPJ_PX is not None and j <= 6:
+                    LPJ_PX[:, chunk, j] = l_
                 if old_h is not None:
                     old_h[:, chunk, j] = l_
                 if LPI_PX is not None and j == ctx.I_HEAD:
@@ -264,6 +336,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         d_ = u.b_logp - LP_PX
         r_ = (-d_).clamp(max=30.0).exp()
         u.LP_PX, u.LPI_PX, u.old_h = LP_PX, LPI_PX, old_h
+        u.LPJ_PX = LPJ_PX
         u.ISW = r_.clamp(max=a.overlap_is_cap)
         u.ISW2 = (LPI_PX - u.B_LPI).clamp(max=30.0).exp().clamp(max=a.overlap_is_cap) if LPI_PX is not None else None
         u.OV_ = torch.stack([w_.sum(), (d_ * w_).sum(), (((r_ - 1.0).abs() > ctx.clip).float() * w_).sum(),
@@ -342,6 +415,13 @@ def _prepare_aux_and_track(ctx, u):
                              AHC_, BK, ctx.AH_L["n_target"], race=bool(ctx.AH_L.get("race"))) for c0_ in range(0, N, 2048)]
         u.AH_Y = [torch.cat([y_[i_] for y_ in ys_], 1) for i_ in range(len(ys_[0]))]
         u.NPA_ = len(ahead_.PARTS)
+        u.AH30_Y = None
+        if ctx.AH_L.get("x30f"):                             # (3.0f S4b) the new readouts' truth at the brain's ticks (ahead.labels30f)
+            C30_ = [ctx.TRK_IX[c_] for c_ in ahead_.X30F_COLS]
+            ys30_ = [ahead_.labels30f(u.b_aux[:, c0_:c0_ + 2048][..., C30_].float(), u.b_done[:, c0_:c0_ + 2048].cpu(),
+                                      ahead_.X30F_COLS, BK) for c0_ in range(0, N, 2048)]
+            u.AH30_Y = [torch.cat([y_[i_] for y_ in ys30_], 1) for i_ in range(len(ys30_[0]))]
+            u.ah30_acc = torch.zeros(4, dtype=torch.float64, device=ADEV)
         u.ah_acc = torch.zeros(2 * u.NPA_ + 4, dtype=torch.float64, device=ADEV)
     u.BTOK_ISO = u.BEL_ISO = None
     if u.trk_w > 0:

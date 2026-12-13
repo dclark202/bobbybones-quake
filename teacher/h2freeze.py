@@ -33,7 +33,8 @@ class Freeze:
         with torch.no_grad():
             self.ref = {n_: p_.detach().clone() for n_, p_ in mod.named_parameters()}
             g_ = torch.Generator().manual_seed(int(seed))
-            W_ = int(mod.inp.in_features) + (int(mod.winp.in_features) if hasattr(mod, "winp") else 0)
+            W_ = int(mod.inp.in_features) + (int(mod.winp.in_features) if hasattr(mod, "winp") else 0) + (
+                int(mod.xinp.in_features) if hasattr(mod, "xinp") else 0)   # (3.0f S4b: and the item facts' columns, u's last)
             S_ = int(mod.gru.hidden_size)
             dev_ = next(mod.parameters()).device
             self.u = (torch.randn(n_probe, W_, generator=g_) * 0.5).half().float().to(dev_)

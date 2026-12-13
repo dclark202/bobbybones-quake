@@ -61,6 +61,20 @@ def group_lr(ctx, name):
     return ctx.opt.param_groups[ctx.LEGS_GROUP + 1 + ctx.GROUP_NAMES.index(name)]["lr"]
 
 
+# (3.0f, stage S5; PRINCIPLES 6, card 3f) every tensor 3.0f adds learns in an optimizer group of its own, added after the groups a 3.0d or
+# 3.0e opt.pt holds (so that file loads as it is and every new tensor starts with zero moments): the side part ("side."), the movement-and-
+# aim part's version-3 block ("move_aim.v3."), the brain's new readout layers and inputs ("ahead.x30f.", "belief.shots."), the item picker's
+# item facts' layer ("head2.xinp."). Each name, its prefix and its rate's scale:
+F30_GROUPS = (("f30_side", ("side.",), "lr"), ("f30_v3", ("move_aim.v3.",), "lr"), ("f30_ahead", ("ahead.x30f.",), "track_lr_scale"),
+              ("f30_shots", ("belief.shots.",), "belief_lr_scale"), ("f30_h2x", ("head2.xinp.",), "head2_lr_scale"))
+F30_PFX = tuple(p_ for _, ps_, _ in F30_GROUPS for p_ in ps_)
+
+
+def _not_f30(pfx_full, named):
+    """the parameters of `named` ((full name, p)) outside 3.0f's own groups"""
+    return [p_ for n_, p_ in named if not n_.startswith(F30_PFX)]
+
+
 def _setup_opt_groups(ctx):
     a, pol, opt = ctx.a, ctx.pol, ctx.opt
     ctx.TRK_GROUP, ctx.TRZ_GROUP, ctx.V41_GROUP = [False], [False], [False]
@@ -73,7 +87,8 @@ def _setup_opt_groups(ctx):
             opt.add_param_group({"params": list(pol.track.parameters()), "lr": a.lr * a.track_lr_scale, "lr_scale": a.track_lr_scale})
             ctx.GROUP_NAMES.append("trk")
             if ctx.BEL:
-                opt.add_param_group({"params": list(pol.belief.parameters()), "lr": a.lr * ctx.BEL_LR, "lr_scale": ctx.BEL_LR})
+                opt.add_param_group({"params": _not_f30(None, [("belief." + n_, p_) for n_, p_ in pol.belief.named_parameters()]),
+                                     "lr": a.lr * ctx.BEL_LR, "lr_scale": ctx.BEL_LR})
                 ctx.GROUP_NAMES.append("bel")
             ctx.TRK_GROUP[0] = True
 
@@ -90,14 +105,15 @@ def _setup_opt_groups(ctx):
                                      "lr": a.lr * a.btoken_lr_scale, "lr_scale": a.btoken_lr_scale})
                 ctx.GROUP_NAMES.append("btok")
             if ctx.AH:
-                opt.add_param_group({"params": list(pol.ahead.parameters()), "lr": a.lr * ctx.AH_LR, "lr_scale": ctx.AH_LR})
+                opt.add_param_group({"params": _not_f30(None, [("ahead." + n_, p_) for n_, p_ in pol.ahead.named_parameters()]),
+                                     "lr": a.lr * ctx.AH_LR, "lr_scale": ctx.AH_LR})
                 ctx.GROUP_NAMES.append("ahead")
             ctx.V41_GROUP[0] = True
 
     def h2_group():
         if ctx.H2 and not ctx.H2_GROUP[0]:
             opt.add_param_group({"params": [p_ for n_, p_ in pol.head2.named_parameters()
-                                            if not n_.startswith(("winp.", "wsc.", "plan.", "trk."))],   # (their own groups or Adams)
+                                            if not n_.startswith(("winp.", "wsc.", "plan.", "trk.", "xinp."))],   # (their own groups or Adams)
                                  "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             ctx.GROUP_NAMES.append("h2")
             ctx.H2_GROUP[0] = True
@@ -111,12 +127,27 @@ def _setup_opt_groups(ctx):
 
     def ma_group():
         if ctx.MA_ON and not ctx.MA_GROUP[0]:
-            opt.add_param_group({"params": list(pol.move_aim.parameters()), "lr": a.lr, "lr_scale": 1.0})
+            opt.add_param_group({"params": _not_f30(None, [("move_aim." + n_, p_) for n_, p_ in pol.move_aim.named_parameters()]),
+                                 "lr": a.lr, "lr_scale": 1.0})
             ctx.GROUP_NAMES.append("move_aim")
             ctx.MA_GROUP[0] = True
 
+    def f30_group(name):                                     # (3.0f, stage S5) one of F30_GROUPS, where the network holds its tensors
+        def add():
+            if name in ctx.GROUP_NAMES:
+                return
+            pfx_, sc_ = next((ps_, sc_) for n_, ps_, sc_ in F30_GROUPS if n_ == name)
+            ps = [p_ for n_, p_ in pol.named_parameters() if n_.startswith(pfx_)]
+            if not ps:
+                return
+            scale = 1.0 if sc_ == "lr" else float(getattr(a, sc_))
+            opt.add_param_group({"params": ps, "lr": a.lr * scale, "lr_scale": scale})
+            ctx.GROUP_NAMES.append(name)
+        return add
+
     ctx.trk_group, ctx.trz_group, ctx.v41_group, ctx.h2_group = trk_group, trz_group, v41_group, h2_group
     ctx.wpn_group, ctx.ma_group = wpn_group, ma_group
+    ctx.f30_groups = {n_: f30_group(n_) for n_, _, _ in F30_GROUPS}
 
 
 def _resume_checkpoint(ctx):
@@ -133,6 +164,7 @@ def _resume_checkpoint(ctx):
     require(float(ctx.obs_count) >= ctx30.OBS_FREEZE, "NOT STARTED: the save's input statistics count {:.4g} frames, under {:.4g}: this "
             "trainer holds them frozen (it no longer measures them)".format(float(ctx.obs_count), ctx30.OBS_FREEZE))
     ctx.elapsed0 = ck.get("minutes", 0.0)
+    ctx.F30_ANCHOR_CK = ck.get("f30_anchor")                # (3.0f, stage S5: where the pulled parts started, as the save holds it)
     ctx.RDR_OPT_CK = ck.get("rdr_opt")                      # (the rail drill's vector never plays or learns: no drill runs; its weights
     #                                                          and its optimiser's state are kept in the saves as they are, W-073)
     op_ = os.path.join(out, "opt.pt")
@@ -142,7 +174,7 @@ def _resume_checkpoint(ctx):
         names_ = os_.pop("names", None) if isinstance(os_, dict) else None
         if names_ is not None:
             fn_ = dict(trk=ctx.trk_group, bel=ctx.trk_group, trz=ctx.trz_group, btok=ctx.v41_group, ahead=ctx.v41_group,
-                       h2=ctx.h2_group, wpn=ctx.wpn_group, move_aim=ctx.ma_group)
+                       h2=ctx.h2_group, wpn=ctx.wpn_group, move_aim=ctx.ma_group, **ctx.f30_groups)
             require(set(names_) <= set(fn_), "opt.pt holds optimizer groups of parts this trainer has not: {}".format(sorted(set(names_) - set(fn_))))
             for nm_ in names_:
                 fn_[nm_]()
@@ -164,6 +196,37 @@ def _resume_checkpoint(ctx):
         print("optimizer: its state loaded from opt.pt (--learn-nosync: {} step counts moved to the host)".format(n_st_), flush=True)
 
 
+def _f30_start(ctx):
+    """(3.0f, stage S5; BUILD.md ANSWERS 5, card 3f) the old weapon rows held: their Adam first moments zeroed (with no gradient reaching
+    them they then never move); the anchors of the pulls toward where each part started: the file's own (saved "f30_anchor") where it holds
+    them, else the weights as loaded (the run's start)"""
+    pol, opt = ctx.pol, ctx.opt
+    from teacher import side30f as SF_
+    st_ = opt.state.get(pol.pi.weight)
+    with torch.no_grad():
+        for p_ in (pol.pi.weight, pol.pi.bias):
+            m_ = opt.state.get(p_, {}).get("exp_avg")
+            if m_ is not None:
+                m_[SF_.HAND_O:SF_.HAND_O + SF_.HAND_D].zero_()
+    del st_
+    anc = getattr(ctx, "F30_ANCHOR_CK", None) or {}
+    ctx.F30_ANCHOR = {}
+    for n_, p_ in pol.named_parameters():
+        if n_.startswith(F30_PULL_PFX):
+            a_ = anc.get(n_)
+            ctx.F30_ANCHOR[n_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(p_.shape)
+                                  else p_.detach().clone())
+
+
+# (3.0f, stage S5; card 3f, BUILD.md ANSWERS 3) the parts a signal reaches that pay a pull toward where they started (decoupled, after each
+# step: p -= lr x f30_read_pull x (p - its start)): the side part's reading layers, his own facts' layer, its add to his memory and the
+# every-frame part; the four reading layers of the version-3 block; the item picker's target layer (the weapon price reaches it)
+F30_PULL_PFX = ("side.rows.", "side.erows.", "side.sit.", "side.town.", "side.mem.", "side.efp_z.", "side.efp_w.", "side.efp_out.",
+                "move_aim.v3.read_keys.", "move_aim.v3.read_aim.", "move_aim.v3.read_hold.", "move_aim.v3.read_click.", "head2.target.",
+                "move_aim.keys.", "legs_gate.", "legs_motor.")
+F30_PULL_DODGE = ("move_aim.keys.", "legs_gate.", "legs_motor.")   # (the dodge's: pulled only on updates whose rollout has its label)
+
+
 def setup_net(ctx):
     """Build Policy, optimizer, named groups, and resume policy.pt / opt.pt."""
     a, dev = ctx.a, ctx.dev
@@ -182,6 +245,8 @@ def setup_net(ctx):
             "inputs {} / {}".format(tuple(ctx.AUX_NEW), tuple(TP.AUX_NEW), ctx.H, TP.H, tuple(ctx.ACTION_DIMS), tuple(TP.ACTION_DIMS),
                                     ctx.LEGS_D, TP.LEGS_D))
     pol = TP.Policy(ctx.NET_LAYOUTS)                         # (3.0f, F-04: the network holds its own layouts)
+    from teacher import policy_check as PC_
+    pol.parts = tuple(pol.parts) + PC_.parts_30f(pol)        # (3.0f S4b: the brain's and the item picker's 3.0f parts its layouts hold, as net_of)
     ctx.UGM = TP.ugm_for(pol, dev)
     if ctx.MA_ON:
         TP.add_move_aim(pol, ctx.MA_CK[0])
@@ -204,7 +269,7 @@ def setup_net(ctx):
         if not n_.startswith("legs.")
         and not n_.startswith(ctx.UNI_PFX) and not n_.startswith(ctx.BRAIN_PFX)
         and not n_.startswith("attn.btok_") and not (ctx.H2 and n_.startswith("head2."))
-        and n_ != "rdr_emb" and not n_.startswith(TP.MOVE_AIM_PFX)
+        and n_ != "rdr_emb" and not n_.startswith(TP.MOVE_AIM_PFX) and not n_.startswith(F30_PFX)
     ], lr=a.lr, eps=1e-5)
     ctx.RDR_OPT_CK = None
     ctx.opt.add_param_group({"params": [p_ for n_, p_ in pol.named_parameters() if n_.startswith(ctx.UNI_PFX)],
@@ -226,6 +291,11 @@ def setup_net(ctx):
     ctx.h2_group()
     ctx.wpn_group()
     ctx.ma_group()
+    for f_ in ctx.f30_groups.values():                       # (3.0f, stage S5: the new tensors' groups, zero moments where opt.pt had none)
+        f_()
+    ctx.F30 = bool(pol.plays_f30())
+    if ctx.F30:
+        _f30_start(ctx)
     ctx.DICE_IN_FORCE = [float(a.aim_dice_memory_ms)]
     ctx.CTL_OPT = ({n_: torch.optim.Adam(pol.control[n_].parameters(), lr=a.control_lr) for n_ in control_.names(ctx.CTL_L)}
                    if ctx.CTL_ON else None)

@@ -28,7 +28,7 @@ SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux")
 #                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
 #                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
-                "rj_lab", "win_pack", "keep_feat")                    # (each worker's small arrays: in its pipe reply, worker30.worker)
+                "rj_lab", "win_pack", "keep_feat", "f30_lost")      # (f30_lost, 3.0f: a fight he lost closed on the step)                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
 
@@ -36,7 +36,7 @@ def _gather(ctx, res):
     """This frame's per-seat arrays of every worker, joined in seat order: {name: array [N, ...]}. The large ones are read from the
     workers' shared-memory slots (copied out, as the workers write the next frame there), the rest from their pipe replies."""
     slots = ctx.shm_pool.slots
-    g = {k_: np.concatenate([s_[k_] for s_ in slots]) for k_ in SHM_FIELDS}
+    g = {k_: np.concatenate([s_[k_] for s_ in slots]) for k_ in SHM_FIELDS + tuple(ctx.SHM_F30)}   # (3.0f: worker30.F30_SHM when made)
     g.update({k_: np.concatenate([r_[k_] for r_ in res]) for k_ in REPLY_FIELDS})
     g.update({k_: np.concatenate([r_["delta"][k_][0] for r_ in res]) for k_ in DELTA_FIELDS})
     return g
@@ -141,6 +141,38 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
     rs.b_logp[t] = rs.b_logp[t] + rs.b_llp[t]
 
 
+def f30_labels(ctx, T):
+    """(3.0f, stage S5) the rollout's finished counterfactual labels from every worker (worker30.f30_labels), joined in seat order as the
+    learner keeps them: arrays [T, N, ...] (cfw float32, cfw_ok, cfw_real, cff, cff_ok, cfp, cfp_ok, cfa_ok, cfl_ok), the aim's and
+    freelook's judged rows (t, seat and their grids or errors), the fight ledger's rows booked. A frame whose label is not finished is not
+    ok and teaches nothing (the last 1.5 s of the rollout among them)"""
+    for p in ctx.pipes:
+        p.send(("cf_labels", T))
+    res = [p.recv() for p in ctx.pipes]
+    if any(r_ is None for r_ in res):
+        return None
+    out = {}
+    for k_ in ("cfw", "cfw_ok", "cfw_real", "cff", "cff_ok", "cfp", "cfp_ok", "cfa_ok", "cfl_ok", "cfd", "cfd_mask", "cfd_ok"):
+        if k_ not in res[0]:                                 # (the dodge's arrays only where the game makes them)
+            continue
+        a_ = np.concatenate([r_[k_] for r_ in res], 0)              # [N, T, ...]
+        out[k_] = torch.from_numpy(np.ascontiguousarray(np.swapaxes(a_, 0, 1)))
+    for k_ in ("cfw", "cff", "cfw_real", "cfp", "cfd"):
+        if k_ in out:
+            out[k_] = out[k_].float()
+    for nm_ in ("cfa_rows", "cfl_rows"):
+        parts = [(w_, r_[nm_]) for w_, r_ in enumerate(res) if r_[nm_] is not None]
+        if not parts:
+            out[nm_] = None
+            continue
+        d_ = {k_: np.concatenate([p_[k_] for _, p_ in parts]) for k_ in parts[0][1]}
+        d_["seat"] = np.concatenate([p_["seat"].astype(np.int64) + ctx.w_off[w_] for w_, p_ in parts])
+        d_["t"] = d_["t"].astype(np.int64)
+        out[nm_] = {k_: torch.from_numpy(np.ascontiguousarray(v_)) for k_, v_ in d_.items()}
+    out["ledger"] = [dict(row_, seat=int(row_["seat"]) + int(ctx.w_off[w_])) for w_, r_ in enumerate(res) for row_ in r_["ledger"]]
+    return out
+
+
 def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     """Run one T-frame rollout, mutating `C` carry in place and returning rollout buffers/metrics."""
     dev, pipes, T, BK, E_ = ctx.dev, ctx.pipes, ctx.T, ctx.BK, ctx.E_
@@ -178,6 +210,9 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         g = _gather(ctx, res)
         rs.obs, rs.wrows, rs.waim, rs.legs_x, rs.aux = g["obs"], g["wrows"], g["waim"], g["legs_x"], g["aux"]
         rs.tabsent = g["tabsent"]                            # (3.0e, change 19) the next frame's targets that lead nowhere
+        if ctx.SHM_F30:                                      # (3.0f, stage S5) the next frame's side tables, perceived shots; the lost fights
+            rs.f30_arr = {k_: g[k_] for k_ in ctx.SHM_F30}
+            rs.F30_LOST = np.asarray(g["f30_lost"], bool)
         rs.b_rew[t] = torch.from_numpy(g["rew"]).to(dev)
         rs.FG_["st"] = torch.from_numpy(g["fg"]).to(dev)
         pay4_ = torch.from_numpy(g["pay4"]).to(dev)
@@ -204,6 +239,9 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.b_dec[t] = (jcode == 1).float()
         rs.b_lo[t] = torch.from_numpy(g["legs_on"].astype(np.float32)).to(dev)
         rs.b_lab[t] = torch.from_numpy(g["legs_lab"]).to(dev)
+        if rs.F30:                                           # (3.0f) a game's start (the price's and the stack's reset), a life's end
+            rs.F30_GS = g["done"] > 0.5
+            rs.FS.end_life(rs.F30_GS | (rs.aux[:, rs.AUXI_["died"]] > 0.5))
         _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t)
         rs.scr = torch.from_numpy(g["script"].astype(np.float32)).to(dev)
         rs.rjl = g["rj_lab"]
@@ -252,14 +290,26 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
             btT_ = torch.from_numpy(rs.TOK_.features(*btoken_.pose_from_aux(rs.aux, rs.AUXC_))).to(dev).float()
             rs.TOK_.load(st_)
         xT_ = torch.from_numpy(PR_.norm(ctx, rs.obs)).to(dev)
+        sT_ = None
+        if rs.F30:                                           # (3.0f) the bootstrap's step reads the tables too (nothing stored)
+            pkT_ = rs.FS.tables(dict(rs.f30_arr, wrows=rs.wrows), rs.aux[:, rs.AUXI_["yaw"]], rs.aux[:, rs.AUXI_["pitch"]],
+                                net.side.cfg["tables"], x=xT_.cpu().numpy() if rs.F30_TOWN else None,
+                                x_names=ctx.INPUT_NAMES_CK if rs.F30_TOWN else None)
+            sT_ = tuple(torch.from_numpy(np.ascontiguousarray(a_)).to(dev) for a_ in pkT_)
         lgT_, vT_, hT_ = net.step(xT_, rs.h, xl=torch.from_numpy(rs.legs_x).to(dev),
-                                  bt=btT_, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=torch.from_numpy(rs.tabsent).to(dev))
+                                  bt=btT_, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=torch.from_numpy(rs.tabsent).to(dev),
+                                  side=sT_)
         if rs.FG_["F"] is not None:
             htr_f = net.head2.trk.trunk(tracker_.inp(ctx.TRK_L, rs.BS_.s, xT_))
             xr_f = fightnet_.raw_lever(ctx.FL, rs.BS_.s, tracker_.readable(net.head2.trk.l3(htr_f)), xT_,
                                        torch.log_softmax(lgT_[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float(), -1),
                                        ctx.H2S.s, hT_[:, :ctx.H], rs.HD_["kf"][:, 2].long(), rs.HD_["kf"][:, 0], torch)
-            rs.FV_[rs.J_F] = ctx.FN_ACT(fightnet_.norm_in(ctx.FL, xr_f, torch))[1][rs.MI_F].float()
+            xnT_ = fightnet_.norm_in(ctx.FL, xr_f, torch)
+            if fightnet_.x30f_width(ctx.FL):
+                sfT_ = rs.FS.lever_seat() if rs.F30 else np.zeros((ctx.N, len(ctx.FL["x30f"]["seat"])), np.float32)
+                rs.FV_[rs.J_F] = ctx.FN_ACT(xnT_, fightnet_.lever_x30f(ctx.FL, xT_, torch.from_numpy(sfT_)))[1][rs.MI_F].float()
+            else:
+                rs.FV_[rs.J_F] = ctx.FN_ACT(xnT_)[1][rs.MI_F].float()
         else:
             rs.FV_[rs.J_F] = rs.FV_[rs.J_F - 1]
         if ctx.H2:
@@ -270,10 +320,12 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     rs.b_aux[T] = torch.from_numpy(rs.aux)
     rs.b_bel[T] = torch.from_numpy(np.ascontiguousarray(rs.obs[:, ctx.BEL_IX], dtype=np.float32))
     ctx.TRK_G[0] = ctx.TRK_G0[upd] + T
-    TRK_NB = TRK_CB = TRK_CT = None
+    TRK_NB = TRK_CB = TRK_CT = TRK30_ = None
     if not ctx.O22_OFF[0]:
         try:
             TRK_NB, TRK_CB, TRK_CT = AT_.o22_tracker_rows(ctx, ctx.TRK_G0[upd], rs.b_aux, rs.b_done, T, rs.O22_IX)
+            if hasattr(net.head2.trk, "x30f"):               # (3.0f S4b) the tracker's new readouts' labels of the near rows
+                TRK30_ = AT_.trk30f_rows(ctx, ctx.TRK_G0[upd], rs.b_aux, rs.b_done, T, TRK_NB)
         except Exception:
             ctx.o22_fail()
     ctx.TRK_G0.pop(upd, None)
@@ -286,7 +338,18 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
     C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, tabsent=rs.tabsent, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
-             rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_)
+             rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_, f30=rs.f30_arr, f30_lost=rs.F30_LOST)
+    F30R_ = None
+    if rs.F30:                                               # (3.0f, stage S5) what the learner reads of the 3.0f network's frames
+        import time as time_
+        t_lb = time_.perf_counter()
+        C["f30_gs"] = rs.F30_GS
+        F30R_ = dict(trow=rs.f_trow, terow=rs.f_terow, tsit=rs.f_tsit, known=rs.f_known, nv=rs.F30_NV, efp=rs.f_efp, shot=rs.f_shot,
+                     ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, wfree=rs.f_wfree, price=rs.f_price, owned=rs.f_owned,
+                     wfade=float(net.side.wfade), lt=rs.F30_LT.cpu().numpy(), town=rs.F30_TOWN, x30=rs.FX30_,
+                     lab=f30_labels(ctx, T), secs=dict(rs.F30_SECS))
+        F30R_["secs"]["labels"] = time_.perf_counter() - t_lb
+
     HELD_R = (rs.HG_PLAY, [float(x_) for x_ in rs.HD_CNT.cpu()]) if ctx.HELD else None
     if ctx.HELD:
         C["hd"] = rs.HD_
@@ -336,6 +399,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         pas={k_: (torch.cat(v_) if v_ else None) for k_, v_ in rs.FPS_.items()}, nonfinite=int(rs.FC_[46]), sz=rs.FSZ_.cpu().numpy(),
         lvc=rs.LVC_.cpu().numpy(), lvf=rs.LVF_.cpu().numpy(), lvmax=float(rs.LVMAX_),
         dials=dict(LEV_G=rs.LV_G, league_fight=bool(rs.FGO_), league_lev_g=float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0), b_lev=rs.b_lev,
+        X30=(rs.FX30_ if rs.F30 else None),
     )
     return dict(
         b_hr=rs.b_hr, b_obs=rs.b_obs, b_rl=rs.b_rl, b_val2=rs.b_val2, b_act=rs.b_act, b_logp=rs.b_logp,
@@ -351,4 +415,5 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         trk_nb=TRK_NB, trk_cb=TRK_CB, trk_ct=TRK_CT, b_hfr=rs.b_hfr if ctx.HELD else None,
         b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
         tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, b_tabs=rs.b_tabs, b_wpn=rs.b_wpn, b_wrow=rs.b_wrow, b_waft=rs.b_waft, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
+        f30=F30R_, trk30f=TRK30_,
     )
