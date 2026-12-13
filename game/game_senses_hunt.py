@@ -278,6 +278,7 @@ class GameSensesHuntPart:
             q_[0][done] = False
         self._es_set(done, slice(None), spawn=True)
         _events.keeper(self).clear(done)                     # (W-101) a new round: the lists of what they perceived start empty
+        self._fr_round(done)                                 # (3.0f S1) the fair records of the enemy's weapons start empty (game/fair_records.py)
 
     # ---- B-257: the enemy's stack, believed (see EN_STACK)
     def _es_init(self):
@@ -442,6 +443,7 @@ class GameSensesHuntPart:
         _events.keeper(self).took(i, it)                     # (W-101) his pickup and the enemy's, as perceived, into the lists
         self.v02_took[i, it] = 0.0
         self.item_rows.took(i, it)                           # (3.1, W-102: his own pickup, for the item rows' belief)
+        self._fr_took(i, it)                                 # (3.0f S1) a weapon taken, seen or heard: the fair records (game/fair_records.py)
         lab = self.item_def[it][4]
         if True and self.item_def[it][0] in ("hp", "ar") and int(self.kind[self._match_of(i)]) != MOVE:
             kd_, val_, _, cap_, _ = self.item_def[it]        # (B-257) every health and armor pickup heard or seen: the belief of his stack

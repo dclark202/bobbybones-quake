@@ -46,11 +46,13 @@ SEAT_OWN = {
     "LG_PG_IN_GAME": (np.bool_, S.LG_PG_IN_GAME, "the lightning gun, the plasma gun, their pads and their ammo boxes exist for him"),
     "WEAPON_KEY_MASK": (np.bool_, S.WEAPON_KEY_MASK, "a weapon key for a weapon he does not own, or owns with no ammo, is never drawn"),
     "ROCKET_INPUTS_OWNED": (np.bool_, S.ROCKET_INPUTS_OWNED, "the rocket inputs are live whenever he owns a rocket launcher with ammo"),
+    # (3.0f S1) the tables beside his inputs (game/weapon_rows.py, enemy_rows.py, situation.py, fair_records.py)
+    "SIDE_TABLES": (np.bool_, S.SIDE_TABLES, "the side tables: his rows for unowned weapons too, the enemy's rows, the situation block"),
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added
 # after 3.0d at the value it had in 3.0d's game (what a save made before it plays: 3.0d's end, the teacher)
-from settings_30c import BEFORE_30D, RETIRED, after_30d  # noqa: E402
+from settings_30c import BEFORE_30D, RETIRED, added_after_30d  # noqa: E402
 
 
 def check_values(v):
@@ -137,7 +139,7 @@ class GameSeatsPart:
             raise ValueError("a network's player block names {}: neither a per-player name of the settings file nor a retired one "
                              "(game/settings_30c.py RETIRED)".format(unknown))
         flat = {k: v for k, v in flat.items() if k not in RETIRED}     # (a save made before W-073 holds them; nothing reads them)
-        full = dict({k: v for k, v in dict(BEFORE_30D, **after_30d()).items() if k not in flat}, **flat)
+        full = dict({k: v for k, v in dict(BEFORE_30D, **added_after_30d()).items() if k not in flat}, **flat)
         return self.set_seat_values(seats, full)
 
     def set_seat_values(self, seats, values):

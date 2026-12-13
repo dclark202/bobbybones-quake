@@ -20,15 +20,95 @@ class GameInputsBeliefPart:
         weapon rows' own splash (game/weapon_rows.py)"""
         return self._sense_rays_each(who, own_eye, np.asarray(aim_dir)[:, None, :], RAIM_FAR, mask=self.sight)[:, 0]
 
-    def _rl_floor_keep(self, seats, yaw_off_deg, pitch_off_deg):
+    def _rl_floor_keep(self, seats, yaw_off_deg, pitch_off_deg, floor_point=None):
         """(the weapon rows) the rocket's floor aim point's left-right and up-down error (degrees) for these seats, kept for
-        game/weapon_rows.py: the seats it is made for (seen, or believed and clear) are its "floor point known"
+        game/weapon_rows.py: the seats it is made for (seen, or believed and clear) are its "floor point known"; (3.0f S1) and the floor
+        point itself [k, 3] (the floor point's square, game/weapon_rows.py waim_floor)
         """
         kept = self.__dict__.setdefault("_wr", {}).get("rl floor")
         if kept is None:
             kept = (np.zeros((self.n, 2), np.float64), np.zeros(self.n, bool))
             self._wr_keep("rl floor", kept)
         kept[0][seats, 0], kept[0][seats, 1], kept[1][seats] = yaw_off_deg, pitch_off_deg, True
+        if floor_point is not None and np.asarray(self.seat("SIDE_TABLES"), bool).any():     # (3.0f S1: only for the side tables)
+            pts = self.__dict__["_wr"].get("rl floor point")
+            if pts is None:
+                pts = np.zeros((self.n, 3), np.float64)
+                self._wr_keep("rl floor point", pts)
+            pts[seats] = floor_point
+
+    def rocket_floor_seen(self, F, seen_seats, eyes, enemy_place):
+        """(3.0f S1) the rocket's floor aim point for an enemy he has noticed in view: the floor under where the enemy will be when a
+        rocket fired now gets there (his place as he knows it, his velocity as he reads it, gravity while he is in the air), with his aim's
+        own sight error (_aim_vs_world_deg). The group "rocket aim" (_rocket_aim_in_view) and the weapon rows (game/weapon_rows.py, a seat
+        without the launcher in hand) call this one computation. seen_seats: the seats (indices); eyes: their eyes [k, 3] float32;
+        enemy_place: the enemy's place as each knows it (F.known) [k, 3] float32 -> dict(meet, floor_z, floor_found, flight_s,
+        floor_point [k, 3], yaw_off_deg, pitch_off_deg). Seat by seat; reads only (traces: each seat's own, SENSE_POINT)"""
+        enemy_vel = F.enemy_vel[seen_seats].astype(np.float32)
+        in_air = self._enemy_as_seen["air"][seen_seats]
+        feet = enemy_place - np.array([0, 0, 24.0], np.float32)
+        aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
+        if np.any(aim5_lead_share > 0):
+            react_frames_seen = self.react_frames if self.react_seat is None else np.asarray(self.react_seat)[seen_seats]
+            lead_share_seen = aim5_lead_share[seen_seats] if np.ndim(aim5_lead_share) else aim5_lead_share
+            aim5_lead_s = (np.asarray(lead_share_seen, np.float64) * np.asarray(react_frames_seen, np.float64) * DT).astype(
+                np.float32
+            ) * np.ones(len(seen_seats), np.float32)
+            feet = (
+                feet
+                + _stack(
+                    [
+                        enemy_vel[:, 0] * aim5_lead_s,
+                        enemy_vel[:, 1] * aim5_lead_s,
+                        np.where(in_air, enemy_vel[:, 2] * aim5_lead_s - 400.0 * aim5_lead_s * aim5_lead_s, 0.0),
+                    ],
+                    1,
+                )
+            ).astype(np.float32)
+            enemy_vel = _stack(
+                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
+            ).astype(np.float32)
+        rocket_speed = float(P_SPEED[RL])
+        flight_s = _norm(feet - eyes, axis=1) / rocket_speed
+        for _ in range(3):                                   # the flight time and his place by then, each from the other
+            flight_s = np.minimum(flight_s, 3.0)
+            drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
+            meet = feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)
+            aim_z = np.minimum(meet[:, 2], feet[:, 2])           # (aimed at the floor: no higher than his feet now)
+            flight_s = _norm(_stack([meet[:, 0], meet[:, 1], aim_z], 1) - eyes, axis=1) / rocket_speed
+        flight_s = np.minimum(flight_s, 3.0)
+        drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
+        meet = (feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)).astype(np.float32)
+        ray_top_z = np.maximum(meet[:, 2], feet[:, 2]) + 40.0
+        ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
+        floor_frac = self._sense_rays(seen_seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+        floor_found = floor_frac < 1.0
+        floor_z = np.where(floor_found, ray_top_z - floor_frac * 1024.0, meet[:, 2])
+        floor_point = _stack([meet[:, 0], meet[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
+        yaw_off_deg, pitch_off_deg = self._aim_at(eyes, floor_point, F.yaw[seen_seats], F.pitch[seen_seats])
+        yaw_off_deg, pitch_off_deg = yaw_off_deg + self._aim_vs_world_deg[seen_seats, 0], pitch_off_deg + self._aim_vs_world_deg[seen_seats, 1]
+        return dict(meet=meet, floor_z=floor_z, floor_found=floor_found, flight_s=flight_s, floor_point=floor_point,
+                    yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg)
+
+    def rocket_floor_believed(self, F, seats, eyes, believed):
+        """(3.0f S1) the rocket's floor aim point under the believed place of an enemy out of view: the floor straight under it (1024 units
+        down from 16 above it; none found: 24 below it), lifted PF_LIFT, and whether the line from his eye to it is clear. The group
+        "rocket aim" (_rocket_aim_believed) and the weapon rows (game/weapon_rows.py) call this one computation. seats: the seats; eyes
+        [k, 3] float32; believed: the believed place [k, 3] float32 -> dict(floor_frac, floor_found, floor_z, floor_point [k, 3], clear
+        [k] bool, yaw_off_deg, pitch_off_deg (from his view to the point; read where clear)). Seat by seat; reads only"""
+        ray_start = (believed + np.array([0.0, 0.0, 16.0], np.float32)).astype(np.float32)
+        floor_frac = self._sense_rays(seats, ray_start, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
+        floor_found = floor_frac < 1.0
+        floor_z = np.where(floor_found, ray_start[:, 2] - floor_frac * 1024.0, believed[:, 2] - 24.0)
+        floor_point = _stack([believed[:, 0], believed[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
+        floor_clear = self._v02_clear(eyes, floor_point)
+        clear_rows = np.nonzero(floor_clear > 0.5)[0]
+        yaw_off_deg, pitch_off_deg = np.zeros(len(seats)), np.zeros(len(seats))
+        if len(clear_rows):
+            clear_seats = np.asarray(seats)[clear_rows]
+            yaw_off_deg, pitch_off_deg = self._aim_at(eyes[clear_rows], floor_point[clear_rows], F.yaw[clear_seats], F.pitch[clear_seats])
+        return dict(floor_frac=floor_frac, floor_found=floor_found, floor_z=floor_z, floor_point=floor_point, clear=floor_clear,
+                    yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg)
 
     def _in_rocket_aim(self, F):
         """the inputs of N_RAIM: with the rocket launcher in his hand, the backstop (where a rocket fired along his view would
@@ -82,20 +162,14 @@ class GameInputsBeliefPart:
             out[unseen_seats, 4] = (
                 _clip(1.0 - _norm(bursts - believed, axis=1) / P_RADIUS[RL], 0.0, 1.0) * (burst_frac < 1.0) * belief_weight
             )
-            ray_start = (believed + np.array([0.0, 0.0, 16.0], np.float32)).astype(np.float32)
-            floor_frac = self._sense_rays(unseen_seats, ray_start, np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
-            floor_found = floor_frac < 1.0
-            floor_z = np.where(floor_found, ray_start[:, 2] - floor_frac * 1024.0, believed[:, 2] - 24.0)
-            floor_point = _stack([believed[:, 0], believed[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
-            floor_clear = self._v02_clear(eyes, floor_point)
+            P = self.rocket_floor_believed(F, unseen_seats, eyes, believed)    # (3.0f S1: the floor point's one computation)
+            floor_found, floor_z, floor_point, floor_clear = P["floor_found"], P["floor_z"], P["floor_point"], P["clear"]
             clear_rows = np.nonzero(floor_clear > 0.5)[0]
             if len(clear_rows):
                 clear_seats = unseen_seats[clear_rows]
-                yaw_off_deg, pitch_off_deg = self._aim_at(
-                    eyes[clear_rows], floor_point[clear_rows], F.yaw[clear_seats], F.pitch[clear_seats]
-                )
+                yaw_off_deg, pitch_off_deg = P["yaw_off_deg"], P["pitch_off_deg"]
                 flight_s = _norm(floor_point[clear_rows] - eyes[clear_rows], axis=1) / float(P_SPEED[RL])
-                self._rl_floor_keep(clear_seats, yaw_off_deg, pitch_off_deg)
+                self._rl_floor_keep(clear_seats, yaw_off_deg, pitch_off_deg, floor_point[clear_rows])
                 out[clear_seats, 5] = belief_weight[clear_rows]
                 out[clear_seats, 6] = _clip(yaw_off_deg / 30.0, -1.0, 1.0) * belief_gain
                 out[clear_seats, 7] = _clip(yaw_off_deg / 2.0, -1.0, 1.0) * belief_gain
@@ -137,52 +211,14 @@ class GameInputsBeliefPart:
         seen_rows = np.nonzero(sees)[0]
         if not len(seen_rows):
             return
-        # ---- the floor aim point: the floor under where he will be when the rocket gets there
+        # ---- the floor aim point: the floor under where he will be when the rocket gets there (3.0f S1: the one computation,
+        # rocket_floor_seen, which the weapon rows call for a seat without the launcher in hand)
         seen_seats = who[seen_rows]
-        eyes, enemy_place, enemy_vel = own_eye[seen_rows], known_who[seen_rows], F.enemy_vel[seen_seats].astype(np.float32)
-        in_air = self._enemy_as_seen["air"][seen_seats]
-        feet = enemy_place - np.array([0, 0, 24.0], np.float32)
-        aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
-        if np.any(aim5_lead_share > 0):
-            react_frames_seen = self.react_frames if self.react_seat is None else np.asarray(self.react_seat)[seen_seats]
-            lead_share_seen = aim5_lead_share[seen_seats] if np.ndim(aim5_lead_share) else aim5_lead_share
-            aim5_lead_s = (np.asarray(lead_share_seen, np.float64) * np.asarray(react_frames_seen, np.float64) * DT).astype(
-                np.float32
-            ) * np.ones(len(seen_seats), np.float32)
-            feet = (
-                feet
-                + _stack(
-                    [
-                        enemy_vel[:, 0] * aim5_lead_s,
-                        enemy_vel[:, 1] * aim5_lead_s,
-                        np.where(in_air, enemy_vel[:, 2] * aim5_lead_s - 400.0 * aim5_lead_s * aim5_lead_s, 0.0),
-                    ],
-                    1,
-                )
-            ).astype(np.float32)
-            enemy_vel = _stack(
-                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
-            ).astype(np.float32)
-        rocket_speed = float(P_SPEED[RL])
-        flight_s = _norm(feet - eyes, axis=1) / rocket_speed
-        for _ in range(3):                                   # the flight time and his place by then, each from the other
-            flight_s = np.minimum(flight_s, 3.0)
-            drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
-            meet = feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)
-            aim_z = np.minimum(meet[:, 2], feet[:, 2])           # (aimed at the floor: no higher than his feet now)
-            flight_s = _norm(_stack([meet[:, 0], meet[:, 1], aim_z], 1) - eyes, axis=1) / rocket_speed
-        flight_s = np.minimum(flight_s, 3.0)
-        drop_z = np.where(in_air, enemy_vel[:, 2] * flight_s - 400.0 * flight_s * flight_s, 0.0)
-        meet = (feet + _stack([enemy_vel[:, 0] * flight_s, enemy_vel[:, 1] * flight_s, drop_z], 1)).astype(np.float32)
-        ray_top_z = np.maximum(meet[:, 2], feet[:, 2]) + 40.0
-        ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
-        floor_frac = self._sense_rays(seen_seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0, mask=self.sight)[:, 0]
-        floor_found = floor_frac < 1.0
-        floor_z = np.where(floor_found, ray_top_z - floor_frac * 1024.0, meet[:, 2])
-        floor_point = _stack([meet[:, 0], meet[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
-        yaw_off_deg, pitch_off_deg = self._aim_at(eyes, floor_point, F.yaw[seen_seats], F.pitch[seen_seats])
-        yaw_off_deg, pitch_off_deg = yaw_off_deg + self._aim_vs_world_deg[seen_seats, 0], pitch_off_deg + self._aim_vs_world_deg[seen_seats, 1]
-        self._rl_floor_keep(seen_seats, yaw_off_deg, pitch_off_deg)
+        eyes = own_eye[seen_rows]
+        P = self.rocket_floor_seen(F, seen_seats, eyes, known_who[seen_rows])
+        meet, floor_z, floor_found, flight_s, floor_point = P["meet"], P["floor_z"], P["floor_found"], P["flight_s"], P["floor_point"]
+        yaw_off_deg, pitch_off_deg = P["yaw_off_deg"], P["pitch_off_deg"]
+        self._rl_floor_keep(seen_seats, yaw_off_deg, pitch_off_deg, floor_point)
         col = 5
         out[seen_seats, col] = 1.0
         out[seen_seats, col + 1], out[seen_seats, col + 2] = _clip(yaw_off_deg / 30.0, -1, 1), _clip(yaw_off_deg / 2.0, -1, 1)

@@ -125,7 +125,7 @@ def _before_31():
     spec = importlib.util.spec_from_file_location("_settings_30c_names", os.path.join(GAME_DIR, "settings_30c.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return dict(mod.after_30d())
+    return dict(mod.added_after_30d())                   # (3.0f S1: with BEFORE_30F, SIDE_TABLES)
 
 
 def read(path=DEFAULT, player=None):

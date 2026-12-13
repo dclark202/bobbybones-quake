@@ -221,6 +221,7 @@ class GameInputsPart:
                 self._v02_update(F)                          # first group that reads it (as the inputs' old order had it)
             out[group.name] = getattr(self, group.function)(F).astype(np.float32)
         self.wrows = self._weapon_rows(F)                    # (3.0e, card 18) the nine weapon rows a seat (game/weapon_rows.py)
+        self._side_tables(F, out)                            # (3.0f S1) with a seat's SIDE_TABLES on: the fair records, erows, sit (game/situation.py)
         self.tabsent = self.target_absent()                  # (3.0e, change 19) the targets that lead nowhere for him this round, beside the
         return out                                           # inputs of the same frame (the network's target mask reads it)
 

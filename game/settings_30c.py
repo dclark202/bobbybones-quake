@@ -29,9 +29,25 @@ BEFORE_30E = dict(
 )
 
 
+# (3.0f S1) the per-player names 3.0f added, at the value each had in 3.0e's and 3.0d's game: what a save made before 3.0f plays
+BEFORE_30F = dict(
+    SIDE_TABLES=False,        # no side tables: his weapon rows for owned weapons only, the rocket's floor point with the launcher in hand,
+                              # no enemy rows, no situation block, no fair records (game/situation.py _side_tables)
+)
+
+
 def after_30d():
-    """{name: value} of every per-player name added after 3.0d, at the value it had in 3.0d's game (BEFORE_31 and BEFORE_30E)"""
+    """{name: value} of the per-player names added after 3.0d up to 3.0e, at the value each had in 3.0d's game (BEFORE_31 and BEFORE_30E):
+    the names a save made by teacher/train/save30.py records beside 3.0c's (its PLAYER_NAMES; its before_30d() checks the two agree)"""
     return dict(BEFORE_31, **BEFORE_30E)
+
+
+def added_after_30d():
+    """{name: value} of every per-player name added after 3.0d, at the value it had in 3.0d's game (after_30d() and BEFORE_30F): what a
+    save whose block lacks the name plays (game/game_seats.py set_seat_block, settings/__init__.py read, block_30c). (3.0f S1) SIDE_TABLES
+    is not yet among the names teacher/train/save30.py knows (PLAYER_NAMES, BOOL_NAMES; S3's file): until it is, a save made before 3.0f
+    plays it false, and save30.player_block refuses a block that names it (a save written with the settings file's whole block)"""
+    return dict(after_30d(), **BEFORE_30F)
 
 
 # (W-073) the per-player names the game no longer has, read by nothing when they were deleted (3.0d): a save made before holds them in
@@ -42,7 +58,7 @@ RETIRED = ("SURPRISE_MS", "AIM2_SMOOTH_K", "VEL_MIN")
 def block_30c(file_block):
     """the settings file's [player] block (nested by part, as tomllib reads it) with every 3.0d name at its 3.0c value, and every name
     added after 3.0d at its 3.0d value (3.0c's too)"""
-    before = dict(BEFORE_30D, **after_30d())
+    before = dict(BEFORE_30D, **added_after_30d())
     out = {}
     for part, names in file_block.items():
         out[part] = {k: (before[k] if k in before else v) for k, v in names.items()}

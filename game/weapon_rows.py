@@ -118,17 +118,19 @@ LIVE = (
     ("floor point error left-right, fine", "the same / 2, clipped"),
     ("floor point error up-down, coarse", "the same, up-down, / 15, clipped"),
     ("floor point error up-down, fine", "the same / 2, clipped"),
-    ("the floor point is known", "1: the rocket's floor point is made (he owns a loaded rocket launcher or holds it, and sees the enemy or "
-     "believes him under 2.5 s ago with a clear line to the point); 0 otherwise and on every other weapon's row"),
+    ("the floor point is known", "1: the rocket's floor point is made (he owns a loaded rocket launcher or holds it, or (3.0f S1) his "
+     "SIDE_TABLES is on, and he sees the enemy or believes him under 2.5 s ago with a clear line to the point); 0 otherwise and on every "
+     "other weapon's row"),
     ("crosshair on the point", "1: the line along his view crosses the enemy's box at the aim point (an instant weapon: where he would be now; "
      "rocket, plasma: at the lead point; grenade: his view within the box's own angular size around the arc's view), and the enemy is "
      "inside the weapon's reach; 0 when the aim point is not known"),
     ("expected damage of a hit", "the damage a hit would deal at his distance / 100: the shotgun's pellets that land on a box at that "
-     "distance aimed dead on (its spread, the game's own rule; 0 when the place is not known); every other weapon its damage a hit"),
+     "distance aimed dead on (its spread, the game's own rule; 0 when the place is not known, or he does not own it while his "
+     "SIDE_TABLES is off); every other weapon its damage a hit"),
     ("a hit would kill", "1: a hit of that expected damage would kill the enemy's believed stack by the game's armor rule (the group "
      "'weapon choice''s belief); 0 alone on the map"),
     ("own splash risk", "a splash weapon's only: 1 - the distance along his view to the wall or floor it meets / the splash's radius, "
-     "clipped to 0..1 (0 beyond the radius); 0 for a weapon without splash or one he does not own"),
+     "clipped to 0..1 (0 beyond the radius); 0 for a weapon without splash, or one he does not own while his SIDE_TABLES is off"),
 )
 COLUMNS = tuple(f[0] for f in FIXED) + tuple(x[0] for x in LIVE)
 IX = {nm: j for j, nm in enumerate(COLUMNS)}
@@ -177,6 +179,119 @@ def _err_cols(yaw_deg, pitch_deg):
     return _stack([_clip(yaw_deg / 30.0, -1, 1), _clip(yaw_deg / 2.0, -1, 1), _clip(pitch_deg / 15.0, -1, 1),
                    _clip(pitch_deg / 2.0, -1, 1)], 1)
 
+# (3.0f S1) the columns added to each row for a seat whose SIDE_TABLES is on, kept beside wrows as wrows_add [seats, 9, len(ADD)]: the
+# full table of a row is wrows's columns then these (COLUMNS + ADD_COLUMNS), its known flags wrows_known [seats, 9, WIDTH + len(ADD)]
+HALF_S = 0.5            # seconds: "in half a second" (about a switch's 0.425 s)
+FLOOR_SQUARE = 30.0     # the floor point's square's half side, units (G-10): within 30 units of the floor under him a rocket's splash on a
+#                         player standing there deals at least 84 x (1 - 30 / 120) = 63 (the game's splash falls off to 0 at P_RADIUS 120)
+ADD = (
+    ("the enemy's distance in half a second against the reach",
+     "the distance from his eye carried half a second by his own velocity to the enemy's place in half a second (seen: his seen place, "
+     "as the group 'weapon choice' has it, carried by his velocity as he reads it over his sight delay and half a second more; unseen: "
+     "the believed place itself, F.belief's, the rule's or the brain's as the belief's inputs read it: no velocity is believed) / the "
+     "weapon's reach, clipped at 4; 0 when no place is known"),
+    ("inside the reach in half a second", "1: that distance is within the weapon's reach (the grenade: and its arc reaches now)"),
+    ("crosshair on the floor point's square",
+     "the rocket's only: 1 when his view is within the floor point's square seen from his eye: a 60 x 60 unit square on the floor around "
+     "the floor point (FLOOR_SQUARE 30: a rocket landing there splashes a player standing at the point for at least 63), its angular "
+     "half width atan(30 / the flat distance), its half height half the difference of the depression angles to its near and far "
+     "edges; 0 when the floor point is not known"),
+)
+ADD_COLUMNS = tuple(x[0] for x in ADD)
+ADD_IX = {nm: j for j, nm in enumerate(ADD_COLUMNS)}
+TABLE_COLUMNS = COLUMNS + ADD_COLUMNS                        # the full row: wrows then wrows_add
+
+# (3.0f S1) every column's known flag: what makes its value a reading (1) rather than nothing (0); a column that does not apply to a
+# weapon (the floor under the meeting point on the railgun) is never known on its row
+KNOWN_RULE = {
+    "the enemy's distance against the reach": "the enemy's place known",
+    "inside the reach": "the enemy's place known",
+    "flight time to him now": "the aim point is known (rocket, plasma, grenade; never on an instant weapon)",
+    "aim error left-right, coarse": "the aim point is known",
+    "aim error left-right, fine": "the aim point is known",
+    "aim error up-down, coarse": "the aim point is known",
+    "aim error up-down, fine": "the aim point is known",
+    "the floor under the meeting point": "the aim point is known (rocket, plasma only)",
+    "floor point error left-right, coarse": "the floor point is known (rocket only)",
+    "floor point error left-right, fine": "the floor point is known (rocket only)",
+    "floor point error up-down, coarse": "the floor point is known (rocket only)",
+    "floor point error up-down, fine": "the floor point is known (rocket only)",
+    "crosshair on the point": "the aim point is known",
+    "expected damage of a hit": "the shotgun: the enemy's place known; the others always",
+    "a hit would kill": "an enemy on the map (not alone)",
+    "own splash risk": "he is alive (rocket, grenade, plasma only)",
+    "the enemy's distance in half a second against the reach": "the enemy's place known",
+    "inside the reach in half a second": "the enemy's place known",
+    "crosshair on the floor point's square": "the floor point is known (rocket only)",
+}
+
+
+LIVE_UNITS = {
+    "owned": ("flag", "own state"), "in hand": ("flag", "own state"), "seconds until it could fire": ("seconds / 2", "own state"),
+    "ammo": ("share of a full load", "own state"), "the enemy's place known": ("flag", "sight or belief"),
+    "the enemy's distance against the reach": ("share of the reach", "sight or belief"), "inside the reach": ("flag", "sight or belief"),
+    "flight time to him now": ("seconds / 1.5", "sight"), "aim error left-right, coarse": ("degrees / 30", "sight"),
+    "aim error left-right, fine": ("degrees / 2", "sight"), "aim error up-down, coarse": ("degrees / 15", "sight"),
+    "aim error up-down, fine": ("degrees / 2", "sight"), "the aim point is known": ("flag", "sight"),
+    "the floor under the meeting point": ("degrees / 15", "sight"), "floor point error left-right, coarse": ("degrees / 30", "sight or belief"),
+    "floor point error left-right, fine": ("degrees / 2", "sight or belief"), "floor point error up-down, coarse": ("degrees / 15", "sight or belief"),
+    "floor point error up-down, fine": ("degrees / 2", "sight or belief"), "the floor point is known": ("flag", "sight or belief"),
+    "crosshair on the point": ("flag", "sight"), "expected damage of a hit": ("damage / 100", "sight or belief"),
+    "a hit would kill": ("flag", "memory"), "own splash risk": ("share", "own sight"),
+    "the enemy's distance in half a second against the reach": ("share of the reach", "sight or belief"),
+    "inside the reach in half a second": ("flag", "sight or belief"), "crosshair on the floor point's square": ("flag", "sight or belief"),
+}
+ARRAYS = (("wrows", "[seats, 9, WIDTH] float32: his nine weapon rows (COLUMNS)"),
+          ("wrows_add", "[seats, 9, len(ADD)] float32: the columns added for a seat whose SIDE_TABLES is on (ADD_COLUMNS); None while no "
+           "seat's is on"),
+          ("wrows_known", "[seats, 9, WIDTH + len(ADD)] float32: the known flag of every column of the full row (TABLE_COLUMNS)"),
+          ("waim", "[seats, 9, len(AIM_RAW)] float32: each weapon's aim point's raw numbers (the rocket's: the body lead point)"),
+          ("waim_floor", "[seats, len(AIM_RAW)] float32: the rocket's floor point's raw numbers, its square's half width and half height"))
+
+
+def describe():
+    """[(name, description, unit, source)] every column of the full row (wrows then wrows_add), in order (for SPEC); the known flag's rule
+    in KNOWN_RULE"""
+    out = [(f[0], f[1], "fixed", f[2]) for f in FIXED]
+    out += [(nm, d) + LIVE_UNITS[nm] for nm, d in LIVE]
+    out += [(nm, d) + LIVE_UNITS[nm] for nm, d in ADD]
+    return out
+
+
+def _known_flags(R, A, has, alive, on, fl_known=None, alone=None):
+    """[seats, 9, WIDTH + len(ADD)] float32: the known flags of every column of the full row (KNOWN_RULE; every other column: 1)"""
+    n = R.shape[0]
+    K = np.ones((n, NW, WIDTH + len(ADD)), np.float32)
+    place = R[:, :, IX["the enemy's place known"]] > 0.5
+    aim = R[:, :, IX["the aim point is known"]] > 0.5
+    fl = np.zeros(n, bool) if fl_known is None else np.asarray(fl_known, bool)
+    proj = np.array([W_KIND[w] == "proj" for w in range(NW)])
+    for nm in TABLE_COLUMNS:
+        j = TABLE_COLUMNS.index(nm)
+        if nm in ("the enemy's distance against the reach", "inside the reach", "the enemy's distance in half a second against the reach",
+                  "inside the reach in half a second"):
+            K[:, :, j] = place
+        elif nm in ("aim error left-right, coarse", "aim error left-right, fine", "aim error up-down, coarse", "aim error up-down, fine",
+                    "crosshair on the point"):
+            K[:, :, j] = aim
+        elif nm == "flight time to him now":
+            K[:, :, j] = aim & proj[None, :]
+        elif nm == "the floor under the meeting point":
+            K[:, :, j] = 0.0
+            K[:, RL, j], K[:, PG, j] = aim[:, RL], aim[:, PG]
+        elif nm.startswith("floor point error") or nm == "crosshair on the floor point's square":
+            K[:, :, j] = 0.0
+            K[:, RL, j] = fl
+        elif nm == "expected damage of a hit":
+            K[:, SG, j] = place[:, SG]
+        elif nm == "a hit would kill":
+            K[:, :, j] = 1.0 if alone is None else (~np.asarray(alone, bool))[:, None]
+        elif nm == "own splash risk":
+            K[:, :, j] = 0.0
+            for w in SPLASH_W:
+                K[:, w, j] = alive
+    return K
+
 
 class GameWeaponRowsPart:
     """the weapon rows (see the module's note)"""
@@ -188,7 +303,12 @@ class GameWeaponRowsPart:
     def _weapon_rows(self, F):
         """[seats, 9, WIDTH] float32: every seat's nine weapon rows this frame (see the module's note); called by observe() after its
         groups, from what they kept (self._wr). Reads only; traces only what no group traced (the lead at another weapon's speed, the
-        backstop of a seat the rocket aim did not trace)"""
+        backstop of a seat the rocket aim did not trace). (3.0f S1) For a seat whose SIDE_TABLES is on, the aim point, the expected damage
+        of a hit, "a hit would kill" and the own splash risk are made for a weapon he does not own too, and the rocket's floor point
+        without the launcher in hand (rocket_floor_seen / rocket_floor_believed, the group's own computation); every seat whose SIDE_TABLES
+        is on also gets the added columns (wrows_add, ADD), the floor point's square (waim_floor) and the known flags (wrows_known). Each
+        extra seat is worked out in a call of its own, after the seats of before, so an owned weapon's numbers are those of before to the
+        bit; a seat whose SIDE_TABLES is off reads exactly as before."""
         n = self.n
         wr = self.__dict__.get("_wr") or {}
         R = np.zeros((n, NW, WIDTH), np.float32)
@@ -198,6 +318,9 @@ class GameWeaponRowsPart:
         has = np.asarray(self.has[:n], bool)
         ammo = np.asarray(self.ammo[:n], np.float64)
         alive = np.asarray(self.hp[:n]) > 0
+        on = np.asarray(self.seat("SIDE_TABLES"), bool)[:n]  # (3.0f S1) the side tables for this seat
+        any_on = bool(on.any())
+        T = dict(on=on) if any_on else None                  # (what the enemy rows and the situation block read again: _side_tables)
         # ---- his inventory and clocks
         R[:, :, c("owned")] = has
         R[:, :, c("in hand")] = np.asarray(self.weapon[:n])[:, None] == weapons[None, :]
@@ -210,9 +333,18 @@ class GameWeaponRowsPart:
         self.waim = np.zeros((n, NW, len(AIM_RAW)), np.float32)   # (the aim point's raw numbers, for the trigger's facts after the turn)
         self.wr_now = np.zeros((n, 3), np.float32)
         self.wr_pitch0 = np.asarray(self.pitch[:n], np.float64).copy()   # (his pitch as the rows read it: game/lgpg.py's readouts)
-        
+        if any_on:
+            self.waim_floor = np.zeros((n, len(AIM_RAW)), np.float32)
+            self.wrows_add = np.zeros((n, NW, len(ADD)), np.float32)
+            self.wrows_known = np.zeros((n, NW, WIDTH + len(ADD)), np.float32)
+        else:
+            self.waim_floor = self.wrows_add = self.wrows_known = None
+        if any_on:
+            self.__dict__.setdefault("_wr", {})["tables"] = T
         pl = wr.get("place")
         if pl is None:                                       # (no group made it this frame: nothing of the enemy is known)
+            if any_on:
+                self.wrows_known[:, :, :] = _known_flags(R, None, has, alive, on)
             return R
         known, dist, alone = np.asarray(pl["known"], bool), np.asarray(pl["dist"], np.float64), np.asarray(pl["alone"], bool)
         R[:, :, c("the enemy's place known")] = known[:, None]
@@ -226,7 +358,7 @@ class GameWeaponRowsPart:
         half_h = np.where(duck, 20.0, 28.0)                  # (the box's half height about its middle: 4 above the origin standing)
         seen = np.asarray(F.visible, bool)[:n] & alive & ~alone
         self.wr_seen = seen.copy()
-        on = np.zeros((n, NW), bool)
+        on_pt = np.zeros((n, NW), bool)
         raw = self.waim
 
         def keep_raw(rows, w, yaw_deg, pitch_deg, point_dist, ok):
@@ -253,13 +385,11 @@ class GameWeaponRowsPart:
             for w in INSTANT_W:
                 R[:, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = err
                 R[:, w, c("the aim point is known")] = seen
-                on[:, w] = on_i
+                on_pt[:, w] = on_i
                 keep_raw(all_, w, yaw_deg * seen, pitch_deg * seen, pd, seen & inside[:, w])
+
         # ---- the rocket and the plasma gun: the lead at each one's own speed (the group "lead"'s computation)
-        for w in (RL, PG):
-            who = np.nonzero(has[:, w] & seen)[0]
-            if not len(who):
-                continue
+        def lead_rows(who, w):
             L = self._lead(F, np.full(n, LEAD_SPEED[w], np.float32), who)
             cols = self._lead_cols(L)
             R[who, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = cols[:, :4]
@@ -267,11 +397,19 @@ class GameWeaponRowsPart:
             R[who, w, c("the floor under the meeting point")] = cols[:, 5]
             R[who, w, c("the aim point is known")] = 1.0
             box = (np.asarray(L["meet"], np.float32) - np.array([0, 0, 4.0], np.float32)).astype(np.float32)
-            on[who, w] = self._seg_box(eye[who], far_end[who], box, top[who])
+            on_pt[who, w] = self._seg_box(eye[who], far_end[who], box, top[who])
             keep_raw(who, w, L["yaw_off_deg"], L["pitch_off_deg"], np.linalg.norm(np.asarray(L["meet"], np.float64) - eye[who], axis=1),
                      inside[who, w])
+        for w in (RL, PG):
+            who = np.nonzero(has[:, w] & seen)[0]
+            if len(who):
+                lead_rows(who, w)
+            if any_on:                                       # (3.0f S1) a weapon he does not own: its own call, after the owned
+                extra = np.nonzero(on & ~has[:, w] & seen)[0]
+                if len(extra):
+                    lead_rows(extra, w)
         # ---- the grenade: its arc (the group "grenade arc"'s computation)
-        gl_on = has[:, GL] & alive & ~alone & (np.asarray(F.visible, bool)[:n] | (np.asarray(F.since_seen)[:n] < GL_KNOWN))
+        gl_on = (has[:, GL] | on) & alive & ~alone & (np.asarray(F.visible, bool)[:n] | (np.asarray(F.since_seen)[:n] < GL_KNOWN))
         if gl_on.any():
             A = wr.get("grenade") or self._grenade_aim(F)
             reach_gl = gl_on & (np.asarray(A["discriminant"])[:n] >= 0.0)
@@ -281,33 +419,40 @@ class GameWeaponRowsPart:
             R[:, GL, c("the aim point is known")] = reach_gl
             inside[:, GL] = reach_gl
             tdist = np.asarray(A["target_dist"], np.float64)[:n] + 1e-6
-            on[:, GL] = reach_gl & (np.abs(A["yaw_off_deg"][:n]) <= np.degrees(np.arctan2(15.0, tdist))) & (
+            on_pt[:, GL] = reach_gl & (np.abs(A["yaw_off_deg"][:n]) <= np.degrees(np.arctan2(15.0, tdist))) & (
                 np.abs(A["pitch_off_deg"][:n]) <= np.degrees(np.arctan2(half_h, tdist)))
             g_ = np.nonzero(reach_gl)[0]
             keep_raw(g_, GL, np.asarray(A["yaw_off_deg"])[g_], np.asarray(A["pitch_off_deg"])[g_], tdist[g_], True)
         else:
             inside[:, GL] = False
         R[:, :, c("inside the reach")] = inside
-        R[:, :, c("crosshair on the point")] = on & inside
-        # ---- the rocket's floor point by him (the group "rocket aim"'s)
+        R[:, :, c("crosshair on the point")] = on_pt & inside
+        # ---- the rocket's floor point by him (the group "rocket aim"'s; 3.0f S1: off hand by its own computation, for a seat whose
+        # SIDE_TABLES is on, game_inputs_belief.rocket_floor_seen / rocket_floor_believed)
         fl = wr.get("rl floor")
+        fl_deg, fl_made, fl_point = np.zeros((n, 2)), np.zeros(n, bool), np.zeros((n, 3))
         if fl is not None:
-            deg, made = fl
-            made = np.asarray(made, bool)[:n] & has[:, RL] & alive
+            fl_deg, fl_made = np.asarray(fl[0], np.float64)[:n].copy(), np.asarray(fl[1], bool)[:n].copy()
+            if wr.get("rl floor point") is not None:
+                fl_point = np.asarray(wr["rl floor point"], np.float64)[:n].copy()
+        if any_on:
+            self._rl_floor_off_hand(F, on & alive & ~alone & ~fl_made, seen, eye, fl_deg, fl_made, fl_point)
+        made = fl_made & (has[:, RL] | on) & alive
+        if made.any() or fl is not None:
             R[:, RL, c("floor point error left-right, coarse"):c("floor point error up-down, fine") + 1] = _err_cols(
-                np.asarray(deg)[:n, 0], np.asarray(deg)[:n, 1]) * made[:, None]
+                fl_deg[:, 0], fl_deg[:, 1]) * made[:, None]
             R[:, RL, c("the floor point is known")] = made
         # ---- the expected damage of a hit, and whether it would kill (the believed stack: the group "weapon choice"'s)
         dmg = np.repeat(np.asarray(W_DMG, np.float64)[None, :], n, 0)
-        sg = np.nonzero(has[:, SG] & known)[0]
+        sg = np.nonzero((has[:, SG] | on) & known)[0]
         dmg[:, SG] = 0.0
         if len(sg):
-            duck = np.asarray(self._enemy_as_seen["duck"][:n], bool) & np.asarray(F.visible, bool)[:n]
+            duck_v = np.asarray(self._enemy_as_seen["duck"][:n], bool) & np.asarray(F.visible, bool)[:n]
             place = np.asarray(pl["place"], np.float64)
             for s in sg:                                     # (the blast's own rule, seat by seat: game_weapons.sg_pellets_landing)
-                dz, half_h = (-4.0, 20.0) if duck[s] else (4.0, 28.0)
+                dz, hh = (-4.0, 20.0) if duck_v[s] else (4.0, 28.0)
                 d = float(np.linalg.norm(place[s] + np.array([0.0, 0.0, dz]) - np.asarray(eye[s], np.float64))) + 1e-6
-                dmg[s, SG] = W_DMG[SG] * sg_pellets_landing(d, half_h, 0.0, 0.0)
+                dmg[s, SG] = W_DMG[SG] * sg_pellets_landing(d, hh, 0.0, 0.0)
         R[:, :, c("expected damage of a hit")] = dmg / 100.0
         st = wr.get("stack")
         if st is not None:
@@ -315,16 +460,94 @@ class GameWeaponRowsPart:
             kill = would_kill(np.asarray(health, np.float64)[:n, None], np.asarray(armor, np.float64)[:n, None], dmg, float(ARMOR_ABSORB))
             R[:, :, c("a hit would kill")] = kill & (dmg > 0) & ~alone[:, None]
         # ---- his own splash: the wall or floor along his view, against each splash weapon's radius
-        own_spl = np.nonzero(has[:, list(SPLASH_W)].any(1) & alive)[0]
+        own_spl = np.nonzero((has[:, list(SPLASH_W)].any(1) | on) & alive)[0]
         if len(own_spl):
             frac = np.full(n, np.nan)
             bs = wr.get("backstop")
             if bs is not None:
                 frac[np.asarray(bs[0], np.int64)] = np.asarray(bs[1], np.float64)
-            todo = own_spl[np.isnan(frac[own_spl])]
+            owns = has[:, list(SPLASH_W)].any(1)
+            todo = own_spl[np.isnan(frac[own_spl]) & owns[own_spl]]
+            if len(todo):
+                frac[todo] = self._backstop_frac(todo, eye[todo], view_dir[todo])
+            todo = own_spl[np.isnan(frac[own_spl])]          # (3.0f S1: a seat whose SIDE_TABLES is on and owns none: its own call)
             if len(todo):
                 frac[todo] = self._backstop_frac(todo, eye[todo], view_dir[todo])
             d = frac[own_spl] * RAIM_FAR
             for w in SPLASH_W:
-                R[own_spl, w, c("own splash risk")] = np.clip(1.0 - d / float(P_RADIUS[w]), 0.0, 1.0) * has[own_spl, w]
+                R[own_spl, w, c("own splash risk")] = np.clip(1.0 - d / float(P_RADIUS[w]), 0.0, 1.0) * (has[own_spl, w] | on[own_spl])
+        if any_on:
+            self._wr_tables(F, R, T, on, has, alive, known, dist, alone, pl, eye, view_dir, fl_point, made, fl_deg)
         return R
+
+    def _rl_floor_off_hand(self, F, want, seen, eye, fl_deg, fl_made, fl_point):
+        """(3.0f S1) the rocket's floor point for the seats `want` (SIDE_TABLES on, alive, not made by the group this frame), by the
+        group's own computation: an enemy noticed in view by rocket_floor_seen; an unseen one believed under 2.5 s ago (the group's
+        belief: _bel_src "splash24" and v02_bt_now, its reading counters put back as they were) by rocket_floor_believed where the line to
+        the point is clear. Fills fl_deg, fl_made, fl_point in place"""
+        n = self.n
+        s_ = np.nonzero(want & seen)[0]
+        if len(s_):
+            P = self.rocket_floor_seen(F, s_, eye[s_].astype(np.float32), np.asarray(F.known, np.float32)[s_])
+            fl_deg[s_, 0], fl_deg[s_, 1], fl_made[s_], fl_point[s_] = P["yaw_off_deg"], P["pitch_off_deg"], True, P["floor_point"]
+        u_ = np.nonzero(want & ~np.asarray(F.visible, bool)[:n])[0]
+        if not len(u_):
+            return
+        brain_read = self.stats.get("brain_read")            # (its reading of the belief counts no reader: the counters as without it)
+        brain_read = None if brain_read is None else np.copy(brain_read)
+        bel_src, bel_src_ok = self._bel_src("splash24", u_)
+        if brain_read is not None:
+            self.stats["brain_read"] = brain_read
+        else:
+            self.stats.pop("brain_read", None)
+        bel_ok = np.asarray(bel_src_ok if bel_src_ok is not None else np.zeros(n, bool), bool)
+        age_s = np.asarray(getattr(self, "v02_bt_now", np.full(n, 99.0, np.float32)), np.float32)
+        u_ = u_[bel_ok[u_] & (age_s[u_] < 2.5)]
+        if not len(u_):
+            return
+        believed = np.asarray(self.v02_bel if bel_src is None else bel_src, np.float32)[u_]
+        P = self.rocket_floor_believed(F, u_, eye[u_].astype(np.float32), believed)
+        cl = np.nonzero(P["clear"] > 0.5)[0]
+        if len(cl):
+            k = u_[cl]
+            fl_deg[k, 0], fl_deg[k, 1], fl_made[k], fl_point[k] = P["yaw_off_deg"], P["pitch_off_deg"], True, P["floor_point"][cl]
+
+    def _wr_tables(self, F, R, T, on, has, alive, known, dist, alone, pl, eye, view_dir, fl_point, fl_made, fl_deg):
+        """(3.0f S1) the added columns (ADD), the floor point's square (waim_floor) and the known flags of every column (wrows_known) for
+        the seats whose SIDE_TABLES is on; what the enemy rows and the situation block read again kept in T"""
+        n = self.n
+        place = np.asarray(pl["place"], np.float64)
+        vis = np.asarray(F.visible, bool)[:n]
+        # the enemy's place in half a second: seen, his seen place (as old as his sight delay) carried by his velocity as he reads it
+        # (F.enemy_vel) over that delay and half a second more (as the instant weapons' aim point carries it over the delay, W-128); unseen,
+        # the believed place itself (the group "weapon choice"'s, F.belief: no velocity is believed); his own eye carried half a second by
+        # his own velocity
+        carry_s = HALF_S + np.asarray(self.sight_delay_frames, np.float64)[:n] * DT
+        place_half = place + np.where(vis[:, None], carry_s[:, None] * np.asarray(F.enemy_vel, np.float64)[:n], 0.0)
+        eye_half = np.asarray(eye, np.float64) + HALF_S * np.asarray(F.vel, np.float64)[:n]
+        dist_half = np.linalg.norm(place_half - eye_half, axis=1)
+        A = self.wrows_add
+        A[:, :, ADD_IX["the enemy's distance in half a second against the reach"]] = np.minimum(
+            dist_half[:, None] / REACH[None, :], RATIO_CAP) * known[:, None]
+        inside_half = known[:, None] & (dist_half[:, None] <= REACH[None, :])
+        inside_half[:, GL] = inside_half[:, GL] & (R[:, GL, IX["inside the reach"]] > 0.5)    # (the grenade: its arc reaches now)
+        A[:, :, ADD_IX["inside the reach in half a second"]] = inside_half
+        # the floor point's square (G-10): a 60 x 60 unit square on the floor around the floor point, seen from his eye
+        fl_known = fl_made & (np.asarray(R[:, RL, IX["the floor point is known"]]) > 0.5)
+        to_pt = fl_point - np.asarray(eye, np.float64)
+        flat = np.hypot(to_pt[:, 0], to_pt[:, 1]) + 1e-6
+        half_w = np.degrees(np.arctan2(FLOOR_SQUARE, flat))
+        near_dep = np.degrees(np.arctan2(-to_pt[:, 2], np.maximum(flat - FLOOR_SQUARE, 1.0)))
+        far_dep = np.degrees(np.arctan2(-to_pt[:, 2], flat + FLOOR_SQUARE))
+        half_h = np.abs(near_dep - far_dep) / 2.0
+        W = self.waim_floor
+        W[:, 0], W[:, 1] = fl_deg[:, 0] * fl_known, fl_deg[:, 1] * fl_known
+        W[:, 2], W[:, 3], W[:, 4] = half_w * fl_known, half_h * fl_known, fl_known
+        A[:, RL, ADD_IX["crosshair on the floor point's square"]] = fl_known & (np.abs(fl_deg[:, 0]) <= half_w) & (np.abs(fl_deg[:, 1]) <= half_h)
+        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone)
+        off = ~on
+        self.wrows_add[off] = 0.0
+        self.wrows_known[off] = 0.0
+        self.waim_floor[off] = 0.0
+        T.update(place=place, known=known, dist=dist, alone=alone, place_half=place_half, eye_half=eye_half, dist_half=dist_half,
+                 seen=vis & alive & ~alone)
