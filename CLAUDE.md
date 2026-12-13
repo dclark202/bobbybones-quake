@@ -14,6 +14,7 @@ The first repository is kept as context only; this one knows the current design 
 | `WORKLOG.csv` | One table of everything that was done: every run, build, measurement, research read, audit, play test, discussion and decision, with when, the question, what it turned up, what it produced and what was decided |
 | `DEVIATIONS.md` | Every place where what is built does less than, or differently from, what was asked |
 | `SPEC.md` | What actually plays: every input, output, goal, pay and limit. Written by a tool from the code and the settings file |
+| `docs/design/PRINCIPLES.md` | The design template: what has worked, what has failed, and the form every new part takes |
 | `docs/design/` | One page per part (the game, brain, head, hands, critic, the meld) and the principles that have worked |
 | `docs/research/` | How the game works, how the best play it, how other bots learnt it |
 | `BACKLOG.md` | Open work |
@@ -35,6 +36,7 @@ The first repository is kept as context only; this one knows the current design 
    survives only inside `teacher/` and leaves with it.
 5. **When an approach has failed more than once, the structure changes, not the variant.** The assumption every failed attempt
    shared is named and removed. A design question is answered with an idea, not with "run a test first". Changes he proposes as a unit open together, big enough to change behaviour; they are never staggered one at a time.
+33. **Every new part, input, signal or choice follows `docs/design/PRINCIPLES.md`.** A design that departs from it says so on the card and why. No timed hold, lock or minimum dwell on any choice of his, ever.
 
 ## One truth
 
