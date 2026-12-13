@@ -2,7 +2,9 @@
 network, rec["d30f"], under stable names (the paths tools.toml reads: PATHS). Readouts only: nothing here is paid or taught.
 
   d30f.wfade                                   the old weapon scores' share the rollout played (ANSWERS 5)
-  d30f.push.<signal>.{signal,usual,capped_share,frames,gated_share,alarm}   the bounding rule (cf_loss30f.Pushes): each signal's gradient
+  d30f.push.<signal>.{signal,levelled,usual,ratio,scale,capped_share,unscaled_share,frames,gated_share,alarm}   the level and the
+                                               bounding rule (cf_loss30f.Pushes; owner 12-13: levelled = after the automatic scale, ratio =
+                                               levelled / usual, scale its mean, unscaled_share the minibatches with too few frames); each signal's gradient
                                                norm on its outputs' scores before the cap, the usual pay's on the same, the share of
                                                minibatches scaled down, its frames a minibatch, the share of them its gate closed, the alarm
   d30f.alarms                                  the signals whose alarm is on (also printed as FLAG lines)
@@ -24,6 +26,11 @@ network, rec["d30f"], under stable names (the paths tools.toml reads: PATHS). Re
                                                booked this rollout: their count and each sum's mean a fight
   d30f.brain.{ahead30f,tracker30f}             the brain's new readouts' lessons (S4b): the readout ahead's half-second place and next
                                                appearance (loss, frames), the tracker's new readouts (each: frames, mean label, mean readout)
+  d30f.memory.{usual,signals,ratio}.{gru,enc,attn}, d30f.memory.alarm   (owner 12-13) on one minibatch an update, the gradient norm on
+                                               his memory's GRU, encoder and attention from the usual pay's PPO term and from all signals
+                                               together, their ratio; the alarm when a ratio is over f30_cap (3)
+  d30f.clip.{norm,bound_share}                 the main parameters' gradient norm before the trainer's clip (0.5), its mean over the
+                                               minibatches, and the share of minibatches the clip bound
   d30f.secs.{tables,seat,labels,signals}       the seconds a update spent on each 3.0f part (the rollout's tables and seat runner, the
                                                labels' fetch, the learner's signal terms)
   d30f.weapons                                 3.0e's weapon readouts (d30e), kept here as they are"""
@@ -32,7 +39,7 @@ import torch
 
 PATHS = ("d30f.wfade", "d30f.alarms", "d30f.speed_out_of_view", "d30f.en_share_contact", "d30f.aim_err_before_ready.rg") + tuple(
     "d30f.push.{}.{}".format(s, k) for s in ("weapon", "fire", "aim", "freelook", "price", "dodge")
-    for k in ("signal", "usual", "capped_share", "frames", "gated_share", "alarm")) + tuple(
+    for k in ("signal", "levelled", "usual", "ratio", "scale", "capped_share", "unscaled_share", "frames", "gated_share", "alarm")) + tuple(
     "d30f.aim_grad." + k for k in ("c2c", "freelook", "ppo", "size")) + ("d30f.hit_rate.rl", "d30f.hit_rate.pg") + tuple(
     "d30f.every_frame." + k for k in ("err_by_weapon", "rank_corr", "hit_bce")) + tuple(
     "d30f.{}.{}".format(g, w) for g in ("shots_on_crossing", "trigger_off_the_point") for w in ("rg", "rl", "sg")) + tuple(
@@ -41,7 +48,9 @@ PATHS = ("d30f.wfade", "d30f.alarms", "d30f.speed_out_of_view", "d30f.en_share_c
     "d30f.labels." + k for k in ("weapon", "fire", "aim_rows", "freelook_rows", "price")) + tuple(
     "d30f.price." + k for k in ("rl", "rg", "lg", "rail_floor_share")) + tuple(
     "d30f.ledger." + k for k in ("fights", "margin", "start_gap", "wrong_weapon", "shots", "lacked", "short_by", "taken", "dealt")) + tuple(
-    "d30f.secs." + k for k in ("tables", "seat", "labels", "signals")) + ("d30f.brain.ahead30f", "d30f.brain.tracker30f")
+    "d30f.secs." + k for k in ("tables", "seat", "labels", "signals")) + tuple(
+    "d30f.memory.{}.{}".format(g, k) for g in ("usual", "signals", "ratio") for k in ("gru", "enc", "attn")) + (
+    "d30f.memory.alarm", "d30f.clip.norm", "d30f.clip.bound_share") + ("d30f.brain.ahead30f", "d30f.brain.tracker30f")
 SHORT = ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")    # (the game's weapons in its order, as the weapon readouts name them)
 RL, RG, LG = 0, 1, 2
 SPEED_ALARM = 295.0                                          # (card G-11 2) his speed out of view: alarm under this
@@ -116,8 +125,9 @@ def record(ctx, u, rec):
     out["push"], out["aim_grad"] = push, aim
     out["alarms"] = [k for k, v in push.items() if v["alarm"]]
     for k in out["alarms"]:
-        print("FLAG (3.0f, the bounding rule): the {} signal's alarm: scaled down in {} of the minibatches, its push {} against the usual "
-              "pay's {}".format(k, push[k]["capped_share"], push[k]["signal"], push[k]["usual"]), flush=True)
+        print("FLAG (3.0f, the bounding rule): the {} signal's alarm: scaled down by the cap in {} of the minibatches, its push after the "
+              "level {} (scale {}) against the usual pay's {}".format(k, push[k]["capped_share"], push[k]["levelled"], push[k]["scale"],
+                                                                  push[k]["usual"]), flush=True)
     agg = u.agg
     if "aw_speed" in agg:
         V = np.atleast_1d(agg["aw_speed"]).astype(np.float64)
@@ -164,6 +174,16 @@ def record(ctx, u, rec):
         ahead30f=(dict(fut05=_r(float(ah[0]) / max(float(ah[2]), 1.0)), next=_r(float(ah[1]) / max(float(ah[3]), 1.0)),
                        frames=[int(ah[2]), int(ah[3])]) if ah is not None else None),
         tracker30f=(ctx.O22_ST[0] or {}).get("tracker30f") if getattr(ctx, "O22_ST", None) else None)
+    mem = getattr(u, "F30_MEM", None)                        # (owner 12-13: the signals reach his memory) one minibatch's memory gradients
+    if mem is not None:
+        cap_ = float(a.f30_cap)
+        mem = dict(mem, alarm=bool(any((v_ or 0.0) > cap_ for v_ in mem["ratio"].values())))
+        if mem["alarm"]:
+            print("FLAG (3.0f, the memory): the signals' gradient on his memory is over {} x the usual pay's: {}".format(cap_, mem["ratio"]),
+                  flush=True)
+    out["memory"] = mem
+    cl = getattr(u, "F30_CLIP", None)
+    out["clip"] = (dict(norm=_r(cl[0] / cl[2], 5), bound_share=_r(cl[1] / cl[2]), limit=0.5) if cl and cl[2] > 0 else None)
     sc = dict(F3.get("secs") or {})
     out["secs"] = dict(tables=_r(sc.get("tables"), 2), seat=_r(sc.get("seat"), 2), labels=_r(sc.get("labels"), 2),
                        signals=_r(getattr(u, "F30_SECS", None), 2))

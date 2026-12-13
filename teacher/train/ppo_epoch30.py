@@ -50,7 +50,7 @@ def _clip_and_step(ctx, u):
         and not n_.startswith(ctx.UNI_PFX) and not n_.startswith("legs.")
         and not n_.startswith(ctx.BRAIN_PFX)
     ]
-    nn.utils.clip_grad_norm_(_main_ps, 0.5)
+    u.CLIP_MAIN_ = nn.utils.clip_grad_norm_(_main_ps, CLIP_MAIN)   # (its norm before the clip: 3.0f's readout of whether it binds)
     nn.utils.clip_grad_norm_(pol.aux.parameters(), 0.5)
     if H2GR_ is not None:
         for p_, g_ in zip(pol.head2.parameters(), H2GR_):
@@ -98,14 +98,16 @@ def _rows(ctx, u, name, chunk):
 
 def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lp_parts, a_lp):
     """the signals' inputs on this minibatch (cf_loss30f.signal_loss): the odds, the played values' ratios against the proximal pass, the
-    labels of these seats, the adds recomputed from his memory read detached (the chooser's, the aim's, the triggers')"""
+    labels of these seats, the adds recomputed from his memory UNDER the gradient (owner 12-13: the signals train his memory, its encoder,
+    attention and GRU, and the side part's add to it; the bounding is measured on the scores as before): the chooser's, the aim's, the
+    triggers', the body keys' (the movement network itself read detached)"""
     pol, f3 = ctx.pol, u.F3X[0]
     dev = ctx.dev
     L = {k_: (v_[:, chunk].to(dev) if torch.is_tensor(v_) and v_.dim() >= 2 else v_) for k_, v_ in u.F30L.items()
          if k_ in ("cfw", "cfw_ok", "cff", "cff_ok", "cfp", "cfp_ok", "cfa_ok", "cfd", "cfd_mask", "cfd_ok")}
     P = {j: ds[j].probs for j in CF_.BODY_J + (CF_.TURN_J, CF_.PITCH_J, CF_.FIRE_J, CF_.WEAPON_J)}
     r = {j: (ds[j].log_prob(A[..., j]).detach() - u.LPJ_PX[:, chunk, j]).clamp(max=30.0).exp() for j in P}
-    hs_d = f3["hs"].detach()
+    hs_d = f3["hs"]                                          # (his memory, under the gradient: owner 12-13)
     part = pol.move_aim
     cs_d = part.v3.chooser(hs_d, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
     held = f3["held"].detach()
@@ -121,7 +123,7 @@ def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lp_parts, a_lp):
     hm1 = {j: (torch.ones_like(wgt) if hm[j] is None else hm[j]) for j in P}
     body_d = None
     if L.get("cfd") is not None:                             # (2e) the body keys' scores' trained parts, his memory and the movement network
-        from teacher import legs_unify as LU_                # read detached: the keys head and its reading layer, the gate and motor rows
+        from teacher import legs_unify as LU_                # read detached: the keys head and its reading layer, the gate and motor rows, his memory
         xl_ = ctx30.legs_x_of(ctx, u.b_lx, chunk)
         h2b_, lgl_ = LU_.t_branch(pol.legs, xl_, grad=False)
         ok_ = LU_.t_way(xl_)
@@ -135,6 +137,25 @@ def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lp_parts, a_lp):
              adds=dict(weapon=torch.cat([(cs_d * held).sum(-1, keepdim=True), cs_d], -1), aim=aim_d, fire=fire_d, body=body_d),
              h2=getattr(u, "F30_H2", None), efp=f3["efp"])
     return X
+
+
+CLIP_MAIN = 0.5                                              # the global clip of the main parameters' gradient (his memory, encoder, attention, pi)
+
+
+def _f30_memory_push(ctx, pg, sig):
+    """(owner 12-13) the gradient norm on his memory's parameters (the GRU, the encoder, the attention: one number each) from the usual
+    pay's PPO term alone and from all the signals together, on this minibatch: two extra backward passes through its graph"""
+    pol = ctx.pol
+    parts = dict(gru=list(pol.gru.parameters()), enc=list(pol.enc.parameters()), attn=[p_ for n_, p_ in pol.attn.named_parameters()
+                                                                                        if not n_.startswith("btok_")])
+    out = {}
+    for nm, x_ in (("usual", pg), ("signals", sig)):
+        out[nm] = {}
+        for k_, ps_ in parts.items():
+            g_ = torch.autograd.grad(x_, ps_, retain_graph=True, allow_unused=True) if x_.requires_grad else [None] * len(ps_)
+            out[nm][k_] = float(torch.sqrt(sum(((gg_.double() ** 2).sum() for gg_ in g_ if gg_ is not None), torch.zeros((), dtype=torch.float64))))
+    out["ratio"] = {k_: (round(out["signals"][k_] / out["usual"][k_], 4) if out["usual"][k_] > 0 else None) for k_ in parts}
+    return out
 
 
 def _f30_decays(ctx, u):
@@ -176,11 +197,18 @@ def run_ppo_epochs(ctx, u):
         u.F30_PUSH = CF_.Pushes()
         u.F30_EFP = dict(err=torch.zeros(9, dtype=torch.float64, device=dev), n=0.0, rank=0.0, rank_n=0.0, hit_bce=0.0, hit_n=0.0)
         u.F30_SECS = 0.0
+        u.F30_MEM, u.F30_CLIP = None, [0.0, 0.0, 0.0]
         wp_ = u.B_WPN.long()
         mw_ = (u.b_w > 0)
         u.F30_WSHARE = torch.stack([((wp_ == w_) & mw_).sum() for w_ in range(9)]).double().to(dev) / mw_.sum().clamp(min=1).double()
         if u.F30L is None:
             raise ValueError("a 3.0f rollout came without its labels (the workers' games make none: COUNTERFACTUALS off?)")
+        if getattr(ctx, "F30_LEVEL", None) is None:          # (owner 12-13, option A) the level's running averages: the run folder's if saved
+            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_level_decay, a.f30_scale_max, a.f30_level_min_frames)
+            ru_ = ctx.F30_LEVEL.load(ctx.out)
+            if ru_ is not None:
+                print("3.0f level: the signals' running averages loaded from {} (saved after run-update {})".format(
+                    CF_.Level.FILE, ru_), flush=True)
     for epoch in range(3):
         u.HO_[2] = (epoch == 0)
         perm = torch.randperm(ctx.N, device=dev)
@@ -255,7 +283,10 @@ def run_ppo_epochs(ctx, u):
                 t3_ = time_.perf_counter()
                 a_lp = torch.autograd.grad(pg, lp, retain_graph=True)[0].detach()
                 X3 = f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, lpj, a_lp)
-                loss = loss + CF_.signal_loss(a, ctx, X3, u.F30_PUSH)
+                sig_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL)
+                if epoch == 0 and u.F30_MEM is None:         # (owner 12-13) one minibatch an update: the memory's gradient from each side
+                    u.F30_MEM = _f30_memory_push(ctx, pg, sig_)
+                loss = loss + sig_
                 le_, eo_ = CF_.efp_lesson(a, X3)
                 loss = loss + le_
                 if epoch == 0:
@@ -272,3 +303,8 @@ def run_ppo_epochs(ctx, u):
             _clip_and_step(ctx, u)
             if F30:
                 _f30_decays(ctx, u)
+                u.F30_CLIP[0] += float(u.CLIP_MAIN_)
+                u.F30_CLIP[1] += float(u.CLIP_MAIN_ > CLIP_MAIN)
+                u.F30_CLIP[2] += 1.0
+    if F30:                                                  # (the level's running averages kept with the run: a resume continues them)
+        ctx.F30_LEVEL.save(ctx.out, ctx.RU0 + u.update)

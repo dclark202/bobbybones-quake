@@ -226,7 +226,7 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
             gu2_ = torch.autograd.grad(pg2_, lmx_, retain_graph=True)[0]
             co2_ = (ho2_["k"] + ho2_["a"]) if u.H2ADD else ho2_["k"]
             u.F30_H2 = dict(lmx=lmx_, r2=r2_, m2=m2_, ms2=ms2_, g_usual=gu2_.detach(),
-                            z_add=co2_ * pol.head2.target(ho2_["s_held"].detach()) * ho2_["alive"][..., None])
+                            z_add=co2_ * pol.head2.target(ho2_["s_held"]) * ho2_["alive"][..., None])   # (owner 12-13: its state under the gradient)
         if u.H2ADD and epoch == 0:
             hs2_ = (1.0 - ho2_["k"]) * ho2_["hands_g"]
             hc2_ = hs2_ - hs2_.mean(-1, keepdim=True)

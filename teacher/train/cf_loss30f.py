@@ -4,11 +4,20 @@ labels, one term each, and the every-frame part's own lesson. Read by teacher/tr
 EACH SIGNAL is an all-action term: the expected label under his own odds of the output it trains, E = sum_k p_k v_k (v the label's value of
 each of the output's values, worked out from the simulator's truth: game/cf_*.py, docs/runs/3.0f/LABELS_BUILT.md), raised. Its gradient on
 the output's scores is analytic: dE/dz_k = p_k (v_k - E). The term is written as a surrogate, -sum_k (c g_k) z_k with g held fixed, so its
-gradient on the scores is exactly the signal's, and it reaches only what makes the scores' new parts (BUILD.md ANSWERS 3): the scores z are
-recomputed from his memory READ DETACHED (the chooser, the triggers, the movement-and-aim part's heads and their rows, the side part's
-reading layers, the item picker's target layer on its own state detached). His memory, encoder and attention learn from the usual pay only.
+gradient on the scores is exactly the signal's. The scores z are the trained parts recomputed from his memory UNDER THE GRADIENT (owner
+12-13, in place of BUILD.md ANSWERS 3's stop at the memory): the chooser, the triggers, the movement-and-aim part's heads and their rows, the
+side part's reading layers and its add to his memory, and through his memory its GRU, encoder and attention; the item picker's target layer
+on its own state, its GRU and its item facts' layer (head2.xinp); for the dodge the movement part's gate and motor layer (the movement
+network itself read detached). The old weapon rows stay held. The bounding below is measured on the scores, so his memory receives each
+signal already levelled and capped.
 
-THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), the same for every signal:
+THE LEVEL (owner 12-13, "option A"): each signal is scaled automatically so its push starts level with the usual pay's push on the same
+scores, in place of a hand-set weight a signal: s = f30_level x U / max(S, 1e-30), U and S running averages (decay f30_level_decay a
+minibatch, both from 0) of the usual pay's push and the signal's own (gated, unscaled) push over the minibatches with at least f30_level_min_frames of
+its frames; s at most f30_scale_max; a minibatch with fewer frames is left unscaled (s = 1) and counted. s carries no gradient. The running
+averages are kept on ctx (Level) and saved in the run folder (f30_level.json) after every update, so a resume continues them.
+
+THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), the same for every signal, after the level:
   1. the gate: on a frame where the output's own chance ratio of the played value against the played (proximal) odds is already past
      1 + clip and the signal raises the played value's score (g_a > 0), or past 1 - clip and the signal lowers it (g_a < 0), the signal's
      gradient on that frame is zero (the trainer's clip, ctx.clip);
@@ -17,39 +26,42 @@ THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), the same for every signal:
      share at 1); above it the signal is scaled down to the cap. The cost: one autograd.grad of the PPO term on its summed log-chance a
      minibatch, and the analytic gradients (no backward pass of its own);
   3. its decays and size costs: ppo_loss30.f30_costs and ppo_epoch30._f30_decays;
-  4. its readouts: push (its gradient's norm before the cap), the usual pay's on the same scores, the share of minibatches it was scaled
-     down, and the alarm (scaled down in more than f30_alarm_capped of the minibatches, or its push under f30_alarm_low of the usual's).
+  4. its readouts: its push before and after the level's scale, the scale (mean), the usual pay's push on the same scores, the share of
+     minibatches the cap scaled it down and the share left unscaled (too few frames), and the alarm (scaled down by the cap in more than
+     f30_alarm_capped of the minibatches, or its push after the level under f30_alarm_low of the usual's).
 
 THE SIGNALS (their frames; v; the scale):
   weapon   (2a, 3a) frames with the label finished (cfw_ok) and the weapon finger free; the weapon key's ten values: "press nothing" and the
            held weapon's key score what the weapon in his hand would deal, every other owned weapon's key what it would deal, a key of a
-           weapon he does not own what the held one would (pressing it keeps the weapon); damage points / f30_cf_weapon_unit (25) x
-           f30_cf_weapon_w
+           weapon he does not own what the held one would (pressing it keeps the weapon); damage points / f30_cf_weapon_unit (25)
   fire     (2b) frames with the fire-or-hold label finished (cff_ok) whose fire output counts (fire_mask: a click weapon ready by the game's
-           test; a beam with the finger free, the label's own rule); v = (hold, fire) for the weapon in his hand; / f30_cf_fire_unit x
-           f30_cf_fire_w
+           test; a beam with the finger free, the label's own rule); v = (hold, fire) for the weapon in his hand; / f30_cf_fire_unit
   aim      (2c) the judged frames (cfa rows); turn and pitch: each bin's chance its settled shot hits under his own odds of the other axis
-           (held fixed), or "closer is better" where nothing hits (cf_aim.cf_aim_scores, here in torch: aim_scores); x f30_cf_aim_w
+           (held fixed), or "closer is better" where nothing hits (cf_aim.cf_aim_scores, here in torch: aim_scores)
   freelook (2d) the labelled frames without the enemy in a clear line (cfl rows): each bin's score the bell exp(-a^2 / (2 x bell^2)) of
            its settled angle a to the direction of the enemy's next appearance, under his odds of the other axis (so two doorways give two
-           peaks, not the wall between); x f30_cf_freelook_w x the label's weight exp(-t / 0.5 s); the turn only where the label judged it
+           peaks, not the wall between); x the label's weight exp(-t / 0.5 s); the turn only where the label judged it
            (not airborne over 330 units a second), the pitch always
   price    (2f) his target readings (the item picker's frames) with a pad's label ready (cfp_ok: reachable before the enemy took it, the
            arrival inside the rollout); the rocket launcher, railgun and lightning gun targets only (3, 4, 5): the truth-side price of the
-           missing weapon / f30_cf_price_unit (5) x f30_cf_price_w (0.25); its surrogate on those three scores only
+           missing weapon / f30_cf_price_unit (5); its surrogate on those three scores only
   dodge    (2e) the threat frames with the label finished (cfd_ok) on which his hand read the body keys: the 27 combinations of the
            three body-key outputs' values (forward or back x strafe x jump or crouch, combination c = 9 x fwd + 3 x strafe + vertical); v_c =
            - cfd[c] (the label: each combination's damage taken over the next four frames plus 0.9 x his own splash, less the played
            combination's, in units of 25), the expected value under his joint odds (the product of the three outputs' odds) over the
            combinations the label marks playable (renormalised over them: a combination not playable counts for nothing), its gradient on
-           each output's score k the playable combinations' P(c) (v_c - E) with that value, over their total chance; x f30_cf_dodge_w. It
+           each output's score k the playable combinations' P(c) (v_c - E) with that value, over their total chance. It
            reaches the movement-and-aim part's keys head and its reading layer and the old movement part's gate and motor layer (their
            body-key rows), his memory and the movement network read detached. Present only where the game makes the label (its arrays in
            env.cf_take's result: "cfd", "cfd_mask", "cfd_ok")
 
 THE EVERY-FRAME PART'S LESSON (3d): its worth answer [n, 9, 0] against cfw / 100 (squared error, every weapon, frames cfw_ok), its hit answer
 of the held weapon against "a shot now would hit", taken from the aim label's grid at the cell he played (judged frames), binary cross
-entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part. x f30_efp_w."""
+entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part (his memory gets none from it). x f30_efp_w. It is
+not a signal on his play and is not levelled."""
+import json
+import os
+
 import torch
 import torch.nn.functional as F
 
@@ -147,20 +159,61 @@ def cap_scale(g_sig, g_usual, cap):
     return (cap * nu / ns.clamp(min=1e-30) if capped else torch.ones((), device=ns.device)), float(ns), float(nu), capped
 
 
+class Level:
+    """the level's running averages a signal (see the module's note): U (the usual pay's push), S (the signal's own push, gated and
+    unscaled), n (the minibatches they hold). Kept on ctx; saved in the run folder after every update (save), read at the first use (load)"""
+    FILE = "f30_level.json"
+
+    def __init__(self, level, decay, scale_max, min_frames):
+        self.level, self.decay, self.smax, self.minf = float(level), float(decay), float(scale_max), float(min_frames)
+        self.st = {k: dict(U=0.0, S=0.0, n=0) for k in SIGNALS}
+
+    def scale(self, name, ns, nu, frames):
+        """(s, scaled): s from the running averages after this minibatch's pushes; 1 (not scaled) under the frames' floor or before any
+        minibatch counted"""
+        e = self.st[name]
+        if frames < self.minf or not (ns > 0.0):
+            return 1.0, False
+        e["U"] = self.decay * e["U"] + (1.0 - self.decay) * float(nu)   # (from 0: their ratio weighs the first minibatches alike, as a
+        e["S"] = self.decay * e["S"] + (1.0 - self.decay) * float(ns)   # plain mean, instead of holding the first one's numbers)
+        e["n"] += 1
+        return min(self.level * e["U"] / max(e["S"], 1e-30), self.smax), True
+
+    def save(self, folder, run_update):
+        p = os.path.join(folder, self.FILE)
+        with open(p + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(dict(run_update=int(run_update), level=self.level, decay=self.decay, state=self.st), fh, indent=1)
+        os.replace(p + ".tmp", p)
+
+    def load(self, folder):
+        """the saved running averages, if the run folder holds them -> the run-update they were saved after (None: none)"""
+        p = os.path.join(folder, self.FILE)
+        if not os.path.isfile(p):
+            return None
+        d = json.load(open(p, encoding="utf-8"))
+        for k, v in d["state"].items():
+            if k in self.st:
+                self.st[k] = dict(U=float(v["U"]), S=float(v["S"]), n=int(v["n"]))
+        return d.get("run_update")
+
+
 class Pushes:
-    """the readouts of the bounding rule a update: per signal, its push (before the cap), the usual pay's push on the same scores, the
-    minibatches seen and scaled down, the frames it taught on"""
+    """the readouts of the level and the bounding rule a update: per signal, its push before and after the level (before the cap), the
+    usual pay's push on the same scores, the scale, the minibatches seen, capped and left unscaled, the frames it taught on"""
 
     def __init__(self):
-        self.d = {k: dict(signal=0.0, usual=0.0, n=0, capped=0, frames=0.0, gated=0.0) for k in SIGNALS}
+        self.d = {k: dict(signal=0.0, levelled=0.0, usual=0.0, scale=0.0, n=0, capped=0, unscaled=0, frames=0.0, gated=0.0) for k in SIGNALS}
         self.aim_grad = dict(c2c=0.0, freelook=0.0, ppo=0.0, size=0.0, n=0)
 
-    def add(self, k, ns, nu, capped, frames, gated):
+    def add(self, k, ns, nl, nu, s, scaled, capped, frames, gated):
         e = self.d[k]
         e["signal"] += ns
+        e["levelled"] += nl
         e["usual"] += nu
+        e["scale"] += s
         e["n"] += 1
         e["capped"] += int(capped)
+        e["unscaled"] += int(not scaled)
         e["frames"] += float(frames)
         e["gated"] += float(gated)
 
@@ -168,32 +221,46 @@ class Pushes:
         out = {}
         for k, e in self.d.items():
             n = max(e["n"], 1)
-            s, u_ = e["signal"] / n, e["usual"] / n
+            s, sl, u_ = e["signal"] / n, e["levelled"] / n, e["usual"] / n
             cs = e["capped"] / n if e["n"] else None
-            out[k] = dict(signal=round(s, 8), usual=round(u_, 8), capped_share=None if cs is None else round(cs, 4),
+            out[k] = dict(signal=round(s, 8), levelled=round(sl, 8), usual=round(u_, 8), ratio=round(sl / u_, 4) if u_ > 0 else None,
+                          scale=round(e["scale"] / n, 4), capped_share=None if cs is None else round(cs, 4),
+                          unscaled_share=round(e["unscaled"] / n, 4) if e["n"] else None,
                           frames=round(e["frames"] / n, 1), gated_share=round(e["gated"] / max(e["frames"], 1.0), 4),
-                          alarm=bool(e["n"] and ((cs or 0.0) > capped_alarm or s < low_alarm * u_)))
+                          alarm=bool(e["n"] and ((cs or 0.0) > capped_alarm or sl < low_alarm * u_)))
         n = max(self.aim_grad["n"], 1)
         aim = {k: round(v / n, 8) for k, v in self.aim_grad.items() if k != "n"}
         return out, aim
 
 
 # ---------------------------------------------------------------------------------------------------------------- the terms
-def _term(acc, name, g, P_played_g, r, clip, mask, g_usual, cap, z_add):
-    """one signal's surrogate on its scores: g [.., K] the signal's gradient of E on the scores (already times its scale and frame weight,
+def _bound(acc, lev, name, gg, gu, frames, gated, cap):
+    """the level and the cap on a signal's gated gradient on its scores gg (zero off its frames), against the usual pay's gu on the same
+    scores and frames -> the gradient to apply (no gradient through its scale)"""
+    gg, gu = gg.detach(), gu.detach()
+    ns, nu = float(gg.norm()), float(gu.norm())
+    s, scaled = lev.scale(name, ns, nu, frames)
+    gl = gg * s
+    c, _, _, capped = cap_scale(gl, gu, cap)
+    acc.add(name, ns, ns * s, nu, s, scaled, capped, frames, gated)
+    return gl * c
+
+
+def _term(acc, lev, name, g, P_played_g, r, clip, mask, g_usual, cap, z_add):
+    """one signal's surrogate on its scores: g [.., K] the signal's gradient of E on the scores (already times its unit and frame weight,
     zero off its frames); P_played_g [..] g at the played value (the gate's direction); r [..] the played value's ratio; mask [..] its
     frames; g_usual [.., K] the usual pay's gradient on the same scores; z_add [.., K] the scores' trained part, from memory detached"""
     ok = gate(P_played_g, r, clip) & (mask > 0)
     gg = g * ok[..., None].to(g.dtype)
-    s, ns, nu, capped = cap_scale(gg, g_usual * (mask > 0)[..., None].to(g.dtype), cap)
-    acc.add(name, ns, nu, capped, float((mask > 0).sum()), float(((mask > 0) & ~ok).sum()))
-    return -((s * gg).detach() * z_add).sum()
+    m = (mask > 0)
+    out = _bound(acc, lev, name, gg, g_usual * m[..., None].to(g.dtype), float(m.sum()), float((m & ~ok).sum()), cap)
+    return -(out * z_add).sum()
 
 
-def signal_loss(a, ctx, X, acc):
+def signal_loss(a, ctx, X, acc, lev):
     """every signal's term on one minibatch (see the module's note). X: the minibatch's pieces (ppo_epoch30._f30_pieces): lg, P (the
     outputs' odds), A, hm (masks), wgt, wsum, a_lp (dpg/dlp), r (the played values' ratios by output), labels (lab), the adds from memory
-    detached (adds) -> the summed surrogate loss"""
+    detached (adds); lev the level's running averages (Level) -> the summed surrogate loss"""
     clip, cap = float(ctx.clip), float(a.f30_cap)
     wn = X["wgt"] / X["wsum"]
     L = X["lab"]
@@ -203,34 +270,34 @@ def signal_loss(a, ctx, X, acc):
     v = weapon_values(L["cfw"], X["held_ix"], X["owned"]) / float(a.f30_cf_weapon_unit)
     mw = L["cfw_ok"].float() * X["wfree"].float() * (X["wgt"] > 0).float() * X["hm1"][WEAPON_J]
     gw, _ = ev_grad(Pw, v)
-    gw = gw * (float(a.f30_cf_weapon_w) * wn * mw)[..., None]
+    gw = gw * (wn * mw)[..., None]
     Aw = X["A"][..., WEAPON_J].long().clamp(0, Pw.shape[-1] - 1)
-    total = total + _term(acc, "weapon", gw, gw.gather(-1, Aw[..., None]).squeeze(-1), X["r"][WEAPON_J], clip, mw,
+    total = total + _term(acc, lev, "weapon", gw, gw.gather(-1, Aw[..., None]).squeeze(-1), X["r"][WEAPON_J], clip, mw,
                           usual_grad(X["a_lp"], Pw, Aw, X["hm1"][WEAPON_J]), cap, X["adds"]["weapon"])
     # ---- fire or hold (2b)
     Pf = X["P"][FIRE_J]
     mf = L["cff_ok"].float() * X["fire_mask"].float() * (X["wgt"] > 0).float() * X["hm1"][FIRE_J]
     gf, _ = ev_grad(Pf, L["cff"] / float(a.f30_cf_fire_unit))
-    gf = gf * (float(a.f30_cf_fire_w) * wn * mf)[..., None]
+    gf = gf * (wn * mf)[..., None]
     Af = X["A"][..., FIRE_J].long().clamp(0, 1)
-    total = total + _term(acc, "fire", gf, gf.gather(-1, Af[..., None]).squeeze(-1), X["r"][FIRE_J], clip, mf,
+    total = total + _term(acc, lev, "fire", gf, gf.gather(-1, Af[..., None]).squeeze(-1), X["r"][FIRE_J], clip, mf,
                           usual_grad(X["a_lp"], Pf, Af, X["hm1"][FIRE_J]), cap, X["adds"]["fire"])
     # ---- aim (2c) and freelook (2d): on their rows; turn and pitch together under one cap each
     for name in ("aim", "freelook"):
         rows = X["rows"][name]
         if rows is None:
-            acc.add(name, 0.0, 0.0, False, 0.0, 0.0)
+            acc.add(name, 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
             continue
         t_, i_ = rows["t"], rows["i"]
         Pt, Pp = X["P"][TURN_J][t_, i_], X["P"][PITCH_J][t_, i_]
         qt, qp = Pt.detach(), Pp.detach()
         if name == "aim":
             st, sp = aim_scores(rows["hits"], rows["et"], rows["ep"], qt, qp)
-            wr = float(a.f30_cf_aim_w) * wn[t_, i_]
+            wr = wn[t_, i_]
             jt = torch.ones_like(wr)
         else:
             st, sp = freelook_scores(rows["et"], rows["ep"], qt, qp, float(a.f30_freelook_bell))
-            wr = float(a.f30_cf_freelook_w) * rows["w"] * wn[t_, i_]
+            wr = rows["w"] * wn[t_, i_]
             jt = rows["turn"].float()
         gt, _ = ev_grad(Pt, st)
         gp, _ = ev_grad(Pp, sp)
@@ -248,14 +315,13 @@ def signal_loss(a, ctx, X, acc):
         gg = gg * (mk > 0)[..., None].to(gg.dtype)
         gu = torch.cat([usual_grad(X["a_lp"], X["P"][TURN_J], At, X["hm1"][TURN_J]),
                         usual_grad(X["a_lp"], X["P"][PITCH_J], Ap, X["hm1"][PITCH_J])], -1) * (mk > 0)[..., None]
-        s, ns, nu, capped = cap_scale(gg, gu, cap)
-        acc.add(name, ns, nu, capped, float(mk.sum()), float(((mk > 0) & ~(okt & okp)).sum()))
-        acc.aim_grad["c2c" if name == "aim" else "freelook"] += ns
+        out = _bound(acc, lev, name, gg, gu, float((mk > 0).sum()), float(((mk > 0) & ~(okt & okp)).sum()), cap)
+        acc.aim_grad["c2c" if name == "aim" else "freelook"] += float(out.norm())
         if name == "aim":
             acc.aim_grad["ppo"] += float(torch.cat([usual_grad(X["a_lp"], X["P"][TURN_J], At, X["hm1"][TURN_J]),
                                                     usual_grad(X["a_lp"], X["P"][PITCH_J], Ap, X["hm1"][PITCH_J])], -1).norm())
             acc.aim_grad["n"] += 1
-        total = total - ((s * gg).detach() * X["adds"]["aim"]).sum()
+        total = total - (out * X["adds"]["aim"]).sum()
         del Pa
     # ---- the weapon price (2f), on the item picker's rocket, rail and lightning targets
     H = X.get("h2")
@@ -267,7 +333,7 @@ def signal_loss(a, ctx, X, acc):
         v[..., k3] = L["cfp"] * okp / float(a.f30_cf_price_unit)
         mp = H["m2"] * (okp.sum(-1) > 0).float()
         E = (Ph * v).sum(-1, keepdim=True)
-        gp_ = (Ph * (v - E))[..., k3] * okp * (float(a.f30_cf_price_w) * mp / H["ms2"])[..., None]
+        gp_ = (Ph * (v - E))[..., k3] * okp * (mp / H["ms2"])[..., None]
         Ah = X["A"][..., ctx.I_HEAD].long()
         in3 = torch.zeros_like(Ah, dtype=torch.bool)
         ga_ = torch.zeros_like(mp)
@@ -278,18 +344,17 @@ def signal_loss(a, ctx, X, acc):
         ok = gate(ga_, H["r2"].detach(), clip) & (mp > 0)
         gg = gp_ * ok[..., None]
         gu = H["g_usual"][..., k3] * (mp > 0)[..., None]
-        s, ns, nu, capped = cap_scale(gg, gu, cap)
-        acc.add("price", ns, nu, capped, float((mp > 0).sum()), float(((mp > 0) & ~ok).sum()))
-        total = total - ((s * gg).detach() * H["z_add"][..., k3]).sum()
+        out = _bound(acc, lev, "price", gg, gu, float((mp > 0).sum()), float(((mp > 0) & ~ok).sum()), cap)
+        total = total - (out * H["z_add"][..., k3]).sum()
     else:
-        acc.add("price", 0.0, 0.0, False, 0.0, 0.0)
+        acc.add("price", 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
     # ---- the dodge (2e), on the three body-key outputs together
     if L.get("cfd") is not None and X["adds"].get("body") is not None:
-        total = total + dodge_term(a, X, acc, clip, cap, wn)
+        total = total + dodge_term(a, X, acc, lev, clip, cap, wn)
     return total
 
 
-def dodge_term(a, X, acc, clip, cap, wn):
+def dodge_term(a, X, acc, lev, clip, cap, wn):
     """the dodge's surrogate (see the module's note): the joint odds of the three body-key outputs, the label's 27 values"""
     L = X["lab"]
     P0, P1, P2 = (X["P"][j] for j in BODY_J)
@@ -300,7 +365,7 @@ def dodge_term(a, X, acc, clip, cap, wn):
     v = -L["cfd"].reshape(J.shape)
     E = (Jp * v).sum((-1, -2, -3)) / Zp
     md = L["cfd_ok"].float() * (X["wgt"] > 0).float() * X["hm1"][BODY_J[0]]
-    w = (float(a.f30_cf_dodge_w) * wn * md / Zp)[..., None]
+    w = (wn * md / Zp)[..., None]
     D = Jp * (v - E[..., None, None, None])
     g0, g1, g2 = D.sum((-1, -2)) * w, D.sum((-1, -3)) * w, D.sum((-2, -3)) * w
     gs = (g0, g1, g2)
@@ -311,9 +376,8 @@ def dodge_term(a, X, acc, clip, cap, wn):
     ok = oks[0] & oks[1] & oks[2] & (md > 0)
     gg = torch.cat(gs, -1) * ok[..., None].to(g0.dtype)
     gu = torch.cat([usual_grad(X["a_lp"], X["P"][j], X["A"][..., j], X["hm1"][j]) for j in BODY_J], -1) * (md > 0)[..., None].to(g0.dtype)
-    s, ns, nu, capped = cap_scale(gg, gu, cap)
-    acc.add("dodge", ns, nu, capped, float((md > 0).sum()), float(((md > 0) & ~ok).sum()))
-    return -((s * gg).detach() * X["adds"]["body"]).sum()
+    out = _bound(acc, lev, "dodge", gg, gu, float((md > 0).sum()), float(((md > 0) & ~ok).sum()), cap)
+    return -(out * X["adds"]["body"]).sum()
 
 
 def efp_lesson(a, X):
