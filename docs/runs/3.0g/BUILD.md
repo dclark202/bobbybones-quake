@@ -8,9 +8,10 @@ it does X instead, because Y" to the design session; it never builds less and no
 ## Rules for every stage
 
 - Read `CLAUDE.md` and the card first. Read the code path before changing it.
-- The machine is Linux (CachyOS). Python is `.venv`. Nothing unattended opens a window. No job at full size (30 workers, a
-  200-game check, two updates at full size) without the owner's word: small runs only (a few workers, a few updates), and
-  say how long each took.
+- The machine is Linux (CachyOS). Python is `.venv`. Nothing unattended opens a window. A job at full size (30 workers, a
+  200-game check, two updates at full size) is run only when the design session's brief for your stage says so, one at a
+  time (the owner, 12-13: the design session runs the checks without waiting for his word). Otherwise small runs only (a few
+  workers, a few updates). Say how long each took. Nobody but the owner starts the run itself.
 - Never touch an existing run folder under `data/runs/`. New small runs go in their own folders named `duel_gru_3_0g_tiny_*`.
   Never delete anything outside git's tracked files.
 - Git: explicit `git add <files>` of your own files only; never rebase; no push; commits end with the Co-Authored-By line.
@@ -125,9 +126,9 @@ it does X instead, because Y" to the design session; it never builds less and no
    the share of copy slots idle; for each kind, the spread of the options' values against the spread of repeat copies of one
    option (other dice), at the card's lengths. Written to `docs/runs/3.0g/measure/`.
 3. The Linux tests owed since W-185 that are small: the test sweep, `tests.names` to its end with the 2 of 920 toxicity
-   ranges explained against the Windows commit, the start script's dry run. The heavy ones (two updates at full size, the
-   200-game check, the start check) are listed in `START.md` with how long and how much memory each is expected to take
-   from the small run, and wait for the owner.
+   ranges explained against the Windows commit, the start script's dry run. Then the heavy ones, one at a time, through
+   `tools/run/prestart.py --run 3.0g`: the two updates at full size (steps a second and memory read beside 3.0f's on
+   Windows), the start check and the 200-game check. `START.md` records how long and how much memory each took.
 4. `SPEC.md` written again by its tool; `DEVIATIONS.md`; `STATE.md`; `docs/guide/` and the run skill where 3.0g differs;
    a `MONITOR.md` for the monitoring session from the card's readouts.
 

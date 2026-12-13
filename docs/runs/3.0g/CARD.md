@@ -2,8 +2,8 @@
 
 **Status: decided with the owner 2026-12-13 (`WORKLOG.csv` W-184, W-186); being built (W-187); not started.** It replaces 3.0f,
 whose pilot was stopped at update 38 and lost 13-187 (W-181 to W-183). The owner: "call f = failure, and hope g = good".
-Gemini reviews this card (`GEMINI_CARD_REVIEW_PROMPT.md`); the build goes on meanwhile. Rule 20's tests and the start wait
-for the owner's word. Everything runs on Linux (CachyOS) from here (W-185).
+Gemini reviews this card (`GEMINI_CARD_REVIEW_PROMPT.md`); the build goes on meanwhile. The design session runs the build and every check, the full-size ones on Linux included, without waiting (the owner, 12-13:
+"don't wait for 'my word' for the checks, just do them when it's appropriate"); the start waits for the owner's word. Everything runs on Linux (CachyOS) from here (W-185).
 
 ## The aim, in the owner's words
 
@@ -178,7 +178,8 @@ removed; all four sets of dice agreed on the sign at 20 to 24% of moments). It w
 - **Measured in a small run before the start:** worker time per frame with copies on; the share of copy slots idle; for each
   kind, how far copies of different options differ against repeat copies of one option.
 
-Each heavy test is run only on the owner's word.
+The design session runs each when the build is ready for it and the machine is free, one heavy job at a time. The start is
+the owner's.
 
 ## The run
 
