@@ -32,8 +32,8 @@ class BrainGame:
         from checks.arena import SeatClock, set_delays
         self.E = E
         dev = device()[0]
-        pol = Side(job["he"], 1, device=dev)
-        opp = Side(job["opp"], 2, device=dev)
+        pol = Side(job["he"], device=dev)
+        opp = Side(job["opp"], device=dev)
         ss = job["seat_settings"]
         nav_ = settings.repo("data/maps/nav_{}_sim.json".format(mp))
         env = E.DuelEnv(settings.repo("data/maps/{}.bsp".format(mp)), n_matches=1, seed=seed, loadout="all",
@@ -64,7 +64,7 @@ class BrainGame:
             env.lab_force = dict(kind=E.NORMAL, arena=3)
             env.arena_len = 1e9
         env.round_t[:] = 1e9
-        drv = Driver([(he_s, pol, seed), (op_s, opp, seed + 1)], mp, device=dev)
+        drv = Driver([(he_s, pol), (op_s, opp)], mp, device=dev)
         drv.start(env)
         env.stag_first[:] = False
         env._game_draw = lambda m_: (env._game_start(int(m_)), True)[1]

@@ -143,8 +143,8 @@ def part2to4(E, main_root, frames):
     nt, t0 = TP.N_TARGET, TP.HD_I0
     pol_path = os.path.join(main_root, START, "policy.pt")
     ctl_path = os.path.join(main_root, START, "control_30d_end.pt")
-    he = TS.TorchSide(pol_path, 1)
-    op = TS.TorchSide(ctl_path, 2)
+    he = TS.TorchSide(pol_path)
+    op = TS.TorchSide(ctl_path)
     C.check(he.net.absent_on is True and op.net.absent_on is False,
             "TP.load: his start save's network masks ({}, its block's ABSENT_TARGET_MASK {}), the control's does not ({})".format(
                 he.net.absent_on, he.settings["absent_target_mask"], op.net.absent_on))
@@ -163,7 +163,7 @@ def part2to4(E, main_root, frames):
         TT = torch.tensor(np.asarray(E.TURN, np.float32))
         PT = torch.tensor(np.asarray(E.PITCH, np.float32))
         lean = torch.zeros(n, 2, dtype=torch.float64)
-        dgen, sgen = torch.Generator().manual_seed(4), torch.Generator().manual_seed(5)
+        from dice import SeatDice
         real_step = he.net.step
         cap = {}
 
@@ -188,7 +188,8 @@ def part2to4(E, main_root, frames):
                 if s is he:
                     he.net.step = step
                 try:
-                    lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats], env.tabsent[seats])
+                    lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats], env.tabsent[seats],
+                                   dice=__import__("dice").SeatDice.of(env.seat_dice()).rows(torch.from_numpy(seats)))
                 finally:
                     if s is he:
                         del he.net.step
@@ -212,7 +213,7 @@ def part2to4(E, main_root, frames):
                 grp.append(D.Group(lg, zl, s.part, torch.from_numpy(seats), torch.ones(len(seats), dtype=torch.bool), s.r))
             reset = torch.from_numpy(np.asarray(env.hp[:n]) <= 0) | (t == 0)
             with torch.no_grad():
-                out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, lean, reset, dgen, TT, PT, sample_gen=sgen, log_probs=False,
+                out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, lean, reset, SeatDice.of(env.seat_dice()), TT, PT, log_probs=False,
                               rows=env.wrows, aims=env.waim)
             lean = out["lean"]
             a = np.zeros((n, len(E.ACTION_DIMS) + 1), np.int64)
@@ -240,14 +241,14 @@ def part2to4(E, main_root, frames):
     for k in range(K):
         grp = D.Group(one, torch.zeros(N, TP.H), None, torch.arange(N), torch.ones(N, dtype=torch.bool), 0.0)
         out = D.frame([grp], None, np.ones(N, bool), torch.zeros((N, 2), dtype=torch.float64), torch.ones(N, dtype=torch.bool),
-                      torch.Generator().manual_seed(10 + k), torch.zeros(61), torch.zeros(35), sample_gen=torch.Generator().manual_seed(20 + k))
+                      __import__("dice").SeatDice.made(N, 10 + k), torch.zeros(61), torch.zeros(35))
         tg = out["act"][:, TP.I_HEAD].numpy()
         hits += int(np.isin(tg, abs_idx).sum())
         drawn += N
     li = one[:, t0:t0 + nt].float()
     held = 0
     for k in range(K):
-        gn = -torch.log(-torch.log(torch.rand(N, nt, generator=torch.Generator().manual_seed(30 + k)).clamp(1e-12, 1.0 - 1e-7)))
+        gn = D.held(__import__("dice").SeatDice.made(N, 30 + k), nt)[0].float()   # (the held draw's own numbers)
         held += int(np.isin((torch.log_softmax(li, -1) + gn).argmax(-1).numpy(), abs_idx).sum())
     C.check(hits == 0 and held == 0,
             "{} frame draws and {} held-draw picks from the row where the railgun target's unmasked chance was largest ({:.4f}, {}, "

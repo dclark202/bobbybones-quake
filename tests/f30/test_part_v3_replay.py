@@ -100,7 +100,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
 
         def frame(self, env, drv, o_, kf):
             nets.clear()
-            for i, (_, side, _) in enumerate(drv.sides):
+            for i, (_, side) in enumerate(drv.sides):
                 nets["logits {}".format(i)] = D.digest(bits(drv.last[i]["logits"]))
                 nets["memory {}".format(i)] = D.digest(bits(side.h.detach().cpu().numpy()))
 
@@ -119,7 +119,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
 
             def __init__(self, sides, mapname, device="cpu"):
                 super().__init__(sides, mapname, device)
-                self.b = RealSeats([(s, RealSide(other, p.seed, device=device), sd) for s, p, sd in sides], mapname, device)
+                self.b = RealSeats([(s, RealSide(other, device=device)) for s, p in sides], mapname, device)
 
             def start(self, env):
                 env.set_seat_values(np.arange(env.n), {"SIDE_TABLES": True})   # (the converted save reads them; 3.0d's reads none)
@@ -165,7 +165,7 @@ def child(mode, save, other, map_name, seed, frames, games, out_path):
                 fm = ob["fire_mask"].cpu().numpy()
                 fk = ob["fire_kind"].cpu().numpy()
                 wp = np.asarray(ob["wpn"])
-                for i, (seats, pol, _) in enumerate(self.sides):
+                for i, (seats, pol) in enumerate(self.sides):
                     la, lb = bits(self.last[i]["logits"]), bits(self.b.last[i]["logits"])
                     aa, ab = self.last[i]["out"], self.b.last[i]["out"]
                     forced = ~fm[seats]

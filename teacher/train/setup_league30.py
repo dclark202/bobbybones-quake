@@ -162,4 +162,4 @@ def setup_league(ctx):
     ctx.H2S = ctx.H2O = None
     ctx.HELD_GV = [0.0]
     ctx.HELD = bool(ctx.H2 and a.held)
-    ctx.HGEN, ctx.HELD_ST = None, [None]
+    ctx.HELD_ST = [None]

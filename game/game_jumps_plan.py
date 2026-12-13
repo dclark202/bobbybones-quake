@@ -252,7 +252,7 @@ class GameJumpsPlanPart:
         Sets on the game: _all_jlinks, _replaced, count_even, jfield_land, jfields, jrun, jrun_edge, jrun_f, jrun_far, jrun_it, jrun_k,
             jrun_lift, jrun_new, jrun_open, jrun_over, jrun_paid, jrun_past, jrun_t, jump_a, jump_b, jump_far, jump_lab_off, jump_open,
             jump_run_p, jump_tries, jumps, jw_n, jw_s, legs, legs_held, legs_keep_who, legs_lab, legs_live, legs_no, legs_on, legs_run,
-            legs_sp0, legs_tick, legs_was, legs_wh, rng_keep, route_all, route_j, route_o, run_tw, solo_now, spam_places, teach_runs"""
+            legs_sp0, legs_tick, legs_was, legs_wh, route_all, route_j, route_o, run_tw, solo_now, spam_places, teach_runs"""
         self.jumps, self.route_j, self.jump_tries = [], None, {}     # JUMPS: the pros' jumps, his ways with them, jump -> [(goal, start points, ways)]
         self.jfields = []                                   # ... the sets of ways of a jump run's players (0: route_j; JUMP_ALL: one more a jump)
         self.jrun_f = np.zeros(self.n, np.int64)            # ... which of them his try has
@@ -305,7 +305,6 @@ class GameJumpsPlanPart:
         self.legs_held = np.zeros(self.n, bool)             # ... the stretch he is in is withheld,
         self.legs_was = np.zeros(self.n, bool)              # ... his switch a frame ago (a stretch begins where it turns on),
         self.legs_keep_who = np.ones(self.n, bool)          # ... the seats stretches are withheld from, and the counters are of,
-        self.rng_keep = np.random.default_rng([abs(int(su.seed)), 0xC1])    # ... the draws' own random stream,
         self.legs_run = np.zeros(self.n, np.int64)          # ... his frames with a label in a row (the counters' run),
         self.legs_sp0 = np.zeros(self.n, np.float32)        # ... his speed over the ground as that run began
         self.teach_runs = "all"                             # the key labels of this map's runs (the trainer's --teacher-skip): "all";

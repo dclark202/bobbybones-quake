@@ -100,8 +100,8 @@ def names_frames(conv, mp, frames):
     env = E.new_game(mp, 4, 601)
     n = env.n
     _tables_on(env)
-    side = TS.TorchSide(conv, 1)
-    drv = TS.TorchSeats([(np.arange(n), side, 21)], mp)
+    side = TS.TorchSide(conv)
+    drv = TS.TorchSeats([(np.arange(n), side)], mp)
     town_names = [tuple(x) for x in side.net.side.cfg["tables"]["town"]]
     cols = [side.input_names.index(x) for x in town_names]
     decl = [side.statement.names[c] for c in cols]           # (the declared name of the save's column: the statement's own)
@@ -182,8 +182,8 @@ def live_checks(conv, mp):
     env = E.new_game(mp, 2, 602)
     n = env.n
     _tables_on(env)
-    side = TS.TorchSide(conv, 1)
-    drv = TS.TorchSeats([(np.arange(n), side, 23)], mp)
+    side = TS.TorchSide(conv)
+    drv = TS.TorchSeats([(np.arange(n), side)], mp)
     drv.start(env)
     groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     for _ in range(120):
@@ -273,8 +273,8 @@ def old_vs_new(conv, old, mp, frames):
         env = E.new_game(mp, 4, 603)
         n = env.n
         _tables_on(env)
-        side = TS.TorchSide(path, 1)
-        drv = TS.TorchSeats([(np.arange(n), side, 31)], mp)
+        side = TS.TorchSide(path)
+        drv = TS.TorchSeats([(np.arange(n), side)], mp)
         drv.start(env)
         groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
         rec = []

@@ -113,7 +113,7 @@ def part1_to_3(main_root):
             "({} scores, {} memory numbers); 3.0d's end steps ({} finite scores); the third steps, its readout's hidden layer {} wide "
             "inside, its output {}".format(lg0.numel(), h0.numel(), int(torch.isfinite(lg_d).sum()), tuple(hid_w.shape)[1], tuple(o_w.shape)))
     from checks import torch_seats as TS
-    sides = [TS.TorchSide(os.path.join(main_root, p), 1) for p in (CONTROL, END_30E)]
+    sides = [TS.TorchSide(os.path.join(main_root, p)) for p in (CONTROL, END_30E)]
     ok = all(s.H2L is s.net.layouts["H2L"] and s.BEL_L is s.net.layouts["BEL_L"] for s in sides) and sides[0].net is not sides[1].net
     floors = [s.pull_floor for s in sides]
     C.check(ok and floors == [0.01, 0.1] and sides[0].H2L["slowplan"]["floor"] == 0.01 and sides[1].H2L["slowplan"]["floor"] == 0.1,

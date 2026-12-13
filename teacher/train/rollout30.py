@@ -22,13 +22,16 @@ from teacher.train import pre_rollout30 as PR_
 from teacher.train.rollout_step30 import init_rollout_state, run_net_and_draw_step
 from teacher.train.setup_layout30 import head_masks
 from teacher.train.worker30 import Fingers
+from teacher.train import game30 as _game30  # noqa: E402,F401  (puts game/ on the path)
+from dice import SeatDice  # noqa: E402  (3.0g G1a: game/dice.py, the seats' dice)
 
 
 SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux")   # (each worker's large arrays: in its shared-memory
 #                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
 #                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
-                "rj_lab", "win_pack", "keep_feat", "f30_lost")      # (f30_lost, 3.0f: a fight he lost closed on the step)                    # (each worker's small arrays: in its pipe reply, worker30.worker)
+                "rj_lab", "win_pack", "keep_feat", "f30_lost", "dice")   # (f30_lost, 3.0f: a fight he lost closed on the step; dice, 3.0g G1a:
+#                                                              each seat's key, frame count and side, game/game_dice.py seat_dice)                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
 
@@ -217,6 +220,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         d = fd_
         rs.b_done[t] = d
         rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
+        rs.DICE_ = SeatDice.of(g["dice"], device=dev)        # (3.0g G1a) the next frame's draws: each seat's match's dice
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
         wp_ = torch.from_numpy(g["win_pack"])
         ctx.WV_ST[0].frame(wp_[:, 0], wp_[:, 1], wp_[:, 2] > 0)
@@ -327,7 +331,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
     C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, tabsent=rs.tabsent, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
-             rjl=rs.rjl, fing=rs.FING_, dice_z=rs.DZ_, dice_reset=rs.DRES_, f30=rs.f30_arr, f30_lost=rs.F30_LOST)
+             rjl=rs.rjl, fing=rs.FING_, dice=rs.DICE_, dice_z=rs.DZ_, dice_reset=rs.DRES_, f30=rs.f30_arr, f30_lost=rs.F30_LOST)
     F30R_ = None
     if rs.F30:                                               # (3.0f, stage S5) what the learner reads of the 3.0f network's frames
         import time as time_

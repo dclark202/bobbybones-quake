@@ -117,9 +117,10 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     if not ctx.HOLD_T:                                           # fight.lever.sizes.items reads only these: the holding places,
         rs.KEPT_H[int(E_.HOLD_INTENT):int(E_.HOLD_INTENT) + int(E_.HOLD_SLOTS)] = False   # held at HOLD_OUT, are left out)
     rs.HD_ = C.get("hd")
+    rs.DICE_ = C["dice"]                                     # (3.0g G1a) each seat's dice for this frame's draws (game/dice.py SeatDice)
     if rs.HD_ is None:
         rs.HD_ = dict(
-            g=-torch.log(-torch.log(torch.rand(N, NI_H, generator=ctx.HGEN, device=dev).clamp(1e-12, 1.0 - 1e-7))),
+            g=DRAW30_.held(rs.DICE_, NI_H)[0].float(),
             on=torch.zeros(N, dtype=torch.bool, device=dev),
             te=torch.ones(N, dtype=torch.bool, device=dev),
             kf=torch.zeros(N, head2_.KEEP_FEAT, device=dev),
@@ -491,9 +492,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
                                       torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1],
                                       f30=onet.f30 if (so_ is not None) else None))
-        D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, ctx.DGEN, ctx.TURN_T, ctx.PITCH_T,
-                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
-                              body_gen=(ctx.BGEN if rs.F30 else None))
+        D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, rs.DICE_, ctx.TURN_T, ctx.PITCH_T,
+                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None))
         if rs.F30 and D30O_["ready"] is not None:           # (3.0f, card 3c) the trigger's facts as played
             rs.f_ready[t] = torch.from_numpy(np.asarray(D30O_["ready"], bool)).to(dev)
             rs.f_kind[t] = D30O_["fire_kind"].to(dev)
@@ -520,8 +520,9 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             cur_h = rs.HD_["kf"][:, 2].long()
             fr_ = rs.HD_["te"] | ((cur_h == 0) & (t % 40 == 0))
             if fr_.any():
-                gn_ = -torch.log(-torch.log(torch.rand(N, rs.NI_H, generator=ctx.HGEN, device=dev).clamp(1e-12, 1.0 - 1e-7)))
-                cn_h = torch.rand(N, generator=ctx.HGEN, device=dev) < ((ctx.snap_players.float() * rs.HG_OPP + (~ctx.snap_players).float() * rs.HG_PLAY) if has_snaps else rs.HG_PLAY)
+                gn_, un_ = DRAW30_.held(rs.DICE_, rs.NI_H)      # (3.0g G1a: the seats' dice; drawn or not, nothing else moves)
+                gn_ = gn_.float()
+                cn_h = un_ < ((ctx.snap_players.float() * rs.HG_OPP + (~ctx.snap_players).float() * rs.HG_PLAY) if has_snaps else rs.HG_PLAY)
                 rs.HD_["g"] = torch.where(fr_[:, None], gn_, rs.HD_["g"])
                 rs.HD_["on"] = torch.where(fr_, cn_h, rs.HD_["on"])
             li_ = logits[:, ctx.HD_I0:ctx.HD_I0 + rs.NI_H].float()

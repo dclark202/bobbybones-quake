@@ -79,8 +79,8 @@ def real_frames(main_root, conv_path, mp, frames):
     env = E.new_game(mp, 4, 501)
     n = env.n
     _tables_on(env)
-    side = TS.TorchSide(conv_path, 1)
-    drv = TS.TorchSeats([(np.arange(n), side, 11)], mp)
+    side = TS.TorchSide(conv_path)
+    drv = TS.TorchSeats([(np.arange(n), side)], mp)
     cap = {}
     real = draw30.frame
 
@@ -158,9 +158,9 @@ def name_checks(main_root, conv_path, mp):
     env = E.new_game(mp, 2, 502)
     n = env.n
     _tables_on(env)
-    side = TS.TorchSide(conv_path, 1)
-    side0 = TS.TorchSide(os.path.join(main_root, SAVE_30D), 1)
-    drv = TS.TorchSeats([(np.arange(n), side, 11)], mp)
+    side = TS.TorchSide(conv_path)
+    side0 = TS.TorchSide(os.path.join(main_root, SAVE_30D))
+    drv = TS.TorchSeats([(np.arange(n), side)], mp)
     drv.start(env)
     groups, _, done, info_ = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     rng = np.random.default_rng(5)

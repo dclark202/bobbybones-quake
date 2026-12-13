@@ -72,7 +72,7 @@ def main():
     one = off[0:1].expand(N, -1).clone()
     grp = D.Group(one, torch.zeros(N, TP.H), None, torch.arange(N), torch.ones(N, dtype=torch.bool), 0.0)
     out = D.frame([grp], None, np.ones(N, bool), torch.zeros((N, 2), dtype=torch.float64), torch.ones(N, dtype=torch.bool),
-                  torch.Generator().manual_seed(1), torch.zeros(61), torch.zeros(35), sample_gen=torch.Generator().manual_seed(2))
+                  __import__("dice").SeatDice.made(N, 1), torch.zeros(61), torch.zeros(35))
     tg = out["act"][:, 10].numpy()
     odds = torch.softmax(off[0, t0:t0 + nt].double(), -1).numpy()
     got = np.bincount(tg, minlength=nt) / N
@@ -81,7 +81,7 @@ def main():
             "the frame's draw: {} holding places in {} draws; the other targets' shares within 4 standard errors of their odds".format(
                 int(np.isin(tg, np.arange(TP.HOLD_I0, TP.HOLD_I0 + TP.HOLD_N)).sum()), N))
     li = one[:, t0:t0 + nt].float()
-    gn = -torch.log(-torch.log(torch.rand(N, nt, generator=torch.Generator().manual_seed(3)).clamp(1e-12, 1.0 - 1e-7)))
+    gn = D.held(__import__("dice").SeatDice.made(N, 3), nt)[0].float()   # (the held draw's own numbers: the rollout's and the checks')
     ah = (torch.log_softmax(li, -1) + gn).argmax(-1).numpy()
     C.check(int(np.isin(ah, np.arange(TP.HOLD_I0, TP.HOLD_I0 + TP.HOLD_N)).sum()) == 0,
             "the held draw's Gumbel pick: {} holding places in {} picks".format(

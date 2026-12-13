@@ -124,8 +124,8 @@ def main():
     he_s, op_s = np.arange(0, n, 2), np.arange(1, n, 2)
     for side_, seats_ in (("he", he_s), ("opp", op_s)):
         env.set_seat_block(seats_, job["blocks"][side_])
-    pol, opp = TorchSide(HE, 1), TorchSide(OPP, 2)
-    drv = TorchSeats([(he_s, pol, 7), (op_s, opp, 8)], MAP)
+    pol, opp = TorchSide(HE), TorchSide(OPP)
+    drv = TorchSeats([(he_s, pol), (op_s, opp)], MAP)
     drv.start(env)
     groups, _, done, info = env.step(np.zeros((n, len(E.ACTION_DIMS)), np.int64))
     died = seat30f.died_of(info) if hasattr(seat30f, "died_of") else np.zeros(n, bool)

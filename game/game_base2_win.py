@@ -294,7 +294,6 @@ PRO_START_COLS = ("pro starts begun", "pro starts ended", "frames of matches in 
 MOMENT_P = PRO_START_P                                    # (the rounds begun from a moment: the pro starts; the mid-game, spawn and rail
 MOMENTS = MOMENT_P > 0                                    #  starts, the late rounds, the fight, people's and generated starts: cut, shares 0)
 assert PRO_START_P >= 0 and GAME_P + MOMENT_P <= 1.0 + 1e-9, "GAME_P and PRO_START_P are shares of the games' time"
-MID_LO, MID_HI, MID_PER_GAME = 60.0, 480.0, 2               # (the bare draw at a whole game's start, _moment_game: its bounds)
 # what a moment does not hold: the map's and the setup's tables (some have as many rows as there are players or matches
 # in one simulator or another), the group's fixed structure, and what only reports the step just made to the trainer
 MOMENT_STATIC = ("cell_n", "cell_table", "floor_off", "hand_tab", "hi", "hold_feat", "hold_node", "hold_pos", "item_pos", "jump_a",

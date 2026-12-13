@@ -45,8 +45,8 @@ PREAIM_X_COLS = ("seat-frames in games, both alive (counted seats)", "pay to eve
 #                 cut off") the first whole game (GAME_P) of each match after a simulator is made begins at a drawn point of its
 #                 clock (0 to GAME_LEN seconds gone, uniform), 0-0, every item there, as a whole game's start is otherwise: the
 #                 games of a process do not all end together, ten minutes after a (re)start. A late round, a mid-game or a spawn
-#                 start, a pro start (its own clock) are as before; a match's later games begin at 0:00. Its own random stream
-#                 (stag_rng): the run's is untouched. Counted: stats["stagger"] (games so begun, their start seconds summed).
+#                 start, a pro start (its own clock) are as before; a match's later games begin at 0:00. The point is drawn
+#                 from the match's dice (game/game_dice.py). Counted: stats["stagger"] (games so begun, their start seconds summed).
 #                 A training switch.
 STAGGER_START = S.STAGGER_START
 # MIX_FIRST=1 (3.0c, the round mix as played: 3.0b asked 65 / 35 and played 51 / 49 for its first 40 updates, 65 / 35 only from about update

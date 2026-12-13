@@ -11,7 +11,7 @@ class GameSetupArenaPart:
         sound he last noted.
         Reads from the set-up's record: group, n_matches
         Hands on: group_size
-        Sets on the game: G, M, acq2, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
+        Sets on the game: G, M, acq2, copy_slot, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
             vis_run2"""
         self.M = su.n_matches
         self.G = su.group_size = int(su.group)                         # players per group: all of a group fight each other
@@ -33,6 +33,7 @@ class GameSetupArenaPart:
         self.dmg_on = np.zeros((self.n, su.group_size), np.float32)  # damage dealt to each member during his current life
         self.shot_src = np.full(self.n, -1, np.int64)   # whose shot / pain sound a player last noted
         self.pain_src = np.full(self.n, -1, np.int64)
+        self.copy_slot = np.zeros(self.M, bool)         # (3.0g G1b) the matches that are copy slots (set_copy_slots, game/match_copy.py)
 
     def _setup_engine(self, su):
         """The engine's world of the map and its settings (masks, step height, jump timing, Quake Live's movement), the lava
@@ -59,18 +60,16 @@ class GameSetupArenaPart:
         self.rsp_born = np.zeros(self.n, bool)              # (RESPAWN_QL) back at a spawn point on this frame
 
     def _setup_rounds_and_scripts(self, su):
-        """The random streams; the constructor's settings; the reaction and noticing delays; the round kinds, their shares and
+        """The match's dice (game/game_dice.py: every random number a match's play reads); the constructor's settings; the reaction and noticing delays; the round kinds, their shares and
         the spawn weapons; the scripted players' state; the movement teacher's labels.
         Reads from the set-up's record: close_p, dmg_reward, drill_weapons, group, loadout, n_matches, seed, substeps
-        Sets on the game: _level, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, brain_seed, close_p,
-            contact_seat, ct_free, ct_in, ct_rng, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, hold_ahead,
+        Sets on the game: _level, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, close_p,
+            contact_seat, ct_free, ct_in, dice_f, dice_key, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, hold_ahead,
             human_aim, hunt_t, intent_gone, item_reward, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
-            mode, move_len, persona_force, persona_p, react_frames, react_seat, rng, route_x, run_k, run_stuck, runner_p, sc_dir,
-            sc_fwd, sc_jump, sc_look, sc_persona, sc_stuck, sc_t, sc_wpn, script, sg_spawn, spawn_yaw, spawns, stag_first, stag_rng,
+            mode, move_len, persona_force, persona_p, react_frames, react_seat, route_x, run_k, run_stuck, runner_p, sc_dir,
+            sc_fwd, sc_jump, sc_look, sc_persona, sc_stuck, sc_t, sc_wpn, script, sg_spawn, spawn_yaw, spawns, stag_first,
             substeps, teach, teacher, vis_run, watch_t, wown_seat, x_goal, x_watch, xpts"""
-        self.rng = np.random.default_rng(su.seed)
-        self.brain_seed = abs(int(su.seed))                     # the brain's draws have their own stream, made from it
-        self.stag_rng = np.random.default_rng([abs(int(su.seed)), 0x57A6])     # (STAGGER_START) its own stream: the game's untouched
+        self._dice_setup(su.seed)                               # (3.0g G1a) the matches' dice keys and frame counts
         self.stag_first = np.ones(self.M, bool)             # (STAGGER_START) the match's first whole game is still to come
         self.mix_first = np.ones(self.M, bool)              # (MIX_FIRST) the match's first round is still to be drawn
         self.substeps = tuple(su.substeps)
@@ -82,7 +81,6 @@ class GameSetupArenaPart:
         self.contact_seat = None                               # CONTACT_FREE one a seat, in a check of two networks; None: the one number
         self.wown_seat = None                                  # the weapon-ownership rule one a seat, in a check of two networks; None: the one setting
         self.ct_in = self.ct_free = None                       # (CONTACT_FREE) in contact; this contact is free
-        self.ct_rng = np.random.default_rng(int(su.seed) + 771235)     # (its draw: a stream of its own)
         self.vis_run = np.zeros(su.group * su.n_matches, np.int64)       # frames the opponent has been in view without a break
         self.acquired = np.zeros(su.group * su.n_matches, bool)          # in view long enough to have been noticed
         self.human_aim = True                           # flick cap, hand noise and reload jitter for policy players
@@ -178,7 +176,7 @@ class GameSetupArenaPart:
         self.walls = np.ones((su.group * su.n_matches, N_WALL), np.float32)
         self.field = None
         self.round_len = 15.0                           # seconds; matches restart (players near each other) after this
-        self.round_t = self.rng.uniform(0, 15.0, su.n_matches).astype(np.float32)
+        self.round_t = (15.0 * self.dice_mu("set-up round clock")).astype(np.float32)
         # a check's own clocks (tools/duel_eval.py SeatClock): per seat the seconds since his round or game began,
         # whether his network was trained on whole games, what is added to the scores as he counts them, and (optional) the
         # length his "left" input counts down over. All None: the simulator's own clock and score (training, a server).
@@ -197,7 +195,7 @@ class GameSetupArenaPart:
         Reads from the set-up's record: n_matches
         Hands on: trigger_spots
         Sets on the game: drop_kn, drop_pos, drop_t, drop_w, item_def, item_pos, item_t, item_up, map_weapons, nI, pad_dest, pads,
-            pt_bal, slot_items, sm_bel, sm_g0, sm_ids, sm_open, sm_place_of, sm_places, sm_prev, sm_took, tele_in, tele_out, xslots"""
+            pt_bal, rc_paid, slot_items, sm_bel, sm_g0, sm_ids, sm_open, sm_place_of, sm_places, sm_prev, sm_took, tele_in, tele_out, xslots"""
         # the items, each dropped to the floor below it unless it is marked to hang (spawnflags 1)
         item_ents = [ent for ent in self.w.entities if ent.get("classname") in ITEM_DEFS and "origin" in ent]
         self.item_pos = np.array([ent["origin"] for ent in item_ents], np.float32).reshape(-1, 3)
@@ -255,7 +253,10 @@ class GameSetupArenaPart:
             self.sm_ids[member_idx]: place_idx for place_idx, members in enumerate(self.sm_places) for member_idx in members
         }    # (SM_PASS) an item's place
         self.sm_open, self.sm_took = None, None
-        self.pt_bal = None                                   # (ITEM_DECAY) per player, health and armor: points paid above 100 not yet decayed
+        self.pt_bal = np.zeros((self.n, 2), np.float64)      # (ITEM_DECAY) per player, health and armor: points paid above 100 not yet decayed
+        #                                                      (3.0g G1a: made at set-up, not at any match's first pickup: a match's state
+        #                                                      does not depend on what another match did)
+        self.rc_paid = np.zeros(self.n, bool)                # (RAIL_CHAIN) the rail's pickup pay given this life (made at set-up, as pt_bal)
         # teleporter entrances with their exits, and jump pads with where they throw (from the map's trigger brushes):
         # (kind: 1 a teleporter, 0 a pad; its place; where it takes him)
         su.trigger_spots = self.w.trigger_spots() if hasattr(self.w, "trigger_spots") else []
@@ -362,7 +363,7 @@ class GameSetupArenaPart:
         pain sounds, zoom, the enemy's shots and trails seen.
         Reads from the set-up's record: bsp, n_matches, seats2
         Sets on the game: dmg_taken_w, fire_last, flinch_on, focus, focus_on, fov_sight, items_len, key_dec, key_hold, key_last,
-            key_limits, key_req, key_tick, key_tok, mouse_hold, no_walk, pain_b, pain_t, pro_air, rj_lab, rj_live, rjc_ammo0, rjc_go,
+            key_limits, key_req, key_tick, key_tok, mouse_hold, no_walk, pain_b, pain_t, pro_air, rj_lab, rj_live, rjc_ammo0, rjc_go, seat_phase,
             rjc_hp0, rjc_lab, rjc_live, rjc_up, round_fac, shot_scarce, shot_seen, shot_t, shot_w, shot_way, soak, trail_p,
             trail_t, vel_frames, way, way_field, way_live, way_map, way_phi0, way_plan, way_report, way_trips, way_was, wt_from, wt_n,
             wt_pts, wt_t, wt_tick, zoom"""
@@ -406,8 +407,11 @@ class GameSetupArenaPart:
         self.key_tok = self.seat("KEY_BURST").astype(np.float32)               # budget of key changes (each seat's KEY_BURST)
         self.key_req = np.tile(np.array([1, 1, 0, 0], np.int64), (su.seats2, 1)) # the left hand's standing decision: keys, weapon
         self.key_tick = 0
+        self.seat_phase = np.arange(su.seats2, dtype=np.int64)  # (each seat's place in the cycles read a seat at a time: the left hand's
+        #                                                     reading, his legs' switch, the look at the blind-shot places; its own number
+        #                                                     at set-up; state of the match, a copy keeps its source's: 3.0g G1b)
         self.key_dec = np.ones(su.seats2, bool)                   # this frame the left hand's outputs were read (see limit_keys)
-        self.round_fac = self.rng.uniform(0.67, 1.33, su.n_matches).astype(np.float32)  # this round's length, as a share of the nominal one
+        self.round_fac = (0.67 + 0.66 * self.dice_mu("set-up round length")).astype(np.float32)  # this round's length, as a share of the nominal one
         self.pain_t = np.full(su.seats2, 99.0, np.float32)    # seconds since this player last heard the enemy's pain sound
         self.pain_b = np.zeros(su.seats2, np.int64)           # which one: 0 under 25 health, 1 under 50, 2 under 75, 3 above
         self.zoom = np.zeros(su.seats2, bool)                 # zoomed in

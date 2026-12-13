@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # (the repository's root: settings/)
 import settings as _settings  # noqa: E402
 S = _settings.game()                                       # the settings file's values (settings/game.toml): every setting is S.<its name>
-from fastnp import norm as _norm, stack as _stack  # noqa: E402  (the frame budget, 2026-10-30)
+from fastnp import norm as _norm, stack as _stack, rowdot as _rowdot  # noqa: E402  (the frame budget, 2026-10-30; rowdot: 3.0g G1a)
 
 
 def _hist_pick(hist, j, pick, rows=None):

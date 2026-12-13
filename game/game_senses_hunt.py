@@ -165,7 +165,7 @@ class GameSensesHuntPart:
                 saw_it = np.asarray(self.acquired, bool)[members] & (_norm(known_pos - taken_at, axis=1) < 150.0)
                 heard_only = members[in_earshot & ~took_it & ~saw_it]
                 if len(heard_only):
-                    self.bel_t[heard_only, goal] = self.rng.normal(0, SM_ITEM_SD, len(heard_only)).astype(np.float32)
+                    self.bel_t[heard_only, goal] = (SM_ITEM_SD * self.dice_n("item taken heard time", heard_only)).astype(np.float32)
         self.bel_prev = items_up.copy()
         self.bel_tick += 1
         if self.bel_tick % 4:                                # the look at the items' places: ten times a second

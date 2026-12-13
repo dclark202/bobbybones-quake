@@ -16,7 +16,7 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             cmb_lok, cmb_ok, cmb_over, cmb_rt, contest_it, contest_t, fg_F, fg_score, fgt_c, fgt_k, fgt_live, fgt_pass, force_instr,
             force_quiet, ins_b0, ins_b0k, ins_bind_a, ins_bind_n, ins_chunk_t, ins_co, ins_cog, ins_cok, ins_cp, ins_cpk, ins_cspawn,
             ins_ctg, ins_cur, ins_cwh, ins_dead_t, ins_drill, ins_drill_arm, ins_drill_t, ins_drill_w, ins_dtick, ins_dw, ins_gap,
-            ins_heard_t, ins_in, ins_noise, ins_norow, ins_o, ins_ook, ins_p, ins_pain_p, ins_pok, ins_q, ins_rng, ins_rt, ins_rt_ok,
+            ins_heard_t, ins_in, ins_noise, ins_norow, ins_o, ins_ook, ins_p, ins_pain_p, ins_pok, ins_q, ins_rt, ins_rt_ok,
             ins_s0, ins_s00, ins_sok, ins_spfire, ins_spk, ins_spn, ins_st, ins_t, ins_tg, ins_unseen, ins_v, ins_vis_t, ins_w,
             ins_wake_f, ins_when, ins_when0, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
             intent_live, intent_new, intent_paid, intent_phi, intent_phi0, intent_seek, intent_t, intent_teach, item_loss, item_seek,
@@ -130,7 +130,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.ins_rt = np.zeros(self.M, np.float32)          # ... each match's clock at the last frame (a clock that went back: a start)
         self.ins_rt_ok = False
         self.ins_dtick = 0
-        self.ins_rng = np.random.default_rng(int(su.seed) + 772101)    # the drills' own stream
         self.intent_seek = 0.0                              # reward per second of the chosen way gained
         self.item_loss = 0.5                                # an enemy's mega or red costs this share of its pickup reward
 

@@ -7,6 +7,7 @@ class GameScriptedPart:
 
     def _new_goal(self, i):
         """movement round: pick a big item 1.5-12 s away (by the nav graph) as player i's goal"""
+        r_ = self.dice_view("movement goal", seat=i)
         f = self.field
         pos = self.w.state()[i, :3]
         node, _ = f.locate(pos[None])
@@ -17,7 +18,7 @@ class GameScriptedPart:
         if not len(ok):
             self.goal[i] = -1
             return
-        g = int(self.rng.choice(ok))
+        g = int(r_.choice(ok))
         self.goal[i] = g
         self.phi[i] = f.potential(np.array([g]), pos[None])[0][0]
 
@@ -45,21 +46,20 @@ class GameScriptedPart:
         changes these). 3 = the item runner: aims, fires and picks weapons as the fighter; his keys from _runner_keys, the
         lobber's shots from _lob. Returns the actions [seats idx, ACTION_DIMS]."""
         n_scripted = len(idx)
-        state, rng = self.state, self.rng
+        state = self.state
         self.sc_t[idx] -= DT
         changing = idx[self.sc_t[idx] <= 0]
         if len(changing):
             # seconds to the next change of keys and drawn weapon (the dodger changes direction fast)
-            self.sc_t[changing] = np.where(
-                self.sc_persona[changing] == 4, rng.uniform(0.15, 0.5, len(changing)), rng.uniform(0.3, 1.2, len(changing))
-            )
-            self.sc_wpn[changing] = rng.choice([RL, RG, LG, SG, PG, MG], len(changing))
+            u_t = self.dice_u("scripted change time", changing)
+            self.sc_t[changing] = np.where(self.sc_persona[changing] == 4, 0.15 + 0.35 * u_t, 0.3 + 0.9 * u_t)
+            self.sc_wpn[changing] = self.dice_choice("scripted weapon", changing, [RL, RG, LG, SG, PG, MG])
             stand_ins = changing[self.sc_persona[changing] == NIGHTMARE]
             if len(stand_ins):
-                self.sc_wpn[stand_ins] = rng.choice(NM_WEAPONS, len(stand_ins), p=NM_WEIGHTS / NM_WEIGHTS.sum())
-            self.sc_dir[changing] = rng.choice([-1, -1, 1, 1, 0], len(changing))
-            self.sc_fwd[changing] = rng.choice([-1, 0, 0, 1], len(changing))
-            self.sc_jump[changing] = (rng.random(len(changing)) < 0.2) & (self.sc_persona[changing] != NIGHTMARE)
+                self.sc_wpn[stand_ins] = self.dice_choice("scripted stand-in weapon", stand_ins, NM_WEAPONS, p=NM_WEIGHTS / NM_WEIGHTS.sum())
+            self.sc_dir[changing] = self.dice_choice("scripted side key", changing, [-1, -1, 1, 1, 0])
+            self.sc_fwd[changing] = self.dice_choice("scripted forward key", changing, [-1, 0, 0, 1])
+            self.sc_jump[changing] = (self.dice_u("scripted jump", changing) < 0.2) & (self.sc_persona[changing] != NIGHTMARE)
         if self.sc_style:                                   # test rooms: a fixed, repeatable target pattern
             phase_frames = (self.round_t[idx // self.G] / DT).astype(np.int64)
             if self.sc_style == 1:                           # still
@@ -84,7 +84,7 @@ class GameScriptedPart:
         # wander: turn toward the most open direction in the front half
         wall_angles_deg = np.degrees(np.linspace(0, 2 * np.pi, N_WALL, endpoint=False))
         wall_angles_deg = (wall_angles_deg + 180.0) % 360.0 - 180.0
-        openness = self.walls[idx] + 0.3 * np.cos(np.radians(wall_angles_deg))[None, :] + rng.uniform(0, 0.1, (n_scripted, N_WALL))
+        openness = self.walls[idx] + 0.3 * np.cos(np.radians(wall_angles_deg))[None, :] + 0.1 * self.dice_u("scripted wander", idx, N_WALL)
         openness[:, np.abs(wall_angles_deg) > 100] = -1.0
         wander_deg = wall_angles_deg[openness.argmax(1)]
         persona = self.sc_persona[idx]
@@ -96,7 +96,7 @@ class GameScriptedPart:
         )
         chasing = fighter & ((self.seen_t[idx] < 2.0) | self.sc_look[idx])
         turn_deg = np.where(sees_enemy | chasing, _clip(yaw_err_deg * P_GAIN[persona], -10, 10), _clip(wander_deg * 0.15, -6, 6))
-        turn_deg = np.where(fighter, turn_deg + rng.normal(0, 1.0, n_scripted) * P_NOISE[persona], _clip(wander_deg * 0.1, -3, 3))
+        turn_deg = np.where(fighter, turn_deg + self.dice_n("scripted turn noise", idx) * P_NOISE[persona], _clip(wander_deg * 0.1, -3, 3))
         if self.sc_style:
             turn_deg = np.where(fighter, turn_deg, 0.0)             # test-room targets keep their facing (straight strafes)
         pitch_turn_deg = np.where(sees_enemy | self.sc_look[idx], _clip(pitch_err_deg * 0.4, -6, 6), -self.pitch[idx] * 0.2)
@@ -346,8 +346,9 @@ class GameScriptedPart:
             self.watch_t[ri] = np.where(watcher, self.watch_t[ri] - DT, 0.0)
             for row in np.nonzero(watcher & ((self.watch_t[ri] <= 0) | (self.x_goal[ri] < 0)))[0]:
                 goal = self.intent_gi[int(self.intent[enemy[row]])] if self.intent[enemy[row]] > 0 else -1
-                posts = self.x_watch.get(int(goal)) or (self.x_watch[self.rng.choice(list(self.x_watch))] if self.x_watch else None)
-                self.x_goal[ri[row]] = int(self.rng.choice(posts)) if posts else -1
+                r_ = self.dice_view("watcher post", seat=int(ri[row]))
+                posts = self.x_watch.get(int(goal)) or (self.x_watch[r_.choice(list(self.x_watch))] if self.x_watch else None)
+                self.x_goal[ri[row]] = int(r_.choice(posts)) if posts else -1
                 self.watch_t[ri[row]] = WATCH_SECS
             watching = watcher & (self.x_goal[ri] >= 0) & self.has[ri, RG]    # (without the rail he is a runner until he has one)
             node = trick_route.locate(state[ri, :3])

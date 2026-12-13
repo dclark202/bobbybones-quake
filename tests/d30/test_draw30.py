@@ -70,13 +70,12 @@ def test_frame_without_part():
     z = torch.zeros(N, 512)
     rows, plays = torch.arange(N), torch.ones(N, dtype=torch.bool)
     lean = torch.zeros((N, 2), dtype=torch.float64)
-    dgen = torch.Generator().manual_seed(7)
-    sgen = torch.Generator().manual_seed(8)
+    from dice import SeatDice
     tt, pt = torch.zeros(61), torch.zeros(35)
     who = np.ones(N, bool)
     for frame_k, mem in enumerate((0.0, 127.0)):
         grp = D.Group(lg.clone(), z, None, rows, plays, AD.keep_share(mem))
-        out = D.frame([grp], None, who, lean, torch.full((N,), frame_k == 0, dtype=torch.bool), dgen, tt, pt, sample_gen=sgen)
+        out = D.frame([grp], None, who, lean, torch.full((N,), frame_k == 0, dtype=torch.bool), SeatDice.made(N, 7, frame_k), tt, pt)
         lean = out["lean"]
         act = out["act"].numpy()
         off = np.concatenate([[0], np.cumsum(TP.ACTION_DIMS)])
@@ -120,7 +119,7 @@ def test_frame_with_part():
     tt = torch.as_tensor(np.asarray(B.TURN, np.float32))
     pt = torch.as_tensor(np.asarray(B.PITCH, np.float32))
     out = D.frame([g_part, g_none], fing, np.asarray(fing.script) == 0, torch.zeros((N, 2), dtype=torch.float64),
-                  torch.ones(N, dtype=torch.bool), torch.Generator().manual_seed(4), tt, pt, sample_gen=torch.Generator().manual_seed(5))
+                  torch.ones(N, dtype=torch.bool), __import__("dice").SeatDice.made(N, 4), tt, pt)
     act = out["act"]
     off = np.concatenate([[0], np.cumsum(TP.ACTION_DIMS)])
     C.check(not torch.equal(g_part.logits, lg0) and torch.equal(g_none.logits, lg1),

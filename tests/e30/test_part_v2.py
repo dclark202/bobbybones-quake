@@ -146,7 +146,7 @@ def part3(E, ck):
         lg[:, W0 + key] = 0.0
         grp = [D.Group(lg, z.clone(), part, torch.arange(n), torch.ones(n, dtype=torch.bool), 0.5)]
         out = D.frame(grp, env, np.ones(n, bool), torch.zeros(n, 2, dtype=torch.float64), torch.ones(n, dtype=torch.bool),
-                      torch.Generator().manual_seed(9), TT, PT, sample_gen=torch.Generator().manual_seed(8), log_probs=True,
+                      __import__("dice").SeatDice.made(n, 9), TT, PT, log_probs=True,
                       rows=env.wrows, aims=env.waim)
         return out, out["groups"][0].logits
     o_rl, l_rl = run(1 + E.RL, 10)
@@ -198,8 +198,8 @@ def part5(E, main_root, frames):
     from teacher import torch_policy as TP
     from teacher.train import draw30 as D
     from teacher.train import move_aim as MA
-    he = TorchSide(os.path.join(main_root, START, "policy.pt"), 1)
-    op = TorchSide(os.path.join(main_root, START, "control_30d_end.pt"), 2)
+    he = TorchSide(os.path.join(main_root, START, "policy.pt"))
+    op = TorchSide(os.path.join(main_root, START, "control_30d_end.pt"))
     randomise(he.part, seed=31)
     env = E.new_game("campgrounds", 4, 13)
     n = env.n
@@ -210,7 +210,7 @@ def part5(E, main_root, frames):
     TT = torch.tensor(np.asarray(E.TURN, np.float32))
     PT = torch.tensor(np.asarray(E.PITCH, np.float32))
     lean = torch.zeros(n, 2, dtype=torch.float64)
-    dgen, sgen = torch.Generator().manual_seed(4), torch.Generator().manual_seed(5)
+    from dice import SeatDice
     rec = dict(lg=[], z=[], act=[], kp=[], wpn=[], row=[], after=[], fin=[], lps=[])
     for t in range(frames):
         kf_ = head2_.np_kf_end(env)
@@ -218,14 +218,15 @@ def part5(E, main_root, frames):
         pz, zz = btoken.pose_from_env(env, "campgrounds")
         grp = []
         for seats, s in sides:
-            lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats], env.tabsent[seats])
+            lg, zl = s.pre(s.statement.flatten(groups)[seats], xl[seats], pz[seats], zz[seats], kf_[seats], env.tabsent[seats],
+                                   dice=__import__("dice").SeatDice.of(env.seat_dice()).rows(torch.from_numpy(seats)))
             if s is he:
                 rec["lg"].append(lg.clone())
                 rec["z"].append(zl.clone())
             grp.append(D.Group(lg, zl, s.part, torch.from_numpy(seats), torch.ones(len(seats), dtype=torch.bool), s.r))
         reset = torch.from_numpy(np.asarray(env.hp[:n]) <= 0) | (t == 0)
         with torch.no_grad():
-            out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, lean, reset, dgen, TT, PT, sample_gen=sgen, log_probs=True,
+            out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, lean, reset, SeatDice.of(env.seat_dice()), TT, PT, log_probs=True,
                           rows=env.wrows, aims=env.waim)
         lean = out["lean"]
         g0 = out["groups"][0]

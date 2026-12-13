@@ -71,6 +71,9 @@ def _relu(x):
 
 
 def _mlp(P, p, t, xp):
+    if xp is np:                                             # (3.0g G1a: each row's numbers whatever the other rows: fastnp.rowdot)
+        from fastnp import rowdot
+        return rowdot(np.tanh(rowdot(t[..., None], P[p + "_w1"]) + P[p + "_b1"]), P[p + "_w2"]) + P[p + "_b2"]
     return xp.tanh(t[..., None] @ P[p + "_w1"] + P[p + "_b1"]) @ P[p + "_w2"] + P[p + "_b2"]
 
 

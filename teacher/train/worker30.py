@@ -1,7 +1,8 @@
 """A rollout worker: one simulator process running `matches` games on one map (worker()), and the numpy packers of what it sends.
 
 Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, tabsent, aux, legs_x,
-route_items, fingers); the trainer answers with its shared-memory slot ("shm"). Each "step" message is (actions, the movement
+route_items, fingers, dice); the trainer answers with its shared-memory slot ("shm"). (3.0g G1b) "copy_slots" marks the copy slots,
+"copy" copies real matches into copy slots between frames (replies with the seats' dice), "views" digests asked matches' own state. Each "step" message is (actions, the movement
 network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
 wrows (3.0e: the weapon rows), tabsent (3.0e, change 19), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
 frame ("delta": counters and per-seat lists). Never imports torch at module level."""
@@ -173,6 +174,7 @@ def worker(remote, map_name, matches, seed):
             route_items=sorted(set(E_.INTENTS.index(l_) for l_ in (getattr(env, "route_goal", None) or ())
                                    if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),
             fingers=fingers_of(env),
+            dice=env.seat_dice(),                             # (3.0g G1a: each seat's dice for the seats' draws: key, frame, side)
             f30=f30_arrays(env),                              # (3.0f, stage S5: the side tables and the perceived shots, or None)
             f30_map_has=f30_map_has(env),
         ))
@@ -226,8 +228,7 @@ def worker(remote, map_name, matches, seed):
                     script=env.script > 0,
                     intent_live=env.intent_live.copy(),
                     intent_teach=env.intent_teach.copy(),
-                    key_dec=(env.key_dec.copy() if getattr(env, "je_rng", None) is None
-                             else (env.key_dec + 2 * env.key_jump).astype(np.int8)),
+                    key_dec=(env.key_dec + 2 * env.key_jump).astype(np.int8),
                     legs_on=env.legs_on.copy(),
                     r_long=np.asarray(info.get("r_long", np.zeros(env.n, np.float32)), np.float32),
                     legs_lab=np.concatenate([info["legs_lab"], info["legs_held"][:, None]], 1).astype(np.int8),
@@ -236,6 +237,7 @@ def worker(remote, map_name, matches, seed):
                     win_pack=(wv_pack(env, wv_pre, info, G) if wv_pre is not None else np.zeros((env.n, 3), np.float32)),
                     keep_feat=env.keep_feat(),
                     f30_lost=f30_lost_now(env),                  # (3.0f, stage S5: a fight he lost closed on this step)
+                    dice=env.seat_dice(),                        # (3.0g G1a: each seat's dice for the next frame's draws)
                 ))
                 tw_["send"] += time.perf_counter() - t_lp
             elif cmd == "brain_g":
@@ -251,6 +253,15 @@ def worker(remote, map_name, matches, seed):
                 remote.send(True)
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))
+            elif cmd == "copy_slots":                        # (3.0g G1b) which matches are copy slots (game/match_copy.py)
+                remote.send(env.set_copy_slots(np.asarray(data, bool)).copy())
+            elif cmd == "copy":                              # (3.0g G1b) real match i copied whole into copy slot j, between frames
+                for i_, j_ in data:
+                    env.copy_into(int(i_), int(j_))
+                remote.send(env.seat_dice())
+            elif cmd == "views":                             # (3.0g G1b) each asked match's own state, digested (the copy's proof)
+                import match_copy as MC_
+                remote.send(MC_.views_digest(env, data))
             elif cmd == "close":
                 break
             else:

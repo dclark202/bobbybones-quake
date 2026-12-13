@@ -39,7 +39,7 @@ class GameSensesHearingPart:
         to_source = state[source, :3] - state[listeners, :3]
         heard_dist = dist_all[listeners, nearest[listeners]]
         true_dist = np.array(heard_dist, np.float64, copy=True)    # (HEAR_TREND: the true distance, before the loudness's error)
-        noise = self.rng.normal(0, 1, (len(listeners), 4))   # the direction's error drifts; the distance as loud as it sounds
+        noise = self.dice_n("heard noise", listeners, 4)   # the direction's error drifts; the distance as loud as it sounds
         hum_keep = math.exp(-DT / max(HF_HUM_TAU, 1e-3))
         self.hf_hum[listeners] = (
             hum_keep * self.hf_hum[listeners] + math.sqrt(1.0 - hum_keep * hum_keep) * HF_DIR * noise[:, 0]
@@ -57,7 +57,7 @@ class GameSensesHearingPart:
         closing_ups, no_trend = self.trend_mem.heard(listeners, self._slot(source), true_dist, np.zeros(len(listeners)))
         trend_on = np.asarray(self.seat("HEAR_TREND"), bool)[listeners]
         if trend_on.any():
-            closing_ups = closing_ups + np.where(trend_on & ~no_trend, self.trend_mem.error, 0.0) *                 np.where(trend_on, self.trend_rng.standard_normal(len(listeners)), 0.0)
+            closing_ups = closing_ups + np.where(trend_on & ~no_trend, self.trend_mem.error, 0.0) *                 np.where(trend_on, self.dice_n("heard trend", listeners), 0.0)
         closing_ups = np.where(trend_on & ~no_trend, closing_ups, 0.0)
         self.ear_trend[listeners] = (trend_on & ~no_trend).astype(np.float32)
         self.ear[listeners] = _stack([dir_rad, height_in, 1.0 - heard_dist / EAR_RANGE, _clip(closing_ups / 400.0, -1.5, 1.5)], 1)
@@ -93,7 +93,7 @@ class GameSensesHearingPart:
         off along (one draw a sound), the height HF_UP units off. muff (LG_DEAF): the muffled footsteps among them, with
         LGD_DIR x (d / LGD_STEP)^2 degrees and LGD_LOUD more"""
         s = self.state
-        z_ = self.rng.normal(0, 1, (len(hh), 3))
+        z_ = self.dice_n("heard place", hh, 3)
         tv_ = s[src, :3] - s[hh, :3]
         dh_ = np.hypot(tv_[:, 0], tv_[:, 1]) + 1e-6
         if muff is None:
@@ -194,7 +194,7 @@ class GameSensesHearingPart:
             if _norm(s[j, :3] - s[i, :3]) < self._evt_reach(j) and self._hear1(j, i):     # (HEAR_QL: where the game sends it)
                 self.it_t[j, k] = 0.0
                 if not self._sees(j, i):
-                    self.it_t[j, k] = float(self.rng.normal(0, SM_ITEM_SD))   # (SENSE_MINOR) heard, not seen: a little off
+                    self.it_t[j, k] = float(SM_ITEM_SD * self.dice_n("pickup heard time", [j])[0])   # (SENSE_MINOR) heard, not seen: a little off
                 self.e_got[j, self._slot(i), k] = 1.0
             elif bool(self.seat("ENEMY_ITEM_SEEN")[j]):     # (3.0d, ENEMY_ITEM_SEEN) seen beyond earshot: he has it, as note_take counts it
                 a2_ = getattr(self, "acq2", None)
@@ -298,7 +298,7 @@ class GameSensesHearingPart:
         if not len(src):
             return
         self.snd_t[lis, cat] = 0.0
-        self.snd_pos[lis, cat] = s[src, :3] + self.rng.normal(0, 60, (len(src), 3)).astype(np.float32) * \
+        self.snd_pos[lis, cat] = s[src, :3] + (60.0 * self.dice_n("sound place", lis, 3)).astype(np.float32) * \
             np.array([1, 1, 0.3], np.float32)
         if kind is not None:
             self.snd_kind[lis] = np.asarray(kind)[ok] if np.ndim(kind) else kind
@@ -308,8 +308,8 @@ class GameSensesHearingPart:
 
     def _in_dodge(self, F):
         """(DODGE_IN) the inputs of N_DG (see there). Keeps its own history of every player's facing and place (beside
-        opp_hist and as long, as sm_hist), the crossing of the last DG_BACK seconds and the fading sums; a random stream of its
-        own (the simulator's is not touched). Called once a frame by observe()"""
+        opp_hist and as long, as sm_hist), the crossing of the last DG_BACK seconds and the fading sums; the facing's error from the
+        match's dice. Called once a frame by observe()"""
         n_seats = self.n
         out = np.zeros((n_seats, N_DG), np.float32)
         dodge_state = self.dg_st
@@ -323,11 +323,6 @@ class GameSensesHearingPart:
                 hl=np.zeros(n_seats, np.float32),
                 lgn=np.zeros(n_seats, np.float32),
                 lgh=np.zeros(n_seats, np.float32),
-                rng=np.random.default_rng(
-                    int(self.rng.bit_generator.state["state"]["state"] % (2**63))
-                    if "state" in self.rng.bit_generator.state.get("state", {})
-                    else 0
-                ),
             )
         enemy = np.asarray(F.enemy, np.int64).reshape(-1)[:n_seats]
         # the enemy's facing and place at the sighting his other inputs are read from
@@ -353,7 +348,7 @@ class GameSensesHearingPart:
         face_keep = math.exp(-DT / max(SM_FACE_TAU, 1e-3))
         dodge_state["face"] = (
             face_keep * dodge_state["face"]
-            + math.sqrt(1.0 - face_keep * face_keep) * SM_FACE_DEG * dodge_state["rng"].normal(0, 1, (n_seats, 2))
+            + math.sqrt(1.0 - face_keep * face_keep) * SM_FACE_DEG * self.dice_n("dodge facing error", np.arange(n_seats), 2)
         ).astype(np.float32)
         beam = np.asarray(getattr(self, "dg_fire", np.zeros(n_seats, bool)), bool)[:n_seats][enemy]
         beam = self._evd("dg_beam", beam)

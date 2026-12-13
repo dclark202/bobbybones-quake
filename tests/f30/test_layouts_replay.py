@@ -93,7 +93,7 @@ def child(tree, save, map_name, seed, frames, out_path):
 
         def frame(self, env, drv, o_, kf):
             nets.clear()
-            for i, (_, side, _) in enumerate(drv.sides):
+            for i, (_, side) in enumerate(drv.sides):
                 nets["logits {}".format(i)] = D.digest(np.asarray(drv.last[i]["logits"]).view(np.int32))
                 nets["memory {}".format(i)] = bits(side.h)
 

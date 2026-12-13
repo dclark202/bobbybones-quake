@@ -14,22 +14,20 @@ class GameKeysPart:
         self.key_tick += 1                                  # the left hand decides every KEY_EVERY frames (staggered by player): ten times a second at the default 4; every frame (40 a second) with KEY_EVERY=1
         if a.shape[1] > 8:                                  # his zoom choice is always "off"
             a[:, 8] = np.where(who, 0, a[:, 8])
-        reads_keys = ((self.key_tick + np.arange(len(a))) % self.seat("KEY_EVERY") == 0) | ~who     # (each seat's KEY_EVERY)
+        reads_keys = ((self.key_tick + self.seat_phase) % self.seat("KEY_EVERY") == 0) | ~who     # (each seat's KEY_EVERY; its phase
+        #                                                     the seat's own, seat_phase: a copy of a match keeps its source's, 3.0g G1b)
         self.key_dec = reads_keys.copy()                           # (the trainer credits the keys and the weapon key on these frames only)
         key_cols = [0, 1, 2, 6]
         self.stats["key_asked"] += int(((a[:, :3] != self.key_last) & who[:, None] & reads_keys[:, None]).sum())
         self.key_req = np.where(reads_keys[:, None], a[:, key_cols], self.key_req)
-        if getattr(self, "je_rng", None) is not None:
-            # (JUMP_EVERY) the jump read between the hand's readings: down where he asks for it now, his hand's crouch (its last
-            # reading) kept where he does not
-            read_between = who & ~reads_keys & (self.je_rng.random(len(a)) < JUMP_EVERY)
-            self.key_jump = read_between.copy()
-            vertical_key = np.where(read_between, np.where(a[:, 2] == 1, 1, np.where(self.key_req[:, 2] == 2, 2, 0)), self.key_req[:, 2])
-            self.stats["key_asked"] += int((((vertical_key == 1) != (self.key_last[:, 2] == 1)) & read_between).sum())
-            a[:, key_cols] = np.where(who[:, None], self.key_req, a[:, key_cols])
-            a[:, 2] = np.where(who, vertical_key, a[:, 2])
-        else:
-            a[:, key_cols] = np.where(who[:, None], self.key_req, a[:, key_cols])
+        # (JUMP_EVERY) the jump read between the hand's readings: down where he asks for it now, his hand's crouch (its last
+        # reading) kept where he does not
+        read_between = who & ~reads_keys & (self.dice_u("jump between readings", np.arange(len(a))) < JUMP_EVERY)
+        self.key_jump = read_between.copy()
+        vertical_key = np.where(read_between, np.where(a[:, 2] == 1, 1, np.where(self.key_req[:, 2] == 2, 2, 0)), self.key_req[:, 2])
+        self.stats["key_asked"] += int((((vertical_key == 1) != (self.key_last[:, 2] == 1)) & read_between).sum())
+        a[:, key_cols] = np.where(who[:, None], self.key_req, a[:, key_cols])
+        a[:, 2] = np.where(who, vertical_key, a[:, 2])
         self.key_tok = refill_keys(self.key_burst, self.key_rate, self.key_tok)    # (each seat's KEY_BURST and KEY_RATE)
         self.key_hold += 1
         if getattr(self, "wkey_hold", None) is None or len(self.wkey_hold) != len(a):

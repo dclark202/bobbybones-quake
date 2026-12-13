@@ -69,6 +69,7 @@ class GameStepPart:
         """One frame of the game: its phases in the order a frame runs them. Each phase's docstring says what it reads and what it
         changes; the values one phase hands to a later one go on the step's record (StepRecord, made here, dropped at the end).
         Returns the inputs by group, the pay, the done flags and info."""
+        self.dice_tick()                                # (3.0g G1a) every match's frame count one more: this frame's dice
         rec = StepRecord()                              # (the frame's values handed from phase to phase)
         rec.actions = actions
         self._en_reset()                                # (ENEMY_WAY: the hunting seats' slots and rows are made anew each frame)

@@ -14,7 +14,7 @@ _belief_update, generalised; ItemRows.update, called once a frame by observe() r
   first makes the perception, the other reads it: ItemRows.pickup), by THE rule of game/events.py perceives() (note_take's own:
   the taker noticed in view, or within the event's reach where the game sends his sounds; nothing for a dead listener, decided
   W-108): the taker knows it exactly, a mate who saw it knows it exactly, a mate who only heard it has ONE believed time of it, the
-  true time less one normal draw of SM_ITEM_SD seconds from this module's own random stream (the game's stream is not touched),
+  true time less one normal draw of SM_ITEM_SD seconds from the match's dice (game/game_dice.py),
   rounded to float32: the same number, to the bit, is the time of his event row of it (decided W-108: "no need to double count it,
   one error"). Every item of the map is perceived so, also the ones that write no event (25 health, bubbles, shards, ammo boxes);
   an item gone with no pickup the game told (none in the game; a test's hand) is perceived by nobody;
@@ -153,7 +153,6 @@ class ItemRows:
         self.took_at = np.full((n, nI), -np.inf)             # when he last took it himself
         self._pk = {}                                        # this frame's pickups: (taker, "item", item) or (taker, "drop", match, slot) -> perception
         self._heard_back = []                                # this frame's heard returns (item, living listeners)
-        self.rng = np.random.default_rng(31020 + int(np.asarray(game.rng.bit_generator.state["state"]["state"]) % (2 ** 31)))
         self.respawn = np.array([float(d[2]) for d in game.item_def], np.float64)
         D = B.DROP_MAX
         self.dk = np.zeros((n, D), bool)                     # he knows of a dropped weapon in the match's slot
@@ -233,7 +232,7 @@ class ItemRows:
 
     def _perceive(self, i):
         """the mates of taker i: who saw or heard his pickup now (events.perceives, the one rule), and the time each has of it; one
-        normal draw of SM_ITEM_SD seconds a mate who only heard it, from this module's stream, the believed time rounded to float32
+        normal draw of SM_ITEM_SD seconds a mate who only heard it, from the match's dice, the believed time rounded to float32
         (the event list's rows are float32: the two hold the same number)"""
         g = self.g
         mates = [int(j) for j in g._mates(i)]
@@ -241,7 +240,7 @@ class ItemRows:
             sh = [EV.perceives(g, j, i) for j in mates]
         clock = self._clock(mates)
         only = [k for k, (s, h) in enumerate(sh) if h and not s]
-        err = self.rng.normal(0.0, float(B.SM_ITEM_SD), len(only)) if only else ()
+        err = float(B.SM_ITEM_SD) * g.dice_n("item rows heard time", [mates[k] for k in only]) if only else ()
         t = [float(clock[k]) if sh[k][0] else np.nan for k in range(len(mates))]
         for k, e in zip(only, err):
             t[k] = float(np.float32(clock[k] - e))

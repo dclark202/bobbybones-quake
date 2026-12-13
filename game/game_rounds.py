@@ -133,7 +133,7 @@ class GameRoundsPart(GameRoundsEndPart):
         r0, rg, rx = self._game_rates()
         if rg <= 0:
             return False
-        u = self.rng.random() * (r0 + rg + rx)
+        u = float(self.dice_mu("whole game drawn", [m])[0]) * (r0 + rg + rx)
         if u >= rg:
             return False
         self._game_start(m)
@@ -161,7 +161,7 @@ class GameRoundsPart(GameRoundsEndPart):
         self.item_up[m], self.item_t[m] = True, 0.0
         self.contest_t[m] = -1.0
         if STAGGER_START and self.stag_first[m]:          # (STAGGER_START) the match's first whole game: a drawn point of its clock
-            t_ = int(self.stag_rng.integers(0, GAME_FRAMES + 1))
+            t_ = int(self.dice_view("staggered start", match=m).integers(0, GAME_FRAMES + 1))
             self.g_tick[m], self.round_t[m] = t_, np.float32(t_ * DT)
             if self.win_tab is not None:
                 self.g_p[m] = float(self._win_p(np.zeros(1), np.array([GAME_LEN - t_ * DT]))[0])
@@ -173,8 +173,6 @@ class GameRoundsPart(GameRoundsEndPart):
         self._wsh_start(m, GAME_LEN - int(self.g_tick[m]) * DT)     # (WIN_SHAPE_K) PSI at the start, with the spawned stacks
         self.stag_first[m] = False
         self.stats["games"][15] += 1
-        if MOMENTS:
-            self._moment_game(m)
 
     def _game_step(self, reward):
         """a frame of the whole games and late rounds: their clock, to the frame, and with WIN_PAY the change in each
@@ -396,7 +394,7 @@ class GameRoundsPart(GameRoundsEndPart):
                     self.stats["bot_frags"] += 1
                     self.stats["sc_frags_w"][int(rec.kill_weapon.get(seat, 0))] += 1
                     self.stats["vs_persona"][1, self.sc_persona[killer]] += 1
-                    if self.script[killer] == 3 and self.sc_persona[killer] == HOLDER and self.rng.random() < HOLD_HUNT_P:
+                    if self.script[killer] == 3 and self.sc_persona[killer] == HOLDER and float(self.dice_u("holder hunts", [killer])[0]) < HOLD_HUNT_P:
                         self.hunt_t[killer], self.x_goal[killer] = HOLD_HUNT, -1
             else:
                 self.stats["suicides"] += 1

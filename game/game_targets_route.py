@@ -24,14 +24,14 @@ class GameTargetsRoutePart:
         T.phi = T.field.potential(T.goal, s[mi, :3])[0]
         w0, b0, w1, b1, wp, bp, mean, var = self.teacher_w
         x = _clip((T.observe() - mean) / np.sqrt(var + 1e-8), -10, 10).astype(np.float32)
-        h = np.tanh(np.tanh(x @ w0.T + b0) @ w1.T + b1)
-        lg = h @ wp.T + bp
+        h = np.tanh(_rowdot(np.tanh(_rowdot(x, w0.T) + b0), w1.T) + b1)     # (rowdot: each seat's numbers whatever the others')
+        lg = _rowdot(h, wp.T) + bp
         out, j = [], 0
         for d in (3, 3, 2, 9):
             l = lg[:, j:j + d]
             pr = np.exp(l - l.max(1, keepdims=True))
             pr /= pr.sum(1, keepdims=True)
-            out.append((pr.cumsum(1) > self.rng.random((len(mi), 1))).argmax(1))
+            out.append((pr.cumsum(1) > self.dice_u("route teacher choice", mi)[:, None]).argmax(1))
             j += d
         if getattr(T, "mouse", False):                       # (a change of direction his hand cannot make yet: the view rests)
             sg_ = np.sign(self.t_bins[out[3]])

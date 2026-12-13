@@ -130,9 +130,10 @@ class GameSetupPart(GameSetupArenaPart):
         only_weapon = int(self.mode[i // self.G])
         round_kind = int(self.kind[i // self.G])
         in_game = GAME_ON and bool(self.game[self._match_of(i)])    # a whole game or a late round: the game's own spawn (GAME_P)
-        if self.stack_p > 0 and round_kind == NORMAL and self.script[i] == 0 and not in_game and self.rng.random() < self.stack_p:
-            self.hp[i] = float(self.rng.uniform(100.0, 200.0))     # a random stack: the worth of armor is learned in fights
-            self.armor[i] = float(self.rng.uniform(0.0, 150.0))
+        r_ = self.dice_view("life stack", seat=i)
+        if self.stack_p > 0 and round_kind == NORMAL and self.script[i] == 0 and not in_game and r_.random() < self.stack_p:
+            self.hp[i] = float(r_.uniform(100.0, 200.0))     # a random stack: the worth of armor is learned in fights
+            self.armor[i] = float(r_.uniform(0.0, 150.0))
         self.intent_paid[i] = 0.0
         self.resp_t[i] = 99.0
         self._fresh_weapons(i, round_kind, only_weapon)
@@ -153,7 +154,8 @@ class GameSetupPart(GameSetupArenaPart):
         the scripted fighter's ammo tripled; then the holder's head start (once) and the lobber's and the watcher's own weapons.
         round_kind: the round's kind (NORMAL, MOVE, ...); only_weapon: the drill's one weapon, -1 for none.
         Reads: drill_mix, hold_ahead, load_sets, loadout, map_weapons, run_k, sc_persona, script, sg_spawn
-        Changes on the game: ammo, armor, has, hold_ahead, weapon. Draws from rng (the mixed drill's hand, the weapon in hand)."""
+        Changes on the game: ammo, armor, has, hold_ahead, weapon. Draws from the match's dice (the mixed drill's hand, the weapon in hand)."""
+        r_ = self.dice_view("life weapons", seat=i)
         self.has[i] = False
         self.ammo[i] = 0.0
         if (round_kind == MOVE and self.run_k[i] < 0) or self.script[i] == 1:   # movement round / strafing target: unarmed
@@ -166,7 +168,7 @@ class GameSetupPart(GameSetupArenaPart):
             if self.drill_mix[self._match_of(i)]:
                 self.has[i, MG] = True                      # a mixed drill: the machine gun too, and half the time it is the
                 self.ammo[i, MG] = LOADOUTS["all"][1][MG]   # one in his hand, so that taking the other is his to decide
-                if self.rng.random() < 0.5:
+                if r_.random() < 0.5:
                     self.weapon[i] = MG
         else:
             owned, start_ammo = LOADOUTS[self.loadout]
@@ -184,7 +186,7 @@ class GameSetupPart(GameSetupArenaPart):
                 self.ammo[i, gun] = rounds
             # spawn holding a random owned weapon, so normal fights are experienced with every weapon
             # (always starting on rockets, he switched to the shotgun once and never tried the others)
-            self.weapon[i] = int(self.rng.choice(owned)) if owned else MG
+            self.weapon[i] = int(r_.choice(owned)) if owned else MG
             if self.script[i] == 2:                     # the scripted fighter does not run dry
                 self.ammo[i] = np.minimum(AMMO_MAX, self.ammo[i] * 3)
         if self.script[i] == 3 and self.sc_persona[i] == HOLDER and self.hold_ahead[i]:   # ahead from the first second, once
@@ -199,38 +201,39 @@ class GameSetupPart(GameSetupArenaPart):
                 self.ammo[i, weapon] = AMMO_MAX[weapon]
 
     def _spawn(self, i, avoid, close=None):
+        r_ = self.dice_view("spawn", seat=i)
         game_ = GAME_ON and bool(self.game[self._match_of(i)])    # (a whole game or a late round: a spawn point, away from the enemy)
-        if self.near_item_p > 0 and self.route is not None and self.script[i] == 0 and self.run_k[i] < 0 and not game_ and self.rng.random() < self.near_item_p:
+        if self.near_item_p > 0 and self.route is not None and self.script[i] == 0 and self.run_k[i] < 0 and not game_ and r_.random() < self.near_item_p:
             gis = [g_ for g_, lab_ in enumerate(self.route_goal) if lab_ in ("MH", "RA")]
             if gis:                                          # near the mega or the red: he tastes the stack (v9)
-                g_ = int(self.rng.choice(gis))
+                g_ = int(r_.choice(gis))
                 near = np.nonzero(self.route.T[g_] < 2.0)[0]
                 if len(near):
-                    p = self.route.nodes[int(self.rng.choice(near))]
-                    face = float(self.rng.uniform(-180, 180))
+                    p = self.route.nodes[int(r_.choice(near))]
+                    face = float(r_.uniform(-180, 180))
                     self.w.reset(i, (p[0], p[1], p[2] + 9.0), (0, 0, 0), face)
                     self._fresh(i, face)
                     return
         p_close = self.close_p if close is None else float(close)
         if game_:
             p_close = 0.0
-        if avoid is not None and self.spots is not None and self.rng.random() < p_close:
+        if avoid is not None and self.spots is not None and r_.random() < p_close:
             d = _norm(self.spots - avoid, axis=1)
             cand = np.nonzero((d > self.close_band[0]) & (d < self.close_band[1]))[0]
-            for k in self.rng.permutation(cand)[:24]:
+            for k in r_.permutation(cand)[:24]:
                 p = self.spots[k]
                 if self.w.trace(p + np.array([0, 0, VIEW_H], np.float32),
                                 avoid + np.array([0, 0, 8.0], np.float32), mask=self.sight)["fraction"] >= 0.999:
-                    face = math.degrees(math.atan2(avoid[1] - p[1], avoid[0] - p[0])) + float(self.rng.uniform(-60, 60))
+                    face = math.degrees(math.atan2(avoid[1] - p[1], avoid[0] - p[0])) + float(r_.uniform(-60, 60))
                     self.w.reset(i, (p[0], p[1], p[2] + 1.0), (0, 0, 0), face)
                     self._fresh(i, face)
                     return
-        k = int(self.rng.integers(len(self.spawns)))
+        k = int(r_.integers(len(self.spawns)))
         if avoid is not None:                            # prefer a spawn away from the opponent
             d = _norm(self.spawns - avoid, axis=1)
             far = np.nonzero(d > np.median(d))[0]
             if len(far):
-                k = int(self.rng.choice(far))
+                k = int(r_.choice(far))
         p = self.spawns[k]
         self.last_spawn[i] = k                               # (2.1, SPAWN_TRUTH) the label "where he came back"
         self.w.reset(i, (p[0], p[1], p[2] + 9.0), (0, 0, 0), float(self.spawn_yaw[k]))

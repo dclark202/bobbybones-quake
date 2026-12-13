@@ -2,8 +2,9 @@
 rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer30.py 4648-4722), in their order:
 
   1. each network's part adds to the three keys' scores, read from its memory (move_aim.with_keys); every output of each network drawn
-     from its scores, one draw each in the outputs' order (torch's Categorical, as the rollout's d.sample()), each network in turn;
-     each seat plays its own network's draws
+     from its scores: the option with the largest log-chance plus a Gumbel number of the seat's dice (3.0g G1a: keyed to the seat's
+     match, its frame, the output and the option; an exact draw of the output's odds, and a small change of the odds rarely changes
+     it), each network in turn; each seat plays its own network's draws
   2. the keys that will play (game/keys_will_play.py: the game's own finger rule on the fingers' state before the frame), asked only for
      the seats a network with the part plays (only those read them; a seat of a network without the part, e.g. a 3.0c-era league file
      or control with its own KEY_EVERY, is not asked); (3.0e, card 18) with a version-2 part in the frame, also the weapon that will be
@@ -23,8 +24,7 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
   (3.0f, card 3b and 3c) with a network whose version-3 block plays (its part's v3_on, the side part's answers left by its step in
      Group.f30): after step 2's weapon, the three body keys re-scored with the keys' reading layer on [the side features, the full table
      row of that weapon] (move_aim.with_keys(base, z, rd)) and redrawn from the first draw by the coupling (side30f.couple: the first draw
-     kept wherever the new odds allow, one uniform a seat and key from body_gen, a stream of the caller's own: drawn from dice_gen it
-     would move every later frame's numbers), then the keys that will play asked again where a key changed; steps 3 and 5 with the
+     kept wherever the new odds allow, one uniform a seat and key of the seat's dice), then the keys that will play asked again where a key changed; steps 3 and 5 with the
      reading layers; in step 5 the click trigger's scores on a click weapon and the fire forced off on a click weapon's frame that cannot
      fire (game/game_weapons.py fire_ready, on the fingers' state and the weapon that will be in his hand), by move_aim.with_fire_v3; then
      fire by the same coupling as today. With every new weight at zero no score, no draw and no number of the streams of 3.0d's play
@@ -41,18 +41,22 @@ rollout's two networks are both evaluated on every seat (his and the league file
 on their own seats. A part in the frame (any group's) runs steps 2 and 5 for every seat; a network without one adds nothing (the rollout's
 league file without a part carries a part at zero: the same numbers).
 
-The same random numbers: the output draws come from torch's global stream (sample_gen None: exactly the rollout's d.sample()) or from a
-generator of the caller's; the leans' fresh numbers and fire's coupling from dice_gen, in that order (N bell-curve numbers by two, then N
-uniforms when a part is in the frame), as the rollout's DGEN."""
+The random numbers (3.0g G1a): every number of the frame's draw is the seat's dice (game/dice.py SeatDice: a pure function of the seat's
+match's key, the match's frame count, the draw's site, the seat's side and the index): the outputs' Gumbel numbers (site DRAW_SITES[i],
+an index an option), the body keys' coupling (BODY_SITE, three a seat), the leans' fresh bell-curve numbers (LEAN_SITE, two a seat), fire's
+coupling (FIRE_SITE); the held draw of his target (held(), HELD_SITES) the same way. No stream: a seat draws the same numbers whatever the
+other seats of the frame are, and a copy of a match draws its source's (the trainer, the checks and the server alike)."""
 import numpy as np
 import torch
 
-from runtime.fast_dist import FastCat
 from teacher import side30f as SF
 from teacher import torch_policy as TP
 from teacher.train import move_aim as MA
 
 ACTION_DIMS = TP.ACTION_DIMS
+DRAW_SITES = tuple("seat draw: output {}".format(i) for i in range(len(ACTION_DIMS)))   # (3.0g G1a: the seats' dice, by site)
+BODY_SITE, LEAN_SITE, FIRE_SITE = "seat draw: the body keys' coupling", "seat draw: the aim leans", "seat draw: fire's coupling"
+HELD_SITES = ("seat draw: the held target's Gumbel numbers", "seat draw: the held draw on")
 OFFS = tuple(int(x) for x in np.concatenate([[0], np.cumsum(ACTION_DIMS)]))
 TURN_SL, PITCH_SL, FIRE_SL = slice(OFFS[3], OFFS[4]), slice(OFFS[4], OFFS[5]), slice(OFFS[5], OFFS[6])
 
@@ -121,15 +125,22 @@ def fire_couple(f0, p0, p1, u):
     return torch.where(up_, torch.ones_like(f0), torch.where(dn_, torch.zeros_like(f0), f0))
 
 
-def sample(d, gen=None):
-    """one draw from a distribution: d.sample() (torch's global stream) when gen is None, else the same draw (torch.multinomial with
-    replacement, one sample, as Categorical.sample makes it) from the generator gen"""
-    if isinstance(d, FastCat):
-        return d.sample(gen)
-    if gen is None:
-        return d.sample()
-    K = d.probs.shape[-1]
-    return torch.multinomial(d.probs.reshape(-1, K), 1, True, generator=gen).T.reshape(d.batch_shape)
+def draw_outputs(logits, dice):
+    """(3.0g G1a) every output of rows' scores drawn [n, 13]: output i's option with the largest log-chance (its softmax, in float64) plus
+    the seat's Gumbel number of site DRAW_SITES[i] and that option (dice: game/dice.py SeatDice of the rows). An exact draw of each
+    output's odds (the Gumbel-max rule); an option with no odds is never drawn"""
+    out = []
+    for i in range(len(ACTION_DIMS)):
+        sl = logits[:, OFFS[i]:OFFS[i + 1]]
+        g = dice.gumbel(DRAW_SITES[i], sl.shape[1]).to(sl.device)
+        out.append((torch.log_softmax(sl.double(), -1) + g).argmax(-1))
+    return torch.stack(out, -1)
+
+
+def held(dice, k):
+    """(3.0g G1a) the held draw of his target's numbers for every seat of dice: (k Gumbel numbers [n, k], a uniform [n] for whether the
+    draw is held), of the seat's dice at its frame (the rollout and the checks' player read the rows that renew this frame)"""
+    return dice.gumbel(HELD_SITES[0], k), dice.uniform(HELD_SITES[1])
 
 
 def _place(N, groups, part_of, like):
@@ -143,18 +154,18 @@ def _place(N, groups, part_of, like):
     return out
 
 
-def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, sample_gen=None, log_probs=True, rows=None, aims=None,
-          trow=None, body_gen=None):
+def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_probs=True, rows=None, aims=None, trow=None):
     """one frame's draw for N seats (N = len(who)). groups: [Group] in the order their outputs are drawn (the rollout: his network, then
     the league file's). fingers: the game's finger state before the frame (the game itself, or the trainer's Fingers of the workers').
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
-    before this frame; reset: [N] bool, the lean starts fresh (a new life or round). turn_table, pitch_table: the steps in degrees a
+    before this frame; reset: [N] bool, the lean starts fresh (a new life or round). dice: (3.0g G1a) the frame's seats' dice (game/dice.py
+    SeatDice [N], on the scores' device): every random number of the draw. turn_table, pitch_table: the steps in degrees a
     frame (the game's TURN, PITCH) as tensors on the scores' device. log_probs: step 6 computed (the trainer's; False for a caller that
     reads no log-probability, see the module's note). rows: (3.0e, card 18) every seat's nine weapon rows, numpy [N, 9, width] (the
     game's wrows; read only with a version-2 part in the frame, which needs them); aims: (W-128) every seat's aim points' raw numbers,
     numpy [N, 9, len(weapon_rows.AIM_RAW)] (the game's waim; with a version-2 part); fingers then also carries the hands' state
     (game_hand.HandState reads it). trow: (3.0f) every seat's full table rows [N, 9, 72] (teacher/side30f.py pack, as the networks read
-    them); body_gen: the body keys' coupling stream (a torch.Generator on the CPU); both needed where a version-3 block plays; fingers
+    them), needed where a version-3 block plays; fingers
     then also carries cool, fire_cd and ammo (game_weapons.fire_ready reads them).
     -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play on the seats a network with the part plays (None without a part in the frame),
             wpn [N] int64 numpy the weapon that will be in each seat's hand, row [N, width] float32 tensor its row as read, after
@@ -171,8 +182,7 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
         if g.part is not None:
             g.base = g.logits                                # (3.0f: the scores before the keys' add, re-scored in 3b)
             g.logits = g.part.with_keys(g.logits, g.z)
-        ds = TP.dists(g.logits)
-        g.act = torch.stack([sample(d, sample_gen) for d in ds], -1)
+        g.act = draw_outputs(g.logits, dice.rows(g.rows))
         g.own = g.act.clone()
     act = _place(N, groups, lambda g: g.act, None)
     any_part = any(g.part is not None for g in groups)
@@ -198,12 +208,11 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
             row = torch.from_numpy(np.ascontiguousarray(row_np)).to(dev)
             wpn_t = torch.from_numpy(np.asarray(wpn, np.int64)).to(dev)
             if v3s:                                          # (3.0f, card 3b) the body keys re-scored with the weapon known, redrawn
-                if trow is None or body_gen is None:
-                    raise ValueError("a version-3 block reads the full table rows and redraws the body keys from a stream of its own: "
-                                     "the frame was given trow {} and body_gen {}".format(trow is not None, body_gen is not None))
+                if trow is None:
+                    raise ValueError("a version-3 block reads the full table rows: the frame was given none")
                 trow_t = torch.as_tensor(np.asarray(trow, np.float32)).to(dev)
                 row_full = trow_t[torch.arange(N, device=dev), wpn_t]
-                ub = torch.rand((N, 3), generator=body_gen, dtype=torch.float64).to(dev)
+                ub = dice.uniform(BODY_SITE, 3).to(dev)
                 keys0 = act[:, :3].clone()
                 act = act.clone()
                 for g in v3s:
@@ -232,7 +241,7 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
                 sel = (lambda v: v) if (g.rows.numel() == N and _all(g.rows)) else (lambda v, r_=g.rows: None if v is None else v[r_])
                 g.logits = g.part.with_aim(g.logits, g.z, sel(p11), sel(row), sel(wpn_t), rd_of.get(id(g)))
     lga = _place(N, groups, lambda g: g.logits, None)
-    fresh = torch.randn((N, 2), generator=dice_gen, dtype=torch.float64).to(dev)   # 4. the leans, then turn and pitch through the dice
+    fresh = dice.normal(LEAN_SITE, 2).to(dev)                # 4. the leans, then turn and pitch through the dice
     rs = reset[:, None].expand(-1, 2)
     zn = None
     for g in groups:
@@ -265,7 +274,7 @@ def frame(groups, fingers, who, lean, reset, dice_gen, turn_table, pitch_table, 
                     g.logits = g.part.with_fire(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after))
         lgf = _place(N, groups, lambda g: g.logits, None)
         pf1 = torch.softmax(lgf[:, FIRE_SL].double(), -1)[:, 1]
-        act[:, 5] = fire_couple(act[:, 5], pf0, pf1, torch.rand(N, generator=dice_gen, dtype=torch.float64).to(dev))
+        act[:, 5] = fire_couple(act[:, 5], pf0, pf1, dice.uniform(FIRE_SITE).to(dev))
     for g in groups:                                         # 6. the log-probabilities of each network's own draws under its final odds
         played = act[g.rows]
         g.own = torch.where(g.plays[:, None], played, g.own)

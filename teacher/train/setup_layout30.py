@@ -74,8 +74,10 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     ctx.dev = dev
     if dev.type == "cuda":
         torch.cuda.set_per_process_memory_fraction(float(a.gpu_mem_fraction))
-    else:
-        torch.set_num_threads(6)
+    else:                                                    # (3.0g G1b: one thread on the CPU: torch's elementwise kernels split a batch
+        torch.set_num_threads(1)                             # among threads, and a row's sigmoid in a chunk's tail is worked out apart, its
+        #                                                      last bit by its place in the batch (measured 2026-12-13, W-190: the GRU's
+        #                                                      gates on 6 threads); a copy of a match would not play as its source)
     out = os.path.normpath(os.path.join(ctx.ROOT, a.runs_dir, RUN["run"]["name"]))
     ctx.out = out
     cj_ = os.path.join(out, "checks.json")

@@ -157,7 +157,7 @@ class GameSituationPart:
         wr = self.__dict__.get("_wr") or {}
 
         def put(name, value, known):
-            S_[:, c[name]] = np.asarray(value, np.float64) * np.asarray(known, bool)
+            S_[:, c[name]] = np.asarray(value, np.float64) * np.asarray(known, bool) + 0.0   # (3.0g G1a: never -0 where not known)
             K[:, c[name]] = np.asarray(known, bool)
         # ---- the enemy: his believed stack
         st = wr.get("stack")

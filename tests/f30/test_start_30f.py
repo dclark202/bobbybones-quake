@@ -67,13 +67,13 @@ def main():
     # ---- 1. loads
     net, _, _ = PC.load(pol)
     C.check(net.plays_f30(), "1. policy.pt loads strictly into its own network (policy_check.load) and its 3.0f parts play")
-    side = TS.TorchSide(P("policy.pt"), 1)
+    side = TS.TorchSide(P("policy.pt"))
     C.check(side.f30, "1. policy.pt plays through the checks' player (TorchSide, strict load) with its side part on")
     from teacher.train.setup_net30 import _make_load_net    # (the trainer's own loader of league files: older anchors' parts filled)
     league_load = _make_load_net(None)
     for nm in ["control_30d_end.pt"] + [os.path.join("snapshots", s) for s in (snaps[0], snaps[-1])]:
         ck = torch.load(P(nm), weights_only=False, map_location="cpu")
-        own = TS.TorchSide(P(nm), 2) if nm == "control_30d_end.pt" else None   # (a league file of an older line: the trainer plays it in
+        own = TS.TorchSide(P(nm)) if nm == "control_30d_end.pt" else None   # (a league file of an older line: the trainer plays it in
         as_l = PC.net_of(pol)                                                   # a copy of the learner, its own weights filled; the checks
         league_load(as_l, ck["model"])                                          # refuse some, as tests/e30/test_start_30e.py notes)
         C.check((own is None or not own.f30) and not as_l.plays_f30(), "1. {}: {}loads into the learner's 3.0f shape with its side part off "

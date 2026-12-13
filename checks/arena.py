@@ -113,8 +113,8 @@ def play(job):
     from checks.torch_seats import device as device_
     DEV_ = device_()                                         # (the CPU, one torch thread a game process)
     dkw_ = dict(device=DEV_[0])
-    pol = Side(job["he"], 1, **dkw_)                  # (the check's streams: his player made with seed 1, the opponent's with 2)
-    opp_pol = Side(job["opp"], 2, **dkw_)
+    pol = Side(job["he"], **dkw_)                     # (every random number the game's dice: 3.0g G1a)
+    opp_pol = Side(job["opp"], **dkw_)
     ss = job["seat_settings"]
     nav_ = settings.repo("data/maps/nav_{}_sim.json".format(mp))
     env = E.DuelEnv(settings.repo("data/maps/{}.bsp".format(mp)), n_matches=games, seed=seed, loadout="all",
@@ -149,7 +149,7 @@ def play(job):
     ev, od = np.arange(0, n, 2), np.arange(1, n, 2)
     if swap:
         ev, od = od, ev
-    drv = Driver([(ev, pol, seed), (od, opp_pol, seed + 1)], mp, **dkw_)
+    drv = Driver([(ev, pol), (od, opp_pol)], mp, **dkw_)
     drv.start(env)                                           # (each side's lives at its own fade; the sides' streams and memories: the
     #                                                          check set the fade before its first step and the streams after it, and the
     #                                                          step reads neither stream nor memory)

@@ -1,8 +1,10 @@
 """The checks' one player (W-059 stage 2c, CLAUDE.md rules 9 and 10): every save, controls included, played through teacher/torch_policy.py's
 network and through the frame's draw the trainer's rollout uses (teacher/train/draw30.py), each side under its own saved settings.
 
-    side = TorchSide(path, seed)                     a save; seed: its own random streams (the checks: 1 for his side, 2 for the other's)
-    drv = TorchSeats([(seats, side, seed), ...], mapname)        the arena's driver (the numpy player's SeatsDriver it replaced is gone)
+    side = TorchSide(path)                           a save
+    drv = TorchSeats([(seats, side), ...], mapname)  the arena's driver (the numpy player's SeatsDriver it replaced is gone); every random
+                                                     number of the frame's draw and of the held draw is the seats' dice (3.0g G1a: the game's
+                                                     seat_dice, keyed to each seat's match, its frame and the draw's site: game/dice.py)
     drv.start(env); a = drv.frame(env, groups, clock=...)        the calls before env.step(a) of one frame -> a [n, 13 + 1]
 
 Where (d30i): on the CPU, one torch thread a game process (device(): measured faster than the card for this shape).
@@ -32,8 +34,7 @@ filled from its last tick (SeatRunner.tables), read in its step; after the step 
 (after_step); the brain's shot count (the game's fr_shot) in the brain's frame and, at its tick, the brain's answers held (tick); the item
 picker's item facts at its tick (h2_seat), the lever's fight facts at a keep reading (lever_seat).
 The driver gives each frame the deaths of the step before (TorchSeats.frame's died, the game's truth row "died": seat30f.died_of) beside
-done. The draw redraws its body keys from a stream of the driver's own (body_gen, seeded from his side's seed + 3006) and forces its click
-trigger off where the weapon cannot fire (draw30.frame).
+done. The draw redraws its body keys by the seats' dice and forces its click trigger off where the weapon cannot fire (draw30.frame).
 
 The draw is made without its log-probabilities (draw30.frame's step 6, log_probs=False): nothing here or in what reads a frame (the
 readouts, the server) reads them; only the trainer does.
@@ -245,9 +246,9 @@ class Record:
 class TorchSide:
     """one save playing a set of seats (see the module's note)"""
 
-    def __init__(self, path, seed, device="cpu", trace=False):
+    def __init__(self, path, device="cpu", trace=False):
         import aim_dice as AD
-        self.path, self.seed, self.dev = path, int(seed), torch.device(device)
+        self.path, self.dev = path, torch.device(device)
         from teacher.train import save30
         self.net, ck = load(path, device)
         self.statement, self.list_name = save30.statement_of(ck, path)
@@ -281,7 +282,6 @@ class TorchSide:
         self.r = AD.keep_share(self.settings["aim_dice_memory_ms"])
         self.part = getattr(self.net, "move_aim", None)
         self.no_switch = str((ck.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
-        self.hgen = torch.Generator(device=self.dev).manual_seed(self.seed + 2121)   # (the held draw's numbers and coins: its own stream)
         self.round_secs = float(ck.get("round_secs") or 120.0)
         self.last_logits = self.last_target_logits = self.last_legs_add = self.last_side = None
         self.traced = TracedStep(self.net) if trace else None   # (trace: the server's; the checks play the eager step)
@@ -340,10 +340,11 @@ class TorchSide:
         """the trainer's norm(): (obs - mean) / sqrt(var + 1e-8), clipped to +-10, rounded to half precision"""
         return np.clip((obs - self.mean) * self.inv_std, -10, 10).astype(np.float16).astype(np.float32)
 
-    def pre(self, obs, xl, pose, zmap, kf, absent, side=None):
+    def pre(self, obs, xl, pose, zmap, kf, absent, side=None, dice=None):
         """this frame of his seats up to the draw -> (his scores [n, 145] with every add but the part's, the memory they read [n, 512]).
         absent: (3.0e, change 19) the game's target_absent of his seats [n, 17] (bool), masked where his network's ABSENT_TARGET_MASK is on.
-        side: (3.0f) his seats' side tables (side30f.pack's arrays: three, or four with his own facts), read where his side part plays"""
+        side: (3.0f) his seats' side tables (side30f.pack's arrays: three, or four with his own facts), read where his side part plays.
+        dice: (3.0g G1a) his seats' dice (game/dice.py SeatDice): the held draw's numbers where it renews"""
         net, dev = self.net, self.dev
         T_ = lambda a_: torch.from_numpy(np.ascontiguousarray(a_)).to(dev)       # noqa: E731
         x = T_(self.norm(obs))
@@ -411,9 +412,12 @@ class TorchSide:
             self.hd_t += 1
             hon_prev = self.hd_on.clone()
             if bool(fr.any()):
-                n = self.n
-                gn = -torch.log(-torch.log(torch.rand(n, self.NT, generator=self.hgen, device=dev).clamp(1e-12, 1.0 - 1e-7)))
-                cn = torch.rand(n, generator=self.hgen, device=dev) < self.held_g
+                from teacher.train import draw30 as D_
+                if dice is None:
+                    raise ValueError("the held draw renews: pre() needs his seats' dice (3.0g G1a)")
+                gn, un = D_.held(dice, self.NT)               # (3.0g G1a: his seats' dice, as the rollout's held draw)
+                gn = gn.float().to(dev)
+                cn = un.to(dev) < self.held_g
                 self.hd_g = gn if self.hd_g is None else torch.where(fr[:, None], gn, self.hd_g)
                 self.hd_on = torch.where(fr, cn, self.hd_on)
             self.held_pick = (self.hd_on.clone(), (lsm + self.hd_g).argmax(-1))
@@ -458,18 +462,14 @@ class TorchSide:
 
 
 class TorchSeats:
-    """the arena's driver for TorchSide sides (the draw one for all seats). sides: [(seats, side,
-    seed)] in the check's order (his side first); the frame's draws from a torch stream seeded with his side's seed, the dice's from seed +
-    3005 (the trainer's DGEN's offset)"""
+    """the arena's driver for TorchSide sides (the draw one for all seats). sides: [(seats, side)] in the check's order (his side first);
+    every random number from the seats' dice (the game's seat_dice: 3.0g G1a)"""
 
     def __init__(self, sides, mapname, device="cpu"):
         import game_base3 as B
-        self.sides = [(np.asarray(s, np.int64), t, int(seed)) for s, t, seed in sides]
+        self.sides = [(np.asarray(s, np.int64), t) for s, t in sides]
         self.mp = mapname
         self.dev = torch.device(device)
-        self.gen = torch.Generator(device=self.dev).manual_seed(self.sides[0][2])
-        self.dgen = torch.Generator().manual_seed(self.sides[0][2] + 3005)   # (on the CPU, as the trainer's DGEN: draw30 moves its numbers)
-        self.bgen = torch.Generator().manual_seed(self.sides[0][2] + 3006)   # (3.0f: the body keys' coupling, a stream of its own)
         self.TT = torch.tensor(np.asarray(B.TURN, np.float32), device=self.dev)
         self.PT = torch.tensor(np.asarray(B.PITCH, np.float32), device=self.dev)
         self.last = [None] * len(self.sides)
@@ -480,10 +480,10 @@ class TorchSeats:
         n = env.n
         if BRAIN_READ:
             g_ = np.zeros(n, np.float32)
-            for seats, pol, _ in self.sides:
+            for seats, pol in self.sides:
                 g_[seats] = pol.rfg if pol.rf_read else 0.0
             env.set_brain_g(g_)
-        for seats, pol, _ in self.sides:
+        for seats, pol in self.sides:
             pol.start(len(seats))
             if getattr(pol, "f30", False):                    # (3.0f) the one seat runner of its seats, the map's weapons (seat30f.map_has)
                 pol.start_f30(np.tile(seat30f.map_has(env), (len(seats), 1)))
@@ -494,11 +494,13 @@ class TorchSeats:
         """one frame of every seat before env.step -> the actions [n, 13 + 1]. done: the step before's round ends (None: none); died: (3.0f)
         the step before's deaths, the game's truth row's "died" (seat30f.died_of(info)), needed where a side's seat runner plays"""
         from teacher.train import draw30 as D
+        from dice import SeatDice
         n = env.n
+        dice = SeatDice.of(env.seat_dice(), device=self.dev)   # (3.0g G1a: every seat's dice this frame: its match's key and frame)
         a = np.zeros((n, N_ACTIONS + 1), np.int64)
         a[:, -1] = -1
         kf_ = head2_.np_kf_end(env)
-        if hasattr(env, "fight_feat") and any(p.fight_due for _, p, _ in self.sides):
+        if hasattr(env, "fight_feat") and any(p.fight_due for _, p in self.sides):
             fight22.reader_fx(env)                            # (as the numpy driver: the game's fight_feat() at a keep reading; the lever reads none of it)
         xlu_ = env.legs_prep()
         tab_ = np.asarray(env.tabsent, bool)                  # (3.0e, change 19: the targets that lead nowhere, made by the frame's observe())
@@ -511,17 +513,17 @@ class TorchSeats:
         reset = torch.from_numpy(reset_np).to(self.dev)       # (a new life or round: the lean starts fresh)
         self.first = False
         pk_ = None
-        for _, pol, _ in self.sides:                          # (3.0f) the side tables, by the names each side's network was made on
+        for _, pol in self.sides:                          # (3.0f) the side tables, by the names each side's network was made on
             if getattr(pol, "f30", False):
                 pk_ = side30f.pack(env, pol.net.side.cfg["tables"])
-        if any(getattr(pol, "f30", False) for _, pol, _ in self.sides):   # (3.0f) the seat runner's game numbers of the frame
+        if any(getattr(pol, "f30", False) for _, pol in self.sides):   # (3.0f) the seat runner's game numbers of the frame
             if died is None:
                 raise ValueError("a 3.0f side's seat runner needs the step before's deaths (frame(..., died=)): the game's truth row's died")
             gs_ = np.ones(n, bool) if done is None else np.asarray(done[:n], bool)
             gone_ = gs_ | np.asarray(died[:n], bool)          # (the rollout's: a game's end or a death)
             lost_, yaw_, pit_ = seat30f.lost_now(env), *seat30f.view_of(env)
             shots_ = seat30f.shots_of(env)
-            for seats, pol, _ in self.sides:
+            for seats, pol in self.sides:
                 if getattr(pol, "f30", False):
                     pol.runner.end_life(gone_[seats])        # (a death or a game's end: the brain's answers no longer known, as the rollout)
                     pol.gs = pol.gs | gs_[seats]             # (a game's start: the price's and the stack's reset)
@@ -529,7 +531,7 @@ class TorchSeats:
                                       shots=None if shots_ is None else shots_[seats], alive=np.asarray(env.hp[:n])[seats] > 0,
                                       in_view=np.asarray(env.visible, bool)[:n][seats])
         grp = []
-        for i, (seats, pol, _) in enumerate(self.sides):
+        for i, (seats, pol) in enumerate(self.sides):
             obs_ = pol.statement.flatten(groups)[seats]
             f30_ = getattr(pol, "f30", False)                 # (a side without a network, server/seat.py NullSide: no side tables)
             sk_ = {}                                          # (3.0f) his seats' tables; (S1b) with his own facts from his input vector, by name
@@ -537,18 +539,19 @@ class TorchSeats:
                 F_ = pol.f30_in
                 sk_ = dict(side=pol.runner.tables(F_["A"], F_["yaw"], F_["pitch"], pol.net.side.cfg["tables"], x=pol.norm(obs_),
                                                   x_names=pol.input_names))
-            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats], **sk_)
+            lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats],
+                             dice=dice.rows(torch.from_numpy(seats).to(self.dev)), **sk_)   # (his seats' dice: the held draw)
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r,
                                f30=pol.net.f30 if f30_ else None))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():
-            out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, self.dgen, self.TT, self.PT, sample_gen=self.gen,
+            out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, dice, self.TT, self.PT,
                           log_probs=False,                  # (no log-probability is read here: see the module's note)
                           rows=getattr(env, "wrows", None),   # (3.0e, card 18: the weapon rows observe() made; a version-2 part reads them,
                           aims=getattr(env, "waim", None),    # and the aim points' raw numbers, for the trigger's facts after the turn)
-                          trow=None if pk_ is None else pk_[0], body_gen=self.bgen)   # (3.0f: the full table rows; the body keys' stream)
+                          trow=None if pk_ is None else pk_[0])   # (3.0f: the full table rows)
         self.lean = out["lean"]
-        for i, (seats, pol, _) in enumerate(self.sides):
+        for i, (seats, pol) in enumerate(self.sides):
             g = out["groups"][i]
             pol.last_logits = g.logits.float().cpu().numpy()
             a[seats] = pol.post(out["act"][g.rows])
@@ -557,13 +560,13 @@ class TorchSeats:
             self.reset_last = reset
             self.watch.frame(env, self, out, kf_)
         fs_ = np.zeros((n, 4), np.float32)
-        for i, (seats, pol, _) in enumerate(self.sides):
+        for i, (seats, pol) in enumerate(self.sides):
             fs_[seats] = pol.fight_scores()
             self.last[i]["fight_scores"] = fs_[seats].copy()
         ans_ = dict(bel=np.zeros((n, 3), np.float32), ok=np.zeros(n, bool), band=np.zeros((n, 4), np.float32), ztop=np.full(n, -1, np.int16))
         if AHEAD_IN:
             ans_["fut"] = np.zeros((n, 3, 3), np.float32)
-        for i, (seats, pol, _) in enumerate(self.sides):
+        for i, (seats, pol) in enumerate(self.sides):
             an_ = pol.brain_answer()
             self.last[i]["answer"] = an_
             for k_ in ans_:
@@ -576,7 +579,7 @@ class TorchSeats:
         if LEGS_IN:
             xl_ = env.legs_prep()
             lg_ = np.zeros((n, 17), np.float32)
-            for i, (seats, pol, _) in enumerate(self.sides):
+            for i, (seats, pol) in enumerate(self.sides):
                 lg_[seats] = pol.legs_logits(xl_[seats])
                 self.last[i]["legs_logits"] = lg_[seats].copy()
             env.legs_lg = lg_

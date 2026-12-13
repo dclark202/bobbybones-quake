@@ -37,8 +37,8 @@ def main():
     p = os.path.join(tempfile.mkdtemp(prefix="floor30e_"), "his.pt")
     torch.save(his, p)
     try:
-        a = TorchSide(p, 1)
-        b = TorchSide(os.path.join(main_root, CONTROL), 2)
+        a = TorchSide(p)
+        b = TorchSide(os.path.join(main_root, CONTROL))
         ok = True
     except ValueError as e:
         ok, a, b = False, None, None

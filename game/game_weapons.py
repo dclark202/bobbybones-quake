@@ -152,7 +152,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         seats = np.arange(n_seats)
         found = seen_dist[seats, nearest] < 1e8
         nearest_weapon = drop_weapon[seats, nearest]
-        out[:, 0:3] = _clip(F.rot(drop_pos[seats, nearest] - F.pos) / 1000.0, -3, 3) * found[:, None]
+        out[:, 0:3] = _clip(F.rot(drop_pos[seats, nearest] - F.pos) / 1000.0, -3, 3) * found[:, None] + 0.0   # (+ 0: never -0, 3.0g G1a)
         out[:, 3] = found
         out[:, 4], out[:, 5], out[:, 6] = found & (nearest_weapon == RL), found & (nearest_weapon == LG), found & (nearest_weapon == RG)
         out[:, 7] = np.where(found, self.drop_t[seat_match][seats, nearest] / DROP_LIFE, 0.0)
@@ -359,8 +359,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         self.fire_cd = np.where(shoots, W_REFIRE[self.weapon], self.fire_cd)
         if self.human_aim:                                  # nobody fires on the exact frame the reload ends
             slow_reload = shoots & (W_REFIRE[self.weapon] >= 0.4) & (self.script == 0)
-            # (drawn as always: the stream is the same)
-            jitter_s = np.minimum(self.rng.exponential(RELOAD_JITTER, rec.n_seats), RELOAD_JITTER_MAX).astype(np.float32)
+            jitter_s = np.minimum(-np.log(self.dice_u("reload jitter", np.arange(rec.n_seats))) * RELOAD_JITTER, RELOAD_JITTER_MAX).astype(np.float32)
             jitter_s = jitter_s * (np.asarray(self._sa("AIM3_RELOAD"), np.float64) * np.ones(rec.n_seats)).astype(np.float32)
             self.cool = self.cool + slow_reload * jitter_s
         uses_ammo = shoots & (self.weapon != G)                    # ammo is finite in every round kind
@@ -488,7 +487,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         somewhere inside its cone) up to the weapon's range (_shot_line); the nearest enemy whose box is on the line takes it. The shot
         and the hit are counted (network_seat: 1 for a seat a network plays).
         Reads from the step's record: damage_book, target_duck, target_state
-        Changes on the game: seat_wc, stats, the random stream (a machine gun's spread) (and through _hit the damage book,
+        Changes on the game: seat_wc, stats (a machine gun's spread: the match's dice) (and through _hit the damage book,
             the bodies hit, hp, armor)"""
         range_units = W_RANGE[wpn]
         shot_dir = aim_dir[shooter]
@@ -496,10 +495,11 @@ class GameWeaponsPart(GameWeaponsProjPart):
             side_axis = np.cross(shot_dir, np.array([0.0, 0.0, 1.0], np.float32))
             side_axis = side_axis / (_norm(side_axis) + 1e-6)
             up_axis = np.cross(shot_dir, side_axis)
-            spread_angle_rad = self.rng.random() * 2 * math.pi
+            u_ = self.dice_u("machine gun spread", [shooter], 3)[0]    # (a bullet's three numbers; a second bullet the site's next count)
+            spread_angle_rad = u_[0] * 2 * math.pi
             side_share, up_share = (
-                math.cos(spread_angle_rad) * (2.0 * self.rng.random() - 1.0),
-                math.sin(spread_angle_rad) * (2.0 * self.rng.random() - 1.0),
+                math.cos(spread_angle_rad) * (2.0 * u_[1] - 1.0),
+                math.sin(spread_angle_rad) * (2.0 * u_[2] - 1.0),
             )
             shot_dir = shot_dir + (side_axis * side_share + up_axis * up_share) * math.tan(math.radians(MG_SPREAD))
             shot_dir = (shot_dir / _norm(shot_dir)).astype(np.float32)

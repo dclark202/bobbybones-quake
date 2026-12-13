@@ -204,11 +204,11 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
             self.flinch = np.minimum(flinch_max, self.flinch + flinch_add).astype(np.float32)
             aim_flinch = self._sa("AIM2_FLINCH")
             if np.ndim(aim_flinch):                                 # (one a seat) the kick for the seats without AIM2_FLINCH
-                self.percept = (self.percept + (flinch_add * (aim_flinch <= 0))[:, None] * self.rng.normal(0, 1, (rec.n_seats, 2))).astype(
+                self.percept = (self.percept + (flinch_add * (aim_flinch <= 0))[:, None] * self.dice_n("flinch kick", np.arange(rec.n_seats), 2)).astype(
                     np.float32
                 )
             elif not aim_flinch:                                    # (AIM2_FLINCH: the sustained error only)
-                self.percept = (self.percept + flinch_add[:, None] * self.rng.normal(0, 1, (rec.n_seats, 2))).astype(np.float32)
+                self.percept = (self.percept + flinch_add[:, None] * self.dice_n("flinch kick", np.arange(rec.n_seats), 2)).astype(np.float32)
         hit_angle_rad = np.arctan2(rec.state[hit_from, 1] - rec.state[:, 1], rec.state[hit_from, 0] - rec.state[:, 0]) - np.radians(
             self.yaw
         )
@@ -313,8 +313,8 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
                 float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) + STACK_LOW * low)[paid].sum()) * DT / 60.0
             )
         self._ps("stack_keep", rec.reward)
-        if (self.drop_w >= 0).any():                         # weapons that dead players left
-            self._drops_step(rec.reward)
+        self._drops_step(rec.reward)                          # weapons that dead players left (every frame: 3.0g G1a, an empty slot's clock
+        #                                                      0 whatever another match left)
         self._ps("drops", rec.reward)
         self._ps("know", rec.reward)
         if WIN_SHADOW:

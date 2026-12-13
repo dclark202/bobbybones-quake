@@ -230,7 +230,7 @@ class GameInputsPart:
         and the world picture's place (the share AIM2_SPLIT_W of the error left out of it). eye: his eye; visible: he sees
         the enemy; n_seats: the seats; reaction_frames: his reaction delay, frames; focus_pick: with focus on, each seat's pick into the
         sightings' history, else None. Changes on the game: the AIM2 history (_aim2_note), flinch, bearing, bearing_ok,
-        percept, the range error (_range_percept); draws from self.rng."""
+        percept, the range error (_range_percept); draws from the match's dice."""
         known_world = None                                       # the world picture's place, apart from the aim's
         self._aim2_note(eye, n_seats)
         sigma_deg = self._sa("PERCEPT_SIGMA")                     # (one a seat in a check that seats two aim models; else the setting)
@@ -271,7 +271,7 @@ class GameInputsPart:
                 sigma = sigma + (np.minimum(speed_gain * cross_speed, speed_cap) * ((1.0 - aim2_w)))[:, None]
                 self.bearing, self.bearing_ok = bearing, visible.copy()
             self.percept = (
-                keep_share * self.percept + math.sqrt(1.0 - keep_share * keep_share) * sigma * self.rng.normal(0, 1, (n_seats, 2))
+                keep_share * self.percept + math.sqrt(1.0 - keep_share * keep_share) * sigma * self.dice_n("sight error", np.arange(n_seats), 2)
             ).astype(np.float32)
             to_known = known - eye
             flat_dist = np.hypot(to_known[:, 0], to_known[:, 1]) + 1e-6

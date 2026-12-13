@@ -111,20 +111,21 @@ class GameDrillsPart:
 
     def _contest_start(self, m):
         """a normal round of match m starts as a race for a big item (see CONTEST_P)"""
+        r_ = self.dice_view("contest start", match=m)
         R = self.route
         gis = [g_ for g_, lab_ in enumerate(self.route_goal) if lab_ in ("MH", "RA", "YA", "YA2")]
         if R is None or not gis:
             return
-        g_ = int(self.rng.choice(gis))
+        g_ = int(r_.choice(gis))
         it = self.route_item[g_]
-        t0 = float(self.rng.uniform(*CONTEST_T))
+        t0 = float(r_.uniform(*CONTEST_T))
         t_sp = R.T[g_, R.locate(self.spawns)]                # the way from every spawn point, in seconds
         q = self._seats(m)
-        near = np.argsort(np.abs(t_sp - (t0 + 0.5)) + self.rng.uniform(0.0, 0.75, len(t_sp)))    # about as far as it is away in time
+        near = np.argsort(np.abs(t_sp - (t0 + 0.5)) + r_.uniform(0.0, 0.75, len(t_sp)))    # about as far as it is away in time
         near = [int(k) for k in near if t_sp[k] < 1e8][:max(len(q), 3)]
         if len(near) < len(q):
             return
-        for i, k in zip(q, self.rng.permutation(near)[:len(q)]):
+        for i, k in zip(q, r_.permutation(near)[:len(q)]):
             self.state = self.w.state()
             self._spawn_at(int(i), int(k))
         resp = float(self.item_def[it][2])
@@ -138,6 +139,7 @@ class GameDrillsPart:
 
     def _item_run_start(self, m):
         """start an item run for match m in a share of the rounds (see RUN_LEN); returns its seats, or None"""
+        r_ = self.dice_view("item run start", match=m)
         jump_share = self.jump_run_p if self.jump_tries else 0.0     # (jump runs: a share of the playing time beside the item runs')
         rj_share = self.rj_run_p if self.rj_live else 0.0            # (RJ_RUN_P: rocket jump runs, the same)
         if RJ_FROM_JUMP and rj_share > 0:                            # (RJ_FROM_JUMP) out of the jump runs' share, not on top of it
@@ -153,18 +155,16 @@ class GameDrillsPart:
                 other_rate += float(self.kind_p[0]) * PRO_START_P / self._pro_mean_now()
             other_len_s = 1.0 / max(1e-9, other_rate + float(self.kind_p[1]) / 15.0 + float(self.kind_p[2]) / 15.0)
         run_share = self.item_run_p + jump_share + rj_share
-        if self.rng.random() >= (run_share / RUN_LEN) / (run_share / RUN_LEN + (1.0 - run_share) / other_len_s):
+        if r_.random() >= (run_share / RUN_LEN) / (run_share / RUN_LEN + (1.0 - run_share) / other_len_s):
             return None
-        jump_run = jump_share > 0 and self.rng.random() < jump_share / run_share
-        rj_run = (not jump_run) and rj_share > 0 and self.rng.random() < rj_share / (run_share - jump_share)
+        jump_run = jump_share > 0 and r_.random() < jump_share / run_share
+        rj_run = (not jump_run) and rj_share > 0 and r_.random() < rj_share / (run_share - jump_share)
         seats = self._seats(m)
         self.kind[m], self.mode[m] = MOVE, -1
         self.move_len = RUN_LEN
         self.script[seats], self.goal[seats], self.frags_r[seats], self.snd_t[seats] = 0, -1, 0, 99.0
         self.item_up[m], self.item_t[m] = True, 0.0
         self.run_k[seats] = 0
-        if not jump_run and not rj_run:
-            self.rng.random()               # the draw stays: the random stream must stay as 3.0c's (it once made some runs a fight)
         self.jrun[seats] = jump_run
         self.rjrun[seats] = rj_run
         for seat in seats:
@@ -183,6 +183,7 @@ class GameDrillsPart:
 
     def _run_pick(self, i):
         """item run: the next target of player i, one of the big items lying there that he can walk to"""
+        r_ = self.dice_view("item run target", seat=i)
         R = self.route
         node = int(R.locate(self.w.state()[i:i + 1, :3])[0])
         m = i // (self._others_arr().shape[1] + 1)
@@ -193,5 +194,5 @@ class GameDrillsPart:
         ks = [k for k, gi in gk.items() if gi >= 0 and k != self.run_k[i] and Tr[gi, node] < 1e8]
         ok = [k for k in ks if self.item_up[m, self.route_item[gk[k]]] and Tr[gk[k], node] > 1.0]
         ok = ok or ks
-        self.run_k[i] = int(self.rng.choice(ok)) if ok else 0
+        self.run_k[i] = int(r_.choice(ok)) if ok else 0
         self.intent_new[i], self.intent_done[i] = True, True     # the new target is read at once

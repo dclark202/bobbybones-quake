@@ -294,7 +294,7 @@ class GameInputGroupsWorldPart:
             place_dist = _norm(self.v02_pp[None, :, :] - F.pos[:, None, :], axis=2)
             order = np.argsort(place_dist, axis=1)[:, :n_near]
             self.v02_tick += 1
-            looking = np.nonzero((self.v02_tick + rows) % V02_SEE_EVERY == 0)[0]
+            looking = np.nonzero((self.v02_tick + self.seat_phase[rows]) % V02_SEE_EVERY == 0)[0]   # (the seat's phase, 3.0g G1b)
             if len(looking):
                 places = order[looking]
                 ends = (self.v02_pp[places].reshape(-1, 3) + np.array([0, 0, V02_SEE_LIFT], np.float32)).astype(np.float32)

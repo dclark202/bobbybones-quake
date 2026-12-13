@@ -6,8 +6,7 @@ class GameRoundsEndPart:
     """pro starts, saved moments, round endings, and round starts"""
 
     def _moment_init(self, seed):
-        """the moments' own random stream (the pro starts' draws)"""
-        self.rng_mom = np.random.default_rng([abs(int(seed)), 0xC2])     # the draws' own random stream
+        """the pro starts' moments: none until the map's are read (their draws from the match's dice)"""
         self.pro_mo = None                                   # (PRO_START_P) the map's pro moments (None: no pro starts here)
 
     def _pro_start_init(self, bsp):
@@ -62,10 +61,10 @@ class GameRoundsEndPart:
         """(PRO_START_P) the starts' mean length (for the shares)"""
         return self.pro_mean
 
-    def _pro_pick(self, first=False):
-        """(PRO_START_P) the moment of a new pro start. first (MIX_FIRST, a match's first round): the moment for what is left of
+    def _pro_pick(self, m, first=False):
+        """(PRO_START_P) the moment of match m's new pro start. first (MIX_FIRST, a match's first round): the moment for what is left of
         a pro start in progress (see MIX_FIRST)"""
-        rng = self.rng_mom
+        rng = self.dice_view("pro start moment", match=m)
         P = self.pro_mo
         if first:                                            # (MIX_FIRST) a pro start drawn by its length, a point of it drawn evenly,
             L_ = GAME_LEN - np.asarray(P["clock"], np.float64)   # the moment whose time left is nearest what is left at that point
@@ -80,7 +79,7 @@ class GameRoundsEndPart:
         """(PRO_START_P) match m, just begun as a whole game (its round's reset done), is put at pro moment k: which seat
         plays which pro drawn evenly; places, speeds, views, stacks, weapons, the score, the clock and the items as the
         moment has them; each seat knows the items its pro took (when they are back) and nothing of the enemy"""
-        moments, rng, pro_counts = self.pro_mo, self.rng_mom, self.stats["pro_start"]
+        moments, rng, pro_counts = self.pro_mo, self.dice_view("pro start seats", match=m), self.stats["pro_start"]
         seats = [int(x) for x in self._seats(m)]
         flip = int(rng.random() < 0.5)
         map_weapon_ok = np.zeros(NW, bool)
@@ -169,11 +168,6 @@ class GameRoundsEndPart:
         pro_counts[16] += tick * DT
         self.item_rows.pro_start(m, seat_arr)                # (3.1, W-102: what the item rows' belief is told at a pro start)
 
-    def _moment_game(self, m):
-        """a whole game begins in match m: the draw that once picked its frames for the mid-game moments (the moment bank, cut),
-        kept as a bare draw so the pro starts' draws from the same stream stay as they were"""
-        self.rng_mom.integers(int(round(MID_LO / DT)), int(round(MID_HI / DT)) + 1, MID_PER_GAME)
-
     def _moment_draw(self, m):
         """match m's new round: a whole game or a pro start (by their shares of the playing time), or neither. A pro start's
         moment is put in place after the round's reset (_pro_start)"""
@@ -187,12 +181,12 @@ class GameRoundsEndPart:
             rp = rp * self._pro_mean_now() if rp > 0 else 0.0
         if rg + rp <= 0:
             return False
-        u = self.rng.random() * (r0 + rg + rx + rp)
+        u = float(self.dice_mu("whole game or pro start drawn", [m])[0]) * (r0 + rg + rx + rp)
         if u >= rg + rp:
             return False
         self._game_start(m)
         if u >= rg:                                          # (PRO_START_P) a pro start: a whole game's start, then the moment
-            self._pro_put.append((int(m), self._pro_pick(first_)))     # (after the round's reset: _pro_start)
+            self._pro_put.append((int(m), self._pro_pick(m, first_)))     # (after the round's reset: _pro_start)
         return True
 
     def _moment_names(self):
@@ -296,7 +290,7 @@ class GameRoundsEndPart:
             if GAME_ON and self.game[match]:                     # a whole game or a late round is over: its result into the counters
                 self._wsh_cut(int(match))                        # (WIN_SHAPE_K) cut before its end: PSI there is 0 (0 at the end anyway)
                 self._game_end(int(match))
-            self.round_fac[match] = self.rng.uniform(0.67, 1.33)
+            self.round_fac[match] = 0.67 + 0.66 * float(self.dice_mu("round length", [match])[0])
             self.drop_w[match] = -1
             self.run_k[self._seats(int(match))] = -1
             self.jrun[self._seats(int(match))] = False
@@ -336,7 +330,8 @@ class GameRoundsEndPart:
         cleared; the spawns, movement goals, the items back. Returns True if the round starts as a race for a big item
         (CONTEST_P).
         Changes on the game: contest_t, drill_mix, frags_r, goal, hold_ahead, item_t, item_up, kind, load_sets, mode, round_t,
-            sc_persona, script, snd_t, the bodies (spawns), the random stream"""
+            sc_persona, script, snd_t, the bodies (spawns)"""
+        r_ = self.dice_view("round start", match=match)   # (3.0g G1a: the match's dice; its draws in their order)
         self.round_t[match] = 0.0
         first_seat, second_seat = self.G * match, self.G * match + 1
         match_seats = list(range(self.G * match, self.G * match + self.G))
@@ -346,8 +341,8 @@ class GameRoundsEndPart:
         kind_weights = np.asarray(self.kind_p, np.float64) / np.array([self.round_len, 15.0, 15.0, self.move_len])
         if GAME_ON and self._game_ok():                  # (the whole games' and late rounds' part of the games' time was drawn above)
             kind_weights[0] *= max(0.0, 1.0 - GAME_P - MOMENT_P)
-        kind = int(self.rng.choice(4, p=kind_weights / kind_weights.sum()))
-        if self.rng.random() < self.drill_p:            # older option: share of one-weapon rounds
+        kind = int(r_.choice(4, p=kind_weights / kind_weights.sum()))
+        if r_.random() < self.drill_p:            # older option: share of one-weapon rounds
             kind = DRILL
         if (kind == MOVE and self.field is None) or self.G > 2:      # more than two players: plain fights only
             kind = NORMAL
@@ -356,39 +351,39 @@ class GameRoundsEndPart:
         self.script[first_seat] = self.script[second_seat] = 0
         self.goal[first_seat] = self.goal[second_seat] = -1
         if kind == DRILL:
-            self.mode[match] = int(self.rng.choice(self.drill_weapons))
-            self.drill_mix[match] = self.rng.random() < self.drill_mix_p
+            self.mode[match] = int(r_.choice(self.drill_weapons))
+            self.drill_mix[match] = r_.random() < self.drill_mix_p
         elif kind == AIM:
-            self.mode[match] = int(self.rng.choice(self.aim_weapons))
+            self.mode[match] = int(r_.choice(self.aim_weapons))
             self.script[second_seat] = 1
-        elif kind == NORMAL and self.route is not None and self.rng.random() < self.runner_p:
+        elif kind == NORMAL and self.route is not None and r_.random() < self.runner_p:
             self.script[second_seat] = 3                          # the item runner, with the all-round fighter's aim
             self.sc_persona[second_seat] = 0
-            if TRICK_P.sum() > 0 and self.rng.random() < TRICK_P.sum():   # ... or one of the three in his place
-                self.sc_persona[second_seat] = (HOLDER, LOBBER, WATCHER)[int(self.rng.choice(3, p=TRICK_P / TRICK_P.sum()))]
-                self.hold_ahead[second_seat] = self.sc_persona[second_seat] == HOLDER and self.rng.random() < HOLD_STACK
-        elif kind == NORMAL and self.G == 2 and self.rng.random() < self.bot_p:
+            if TRICK_P.sum() > 0 and r_.random() < TRICK_P.sum():   # ... or one of the three in his place
+                self.sc_persona[second_seat] = (HOLDER, LOBBER, WATCHER)[int(r_.choice(3, p=TRICK_P / TRICK_P.sum()))]
+                self.hold_ahead[second_seat] = self.sc_persona[second_seat] == HOLDER and r_.random() < HOLD_STACK
+        elif kind == NORMAL and self.G == 2 and r_.random() < self.bot_p:
             self.script[second_seat] = 2
         if self.script[second_seat] == 2:
             self.sc_persona[second_seat] = (
-                self.persona_force if self.persona_force is not None else int(self.rng.choice(len(PERSONAS), p=self.persona_p))
+                self.persona_force if self.persona_force is not None else int(r_.choice(len(PERSONAS), p=self.persona_p))
             )
         for seat in match_seats:
             self.load_sets[seat] = None
         if kind == NORMAL:
-            loadout_draw = self.rng.random()
+            loadout_draw = r_.random()
             load_guns = [g for g in LOAD_GUNS if g in self.map_weapons and (self.sg_spawn or g != SG)]
             if loadout_draw < self.loadout_p[0]:
                 for seat in match_seats:
                     self.load_sets[seat] = tuple(
-                        int(x) for x in self.rng.choice(load_guns, min(len(load_guns), int(self.rng.integers(1, 3))), replace=False)
+                        int(x) for x in r_.choice(load_guns, min(len(load_guns), int(r_.integers(1, 3))), replace=False)
                     )
             elif loadout_draw < self.loadout_p[0] + self.loadout_p[1]:
                 for seat in match_seats:
                     self.load_sets[seat] = ()
             elif loadout_draw >= sum(self.loadout_p[:3]):              # the same single weapon for both (finite ammo)
                 drill_guns = [g for g in self.drill_weapons if (g in self.map_weapons or g == MG)] or list(self.drill_weapons)
-                self.mode[match] = int(self.rng.choice(drill_guns))
+                self.mode[match] = int(r_.choice(drill_guns))
         self.frags_r[first_seat] = self.frags_r[second_seat] = 0
         self.snd_t[first_seat] = self.snd_t[second_seat] = 99.0
         if kind == AIM:
@@ -407,6 +402,6 @@ class GameRoundsEndPart:
         self.item_up[match] = True
         self.item_t[match] = 0.0
         self.contest_t[match] = -1.0
-        if CONTEST_P > 0 and kind == NORMAL and self.rng.random() < CONTEST_P:
+        if CONTEST_P > 0 and kind == NORMAL and r_.random() < CONTEST_P:
             return True
         return False

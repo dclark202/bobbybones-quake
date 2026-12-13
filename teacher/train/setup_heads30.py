@@ -20,6 +20,8 @@ from teacher import win_value as wv_
 from teacher.train import settings30
 from teacher.train.ctx30 import require
 from teacher.train.worker30 import Fingers
+from teacher.train import game30 as _game30  # noqa: E402,F401  (puts game/ on the path)
+from dice import SeatDice  # noqa: E402  (3.0g G1a: game/dice.py, the seats' dice)
 
 
 def _opt_new_last(mod, pfx, make, saved):
@@ -152,7 +154,6 @@ def _setup_h2_gates_and_carry(ctx):
     with torch.no_grad():
         pol.head2.held_g.fill_(min(1.0, float(a.held_g)))
     ctx.HELD_GV[0] = float(pol.head2.held_g)
-    ctx.HGEN = torch.Generator(device=dev).manual_seed(2121)
     ctx.scr = torch.zeros(ctx.N, device=dev)
     ctx.T = a.steps
     ctx.gamma, ctx.lam, ctx.clip, ctx.ent_coef = a.gamma, a.lam, 0.2, a.ent_coef
@@ -187,7 +188,6 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.TURN_T = torch.tensor(np.asarray(ctx.E_.TURN, np.float32), device=dev)
     ctx.PITCH_T = torch.tensor(np.asarray(ctx.E_.PITCH, np.float32), device=dev)
     ctx.TURN_CL = ctx.TURN_T.double().clamp(-30.0, 30.0)
-    ctx.DGEN = torch.Generator().manual_seed(int(a.seed) + 3005)
     ctx.OPP_DICE, ctx.OPP_PART = [0.0], [False]
     ctx.OPP_FLOOR = [float(ctx.H2L["slowplan"]["floor"])]   # (3.0e) the league opponent's own pull floor
     ctx.OPP_BLOCK_SENT, ctx.OPP_BLOCK_TOLD = [None], set()
@@ -196,13 +196,13 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.CARRY = dict(obs=ctx.obs, wrows=ctx.wrows, waim=ctx.waim, tabsent=ctx.tabsent, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
                      h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl,
                      fing=Fingers([f_["fingers"] for f_ in ctx.first]),
+                     dice=SeatDice.of(np.concatenate([f_["dice"] for f_ in ctx.first]), device=dev),   # (3.0g G1a: the seats' dice)
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
                      tmg=ctx.TURN_MID_G[0],
                      bs=belief_.State(ctx.N, ctx.BEL_L, dev),
                      f30=ctx.f30, f30_map_has=ctx.f30_map_has)       # (3.0f, stage S5: the side tables of the first frame; the maps' weapons)
-    ctx.BGEN = torch.Generator().manual_seed(int(a.seed) + 3006)   # (3.0f, card 3b: the body keys' coupling, a stream of its own, as the checks')
     if hasattr(pol.head2.trk, "x30f"):                      # (3.0f S4b) the tracker's new readouts: the frames of their 5 s windows
         from teacher import tracker as tracker_
         ctx.TRK30F_HIST = tracker_.History30f(ctx.N, int(ctx.H2L["trk22"]["h_near"]) + 2 * ctx.T + tracker_.FIGHT_W + 4 * ctx.BK)

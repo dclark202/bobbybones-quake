@@ -119,7 +119,7 @@ class Watch:
             self.yr = yr
         self.yaw0, self.alive0 = y, al
         sd = np.zeros(n)                                     # his turn odds' spread on this frame's final scores, each side's own
-        for i, (seats, pol, _) in enumerate(drv.sides):
+        for i, (seats, pol) in enumerate(drv.sides):
             lg = np.asarray(pol.last_logits, np.float64)[:, 3 + 3 + 3:3 + 3 + 3 + 61]
             p = np.exp(lg - lg.max(1, keepdims=True))
             p /= p.sum(1, keepdims=True)

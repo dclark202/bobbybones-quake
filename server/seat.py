@@ -117,7 +117,7 @@ class NullSide:
     def start(self, n):
         self.n = n
 
-    def pre(self, obs, xl, pose, zmap, kf, absent):
+    def pre(self, obs, xl, pose, zmap, kf, absent, dice=None):
         import torch
         n = len(obs)
         return torch.zeros(n, int(sum(self.dims)), device=self.dev), torch.zeros(n, 512, device=self.dev)
@@ -187,10 +187,10 @@ class ServerGame:
         if not (env.game > 0).all():
             raise RuntimeError("the server's game did not begin a whole game")
         env.round_len = env.arena_len = 1e9
-        self.side = TorchSide(self.save, 1, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
+        self.side = TorchSide(self.save, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
         self.side.ahead_L = dict(ck["ahead"])                  # (the mind view's readout ahead: its layout)
         self.null = NullSide(self.side.statement, self.side.dims, len(E.TURN) // 2, len(E.PITCH) // 2, device=self.device[0])
-        self.drv = TorchSeats([(np.array([0]), self.side, int(seed)), (np.array([1]), self.null, int(seed) + 1)], self.mapname,
+        self.drv = TorchSeats([(np.array([0]), self.side), (np.array([1]), self.null)], self.mapname,
                               device=self.device[0])
         self.drv.start(env)
         self.weapons = tuple(E.WEAPONS)
@@ -283,6 +283,7 @@ class ServerGame:
         """one frame of the real game (snap: the plugin's snapshot) -> dict(cmd, ...). forced: (a replay, server/check_inputs.py) the
         actions to play in place of the network's draw [2, 14]"""
         E, env = self.E, self.env
+        env.dice_tick()                                      # (3.0g G1a: the frame's dice, as step()'s first line)
         S = snap["seats"]
         if snap.get("new_session"):
             self.reset_session()
@@ -387,7 +388,7 @@ class ServerGame:
             add = np.minimum(fmax, env._sa("FLINCH_PER_DMG") * dmg_taken) * hit_by_enemy * (env.script == 0)
             env.flinch = np.minimum(fmax, env.flinch + add).astype(np.float32)
             if not env._sa("AIM2_FLINCH"):                    # (AIM2_FLINCH on, the settings': the sustained error only, no kick)
-                env.percept = (env.percept + add[:, None] * env.rng.normal(0, 1, (n, 2))).astype(np.float32)
+                env.percept = (env.percept + add[:, None] * env.dice_n("flinch kick", np.arange(n), 2)).astype(np.float32)
         hit_from = seats ^ 1
         ang = np.arctan2(env.state[hit_from, 1] - env.state[:, 1], env.state[hit_from, 0] - env.state[:, 0]) - np.radians(env.yaw)
         env.fb = np.stack([np.minimum(dealt / 100.0, 2.0), np.minimum(dmg_taken / 100.0, 2.0), np.sin(ang) * hit_by_enemy,

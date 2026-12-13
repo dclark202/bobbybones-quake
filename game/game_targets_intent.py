@@ -135,7 +135,7 @@ class GameTargetsIntentPart:
             in_contact = self.seen_t[:n_seats] < CONTACT_S
             contact_new = in_contact & ~self.ct_in
             free_share = CONTACT_FREE if self.contact_seat is None else self.contact_seat[:n_seats]
-            self.ct_free = np.where(contact_new, self.ct_rng.random(n_seats) < free_share, self.ct_free & in_contact)
+            self.ct_free = np.where(contact_new, self.dice_u("contact free", np.arange(n_seats)) < free_share, self.ct_free & in_contact)
             self.ct_in = in_contact
         choice = np.asarray(choice, np.int64)
         choice = np.where(choice >= HOLD_INTENT + self.hold_n, 0, choice)     # (a holding place: only one the map has)

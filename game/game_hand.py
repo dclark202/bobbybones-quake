@@ -197,7 +197,7 @@ class GameHandPart:
         if getattr(self, "vf_w", None) is None or len(self.vf_w) != n:
             self.vf_w = np.zeros(n, np.float32)
         rho = math.exp(-DT / max(VEL_TAU, 1e-3))
-        self.vf_w = (rho * self.vf_w + math.sqrt(1.0 - rho * rho) * VEL_WEBER * self.rng.normal(0, 1, n)).astype(np.float32)
+        self.vf_w = (rho * self.vf_w + math.sqrt(1.0 - rho * rho) * VEL_WEBER * self.dice_n("speed error", np.arange(n))).astype(np.float32)
         v = np.asarray(v, np.float32) * (1.0 + self.vf_w)[:, None]
         return v.astype(np.float32)
 
@@ -303,7 +303,7 @@ class GameHandPart:
         if getattr(self, "rf_e", None) is None or len(self.rf_e) != n:
             self.rf_e = np.zeros(n, np.float32)
         rho = math.exp(-DT / max(RANGE_TAU, 1e-3))
-        self.rf_e = (rho * self.rf_e + math.sqrt(1.0 - rho * rho) * RANGE_WEBER * self.rng.normal(0, 1, n)).astype(np.float32)
+        self.rf_e = (rho * self.rf_e + math.sqrt(1.0 - rho * rho) * RANGE_WEBER * self.dice_n("range error", np.arange(n))).astype(np.float32)
         g_ = (np.asarray(visible, bool)[:n] & (self.script[:n] == 0)).astype(np.float32) * _clip(self.rf_e, -0.5, 0.5)
         self._rf_g = g_                                      # (AIM2_SPLIT: the same share for the world's place)
         return (known + (known - eye) * g_[:, None]).astype(np.float32)
@@ -387,10 +387,10 @@ class GameHandPart:
 
     def _setup_hand_and_hops(self, su):
         """The weapon in his hand with nobody in view (the pros' table and its state), the hop pay's state, the jump-every
-        counters and their random stream.
+        counters.
         Reads from the set-up's record: bsp, seats, seed
         Sets on the game: hand_a0, hand_band, hand_bp, hand_buf, hand_ever, hand_fr, hand_hf, hand_lab, hand_p0, hand_quiet, hand_state,
-            hand_tab, hand_wp, hc_best, hc_gnd, hc_len, hc_sp, hop_best, hop_gnd, hop_k, hop_sp, hop_sum, je_rng, key_jump, stats"""
+            hand_tab, hand_wp, hc_best, hc_gnd, hc_len, hc_sp, hop_best, hop_gnd, hop_k, hop_sp, hop_sum, key_jump, stats"""
         # the weapon in his hand with nobody in view: the pros' table for this map, what is kept a player, the counters
         self.hand_tab = None                                # [state, band, weapon] the pros' shares (None: no sim/pro_hand.json)
         table_path = os.path.join(_paths.SIM, "pro_hand.json")
@@ -427,7 +427,6 @@ class GameHandPart:
         self.hc_sp = np.zeros(su.seats, np.float32)                # ... his speed over the ground a frame ago
         self.key_jump = np.zeros(su.seats, bool)                   # (JUMP_EVERY) this frame his jump was read between the hand's readings
         self.stats["jump_every"] = np.zeros(len(JE_COLS))
-        self.je_rng = np.random.default_rng(su.seed + 7771)        # (its own stream: the simulator's own draws are as without it)
 
     def _step_keys_mouse_and_weapon(self, rec):
         """The hand: the movement keys (walk, crouch) and fire, nothing pressed for a body waiting to respawn; the mouse's turn
@@ -458,7 +457,7 @@ class GameHandPart:
         # what the trigger reads of the turn to come, shot_view_change)
         pad_held = (rec.act[:, 9] == 1) if rec.act.shape[1] > 9 else np.zeros(rec.n_seats, bool)
         rec.yaw_turn, rec.pitch_turn, rec.jerk = hand_turn(self, rec.act[:, 3], rec.act[:, 4], pad_held, rec.waiting,
-                                                           noise=lambda shape: self._cf_keep("hand_noise", self.rng.normal(0, 1, shape)))   # (3.0f S2: kept for the labels, unchanged)
+                                                           noise=lambda shape: self._cf_keep("hand_noise", self.dice_n("hand noise", np.arange(shape[0]), shape[1])))   # (kept for the aim label)
         self.view_turn = _stack([rec.yaw_turn, rec.pitch_turn], 1).astype(np.float32)    # (3.0e, card 14) what turned his view: an input
         # weapon switch (only to weapons owned)
         weapon_wanted = weapon_after_key(self.weapon, rec.act[:, 6], self.has[rec.seat_ids], rec.waiting)

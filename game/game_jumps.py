@@ -9,35 +9,36 @@ class GameJumpsPart(GameJumpsPlanPart):
     def _jump_place(self, i):
         """a jump run: player i begins a try a second or two of way before the take-off of one of the pros' jumps (which one:
         _jump_draw), with the item behind it as his target; the item is put back if it was taken"""
+        r_ = self.dice_view("jump place", seat=i)
         jumps_with_tries = list(self.jump_tries)
         if JUMP_WEIGHT and self.jrun_open[i]:                # (JUMP_WEIGHT) the try before, not over: into his success
             self._jump_learn(int(self.jrun_k[i]), False)
         self.jrun_open[i] = JUMP_WEIGHT and bool(self._counted(i))
-        jump = self._jump_draw(jumps_with_tries)
-        entry = int(self.rng.integers(len(self.jump_tries[jump])))
+        jump = self._jump_draw(jumps_with_tries, r_)
+        entry = int(r_.integers(len(self.jump_tries[jump])))
         goal, starts, ways_idx = self.jump_tries[jump][entry]
         ways = self.jfields[ways_idx]
         self.jrun_f[i] = ways_idx
-        far_start = JUMP_FAR_P > 0 and self.rng.random() < JUMP_FAR_P and len(self.jump_far.get((jump, entry), ())) > 0
+        far_start = JUMP_FAR_P > 0 and r_.random() < JUMP_FAR_P and len(self.jump_far.get((jump, entry), ())) > 0
         if far_start:                                        # (JUMP_FAR_P) further back, moving along the way
             starts = self.jump_far[(jump, entry)]
         runup_start = JUMP_RUNUP > 0 and not far_start and (jump, entry) in self.jrunup
         if runup_start:                                      # (JUMP_RUNUP) a near try of a fast jump: room for a hop or two
             starts = self.jrunup[(jump, entry)]
-        node = int(starts[int(self.rng.integers(len(starts)))])
+        node = int(starts[int(r_.integers(len(starts)))])
         next_node = int(ways.next[goal, node])
         spot, toward = ways.nodes[node], (ways.nodes[next_node] if next_node >= 0 else ways.goals[goal])
         if runup_start and (jump, entry) in self.jrunup_line:  # (JUMP_RUNUP) a straight run-up: from a route node, at the take-off
             spot, toward = self.route.nodes[node], self.jump_a[jump]
-        face_deg = math.degrees(math.atan2(toward[1] - spot[1], toward[0] - spot[0])) + float(self.rng.uniform(-40, 40))
+        face_deg = math.degrees(math.atan2(toward[1] - spot[1], toward[0] - spot[0])) + float(r_.uniform(-40, 40))
         vel = (0, 0, 0)
         if far_start or runup_start:
             along = np.array([toward[0] - spot[0], toward[1] - spot[1]], np.float64)
             along = along / max(1e-6, float(np.hypot(*along)))
             speed_ups = JUMP_FAR_SPEED
             if JUMP_VARY:                                    # (JUMP_VARY) his speed and line along the way vary
-                speed_ups = float(self.rng.uniform(220.0, 420.0))
-                turn_rad = math.radians(float(self.rng.uniform(-12, 12)))
+                speed_ups = float(r_.uniform(220.0, 420.0))
+                turn_rad = math.radians(float(r_.uniform(-12, 12)))
                 along = np.array(
                     [
                         along[0] * math.cos(turn_rad) - along[1] * math.sin(turn_rad),
@@ -45,36 +46,36 @@ class GameJumpsPart(GameJumpsPlanPart):
                     ]
                 )
             vel = (float(along[0] * speed_ups), float(along[1] * speed_ups), 0.0)
-        elif JUMP_VARY and self.rng.random() < 0.5:          # (JUMP_VARY) a near start half the time already moving
+        elif JUMP_VARY and r_.random() < 0.5:          # (JUMP_VARY) a near start half the time already moving
             along = np.array([toward[0] - spot[0], toward[1] - spot[1]], np.float64)
             along = along / max(1e-6, float(np.hypot(*along)))
-            turn_rad = math.radians(float(self.rng.uniform(-15, 15)))
-            speed_ups = float(self.rng.uniform(0.0, 350.0))
+            turn_rad = math.radians(float(r_.uniform(-15, 15)))
+            speed_ups = float(r_.uniform(0.0, 350.0))
             vel = (
                 float((along[0] * math.cos(turn_rad) - along[1] * math.sin(turn_rad)) * speed_ups),
                 float((along[0] * math.sin(turn_rad) + along[1] * math.cos(turn_rad)) * speed_ups),
                 0.0,
             )
         pro_start = jump in self.jstart and (
-            jump >= getattr(self, "n_real_jumps", 10**9) or (PRO_JSTART_P > 0 and self.rng.random() < PRO_JSTART_P)
+            jump >= getattr(self, "n_real_jumps", 10**9) or (PRO_JSTART_P > 0 and r_.random() < PRO_JSTART_P)
         )
         if pro_start:                                        # (PRO_JSTART_P) a pro's own state before the take-off
             far_start = False
             pro_pos, pro_vel, pro_yaw = self.jstart[jump]
-            sample = int(self.rng.integers(len(pro_pos)))
+            sample = int(r_.integers(len(pro_pos)))
             pro_spot = [float(coord) for coord in pro_pos[sample]]
             face_deg, vel = float(pro_yaw[sample]), tuple(float(coord) for coord in pro_vel[sample])
             if JUMP_VARY and jump < getattr(self, "n_real_jumps", 10 ** 9):   # (JUMP_VARY) around the pro's state, not on it
-                turn_rad = math.radians(float(self.rng.uniform(-8, 8)))
-                speed_factor = float(self.rng.uniform(0.9, 1.1))
+                turn_rad = math.radians(float(r_.uniform(-8, 8)))
+                speed_factor = float(r_.uniform(0.9, 1.1))
                 vel = (
                     speed_factor * (vel[0] * math.cos(turn_rad) - vel[1] * math.sin(turn_rad)),
                     speed_factor * (vel[0] * math.sin(turn_rad) + vel[1] * math.cos(turn_rad)),
                     vel[2],
                 )
-                face_deg += float(self.rng.uniform(-20, 20))
-                pro_spot[0] += float(self.rng.uniform(-8, 8))
-                pro_spot[1] += float(self.rng.uniform(-8, 8))
+                face_deg += float(r_.uniform(-20, 20))
+                pro_spot[0] += float(r_.uniform(-8, 8))
+                pro_spot[1] += float(r_.uniform(-8, 8))
             self.w.reset(i, tuple(pro_spot), vel, face_deg)
         else:
             if JUMP_SOLID_FIX and (ways_idx, node) in self.jnode_fix:    # (JUMP_SOLID_FIX) the free spot next to a solid one
@@ -107,8 +108,8 @@ class GameJumpsPart(GameJumpsPlanPart):
             self.stats["jump_tries"][min(jump, 63)] += 1
             self.stats["jump_far"][2 if far_start else 0] += 1
 
-    def _jump_draw(self, jumps_with_tries):
-        """which of the jumps with tries a new try is for, one draw from the game's random stream. With JUMP_WEIGHT the jumps he
+    def _jump_draw(self, jumps_with_tries, r_):
+        """which of the jumps with tries a new try is for, one draw of r_ (the try's dice: _jump_place's). With JUMP_WEIGHT the jumps he
         fails more often are drawn more: the weight is 1 less his success (at least JUMP_W_FLOOR); the jumps he makes at
         JUMP_W_DROP or more get none (with JUMP_KEEP_CLOSED: only those open in games, and the stuck spots); JUMP_FOCUS's jumps
         weigh JUMP_FOCUS_W times more; no jump gets more than JUMP_W_CAP of the draws (with few left: 1.5 times an even share).
@@ -135,8 +136,8 @@ class GameJumpsPart(GameJumpsPlanPart):
                     weights = np.where(
                         over_cap, cap_share * weights[~over_cap].sum() / max(1e-9, 1.0 - cap_share * over_cap.sum()), weights
                     )
-            return int(jumps_with_tries[int(self.rng.choice(len(jumps_with_tries), p=weights / weights.sum()))])
-        return int(jumps_with_tries[int(self.rng.integers(len(jumps_with_tries)))])
+            return int(jumps_with_tries[int(r_.choice(len(jumps_with_tries), p=weights / weights.sum()))])
+        return int(jumps_with_tries[int(r_.integers(len(jumps_with_tries)))])
 
     def _jump_learn(self, k, over):
         """(JUMP_WEIGHT) one try at jump k into his success there (see JUMP_WEIGHT)"""
@@ -216,9 +217,10 @@ class GameJumpsPart(GameJumpsPlanPart):
         """a rocket jump run (RJ_RUN_P): player i begins a try 30 to 90 units of floor before the take-off of one of the pros'
         rocket jumps (every one as often as any other), facing its landing, the rocket launcher in his hand, the pros'
         health and armor at that take-off; his target is the landing (the item row of the try's ways that leads there)"""
-        rocket_jump = int(self.rng.integers(len(self.rjs)))
+        r_ = self.dice_view("rocket jump place", seat=i)
+        rocket_jump = int(r_.integers(len(self.rjs)))
         rj_def, ways, goal, starts = self.rjs[rocket_jump], self.rj_fields[rocket_jump], self.rj_g[rocket_jump], self.rj_start[rocket_jump]
-        node = int(starts[int(self.rng.integers(len(starts)))])
+        node = int(starts[int(r_.integers(len(starts)))])
         spot = ways.nodes[node]
         next_node = int(ways.next[goal, node])
         # he faces along his way; over a link, or within 120 u of the take-off: toward the landing
@@ -227,13 +229,13 @@ class GameJumpsPart(GameJumpsPlanPart):
             if (next_node >= 0 and ways.jlink[goal, node] < 0 and np.hypot(*(rj_def["a"][:2] - spot[:2])) > 120.0)
             else rj_def["b"]
         )
-        face_deg = math.degrees(math.atan2(toward[1] - spot[1], toward[0] - spot[0])) + float(self.rng.uniform(-15, 15))
+        face_deg = math.degrees(math.atan2(toward[1] - spot[1], toward[0] - spot[0])) + float(r_.uniform(-15, 15))
         self.w.reset(i, (spot[0], spot[1], spot[2] + 9.0), (0, 0, 0), face_deg)
         self._fresh(i, face_deg)
         self.ra[i] = False                                  # (his rockets of the last try are gone with it)
-        if self.rng.random() < RJ_LOOK_P:                   # (RJ_LOOK_P) his view already down at the pros' look-down
+        if r_.random() < RJ_LOOK_P:                   # (RJ_LOOK_P) his view already down at the pros' look-down
             # (with RJ_LOOK_CLEAR: "look", the pitch of the execution that cleared it)
-            self.pitch[i] = float(_clip(rj_def.get("look", rj_def["pitch"]) + self.rng.uniform(-5, 5), 0.0, 89.0))
+            self.pitch[i] = float(_clip(rj_def.get("look", rj_def["pitch"]) + r_.uniform(-5, 5), 0.0, 89.0))
         self.hp[i], self.armor[i] = RJM.stack(rj_def["stack"])
         self.has[i] = False
         self.ammo[i] = 0.0

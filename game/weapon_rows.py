@@ -374,11 +374,13 @@ class GameWeaponRowsPart:
         # _seen_now, at the share 1; the group itself keeps the seen place)
         if seen.any():
             now = self._seen_now(F, np.float64(1.0), np.asarray(self.sight_delay_frames)[:n])[:n]
-            self.wr_now = np.asarray(now, np.float32).copy()  # (the instant weapons' aim point: where he would be now)
+            self.wr_now = np.where(seen[:, None], np.asarray(now, np.float32), np.float32(0.0))   # (the instant weapons' aim point: where
+            #                                              he would be now; 0 where he does not see, as on a frame nobody sees: 3.0g G1a)
             yaw_rad, pitch_rad = self._aim_rad(F, now)
             yaw_deg = np.degrees((np.asarray(yaw_rad)[:n] + np.pi) % (2 * np.pi) - np.pi)
             pitch_deg = np.degrees(np.asarray(pitch_rad)[:n])
-            err = _err_cols(yaw_deg, pitch_deg) * seen[:, None]
+            err = _err_cols(yaw_deg, pitch_deg) * seen[:, None] + 0.0   # (3.0g G1a: + 0, never -0 where not seen: a match's rows the
+            #                                              same to the bit whatever the other matches see)
             on_i = self._seg_box(eye, far_end, np.asarray(now, np.float32), top) & seen
             pd = np.linalg.norm(np.asarray(now, np.float64) + np.array([0, 0, 4.0]) - eye, axis=1)
             all_ = np.arange(n)
@@ -386,7 +388,8 @@ class GameWeaponRowsPart:
                 R[:, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = err
                 R[:, w, c("the aim point is known")] = seen
                 on_pt[:, w] = on_i
-                keep_raw(all_, w, yaw_deg * seen, pitch_deg * seen, pd, seen & inside[:, w])
+                keep_raw(all_, w, yaw_deg * seen + 0.0, pitch_deg * seen + 0.0, pd, seen & inside[:, w])
+                raw[~seen, w, 2:4] = 0.0                     # (3.0g G1a: a seat that does not see keeps the zeros of a frame nobody sees)
 
         # ---- the rocket and the plasma gun: the lead at each one's own speed (the group "lead"'s computation)
         def lead_rows(who, w):
@@ -414,8 +417,8 @@ class GameWeaponRowsPart:
             A = wr.get("grenade") or self._grenade_aim(F)
             reach_gl = gl_on & (np.asarray(A["discriminant"])[:n] >= 0.0)
             cols = self._grenade_cols(A)[:n]
-            R[:, GL, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = cols[:, :4] * reach_gl[:, None]
-            R[:, GL, c("flight time to him now")] = cols[:, 4] * reach_gl
+            R[:, GL, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = cols[:, :4] * reach_gl[:, None] + 0.0
+            R[:, GL, c("flight time to him now")] = cols[:, 4] * reach_gl + 0.0
             R[:, GL, c("the aim point is known")] = reach_gl
             inside[:, GL] = reach_gl
             tdist = np.asarray(A["target_dist"], np.float64)[:n] + 1e-6
@@ -440,7 +443,7 @@ class GameWeaponRowsPart:
         made = fl_made & (has[:, RL] | on) & alive
         if made.any() or fl is not None:
             R[:, RL, c("floor point error left-right, coarse"):c("floor point error up-down, fine") + 1] = _err_cols(
-                fl_deg[:, 0], fl_deg[:, 1]) * made[:, None]
+                fl_deg[:, 0], fl_deg[:, 1]) * made[:, None] + 0.0   # (+ 0: never -0, whatever the other matches)
             R[:, RL, c("the floor point is known")] = made
         # ---- the expected damage of a hit, and whether it would kill (the believed stack: the group "weapon choice"'s)
         dmg = np.repeat(np.asarray(W_DMG, np.float64)[None, :], n, 0)

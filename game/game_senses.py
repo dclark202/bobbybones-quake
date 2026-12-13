@@ -76,11 +76,10 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
         self.ear_t = np.full(self.n, 99.0, np.float32)      # seconds since
         self.ear_hum = np.full(self.n, -1, np.int64)        # the humming weapon heard with it (RG, LG) or -1
         # (3.0d, HEAR_TREND) "coming or going" and "trend known": each listener's memory of every other player's last sound (its true
-        # distance, the seconds since), the last heard sound's flag, and the error's own random stream (the game's others untouched)
+        # distance, the seconds since), the last heard sound's flag (the error from the match's dice)
         import hearing_trend as HT_
         self.ear_trend = np.zeros(self.n, np.float32)
         self.trend_mem = HT_.TrendMemory(self.n, self.G, S.HEAR_TREND_ERROR, S.HEAR_TREND_WINDOW)
-        self.trend_rng = np.random.default_rng([int(su.seed), 0x7E4D])
         self.hf_cnt = np.full(self.n, -1, np.int64)         # (HEAR_FIX) frames since his last footstep (-1: not running)
         self.hf_ev = np.zeros(self.n, bool)                 # (HEAR_FIX) he made a footstep or a jump this frame
         self.hf_foot = np.zeros(self.n, bool)               # (HEAR_FIX) ... a footstep (LG_DEAF muffles these)

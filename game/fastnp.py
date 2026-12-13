@@ -29,3 +29,12 @@ def stack(arrays, axis=0):
     if a.ndim == 2 and axis in (1, -1):
         return _CONTIG(a.T)
     return _CONTIG(np.moveaxis(a, 0, axis))
+
+
+def rowdot(x, w):
+    """(3.0g G1a) x [..., j] times w [j, k] (or [j]): every row's numbers the same to the bit whatever the other rows of the batch are
+    and wherever the row sits in it (np.einsum without BLAS: each row's sums in an order fixed by the row's own length). numpy's @ on
+    OpenBLAS is not: a row's last bits change with the batch's size and the row's place in it (measured 2026-12-13, W-189), so a match's
+    play would depend on the other matches of its game, and a copy of a match would not play as its source"""
+    w = np.asarray(w)
+    return np.einsum("...j,j->..." if w.ndim == 1 else "...j,jk->...k", x, w, optimize=False)

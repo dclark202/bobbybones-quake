@@ -6,7 +6,8 @@ bit to the code before them)?
 
   draw30's switch      teacher/train/draw30.py frame(log_probs=False): step 6 is not computed (no distribution made, no log-probability
                        asked: each group's .ds and .lps None) and nothing else changes against log_probs=True: the actions, the keys that
-                       will play, the leans, every group's final scores and its own draws, both random streams after the frame. Two cases:
+                       will play, the leans, every group's final scores and its own draws (3.0g G1a: the draws are the seats' dice, no
+                       stream: the draw makes no distribution, log_probs=True makes them once a network). Two cases:
                        60,000 seats of one network without the part; the server's shape (two seats, one row a network, the
                        movement-and-aim part with non-zero weights on one, the fingers of the built game)
   the trace            checks/torch_seats.py TracedStep, the server's step (ServerGame, Blood Run, frames made here): the eager step
@@ -81,27 +82,27 @@ def draw_both(make_groups, fingers, who, N, sample_seed, dice_seed):
         for c, f in zip(classes, lp0):
             c.log_prob = counted(f)
         try:
-            sg, dg = torch.Generator().manual_seed(sample_seed), torch.Generator().manual_seed(dice_seed)
+            dg = __import__("dice").SeatDice.made(N, dice_seed + 1000 * sample_seed)
             groups = make_groups()
             with torch.no_grad():
                 out = D.frame(groups, fingers, who, torch.zeros((N, 2), dtype=torch.float64), torch.ones(N, dtype=torch.bool), dg, tt, pt,
-                              sample_gen=sg, log_probs=on)
+                              log_probs=on)
         finally:
             D.TP.dists = dists0
             for c, f in zip(classes, lp0):
                 c.log_prob = f
-        res.append((out, cnt, (sg.get_state(), dg.get_state())))
+        res.append((out, cnt, None))
     assert TP.dists is dists0
     return res
 
 
 def check_draw(label, res):
     import torch
-    (o1, c1, g1), (o0, c0, g0) = res
+    (o1, c1, _), (o0, c0, _) = res
     n_groups = len(o1["groups"])
-    C.check(c1["dists"] == 2 * n_groups and c1["log_prob"] == 13 * n_groups and c0["dists"] == n_groups and c0["log_prob"] == 0,
-            "{}: log_probs on makes the distributions twice a network and asks {} log-probabilities; off makes them once (the draw's) and "
-            "asks none (on {} / {}, off {} / {})".format(label, 13 * n_groups, c1["dists"], c1["log_prob"], c0["dists"], c0["log_prob"]))
+    C.check(c1["dists"] == n_groups and c1["log_prob"] == 13 * n_groups and c0["dists"] == 0 and c0["log_prob"] == 0,
+            "{}: log_probs on makes the distributions once a network and asks {} log-probabilities; off makes none (the draw is the "
+            "seats' dice, 3.0g G1a) and asks none (on {} / {}, off {} / {})".format(label, 13 * n_groups, c1["dists"], c1["log_prob"], c0["dists"], c0["log_prob"]))
     C.check(all(g.ds is None and g.lps is None for g in o0["groups"]) and all(g.ds is not None and len(g.lps) == 13 for g in o1["groups"]),
             "{}: off leaves each group's .ds and .lps None; on fills them".format(label))
     same = bits_equal(o1["act"], o0["act"]) and bits_equal(o1["lean"], o0["lean"]) and \
@@ -109,7 +110,6 @@ def check_draw(label, res):
         all(bits_equal(a.logits, b.logits) and bits_equal(a.own, b.own) and bits_equal(a.act, b.act) for a, b in zip(o1["groups"], o0["groups"]))
     C.check(same, "{}: the actions, keys that will play, leans, every network's final scores, its draws and its own draws equal to the bit "
             "with the switch off".format(label))
-    C.check(all(torch.equal(a, b) for a, b in zip(g1, g0)), "{}: both random streams where they were with the switch on".format(label))
 
 
 def test_draw_switch_many():
@@ -152,8 +152,8 @@ def test_draw_switch_server_shape(env):
         res = draw_both(groups, env, np.asarray(env.script)[:N] == 0, N, 100 + k, 200 + k)
         if k in (0, 49):
             check_draw("the server's shape (two seats, a network each, the part on one), frame {}".format(k + 1), res)
-        elif not (bits_equal(res[0][0]["act"], res[1][0]["act"]) and all(torch.equal(a, b) for a, b in zip(res[0][2], res[1][2]))):
-            C.check(False, "the server's shape, frame {}: the actions or the streams differ with the switch off".format(k + 1))
+        elif not bits_equal(res[0][0]["act"], res[1][0]["act"]):
+            C.check(False, "the server's shape, frame {}: the actions differ with the switch off".format(k + 1))
 
 
 # ---------------------------------------------------------------------------------------------------------------- the trace

@@ -297,7 +297,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         if on.any():
             A = self._grenade_aim(F)
             reach = on & (A["discriminant"] >= 0.0)
-            out[:] = self._grenade_cols(A) * reach[:, None]
+            out[:] = self._grenade_cols(A) * reach[:, None] + 0.0   # (+ 0: never -0, 3.0g G1a)
         return out
 
     def _grenade_aim(self, F):

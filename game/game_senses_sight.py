@@ -15,10 +15,8 @@ class GameSensesSightPart:
             self.brain_ok = np.zeros(n, bool)
             self.brain_band = np.zeros((n, 4), np.float32)
             self.brain_ztop = np.full(n, -1, np.int16)
-            self.brain_rng = np.random.default_rng([int(getattr(self, "brain_seed", 0)), 0xB4A1])
             self.brain_tick = 0
             self.ahead_life = np.zeros(n, bool)          # (BLIND_AHEAD_P) the life's draw for the waiver on "will be"
-            self.ahead_rng = np.random.default_rng([int(getattr(self, "brain_seed", 0)), 0xA4EAD])
 
     def set_brain_g(self, g):
         """(BRAIN_READ) each seat's chance that a life begun from now on reads the brain's answer: a number or [n]"""
@@ -27,10 +25,10 @@ class GameSensesSightPart:
 
     def brain_draw(self, i, on=None):
         """(BRAIN_READ) a life of seat(s) i begins: drawn on the brain with chance brain_g (on: given, a plugin's own draw).
-        One number of brain_rng a seat whatever g is (g = 0: never on)."""
+        One number of the match's dice a seat whatever g is (g = 0: never on)."""
         self._brain_init()
         ii = np.atleast_1d(np.asarray(i, np.int64))
-        u = self.brain_rng.random(len(ii))
+        u = self.dice_u("brain life", ii)
         v = (u < self.brain_g[ii]) if on is None else np.broadcast_to(np.asarray(on, bool), (len(ii),))
         self.brain_life[ii] = v
         st = getattr(self, "stats", None)
@@ -103,7 +101,7 @@ class GameSensesSightPart:
         on = self.brain_life
         if not on.any():
             return est
-        bs = np.where(self.brain_ok, self.brain_band @ BRAIN_BAND_MID, np.inf)
+        bs = np.where(self.brain_ok, _rowdot(self.brain_band, BRAIN_BAND_MID), np.inf)
         return np.where(on, bs, est).astype(np.float32)
 
     def _blind_src(self, rows):
@@ -197,7 +195,7 @@ class GameSensesSightPart:
         ar = np.arange(n)
         pk = np.asarray(pick, np.int64) if pick is not None else np.broadcast_to(np.maximum(0, L_ - 1 - np.asarray(rf_, np.int64)), (n,))
         rho = math.exp(-DT / max(SM_FACE_TAU, 1e-3))
-        self.sm_face = (rho * self.sm_face + math.sqrt(1.0 - rho * rho) * SM_FACE_DEG * self.rng.normal(0, 1, n)).astype(np.float32)
+        self.sm_face = (rho * self.sm_face + math.sqrt(1.0 - rho * rho) * SM_FACE_DEG * self.dice_n("enemy facing error", np.arange(n))).astype(np.float32)
         o_ = np.asarray(opp, np.int64)
         H = [_hist_pick(self.sm_hist, k_, pk, o_) for k_ in range(5)]     # (each entry read where it is: _hist_pick)
         self._enemy_as_seen = dict(yaw=H[0] + self.sm_face, duck=H[1], air=H[2], weapon=H[3], pos=H[4])
@@ -230,7 +228,8 @@ class GameSensesSightPart:
         dist = _norm(to_proj, axis=2) + 1e-6
         seen_dist = np.where(sees, dist, 1e9)
         base, more = np.zeros((n_seats, n_slots, 9), np.float32), np.zeros((n_seats, n_slots, 3), np.float32)
-        if not (seen_dist < 1e8).any():                      # none in sight: every row below would be zero (times has = 0)
+        if not (seen_dist < 1e8).any():                      # none in sight: every row below would be zero (times has = 0, + 0:
+            #                                                  never -0, 3.0g G1a: a match's rows whatever the other matches see)
             return base[:, :N_PROJ].reshape(n_seats, -1), np.concatenate(
                 [base[:, N_PROJ:].reshape(n_seats, -1), more.reshape(n_seats, -1)], 1
             )
@@ -246,8 +245,8 @@ class GameSensesSightPart:
             proj = order[:, slot]
             has = seen_dist[seats, proj] < 1e8
             proj_at, proj_speed, proj_weapon = proj_pos[seats, proj], proj_vel[seats, proj], weapon[seats, proj]
-            base[:, slot, 0:3] = F.rot(proj_at - F.pos) / 1000.0 * has[:, None]
-            base[:, slot, 3:6] = F.rot(proj_speed) / 1000.0 * has[:, None]
+            base[:, slot, 0:3] = F.rot(proj_at - F.pos) / 1000.0 * has[:, None] + 0.0
+            base[:, slot, 3:6] = F.rot(proj_speed) / 1000.0 * has[:, None] + 0.0
             base[:, slot, 6], base[:, slot, 7], base[:, slot, 8] = (
                 has & (proj_weapon == RL),
                 has & (proj_weapon == GL),
@@ -256,9 +255,9 @@ class GameSensesSightPart:
             rel_pos, rel_vel = proj_at - F.pos, proj_speed - F.vel   # (as if both kept their speed: a grenade's bounce is not foreseen)
             closest_s = _clip(-(rel_pos * rel_vel).sum(1) / np.maximum((rel_vel * rel_vel).sum(1), 1.0), 0.0, 2.0)
             closest_units = _norm(rel_pos + rel_vel * closest_s[:, None], axis=1)
-            more[:, slot, 0] = np.where(proj_weapon == GL, _clip((P_FUSE[GL] - age[seats, proj]) / P_FUSE[GL], 0.0, 1.0), 0.0) * has
-            more[:, slot, 1] = closest_s / 2.0 * has
-            more[:, slot, 2] = _clip(closest_units / splash_radius[proj_weapon], 0.0, 3.0) / 3.0 * has
+            more[:, slot, 0] = np.where(proj_weapon == GL, _clip((P_FUSE[GL] - age[seats, proj]) / P_FUSE[GL], 0.0, 1.0), 0.0) * has + 0.0
+            more[:, slot, 1] = closest_s / 2.0 * has + 0.0
+            more[:, slot, 2] = _clip(closest_units / splash_radius[proj_weapon], 0.0, 3.0) / 3.0 * has + 0.0
         return base[:, :N_PROJ].reshape(n_seats, -1), np.concatenate([base[:, N_PROJ:].reshape(n_seats, -1), more.reshape(n_seats, -1)], 1)
 
     def _proj_fix(self, P, V, A, G, see):

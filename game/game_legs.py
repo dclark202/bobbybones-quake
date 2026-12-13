@@ -111,17 +111,19 @@ class GameLegsPart:
             if n_look_inputs:
                 teacher.look_on = teacher.stand = None
                 n_tail = n_look_inputs + (2 if w_in.shape[1] >= 66 else 0)
-                logits = (
-                    np.tanh(
-                        np.tanh(np.ascontiguousarray(inputs[:, :-n_tail]) @ self.t_w0[0].T + inputs[:, -n_tail:] @ self.t_w0[1].T + b_in)
-                        @ w_hidden.T
-                        + b_hidden
+                logits = (                                       # (rowdot: each seat's numbers whatever the other seats asked)
+                    _rowdot(
+                        np.tanh(
+                            _rowdot(np.tanh(_rowdot(np.ascontiguousarray(inputs[:, :-n_tail]), self.t_w0[0].T)
+                                            + _rowdot(inputs[:, -n_tail:], self.t_w0[1].T) + b_in), w_hidden.T)
+                            + b_hidden
+                        ),
+                        w_out.T,
                     )
-                    @ w_out.T
                     + b_out
                 )
             else:
-                logits = np.tanh(np.tanh(inputs @ w_in.T + b_in) @ w_hidden.T + b_hidden) @ w_out.T + b_out
+                logits = _rowdot(np.tanh(_rowdot(np.tanh(_rowdot(inputs, w_in.T) + b_in), w_hidden.T) + b_hidden), w_out.T) + b_out
             if given_logits is not None:                         # (a check) the given logits against its own; the given ones are used
                 given = np.asarray(given_logits, np.float32)[ri]
                 check = getattr(self, "legs_in_err", None)
@@ -142,7 +144,7 @@ class GameLegsPart:
             head_logits = logits[:, col:col + width]
             probs = np.exp(head_logits - head_logits.max(1, keepdims=True))
             probs /= probs.sum(1, keepdims=True)
-            choices.append((probs.cumsum(1) > self.rng.random((len(ri), 1))).argmax(1))
+            choices.append((probs.cumsum(1) > self.dice_u("legs choice", ri)[:, None]).argmax(1))
             col += width
         if legs_mode == "use":                                   # (LEGS_IN) the branch's own draw, before the hand rule and the turn bins
             if getattr(self, "legs_raw", None) is None or len(self.legs_raw) != self.n:
@@ -209,7 +211,7 @@ class GameLegsPart:
                 float(np.hypot(self.state[counted_in_run, 3], self.state[counted_in_run, 4]).sum()),
             )
         self.legs_tick += 1
-        read_now = network_seats & ((self.legs_tick + np.arange(n_seats)) % LEGS_EVERY == 0)
+        read_now = network_seats & ((self.legs_tick + self.seat_phase) % LEGS_EVERY == 0)   # (the seat's phase: seat_phase, 3.0g G1b)
         asks_legs = a[:, LEGS_HEAD] == 1
         self.legs_no = np.where(read_now, np.where(asks_legs, 0, self.legs_no + 1), self.legs_no)
         asks_legs = asks_legs | (self.legs & (self.legs_no < LEGS_OFF))
@@ -224,7 +226,7 @@ class GameLegsPart:
             stretch_starts = np.nonzero(self.legs & ~self.legs_was & self.legs_keep_who)[0]
             self.legs_was = self.legs.copy()
             if LEGS_KEEP < 1.0 and len(stretch_starts):          # ... the draw: withheld with the chance 1 - LEGS_KEEP
-                self.legs_held[stretch_starts] = self.rng_keep.random(len(stretch_starts)) >= LEGS_KEEP
+                self.legs_held[stretch_starts] = self.dice_u("legs stretch withheld", stretch_starts) >= LEGS_KEEP
             self.legs_held &= self.legs                      # (it ends with the stretch)
             self.stats["legs_keep"][:, 0] += (int((~self.legs_held[stretch_starts]).sum()), int(self.legs_held[stretch_starts].sum()))
         self.legs_raw = np.full((n_seats, 4), -1, np.int64)
@@ -309,7 +311,7 @@ class GameLegsPart:
                 self.teacher_w = tuple(saved[key] for key in ("w0", "b0", "w1", "b1", "wp", "bp", "obs_mean", "obs_var"))
                 # the teacher's observation code, on this world (a second World would resize shared buffers)
                 teacher = self.teacher = movement.MoveEnv.__new__(movement.MoveEnv)
-                teacher.w, teacher.obs_noise, teacher.rng = self.w, 0.0, self.rng
+                teacher.w, teacher.obs_noise, teacher.rng = self.w, 0.0, None   # (its observe() draws nothing: no noise)
                 # trained with lava and the game's step height (movement_env)
                 teacher.v14 = bool(saved["v14"]) if "v14" in saved.files else False
                 teacher_goals = [
