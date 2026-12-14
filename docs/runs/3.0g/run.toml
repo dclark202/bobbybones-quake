@@ -11,7 +11,7 @@ start = "data/runs/start_30g_from_30d"  # 3.0d's end made 3.0g-shaped (teacher/t
 #                                         block, SIDE_TABLES and COUNTERFACTUALS on; no side.wfade), opt.pt, metrics.jsonl (3.0d's record),
 #                                         snapshots/ (3.0d's league converted to list 30e, each under its own block), control_30d_end.pt
 updates = 40                            # the owner's test run (W-194, the design session's addition): at most 40 updates ...
-until = "2026-12-13 12:00"              # ... or this local time, whichever comes first. A PLACEHOLDER in the past: the design session sets it at the start
+until = "2026-12-14 08:00"              # ... or this local time, whichever comes first. set by the design session at the start, 12-13
 #                                         (08:00 on 2026-12-14 at the latest, the owner's word); the start script refuses a stop time less than
 #                                         an hour away, so the run cannot start with this one
 
