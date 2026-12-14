@@ -229,4 +229,7 @@ he has answered.
   the brain's state and its half-filled tick, the item picker's), so the learner's log-chance equals the played one on copy
   frames as on real ones; the gift reaches his inputs on the given frame, not a frame late (DEVIATIONS 23 closed); a copy
   lands with the step message and the game's state is walked once per message.
-- **Open with the owner, not built until he answers:** strafe copies' length and sampling; click fire's share.
+- **Strafe copies** (decided): compared at 0.4 s (`g30_len_strafe` 16 frames); a strafe moment is sampled with weight one
+  less his largest chance among the three keys on that frame (undecided frames first), the weight carried into nothing else;
+  left out of the run whole (`g30_strafe_on`) if G4's four-dice test shows no signal.
+- **Click fire** (decided): at most 0.20 of the copy slots' frames, as built in G2; unused slots go to weapon copies.
