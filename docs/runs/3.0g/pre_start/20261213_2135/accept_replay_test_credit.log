@@ -1,0 +1,10 @@
+PASS 5. the options' values: pay + discount x the critic's value at the end, the long share added (long_c 0.5); the lightning copy's round ended inside: its value its pay alone (0.200)
+PASS 1. weapon moment: the push on each score against the hand computation, largest difference 2.7e-10; sum_k P_k A_k 1.4e-17; keep = keys 0 and 4 summed (push on key 0 -1.07e-03, on key 4 -1.07e-03); the rocket key (a gift) 1.45e-02
+PASS 2. click fire moment: the push on each score against the hand computation, largest difference 2.6e-11; sum_k P_k A_k -3.5e-18
+PASS 2. strafe moment: the push on each score against the hand computation, largest difference 1.5e-10; sum_k P_k A_k -6.9e-17
+PASS 1c. g30_credit_form chance (G3's): each value's push p_i x A_k against the hand computation on the three kinds, largest difference 5.2e-11; the rocket gift's key -0.0e+00
+PASS 1b. the gift (rockets, masked on the frame): its key's push on the score before the mask 1.8509e-02 against the hand's 1.8509e-02 (its chance 1.5e-14); nothing through the masked scores (0.0e+00)
+PASS 3. the gate (A_real -0.073): ratio 2 -> push 2.6e-02 gated 0; ratio 0.5 -> push 0.0e+00 gated 1
+PASS 4. the cap: the strafe push 3.407e-04 (before the cap 5.815e-03) = 0.0001 x the usual pay's 3.407e+00 on the strafe output
+PASS 6. the worth lesson: lightning, rail and the rocket gift each its value less the best owned option's (the machine gun's counted): {2: -0.3, 1: -0.16, 0: 1.06}
+all passed

@@ -1,0 +1,35 @@
+# (tools/run/prestart.py, 20261213_2131) the pre-start test's copy of docs/runs/3.0g/run.toml: its name, 2 updates and its stop time differ
+# 3.0g's own file (docs/runs/3.0g/CARD.md; BUILD.md; WORKLOG.csv W-184 to W-195): 3.0d's end made 3.0g-shaped, on the carried trainer
+# (teacher/train/trainer30.py), with copies of the game played on. How to start and stop it: START.md beside this file. Built 12-13 (stage
+# G4, W-195); not started. The owner's word (W-194): a test run overnight, at most 40 updates, ending no later than 08:00 on 2026-12-14.
+# The trainer's other values are settings/train30.toml's (its [g30] table holds every 3.0g value of the card's hand-set table: the copies'
+# kinds, lengths, shares and caps, the credit term's form, cap and gate, the aim label's bounds; START.md lists them), the game's
+# settings/game.toml's (CLAUDE.md rule 6: no game setting here).
+
+[run]
+name = "duel_gru_3_0g_accept_20261213_2131"                  # the run folder: data/runs/duel_gru_3_0g (outside git)
+start = "data/runs/start_30g_from_30d"  # 3.0d's end made 3.0g-shaped (teacher/train/make_start_30g.py): policy.pt (the settings file's player
+#                                         block, SIDE_TABLES and COUNTERFACTUALS on; no side.wfade), opt.pt, metrics.jsonl (3.0d's record),
+#                                         snapshots/ (3.0d's league converted to list 30e, each under its own block), control_30d_end.pt
+updates = 2                            # the owner's test run (W-194, the design session's addition): at most 40 updates ...
+until = "2026-12-14 00:31"              # ... or this local time, whichever comes first. A PLACEHOLDER in the past: the design session sets it at the start
+#                                         (08:00 on 2026-12-14 at the latest, the owner's word); the start script refuses a stop time less than
+#                                         an hour away, so the run cannot start with this one
+
+[checks]                                # (card "The run", rule 21) 200 games (20 a map) every check_every (20) updates and at the end
+control = "data/runs/start_30g_from_30d/control_30d_end.pt"   # 3.0d's end converted to list 30e, under its own saved block (3.0d's),
+#                                         playing as itself (no side part): the one control
+label = "control_30d_end"
+procs = 12                              # the cores beside the trainer's eight (trainer_cpu_mask FF): the checks run there (checks/trainer_entry.py)
+early = [5, 10]                         # (card "The run": 100 games at updates 5 and 10) the run-updates checked before the first every-20 one ...
+early_games = 10                        # ... with this many games a map (10 a map on the ten maps: 100 games)
+
+[settings]                              # 3.0g's own values of trainer settings: every value 3.0d ended at (the card: "From 3.0d's end"), as 3.0f's
+move_aim = true                         # (3.0d's B) the movement-and-aim part beside the hands (version 3 in his save)
+move_aim_cost = 0.01                    # (3.0d's B) its size cost
+aim_dice_memory_ms = 127.0              # (3.0d's D) the aim's dice memory 3.0d ended at; written into his saves
+h2_cpay = 1.0                           # (3.0d's F) the item picker's pay is his whole pay, as 3.0d ended
+h2_choice_warm = 0                      # the item picker is not held still at the start
+lr_warm_start = 28635.88381752173       # the learning rate warms up again from the start, as 3.0d's, 3.0e's and 3.0f's did: 0.1 x lr at the start
+#                                         save's minute (3.0d's end's 'minutes') to the full lr 60 training minutes later (lr_warm)
+pull_floor = 0.01                       # 3.0d's 0.01 (the rail-only floor is deleted, G0)

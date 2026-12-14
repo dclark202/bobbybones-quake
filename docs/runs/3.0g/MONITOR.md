@@ -47,7 +47,15 @@ line in `trainer.log` for each.
 - **Weapon copies of a weapon he owns are left within 1 s on nearly every copy** (G3: 88 to 100%, median kept 6 to 9 frames; G4's card
   run 97%, median 7). The alarm will be on from update 1. It is the owner's open question (W-192: "let's monitor that"), not a fault of the
   run.
-- **"The enemy as his target in contact" was under 0.10 in every small run** (0.077 to 0.099). Its alarm is likely on from the start.
+- **"The enemy as his target in contact" was under 0.10 in every small run** (0.077 to 0.099) and at the pre-start's update 1 (its alarm
+  on), 0.124 at update 2.
+- **The pre-start's two updates at full size** (`pre_start/20261213_2135/`): weapon copies left within 1 s, owned 0.925 and 0.957, gifts
+  0.338 and 0.653 (median frames kept owned 6, gifts 116 then 9); the credit term's push against the usual pay's weapon 0.060 and 0.071,
+  fire 0.114 and 0.190, strafe 0.034 and 0.058, never capped, gated on under 0.4% of moments; the real option's chance moved by under 1%
+  in an update (p90 1.0002 weapon, 1.007 strafe); the critic's short value explained 0.44 then 0.60; idle copy slots 16.9%, 12.5%.
+- **The start check** (the save after the two updates against 3.0d's end, 200 games): 112-88, 56.0%, frag share 53.3%. His lightning hit
+  rate 0.429 (3.0d's end 0.422), lightning far owning rail or rockets 0.726 (0.667), damage a second under the enemy's lightning 116.9
+  (118.3), mega share 0.505 (0.442), all three owned loaded 0.078 (0.069).
 - **The critic that sees the truth starts new**; its alarm (short value worse than a constant) may be on in the first updates.
 - **A worker that meets a piece of the game's state the copy has no rule for lands no copy that frame** and says so
   (`FLAG (3.0g): worker <w> refused to copy` in `trainer.log`, `d30g.copies.refused`, the alarm `copies.refused`). The run goes on; the

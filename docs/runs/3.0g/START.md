@@ -69,6 +69,24 @@ to 150 minutes to finish, then stops anything left that names the run's folder a
 check took 32 minutes on the Windows machine on 20 cores; here it plays on the 12 cores beside the trainer's). Proved 12-13 by
 `tests/run_tools/until_end_proof.py` (a tiny run whose stop time was 6 minutes ahead: see W-195).
 
+## Measured at the pre-start (12-13, `pre_start/20261213_2135/`, W-195)
+
+| | Update 1 | Update 2 | 3.0f's on Windows (update 1, 2) |
+|---|---|---|---|
+| Steps a second | 5,550 | 7,078 | 3,378, 5,507 |
+| Rollout, learning (s) | 378, 287 | 442, 208 | 506, 637; 569, 259 |
+| Workers idle in the rollout (s, least and most of 30) | 217 to 274 | 272 to 354 | 166 to 217; 208 to 286 |
+| The card: torch's peak, held (GB); nvidia-smi's largest for the card | 11.35, 13.68 | 9.33, 11.05; 15.2 of 16 | 10.51, 14.18; 8.68, 10.22 |
+| Copy slots idle | 16.9% | 12.5% | |
+| Learner against played, largest | 0.0036 | 0.0009 | 0.0009, 0.0010 |
+
+An update takes about 6.5 to 7.5 minutes once the rollouts overlap (the rollout's 442 s): 40 updates take about 5 hours. The workers wait
+on the networks most of the rollout (the seats' step runs on the card in the trainer; the CPU trainer's one torch thread of G1 applies only
+without a card, `teacher/train/setup_layout30.py`, so nothing at full size runs on it). **Host memory:** the machine's 62 GB were full
+during the two updates (62.6 GB used at most, swap rising from 14.2 to 31.3 GB; the trainer's own resident memory 31.5 GB; about 20 GB
+used before it started, the desktop's programs among them). With a check beside the trainer (12 games at once) the run will use more swap.
+The 200-game check took 25 minutes on 20 processes.
+
 ## 3.0g's settings: each one changes by `settings/train30.toml` [g30] alone
 
 The owner (W-194, through the design session): every part of the copies changes by a setting, with no code edit and no new start save.

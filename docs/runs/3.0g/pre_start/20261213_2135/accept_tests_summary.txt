@@ -1,0 +1,47 @@
+prestart of run 3.0g (duel_gru_3_0g), 2026-12-13 21:35: the three tests of rule 20 and the check
+results folder: /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135
+no training run is going on this machine
+the pinned interpreter: /home/dac/gh/qlbot2/.venv/bin/python
+
+a. the "off = identical" replay tests (/home/dac/gh/qlbot2/docs/runs/3.0g/tools.toml):
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.g30.test_copies_exact docs/runs/3.0g/replay_small.toml > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_replay_test_copies_exact.log
+   tests.g30.test_copies_exact: exit 0 in 121 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.g30.test_start_30g > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_replay_test_start_30g.log
+   tests.g30.test_start_30g: exit 0 in 75 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.f30.test_learner_off_30f > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_replay_test_learner_off_30f.log
+   tests.f30.test_learner_off_30f: exit 0 in 1 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.g30.test_restarts > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_replay_test_restarts.log
+   tests.g30.test_restarts: exit 0 in 1 s (passed): all passed
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.g30.test_credit > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_replay_test_credit.log
+   tests.g30.test_credit: exit 0 in 1 s (passed): all passed
+
+b. the start script's dry run on /home/dac/gh/qlbot2/docs/runs/3.0g/run.toml with until = "2026-12-14 00:35" for the dry run, its bytes put back after
+   bash /home/dac/gh/qlbot2/tools/train30_start.sh -Run 3.0g -DryRun > /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_real_run_file_dryrun.log
+   exit 0: passed; the run file put back byte for byte: yes
+
+c. two updates at full size: /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_run.toml (run folder /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135)
+   write /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_run.toml: name = "duel_gru_3_0g_accept_20261213_2135", updates = 2, until = "2026-12-14 00:35"; every other byte the run file's
+   bash /home/dac/gh/qlbot2/tools/train30_start.sh -Run 3.0g -RunFile /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_run.toml -LogFile /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_start.log
+   wait (up to 90 min) for "update 2 done" in /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/trainer.log, or a Traceback / Error / REFUSED there, or its trainer gone
+   then stop, by their process ids, the test's reaper, its end check and anything else naming duel_gru_3_0g_accept_20261213_2135 or /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135/accept_run.toml (the trainer too if it has not exited 15 min after its last update)
+   the start script: exit 0
+     12-13 21:38:52 trainer started: 1080324, cores FF, log /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/trainer.log
+     12-13 21:38:52 reaper started: 1080584, watching trainer 1080324; its log /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/watch/reaper.log
+   the test's trainer: done: update 2 done: run-update 1
+   stopped 1080584 (and 0 below it): /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/tools/run/reaper.py /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135 --trainer-pid 1080324
+   stopped 1084585 (and 12 below it): /home/dac/gh/qlbot2/.venv/bin/python -m checks.trainer_entry /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135 /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/checks/u2
+   update 1 (run-update 0): kl 0.00848, played against learner log-probability mean 9.22e-06 largest 0.00361
+   update 2 (run-update 1): kl 0.00299, played against learner log-probability mean 3.45e-06 largest 0.000937
+
+d. the check of the save after the two updates (/home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/policy.pt) against the run's control (data/runs/start_30g_from_30d/control_30d_end.pt), 200 games as the run's checks play them, --procs 20 on every core
+   (the save after two updates, not the start folder's: the trainer writes the run's own settings into the saves it makes, so this save plays as the run will)
+   /home/dac/gh/qlbot2/.venv/bin/python -m checks.run --he /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/policy.pt --opp /home/dac/gh/qlbot2/data/runs/start_30g_from_30d/control_30d_end.pt --out /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135/prestart_check --games 20 --minutes 10.0 --procs 20 --label control_30d_end
+   the check: exit 0 in 25 min
+
+SUMMARY of the prestart of run 3.0g (20261213_2135); the go is the owner's:
+  replay       passed
+  dry run      passed
+  two updates  passed
+  check        112-88 (drawn 0), win rate 56.0%, frag share 53.3%
+  files: /home/dac/gh/qlbot2/docs/runs/3.0g/pre_start/20261213_2135
+  left on disk outside git: the test's run folder /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g_accept_20261213_2135 (and the checkouts apart named above)
