@@ -62,9 +62,24 @@ def chunk_restarts(ctx, u, chunk):
         return None
     dev = ctx.dev
     out = dict(t=RS["t"][k], b=b[k], h=RS["h"][k].to(dev))
-    out["bs"] = None if RS["bs"] is None else dict({n: v[k].to(dev) for n, v in RS["bs"].items()}, t=RS["t"][k], b=b[k])
+    kb = latest_in_window(RS["t"][k], b[k], int(ctx.BK))    # (G4: the brain's tick reads the latest copy's part and state alone)
+    out["bs"] = None if RS["bs"] is None else dict({n: v[k][kb].to(dev) for n, v in RS["bs"].items()}, t=RS["t"][k][kb], b=b[k][kb])
     out["h2"] = None if RS["h2"] is None else (RS["t"][k], b[k], RS["h2"]["s"][k].to(dev), RS["h2"]["valid"][k].to(dev))
     return out
+
+
+def latest_in_window(t, b, K):
+    """bool [k]: the restarts (frame t, seat b) that are the latest of their seat inside their tick's window of K frames. Two copies can
+    start on one seat inside one window (the first ended, the slot was free a frame, the next landed); the window's tick then reads the
+    later copy's stored part and state alone (3.0g G4: the brain's summaries added both parts, and the repeated row's state was taken
+    from either)"""
+    keep = torch.ones(len(t), dtype=torch.bool)
+    key = (t.long() // K) * 1_000_000 + b.long()
+    for i in range(len(t)):
+        same = (key == key[i]) & (t.long() > t[i].long())
+        if bool(same.any()):
+            keep[i] = False
+    return keep
 
 
 def gru_restart(rc):

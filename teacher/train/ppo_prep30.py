@@ -138,7 +138,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
-    lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
+    u.WKPRE_ = [lg_out_[..., TP.HAND_O:TP.HAND_O + TP.HAND_D].float() if f3 is not None else None]   # (3.0g G4) the weapon key's scores
+    lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # before the mask: the credit term moves a gift's key there (credit30g.loss)
     ab_ = pol.absent_of(ctx30.hsel(ctx, u.B_TABS, 1, chunk) if u.B_TABS is not None else None)   # (3.0e, change 19) the targets that led
     lg_out_ = TP.absent_mask(lg_out_, ab_)                   # nowhere on each frame, as the rollout's draw read them: the same mask
     if ctx.H2:

@@ -282,9 +282,14 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=N
         rb_ = [int(x) for x in restart[1].tolist()]
         rS_ = restart[2].to(s0.device, s0.dtype)
         rV_ = restart[3].to(v0.device, v0.dtype)
-        by_j = {}
-        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):
-            by_j.setdefault(t_ // K, []).append(r_)
+        by_j = {}                                            # (3.0g G4: two copies started on one seat inside one segment, the
+        last_ = {}                                           # first ended before the second: the segment's tick starts from the
+        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):        # later one's state alone; on the card index_copy with a repeated row
+            k_ = (t_ // K, b_)                               # kept either, the learner's item picker then differing from the played)
+            if k_ not in last_ or t_ > rt_[last_[k_]]:
+                last_[k_] = r_
+        for (j_, _b), r_ in last_.items():
+            by_j.setdefault(j_, []).append(r_)
     if fast:
         upre = pre(mod, U)                                       # [J, B, size] in one batched GEMM
         G = torch.cat([torch.ones_like(v0)[None], dn[:-1]], 0).view(J, K, B)
@@ -330,7 +335,8 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=N
         fr_, bb_, rr2_ = [], [], []                          # stored state: alive = its valid flag, then no reset since
         for r_, (t_, b_) in enumerate(zip(rt_, rb_)):
             f1_ = (t_ // K) * K + K
-            fr_ += list(range(t_, f1_))
+            f1_ = min([f1_] + [t2_ for t2_, b2_ in zip(rt_, rb_) if b2_ == b_ and t_ < t2_ < f1_])   # (G4: up to a later restart
+            fr_ += list(range(t_, f1_))                                                            # of the seat, which has its frames)
             bb_ += [b_] * (f1_ - t_)
             rr2_ += [r_] * (f1_ - t_)
             g_ = torch.cat([rV_[r_:r_ + 1].to(dn.dtype), dn[t_:f1_ - 1, b_]], 0)

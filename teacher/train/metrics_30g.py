@@ -22,10 +22,13 @@ term's readouts here.
                            mean_err, frames) on his copy frames and on the frames he learns from
 
 (3.0g G3) the learner's readouts, each with its alarm line (ALARM; an alarm is True in the record and printed as a FLAG line):
-  d30g.credit.<kind>.{moments,pushed,gated,push,applied,usual,ratio,capped_share}   the credit term (teacher/train/credit30g.py) by kind:
-                           the credited moments of the update's minibatches, those whose term pushed, those the gate stopped; its push on
+  d30g.credit.<kind>.{moments,pushed,gated,push,applied,usual,push_ratio,ratio,capped_share,gated_share,real_moved}   the credit term
+                           (teacher/train/credit30g.py; G4: each played option's scores moved by its advantage itself) by kind: the
+                           credited moments of the update's minibatches, those whose term pushed, those the gate stopped; its push on
                            the output's scores before and after the cap and the usual pay's on the same output (means a minibatch); the
-                           applied push over the usual's; the share of minibatches the cap bound. Alarm: capped on over half the
+                           push before the cap over the usual's, the applied push over the usual's; the share of minibatches the cap
+                           bound; the share of moments the gate stopped; the real option's chance at the last epoch's pass over its
+                           chance at the played weights (n, mean, p10, p90: how far an update moved it). Alarm: capped on over half the
                            minibatches, or pushing under 1% of the usual pay's (the card's "a kind's term stays under its alarm line")
   d30g.options.<kind>.{real,copies,critic_share,moments}   the credited options' mean values (pay units, the long share in): the real
                            match's, the copies'; the share of the values' size that is the critic's value at the end
@@ -50,7 +53,11 @@ term's readouts here.
   d30g.copies.weapon_left_by.{owned,gift}  the weapon copies that left the given weapon within 1 s, by a weapon he owned and a gift;
   d30g.copies.kept.{owned,gift}            the frames he kept the given weapon in hand before leaving it (quartiles; a copy that never
                            left counts its length). Alarm (the card's): over half of the weapon copies left within 1 s
-  d30g.alarms              the names of this update's alarms"""
+  d30g.copies.refused.{moments,frames,paths}  (G4) the moments a worker did not land because its game held a piece of state of no kind
+                           (game/match_copy.py UnknownState: the copy would not be exact), the worker-frames that happened on and the
+                           paths (up to 20). The run goes on with no copy landed on those frames; a FLAG line in trainer.log. Alarm: any
+  d30g.alarms              the names of this update's alarms
+  d30g.alarm_count         how many there are (the monitoring session's alarm reads it)"""
 import numpy as np
 import torch
 
@@ -59,9 +66,9 @@ PATHS = tuple("d30g.side_clip." + k for k in ("norm", "bound_share", "limit")) +
     "d30g.copies." + k for k in ("sampled", "credited", "cancelled", "spares", "copy_frames", "frame_share", "planned_share", "idle_share",
                                  "weapon_by_owned", "weapon_by_loaded", "given", "gifts", "ended", "early_share", "death_share",
                                  "weapon_left_1s", "his_copy_frames", "free_wait", "secs", "lp_copy", "lp_learnt", "weapon_left_by",
-                                 "kept", "uncredited")) + (
+                                 "kept", "uncredited", "refused")) + (
     "d30g.credit", "d30g.options", "d30g.critic", "d30g.aim", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms",
-    "d30g.en_contact", "d30g.weapons", "d30g.alarms")
+    "d30g.en_contact", "d30g.weapons", "d30g.alarms", "d30g.alarm_count")
 KEEP_ALARM = 0.97                                            # (the builder's value: a switch every 33 frames, under a second)
 SPREAD_ALARM = 5.0                                           # (the builder's value)
 CREDIT_CAPPED, CREDIT_LOW = 0.5, 0.01                        # (as 3.0f's f30_alarm_capped, f30_alarm_low)
@@ -116,6 +123,7 @@ def copies(u):
         ended=by(ended), early_share={k: (round(e / n, 4) if n else None) for k, e, n in zip(KINDS, c["early"], ended)},
         death_share={k: (round(e / n, 4) if n else None) for k, e, n in zip(KINDS, c["death"], ended)},
         weapon_left_1s=(round(c["w_left_1s"] / c["w_copies"], 4) if c["w_copies"] else None), his_copy_frames=by(c["his_frames"]),
+        refused=dict(moments=int(c.get("refused", 0)), frames=int(c.get("refused_frames", 0)), paths=list(c.get("refused_paths", []))),
         free_wait=dict(zip(("no_moment", "weapon_under_3_free", "over_share"), (int(x) for x in c["wait"]))),
         secs={k: round(float(v), 2) for k, v in c["secs"].items()},
         lp_copy=lx, lp_learnt=lg, uncredited=int(c.get("uncredited", 0)),
@@ -216,7 +224,10 @@ def record(ctx, u, rec):
                                              "owning_lightning_dry", "damage_taken_a_second_enemy_lightning", "enemy_lightning_frames")}
     if cp is not None and cp.get("weapon_left_1s") is not None and cp["weapon_left_1s"] > 0.5:
         alarms.append("weapon_left_1s")
+    if cp is not None and cp["refused"]["frames"] > 0:       # (G4) a worker's game held state of no kind: no copy landed on those frames
+        alarms.append("copies.refused")
     out["alarms"] = alarms
+    out["alarm_count"] = len(alarms)
     for a_ in alarms:
         print("FLAG (3.0g): the alarm {} is on".format(a_), flush=True)
     rec["d30g"] = out

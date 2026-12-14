@@ -308,7 +308,7 @@ def run_ppo_epochs(ctx, u):
                 stop_ = _aim_budget(ctx, u, chunk, ds, A, hm, isw * wgt)
                 X3 = f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp)
                 sig_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, stop=stop_)
-                sig_ = sig_ + CR30_.loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, u.CR_ACC)   # (3.0g G3) the credit terms
+                sig_ = sig_ + CR30_.loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, u.CR_ACC, epoch=epoch)   # (3.0g G3) the credit terms
                 if epoch == 0 and u.F30_MEM is None:         # (owner 12-13) one minibatch an update: the memory's gradient from each side
                     u.F30_MEM = _f30_memory_push(ctx, pg, sig_)
                 loss = loss + sig_ + _memory_cap(ctx, u, pg, sig_, hs_all)

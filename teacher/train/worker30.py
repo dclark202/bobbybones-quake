@@ -130,7 +130,11 @@ def _land(env, rec, msg, rng, E_):
     mom, wait = M30.sample(env, aux, ix, msg, pad, rng)
     pairs = [(m["m"], j) for m in mom for j in m["slots"]]
     gifts = [g for m in mom for g in m["gifts"]]
-    got = env.land(rec, pairs, gifts) if pairs else []
+    import match_copy as MC_
+    try:
+        got = env.land(rec, pairs, gifts) if pairs else []
+    except MC_.UnknownState as e_:                           # (3.0g G4) a piece of the game's state of no kind: nothing is landed this
+        return dict(moments=[], gifts=[], wait=wait.tolist(), refused=e_.paths[:20], refused_n=len(mom))   # frame, the trainer told
     return dict(moments=mom, gifts=got, wait=wait.tolist())
 
 

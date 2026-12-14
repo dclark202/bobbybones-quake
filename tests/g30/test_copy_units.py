@@ -113,6 +113,36 @@ def test_copy(frames):
     bad = [f for f, r in enumerate(res) if not all(r)]
     C.check(not bad, "copy_match: {} frames of the same actions, match 1's state, pay and inputs equal match 0's every frame{}".format(
         frames, "" if not bad else "; first not at frame {}: {}".format(bad[0], res[bad[0]])))
+    # (G4) a piece of state of no kind: copy_matches raises UnknownState before writing anything, and the worker's landing
+    # (teacher/train/worker30.py _land) lands nothing that frame and reports the path
+    v1 = MC.views_digest(env, [1])[1]
+    env.g4_probe_state = np.zeros(env.M)                     # (a made-up piece of the game's state no layout names)
+    try:
+        MC.copy_matches(env, [(0, 1)])
+        C.check(False, "copy_matches refuses a game holding state of no kind")
+    except MC.UnknownState as e_:
+        del env.g4_probe_state
+        C.check(MC.views_digest(env, [1])[1] == v1 and any("g4_probe_state" in p for p in e_.paths),
+                "copy_matches refuses a game holding state of no kind (UnknownState, paths {}) and writes nothing".format(e_.paths[:3]))
+    env.g4_probe_state = np.zeros(env.M)
+    from teacher.train import worker30 as W
+
+    class _M30:                                              # (a moment the sampler would give: match 0 into slot 1)
+        @staticmethod
+        def sample(env_, aux, ix, msg, pad, rng):
+            return [dict(m=0, slots=[1], gifts=[])], np.zeros(3, np.int64)
+    import teacher.train.moments30g as M30
+    s0 = M30.sample
+    M30.sample = _M30.sample
+    try:
+        rec = type("R", (), {"info": {"aux": np.zeros((env.n, len(E.AUX_COLS)), np.float32)}})()
+        out = W._land(env, rec, None, None, E)
+    finally:
+        M30.sample = s0
+        del env.g4_probe_state
+    C.check(out["moments"] == [] and out.get("refused_n") == 1 and any("g4_probe_state" in p for p in out.get("refused", []))
+            and MC.views_digest(env, [1])[1] == v1,
+            "the worker's landing with state of no kind: nothing landed, 1 moment reported refused with its path, the slot untouched")
 
 
 def main():

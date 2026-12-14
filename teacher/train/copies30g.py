@@ -134,7 +134,7 @@ class Copies:
                           given=np.zeros(NW, np.int64), gifts=np.zeros(NW, np.int64), ended=np.zeros(3, np.int64),
                           early=np.zeros(3, np.int64), death=np.zeros(3, np.int64), w_copies=0, w_left_1s=0,
                           his_frames=np.zeros(3, np.int64), wait=np.zeros(3, np.int64), uncredited=0,
-                          w_by=np.zeros((2, 2), np.int64), kept=[],
+                          w_by=np.zeros((2, 2), np.int64), kept=[], refused=0, refused_frames=0, refused_paths=[],
                           secs=dict(message=0.0, land=0.0, draw=0.0, frame=0.0, end=0.0))
         rs.G30_LANDED = np.zeros(N, bool)
 
@@ -180,6 +180,12 @@ class Copies:
             if not g:
                 continue
             rs.G30_CNT["wait"] += np.asarray(g["wait"], np.int64)
+            if g.get("refused"):                             # (3.0g G4) the worker's game held state of no kind: no copy landed this frame
+                rs.G30_CNT["refused"] += int(g.get("refused_n", 0))
+                rs.G30_CNT["refused_frames"] += 1
+                rs.G30_CNT["refused_paths"] = sorted(set(rs.G30_CNT["refused_paths"]) | set(g["refused"]))[:20]
+                print("FLAG (3.0g): worker {} refused to copy (the game holds state of no kind, game/match_layout.py): {} moments not "
+                      "landed; paths {}".format(w, int(g.get("refused_n", 0)), g["refused"][:5]), flush=True)
             gi = 0
             for m in g["moments"]:
                 ng = len(m["gifts"])

@@ -174,6 +174,17 @@ def copy_match(env, i, j):
     copy_matches(env, [(i, j)])
 
 
+class UnknownState(ValueError):
+    """(3.0g G4) the game holds a piece of state of no kind (game/match_layout.py, match_copy.HAND): a copy would not be exact. Raised before
+    anything is written; the worker's landing (teacher/train/worker30.py _land) catches it, lands nothing that frame and reports the paths
+    (the trainer's FLAG line and the readout d30g.copies.refused)"""
+
+    def __init__(self, paths):
+        super().__init__("copy_match: the game holds state of no kind (classify it: game/match_layout.py, match_copy.HAND): {}".format(
+            paths[:20]))
+        self.paths = list(paths)
+
+
 def copy_matches(env, pairs):
     """(3.0g G3: every copy of a frame with one walk of the game's state) the whole state of match i copied into match j of the same game,
     both seats, for each (i, j) of pairs, between frames (after a step and its observe) or where the frame's copies land (land: after the
@@ -193,8 +204,7 @@ def copy_matches(env, pairs):
     paths = sorted(MW.walk(env))
     unknown = sorted(p for p in paths if kind_of(p) in (None, "?"))
     if unknown:
-        raise ValueError("copy_match: the game holds state of no kind (classify it: game/match_layout.py, match_copy.HAND): {}".format(
-            unknown[:20]))
+        raise UnknownState(unknown)
     G = env.G
     for path in paths:
         kind = kind_of(path)
