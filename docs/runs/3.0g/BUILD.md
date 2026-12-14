@@ -233,3 +233,14 @@ he has answered.
   less his largest chance among the three keys on that frame (undecided frames first), the weight carried into nothing else;
   left out of the run whole (`g30_strafe_on`) if G4's four-dice test shows no signal.
 - **Click fire** (decided): at most 0.20 of the copy slots' frames, as built in G2; unused slots go to weapon copies.
+
+## After G3's report (design session, 12-13 night): the credit term's size
+
+G3's small run read the credit term at 0.0001 to 0.004 of the usual pay's push on the same output: a played option's score
+moved by his chance of it times its advantage, and his chance of a weapon not in hand is about one in a thousand. The term is
+right in direction and near zero in size exactly where he is most set in his ways. Built in G4: each played option's score
+moves by its advantage itself (its value less the played options' average under his real chances), not times its chance;
+divided by the minibatch's advantage spread as before; the gate on the real option's chance ratio (the PPO clip) and the cap
+of 3 against the usual pay's push stay, and are now what bounds it; no multiplier. A gift takes part like an owned option.
+This is the same lesson with the softmax's own flattening taken out (the natural-gradient form). Told to the owner the same
+night. Weapon copies he leaves within 1 s (88% to 100% for an owned weapon with learning on) are put to him separately.
