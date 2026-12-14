@@ -213,3 +213,20 @@ he has answered.
   chance (the F test at 1%), and signal against noise is at least 16 divided by the kind's effective moments over five
   updates. Not "different options against repeat copies", which the card first said.
 - **Plasma** has no aim label and no copies; it learns from the usual pay alone. Said in `DEVIATIONS.md`.
+
+## The owner's answers to the review's points (W-192, 12-13 evening) and what G2 left for G3
+
+- **The old weapon scores are not faded** (his words: "they stay separate and get added with regularization, that's
+  standard"). `side.wfade`, its schedule and the "faded to 0" save path are deleted (rule 7). The weapon key's scores are
+  the old ones plus the chooser's; the old ones are unfrozen and learn; the chooser's add carries a pull toward zero.
+- **A critic that sees the truth values a copy at its end** (rule 11; his words: "this would be 'the critic' or something
+  like it"). Training only: a part that reads the simulator's truth for both seats (stacks, places, speeds, weapons, ammo,
+  reload clocks, the items' clocks, the long-horizon win value's truth inputs), learns the same short and long returns as
+  his value outputs on every learnt frame, and gives the value at each copy's end and at the real option's end. It is not
+  saved into what plays and the server never loads it.
+- **The aim label** is called close, not exact, on the card (the design session words it).
+- **From G2:** copy frames become ordinary learnt frames, each copy's memories restarted from the stored ones (his memory,
+  the brain's state and its half-filled tick, the item picker's), so the learner's log-chance equals the played one on copy
+  frames as on real ones; the gift reaches his inputs on the given frame, not a frame late (DEVIATIONS 23 closed); a copy
+  lands with the step message and the game's state is walked once per message.
+- **Open with the owner, not built until he answers:** strafe copies' length and sampling; click fire's share.
