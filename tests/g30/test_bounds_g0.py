@@ -1,5 +1,6 @@
 """(3.0g, stage G0; CLAUDE.md rule 8; docs/runs/3.0g/BUILD.md G0 item 2) The two new bounds do what their names say, on 3.0f's start save
-(data/runs/start_30f_from_30d/policy.pt, the network 3.0g starts from), on the CPU, seconds. Feeds the decision: may stage G3 build the
+(G3: data/runs/duel_gru_3_0g_tiny_g3_start/policy.pt, 3.0f's start with the deleted fade's buffer taken out: tests/g30/g3_tiny_start.py),
+on the CPU, seconds. Feeds the decision: may stage G3 build the
 aim label's new bounds on these two, and the run start with them?
 
     python -m tests.g30.test_bounds_g0
@@ -8,10 +9,11 @@ aim label's new bounds on these two, and the run start with them?
    hold no side weight; with a side gradient 40 times the limit, clip_side scales the side part's gradient to the limit exactly and
    touches no other gradient, and the main clip's norm is the same with the side gradient as without it (the side part is out of the main
    step limit); with a side gradient under the limit, nothing changes.
-2. The aim's pull (g30_aim_pull; ppo_epoch30._f30_decays, setup_net30.G30_AIM_PULL_PFX): the aim's shared layers moved off their
-   anchors are moved back by exactly lr x g30_aim_pull x (their distance) in one call, every other pulled or decayed weight by its own
-   rule (f30_read_pull, f30_weapon_decay, f30_chooser_decay) and nothing else; the pulled set is the aim's hidden layer, its shared final
-   layer and its hidden layer's weight on the row, nothing more.
+2. The aim's pull (g30_aim_pull; ppo_epoch30._f30_decays, setup_net30.G30_AIM_PULL_PFX; corrected in G3): every layer that writes the
+   aim's scores moved off its anchor is moved back by exactly lr x g30_aim_pull x (its distance) in one call, every other pulled or decayed
+   weight by its own rule (f30_read_pull, f30_weapon_decay on the triggers' per-weapon layers, G3's g30_chooser_pull on the chooser's last
+   layer toward zero) and nothing else; the pulled set is the aim's hidden layer and shared final layer, the row's weight, the nine
+   per-weapon final layers and the version-3 aim reading layer, nothing more.
 3. The aim pull's readout (teacher/train/metrics_30g.py aim_pull): its distance, start size and their ratio against a hand computation;
    0 at the anchors."""
 import os
@@ -27,7 +29,7 @@ from tests.d30 import common as C  # noqa: E402
 def _net():
     import torch
     from teacher import policy_check as PC
-    path = os.path.join(C.main_checkout(), "data", "runs", "start_30f_from_30d", "policy.pt")
+    path = os.path.join(C.main_checkout(), "data", "runs", "duel_gru_3_0g_tiny_g3_start", "policy.pt")
     ck = torch.load(path, weights_only=False, map_location="cpu")
     net = PC.net_of(ck)
     PC.load_net(net, ck["model"])
@@ -74,10 +76,10 @@ def part2(net):
     from teacher.train import ppo_epoch30 as PE
     from teacher.train import setup_net30 as SN
     names = [n_ for n_, _ in net.named_parameters() if n_.startswith(SN.G30_AIM_PULL_PFX)]
-    want = sorted(["move_aim.aim.0.weight", "move_aim.aim.0.bias", "move_aim.aim.2.weight", "move_aim.aim.2.bias", "move_aim.wrow.aim_in"])
-    C.check(sorted(names) == want, "2. the aim's pulled layers are its hidden layer, its shared final layer and the row's weight: {}".format(
-        sorted(names)))
-    a = types.SimpleNamespace(g30_aim_pull=10.0, f30_read_pull=0.01, f30_chooser_decay=0.01, f30_readout_decay=0.01, f30_weapon_decay=0.01)
+    want = sorted(["move_aim.aim.0.weight", "move_aim.aim.0.bias", "move_aim.aim.2.weight", "move_aim.aim.2.bias", "move_aim.wrow.aim_in",
+                   "move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.v3.read_aim.weight", "move_aim.v3.read_aim.bias"])
+    C.check(sorted(names) == want, "2. the aim's pulled layers are every layer that writes its scores: {}".format(sorted(names)))
+    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, g30_chooser_pull=0.2, f30_readout_decay=0.01, f30_weapon_decay=0.01)
     lr = 1e-4
     opt = torch.optim.SGD(list(net.parameters()), lr=lr)
     anchor = {n_: p_.detach().clone() for n_, p_ in net.named_parameters() if n_.startswith(SN.F30_PULL_PFX + SN.G30_AIM_PULL_PFX)}
@@ -96,15 +98,14 @@ def part2(net):
     for n_, p_ in net.named_parameters():
         b_ = before[n_]
         if n_.startswith(SN.G30_AIM_PULL_PFX):
-            w_ = b_ - lr * 10.0 * (b_ - anchor[n_])
-        elif n_.startswith("move_aim.v3.ch_"):
-            w_ = b_ * (1.0 - lr * 0.01)
+            w_ = b_ - lr * 0.2 * (b_ - anchor[n_])
+        elif n_.startswith("move_aim.v3.ch_out."):
+            w_ = b_ * (1.0 - lr * 0.2)
         elif n_ in anchor:
             w_ = b_ - lr * 0.01 * (b_ - anchor[n_])
         elif n_.startswith(("ahead.x30f.", "belief.shots.", "head2.xinp.")):
             w_ = b_ * (1.0 - lr * 0.01)
-        elif n_ in ("move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.wrow.fire_w", "move_aim.wrow.fire_b", "move_aim.v3.click.fire_w",
-                    "move_aim.v3.click.fire_b"):
+        elif n_ in ("move_aim.wrow.fire_w", "move_aim.wrow.fire_b", "move_aim.v3.click.fire_w", "move_aim.v3.click.fire_b"):
             f_ = (1.0 - lr * 0.01 * share).to(b_.dtype)
             w_ = b_ * f_.reshape((-1,) + (1,) * (b_.dim() - 1))
         else:
@@ -114,9 +115,9 @@ def part2(net):
     moved = [n_ for n_ in names if float((net.get_parameter(n_) - before[n_]).abs().max()) > 0]
     dist0 = float(sum(float(((before[n_] - anchor[n_]) ** 2).sum()) for n_ in names)) ** 0.5
     dist1 = float(sum(float(((net.get_parameter(n_).detach() - anchor[n_]) ** 2).sum()) for n_ in names)) ** 0.5
-    C.check(not bad and len(moved) == len(names) and abs(dist1 / dist0 - (1.0 - lr * 10.0)) < 1e-6,
-            "2. one call of the decays: the aim's shared layers' distance from their anchors {:.6f} -> {:.6f} (x {:.7f}, 1 - lr x 10 = {:.7f}); "
-            "every other weight by its own rule ({} differ)".format(dist0, dist1, dist1 / dist0, 1.0 - lr * 10.0, bad[:5]))
+    C.check(not bad and len(moved) == len(names) and abs(dist1 / dist0 - (1.0 - lr * 0.2)) < 1e-7,
+            "2. one call of the decays: the aim layers' distance from their anchors {:.6f} -> {:.6f} (x {:.9f}, 1 - lr x 0.2 = {:.9f}); "
+            "every other weight by its own rule ({} differ)".format(dist0, dist1, dist1 / dist0, 1.0 - lr * 0.2, bad[:5]))
     return ctx
 
 

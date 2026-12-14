@@ -26,7 +26,7 @@ from teacher.train import game30 as _game30  # noqa: E402,F401  (puts game/ on t
 from dice import SeatDice  # noqa: E402  (3.0g G1a: game/dice.py, the seats' dice)
 
 
-SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux")   # (each worker's large arrays: in its shared-memory
+SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux", "truth")   # (truth, 3.0g G3: the critic's)   # (each worker's large arrays: in its shared-memory
 #                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
 #                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
@@ -59,6 +59,9 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
         return
     kf_n = torch.from_numpy(g["keep_feat"].astype(np.float32)).to(dev)
     chg_ = kf_n[:, 2] != rs.HD_["kf"][:, 2]
+    lnd_ = getattr(rs, "G30_LANDED", None)                   # (3.0g G3) a copy landed in this step: the slot's records of the frame are not
+    if lnd_ is not None and lnd_.any():                      # its own (no change of target, no lever row counted there)
+        chg_ = chg_ & ~torch.from_numpy(lnd_).to(dev)
     rs.b_hchg[t] = chg_ & ~rs.b_hfr[t]
     dec_h = rs.b_hfr[t] | chg_
     mine_h = (~ctx.snap_players) if has_snaps else torch.ones(ctx.N, dtype=torch.bool, device=dev)
@@ -101,6 +104,8 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
             except Exception:
                 ctx.ck_fail()
     ev_f = rs.b_hon[t] & (live > 0) & dec_h & rs.MINE_F
+    if lnd_ is not None and lnd_.any():
+        ev_f = ev_f & ~torch.from_numpy(lnd_).to(dev)
     if bool(ev_f.any()):
         em_ = torch.nonzero(ev_f, as_tuple=True)[0]
         la_e = rs.FG_["levadd"][em_]
@@ -118,6 +123,8 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
 def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
     dev = ctx.dev
     ks_ = torch.from_numpy(g["key_set"].astype(np.int64)).to(dev)
+    lnd_ = getattr(rs, "G30_LANDED", None)                   # (3.0g G3) a copy landed in this step: the slot's key sets are the copy's, not
+    okl_ = None if (lnd_ is None or not lnd_.any()) else ~torch.from_numpy(lnd_).to(dev)   # its own last frame's (not checked there)
     dec, live, lo = rs.b_dec[t], rs.b_live[t], rs.b_lo[t]
     jcode = rs._jcode
     av_ = TP.jump_only(act[:, ctx.V_HEAD], jcode)
@@ -126,9 +133,10 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
     for c_, j_ in enumerate(ctx.KS_HEADS):
         v_ = rs.b_act[t, :, j_].to(dev)
         if j_ == ctx.V_HEAD:
-            rs.KS_BAD[1] += (jcode != 1).sum()
+            rs.KS_BAD[1] += ((jcode != 1) if okl_ is None else (jcode != 1) & okl_).sum()
         one_ = ks_[:, c_] == (torch.ones_like(v_) << v_.clamp(0, ctx.ACTION_DIMS[j_] - 1))
-        rs.KS_BAD[0] += (((ks_[:, c_] >> v_.clamp(0, ctx.ACTION_DIMS[j_] - 1)) & 1) == 0).sum()
+        bad_ = ((ks_[:, c_] >> v_.clamp(0, ctx.ACTION_DIMS[j_] - 1)) & 1) == 0
+        rs.KS_BAD[0] += (bad_ if okl_ is None else bad_ & okl_).sum()
         cv_ = torch.where(one_, v_, TP.KS_CODE + ks_[:, c_])
         rs.b_act[t, :, j_] = cv_.to(rs.b_act.device)
         lps[j_] = ds[j_].log_prob(cv_)
@@ -139,7 +147,7 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
         lp_ if m_ is None else lp_ * m_
         for lp_, m_ in zip(lps, hm_)
     )
-    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) the given or concerned output's own term of the joint log-chance
+    if getattr(ctx, "G30", None) is not None:                # (3.0g G3) the given or concerned output's own term: the learner leaves it out
         ctx.G30.after_logp(rs, t, lps, hm_)
     rs.b_lr[t] = torch.from_numpy(g["legs_raw"]).to(dev)
     with torch.no_grad():
@@ -196,17 +204,21 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         lgn_ = lgl_.float().cpu().numpy()
         tp2_ = time.perf_counter()
         rs.RP_["legs_net"] += tp2_ - tp1_
+        g30m_ = G30.step_message(ctx, rs, rs.LG_PLAY) if G30 is not None else None   # (3.0g G3) the next frame's moments' part
         for w_, p in enumerate(pipes):
             w0, w1 = ctx.w_off[w_], ctx.w_off[w_ + 1]
             p.send(("step", (an[w0:w1], lgn_[w0:w1], rs.TOK_.answer_rows(w0, w1), (t + 1) % BK == 0,
-                             fsn_[w0:w1] if fsn_ is not None else None)))
+                             fsn_[w0:w1] if fsn_ is not None else None, g30m_[w_] if g30m_ is not None else None)))
         tp3_ = time.perf_counter()
         rs.RP_["send"] += tp3_ - tp2_
         res = [p.recv() for p in pipes]
         tp4_ = time.perf_counter()
         rs.RP_["wait"] += tp4_ - tp3_
         g = _gather(ctx, res)
+        if G30 is not None:                                  # (3.0g G3) the moments the workers landed inside this step
+            G30.after_reply(ctx, rs, res)
         rs.obs, rs.wrows, rs.waim, rs.legs_x, rs.aux = g["obs"], g["wrows"], g["waim"], g["legs_x"], g["aux"]
+        rs.truth = g["truth"]                                # (3.0g G3) the next frame's truth the critic reads
         rs.tabsent = g["tabsent"]                            # (3.0e, change 19) the next frame's targets that lead nowhere
         if ctx.SHM_F30:                                      # (3.0f, stage S5) the next frame's side tables, perceived shots; the lost fights
             rs.f30_arr = {k_: g[k_] for k_ in ctx.SHM_F30}
@@ -319,6 +331,8 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.b_val[T] = vT_
         rs.b_val2[T] = net.v2(net.zl)
     rs.b_aux[T] = torch.from_numpy(rs.aux)
+    if getattr(rs, "b_truth", None) is not None:
+        rs.b_truth[T] = torch.from_numpy(rs.truth).half()
     rs.b_bel[T] = torch.from_numpy(np.ascontiguousarray(rs.obs[:, ctx.BEL_IX], dtype=np.float32))
     ctx.TRK_G[0] = ctx.TRK_G0[upd] + T
     TRK_NB = TRK_CB = TRK_CT = TRK30_ = None
@@ -340,6 +354,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     t_done = time.time()
     G30R_ = G30.end_rollout(ctx, rs, T) if G30 is not None else None   # (3.0g G2) the credited moments, the copies' starts, the counts
     C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, tabsent=rs.tabsent, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
+             truth=rs.truth,
              rjl=rs.rjl, fing=rs.FING_, dice=rs.DICE_, dice_z=rs.DZ_, dice_reset=rs.DRES_, f30=rs.f30_arr, f30_lost=rs.F30_LOST)
     F30R_ = None
     if rs.F30:                                               # (3.0f, stage S5) what the learner reads of the 3.0f network's frames
@@ -348,7 +363,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         C["f30_gs"] = rs.F30_GS
         F30R_ = dict(trow=rs.f_trow, terow=rs.f_terow, tsit=rs.f_tsit, known=rs.f_known, nv=rs.F30_NV, efp=rs.f_efp, shot=rs.f_shot,
                      ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, price=rs.f_price,
-                     wfade=float(net.side.wfade), town=rs.F30_TOWN, x30=rs.FX30_,
+                     town=rs.F30_TOWN, x30=rs.FX30_,
                      lab=f30_labels(ctx, T), secs=dict(rs.F30_SECS))
         F30R_["secs"]["labels"] = time_.perf_counter() - t_lb
 
@@ -419,5 +434,5 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, b_tabs=rs.b_tabs, b_wpn=rs.b_wpn, b_wrow=rs.b_wrow, b_waft=rs.b_waft, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
         f30=F30R_, trk30f=TRK30_,
         g30=G30R_, b_gst=getattr(rs, "b_gst", None), b_gmark=getattr(rs, "b_gmark", None), b_gout=getattr(rs, "b_gout", None),
-        b_glp=getattr(rs, "b_glp", None), b_dgame=getattr(rs, "b_dgame", None),
+        b_dgame=getattr(rs, "b_dgame", None), b_truth=getattr(rs, "b_truth", None), b_glp=getattr(rs, "b_glp", None),
     )

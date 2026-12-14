@@ -17,6 +17,8 @@ from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
 from teacher.train import aux_labels30 as AL_
+from teacher.train import credit30g as CR30_
+from teacher.train import learn30g as L30G_
 from teacher.train import ctx30, settings30
 from teacher.train import move_aim as MA_
 from teacher.train.pre_rollout30 import launch, trz_lesson_w, ah_lesson_w, trk_lesson_w
@@ -31,8 +33,6 @@ def played_at(ctx, u):
     if ctx.RF:
         pol.rfg = u.RFG_R
     pol.turn_mid_g = u.TMG_R
-    if getattr(u, "F30R", None) is not None:                  # (3.0f) the old weapon scores' share the rollout played (ANSWERS 5)
-        pol.side.wfade.fill_(float(u.F30R["wfade"]))
 
 
 def f30_tables(ctx, u, chunk, xs_):
@@ -97,6 +97,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     as played), the every-frame part on his memory before each frame (its lesson); what the signals read left in u.F3X[0]"""
     pol, dev, T = ctx.pol, ctx.dev, ctx.T
     f3 = {} if (getattr(u, "F30R", None) is not None and pol.plays_f30()) else None
+    rc = L30G_.chunk_restarts(ctx, u, chunk)                 # (3.0g G3) the copies' starts among these seats: their stored memories
+    u.RC_ = [rc]
     xs_ = ctx30.hsel(ctx, u.b_obs, 0, chunk).float().transpose(0, 1).contiguous()
     if xs_over is not None:
         xs_ = xs_over.float()
@@ -116,7 +118,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     eg_ = e_ + dadd_
     if ctx.H2:
         ho2_ = head2_.seq(pol.head2, ctx.H2L, ctx30.hsel(ctx, u.B_U2, 1, chunk).float(), 1.0 - u.b_done[:, chunk],
-                          u.H2_S0V0[0][chunk], u.H2_S0V0[1][chunk], plan_grad=ctx.a.h2_plan_grad)
+                          u.H2_S0V0[0][chunk], u.H2_S0V0[1][chunk], plan_grad=ctx.a.h2_plan_grad,
+                          restart=(rc["h2"] if rc is not None else None))
         if u.HO_[2]:
             with torch.no_grad():
                 ho2_["gin_share"] = ho2_["gin"].float().norm(dim=-1).mean() / (eg_.float().norm(dim=-1).mean() + 1e-8)
@@ -128,9 +131,10 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         u.HO2_[0] = ho2_
     if f3 is not None:                                       # (3.0f) the side features' add to his memory's input (after every add, as the step)
         eg_ = eg_ + pol.side.mem(f3["sf"])
-    hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
+    hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev),
+                      restart=L30G_.gru_restart(rc))
     lg_in_ = h2pi_(ctx, u, hs_a, f3)
-    if f3 is not None:                                       # (3.0f, card 3a) the weapon key: the old scores x wfade + the chooser's
+    if f3 is not None:                                       # (3.0f, card 3a; 3.0g G3) the weapon key: the old scores + the chooser's
         lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
@@ -155,8 +159,7 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
                                                                  ctx.TURN_T, ctx.PITCH_T, row=wr_, wpn=wp_, after=wa_, rd=f3["rd"],
                                                                  click_base=f3["cb"], ready=f3["ready"])
     if f3 is not None:                                       # (3.0f, card 3d) the every-frame part on his memory before each frame (its lesson)
-        dn_ = u.b_done[:, chunk]
-        hp_ = torch.cat([hh[None].to(hs_a.dtype), hs_a[:-1] * (1.0 - dn_[:-1])[..., None]], 0)
+        hp_ = L30G_.h_before(hh, hs_a, u.b_done[:, chunk], rc)   # (3.0g G3: a copy's first frame reads its stored memory)
         bt3_ = ctx30.hsel(ctx, u.B_BTOK, 0, chunk).transpose(0, 1).float()
         f3["efp"] = pol.side.efp(hp_, bt3_, f3["trow"], f3["terow"], f3["tsit"])
         f3["hs"] = hs_a
@@ -167,13 +170,21 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
 
 
 def _gae(ctx, u):
+    """the advantages (GAE) of the usual pay and of the long value's two horizons; (3.0g G3) on a copy's last frame whose game did not end
+    there (u.G30_CUT) the trace stops and the next frame's value is the critic that sees the truth's (u.G30_BOOT, u.G30_BOOT2)"""
     a, dev, T, N, gamma, lam = ctx.a, ctx.dev, ctx.T, ctx.N, ctx.gamma, ctx.lam
+    cut = getattr(u, "G30_CUT", None)
     adv = torch.zeros(T, N, device=dev)
     last = torch.zeros(N, device=dev)
     for t in reversed(range(T)):
         nonterm = 1.0 - u.b_done[t]
-        dl = u.b_rew[t] + gamma * u.b_val[t + 1] * nonterm - u.b_val[t]
-        last = dl + gamma * lam * nonterm * last
+        nv = u.b_val[t + 1]
+        tr = nonterm
+        if cut is not None:
+            nv = torch.where(cut[t] > 0.5, u.G30_BOOT[t], nv)
+            tr = nonterm * (1.0 - cut[t])
+        dl = u.b_rew[t] + gamma * nv * nonterm - u.b_val[t]
+        last = dl + gamma * lam * tr * last
         adv[t] = last
     ret = adv + u.b_val[:T]
     long_c = 1.0
@@ -182,8 +193,13 @@ def _gae(ctx, u):
     g2 = torch.tensor([gamma, a.long_gamma], device=dev)
     for t in reversed(range(T)):
         nt2 = (1.0 - u.b_done[t])[:, None]
-        dl2 = u.b_rl[t][:, None] + g2 * u.b_val2[t + 1] * nt2 - u.b_val2[t]
-        last2 = dl2 + g2 * lam * nt2 * last2
+        nv2 = u.b_val2[t + 1]
+        tr2 = nt2
+        if cut is not None:
+            nv2 = torch.where(cut[t][:, None] > 0.5, u.G30_BOOT2[t], nv2)
+            tr2 = nt2 * (1.0 - cut[t])[:, None]
+        dl2 = u.b_rl[t][:, None] + g2 * nv2 * nt2 - u.b_val2[t]
+        last2 = dl2 + g2 * lam * tr2 * last2
         adv2[t] = last2
     ret2 = adv2 + u.b_val2[:T]
     long_gap = float((adv2[..., 1] - adv2[..., 0]).abs().mean() / (adv.abs().mean() + 1e-8))
@@ -194,7 +210,10 @@ def _gae(ctx, u):
 
 
 def f30_masks(u, chunk, hm):
-    """(3.0f, card 3c) the fire output left out on a click weapon's frames forced off (the stored fire_mask), on the head masks hm"""
+    """(3.0f, card 3c) the fire output left out on a click weapon's frames forced off (the stored fire_mask), on the head masks hm; (3.0g
+    G3) each given or concerned output left out on its frames (teacher/train/learn30g.py head_mask)"""
+    if getattr(u, "B_GMARK_D", None) is not None:
+        hm = L30G_.head_mask(hm, u.B_GMARK_D.index_select(1, chunk), u.B_GOUT_D.index_select(1, chunk), len(hm))
     if getattr(u, "F30R", None) is None:
         return hm
     fm_ = u.F30R["mask"][:, chunk].float()
@@ -281,6 +300,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         l_ = ctx.WAY_STORE.setdefault(m_, {}).setdefault((f_, t_), [])
         l_.append(p_)
         del l_[:-ctx.WAY_KEEP]
+    u.G30 = R.get("g30")                                     # (3.0g G2) the copies' records and counts (teacher/train/copies30g.py)
+    _g30_unpack(ctx, u, R)                                   # (3.0g G3) the copies' marks, the memories at their starts, the credited moments
     u.mins, u.LIVE_REC, u.close_p, u.seek_now = RM["mins"], RM["live_rec"], RM["close_p"], RM["seek_now"]
     u.R_VA, u.R_SN, u.R_NS = RM["vs_anchor"], RM["has_snaps"], RM["n_snaps"]
     u.PEND = None
@@ -318,6 +339,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         for chunk, ch_h in zip(torch.arange(N, device=dev).chunk(_px_merges), torch.arange(N).chunk(_px_merges)):
             ctx.CHK_[:] = [ch_h, chunk]
             lg_, v_, _, v2_ = seq_pass(ctx, u, chunk, u.h0[chunk])
+            CR30_.capture_prox(ctx, u, chunk, lg_)           # (3.0g G3) the credited options' chances at the played weights (the gate)
+            _g30_weapon_readouts(ctx, u, chunk)
             hm_ = f30_masks(u, chunk, head_masks(ctx, u.b_dec[:, chunk], u.b_live[:, chunk], u.b_lo[:, chunk], u.b_act[:, chunk]))
             lp_ = 0
             for j, dd in enumerate(TP.dists(lg_)):
@@ -346,8 +369,9 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                  float(((r_ > a.overlap_is_cap).float() * w_).sum() / w_.sum().clamp(min=1.0)),
                  float(((r_ < 1.0 / a.overlap_is_cap).float() * w_).sum() / w_.sum().clamp(min=1.0)), time.time() - t_px]
         u.b_val[:T], u.b_val2[:T] = V_PX, V2_PX
-    u.G30 = R.get("g30")                                     # (3.0g G2) the copies' records and counts (teacher/train/copies30g.py)
+    _g30_boot(ctx, u)                                        # (3.0g G3) the copies' cuts valued by the critic that sees the truth
     u.adv, u.ret, u.ret2, u.long_c, u.long_gap = _gae(ctx, u)
+    _g30_after_gae(ctx, u)                                   # (3.0g G3) the options' values; the critic's lesson; the worth lesson's rows
     with torch.no_grad():
         lw_, NF_ = u.b_w > 0, {}
         for nm_x, x_ in (("logp", u.b_logp), ("logp_prox", u.LP_PX), ("adv", u.adv), ("ret", u.ret), ("rew", u.b_rew), ("val", u.b_val[:T])):
@@ -402,6 +426,77 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
     u.loss_acc = torch.zeros(4, dtype=torch.float64, device=dev)   # (the last epoch's PPO term, value loss, entropy, minibatches)
     u.klh = torch.zeros(len(ctx.ACTION_DIMS), dtype=torch.float64, device=dev)
     return u
+
+
+def _g30_weapon_readouts(ctx, u, chunk):
+    """(3.0g G3, readouts at the played weights) the share of his learnt frames he keeps the weapon in hand from the frame before (the weapon
+    that played: B_WPN), and the chooser's scores' spread (its largest less its smallest score among the three main weapons), summed into
+    u.G30_WR [kept, frames, spread sum, frames]"""
+    f3 = u.F3X[0]
+    if f3 is None or u.B_WPN is None or getattr(u, "G30", None) is None:
+        return
+    with torch.no_grad():
+        if getattr(u, "G30_WR", None) is None:
+            u.G30_WR = torch.zeros(4, dtype=torch.float64)
+        w_ = (u.b_w[:, chunk] > 0)
+        wp_ = u.B_WPN[:, chunk].long()
+        pair = w_[1:] & w_[:-1] & (u.b_done[:-1, chunk] < 0.5)
+        u.G30_WR[0] += float(((wp_[1:] == wp_[:-1]) & pair).sum())
+        u.G30_WR[1] += float(pair.sum())
+        cs = f3["cs"][..., list(CR30_.MAIN_W)]
+        u.G30_WR[2] += float(((cs.max(-1).values - cs.min(-1).values) * w_).sum())
+        u.G30_WR[3] += float(w_.sum())
+
+
+def _g30_unpack(ctx, u, R):
+    """(3.0g G3) what the learner reads of the copies: the frames' marks on the card (the given or concerned outputs left out: f30_masks),
+    the memories at the copies' starts (learn30g.restarts: seq_pass restarts there), his value outputs' lesson left out on a copy's given
+    frame (VMASK), the truth the critic reads, the credited moments (credit30g.records)"""
+    u.B_GMARK_D = u.B_GOUT_D = u.G30_RS = u.VMASK = u.CR = u.G30_CUT = u.G30_WR = None
+    u.b_truth = R.get("b_truth")
+    if R.get("b_gmark") is None:
+        return
+    dev = ctx.dev
+    u.B_GMARK_D, u.B_GOUT_D = R["b_gmark"].to(dev), R["b_gout"].to(dev)
+    u.b_logp = L30G_.played_logp(u.b_logp, R["b_glp"], u.B_GMARK_D, u.B_GOUT_D)   # (the given output left out of the played joint too)
+    u.VMASK = L30G_.value_mask(u.B_GMARK_D, u.B_GOUT_D)
+    u.G30_RS = L30G_.restarts(R)
+    u.CR = CR30_.records(u)
+
+
+def _g30_boot(ctx, u):
+    """(3.0g G3) u.G30_CUT [T, N] (a copy's last frame whose game did not end there) and the critic's values at the next frame of each:
+    G30_BOOT [T, N] (the short) and G30_BOOT2 [T, N, 2] (the long value's two), read by _gae"""
+    C = getattr(ctx, "CRITIC", None)
+    if u.B_GMARK_D is None or C is None:
+        return
+    dev = ctx.dev
+    cut = L30G_.cut_frames(u.B_GMARK_D, u.R["b_dgame"]).to(dev)
+    u.G30_CUT = cut
+    u.G30_BOOT = torch.zeros_like(u.b_rew)
+    u.G30_BOOT2 = torch.zeros(u.b_rew.shape + (2,), device=dev)
+    t_, s_ = torch.nonzero(cut > 0.5, as_tuple=True)
+    if len(t_):
+        V = C.values(u.b_aux, u.b_truth, (t_ + 1).cpu(), s_.cpu()).to(dev)
+        u.G30_BOOT[t_, s_] = V[:, 0]
+        u.G30_BOOT2[t_, s_] = V[:, 1:]
+
+
+def _g30_after_gae(ctx, u):
+    """(3.0g G3) the credited options' values (credit30g.q_values), the critic's lesson on this update's returns (critic30g: every learnt frame
+    but a copy's given frame, the held-out seats left out) and the worth lesson's rows (credit30g.worth_targets)"""
+    C = getattr(ctx, "CRITIC", None)
+    u.CRITIC_R = None
+    u.CR_WT = None
+    if C is None:
+        return
+    CR30_.q_values(ctx, u)
+    u.CR_WT = CR30_.worth_targets(u.CR)
+    w_ = (u.b_w > 0).float() * (u.VMASK if u.VMASK is not None else 1.0)
+    t0_ = time.time()
+    u.CRITIC_R = C.learn(u.b_aux, u.b_truth, u.ret, u.ret2, w_)
+    u.CRITIC_R["secs"] = round(time.time() - t0_, 2)
+    C.save(ctx.out)
 
 
 def _prepare_aux_and_track(ctx, u):

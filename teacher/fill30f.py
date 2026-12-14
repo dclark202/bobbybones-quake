@@ -6,8 +6,9 @@ the trainer's rollout, the checks and the server alike, CLAUDE.md rule 9).
    game/situation.py BRAIN, by name) and of the enemy's rows (`erows`, `erows_known`, game/enemy_rows.py: "the brain's belief: in his
    possession", "... his ammo for it"), value and known flag. Not filled here: the every-frame part's 18 columns ("the worth of ...",
    "a shot now would hit with ...": stage S4a's), left as the game made them.
-2. The price of a missing weapon (the card's 2f and 3e): a fading average per seat and weapon (rocket launcher, railgun, lightning gun) of
-   how much more a weapon he lacks would have dealt than his best usable one, from the every-frame part's estimates (never the truth).
+2. The price of a missing weapon (the card's 2f and 3e; 3.0g's card section 3): a fading average per seat and weapon (rocket launcher,
+   railgun, lightning gun) of the every-frame part's worth answer for a weapon he lacks (3.0g G3: its value less his best owned weapon's,
+   in pay units, learnt from the copies; never the truth). It feeds the item picker and the fight lever as an input only.
    Added to on frames with the enemy in view, faded on every alive frame by RHO (a minute of play: exp(-0.025 / 60) a frame), carried
    through his deaths (no fade while dead), 0 at a game's start. The input is zero for a weapon he has with ammo, or the map lacks.
 3. The stack he was short by (2g, ANSWERS 9): from his belief, the brain's predicted margin of the fight (the tracker's "margin") held at
@@ -23,7 +24,7 @@ import numpy as np
 DT = 0.025
 RHO = math.exp(-DT / 60.0)                                  # a minute of play
 PRICE_W = (0, 1, 2)                                          # the rocket launcher, the railgun, the lightning gun (the game's WEAPONS order)
-PRICE_U = 50.0                                               # the price as read: damage points / 50, clipped to 0 .. 4
+PRICE_U = 1.0                                                # (3.0g G3) the price as read: pay units, clipped to -4 .. 4
 SHORT_U = 100.0                                              # the stack short as read: lethal points / 100, clipped to 0 .. 4
 IN_CLIP = 4.0
 EN_TARGET, MH_TARGET, RA_TARGET = 8, 1, 2                   # (the game's INTENTS: "EN", "MH", "RA"; a test holds them equal)
@@ -147,16 +148,11 @@ def lacks(has, ammo):
 
 
 def price_feed(est, has, ammo):
-    """[n, 3] this frame's feed of the price of the rocket launcher, railgun, lightning gun: for a weapon he lacks, how much more the
-    every-frame part's estimate est [n, 9] (each weapon's expected damage over the next 1.5 s, damage points) says it would deal than his
-    best usable one (owned with ammo, the gauntlet always), else 0"""
+    """[n, 3] this frame's feed of the price of the rocket launcher, railgun, lightning gun: for a weapon he lacks, the every-frame part's
+    worth answer est [n, 9] (3.0g G3: its value less his best owned weapon's, pay units), else 0"""
     est = np.asarray(est, np.float64)
     lk = lacks(has, ammo)
-    usable = ~lk
-    usable[:, 8] = True
-    best = np.where(usable, est, -np.inf).max(1)
-    best = np.where(np.isfinite(best), best, 0.0)
-    return np.stack([np.where(lk[:, w], np.maximum(est[:, w] - best, 0.0), 0.0) for w in PRICE_W], 1)
+    return np.stack([np.where(lk[:, w], est[:, w], 0.0) for w in PRICE_W], 1)
 
 
 def fade_step(state, add, alive, on, game_start):
@@ -202,7 +198,7 @@ def h2_seat(price_in, short, trk, trk_x):
     precision"""
     from teacher import tracker as tracker_
     trk, trk_x = np.asarray(trk, np.float64), np.asarray(trk_x, np.float64)
-    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, 0.0, IN_CLIP),
+    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
                           np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
                           trk[:, 5:6], trk[:, 4:5],
                           np.clip(trk_x[:, tracker_.X_MARGIN:tracker_.X_MARGIN + 1] / 2.0, -IN_CLIP, IN_CLIP)], 1)
@@ -216,7 +212,7 @@ def lever_seat(price_in, short, sit, sit_known, trk_x):
     from teacher import tracker as tracker_
     trk_x = np.asarray(trk_x, np.float64)
     E = fightnet_.X30F_ENEMY
-    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, 0.0, IN_CLIP),
+    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
                           np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
                           np.asarray(sit, np.float64)[:, :E], np.asarray(sit_known, np.float64)[:, :E],
                           np.clip(trk_x[:, [tracker_.X_MARGIN, tracker_.X_DEALT, tracker_.X_TAKEN]] / 2.0, -IN_CLIP, IN_CLIP)], 1)

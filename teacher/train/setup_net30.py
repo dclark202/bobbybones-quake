@@ -225,11 +225,14 @@ def _f30_start(ctx):
 # and motor layers, pulled only on updates whose rollout had the dodge's label, left with the label)
 F30_PULL_PFX = ("side.rows.", "side.erows.", "side.sit.", "side.town.", "side.mem.", "side.efp_z.", "side.efp_w.", "side.efp_out.",
                 "move_aim.v3.read_keys.", "move_aim.v3.read_aim.", "move_aim.v3.read_hold.", "move_aim.v3.read_click.", "head2.target.")
-# (3.0g, stage G0; docs/runs/3.0g/CARD.md section 4, PRINCIPLES 6.3) the aim's shared layers, pulled toward where they started at their own
-# rate (p -= lr x g30_aim_pull x (p - its start), after each step): its hidden layer, its shared final layer and its hidden layer's weight on
-# the weapon row (the layers every weapon's aim reads; the per-weapon final layers keep f30_weapon_decay). Their anchors are kept with the
-# others (F30_ANCHOR, the save's "f30_anchor")
-G30_AIM_PULL_PFX = ("move_aim.aim.0.", "move_aim.aim.2.", "move_aim.wrow.aim_in")
+# (3.0g, stage G0, corrected in G3 (BUILD.md, the changes after Gemini's review); docs/runs/3.0g/CARD.md section 4, PRINCIPLES 6.3) every
+# layer that writes the aim's scores, shared and per-weapon, pulled toward where it started (p -= lr x g30_aim_pull x (p - its start), after
+# each step): its hidden layer and shared final layer, its hidden layer's weight on the weapon row, the nine per-weapon final layers, the
+# version-3 aim reading layer. Their anchors are kept with the others (F30_ANCHOR, the save's "f30_anchor")
+G30_AIM_PULL_PFX = ("move_aim.aim.", "move_aim.wrow.aim_in", "move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.v3.read_aim.")
+# (3.0g G3; BUILD.md, the owner's answers: "the chooser's add carries a pull toward zero") the chooser's last layer, the one that writes its
+# scores onto the weapon key (it starts at zero): p -= lr x g30_chooser_pull x p after each step
+G30_CHOOSER_PFX = ("move_aim.v3.ch_out.",)
 
 
 def setup_net(ctx):

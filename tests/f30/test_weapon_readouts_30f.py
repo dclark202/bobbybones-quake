@@ -52,6 +52,16 @@ def main():
             if sw is not None and int(sw["weapon"][s]) >= 0:
                 exp[s, WR.WF_VSW + int(sw["weapon"][s]) * NW + env.weapon[s]] += 1
             tot["seen"] += 1
+        dd = np.asarray(env.seat_wc, np.float64) - env.wsplit_wc   # (3.0g G3: this frame's shots, the readout's own reading)
+        exp[:, WR.WF_LG_DRY] = alive & env.has[:n, E.LG] & (env.ammo[:n, E.LG] < 1.0)
+        r_ = vis & (d <= 768.0) & (env.weapon[:n] == E.LG) & own(E.LG)
+        exp[:, WR.WF_REACH_LG] = r_
+        exp[:, WR.WF_REACH_LG_SHOTS] = np.where(r_, dd[:, E.LG, 0], 0.0)
+        on_ = alive & (env.weapon[enemy] == E.LG) & np.asarray(env.visible, bool)[enemy] & (dd[enemy, E.LG, 0] > 0)
+        exp[:, WR.WF_LGON] = on_
+        exp[:, WR.WF_LGON_DMG] = np.where(on_, np.asarray(rec.damage_book["dmg_taken"], np.float64)[:n], 0.0)
+        tot["lgon"] = tot.get("lgon", 0) + int(on_.sum())
+        tot["reach"] = tot.get("reach", 0) + int(r_.sum())
         before = env.wsplit_f.copy()
         real(rec)
         tot["bad"] += int((np.abs((env.wsplit_f - before) - exp) > 0).any(1).sum())
@@ -62,7 +72,8 @@ def main():
         env.step(a)
     bad, seen_frames = tot["bad"], tot["seen"]
     C.check(bad == 0 and seen_frames > 50, "the second set's counters equal what their names say on {} seat-frames ({} with the enemy in view): "
-            "{} seat-frames differ".format(n * o.frames, seen_frames, bad))
+            "{} seat-frames differ (3.0g G3's: {} frames in the lightning gun's reach, {} under the enemy's lightning)".format(
+                n * o.frames, seen_frames, bad, tot.get("reach"), tot.get("lgon")))
     rec = WR.weapon_split_f_record(env.wsplit.sum(0), env.wsplit_f.sum(0), tuple(E.WEAPONS))
     shares_ok = all(abs(sum(v for k, v in b.items() if k != "frames") - 1.0) < 1e-3 for b in rec["in_hand_by_distance"].values() if b["frames"])
     C.check(shares_ok and rec["owning_loaded"] is not None, "the record: shares by distance sum to 1 in each band with frames ({}), owning "

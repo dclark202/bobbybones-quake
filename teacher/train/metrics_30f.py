@@ -2,7 +2,6 @@
 deleted labels gone with them) The update's record of a 3.0f-shaped network, rec["d30f"], under stable names (the paths a run's tools.toml
 reads: PATHS). Readouts only: nothing here is paid or taught.
 
-  d30f.wfade                                   the old weapon scores' share the rollout played (ANSWERS 5)
   d30f.push.aim.{signal,levelled,usual,ratio,scale,capped_share,unscaled_share,frames,gated_share,alarm}   the aim signal's level and
                                                bounding rule (cf_loss30f.Pushes; owner 12-13: levelled = after the automatic scale, ratio =
                                                levelled / usual, scale its mean, unscaled_share the minibatches with too few frames); its
@@ -32,7 +31,7 @@ reads: PATHS). Readouts only: nothing here is paid or taught.
 import numpy as np
 import torch
 
-PATHS = ("d30f.wfade", "d30f.alarms", "d30f.alarm_count", "d30f.speed_out_of_view", "d30f.en_share_contact", "d30f.aim_err_before_ready.rg") + tuple(
+PATHS = ("d30f.alarms", "d30f.alarm_count", "d30f.speed_out_of_view", "d30f.en_share_contact", "d30f.aim_err_before_ready.rg") + tuple(
     "d30f.push.aim.{}".format(k)
     for k in ("signal", "levelled", "usual", "ratio", "scale", "capped_share", "unscaled_share", "frames", "gated_share", "alarm")) + tuple(
     "d30f.aim_grad." + k for k in ("c2c", "ppo", "size")) + ("d30f.hit_rate.rl", "d30f.hit_rate.pg", "d30f.every_frame.hit_bce") + tuple(
@@ -79,7 +78,7 @@ def record(ctx, u, rec):
         return
     a = ctx.a
     L = F3["lab"]
-    out = dict(wfade=_r(F3["wfade"], 5))
+    out = {}
     push, aim = u.F30_PUSH.record(float(a.f30_alarm_capped), float(a.f30_alarm_low))
     out["push"], out["aim_grad"] = push, aim
     out["alarms"] = [k for k, v in push.items() if v["alarm"]]

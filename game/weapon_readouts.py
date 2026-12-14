@@ -34,7 +34,13 @@ WS_N = WS_LIVE_T + len(INTENTS)
 WF_OWN_RL, WF_OWN_LG, WF_OWN_ALL3 = 0, 1, 2
 WF_DIST = 3                                                  # + band x NW + his weapon
 WF_VSW = WF_DIST + 3 * NW                                    # + the enemy's weapon as seen x NW + his weapon
-WF_N = WF_VSW + NW * NW
+# (3.0g G3, the card's "What the monitoring session reads") frames owning the lightning gun with no cells; with the enemy in view within the
+# lightning gun's reach (768) and a loaded lightning gun in his hand: frames and his lightning shots (ticks); "the enemy's lightning on him"
+# (the enemy holds the lightning gun, has him in view and fires it on the frame): frames and the damage he took on them
+WF_LG_DRY = WF_VSW + NW * NW
+WF_REACH_LG, WF_REACH_LG_SHOTS = WF_LG_DRY + 1, WF_LG_DRY + 2
+WF_LGON, WF_LGON_DMG = WF_LG_DRY + 3, WF_LG_DRY + 4
+WF_N = WF_LG_DRY + 5
 DIST_BANDS = (300.0, 768.0)                                  # (a readout's, never the game's) close under 300 units, middle to the lightning
 #                                                              gun's reach (768), far beyond
 BAND_NAMES = ("close", "middle", "far")
@@ -88,7 +94,7 @@ class GameWeaponReadoutsPart:
         f = seats[far]
         W[f, WS_FAR] += 1
         W[f, WS_FAR_LG] += self.weapon[f] == LG
-        self._weapon_split_f(seats, a, alive, enemy, own_rg, own_rl)
+        self._weapon_split_f(seats, a, alive, enemy, own_rg, own_rl, d, rec)
         tgt = np.asarray(self.intent[:n], np.int64)
         W[a, WS_TGT_LG] += tgt[a] == LG_INTENT
         W[a, WS_TGT_RG] += tgt[a] == RG_INTENT
@@ -108,6 +114,9 @@ class GameWeaponReadoutsPart:
         W[seats[chg], WS_TCHG] += 1
         self._ws_int0, self._ws_alive0 = tgt.copy(), alive.copy()
         his = (self.script[:n] == 0) & self._counted(seats)  # (the trainer's record: the seats the counters count, his)
+        cs_ = getattr(self, "copy_slot", None)               # (3.0g G3: not a copy slot's seats: a copy's landing jumps their counters)
+        if cs_ is not None:
+            his = his & ~np.asarray(cs_, bool)[seats // self.G]
         if "wsplit" not in self.stats:
             self.stats["wsplit"] = np.zeros(WS_N)
         self.stats["wsplit"] += W[his].sum(0) - self._wsplit_his
@@ -117,7 +126,7 @@ class GameWeaponReadoutsPart:
         self.stats["wsplit_f"] += self.wsplit_f[his].sum(0) - self._wsplit_f_his
         self._wsplit_f_his = self.wsplit_f[his].sum(0)
 
-    def _weapon_split_f(self, seats, a, alive, enemy, own_rg, own_rl):
+    def _weapon_split_f(self, seats, a, alive, enemy, own_rg, own_rl, d=None, rec=None):
         """(3.0f S6) a frame of the second set (wsplit_f, see WF_*): the main three owned and loaded; with the enemy noticed in view his
         weapon in hand by the enemy's distance and by the weapon he sees in the enemy's hand. Read only; nothing of the game changes"""
         n = self.n
@@ -134,6 +143,19 @@ class GameWeaponReadoutsPart:
             ew = np.asarray(seen_["weapon"], np.int64)[:n][v_]
             k_ = ew >= 0
             np.add.at(F, (v_[k_], WF_VSW + ew[k_] * NW + self.weapon[v_[k_]]), 1)
+        if d is None:
+            return
+        F[a, WF_LG_DRY] += (self.has[:n, LG] & (self.ammo[:n, LG] < 1.0))[a]   # (3.0g G3, see WF_LG_DRY)
+        r_ = v_[(dist <= 768.0) & (self.weapon[v_] == LG) & own_lg[v_]]
+        F[r_, WF_REACH_LG] += 1
+        F[r_, WF_REACH_LG_SHOTS] += d[r_, LG, 0]
+        vis = np.asarray(self.visible, bool)[:n]
+        on_ = alive & (self.weapon[enemy] == LG) & vis[enemy] & (d[enemy, LG, 0] > 0)
+        o_ = seats[on_]
+        F[o_, WF_LGON] += 1
+        bk = getattr(rec, "damage_book", None)
+        if bk is not None:
+            F[o_, WF_LGON_DMG] += np.asarray(bk["dmg_taken"], np.float64)[:n][o_]
 
     def _weapon_split_aim(self, W, seats, alive):
         """(3.0e, card 18's two readouts; never paid) the trigger fired with the crosshair off the point, and the shots within one frame
@@ -218,7 +240,14 @@ def weapon_split_f_record(W, Wf, weapons):
         owning_loaded=({"rl": round(float(f[WF_OWN_RL] / al), 4), "rg": round(float(w[WS_OWN_RG] / al), 4),
                         "lg": round(float(f[WF_OWN_LG] / al), 4), "all_three": round(float(f[WF_OWN_ALL3] / al), 4)} if al > 0 else None),
         in_hand_by_distance={b: _shares(f[WF_DIST + k * NW:WF_DIST + (k + 1) * NW], weapons) for k, b in enumerate(BAND_NAMES)},
-        in_hand_by_enemy_weapon={en: _shares(f[WF_VSW + e * NW:WF_VSW + (e + 1) * NW], weapons) for e, en in enumerate(weapons)})
+        in_hand_by_enemy_weapon={en: _shares(f[WF_VSW + e * NW:WF_VSW + (e + 1) * NW], weapons) for e, en in enumerate(weapons)},
+        # (3.0g G3) rocket shots a minute owning loaded rockets; lightning ticks a second with the enemy in view in its reach and it in hand
+        # loaded; the share of his time owning the lightning gun with no cells; the damage he takes a second with the enemy's lightning on him
+        rocket_shots_a_minute_owning_rockets=(round(float(w[WS_SHOTS + RL] / (f[WF_OWN_RL] * DT / 60.0)), 3) if f[WF_OWN_RL] > 0 else None),
+        lightning_ticks_a_second_in_reach=(round(float(f[WF_REACH_LG_SHOTS] / (f[WF_REACH_LG] * DT)), 3) if f[WF_REACH_LG] > 0 else None),
+        owning_lightning_dry=(round(float(f[WF_LG_DRY] / al), 4) if al > 0 else None),
+        damage_taken_a_second_enemy_lightning=(round(float(f[WF_LGON_DMG] / (f[WF_LGON] * DT)), 2) if f[WF_LGON] > 0 else None),
+        enemy_lightning_frames=int(f[WF_LGON]))
 
 
 def _shares(c, weapons):

@@ -129,10 +129,11 @@ class Given:
     of the kind less the real match's own, the copy's `rank` among them (rank -1: the real match's own option, the name test's copy).
 
       kind      [n] "weapon", "fire" or "strafe"
-      options   weapon: the main weapons not played by the real match, in MAIN_W's order (two or three: the weapon that will be in his
-                hand, by the game's own rule keys_will_play weapon=True, is the real match's option; a rank past the list is a spare copy,
-                left as drawn); fire: 1 fire, 0 does not fire, the one the real match did not play (the fire finger as the game plays it);
-                strafe: 0 left, 1 none, 2 right, the two the real match did not play
+      options   weapon: (G3) the main weapon each copy was given when it landed (fixed, by row: lightning, rail, rockets of those he owns
+                or the map has; one he did not own already in his hands, as its pad gives it); the copy whose weapon the real match plays
+                (the weapon that will be in his hand, by the game's own rule keys_will_play weapon=True) is a spare, left as drawn, as is a
+                copy given none (-1); fire: 1 fire, 0 does not fire, the one the real match did not play (the fire finger as the game plays
+                it); strafe: 0 left, 1 none, 2 right, the two the real match did not play
       the given value  weapon w: the weapon key w + 1 (w in his hand: 0, press nothing); fire, strafe: the option itself
 
     After the frame: option [n] (-1 a spare), valid [n] (the game plays the given option: the weapon in his hand is it, the strafe key
@@ -147,10 +148,7 @@ class Given:
         self.option = np.full(n, -1, np.int64)
         self.real = np.full(n, -1, np.int64)
         self.valid = np.ones(n, bool)
-        self.avail = None                                    # {row: [9] bool} the weapons that may be given (owned, or the map has its pad)
-        self.pad = None                                      # [N, 9] the ammo each seat's map's pad of a weapon gives (NaN: no pad)
-        self.gift = {}                                       # {row: his ammo after} the rows given a weapon they did not own
-        self.gift_before = {}                                # {row: his ammo of it before}
+        self.fixed = {}                                      # (G3) {row: the main weapon its copy was given when it landed, -1 none}
 
     def of(self, k):
         return np.nonzero(self.kind == k)[0]
@@ -164,27 +162,24 @@ class Given:
             return [1 - real]
         return [v for v in (0, 1, 2) if v != real]
 
-    def assign(self, k, real_of_src, fingers=None):
-        """the options of kind k's rows from the real match's own (real_of_src [N] numpy, by seat). A weapon option he does not own is
-        put in his hands as its pad gives it (the pickup's rule: owned, min(AMMO_MAX, his ammo + the pad's)) in the fingers' state the
-        frame reads (the trainer's own copy of the workers'; the trainer gives it in the game before the game steps:
-        teacher/train/copies30g.py)"""
-        from game_base1_aim import AMMO_MAX
+    def assign(self, k, real_of_src):
+        """the options of kind k's rows from the real match's own (real_of_src [N] numpy, by seat): weapon, the weapon fixed at the landing
+        (a spare where the real match plays it); fire, strafe, by the row's rank among the options the real match leaves; rank -1: the real
+        match's own option (the name test's copy)"""
         for i in self.of(k):
             row = int(self.rows[i])
             r = int(real_of_src[self.src[i]])
             self.real[i] = r
-            opts = self.options(k, r)
-            if k == "weapon" and self.avail is not None:
-                opts = [w for w in opts if bool(self.avail[row][w])]
             rk = int(self.rank[i])
-            o = r if rk < 0 else (opts[rk] if rk < len(opts) else -1)
+            if rk < 0:
+                o = r
+            elif k == "weapon":
+                o = int(self.fixed.get(row, -1))
+                o = -1 if o == r else o
+            else:
+                opts = self.options(k, r)
+                o = opts[rk] if rk < len(opts) else -1
             self.option[i] = o
-            if k == "weapon" and o >= 0 and fingers is not None and not bool(np.asarray(fingers.has)[row, o]):
-                self.gift_before[row] = float(fingers.ammo[row, o])
-                fingers.has[row, o] = True
-                fingers.ammo[row, o] = min(AMMO_MAX[o], fingers.ammo[row, o] + self.pad[row, o])
-                self.gift[row] = float(fingers.ammo[row, o])
 
     def put(self, act, k, in_hand=None):
         """the given values of kind k into act [N, 13] (a torch tensor, in place)"""
@@ -280,7 +275,7 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
                 with_part0[g.rows[g.plays].cpu().numpy()] = True
         if len(given.of("weapon")):                          # (3.0g G2) the weapon key: the real match's weapon, then the copies' given keys
             _, wpn0 = KWP.keys_will_play(fingers, act.cpu().numpy(), who=np.asarray(who, bool) & with_part0, weapon=True)
-            given.assign("weapon", wpn0, fingers)
+            given.assign("weapon", wpn0)
             act = act.clone()
             given.put(act, "weapon", in_hand=np.asarray(fingers.weapon))
     v3s = [g for g in groups if g.plays_v3]

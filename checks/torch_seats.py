@@ -152,7 +152,7 @@ class TracedStep:
 
     def key(self, x, h, xl, bt, g2, ab, side=()):
         """(values, objects): everything the trace holds as fixed (see the class's note); the objects compared by identity. (3.0f) side:
-        the side tables' shapes, and the old weapon scores' share (wfade, a number step reads)"""
+        the side tables' shapes"""
         net, at = self.net, self.net.attn
         gate = getattr(at, "gate", None)
         sig = lambda t: None if t is None else (tuple(t.shape), t.dtype, str(t.device), bool(t.requires_grad))   # noqa: E731
@@ -162,7 +162,7 @@ class TracedStep:
                 float(getattr(net, "turn_mid_g", 0.0)), bool(at.fast_emb),
                 None if gate is None else (gate._version, gate.data_ptr()), bool(net.training), bool(at.training),
                 torch.is_grad_enabled(), torch.is_inference_mode_enabled(),
-                tuple(sig(t) for t in side), None if getattr(net, "side", None) is None else float(net.side.wfade))   # (3.0f, last: the
+                tuple(sig(t) for t in side))   # (3.0f, last: the side tables)
         objs = (net.layouts["RF_L"], net.layouts["UNI"], net.ugm.get(str(x.device)))   # (3.0f, F-04: the network's own layouts)
         return vals, objs
 

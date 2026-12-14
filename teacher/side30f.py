@@ -32,9 +32,9 @@ THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "
     drawn, not zero, because a zero layer read by zero weights gets no gradient on either side.
   - the add to his memory's input (256 -> 256), its weights and bias zero at the start (the network's step: added after every add of
     3.0d's).
-  - wfade (a buffer, saved): the old weapon scores' share (ANSWERS 5), 1 at the start; stage S5 moves it from 1 to 0 over updates 1 to
-    25. The old scores' weights (pi's rows 107:117) are held: no gradient reaches them (hold_rows), so with Adam's first moments of those
-    rows at zero they never move (stage S5/S6: zero them in opt.pt at the start).
+  - (3.0g G3; the owner, 12-13: "they stay separate and get added with regularization, that's standard") the weapon key's scores are the
+    old ones (pi's rows 107:117, with the item picker's add) plus the chooser's; the old ones learn as any of pi's rows; the chooser's add is
+    pulled toward zero (ppo_epoch30._f30_decays, g30_chooser_pull). 3.0f's fade of the old scores (wfade) is deleted.
 
 THE VERSION-3 BLOCK OF THE MOVEMENT-AND-AIM PART (part.v3, its weights "move_aim.v3.*"; teacher/train/move_aim.py):
   - four reading layers at zero (weights and biases), one for each part of the aim-and-fire mechanism (card section 1): the body keys,
@@ -62,6 +62,7 @@ N_WEAPONS = 9
 WEAPONS = ("rocket launcher", "railgun", "lightning gun", "machine gun", "shotgun", "grenade launcher", "plasma gun", "heavy machine gun",
            "gauntlet")                                       # (the game's order, game/game_base1_const.py WEAPONS: RL RG LG MG SG GL PG HMG G)
 CLICK = (0, 1, 4, 5)                                         # (card 3c) the click weapons: rockets, rail, shotgun, grenades
+WORTH_W = (0, 1, 2)                                          # (3.0g G3) the weapons with a worth answer: rockets, rail, lightning
 HOLD = (2, 3, 6, 7, 8)                                       # the hold weapons: lightning, machine gun, plasma, heavy machine gun, gauntlet
 FIRE_OUT = -1e4                                              # a forced-off frame's score of "fire" ("never": exp(-1e4) is 0 in float32)
 HAND_O, HAND_D = 107, 10                                     # the weapon key's scores in the hands' 145 (torch_policy.HAND_O, HAND_D)
@@ -230,7 +231,7 @@ def _lin0(i, o, bias=True):
 
 
 class SidePart(nn.Module):
-    """the side part (see the module's note): the every-frame part, the reading layers, the add to his memory's input, wfade"""
+    """the side part (see the module's note): the every-frame part, the reading layers, the add to his memory's input"""
 
     def __init__(self, cfg):
         super().__init__()
@@ -254,7 +255,6 @@ class SidePart(nn.Module):
                 self.town = nn.Linear(self.n_town, int(W["read"]))
         self.efp_out = _lin0(int(W["efp"]), 2)
         self.mem = _lin0(self.n_feat, int(W["mem"]))
-        self.register_buffer("wfade", torch.ones(()))
         self.worth = list(c["efp_cols"]["worth"])
         self.hit = list(c["efp_cols"]["hit"])
         self.n_val = len(c["tables"]["sit"])
@@ -271,14 +271,17 @@ class SidePart(nn.Module):
 
     def fill(self, tsit, efp_r):
         """the block with the every-frame part's answers (efp_r [n, 9, 2], as read: detached, rounded to half precision) in their places:
-        the worth as damage in units of 100, the hit as a chance; their known flags 1"""
+        (3.0g G3) the worth of the three main weapons (its value less his best owned weapon's, in pay units: the copies' lesson), known 1;
+        the other six weapons' worth not known (0, known 0); the hit as a chance, known 1"""
         dmg, p = efp_r[..., 0], torch.sigmoid(efp_r[..., 1])
         out = tsit.clone()
         ix_w = torch.as_tensor(self.worth, device=tsit.device)
         ix_h = torch.as_tensor(self.hit, device=tsit.device)
-        out[..., ix_w] = dmg.to(out.dtype)
+        kw = torch.zeros(N_WEAPONS, dtype=out.dtype, device=tsit.device)
+        kw[list(WORTH_W)] = 1.0
+        out[..., ix_w] = dmg.to(out.dtype) * kw
         out[..., ix_h] = p.to(out.dtype)
-        out[..., ix_w + self.n_val] = 1.0
+        out[..., ix_w + self.n_val] = kw
         out[..., ix_h + self.n_val] = 1.0
         return out
 
@@ -354,14 +357,6 @@ def config_v3(side_cfg):
 
 
 # -------------------------------------------------------------------- the network's step and the learner's: one computation each
-def hold_rows(lg_, h, pi, lo=HAND_O, hi=HAND_O + HAND_D):
-    """(ANSWERS 5) pi's scores lg_ [..., 145] with the rows lo:hi held: their values exactly as pi made them; no gradient reaches those
-    rows' weights; his memory h gets the gradient through them as through any row (their weights read detached)"""
-    x = F.linear(h, pi.weight[lo:hi].detach(), pi.bias[lo:hi].detach())
-    held = lg_[..., lo:hi].detach() + (x - x.detach())
-    return torch.cat([lg_[..., :lo], held, lg_[..., hi:]], -1)
-
-
 def click_base(part, h, lg_, pi):
     """the click trigger's two base scores [..., 2] from his memory h: its own layer (base_w, base_b) plus the rounding correction
     (lg_[105:107] - pi's two rows computed as a two-row layer), detached. While its weights equal pi's rows the two-row layers agree to the
@@ -385,30 +380,26 @@ def held_of(side, trow):
     return (trow[..., int(side.cfg["in_hand"])] > 0.5).to(trow.dtype)
 
 
-def weapon_scores(side, lg_, cs, held):
-    """(card 3a) the weapon key's scores: the old ones (pi's, with the item picker's add) times wfade, plus the chooser's (cs [..., 9]):
-    its score for the weapon in his hand (held [..., 9]) on "press nothing" and on that weapon's key, each other weapon's on its key"""
-    if side.cfg.get("old_weapon_rows", True):                # (the run's end: drop_old_weapon_rows; then the old rows are read by nothing)
-        wk = lg_[..., HAND_O:HAND_O + HAND_D] * side.wfade.to(lg_.dtype)
-    else:
-        wk = torch.zeros_like(lg_[..., HAND_O:HAND_O + HAND_D])
+def weapon_scores(lg_, cs, held):
+    """(card 3a; 3.0g G3) the weapon key's scores: the old ones (pi's, with the item picker's add) plus the chooser's (cs [..., 9]): its score
+    for the weapon in his hand (held [..., 9]) on "press nothing" and on that weapon's key, each other weapon's on its key"""
+    wk = lg_[..., HAND_O:HAND_O + HAND_D]
     add = torch.cat([(cs * held.to(cs.dtype)).sum(-1, keepdim=True), cs], -1).to(lg_.dtype)
     return torch.cat([lg_[..., :HAND_O], wk + add, lg_[..., HAND_O + HAND_D:]], -1)
 
 
 def pi_scores(net, lg_, h):
-    """(the network's step and the learner, one computation) pi's scores lg_ [..., 145] of his memory h as the side part plays them: the old
-    weapon rows held (hold_rows); and the click trigger's base scores [..., 2] (click_base). Before the item picker's adds -> (lg_, base)"""
-    lg_ = hold_rows(lg_, h, net.pi)
+    """(the network's step and the learner, one computation) pi's scores lg_ [..., 145] of his memory h as the side part plays them, and
+    the click trigger's base scores [..., 2] (click_base). Before the item picker's adds -> (lg_, base)"""
     return lg_, click_base(net.move_aim, h, lg_, net.pi)
 
 
 def weapon_key(net, lg_, h, trow, terow, efp_r, sf):
     """(the network's step and the learner, one computation) after the item picker's adds: the chooser's scores (its held weapon's on
-    "press nothing" too) and the old scores times wfade on the weapon key -> (lg_, the chooser's scores [..., 9], held [..., 9])"""
+    "press nothing" too) added to the old scores on the weapon key -> (lg_, the chooser's scores [..., 9], held [..., 9])"""
     cs = net.move_aim.v3.chooser(h, trow, terow, efp_r, sf)
     held = held_of(net.side, trow)
-    return weapon_scores(net.side, lg_, cs, held), cs, held
+    return weapon_scores(lg_, cs, held), cs, held
 
 
 def side_inputs(net, trow, terow, tsit, efp_r, town=None):
@@ -419,8 +410,12 @@ def side_inputs(net, trow, terow, tsit, efp_r, town=None):
 
 
 def efp_read(efp):
-    """what the network reads of the every-frame part's answers: detached, rounded to half precision (as stored)"""
-    return efp.detach().half().to(efp.dtype)
+    """what the network reads of the every-frame part's answers: detached, rounded to half precision (as stored); (3.0g G3) the worth answer
+    of the six weapons other than the main three is not known: read as 0"""
+    r = efp.detach().half().to(efp.dtype)
+    kw = torch.zeros(N_WEAPONS, dtype=r.dtype, device=r.device)
+    kw[list(WORTH_W)] = 1.0
+    return torch.stack([r[..., 0] * kw, r[..., 1]], -1)
 
 
 def reader_input(sf, row_full):
@@ -518,29 +513,9 @@ def fill_side(net, sd):
             for l_ in (net.side.mem, net.side.efp_out):
                 l_.weight.zero_()
                 l_.bias.zero_()
-            net.side.wfade.fill_(1.0)
     part = getattr(net, "move_aim", None)
     if part is not None and getattr(part, "v3", None) is not None:
         part.v3_on = bool(has_side)
-
-
-def drop_old_weapon_rows(ck):
-    """(BUILD.md ANSWERS 5, rule 7; called at 3.0f's end: teacher/train/close_30f.py) a 3.0f save whose old weapon scores' share has
-    faded to 0 (its side.wfade 0) -> a new checkpoint dict (the old one untouched) in which the weapon key's scores are the chooser's alone:
-    the old weapon rows of pi (HAND_O:HAND_O + HAND_D, weight and bias) are zero and read by nothing (the side config's "old_weapon_rows"
-    False: weapon_scores reads no old score), wfade 0. The rows stay as zero rows of pi's one layer of 145 (his other outputs' rows share
-    it; the meld's network has no such layer). Refused where wfade is not 0: the rows would still play"""
-    import copy
-    sd = ck["model"]
-    if float(sd["side.wfade"]) != 0.0:
-        raise ValueError("the old weapon scores still play (side.wfade {}): they are dropped only once faded to 0".format(float(sd["side.wfade"])))
-    new = copy.deepcopy({k: v for k, v in ck.items() if k != "model"})
-    m = {k: v.clone() for k, v in sd.items()}
-    m["pi.weight"][HAND_O:HAND_O + HAND_D] = 0.0
-    m["pi.bias"][HAND_O:HAND_O + HAND_D] = 0.0
-    new["model"] = m
-    new["side"] = dict(ck["side"], old_weapon_rows=False)
-    return new
 
 
 def convert_30f(ck):
@@ -548,7 +523,7 @@ def convert_30f(ck):
     data/runs/start_30e_from_30d/control_30d_end.pt) made 3.0f-shaped: its "side" config (the game's tables by name, and his own facts by
     name in its input list), the side part's weights (the reading layers, his own facts' layer and the every-frame part's hidden layer from
     their own seeded streams; the add to his memory and the
-    every-frame part's last layer zero; wfade 1), its part made version 3 (make_v3: every new weight zero, the click an exact copy), its
+    every-frame part's last layer zero), its part made version 3 (make_v3: every new weight zero, the click an exact copy), its
     player block's SIDE_TABLES on. Nothing else changes. -> the new checkpoint dict (the old one untouched)"""
     import copy
     from teacher.train import move_aim as MA

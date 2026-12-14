@@ -11,7 +11,7 @@ end but for the click trigger's forced-off frames)?
 2. Weights: every weight his save shares with the control (3.0d's end converted to list 30e) equal to the bit; every new weight zero but
    the ones whose part starts at zero behind them (the side part's hidden layers and the chooser's hidden layer, from their own seeded
    streams; the readout ahead's prior spreads), the click trigger an exact copy of 3.0d's fire rows (pi 105:107) and fire head, its start
-   anchors equal to it, wfade 1; and every layer through which a new part reaches what he plays at zero (the side part's add to his
+   anchors equal to it; and every layer through which a new part reaches what he plays at zero (the side part's add to his
    memory and its every-frame part's last layer, the four reading layers, the chooser's reading and last layers, the item picker's item
    facts, the brain's shot count, the tracker's new readouts, the lever's fight facts).
 3. The block: his the settings file's [player] block whole, with AIM_DICE_MEMORY_MS at 3.0d's end's and HOLD_TARGETS the file's (SIDE_TABLES
@@ -93,11 +93,11 @@ def main():
     ahead_.zero_x30f(probe)
     pri = probe.x30f.bias.detach()
     click = [k for k in nz if k.startswith("move_aim.v3.click.")]
-    other = [k for k in nz if not k.startswith(SEEDED) and k not in click and k not in ("side.wfade", "ahead.x30f.bias")]
-    C.check(not other, "2. {} new weights; nonzero only the seeded hidden layers ({}), the click trigger, wfade and the ahead's prior "
+    other = [k for k in nz if not k.startswith(SEEDED) and k not in click and k not in ("ahead.x30f.bias",)]
+    C.check(not other, "2. {} new weights; nonzero only the seeded hidden layers ({}), the click trigger and the ahead's prior "
             "spreads: others nonzero {}".format(len(new), sorted({k.rsplit(".", 1)[0] for k in nz if k.startswith(SEEDED)}), other))
-    C.check(torch.equal(m["ahead.x30f.bias"], pri) and float(m["side.wfade"]) == 1.0,
-            "2. the readout ahead's new layer's bias is its made prior (spreads {}) and wfade is 1".format(
+    C.check(torch.equal(m["ahead.x30f.bias"], pri),
+            "2. the readout ahead's new layer's bias is its made prior (spreads {})".format(
                 [round(float(x), 4) for x in pri[pri != 0]]))
     zero_bad = [k for k in new if k.startswith(AT_ZERO) and m[k].numel() and float(m[k].abs().max()) != 0.0]
     lever = pol["fight22"]["model"]

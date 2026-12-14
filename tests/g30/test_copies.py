@@ -10,8 +10,10 @@ decision: do the copies do what their names say, so the learner (stage G3) may c
   fire     on a click fire moment's frame, on the copy (the given option) and on the real match (its own): "fire", a shot left (the last
            shot's lock fire_cd, set only by a shot, rose in the step); "does not fire", none did (it only ran down)
   strafe   on a strafe copy's first frame the strafe key that will play is the given one, and the game's strafe key after the step is it
-  gift     an unowned weapon arrives as its pad gives it: after the given frame's step he owns it and holds min(AMMO_MAX, what he held + the
-           pad's ammo) of it
+  gift     an unowned weapon arrives as its pad gives it: (G3: it lands with the copy, before the given frame's inputs) on the given frame he
+           owns it and holds min(AMMO_MAX, what his source held + the pad's ammo) of it, the game's own count
+  gift_in  (G3, DEVIATIONS 23 closed) the gift is in his inputs on the given frame: his weapon row of it, as the network reads it on that
+           frame, says he owns it, where his source's (the real match's seat, the same frame) says he does not
   free     he is free from the next frame: a given output (b_gmark GIVEN) only on a copy's first frame (START on that seat), and every
            copy that plays has exactly one
   freed    a slot is freed at the copy's end: after a copy's last frame (CUT) the slot plays one more frame (its end's value, not learnt)
@@ -43,8 +45,13 @@ def main():
     from teacher.train import copies30g as CG
     from game_base1_const import DT, SWITCH
     from game_base1_aim import AMMO_MAX
+    from teacher.train import game30 as E_
+    pads = {}                                                # (the ammo each map's pad of a weapon gives, the game's own: pad_ammo)
+    for mp in sorted(set(ctx.w_map)):
+        g_ = E_.new_game(mp, 1, 0)
+        pads[mp] = [g_.pad_ammo(w_) for w_ in range(9)]
     res = {k: [0, 0] for k in ("weapon_draw", "weapon_game", "weapon_lock", "fire_yes", "fire_no", "strafe_draw", "strafe_game",
-                              "gift", "main", "freed", "alive")}
+                              "gift", "gift_in", "main", "freed", "alive")}
     bad = []
     pend = []                                                # (the given rows of the frame before, checked after its step)
     lock = {}                                                # {slot: (seat, weapon, t0, cool at t0)} weapon copies kept
@@ -68,10 +75,6 @@ def main():
                 ok("fire_yes" if o == 1 else "fire_no", rose == (o == 1), (t, row, o, cool0, float(F.cool[row])))
             else:
                 ok("strafe_game", int(np.asarray(F.key_last)[row, 1]) == o, (t, row, o))
-            if gift is not None:
-                before, after, pad = gift
-                ok("gift", bool(np.asarray(F.has)[row, o]) and abs(float(F.ammo[row, o]) - min(float(AMMO_MAX[o]), before + pad)) < 1e-4
-                   and abs(after - min(float(AMMO_MAX[o]), before + pad)) < 1e-4, (t, row, o, gift, float(F.ammo[row, o])))
         pend.clear()
         for j, (row, w, t0, n) in list(lock.items()):        # (a weapon copy that keeps the given weapon: no shot before SWITCH)
             if int(F.weapon[row]) != w or ctx_.G30.state[j] != CG.RUN:
@@ -99,11 +102,20 @@ def main():
                         lock[gv.slot_of[row]] = (row, o, t, 0)
                 elif k == "strafe":
                     ok("strafe_draw", int(rs.b_kp[t, row, 1]) == o, (t, row, o))
-                g = None
-                if row in gv.gift:
+                j_ = gv.slot_of[row]
+                m_ = ctx_.G30.moments[int(ctx_.G30.mom[j_])]
+                if k == "weapon" and j_ in m_["gift_ammo"]:         # (a gift: landed with the copy, before this frame's inputs)
                     ok("main", o in (0, 1, 2), (t, row, o, "gift"))
-                    g = (gv.gift_before[row], gv.gift[row], float(gv.pad[row, o]))
-                pend.append((k, row, o, float(F.fire_cd[row]), g))
+                    src = int(gv.src[i])
+                    pad = pads[ctx_.w_map[int(ctx_.G30.wk[j_])]][o]
+                    want = min(float(AMMO_MAX[o]), float(np.asarray(F.ammo)[src, o]) + float(pad))
+                    ok("gift", bool(np.asarray(F.has)[row, o]) and not bool(np.asarray(F.has)[src, o])
+                       and abs(float(F.ammo[row, o]) - want) < 1e-4 and abs(m_["gift_ammo"][j_] - want) < 1e-4,
+                       (t, row, o, float(F.ammo[row, o]), want, m_["gift_ammo"][j_]))
+                    tr = rs.F30_PK[0]
+                    ok("gift_in", float(tr[row, o, rs.F30_OWN]) > 0.5 and float(tr[src, o, rs.F30_OWN]) < 0.5,
+                       (t, row, o, float(tr[row, o, rs.F30_OWN]), float(tr[src, o, rs.F30_OWN])))
+                pend.append((k, row, o, float(F.fire_cd[row]), None))
                 if k == "fire" and int(gv.src[i]) not in [p_[1] for p_ in pend]:   # (the real match's own option: played as named too)
                     pend.append((k, int(gv.src[i]), int(gv.real[i]), float(F.fire_cd[int(gv.src[i])]), None))
         states.append(ctx_.G30.state.copy())
@@ -155,8 +167,8 @@ def main():
         D.close(ctx)
     for b in bad:
         print("  bad", b)
-    for k in ("weapon_draw", "weapon_game", "weapon_lock", "fire_yes", "fire_no", "strafe_draw", "strafe_game", "gift", "main", "freed",
-              "alive"):
+    for k in ("weapon_draw", "weapon_game", "weapon_lock", "fire_yes", "fire_no", "strafe_draw", "strafe_game", "gift", "gift_in", "main",
+              "freed", "alive"):
         C.check(res[k][0] > 0 and res[k][1] == res[k][0], "{}: {} of {}".format(k, res[k][1], res[k][0]))
     C.check(free_n[0] > 0 and free_n[0] == free_n[1] == given_n[0], "free: given outputs {}, of them on a copy's first frame {}; copies "
             "that played {}".format(free_n[0], free_n[1], given_n[0]))

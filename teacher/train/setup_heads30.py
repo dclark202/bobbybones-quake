@@ -194,6 +194,7 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.RF_T0, ctx.RF_LAST, ctx.RF_OPP = float(a.rule_fade_start), [None], [0.0]
     ctx.CHECKED = set()
     ctx.CARRY = dict(obs=ctx.obs, wrows=ctx.wrows, waim=ctx.waim, tabsent=ctx.tabsent, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
+                     truth=ctx.truth,
                      h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl,
                      fing=Fingers([f_["fingers"] for f_ in ctx.first]),
                      dice=SeatDice.of(np.concatenate([f_["dice"] for f_ in ctx.first]), device=dev),   # (3.0g G1a: the seats' dice)
@@ -215,3 +216,5 @@ def setup_heads(ctx):
     _setup_h2_gates_and_carry(ctx)
     from teacher.train import copies30g                      # (3.0g G2) the copy slots marked in the workers, the copies' manager
     copies30g.setup(ctx)
+    from teacher.train import critic30g                      # (3.0g G3) the critic that sees the truth (training only), where copies play
+    critic30g.setup(ctx)

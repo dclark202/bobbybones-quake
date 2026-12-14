@@ -30,6 +30,7 @@ def _run(run, rollouts, share, same, out):
     ctx = D.make(run, over=over)
     pairs = []
     if same:
+        ctx.G30.as_source = True                             # (G3: no gift lands with a copy given the real match's own option)
         orig = ctx.G30.before_frame
 
         def before(ctx_, rs, t):
@@ -76,7 +77,7 @@ def main():
         return
     import numpy as np
     import torch
-    tmp = os.path.join(ROOT, "data", "runs", "duel_gru_3_0g_tiny_g2_cfg")
+    tmp = os.path.join(ROOT, "data", "runs", "duel_gru_3_0g_tiny_g3_cfg")
     outs = {}
     for part in ("off", "on", "same"):
         outs[part] = os.path.join(tmp, "exact_{}.pt".format(part))

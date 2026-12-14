@@ -59,15 +59,25 @@ def _faces(env, who, at, deg):
     return (view * to).sum(1) / d >= np.cos(np.radians(deg))
 
 
+def enemy_weapons(env, out, C, rows, foe):
+    """the columns of rows `rows` [k] (seats) that say their enemy's (foe [k]) weapons: en_has_<w>, en_ammo_<w> (and TRACK_TRUTH's
+    en_own_<w> where info["aux"] has them: the same has), from the game's has and ammo. (3.0g G3: also called where a copy's seat is given a
+    weapon before the frame's inputs are made, game/match_copy.py land: the enemy's row of the gifted seat)"""
+    rows, foe = np.asarray(rows, np.int64), np.asarray(foe, np.int64)
+    has = np.asarray(env.has, bool)[foe]
+    ammo = np.asarray(env.ammo, np.float64)[foe]
+    for w, wn in enumerate(WEAPONS):
+        out[rows, C["en_has_" + wn]] = has[:, w]
+        out[rows, C["en_ammo_" + wn]] = ammo[:, w]
+        if "en_own_" + wn in C:
+            out[rows, C["en_own_" + wn]] = has[:, w]
+
+
 def cols(env, out, C, state, foe, st, died, absorb):
     """aux()'s columns of the brain's new readouts (see the module's note) into out [seats, len(AUX_COLS)] by the names C"""
     n = env.n
     foe = np.asarray(foe, np.int64)[:n]
-    has = np.asarray(env.has, bool)[foe]
-    ammo = np.asarray(env.ammo, np.float64)[foe]
-    for w, wn in enumerate(WEAPONS):
-        out[:, C["en_has_" + wn]] = has[:, w]
-        out[:, C["en_ammo_" + wn]] = ammo[:, w]
+    enemy_weapons(env, out, C, np.arange(n), foe)
     hp, ar = np.asarray(env.hp, np.float64), np.asarray(env.armor, np.float64)
     out[:, C["en_hp"]] = hp[foe]
     out[:, C["en_armor"]] = ar[foe]

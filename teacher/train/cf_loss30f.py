@@ -16,11 +16,13 @@ signal already levelled and capped.
   aim      (2c) the judged frames (cfa rows: the instant weapons); turn and pitch: each bin's chance its settled shot hits under his own
            odds of the other axis (held fixed), or "closer is better" where nothing hits (cf_aim.cf_aim_scores, here in torch: aim_scores)
 
-THE LEVEL (owner 12-13, "option A"; kept for the aim until stage G3): the signal is scaled automatically so its push is level with the
-usual pay's push on the same scores: s = f30_level x U / max(S, 1e-30), U and S running averages (decay f30_level_decay a minibatch,
-both from 0) of the usual pay's push and the signal's own (gated, unscaled) push over the minibatches with at least f30_level_min_frames of
-its frames; s at most f30_scale_max; a minibatch with fewer frames is left unscaled (s = 1) and counted. s carries no gradient. The running
-averages are kept on ctx (Level) and saved in the run folder (f30_level.json) after every update, so a resume continues them.
+THE LEVEL (3.0g G3; the card, section 4): the multiplier is measured over a whole update after one warm update and may only fall (Level):
+level with the usual pay's push on turn and pitch (f30_level x U / S, U and S the update's sums of the two pushes); s carries no gradient.
+THE BUDGET (the card, section 4): once turn or pitch has moved within an update (its log-chance's mean fall on the update's frames against
+the played weights) past g30_aim_budget_turn / _pitch (twice 3.0d's 90th-percentile move a update: docs/runs/3.0g/measure/numbers.md), the
+label stops on that output for the rest of the update (stop); the usual pay carries on (ppo_epoch30).
+THE CAP ON HIS MEMORY (the card, section 4; BUILD.md G3): the label's push on his memory, counted with the credit terms', at most
+g30_mem_cap (half) the usual pay's (ppo_epoch30._memory_cap).
 
 THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
   1. the gate: on a frame where the output's own chance ratio of the played value against the played (proximal) odds is already past
@@ -37,9 +39,8 @@ THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
 
 THE EVERY-FRAME PART'S LESSON (3d): its hit answer of the held weapon against "a shot now would hit", taken from the aim label's grid at the
 cell he played (judged frames), binary cross entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part (his
-memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G0: its worth answer, each weapon's damage
-over the next 1.5 s, had the weapon label as its lesson; that label is deleted, so the worth answer has no lesson until stage G3 gives it
-the copies' values: it plays as the start save holds it, and feeds the price input, teacher/fill30f.py price_feed.)"""
+memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G3: its worth answer, the three main
+weapons' value less his best owned weapon's, is taught from the copies at the weapon moments: teacher/train/credit30g.py efp_lesson.)"""
 import json
 import os
 
@@ -116,40 +117,58 @@ def cap_scale(g_sig, g_usual, cap):
 
 
 class Level:
-    """the level's running averages a signal (see the module's note): U (the usual pay's push), S (the signal's own push, gated and
-    unscaled), n (the minibatches they hold). Kept on ctx; saved in the run folder after every update (save), read at the first use (load)"""
+    """(3.0g G3; CARD.md section 4: "Its multiplier may only fall. Measured over a whole update after one warm update") the aim label's
+    multiplier: U and S the update's sums of the usual pay's push and the label's own (gated, unscaled) push on the same scores over the
+    minibatches with at least min_frames of its frames. The first update is the warm one: its minibatches take level x U / S of the update
+    so far (at most scale_max). At each update's end (end_update) its whole-update measure m = level x U / S sets the multiplier of the
+    updates after: the warm update's m, then the smaller of it and each later update's (it may only fall). A minibatch with fewer frames is
+    left unscaled (1) and counted. Kept on ctx, saved in the run folder (f30_level.json) after every update, so a resume continues it"""
     FILE = "f30_level.json"
 
-    def __init__(self, level, decay, scale_max, min_frames):
-        self.level, self.decay, self.smax, self.minf = float(level), float(decay), float(scale_max), float(min_frames)
-        self.st = {k: dict(U=0.0, S=0.0, n=0) for k in SIGNALS}
+    def __init__(self, level, scale_max, min_frames):
+        self.level, self.smax, self.minf = float(level), float(scale_max), float(min_frames)
+        self.st = {k: dict(s=None, U=0.0, S=0.0, n=0, updates=0, measured=None) for k in SIGNALS}
 
     def scale(self, name, ns, nu, frames):
-        """(s, scaled): s from the running averages after this minibatch's pushes; 1 (not scaled) under the frames' floor or before any
-        minibatch counted"""
+        """(s, scaled): this minibatch's multiplier (see the class's note); 1, not scaled, under the frames' floor or with no push"""
         e = self.st[name]
         if frames < self.minf or not (ns > 0.0):
             return 1.0, False
-        e["U"] = self.decay * e["U"] + (1.0 - self.decay) * float(nu)   # (from 0: their ratio weighs the first minibatches alike, as a
-        e["S"] = self.decay * e["S"] + (1.0 - self.decay) * float(ns)   # plain mean, instead of holding the first one's numbers)
+        e["U"] += float(nu)
+        e["S"] += float(ns)
         e["n"] += 1
-        return min(self.level * e["U"] / max(e["S"], 1e-30), self.smax), True
+        if e["s"] is None:                                   # (the warm update: the update so far)
+            return min(self.level * e["U"] / max(e["S"], 1e-30), self.smax), True
+        return e["s"], True
+
+    def end_update(self):
+        """the update's whole measure sets the multiplier of the next (the warm one's, then only falling) -> {name: (measured, in force)}"""
+        out = {}
+        for k, e in self.st.items():
+            m = min(self.level * e["U"] / max(e["S"], 1e-30), self.smax) if e["n"] else None
+            if m is not None:
+                e["s"] = m if e["s"] is None else min(e["s"], m)
+            e["measured"] = m
+            e["updates"] += 1
+            e["U"], e["S"], e["n"] = 0.0, 0.0, 0
+            out[k] = (m, e["s"])
+        return out
 
     def save(self, folder, run_update):
         p = os.path.join(folder, self.FILE)
         with open(p + ".tmp", "w", encoding="utf-8") as fh:
-            json.dump(dict(run_update=int(run_update), level=self.level, decay=self.decay, state=self.st), fh, indent=1)
+            json.dump(dict(run_update=int(run_update), level=self.level, state=self.st), fh, indent=1)
         os.replace(p + ".tmp", p)
 
     def load(self, folder):
-        """the saved running averages, if the run folder holds them -> the run-update they were saved after (None: none)"""
+        """the saved multiplier, if the run folder holds it -> the run-update it was saved after (None: none)"""
         p = os.path.join(folder, self.FILE)
         if not os.path.isfile(p):
             return None
         d = json.load(open(p, encoding="utf-8"))
         for k, v in d["state"].items():
-            if k in self.st:
-                self.st[k] = dict(U=float(v["U"]), S=float(v["S"]), n=int(v["n"]))
+            if k in self.st and "updates" in v:
+                self.st[k].update(s=v["s"], updates=int(v["updates"]), measured=v.get("measured"))
         return d.get("run_update")
 
 
@@ -202,7 +221,7 @@ def _bound(acc, lev, name, gg, gu, frames, gated, cap):
     return gl * c
 
 
-def signal_loss(a, ctx, X, acc, lev):
+def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
     """the aim's term on one minibatch (see the module's note). X: the minibatch's pieces (ppo_epoch30.f30_pieces): P (the turn's and the
     pitch's odds), A, hm1 (masks), wgt, wsum, a_lp (dpg/dlp), r (the played values' ratios), the judged rows (rows["aim"]), the aim's add
     recomputed from his memory (adds["aim"]); lev the level's running averages (Level) -> the surrogate loss"""
@@ -229,7 +248,7 @@ def signal_loss(a, ctx, X, acc, lev):
     # the gate, output by output (turn and pitch each against its own ratio)
     okt = gate(G[..., :Pt.shape[-1]].gather(-1, At[..., None]).squeeze(-1), X["r"][TURN_J], clip)
     okp = gate(G[..., Pt.shape[-1]:].gather(-1, Ap[..., None]).squeeze(-1), X["r"][PITCH_J], clip)
-    gg = torch.cat([G[..., :Pt.shape[-1]] * okt[..., None], G[..., Pt.shape[-1]:] * okp[..., None]], -1)
+    gg = torch.cat([G[..., :Pt.shape[-1]] * (okt[..., None] & (not stop[0])), G[..., Pt.shape[-1]:] * (okp[..., None] & (not stop[1]))], -1)
     gg = gg * (mk > 0)[..., None].to(gg.dtype)
     gu_all = torch.cat([usual_grad(X["a_lp"], X["P"][TURN_J], At, X["hm1"][TURN_J]),
                         usual_grad(X["a_lp"], X["P"][PITCH_J], Ap, X["hm1"][PITCH_J])], -1)

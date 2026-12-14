@@ -91,9 +91,9 @@ def t_price():
     est[:, 2] = 25.0
     est[:, 0] = 5.0
     feed = F.price_feed(est, has, ammo)
-    C.check(np.allclose(feed[0], [0.0, 30.0, 15.0]) and np.allclose(feed[1], [0.0, 0.0, 0.0]) and np.allclose(feed[2], [0.0, 30.0, 15.0]),
-            "2. the price's feed: what a lacking weapon would deal over the best usable (rail 40 - mg 10 = 30, lightning 15; seat 1's "
-            "best usable is its rail: nothing; an empty lightning gun is lacked): {}".format(feed.tolist()))
+    C.check(np.allclose(feed[0], [5.0, 40.0, 25.0]) and np.allclose(feed[1], [5.0, 0.0, 25.0]) and np.allclose(feed[2], [5.0, 40.0, 25.0]),
+            "2. (3.0g G3) the price's feed: a lacking main weapon's worth answer (its value less his best owned weapon's) as it is; seat 1 "
+            "has the rail loaded: nothing for it; an empty lightning gun is lacked: {}".format(feed.tolist()))
     st = np.zeros((n, 3))
     al, iv, gs = np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool)
     st = F.price_step(st, est, has, ammo, al, iv, gs)

@@ -226,6 +226,22 @@ def d30(G, S):
 RUN_3_0F = os.path.join("docs", "runs", "3.0f", "run.toml")
 
 
+def _run_file_kept(settings30, path, T):
+    """(3.0g G3) a closed run's file read with its schedules of settings since deleted left out (3.0f's wfade, deleted by 3.0g's stage G3):
+    the file itself is the run's record and is not changed"""
+    import re
+    import tempfile
+    text = open(path, encoding="utf-8").read()
+    parts = text.split("[[schedule]]")
+    keep = [parts[0]] + [p_ for p_ in parts[1:] if (lambda m: m is None or m.group(1) in T)(re.search(r'name\s*=\s*"([^"]+)"', p_))]
+    with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False, encoding="utf-8") as fh:
+        fh.write("[[schedule]]".join(keep))
+    try:
+        return settings30.run_file(fh.name, T)
+    finally:
+        os.unlink(fh.name)
+
+
 def d30f(G, S):
     """3.0f (and 3.0e's that it keeps): what changes from 3.0d (docs/runs/3.0f/CARD.md, docs/runs/3.0e/CARD.md), from the code and the two
     trainer files (settings/train30.toml, docs/runs/3.0f/run.toml)"""
@@ -235,7 +251,7 @@ def d30f(G, S):
     from teacher.train import settings30
     import weapon_readouts as LP
     T = settings30.load()
-    R = settings30.run_file(os.path.join(ROOT, RUN_3_0F), T)
+    R = _run_file_kept(settings30, os.path.join(ROOT, RUN_3_0F), T)
     sched = {x["name"]: x for x in R["schedules"]}
 
     def val(name):
@@ -316,9 +332,10 @@ def f30_parts(G, S, T, val):
          "nothing' too), the movement-and-aim part version 3 (four reading layers at zero: the keys, the aim, the hold trigger, the "
          "click trigger), the click trigger for the weapons {} (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot "
          "fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is "
-         "known. The old weapon key scores (pi rows {}:{}) are held (no learning) and played x wfade: {}.".format(
+         "known. The weapon key's scores are the old ones (pi rows {}:{}, learning) plus the chooser's, whose last layer is pulled toward zero "
+         "(g30_chooser_pull {}).".format(
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
-             ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("wfade")), "",
+             ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("g30_chooser_pull")), "",
          "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
          "the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of play fed by the "
          "every-frame part's answers, never the truth; the stack he was short by; the brain's answers).".format(

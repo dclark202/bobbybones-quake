@@ -77,11 +77,12 @@ class SeatRunner:
         self.known[:] = True
 
     def after_step(self, efp_r, trow, owned_ix, ammo_ix, alive, in_view, game_start, lost_now):
-        """after the network's step: the price fed by the every-frame part's worth (damage points), faded; the stack short. trow [n, 9, cols]
-        his rows as read (owned and ammo by their columns: a weapon with an ammo share of 0 he lacks)"""
+        """after the network's step: the price fed by the every-frame part's worth answer (3.0g G3: a main weapon's value less his best
+        owned weapon's, in pay units), faded; the stack short. trow [n, 9, cols] his rows as read (owned and ammo by their columns: a weapon
+        with an ammo share of 0 he lacks)"""
         has = np.asarray(trow[:, :, owned_ix]) > 0.5
         ammo = (np.asarray(trow[:, :, ammo_ix]) > 0.0).astype(np.float64)
-        est = np.asarray(efp_r[..., 0], np.float64) * 100.0
+        est = np.asarray(efp_r[..., 0], np.float64)
         self.price = fill30f_.price_step(self.price, est, has, ammo, alive, in_view, game_start)
         self.price_in = fill30f_.price_input(self.price, has, ammo, self.map_has)
         self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)

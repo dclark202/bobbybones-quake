@@ -19,7 +19,7 @@ THE API
     net.step(x, h, xl=None, bt=None, g2=None, side=None) -> (logits [n, 145], v [n], h [n, 512]); net.zl is h
       (3.0f) a network with the side part (net.side, its save's "side"; teacher/side30f.py) whose file holds it (net.f30_on) reads
       side = (trow, terow, tsit[, town]), the frame's tables (side30f.pack; town, his own facts, where its side config holds them): the every-frame part's answers, the side features' add to his memory's
-      input, the weapon key's scores = the old ones held and times wfade + the chooser's; it leaves net.f30 (the side features, the click
+      input, the weapon key's scores = the old ones + the chooser's (3.0g G3); it leaves net.f30 (the side features, the click
       trigger's base scores, the every-frame part's answers as computed and as read, the chooser's scores) for the frame's draw
       (3.0e) with net.wkey_rule set (the save's WEAPON_KEY_MASK on: load sets it), the weapon key's scores for weapons he cannot switch
       to are "never" (wkey_mask, read from x); wkey_rule(statement, obs_mean, obs_var), wkey_usable(x, rule), wkey_mask(lg, x, rule)
@@ -172,10 +172,22 @@ def gru_layout(done_h, dev):
 
     def up(x):
         return (x.pin_memory() if pin else x).to(dev, non_blocking=pin)
-    return dict(reset=True, S=S, L=L, flat=up(flat), nz=up(nz), h0rows=up(h0rows))
+    return dict(reset=True, S=S, L=L, flat=up(flat), nz=up(nz), h0rows=up(h0rows), sid=sid, first=first)
 
 
-def gru_seq(cell, e, h0, done, lay=None):
+def restart_rows(sid, first, T, restart):
+    """(3.0g G3) the stretches that start from a stored memory: restart = (t [k], b [k], h [k, H]) a memory each stretch starting at
+    frame t of player b begins from (a copy's start: the memory its source held there) -> (the stretches' numbers [k], h). Refuses a
+    (t, b) that does not start a stretch (a copy's start always follows a reset, or is the rollout's first frame)"""
+    t, b, h = restart
+    fl = b.long().cpu() * T + t.long().cpu()
+    s = sid.cpu()[fl]
+    if not bool((first.cpu()[s] == fl).all()):
+        raise ValueError("a stored memory's restart at a frame that does not start a stretch (no reset on the frame before)")
+    return s, h
+
+
+def gru_seq(cell, e, h0, done, lay=None, restart=None):
     """(--fast-gru, B-237) his memory over whole sequences by the library's GRU (cuDNN on the card), the same numbers as
     stepping the GRUCell frame by frame with the memory reset after every frame whose done flag is set:
         h_t = cell(e_t, h_{t-1} * (1 - done_{t-1})),  h_{-1} = h0
@@ -188,20 +200,33 @@ def gru_seq(cell, e, h0, done, lay=None):
     Each player's frames are cut into stretches at his resets; a stretch starts from h0 (the rollout's first) or from
     zeros (after a reset), so the cut is exact. The stretches are laid side by side, padded at their ends to the
     longest; a GRU only looks back, so the padding changes nothing that is read out (and gets no gradient).
-      lay   (--learn-nosync) gru_layout()'s cut of these players, made on the host: the same integers, no waits for the card"""
+      lay   (--learn-nosync) gru_layout()'s cut of these players, made on the host: the same integers, no waits for the card
+      restart  (3.0g G3) None, or (t [k], b [k], h [k, H]): the stretch of player b starting at frame t begins from h (a copy's start:
+            the memory its source held there, as the rollout restarted it) in place of zeros or h0"""
     T, B = done.shape
+    if restart is not None and len(restart[0]) == 0:
+        restart = None
     if h0.dtype != e.dtype:
         h0 = h0.to(e.dtype)
     w = [cell.weight_ih, cell.weight_hh, cell.bias_ih, cell.bias_hh]
     if e.dtype != w[0].dtype:
         w = [p.to(e.dtype) for p in w]
+    if restart is not None and lay is None:
+        lay = gru_layout(done.detach().cpu(), e.device)
     if lay is not None:
         if not lay["reset"]:
+            if restart is not None:                                # (no reset inside: only restarts on the first frame)
+                if bool((restart[0] != 0).any()):
+                    raise ValueError("a stored memory's restart at a frame that does not start a stretch (no reset inside)")
+                h0 = h0.index_copy(0, restart[1].long().to(h0.device), restart[2].to(h0.device, h0.dtype))
             return torch._VF.gru(e, h0[None].contiguous(), w, True, 1, 0.0, cell.training, False, False)[0]
         S, L, flat = lay["S"], lay["L"], lay["flat"]
         ef = e.transpose(0, 1).reshape(B * T, e.shape[-1])
         P = ef.new_zeros(L * S, e.shape[-1]).index_copy(0, flat, ef).view(L, S, e.shape[-1])
         hi = h0.new_zeros(S, h0.shape[-1]).index_copy(0, lay["nz"], h0[lay["h0rows"]])
+        if restart is not None:
+            rs_, rh_ = restart_rows(lay["sid"], lay["first"], T, restart)
+            hi = hi.index_copy(0, rs_.to(hi.device), rh_.to(hi.device, hi.dtype))
         out = torch._VF.gru(P, hi[None], w, True, 1, 0.0, cell.training, False, False)[0]
         return out.reshape(L * S, -1).index_select(0, flat).view(B, T, -1).transpose(0, 1).contiguous()
     dn = done.detach() > 0.5
@@ -505,13 +530,13 @@ class Policy(nn.Module):                                     # [3246-3562]
         self.zl = h                                          # (what the outputs read: his memory)
         lg_ = self.pi(h)
         self.f30 = None
-        if f30:                                              # (3.0f) the old weapon scores held (ANSWERS 5); the click trigger's base scores
+        if f30:                                              # (3.0f) the click trigger's base scores
             lg_, cb = side30f_.pi_scores(self, lg_, h)
         if g2 is not None:                                   # (--head2) ... and its bias on his intention's logits
             lg_ = head2_.mix_in(lg_, g2, HD_I0)              # (b1.4a: and the mix)
             if len(g2) > 5 and g2[5] is not None:            # (1.5a) ... and its weapon scores on the weapon key's
                 lg_ = wkey_add(lg_, g2[5])
-        if f30:                                              # (3.0f, card 3a) the weapon key: the old scores times wfade + the chooser's
+        if f30:                                              # (3.0f, card 3a; 3.0g G3) the weapon key: the old scores + the chooser's
             lg_, cs, held = side30f_.weapon_key(self, lg_, h, trow, terow, efp_r, sf)
             self.f30 = dict(sf=sf, click_base=cb, efp=efp, efp_r=efp_r, chooser=cs, held=held, h_prev=h_prev)
         self.legs_add = gadd(h) if gadd is not None else None

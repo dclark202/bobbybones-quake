@@ -59,7 +59,8 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.obs, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
         C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
-    rs.wrows, rs.waim = C["wrows"], C["waim"]                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
+    rs.wrows, rs.waim = C["wrows"], C["waim"]
+    rs.truth = C["truth"]                                    # (3.0g G3) every seat's truth the critic reads, this frame's (game/critic_truth.py)                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
     rs.tabsent = C["tabsent"]                                # (3.0e, change 19) every seat's targets that lead nowhere this round, this frame's
     rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
@@ -264,7 +265,6 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.F30_KB = (9 * rs.F30_NV[0] + 9 * rs.F30_NV[1] + rs.F30_NV[2] + 7) // 8
     rs.F30_OWN, rs.F30_AMMO = seat30f_.owned_ammo_ix(tb)
     rs.F30_TOWN = tb.get("town") is not None
-    net.side.wfade.fill_(float(ctx.a.wfade))                 # (ANSWERS 5) the old weapon scores' share this rollout plays (the run's clock)
     rs.f_trow = torch.zeros(T, N, 9, rs.F30_NV[0], dtype=torch.float16)
     rs.f_terow = torch.zeros(T, N, 9, rs.F30_NV[1], dtype=torch.float16)
     rs.f_tsit = torch.zeros(T, N, rs.F30_NV[2], dtype=torch.float16)
@@ -512,6 +512,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rs.b_wrow[t] = D30O_["row"].half().cpu()
             rs.b_waft[t] = D30O_["after"].half().cpu()
         logits, ds, lps = G30_[0].logits, G30_[0].ds, G30_[0].lps
+        rs.LG_PLAY = logits                                  # (3.0g G3: his final scores of the frame, read by the copies' step message)
         if has_snaps and len(SNAP_IDX) > 0:
             lo_s = G30_[1].logits
         if ctx.H2:
@@ -580,6 +581,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         rs.b_w[t] = rs.b_w[t] * ctx.G30.learn_mask(rs, t, dev)
     rs.b_rj[t] = torch.from_numpy(rs.rjl).to(dev)
     rs.b_aux[t] = torch.from_numpy(rs.aux)
+    if getattr(rs, "b_truth", None) is not None:
+        rs.b_truth[t] = torch.from_numpy(rs.truth).half()
     if rs.TS_ is not None and bt_:
         AT_.trk_frame(ctx, net, rs.aux, rs.b_w[t], rs.TS_, z=rs.BS_.s if rs.BS_ is not None else None)
     an = act.cpu().numpy()

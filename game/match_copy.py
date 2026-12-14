@@ -170,46 +170,91 @@ def check_layout(env):
 
 
 def copy_match(env, i, j):
-    """the whole state of match i copied into match j of the same game, both seats, between frames (after a step and its observe):
-    every seat@k, match@k, seatlist and seatnum path (seat numbers made j's), the engine's two players, the dice's key and frame count
-    (match@0 paths: the copy draws its source's numbers from here on), the special paths by their rules; the slot's identity, the frame's
-    scratch and the game's own pieces left as they are. Refuses a game with a piece of state of no kind, a copy into itself"""
-    i, j = int(i), int(j)
-    if i == j or not (0 <= i < env.M and 0 <= j < env.M):
-        raise ValueError("copy_match: matches {} -> {} of a game of {}".format(i, j, env.M))
-    unknown = check_layout(env)
+    """the whole state of match i copied into match j of the same game (copy_matches of one pair)"""
+    copy_matches(env, [(i, j)])
+
+
+def copy_matches(env, pairs):
+    """(3.0g G3: every copy of a frame with one walk of the game's state) the whole state of match i copied into match j of the same game,
+    both seats, for each (i, j) of pairs, between frames (after a step and its observe) or where the frame's copies land (land: after the
+    frame, before observe): every seat@k, match@k, seatlist and seatnum path (seat numbers made j's), the engine's two players, the dice's
+    key and frame count (match@0 paths: the copy draws its source's numbers from here on), the special paths by their rules; the slot's
+    identity, the frame's scratch and the game's own pieces left as they are. Refuses a game with a piece of state of no kind, a copy into
+    itself, a match written twice or read after it was written"""
+    pairs = [(int(i), int(j)) for i, j in pairs]
+    if not pairs:
+        return
+    dsts = [j for _, j in pairs]
+    if len(set(dsts)) != len(dsts) or set(dsts) & {i for i, _ in pairs}:
+        raise ValueError("copy_matches: a match written twice, or both a source and a copy: {}".format(pairs))
+    for i, j in pairs:
+        if i == j or not (0 <= i < env.M and 0 <= j < env.M):
+            raise ValueError("copy_match: matches {} -> {} of a game of {}".format(i, j, env.M))
+    paths = sorted(MW.walk(env))
+    unknown = sorted(p for p in paths if kind_of(p) in (None, "?"))
     if unknown:
         raise ValueError("copy_match: the game holds state of no kind (classify it: game/match_layout.py, match_copy.HAND): {}".format(
             unknown[:20]))
     G = env.G
-    src, dst = np.arange(G * i, G * i + G), np.arange(G * j, G * j + G)
-    shift = G * (j - i)
-    for path in sorted(MW.walk(env)):
+    for path in paths:
         kind = kind_of(path)
         if kind in ("game", "slot", "frame"):
             continue
         if kind == "special":
             if hand_key(path) == path:                       # (its rule takes it whole)
-                _special_copy(env, path, i, j)
+                for i, j in pairs:
+                    _special_copy(env, path, i, j)
             continue
         for c, key in MW.get_all(env, path):
             v = _get(c, key)
             if kind == "seatlist":
-                for a, b in zip(src, dst):
-                    v[b] = _copy.deepcopy(v[a])
+                for i, j in pairs:
+                    for a, b in zip(range(G * i, G * i + G), range(G * j, G * j + G)):
+                        v[b] = _copy.deepcopy(v[a])
             elif isinstance(v, np.ndarray):
                 what = kind.split("/")[-1]
-                ax, rs = _rows(what, i, G)
-                _, rd = _rows(what, j, G)
-                lead = (slice(None),) * ax
-                v[lead + (rd,)] = v[lead + (rs,)]
-                if kind.startswith("seatnum"):
-                    x = v[lead + (rd,)]
-                    v[lead + (rd,)] = np.where(x >= 0, x + shift, x)
-    for a, b in zip(src, dst):                               # (the engine: each player's whole movement state, playerState_t)
-        buf = np.zeros(env.w.state_size(), np.uint8)
-        env.w.save_one(int(a), buf)
-        env.w.load_one(int(b), buf)
+                for i, j in pairs:
+                    ax, rs = _rows(what, i, G)
+                    _, rd = _rows(what, j, G)
+                    lead = (slice(None),) * ax
+                    v[lead + (rd,)] = v[lead + (rs,)]
+                    if kind.startswith("seatnum"):
+                        x = v[lead + (rd,)]
+                        v[lead + (rd,)] = np.where(x >= 0, x + G * (j - i), x)
+    for i, j in pairs:                                       # (the engine: each player's whole movement state, playerState_t)
+        for a, b in zip(range(G * i, G * i + G), range(G * j, G * j + G)):
+            buf = np.zeros(env.w.state_size(), np.uint8)
+            env.w.save_one(int(a), buf)
+            env.w.load_one(int(b), buf)
+
+
+def _frame_pickups_copy(env, i, j):
+    """(3.0g G3, a copy landed before observe) the frame's pickups and heard returns of match i that observe() reads (item_rows._pk,
+    _heard_back: made by this frame's step) given to match j as its own, j's own dropped: the takers', the mates' and the listeners' seat
+    numbers made j's, a dropped weapon's match made j"""
+    ir = getattr(env, "item_rows", None)
+    if ir is None:
+        return
+    G = env.G
+    src, dst = np.arange(G * i, G * i + G), np.arange(G * j, G * j + G)
+    sh = G * (j - i)
+    pk = {}
+    for key, per in ir._pk.items():
+        if int(key[0]) in dst:
+            continue
+        pk[key] = per
+    for key, per in ir._pk.items():
+        if int(key[0]) in src:
+            k2 = (int(key[0]) + sh, key[1]) + ((j,) + tuple(key[3:]) if key[1] == "drop" else tuple(key[2:]))
+            pk[k2] = [(int(e[0]) + sh,) + tuple(e[1:]) for e in per]
+    ir._pk = pk
+    hb = []
+    for k, lis in ir._heard_back:
+        lis = np.asarray(lis, np.int64)
+        hb.append((k, lis[~np.isin(lis, dst)]))
+        if np.isin(lis, src).any():
+            hb.append((k, lis[np.isin(lis, src)] + sh))
+    ir._heard_back = hb
 
 
 def _special_copy(env, path, i, j):
@@ -330,6 +375,36 @@ class GameMatchCopyPart:
 
     def copy_into(self, i, j):
         """the whole state of real match i copied into copy slot j (copy_match), both of the same networks under the same blocks"""
+        self._copy_check(i, j)
+        copy_match(self, i, j)
+
+    def land(self, rec, pairs, gifts=()):
+        """(3.0g G3) the frame's copies landed after the frame and before its inputs are made (step(land=...)): each real match i copied
+        whole into its copy slot j (copy_matches, one walk), the frame's pickups observe() reads given with it, its truth row of the frame
+        (info["aux"]: the step's books of the source) the source's; then the gifts (seat, weapon: give_pad_weapon), each one's enemy's truth
+        columns of his weapons made again. -> the ammo each gift holds after"""
+        for i, j in pairs:
+            self._copy_check(i, j)
+        copy_matches(self, pairs)
+        G = self.G
+        aux = rec.info.get("aux") if rec is not None else None
+        for i, j in pairs:
+            _frame_pickups_copy(self, i, j)
+            if aux is not None:
+                aux[G * j:G * j + G] = aux[G * i:G * i + G]
+        out = []
+        for seat, w in gifts:
+            out.append(self.give_pad_weapon(int(seat), int(w)))
+        if gifts and aux is not None:
+            import brain_truth_30f as BT
+            from game_base3_instr import AUX_COLS
+            C = {c: k for k, c in enumerate(AUX_COLS)}
+            if "en_has_rl" in C:
+                foe = np.array([int(s) for s, _ in gifts], np.int64)
+                BT.enemy_weapons(self, aux, C, foe ^ 1, foe)
+        return out
+
+    def _copy_check(self, i, j):
         cs = getattr(self, "copy_slot", None)
         if cs is None or not cs[int(j)] or cs[int(i)]:
             raise ValueError("copy_into {} -> {}: the source must be a real match and the copy a copy slot (set_copy_slots)".format(i, j))
@@ -340,4 +415,3 @@ class GameMatchCopyPart:
             raise ValueError("copy_into {} -> {}: the slots' seats are not played by the same networks under the same blocks (the "
                              "identity's members {} differ: {})".format(i, j, [k for k, s_ in enumerate(same) if not s_],
                                                                         [(a[k], b[k]) for k, s_ in enumerate(same) if not s_][:3]))
-        copy_match(self, i, j)

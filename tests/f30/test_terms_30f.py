@@ -17,7 +17,8 @@ weapons (3.0g: the one signal left of 3.0f's)?
     raises the hitting bins; the readout counts the judged frames.
  7. usual_grad equals autograd's gradient of dpg/dlp x log P(played) on the scores (turn and pitch).
 10. unpack_bits undoes numpy's packbits.
-12. The level (owner 12-13, option A): a signal 100 times too weak, and one 100 times too strong, each ends level with the usual pay's
+12. (3.0g G3) The aim label's multiplier: the warm update levels it with the usual pay's push; later updates keep it or lower it, never
+    raise it (cf_loss30f.Level). (Before G3: the level of 3.0f's option A: a signal 100 times too weak, and one 100 times too strong, each ends level with the usual pay's
     push (ratio 1, within a quarter as the minibatches' pushes vary by a fifth) and the cap never binds.
 13. A signal with too few frames in a minibatch is left unscaled and its running averages are not moved.
 14. The scale carries no gradient.
@@ -102,7 +103,7 @@ def main():
 
 
 def _level(C, CF):
-    """12 to 16: the level (owner 12-13, option A)"""
+    """12 to 15: the aim label's multiplier (3.0g G3; the card, section 4: measured over a whole update after one warm update, only falling)"""
     import tempfile
     import torch
     torch.manual_seed(9)
@@ -110,49 +111,46 @@ def _level(C, CF):
     base = torch.randn(40, 8, 10)
     base = base / base.norm() * gu.norm()
 
-    def run(mult, n=30, lev=None, frames=500.0, jit=0.2):
-        lev = lev or CF.Level(1.0, 0.99, 1e6, 50)
+    def update(lev, mult, n=30, frames=500.0, jit=0.2):
         acc = CF.Pushes()
         for k in range(n):
-            g = base * mult * (1.0 + jit * torch.randn(()))            # (minibatch to minibatch the push varies by about a fifth)
-            out = CF._bound(acc, lev, "aim", g, gu, frames, 0.0, 3.0)
+            g = base * mult * (1.0 + jit * torch.randn(()))
+            out = CF._bound(acc, lev, "aim", g, gu, frames, 0.0, 1e9)
         rec, _ = acc.record(0.5, 0.01)
-        return float(out.norm() / gu.norm()), rec["aim"], lev
-    r_w, rec_w, _ = run(0.01)
-    r_s, rec_s, _ = run(100.0)
-    C.check(abs(rec_w["ratio"] - 1.0) < 0.25 and abs(rec_s["ratio"] - 1.0) < 0.25 and rec_w["capped_share"] == 0.0 and rec_s["capped_share"] == 0.0
-            and abs(rec_w["scale"] - 100.0) < 25.0 and abs(rec_s["scale"] - 0.01) < 0.0025,
-            "12. the level: a signal 100 times too weak ends at {:.3f} x the usual push (scale {:.2f}), one 100 times too strong at {:.3f} x "
-            "(scale {:.5f}) over 30 minibatches whose push varies by a fifth; the cap never binds (capped {}, {}); last minibatch {:.3f}, "
-            "{:.3f}".format(rec_w["ratio"], rec_w["scale"], rec_s["ratio"], rec_s["scale"], rec_w["capped_share"], rec_s["capped_share"],
-                            r_w, r_s))
-    r0w, _, _ = run(0.01, jit=0.0)
-    r0s, _, _ = run(100.0, jit=0.0)
-    C.check(abs(r0w - 1.0) < 1e-5 and abs(r0s - 1.0) < 1e-5, "12. with a steady push: 100 times too weak ends at {:.6f} x, 100 times too "
-            "strong at {:.6f} x".format(r0w, r0s))
-    _, rec_f, lev_f = run(0.01, n=5, frames=10.0)
-    C.check(rec_f["unscaled_share"] == 1.0 and rec_f["scale"] == 1.0 and lev_f.st["aim"]["n"] == 0,
-            "13. too few frames (10 under the floor of 50): left unscaled in 5 of 5 minibatches (scale {}), its averages untouched".format(
+        return float(out.norm() / gu.norm()), rec["aim"], lev.end_update()["aim"]
+    lev = CF.Level(1.0, 1e6, 50)
+    r1, rec1, e1 = update(lev, 0.01, jit=0.0)                # (the warm update: the update so far)
+    r2, rec2, e2 = update(lev, 0.01, jit=0.0)                # (fixed at the warm update's whole measure)
+    r3, rec3, e3 = update(lev, 0.005, jit=0.0)               # (a weaker label measures a larger multiplier: not raised)
+    r4, rec4, e4 = update(lev, 0.02, jit=0.0)                # (a stronger one: lowered)
+    C.check(abs(r1 - 1.0) < 1e-5 and abs(e1[1] - 100.0) < 1e-3 and abs(r2 - 1.0) < 1e-5 and abs(e3[0] - 200.0) < 1e-2
+            and abs(e3[1] - 100.0) < 1e-3 and abs(r3 - 0.5) < 1e-5 and abs(e4[1] - 50.0) < 1e-3,
+            "12. the multiplier: the warm update levels a label 100 times too weak (x {:.4f} the usual, multiplier {:.2f} after it); the next "
+            "update keeps it (x {:.4f}); a label half as strong measures {:.1f} but the multiplier stays {:.1f} (x {:.4f}: only falling); "
+            "twice as strong lowers it to {:.1f}".format(r1, e1[1], r2, e3[0], e3[1], r3, e4[1]))
+    lev_f = CF.Level(1.0, 1e6, 50)
+    _, rec_f, e_f = update(lev_f, 0.01, n=5, frames=10.0)
+    C.check(rec_f["unscaled_share"] == 1.0 and rec_f["scale"] == 1.0 and e_f[0] is None and e_f[1] is None,
+            "13. too few frames (10 under the floor of 50): left unscaled in 5 of 5 minibatches (scale {}), nothing measured".format(
                 rec_f["scale"]))
-    w = torch.zeros(10, requires_grad=True)                            # (a stand-in for what the label's gradient is made from)
+    w = torch.zeros(10, requires_grad=True)
     g = (base * 0.01) + w * 0.0
     z = torch.zeros(40, 8, 10, requires_grad=True)
-    out = CF._bound(CF.Pushes(), CF.Level(1.0, 0.99, 1e6, 50), "aim", g, gu, 500.0, 0.0, 3.0)
+    out = CF._bound(CF.Pushes(), CF.Level(1.0, 1e6, 50), "aim", g, gu, 500.0, 0.0, 3.0)
     loss = -(out * z).sum()
     gw = torch.autograd.grad(loss, [w, z], allow_unused=True)
     C.check(not out.requires_grad and gw[0] is None and gw[1] is not None,
             "14. the scale carries no gradient: the applied push is a fixed number (requires_grad {}), the loss reaches only the scores' "
             "trained part".format(out.requires_grad))
-    _, _, lev1 = run(0.01, n=10)
-    d = tempfile.mkdtemp(prefix="level30f_")
-    lev1.save(d, 7)
-    lev2 = CF.Level(1.0, 0.99, 1e6, 50)
+    d = tempfile.mkdtemp(prefix="level30g_")
+    lev.save(d, 7)
+    lev2 = CF.Level(1.0, 1e6, 50)
     ru = lev2.load(d)
-    a1 = CF._bound(CF.Pushes(), lev1, "aim", base * 0.02, gu, 500.0, 0.0, 3.0)
+    a1 = CF._bound(CF.Pushes(), lev, "aim", base * 0.02, gu, 500.0, 0.0, 3.0)
     a2 = CF._bound(CF.Pushes(), lev2, "aim", base * 0.02, gu, 500.0, 0.0, 3.0)
-    C.check(ru == 7 and lev1.st == lev2.st and float((a1 - a2).abs().max()) == 0.0,
-            "15. a resume continues the running averages: saved after run-update {}, loaded equal, the next minibatch's push the same to the "
-            "bit".format(ru))
+    C.check(ru == 7 and lev.st["aim"]["s"] == lev2.st["aim"]["s"] and float((a1 - a2).abs().max()) == 0.0,
+            "15. a resume continues the multiplier (saved after run-update {}, loaded {}), the next minibatch's push the same to the bit".format(
+                ru, lev2.st["aim"]["s"]))
 
 
 def _aim_on_network(C, CF, cf_aim):
@@ -251,7 +249,7 @@ def _signal_loss_parts(C, CF, cf_aim):
     X = dict(P=P, r={3: one.clone(), 4: one.clone()}, A=A, hm1={3: one, 4: one}, wgt=one, wsum=torch.tensor(float(T * n)),
              a_lp=torch.full((T, n), 1.0), rows=dict(aim=rows), adds=dict(aim=torch.cat([Zt, Zp], -1)))
     acc = CF.Pushes()
-    loss = CF.signal_loss(A_(), type("ctx", (), dict(clip=0.2))(), X, acc, CF.Level(1.0, 0.99, 1e6, 0))
+    loss = CF.signal_loss(A_(), type("ctx", (), dict(clip=0.2))(), X, acc, CF.Level(1.0, 1e6, 0))
     acc_r, _ = acc.record(0.5, 0.01)
     loss.backward()
     g_t, g_p = Zt.grad, Zp.grad

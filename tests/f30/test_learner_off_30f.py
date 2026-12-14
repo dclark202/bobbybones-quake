@@ -1,5 +1,5 @@
 """(3.0f, stage S5; CLAUDE.md rule 20's "off = identical"; BUILD.md S5's proof, as the brief narrows it) With every new 3.0f weight at zero, the
-click trigger a copy, wfade 1 and every signal off (the usual pay's shares at 1), the usual PPO term's value and its gradient on 3.0d's own
+click trigger a copy and every signal off (the usual pay's shares at 1), the usual PPO term's value and its gradient on 3.0d's own
 parameters are the same with the 3.0f parts playing (side30f: the held old weapon rows, the chooser on the weapon key, the version-3 part's
 reading layers and click trigger, learn_scores with rd, click_base, ready) as with them not playing (the same weights loaded as a file
 without them: f30_on and v3_on False, the version-1/2 path). Feeds the decision: does turning 3.0f's learner on change what 3.0d's
@@ -7,8 +7,8 @@ parameters learn from the usual pay at the start (it must not, but for the two c
 
     python -m tests.f30.test_learner_off_30f
 
-The two changes the card makes, compared as such: (a) the old weapon rows (pi 107:117) are held (ANSWERS 5): with 3.0f their gradient is
-exactly 0; (b) on a click weapon's ready frames the fire scores come from the click trigger, a copy (card 3c): there the old fire rows' and
+The two changes the card makes, compared as such: (a) (3.0g G3: the hold deleted) the old weapon rows (pi 107:117) learn: with 3.0f their
+gradient is not 0; (b) on a click weapon's ready frames the fire scores come from the click trigger, a copy (card 3c): there the old fire rows' and
 the old fire head's gradient without 3.0f equals, to float tolerance, the sum of the gradients on them and on their click copies with 3.0f.
 Everything else (every other pi row, the keys' and aim's heads and rows, the memory) is compared directly. The scores are made from random
 memories, keys, steps and weapons (lightning, the hold trigger; rail, rockets and shotgun ready, the click trigger), with random played
@@ -94,8 +94,9 @@ def main():
     keep = [i for i in range(gw1.shape[0]) if not (105 <= i < 117)]
     C.check(float((gw1[keep] - gw0[keep]).abs().max()) < TOL and float((g1["pi.bias"][keep] - g0["pi.bias"][keep]).abs().max()) < TOL,
             "every pi row but fire's and the weapon key's: equal ({:.1e})".format(float((gw1[keep] - gw0[keep]).abs().max())))
-    C.check(float(gw1[107:117].abs().max()) == 0.0 and float(gw0[107:117].abs().max()) > 0.0,
-            "(a) the old weapon rows held: their gradient 0 with 3.0f ({:.1e} without)".format(float(gw0[107:117].abs().max())))
+    C.check(float(gw1[107:117].abs().max()) > 0.0 and float(gw0[107:117].abs().max()) > 0.0,
+            "(a) (3.0g G3, the fade and the hold deleted) the old weapon rows learn: their gradient {:.1e} with 3.0f ({:.1e} without)".format(
+                float(gw1[107:117].abs().max()), float(gw0[107:117].abs().max())))
     dsum = float((gw1[105:107] + g1["move_aim.v3.click.base_w"] - gw0[105:107]).abs().max())
     C.check(dsum < TOL, "(b) the fire rows: without 3.0f = with 3.0f + the click trigger's copy ({:.1e})".format(dsum))
     pairs = [("move_aim.fire.0.weight", "move_aim.v3.click.fire.0.weight"), ("move_aim.fire.2.weight", "move_aim.v3.click.fire.2.weight"),

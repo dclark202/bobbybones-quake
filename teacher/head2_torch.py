@@ -256,7 +256,7 @@ class State:
         return self.s.clone(), self.valid.clone()
 
 
-def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
+def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=None):
     """the learning step over a rollout's whole sequences, the same numbers as the rollout's State frame by frame:
       U   [J, B, u]  the ticks' inputs as stored (J = T / every; tick j on frame j every + every - 1)
       dn  [T, B]     1 - done (a reset after that frame)
@@ -264,12 +264,27 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
     -> dict gin [T, B, enc] (into the fast GRU's input), bias [T, B, n_target], s_held [T, B, size] (the state each frame's
     outputs read; zeros after a reset), alive [T, B], s [J, B, size], plan [J + 1, B, plan] (the held plans: the rollout's
     own first), raw [T, B, n_target] (b1.4a: its own target choice), k [T, B, 1] (the mix where it has a state), a [T, B, 1]
-    (1.3b: the add where it has a state), w [T, B, weapon] (1.5a: wadd x its weapon scores where it has a state; None without)."""
+    (1.3b: the add where it has a state), w [T, B, weapon] (1.5a: wadd x its weapon scores where it has a state; None without).
+      restart  (3.0g G3) None, or (t [k], b [k], s [k, size], valid [k]): player b's state restarted on frame t (a copy's start, after a
+            reset on the frame before) from the state and valid flag its source held there (State's rows, before that frame's tick): the
+            frames t .. the segment's tick read it (alive: valid, then no reset since t), and the segment's tick starts from it"""
     import torch
     T, B = dn.shape
     K = int(L["every"])
     assert T % K == 0, (T, K)
     J = T // K
+    if restart is not None and len(restart[0]) == 0:
+        restart = None
+    if restart is not None and fast:
+        raise ValueError("the item picker's restarts at a copy's start are made by the frame-by-frame path (fast=False)")
+    if restart is not None:
+        rt_ = [int(x) for x in restart[0].tolist()]
+        rb_ = [int(x) for x in restart[1].tolist()]
+        rS_ = restart[2].to(s0.device, s0.dtype)
+        rV_ = restart[3].to(v0.device, v0.dtype)
+        by_j = {}
+        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):
+            by_j.setdefault(t_ // K, []).append(r_)
     if fast:
         upre = pre(mod, U)                                       # [J, B, size] in one batched GEMM
         G = torch.cat([torch.ones_like(v0)[None], dn[:-1]], 0).view(J, K, B)
@@ -293,7 +308,14 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
         for j in range(J):
             f0 = j * K
             keep = dn[max(f0 - 1, 0):f0 + K - 1].prod(0)       # no reset since the last tick (the rollout's start: s0 is after it)
-            s = mod.gru(pre(mod, U[j]), s * keep[:, None])
+            s_in = s * keep[:, None]
+            if restart is not None and j in by_j:            # (3.0g G3) a copy's start inside this segment: its stored state, kept
+                rr_ = by_j[j]                                # since (no reset from its frame to the tick's)
+                bi_ = torch.as_tensor([rb_[r_] for r_ in rr_], device=s0.device)
+                kp_ = torch.stack([dn[rt_[r_]:f0 + K - 1, rb_[r_]].prod() if rt_[r_] < f0 + K - 1 else dn.new_ones(())
+                                   for r_ in rr_])
+                s_in = s_in.index_copy(0, bi_, rS_[rr_] * kp_[:, None].to(s_in.dtype))
+            s = mod.gru(pre(mod, U[j]), s_in)
             S_l.append(s)
         St = torch.stack(S_l)                                    # [J + 1, B, size]: the state each segment's frames read
         P, Bi = outs(mod, St)
@@ -304,13 +326,38 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
             al.append(torch.cumprod(g, 0))
         alive = torch.cat(al, 0)                                 # [T, B]
     idx = torch.arange(T, device=dn.device) // K
+    if restart is not None:                                  # (3.0g G3) the frames from a copy's start to its segment's tick read the
+        fr_, bb_, rr2_ = [], [], []                          # stored state: alive = its valid flag, then no reset since
+        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):
+            f1_ = (t_ // K) * K + K
+            fr_ += list(range(t_, f1_))
+            bb_ += [b_] * (f1_ - t_)
+            rr2_ += [r_] * (f1_ - t_)
+            g_ = torch.cat([rV_[r_:r_ + 1].to(dn.dtype), dn[t_:f1_ - 1, b_]], 0)
+            alive = alive.clone() if r_ == 0 else alive
+            alive[t_:f1_, b_] = torch.cumprod(g_, 0).to(alive.dtype)
+        fr_t = torch.as_tensor(fr_, device=dn.device)
+        bb_t = torch.as_tensor(bb_, device=dn.device)
+        rr_t = torch.as_tensor(rr2_, device=dn.device)
+        Pr_, Br_ = outs(mod, rS_)
     am = alive[..., None]
-    Pf = P[idx] * am
+    if restart is not None:
+        def _at(full, part):                                 # per-frame [T, B, ...] with the restarted frames' rows from part [k, ...]
+            out_ = full.clone()
+            out_[fr_t, bb_t] = part[rr_t].to(out_.dtype)
+            return out_
+        Pf = _at(P[idx], Pr_) * am
+        Sh = _at(St[idx], rS_) * am
+        Bi_f = _at(Bi[idx], Br_) * am
+    else:
+        Pf = P[idx] * am
     if plan_grad != 1.0:                                     # (the gradient into the head through the plan, times plan_grad)
         Pf = Pf.detach() + plan_grad * (Pf - Pf.detach()) if plan_grad > 0 else Pf.detach()
     gin = mod.gate * mod.plan_in(Pf) * am
-    Sh = St[idx] * am
-    return dict(gin=gin, bias=Bi[idx] * am, s_held=Sh, alive=alive, s=St[1:], plan=P, raw=mod.target(Sh) * am, k=mod.mix * am,
+    if restart is None:
+        Sh = St[idx] * am
+        Bi_f = Bi[idx] * am
+    return dict(gin=gin, bias=Bi_f, s_held=Sh, alive=alive, s=St[1:], plan=P, raw=mod.target(Sh) * am, k=mod.mix * am,
                 a=mod.add * am, w=(mod.wadd * am * mod.wsc(Sh)) if has_weapon(mod) else None)
 
 

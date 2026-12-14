@@ -1,60 +1,49 @@
-"""(3.0g G2; docs/runs/3.0g/CARD.md section 1; BUILD.md stage G2 and "Changes after Gemini's review") The copies of the game in the
-trainer's rollout: the copy slots, the moments sampled on his seats, a real match copied whole into copy slots of its worker (the game's
-side game/match_copy.py, the rollout's teacher/train/copy30.py), one output given on each copy's first frame (teacher/train/draw30.py
-Given), the copies played freely for their length, and what the learner reads of them.
+"""(3.0g G2, G3; docs/runs/3.0g/CARD.md section 1; BUILD.md stage G2, "Changes after Gemini's review" and "The owner's answers") The copies
+of the game in the trainer's rollout: the copy slots, the moments sampled on his seats, a real match copied whole into copy slots of its
+worker, one output given on each copy's first frame (teacher/train/draw30.py Given), the copies played freely for their length, and what the
+learner reads of them (teacher/train/learn30g.py, credit30g.py, critic30g.py).
 
 The copy slots (setup): in each worker, a share g30_copy_share of its self-play matches and the same share of its league matches (the
 last ones of each group: a copy lands only in a slot whose seats are played by the same networks under the same blocks) hold no game of
 their own. A free slot is still stepped by the game (the game's step is one batch of every match; a match cannot be left out of it) and
 its frames are never learnt from.
 
-A moment (before_frame, on any frame): on a seat the learner plays, of a real match with no moment alive, alive and with the enemy in his
-view (the truth's en_in_view), of one kind; each kind has its own switch:
+The moments (G3: drawn inside the worker's step, teacher/train/moments30g.py, which says their rules and the draw): with each step message
+the trainer sends what the worker cannot know (step_message: his seats, the slots free on the next frame, the real matches that may take a
+moment then, the copy frames each kind has had, the strafe weights); the worker draws the next frame's moments once the frame has played
+and lands their copies before the frame's inputs are made (game/match_copy.py land: one walk of the game's state for every copy, a gift in
+his inputs on the given frame); its reply names them (after_reply) and the trainer registers them before the next frame's networks
+(before_frame: the rollout's own rows copied, copy30.copy_rows, but those the game made for the copy itself, copy30.GAME_MADE).
 
-  weapon   his weapon key free: each main weapon (lightning, rail, rockets) he owns or whose pad the map has is played by the game's own
-           rule (game/keys_will_play.py weapon=True, an unowned one owned for the test) -> copies: one a main weapon the real match does
-           not play (three slots taken; the third a spare where the real match plays a main weapon); an unowned one arrives as its pad
-           gives it (game/match_copy.py give_pad_weapon) and is the weapon in his hand
-  fire     a click weapon in his hand (rockets, rail, shotgun, grenades) that fires this frame (game_weapons.fire_ready) and his fire
-           finger free (keys_will_play fire=True plays both) -> one copy: the option the real match does not play
-  strafe   the enemy fired at him within the last 0.5 s (the truth's en_shoot_me) with an instant weapon in hand (the truth's en_weapon:
-           rail, lightning, the machine guns, the shotgun), his strafe fingers free (every strafe key played as drawn, with a jump key
-           drawn that spends a key of the hand's budget first) -> two copies: the options the real match does not play
-
-A free slot takes click fire while click fire's planned copy frames are under g30_cap_fire of the worker's, else strafe while under
-g30_cap_strafe, else weapon (each where a moment of the kind is eligible in the slot's group and enough slots are free); a weapon moment
-where he owns two or more main weapons loaded is drawn g30_weapon_loaded2 times as readily. The draw among the eligible seats is the
-sampler's own generator (not play: no match's play reads it).
-
-On the copy's first frame the draw (draw30.frame) replaces his draw of the kind's output by the copy's option, worked out from the real
-match's own on the same frame, and checks the game plays it (a moment whose copy the game would not play is cancelled: its copies are
-spares). From the next frame he is free. A copy ends after g30_len_<kind> frames, or after the frame its moment's seat dies or its match's
-round ends (early); the frame after its last is played once more (its value output values the copy's end) and the slot is free after it.
-A copy running at a rollout's end carries on into the next rollout.
+On the copy's first frame the draw (draw30.frame) replaces his draw of the kind's output by the copy's option (weapon: the main weapon given
+when it landed, a spare where the real match plays it; fire, strafe: an option the real match does not play on the same frame), and checks
+the game plays it (a moment whose copy the game would not play is cancelled: its copies are spares). From the next frame he is free. A copy
+ends after g30_len_<kind> frames, or after the frame its moment's seat dies or its match's round ends (early); the frame after its last is
+played once more (it values the copy's end) and the slot is free after it. A copy running at a rollout's end carries on into the next
+rollout.
 
 What the rollout keeps (rs, R): per frame and seat b_gst (0 a real match's seat, 1 a copy's frame, 2 a copy slot's frame nobody learns
 from: free, spare, or the frame valuing a copy's end), b_gmark (bits: START a copy's first frame, its memory restarted from the stored
-memory; GIVEN the given output on this frame; CUT a copy's last frame, a cut valued by his value output on the next frame, not a death
-or a round's end; MOMENT the real match's frame of a moment), b_gout (the output given or concerned, -1 none), b_glp (that output's own
-log-chance inside the frame's joint b_logp, so the learner can leave it out), b_dgame (the game's own done flags: b_done also holds the
-break before every copy's first frame, so no trace, memory or label of the learner runs across it); the memory at each copy's start
-(his memory, the brain's state, the item picker's state of the copy's seats); per moment credited (every option's frames inside the
-rollout): its kind, options played (the real match's first), each option's seat, chance (his real chances on the real match's frame;
-weapon: "press nothing" and "press the held weapon's key" one option), owned (the weapon was his before the copy), frames, early end, and
-its value parts: ret1 the pay over its frames plus the value output at its end, discounted at gamma, ret2 the same of the long pay with
-the long value at (gamma, long_gamma) (the usual advantage adds long_c x (long - short)), each cut where its match's round ends."""
+memory; GIVEN the given output on this frame; CUT a copy's last frame, a cut valued by the critic that sees the truth on the next frame, not
+a death or a round's end; MOMENT the real match's frame of a moment), b_gout (the output given or concerned, -1 none), b_glp (on a MOMENT
+frame the concerned output's own log-chance, left out of b_logp and put back where the moment gets no credit term), b_dgame (the game's
+own done flags: b_done also holds the break before every copy's first frame), b_truth (the critic's truth rows, game/critic_truth.py); the
+memory at each copy's start (his memory, the brain's state, the item picker's state of the copy's seats); per moment credited (every
+option's frames inside the rollout): its kind, the weapon in his hand, the options played (the real match's first), each option's seat,
+chance (his real chances on the real match's frame; weapon: "press nothing" and the held weapon's key one option), owned (the weapon was his
+before the copy), frames, early end, and its pay parts: pay1 the pay over its frames discounted at gamma, pay2 the long pay at (gamma,
+long_gamma), disc1, disc2 the discounts its end's value takes (0 where its match's round ended inside); the end's value is the critic's,
+read by the learner (credit30g.q_values)."""
 import time
 
 import numpy as np
 import torch
 
 from teacher.train import copy30
+from teacher.train import learn30g as L30G
 from teacher.train.draw30 import KIND_OUT, MAIN_W, Given
 from teacher.train import game30 as _game30  # noqa: F401  (puts game/ on the path)
-import keys_will_play as KWP  # noqa: E402
-from game_base1_aim import AMMO_MAX  # noqa: E402
 from game_base1_const import FINGER_HOLD, NW, RL, RG, LG, MG, SG, GL, HMG  # noqa: E402,F401
-from game_weapons import fire_ready  # noqa: E402
 
 KINDS = ("weapon", "fire", "strafe")
 KI = {k: i for i, k in enumerate(KINDS)}
@@ -90,19 +79,6 @@ def setup(ctx):
     return G
 
 
-def _fingers_rows(F, idx, **over):
-    """a stand-in of the fingers' state F holding the rows idx of what the game's finger and trigger rules read (game_base2_keys
-    _KeyState.NAMES), some arrays replaced (given for the rows idx)"""
-    from types import SimpleNamespace
-    from game_base2_keys import _KeyState
-    d = {}
-    for k in _KeyState.NAMES:
-        v = getattr(F, k, None)
-        d[k] = None if v is None else np.array(np.asarray(v)[idx], copy=True)
-    d.update(over)
-    return SimpleNamespace(**d)
-
-
 class Copies:
     """the copies' state over the run (see the module's note). Matches are numbered over the workers (worker w's match m is
     mbase[w] + m; its seats 2 x that and the next, as the rollout's seats)"""
@@ -135,9 +111,9 @@ class Copies:
         self.kf = np.zeros((self.W, len(KINDS)))             # the copy frames each worker's moments planned, by kind (the shares)
         self.moments = {}
         self.next_id = 0
-        self.rng = np.random.default_rng(int(a.seed) + 77031)
-        self.pad = np.full((ctx.N, NW), np.nan)              # the ammo each seat's map's pad of a weapon gives (NaN: no pad)
-        self._pads_known = False
+        self.pending = []                                    # (G3) the moments the workers landed in the last step, registered next frame
+        self.as_source = False                               # (G3) the exactness test's copies (tests/g30/test_copies_exact.py): each given
+        #                                                      the real match's own option, so no gift lands with them
         self.roll = 0
 
     # ---- one rollout
@@ -148,6 +124,7 @@ class Copies:
         rs.b_gout = torch.full((T, N), -1, dtype=torch.int8)
         rs.b_glp = torch.zeros(T, N, dtype=torch.float32)
         rs.b_dgame = torch.zeros(T, N, device=ctx.dev)
+        rs.b_truth = torch.zeros(T + 1, N, rs.truth.shape[1], dtype=torch.float16)   # (G3: the critic's truth, each frame; host)
         rs.G30_GIVEN = None
         rs.G30_STARTS = []
         rs.G30_ROLL = self.roll                              # the rollout's number (the moments sampled in it carry it)
@@ -156,163 +133,107 @@ class Copies:
                           slot_frames=0, idle_frames=0, owned=np.zeros(4, np.int64), loaded=np.zeros(4, np.int64),
                           given=np.zeros(NW, np.int64), gifts=np.zeros(NW, np.int64), ended=np.zeros(3, np.int64),
                           early=np.zeros(3, np.int64), death=np.zeros(3, np.int64), w_copies=0, w_left_1s=0,
-                          his_frames=np.zeros(3, np.int64), wait=np.zeros(3, np.int64),
-                          secs=dict(eligible=0.0, sample=0.0, land=0.0, draw=0.0, frame=0.0, end=0.0))
-        if not self._pads_known:
-            for w, p in enumerate(ctx.pipes):
-                p.send(("pad_ammo", None))
-            for w, p in enumerate(ctx.pipes):
-                pa = np.asarray(p.recv(), np.float64)
-                self.pad[ctx.w_off[w]:ctx.w_off[w + 1]] = pa[None, :]
-            self._pads_known = True
+                          his_frames=np.zeros(3, np.int64), wait=np.zeros(3, np.int64), uncredited=0,
+                          w_by=np.zeros((2, 2), np.int64), kept=[],
+                          secs=dict(message=0.0, land=0.0, draw=0.0, frame=0.0, end=0.0))
+        rs.G30_LANDED = np.zeros(N, bool)
 
     def seats_of(self, gm):
         return np.array([2 * int(gm), 2 * int(gm) + 1], np.int64)
 
-    # ---- eligibility (the game's own rules on the fingers' state before the frame)
-    def eligible(self, ctx, rs):
-        """{kind: bool [N]} the seats a moment of the kind may be sampled on this frame, and the weapon moments' weights [N]"""
-        N = ctx.N
-        F = rs.FING_
-        aux = rs.aux
-        ix = rs.AUXI_
-        mine = rs.MINE_F.cpu().numpy() & (np.asarray(F.script) == 0)
-        alive = (rs.FG_["st"][:, 5] > 0).cpu().numpy()
-        gm = np.arange(N) // 2
-        real = ~self.slot[gm] & (self.real_mom[gm] < 0)
-        base = mine & alive & real & (aux[:, ix["en_in_view"]] > 0.5) & ~(np.asarray(F.rsp_wait) > 0)
-        out = {k: np.zeros(N, bool) for k in KINDS}
-        wgt = np.ones(N)
-        idx = np.nonzero(base)[0]
-        if not len(idx):
-            return out, wgt
-        n = len(idx)
-        Fi = _fingers_rows(F, idx)
-        who = np.ones(n, bool)
-        has = np.asarray(Fi.has, bool)
-        ammo = np.asarray(Fi.ammo)
-        in_hand = np.asarray(Fi.weapon, np.int64)
-        zero = np.zeros((n, 13), np.int64)
-        zero[:, 0] = 1                                       # (no forward/back, no strafe: the keys asked one at a time)
-        zero[:, 1] = 1
-        if self.on["weapon"]:
-            avail = has | ~np.isnan(self.pad[idx])           # (a weapon he owns, or whose pad the map has: it can be given)
-            Fw = _fingers_rows(F, idx, has=avail)
-            ok = np.ones(n, bool)
-            for w in MAIN_W:
-                d = zero.copy()
-                d[:, 6] = np.where(in_hand == w, 0, w + 1)
-                _, wp = KWP.keys_will_play(Fw, d, who=who, weapon=True)
-                ok &= (wp == w) | ~avail[:, w]
-            n_av = avail[:, list(MAIN_W)].sum(1)
-            out["weapon"][idx] = ok & (n_av >= 2)            # (at least one option besides the real match's own)
-            loaded = (has & (ammo > 0))[:, list(MAIN_W)].sum(1)
-            wgt[idx] = np.where(loaded >= 2, self.w2, 1.0)
-        if self.on["fire"]:
-            ok = np.isin(in_hand, CLICK_W) & np.asarray(fire_ready(Fi, in_hand), bool)
-            for f in (0, 1):
-                d = zero.copy()
-                d[:, 5] = f
-                _, fp = KWP.keys_will_play(Fi, d, who=who, fire=True)
-                ok &= fp == f
-            out["fire"][idx] = ok
-        if self.on["strafe"]:
-            ok = (aux[idx, ix["en_shoot_me"]] > 0.5) & np.isin(aux[idx, ix["en_weapon"]].astype(np.int64), INSTANT_W)
-            jump_down = np.asarray(Fi.key_last)[:, 2] == 1
-            for v in (0, 1, 2):
-                d = zero.copy()
-                d[:, 1] = v
-                d[:, 2] = np.where(jump_down, 0, 1)          # (the thumb changes first and spends a key of the budget)
-                kp = KWP.keys_will_play(Fi, d, who=who)
-                ok &= kp[:, 1] == v
-            out["strafe"][idx] = ok
-        return out, wgt
+    # ---- (G3) the step message's part: what the worker's draw of the next frame's moments needs (teacher/train/moments30g.py)
+    def step_message(self, ctx, rs, logits):
+        """[one dict a worker] (see moments30g.sample): the copy slots free on the next frame by group (free, or ending: a copy's frame
+        valuing its end, a spare), the real matches that may take a moment then (no moment alive once this frame's ends are freed), his
+        seats, the planned copy frames by kind, the strafe weights (one less his largest chance among the strafe keys on this frame).
+        logits [N, all]: this frame's final scores of his network"""
+        T0_ = time.perf_counter()
+        from teacher.train.draw30 import OFFS
+        J = KIND_OUT["strafe"]
+        ps = torch.softmax(logits[:, OFFS[J]:OFFS[J + 1]].double(), -1).max(-1).values.cpu().numpy()
+        swgt = 1.0 - ps
+        mine = rs.MINE_F.cpu().numpy() & (np.asarray(rs.FING_.script) == 0)
+        ending = self.slot & np.isin(self.state, (FREE, END, SPARE))
+        alive_m = np.zeros(self.M, bool)                     # (a real match whose moment keeps a copy running after this frame)
+        for j in np.nonzero(self.slot & (self.state == RUN))[0]:
+            m = self.moments.get(int(self.mom[j]))
+            if m is not None:
+                alive_m[m["gm"]] = True
+        allowed = ~self.slot & ~alive_m
+        out = []
+        for w in range(self.W):
+            ms = slice(self.mbase[w], self.mbase[w + 1])
+            free = [list(self.loc[np.nonzero(ending & (self.wk == w) & (self.grp == g))[0]]) for g in (0, 1)]
+            out.append(dict(on=self.on, cap=self.cap, w2=self.w2, L=self.L, kf=self.kf[w].tolist(), as_source=self.as_source,
+                            mine=mine[ctx.w_off[w]:ctx.w_off[w + 1]], allowed=allowed[ms], free=free, group=self.grp[ms],
+                            swgt=swgt[ctx.w_off[w]:ctx.w_off[w + 1]]))
+        rs.G30_CNT["secs"]["message"] += time.perf_counter() - T0_
+        return out
 
-    def _pick_kind(self, w, avail):
-        tot = float(self.kf[w].sum())
-        for k in ("fire", "strafe"):
-            if k in avail and (tot <= 0.0 or self.kf[w, KI[k]] / tot < self.cap[k]):
-                return k
-        return "weapon" if "weapon" in avail else None
+    def after_reply(self, ctx, rs, res):
+        """the moments each worker landed in its step (its reply's g30): kept to register before the next frame's networks; the seats they
+        landed on (G30_LANDED: their frame's records of the slot's own last frame are not the copy's) and the waits counted"""
+        self.pending = []
+        rs.G30_LANDED = np.zeros(ctx.N, bool)
+        for w, r in enumerate(res):
+            g = r.get("g30")
+            if not g:
+                continue
+            rs.G30_CNT["wait"] += np.asarray(g["wait"], np.int64)
+            gi = 0
+            for m in g["moments"]:
+                ng = len(m["gifts"])
+                self.pending.append((w, m, g["gifts"][gi:gi + ng]))
+                gi += ng
+                for j in m["slots"]:
+                    rs.G30_LANDED[self.seats_of(self.mbase[w] + j)] = True
 
-    # ---- before a frame's networks: moments sampled, copies landed
+    # ---- before a frame's networks: the moments the workers landed in the last step registered, the rollout's rows copied
     def before_frame(self, ctx, rs, t):
         N = ctx.N
         T0_ = time.perf_counter()
-        free = self.slot & (self.state == FREE)
         lands = []                                           # (moment id, worker, source match (local), slot (global), rank)
-        if free.any() and any(self.on.values()):
-            el, wgt = self.eligible(ctx, rs)
-            T1_ = time.perf_counter()
-            rs.G30_CNT["secs"]["eligible"] += T1_ - T0_
-            T0_ = T1_
-            if not any(v.any() for v in el.values()):
-                rs.G30_CNT["wait"][0] += int(free.sum())
-            else:
-                taken = np.zeros(self.M, bool)
-                for w in range(self.W):
-                    for g in (0, 1):
-                        fs = list(np.nonzero(free & (self.wk == w) & (self.grp == g))[0])
-                        while fs:
-                            rm = (self.wk == w) & (self.grp == g) & ~self.slot & ~taken
-                            seat_ok = {k: el[k] & np.repeat(rm, 2) for k in KINDS}
-                            avail = {k for k in KINDS if seat_ok[k].any() and len(fs) >= N_COPIES[k]}
-                            k = self._pick_kind(w, avail)
-                            if k is None:                    # (why the free slots left wait: no moment of any kind eligible in
-                                any_ = {k_ for k_ in KINDS if seat_ok[k_].any()}   # the group; a weapon moment eligible but under
-                                why = (0 if not any_ else 1 if "weapon" in any_ and len(fs) < N_COPIES["weapon"]   # 3 slots free;
-                                       else 2)                                          # click fire or strafe over its share)
-                                rs.G30_CNT["wait"][why] += len(fs)
-                                break
-                            cand = np.nonzero(seat_ok[k])[0]
-                            p = wgt[cand] if k == "weapon" else np.ones(len(cand))
-                            seat = int(cand[self.rng.choice(len(cand), p=p / p.sum())])
-                            gm = seat // 2
-                            taken[gm] = True
-                            mid = self.next_id
-                            self.next_id += 1
-                            slots = [fs.pop(0) for _ in range(N_COPIES[k])]
-                            F = rs.FING_
-                            has = np.asarray(F.has, bool)[seat]
-                            ammo = np.asarray(F.ammo)[seat]
-                            self.moments[mid] = dict(id=mid, kind=k, w=w, gm=int(gm), seat=seat, side=seat % 2, t=t, slots=slots,
-                                                     left=len(slots), avail=np.array([has[x] or not np.isnan(self.pad[seat, x])
-                                                                                      for x in range(NW)]),
-                                                     owned=has.copy(), in_hand=int(np.asarray(F.weapon)[seat]), rollout=rs.G30_ROLL,
-                                                     ended={}, cancelled=False, real=None, chance=None, options=None, copy_seat={},
-                                                     early={}, lens={})
-                            self.real_mom[gm] = mid
-                            for r_, j in enumerate(slots):
-                                self.state[j], self.mom[j], self.age[j] = RUN, mid, 0
-                                lands.append((mid, w, int(self.loc[gm]), int(j), r_))
-                            self.kf[w, KI[k]] += self.L[k] * (N_COPIES[k] - (1 if k == "weapon" and
-                                                                             self.moments[mid]["in_hand"] in MAIN_W else 0))
-                            rs.G30_CNT["sampled"][KI[k]] += 1
-                            if k == "weapon":
-                                mw = list(MAIN_W)
-                                rs.G30_CNT["owned"][int(has[mw].sum())] += 1
-                                rs.G30_CNT["loaded"][int((has & (ammo > 0))[mw].sum())] += 1
-        T1_ = time.perf_counter()
-        rs.G30_CNT["secs"]["sample"] += T1_ - T0_
-        T0_ = T1_
+        for (w, mm, gifts) in self.pending:
+            k = mm["kind"]
+            gm = int(self.mbase[w] + mm["m"])
+            seat = int(ctx.w_off[w] + mm["seat"])
+            slots = [int(self.mbase[w] + j) for j in mm["slots"]]
+            if self.real_mom[gm] >= 0 or any(self.state[j] != FREE for j in slots):
+                raise RuntimeError("a landed copy's real match holds a moment, or its slot is not free (moment of match {})".format(gm))
+            mid = self.next_id
+            self.next_id += 1
+            has = np.asarray(mm["has"], bool)
+            self.moments[mid] = dict(id=mid, kind=k, w=w, gm=gm, seat=seat, side=seat % 2, t=t, slots=slots, left=len(slots),
+                                     avail=np.asarray(mm["avail"], bool), owned=has.copy(), in_hand=int(mm["in_hand"]),
+                                     rollout=rs.G30_ROLL, ended={}, cancelled=False, real=None, chance=None, options=None, copy_seat={},
+                                     early={}, lens={}, fixed={j: int(o) for j, o in zip(slots, mm["opts"])}, gift_ammo={})
+            self.real_mom[gm] = mid
+            for r_, j in enumerate(slots):
+                self.state[j], self.mom[j], self.age[j] = RUN, mid, 0
+                lands.append((mid, w, int(mm["m"]), int(j), r_))
+            for (gs_, _gw), ga_ in zip(mm["gifts"], gifts):       # (the gifts the game gave as the copies landed: the ammo after)
+                self.moments[mid]["gift_ammo"][int(self.mbase[w] + int(gs_) // 2)] = float(ga_)
+            self.kf[w, KI[k]] += self.L[k] * (N_COPIES[k] - (1 if k == "weapon" and int(mm["in_hand"]) in MAIN_W else 0))
+            rs.G30_CNT["sampled"][KI[k]] += 1
+            if k == "weapon":
+                mw = list(MAIN_W)
+                rs.G30_CNT["owned"][int(has[mw].sum())] += 1
+                rs.G30_CNT["loaded"][int((has & (np.asarray(mm["ammo"]) > 0))[mw].sum())] += 1
+        self.pending = []
         given = None
         if lands:
-            by_w = {}
-            for (mid, w, i, j, r_) in lands:
-                by_w.setdefault(w, []).append((i, int(self.loc[j])))
-            for w, lst in by_w.items():
-                ctx.pipes[w].send(("copy", lst))
-            reps = {w: ctx.pipes[w].recv() for w in by_w}
-            rows, src, kind, rank = [], [], [], []
             copy30.copy_rows(ctx, rs, np.concatenate([self.seats_of(self.moments[mid]["gm"]) for (mid, *_r) in lands]),
-                             np.concatenate([self.seats_of(j) for (_m, _w, _i, j, _r) in lands]))   # (every landing of the frame at once)
+                             np.concatenate([self.seats_of(j) for (_m, _w, _i, j, _r) in lands]),
+                             skip=copy30.GAME_MADE)          # (every landing of the frame at once; the game made the rest itself)
+            rows, src, kind, rank = [], [], [], []
             for (mid, w, i, j, r_) in lands:
                 m = self.moments[mid]
                 s_dst = self.seats_of(j)
-                dk = np.asarray(reps[w]["dice"], np.int64)[s_dst - ctx.w_off[w]]
-                if not (np.array_equal(dk[:, 0], rs.DICE_.key[torch.as_tensor(s_dst)].cpu().numpy())
-                        and np.array_equal(dk[:, 1], rs.DICE_.frame[torch.as_tensor(s_dst)].cpu().numpy())):
-                    raise RuntimeError("a copy's dice in the game and in the rollout differ (slot {})".format(j))
+                s_src = self.seats_of(m["gm"])
+                sd = torch.as_tensor(s_dst)
+                if not (torch.equal(rs.DICE_.key[sd], rs.DICE_.key[torch.as_tensor(s_src)])
+                        and torch.equal(rs.DICE_.frame[sd], rs.DICE_.frame[torch.as_tensor(s_src)])):
+                    raise RuntimeError("a copy's dice and its source's differ (slot {})".format(j))
                 if t > 0:                                    # (the break: no trace, memory or label runs from the slot's frame before)
                     rs.b_done[t - 1, torch.as_tensor(s_dst, device=rs.b_done.device)] = 1.0
                     fi = rs.SI_F[torch.as_tensor(s_dst, device=rs.SI_F.device)]
@@ -332,9 +253,9 @@ class Copies:
                 rank.append(r_)
                 m["copy_seat"][j] = int(s_dst[m["side"]])
             given = Given(rows, src, kind, rank)
-            given.avail = {int(r): self.moments[mid]["avail"] for r, (mid, *_r) in zip(rows, lands)}
-            given.pad = self.pad
             given.slot_of = {int(r): int(j) for r, (_m, _w, _i, j, _rk) in zip(rows, lands)}
+            given.fixed = {int(r): int(self.moments[mid]["fixed"][j]) for r, (mid, _w, _i, j, _rk) in zip(rows, lands)
+                           if self.moments[mid]["kind"] == "weapon"}
         rs.G30_GIVEN = given
         rs.G30_CNT["secs"]["land"] += time.perf_counter() - T0_
         slot_seats = np.repeat(self.slot, 2)
@@ -351,7 +272,6 @@ class Copies:
         T0_ = time.perf_counter()
         lg = logits.detach().double()
         OF = ctx.OFFS
-        gifts = {}
         for i in range(len(gv.rows)):
             row, j = int(gv.rows[i]), gv.slot_of[int(gv.rows[i])]
             mid = int(self.mom[j])
@@ -377,8 +297,7 @@ class Copies:
             rs.b_gout[t, row] = KIND_OUT[m["kind"]]
             if m["kind"] == "weapon":
                 rs.G30_CNT["given"][o] += 1
-                if getattr(gv, "gift", {}).get(row) is not None:
-                    gifts.setdefault(int(self.wk[j]), []).append((row - ctx.w_off[int(self.wk[j])], o, gv.gift[row]))
+                if j in m["gift_ammo"]:
                     rs.G30_CNT["gifts"][o] += 1
         for mid in {int(self.mom[gv.slot_of[int(r)]]) for r in gv.rows}:
             m = self.moments[mid]
@@ -392,12 +311,6 @@ class Copies:
             if m["left"] == 0:
                 self.real_mom[m["gm"]] = -1
             m["options"] = [m["real"]] + [m.get("given", {}).get(j) for j in m["slots"] if self.state[j] == RUN]
-        for w, lst in gifts.items():                         # (the gifts given in the game before it steps: the pickup's own rule)
-            ctx.pipes[w].send(("gift", [(s_, wp_) for s_, wp_, _a in lst]))
-            got = ctx.pipes[w].recv()
-            want = [a_ for _s, _w, a_ in lst]
-            if not np.allclose(np.asarray(got, np.float64), np.asarray(want, np.float64)):
-                raise RuntimeError("a gift's ammo in the game {} and in the rollout's fingers {} differ".format(got, want))
         sp = np.repeat(self.slot & (self.state == SPARE), 2)
         if sp.any():
             rs.b_gst[t, torch.from_numpy(sp)] = ST_IDLE
@@ -410,14 +323,17 @@ class Copies:
         return int(sum(int(self.mom[x]) == int(mid) and self.state[x] in (RUN, END) for x in m["slots"]))
 
     def learn_mask(self, rs, t, dev):
-        """[N] float: 1 on a real match's seat's frame; 0 on every copy slot's frame (G2: the learner takes no copy frame before stage G3
-        restarts its memories at a copy's start)"""
-        return (rs.b_gst[t] == ST_REAL).float().to(dev)
+        """[N] float: 1 on a real match's seat's frame and on a copy's frame (G3: learnt as any frame, their memories restarted from the
+        stored ones: teacher/train/learn30g.py); 0 on a copy slot's frame that holds no copy (free, a spare, the frame valuing a copy's end)"""
+        return L30G.learn_weight(rs.b_gst[t]).to(dev)
 
     def after_logp(self, rs, t, lps, masks):
-        """b_glp: the given or concerned output's own term of b_logp (its log-chance under its mask) on the frame's marked seats"""
+        """b_glp: the given or concerned output's own term (its log-chance under its mask) on a copy's given frame and the real match's frame
+        of a moment; the learner takes it out of the frame's joint log-chance (b_logp, the whole frame's as played) where the frame is still
+        marked (ppo_prep30: learn30g.played_logp); end_rollout clears the real match's mark where the moment gets no credit term"""
         go = rs.b_gout[t]
-        sel = torch.nonzero(go >= 0, as_tuple=True)[0]
+        mo = (rs.b_gmark[t].long() & (MOMENT | GIVEN)) > 0
+        sel = torch.nonzero((go >= 0) & mo, as_tuple=True)[0]
         for i in sel.tolist():
             j = int(go[i])
             v = lps[j][i] if masks[j] is None else lps[j][i] * masks[j][i]
@@ -448,8 +364,10 @@ class Copies:
             rs.G30_CNT["his_frames"][KI[m["kind"]]] += int(mine[2 * j]) + int(mine[2 * j + 1])   # (his seats' copy frames: the learner's)
             self.age[j] += 1
             s = int(m["copy_seat"][j])
-            if m["kind"] == "weapon" and self.age[j] <= LEFT_1S and int(in_hand[s]) != int(m["given"][j]):
-                m.setdefault("left_1s", set()).add(int(j))   # (he left the given weapon within 1 s of the given frame)
+            if m["kind"] == "weapon" and j not in m.setdefault("kept", {}) and int(in_hand[s]) != int(m["given"][j]):
+                m["kept"][j] = int(self.age[j])              # (the frames he kept the given weapon in hand before he left it)
+                if self.age[j] <= LEFT_1S:
+                    m.setdefault("left_1s", set()).add(int(j))   # (he left the given weapon within 1 s of the given frame)
             d_, x_ = bool(dn[s]), bool(died[s])
             if self.age[j] >= self.L[m["kind"]] or d_ or x_:
                 self.state[j] = END
@@ -463,6 +381,10 @@ class Copies:
                 if m["kind"] == "weapon":
                     rs.G30_CNT["w_copies"] += 1
                     rs.G30_CNT["w_left_1s"] += int(int(j) in m.get("left_1s", ()))
+                    gf = int(j in m["gift_ammo"])                # (G3: by a weapon he owned, a gift)
+                    rs.G30_CNT["w_by"][gf, 0] += 1
+                    rs.G30_CNT["w_by"][gf, 1] += int(int(j) in m.get("left_1s", ()))
+                    rs.G30_CNT["kept"].append((gf, int(m.get("kept", {}).get(j, self.age[j])), int(j not in m.get("kept", {}))))
 
         rs.G30_CNT["secs"]["frame"] += time.perf_counter() - T0_
 
@@ -470,7 +392,7 @@ class Copies:
     def end_rollout(self, ctx, rs, T):
         """-> dict(rec: the credited moments' records as tensors (None: none), starts: the memories at the copies' starts, counts)"""
         T0_ = time.perf_counter()
-        rew, val, rl, val2 = rs.b_rew, rs.b_val, rs.b_rl, rs.b_val2
+        rew, rl = rs.b_rew, rs.b_rl
         dg = rs.b_dgame
         died = rs.b_aux[:T, :, rs.AUXI_["died"]].float() > 0.5
         recs = []
@@ -483,7 +405,8 @@ class Copies:
             gvn = m.get("given", {})
             run_slots = [j for j in m["slots"] if j in gvn and j in m["ended"]]
             if not gvn or len(run_slots) != len(gvn):
-                continue                                     # (a copy still running at the rollout's end: play only, no credit record)
+                self._uncredit(rs, t0, s)                    # (a copy still running at the rollout's end: play only, no credit record;
+                continue                                     # the real match's output back in its frame's joint log-chance)
             Lr = None                                        # (the real match's own frames: the same rule, its own death or round end)
             for k in range(L):
                 if t0 + k >= T:
@@ -492,10 +415,11 @@ class Copies:
                     Lr = k + 1
                     break
             if Lr is None or t0 + Lr > T or any(t0 + m["lens"][j] > T for j in run_slots):
+                self._uncredit(rs, t0, s)
                 continue
             opts = [(m["real"], s, Lr, Lr < L)] + [(gvn[j], m["copy_seat"][j], m["lens"][j], m["early"][j]) for j in run_slots]
-            rec = dict(kind=KI[m["kind"]], seat=s, t=t0, n=len(opts))
-            o_, se_, ln_, ea_, ow_, ch_, r1_, r2_ = [], [], [], [], [], [], [], []
+            rec = dict(kind=KI[m["kind"]], seat=s, t=t0, n=len(opts), held=int(m["in_hand"]))
+            o_, se_, ln_, ea_, ow_, ch_, p1_, p2_, d1_, d2_ = [], [], [], [], [], [], [], [], [], []
             p = m["p_out"]
             for (o, ss, ln, ea) in opts:
                 o_.append(o)
@@ -508,12 +432,15 @@ class Copies:
                 else:
                     ow_.append(True)
                     ch_.append(float(p[o]))
-                r1, r2 = self._value(rew, val, rl, val2, dg, ss, t0, ln)
-                r1_.append(r1)
-                r2_.append(r2)
+                q1, q2, e1, e2 = self._pay(rew, rl, dg, ss, t0, ln)
+                p1_.append(q1)
+                p2_.append(q2)
+                d1_.append(e1)
+                d2_.append(e2)
             pad = MAX_OPT - len(opts)
             rec.update(opt=o_ + [-1] * pad, oseat=se_ + [-1] * pad, length=ln_ + [0] * pad, early=ea_ + [False] * pad,
-                       owned=ow_ + [False] * pad, chance=ch_ + [0.0] * pad, ret1=r1_ + [0.0] * pad, ret2=r2_ + [[0.0, 0.0]] * pad)
+                       owned=ow_ + [False] * pad, chance=ch_ + [0.0] * pad, pay1=p1_ + [0.0] * pad, pay2=p2_ + [[0.0, 0.0]] * pad,
+                       disc1=d1_ + [0.0] * pad, disc2=d2_ + [[0.0, 0.0]] * pad)
             recs.append(rec)
             self.moments.pop(mid, None) if m["left"] == 0 else None
         for mid in [m_ for m_, m in self.moments.items() if m["rollout"] == rs.G30_ROLL and m["left"] == 0]:
@@ -532,17 +459,29 @@ class Copies:
                               early=torch.tensor([r["early"] for r in recs], dtype=torch.bool),
                               owned=torch.tensor([r["owned"] for r in recs], dtype=torch.bool),
                               chance=torch.tensor([r["chance"] for r in recs], dtype=torch.float32),
-                              ret1=torch.tensor([r["ret1"] for r in recs], dtype=torch.float32),
-                              ret2=torch.tensor([r["ret2"] for r in recs], dtype=torch.float32))
+                              held=torch.tensor([r["held"] for r in recs], dtype=torch.int8),
+                              pay1=torch.tensor([r["pay1"] for r in recs], dtype=torch.float64),
+                              pay2=torch.tensor([r["pay2"] for r in recs], dtype=torch.float64),
+                              disc1=torch.tensor([r["disc1"] for r in recs], dtype=torch.float64),
+                              disc2=torch.tensor([r["disc2"] for r in recs], dtype=torch.float64))
         return out
 
-    def _value(self, rew, val, rl, val2, dg, s, t0, n):
-        """an option's value parts over frames t0 .. t0 + n - 1 of seat s: (the pay discounted at gamma plus gamma^n x the value output
-        on the frame after, [the long pay at (gamma, long_gamma) plus the long value's two outputs likewise]); a round's end inside
-        stops the sum and takes no value after it"""
+    def _uncredit(self, rs, t0, s):
+        """a moment that gets no credit term: the real match's concerned output stays in its frame's joint log-chance and in the usual pay's
+        term (the MOMENT mark cleared)"""
+        if (int(rs.b_gmark[t0, s]) & MOMENT) == 0:
+            return
+        rs.b_gmark[t0, s] &= ~MOMENT
+        rs.b_gout[t0, s] = -1
+        rs.G30_CNT["uncredited"] += 1
+
+    def _pay(self, rew, rl, dg, s, t0, n):
+        """an option's pay over frames t0 .. t0 + n - 1 of seat s and the discount its end's value takes: (the pay discounted at gamma, [the
+        long pay at (gamma, long_gamma)], gamma^n, [gamma^n, long_gamma^n]); a round's end inside stops the sum and its end takes no value
+        (discount 0). The value at the end (frame t0 + n of seat s) is the critic that sees the truth's (teacher/train/critic30g.py), read by
+        the learner (teacher/train/credit30g.py)"""
         g1, g2 = self.gamma, np.array([self.gamma, self.long_gamma])
         r1, r2, d1, d2 = 0.0, np.zeros(2), 1.0, np.ones(2)
-        cut = False
         for k in range(n):
             tt = t0 + k
             r1 += d1 * float(rew[tt, s])
@@ -550,9 +489,5 @@ class Copies:
             d1 *= g1
             d2 = d2 * g2
             if float(dg[tt, s]) > 0.5:
-                cut = True
-                break
-        if not cut:
-            r1 += d1 * float(val[t0 + n, s])
-            r2 += d2 * val2[t0 + n, s].double().cpu().numpy()
-        return r1, [float(r2[0]), float(r2[1])]
+                return r1, [float(r2[0]), float(r2[1])], 0.0, [0.0, 0.0]
+        return r1, [float(r2[0]), float(r2[1])], d1, [float(d2[0]), float(d2[1])]

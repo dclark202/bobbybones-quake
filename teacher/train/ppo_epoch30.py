@@ -7,10 +7,11 @@ import torch.nn as nn
 from teacher import side30f as SF_
 from teacher import torch_policy as TP
 from teacher.train import cf_loss30f as CF_
+from teacher.train import credit30g as CR30_
 from teacher.train import ctx30
 from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
 from teacher.train.ppo_prep30 import f30_masks, seq_pass
-from teacher.train.setup_net30 import G30_AIM_PULL_PFX
+from teacher.train.setup_net30 import G30_AIM_PULL_PFX, G30_CHOOSER_PFX
 from teacher.train.setup_layout30 import head_masks
 
 
@@ -137,6 +138,43 @@ def _f30_memory_push(ctx, pg, sig):
     return out
 
 
+def _aim_budget(ctx, u, chunk, ds, A, hm, iw):
+    """(3.0g G3; the card, section 4) the aim label's budget: (stop turn, stop pitch) for this minibatch: an output stops for the rest of the
+    update once its move within the update (the mean fall of its log-chance of the played values on this minibatch's frames against the
+    played weights, the importance weights and frame weights as the per-output move readout kl_heads) is past its budget"""
+    a = ctx.a
+    with torch.no_grad():
+        for k, (j, b) in enumerate(((CF_.TURN_J, float(a.g30_aim_budget_turn)), (CF_.PITCH_J, float(a.g30_aim_budget_pitch)))):
+            if u.AIM_STOP[k] is not None:
+                continue
+            w_ = iw * (1.0 if hm[j] is None else hm[j])
+            kl = float(((u.LPJ_PX[:, chunk, j] - ds[j].log_prob(A[..., j])) * w_).sum() / w_.sum().clamp(min=1e-6))
+            u.AIM_MOVE[k] = max(u.AIM_MOVE[k], kl)
+            if kl > b:
+                u.AIM_STOP[k] = u.MB_I
+    return (u.AIM_STOP[0] is not None, u.AIM_STOP[1] is not None)
+
+
+def _memory_cap(ctx, u, pg, sig, hs):
+    """(3.0g G3; the card, section 4; BUILD.md G3: "Credit terms' push on his memory counted with the aim label's under the cap of half the
+    usual pay's") the labels' push on his memory (their gradient on his memory hs, the aim label's and the credit terms' together) at most
+    g30_mem_cap x the usual pay's (pg's gradient on hs): above it, an added term scales the labels' gradient into his memory down to the cap
+    (their gradient on the parts they reach after his memory is untouched) -> the added term (0: not capped)"""
+    if not (torch.is_tensor(sig) and sig.requires_grad):
+        return 0.0
+    gs = torch.autograd.grad(sig, hs, retain_graph=True, allow_unused=True)[0]
+    if gs is None:
+        return 0.0
+    gu = torch.autograd.grad(pg, hs, retain_graph=True, allow_unused=True)[0]
+    ns, nu = float(gs.norm()), (float(gu.norm()) if gu is not None else 0.0)
+    cap = float(ctx.a.g30_mem_cap)
+    c = min(1.0, cap * nu / ns) if ns > 0 else 1.0
+    u.G30_MEM += torch.tensor([ns, nu, float(c < 1.0), 1.0], dtype=torch.float64)
+    if c >= 1.0:
+        return 0.0
+    return (hs * ((c - 1.0) * gs).detach()).sum()
+
+
 def _f30_decays(ctx, u):
     """(card 3f; PRINCIPLES 6.3) after the optimizer's step, decoupled, at each group's rate: the chooser's plain decay (f30_chooser_decay);
     (3.0g G0) the aim's shared layers pulled toward where they started (g30_aim_pull: setup_net30.G30_AIM_PULL_PFX); the pull toward where
@@ -150,8 +188,8 @@ def _f30_decays(ctx, u):
             lr = lr_.get(id(p_))
             if lr is None:
                 continue
-            if n_.startswith("move_aim.v3.ch_"):
-                p_.mul_(1.0 - lr * float(a.f30_chooser_decay))
+            if n_.startswith(G30_CHOOSER_PFX):              # (3.0g G3) the chooser's add pulled toward zero (where it started)
+                p_.mul_(1.0 - lr * float(a.g30_chooser_pull))
             elif n_.startswith(G30_AIM_PULL_PFX):
                 p_.sub_(lr * float(a.g30_aim_pull) * (p_ - ctx.F30_ANCHOR[n_]))
             elif n_ in ctx.F30_ANCHOR:
@@ -159,7 +197,7 @@ def _f30_decays(ctx, u):
             elif n_.startswith(("ahead.x30f.", "belief.shots.", "head2.xinp.")):
                 p_.mul_(1.0 - lr * float(a.f30_readout_decay))
         sh_ = u.F30_WSHARE
-        for n_ in ("wrow.aim_w", "wrow.aim_b", "wrow.fire_w", "wrow.fire_b", "v3.click.fire_w", "v3.click.fire_b"):
+        for n_ in ("wrow.fire_w", "wrow.fire_b", "v3.click.fire_w", "v3.click.fire_b"):   # (3.0g G3: the aim's in the pull)
             p_ = pol.move_aim.get_parameter(n_)
             lr = lr_.get(id(p_))
             if lr is None:
@@ -186,12 +224,16 @@ def run_ppo_epochs(ctx, u):
         u.F30_WSHARE = torch.stack([((wp_ == w_) & mw_).sum() for w_ in range(9)]).double().to(dev) / mw_.sum().clamp(min=1).double()
         if u.F30L is None:
             raise ValueError("a 3.0f rollout came without its labels (the workers' games make none: COUNTERFACTUALS off?)")
-        if getattr(ctx, "F30_LEVEL", None) is None:          # (owner 12-13, option A) the level's running averages: the run folder's if saved
-            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_level_decay, a.f30_scale_max, a.f30_level_min_frames)
+        if getattr(ctx, "F30_LEVEL", None) is None:          # (3.0g G3) the aim label's multiplier: the run folder's if saved
+            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_scale_max, a.f30_level_min_frames)
             ru_ = ctx.F30_LEVEL.load(ctx.out)
             if ru_ is not None:
-                print("3.0f level: the signals' running averages loaded from {} (saved after run-update {})".format(
+                print("3.0g level: the aim label's multiplier loaded from {} (saved after run-update {})".format(
                     CF_.Level.FILE, ru_), flush=True)
+        u.AIM_STOP, u.AIM_MOVE, u.MB_I = [None, None], [0.0, 0.0], 0   # (3.0g G3) the budget: the minibatch each output stopped at
+        u.G30_MEM = torch.zeros(4, dtype=torch.float64)      # (the labels' push on his memory, the usual's, minibatches capped, minibatches)
+        u.CR_ACC = CR30_.Acc()
+        u.CR_EFP = [0.0, 0]
     for epoch in range(3):
         u.HO_[2] = (epoch == 0)
         perm = torch.randperm(ctx.N, device=dev)
@@ -233,7 +275,8 @@ def run_ppo_epochs(ctx, u):
             if not bool(u.WP_H[:, ctx30.hchunk(ctx, chunk)].any()):   # (no frame of his in these players: nothing to learn)
                 continue
             ad = u.adv[:, chunk]
-            ad = (ad - (ad * wgt).sum() / wsum) / (ad.reshape(-1).index_select(0, ctx30.up_(ctx, u.WP_H[:, ctx30.hchunk(ctx, chunk)].reshape(-1).nonzero().squeeze(1))).std() + 1e-8)
+            adv_sd = ad.reshape(-1).index_select(0, ctx30.up_(ctx, u.WP_H[:, ctx30.hchunk(ctx, chunk)].reshape(-1).nonzero().squeeze(1))).std() + 1e-8
+            ad = (ad - (ad * wgt).sum() / wsum) / adv_sd
             ratio = (lp - u.LP_PX[:, chunk]).exp()
             isw = u.ISW[:, chunk]
             if epoch == 2:
@@ -249,8 +292,9 @@ def run_ppo_epochs(ctx, u):
                             mk_ = 1.0 if hm[j] is None else hm[j]
                             u.klh[j] += ctx30.FV_(((u.old_h[:, chunk, j] - dd.log_prob(A[..., j])) * mk_ * iw_).sum() / iws_)
             pg = -(isw * torch.min(ratio * ad, ratio.clamp(1 - ctx.clip, 1 + ctx.clip) * ad) * wgt).sum() / wsum
-            vl = (0.5 * (v - u.ret[:, chunk]).pow(2) * wgt).sum() / wsum
-            vl = vl + (0.5 * (v2_all - u.ret2[:, chunk]).pow(2).sum(-1) * wgt).sum() / wsum
+            vw = wgt if getattr(u, "VMASK", None) is None else wgt * u.VMASK.index_select(1, chunk)   # (3.0g G3: not a copy's given frame)
+            vl = (0.5 * (v - u.ret[:, chunk]).pow(2) * vw).sum() / wsum
+            vl = vl + (0.5 * (v2_all - u.ret2[:, chunk]).pow(2).sum(-1) * vw).sum() / wsum
             u.en = (ent * wgt).sum() / wsum
             loss = pg + 0.5 * vl - ctx.ent_coef * u.en
             if epoch == 2:
@@ -261,13 +305,20 @@ def run_ppo_epochs(ctx, u):
             if F30:                                          # (3.0f, stage S5) the counterfactual signals and the every-frame part's lesson
                 t3_ = time_.perf_counter()
                 a_lp = torch.autograd.grad(pg, lp, retain_graph=True)[0].detach()
+                stop_ = _aim_budget(ctx, u, chunk, ds, A, hm, isw * wgt)
                 X3 = f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp)
-                sig_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL)
+                sig_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, stop=stop_)
+                sig_ = sig_ + CR30_.loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, u.CR_ACC)   # (3.0g G3) the credit terms
                 if epoch == 0 and u.F30_MEM is None:         # (owner 12-13) one minibatch an update: the memory's gradient from each side
                     u.F30_MEM = _f30_memory_push(ctx, pg, sig_)
-                loss = loss + sig_
+                loss = loss + sig_ + _memory_cap(ctx, u, pg, sig_, hs_all)
                 le_, eo_ = CF_.efp_lesson(a, X3)
                 loss = loss + le_
+                lw_, sw_, nw_ = CR30_.efp_lesson(ctx, u, chunk, X3["efp"], a)   # (3.0g G3) the worth answer's lesson from the copies
+                loss = loss + lw_
+                if epoch == 0:
+                    u.CR_EFP[0] += sw_
+                    u.CR_EFP[1] += nw_
                 if epoch == 0:
                     for k_ in ("hit_bce", "hit_n"):
                         u.F30_EFP[k_] += float(eo_[k_])
@@ -278,6 +329,7 @@ def run_ppo_epochs(ctx, u):
             ctx.opt.zero_grad()
             loss.backward()
             _clip_and_step(ctx, u)
+            u.MB_I += 1
             if F30:
                 _f30_decays(ctx, u)
                 u.F30_CLIP[0] += float(u.CLIP_MAIN_)
@@ -286,5 +338,6 @@ def run_ppo_epochs(ctx, u):
                 u.G30_SIDE_CLIP[0] += float(u.CLIP_SIDE_)
                 u.G30_SIDE_CLIP[1] += float(u.CLIP_SIDE_ > float(a.g30_side_clip))
                 u.G30_SIDE_CLIP[2] += 1.0
-    if F30:                                                  # (the level's running averages kept with the run: a resume continues them)
+    if F30:                                                  # (the multiplier kept with the run: a resume continues it)
+        u.F30_LEVEL_END = ctx.F30_LEVEL.end_update()
         ctx.F30_LEVEL.save(ctx.out, ctx.RU0 + u.update)

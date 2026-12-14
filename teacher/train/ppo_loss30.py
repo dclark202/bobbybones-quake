@@ -108,8 +108,11 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
     tm_ = ctx30.hsel(ctx, u.TRK_M, 1, chunk, ci_).float() * wgt.index_select(0, u.TRK_TFD)
     lay_ = TP.gru_layout(belief_.tick_resets(u.DN_H[:, ci_], ctx.BK)[1], dev)
     sh_ = (ctx30.hsel(ctx, u.F30R["shot"], 1, chunk, ci_).float() if (belief_.has_shots(pol.belief) and u.F30R is not None) else None)
+    rc_ = getattr(u, "RC_", [None])[0]                       # (3.0g G3) the copies' starts among these seats: the brain's stored state
+    rb_ = rc_["bs"] if rc_ is not None else None
     bs_ = belief_.seq(pol.belief, u.XS_[0], u.b_done[:, chunk], u.BS0[chunk], ctx.BK,
-                      gru_fn=(lambda c_, e_, h_, d_: TP.gru_seq(c_, e_, h_, d_, lay=lay_)), shots=sh_).float()
+                      gru_fn=(lambda c_, e_, h_, d_, restart=None: TP.gru_seq(c_, e_, h_, d_, lay=(lay_ if restart is None else None),
+                                                                          restart=restart)), shots=sh_, restart=rb_).float()
     tl_, tp_ = track_.loss(pol.track(bs_), ty_, ctx.TRK_PARTS, tm_)
     if u.ah_w > 0:
         ay_ = tuple(ctx30.hsel(ctx, y_, 1, chunk, ci_) for y_ in u.AH_Y)
@@ -168,7 +171,7 @@ def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
     m = mask.to(zd.dtype)
     den = m.sum().clamp(min=1.0)
     ka = part.keys_add(zd, rd)
-    aa = part.aim_shared(zd, p11.detach(), None if row is None else row.detach(), rd)
+    aa = part.aim_add(zd, p11.detach(), None if row is None else row.detach(), f3["wpn"], rd)   # (3.0g G3: the whole aim add)
     fa = part.fire_shared(zd, p11.detach(), td.detach(), pd.detach(), None if row is None else row.detach(),
                           None if after is None else after.detach(), rd)
     nt = part.dims[3]

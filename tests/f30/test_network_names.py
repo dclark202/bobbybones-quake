@@ -23,8 +23,8 @@ Made-up and single-frame checks:
  6. The every-frame part's gradient reaches none of his memory, the brain's token or any other part; its answers as read carry none back.
  7. The chooser: its score for the weapon in his hand lands on "press nothing" and on that weapon's key alike; a raised score for the rail
     raises the rail key's odds and leaves the other keys' odds among themselves unchanged; a key he cannot use stays "never" with the
-    chooser's scores in; at wfade 0 the old scores add nothing (the weapon key's scores are the chooser's alone).
- 8. The hold: no gradient reaches pi's rows 107:117; his memory gets the gradient through them.
+    chooser's scores in; (3.0g G3) the weapon key's scores are the old ones plus the chooser's add (its held weapon's on "press nothing").
+ 8. (3.0g G3, the fade deleted) The old weapon scores learn: the weapon key's scores' gradient reaches pi's rows 107:117 and his memory.
  9. The coupling (side30f.couple): equal odds keep the first draw on every one of 100,000; unequal odds give an exact draw from the new
     odds (100,000 draws within 4.5 standard errors of each value's chance) and keep the first draw as often as the maximal coupling allows.
 10. Loading: 3.0d's end loaded into the 3.0f network's shape plays as itself (f30_on false; its scores and memory on a frame equal to the
@@ -220,7 +220,7 @@ def name_checks(main_root, conv_path, mp):
     lg_ = torch.randn(n, 145, dtype=torch.float32)
     cs = torch.zeros(n, 9)
     cs[:, :] = torch.arange(9, dtype=torch.float32) * 0.1 + 0.05
-    out = SF.weapon_scores(net.side, lg_, cs, held)
+    out = SF.weapon_scores(lg_, cs, held)
     hw = held.argmax(-1)
     ar = torch.arange(n)
     ok_hold = bool(torch.equal(out[:, 107], lg_[:, 107] + cs[ar, hw])) and bool(torch.equal(out[ar, 108 + hw], lg_[ar, 108 + hw] + cs[ar, hw]))
@@ -232,7 +232,7 @@ def name_checks(main_root, conv_path, mp):
     cs2 = torch.zeros(n, 9)
     cs2[:, 1] = 1.5
     p0 = torch.softmax(lg_[:, 107:117], -1)
-    p1 = torch.softmax(SF.weapon_scores(net.side, lg_, cs2, held)[:, 107:117], -1)
+    p1 = torch.softmax(SF.weapon_scores(lg_, cs2, held)[:, 107:117], -1)
     not_rail = [j for j in range(10) if j != 2]
     r0 = p0[:, not_rail] / p0[:, not_rail].sum(-1, keepdim=True)
     r1 = p1[:, not_rail] / p1[:, not_rail].sum(-1, keepdim=True)
@@ -246,31 +246,28 @@ def name_checks(main_root, conv_path, mp):
         lg_m, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
         usable = TP.wkey_usable(x, net.wkey_rule)
         masked = lg_m[:, 108:117][~usable]
-        net.side.wfade.fill_(0.0)
-        lg_0, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
-        net.side.wfade.fill_(1.0)
         net.wkey_rule = None
-        lg_00, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
-        net.side.wfade.fill_(0.0)
         lg_01, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
         cs_now = net.f30["chooser"]
-        net.side.wfade.fill_(1.0)
         net.move_aim.v3.ch_out.bias.zero_()
+        lg_00, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
     C.check(int((~usable).sum()) > 0 and bool((masked == TP.WKEY_OUT).all()), "with the weapon keys' mask on and the chooser's scores in "
             "(its bias 2.0), every key he cannot use is 'never' ({} such keys on this frame)".format(int((~usable).sum())))
-    want = torch.cat([(cs_now * held).sum(-1, keepdim=True), cs_now], -1)
-    C.check(bool(torch.equal(lg_01[:, 107:117], want)), "at wfade 0 the old weapon scores add nothing: the weapon key's scores are the "
-            "chooser's alone, to the bit")
-    # 8. the hold
+    want = lg_00[:, 107:117] + torch.cat([(cs_now * held).sum(-1, keepdim=True), cs_now], -1)
+    err7 = float((lg_01[:, 107:117] - want).abs().max())
+    C.check(err7 < 1e-5, "(3.0g G3) the weapon key's scores are the old ones plus the chooser's add (its held weapon's on 'press nothing'): "
+            "largest difference {:.1e}".format(err7))
+    # 8. (3.0g G3) the old weapon scores learn
     net.zero_grad(set_to_none=True)
     hq = h0.clone()
     lg_h, _, hh = net.step(x, hq, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
     lg_h[:, 107:117].sum().backward()
     gw = net.pi.weight.grad
-    C.check(gw is None or (float(gw[107:117].abs().sum()) == 0.0 and float(net.pi.bias.grad[107:117].abs().sum()) == 0.0),
-            "the hold: no gradient on pi's rows 107:117 from the weapon key's scores")
+    C.check(gw is not None and float(gw[107:117].abs().sum()) > 0.0 and float(net.pi.bias.grad[107:117].abs().sum()) > 0.0,
+            "the old weapon scores learn: the weapon key's scores' gradient reaches pi's rows 107:117 (|grad| {:.3e})".format(
+                float(gw[107:117].abs().sum()) if gw is not None else 0.0))
     C.check(net.gru.weight_hh.grad is not None and float(net.gru.weight_hh.grad.abs().sum()) > 0,
-            "the hold: his memory gets the gradient through the held rows (|grad| of the memory's weights {:.3e})".format(
+            "his memory gets the gradient through the weapon key's scores (|grad| of the memory's weights {:.3e})".format(
                 float(net.gru.weight_hh.grad.abs().sum()) if net.gru.weight_hh.grad is not None else 0.0))
     net.zero_grad(set_to_none=True)
     # 10. loading

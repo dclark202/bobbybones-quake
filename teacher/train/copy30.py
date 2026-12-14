@@ -13,7 +13,7 @@ identity, the frame's scratch). check_namespace refuses a rollout attribute in n
 import numpy as np
 import torch
 
-PLAY = ("obs", "wrows", "waim", "tabsent", "legs_x", "aux", "rjl", "scr", "h", "h_opp", "O22_NOW", "F30_LOST", "F30_GS", "f30_arr",
+PLAY = ("obs", "wrows", "waim", "tabsent", "legs_x", "aux", "truth", "rjl", "scr", "h", "h_opp", "O22_NOW", "F30_LOST", "F30_GS", "f30_arr",
         "DZ_", "DRES_", "DICE_", "FING_", "HD_", "PL_", "FG_", "BS_", "TOK_", "FS")
 NOT_PLAY_PREFIX = ("b_", "f_")                               # (the rollout's learning buffers: the frames of an update, by frame)
 NOT_PLAY = (
@@ -27,7 +27,7 @@ NOT_PLAY = (
     # the seats' identity and the per-seat settings (a copy lands only on seats of the same networks and blocks)
     "MINE_F", "MI_F", "SI_F", "NM_F", "MINE_P", "PGS_", "PFLS_", "PHS_", "FOE_", "ALLN_", "ALLT_", "KEPT_H", "PU_",
     # the frame's scratch (made and read within one frame)
-    "_jcode", "_lgl", "TL0_", "F30_PK",
+    "_jcode", "_lgl", "TL0_", "F30_PK", "LG_PLAY", "G30_LANDED",
     # numbers of the rollout, the same for every seat
     "NI_H", "HG_PLAY", "HG_OPP", "PIH_PLAY", "NHP_", "PEV_", "PJ0_", "PO_ON", "PG_PLAY", "PG_OPP", "PH_", "PHO_", "PFL_", "PFLO_",
     "J_F", "LV_G", "FGO_", "DMEM_", "DR_", "OPP_PART_R", "h2cpg_", "MA_V2", "AFTER_W", "AUXI_", "AUXC_", "F30", "F30_NV", "F30_KB",
@@ -95,7 +95,12 @@ def check_namespace(rs):
     return sorted(k for k in vars(rs) if k not in PLAY and k not in NOT_PLAY and not k.startswith(NOT_PLAY_PREFIX))
 
 
-def copy_rows(ctx, rs, src, dst):
+GAME_MADE = ("obs", "wrows", "waim", "tabsent", "legs_x", "aux", "truth", "scr", "O22_NOW", "F30_LOST", "f30_arr", "DICE_", "FING_")
+# (3.0g G3) the rows the game itself makes of a copy that lands inside its step before the frame's inputs (game/match_copy.py land): its
+# inputs, rows, tables, truth, fingers and dice are the copy's own (a gift in them); copy_rows(skip=GAME_MADE) leaves them as the game sent
+
+
+def copy_rows(ctx, rs, src, dst, skip=()):
     """the rollout's play state of seats src (global seat numbers, the source match's two in order; 3.0g G2: several matches' at once,
     pair after pair) copied into seats dst (the copy slots'), and the item picker's states (ctx.H2S, his; ctx.H2O, the league's) -> the arrays and tensors copied. Refuses seats played
     by different networks (the league's seats, ctx.snap_players) and a rollout with an unclassified attribute"""
@@ -110,6 +115,8 @@ def copy_rows(ctx, rs, src, dst):
     seen = set()
     n = 0
     for k in PLAY:
+        if k in skip:
+            continue
         n += _walk_copy(getattr(rs, k, None), src, dst, N, 0, seen)
     for st in (getattr(ctx, "H2S", None), getattr(ctx, "H2O", None)):
         n += _walk_copy(st, src, dst, N, 0, seen)
