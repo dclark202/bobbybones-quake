@@ -39,8 +39,12 @@ def main():
     ap.add_argument("--len", type=int, default=240)
     ap.add_argument("--slots", default="1,2,3")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--card", action="store_true", help="(3.0g G2) the networks on the graphics card, as the full-size trainer runs them")
+    ap.add_argument("--follow", action="store_true", help="(3.0g G2) a copy compared on past its first difference, to its length: the "
+                    "frames until its state first differs and until an action first differs")
     a = ap.parse_args()
-    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+    if not a.card:
+        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     import torch
     from teacher.train import copy30, rollout30
     from teacher.train.ctx30 import TrainCtx
@@ -55,6 +59,7 @@ def main():
     setup_net(ctx)
     setup_league(ctx)
     setup_heads(ctx)
+    ctx.G30 = None                                           # (3.0g G2: the rollout's own copies off; this proof marks and fills its own slots)
     slots = [int(x) for x in a.slots.split(",")]
     W = len(ctx.pipes)
     for w, p in enumerate(ctx.pipes):
@@ -63,7 +68,7 @@ def main():
         p.send(("copy_slots", mask))
         p.recv()
     T = ctx.T
-    live = []                                                # [w, slot, t0, frames compared]
+    live = []                                                # [w, slot, t0, frames compared, first difference, first action's]
     res = dict(maps={}, moments=[], first_diff=[])
     for w in range(W):
         res["maps"][ctx.w_map[w]] = dict(moments=0, frames_equal=0, frames=0, diffs=[])
@@ -101,13 +106,23 @@ def main():
             ctx.pipes[w].send(("views", sorted(ms)))
         views = {w: ctx.pipes[w].recv() for w in ask}
         for c in list(live):
-            w, j, t0, n = c
+            w, j, t0, n = c[:4]
             M = res["maps"][ctx.w_map[w]]
             a_, b_ = views[w][0], views[w][j]
             diff = sorted(k for k in set(a_) | set(b_) if a_.get(k) != b_.get(k))
             if state["last"] is not None and t > t0:
                 diff += compare_seats(state["last"], w, rows(w, 0), rows(w, j), booked=t - 2 >= t0)
             M["frames"] += 1
+            if diff and a.follow:                            # (3.0g G2) followed: the first difference and the first action's, then on
+                if c[4] is None:
+                    c[4] = (t - t0, diff[:20])
+                    res["first_diff"].append(dict(map=ctx.w_map[w], t0=t0, frame=t - t0, paths=diff[:20]))
+                if c[5] is None and any(d_.startswith("seat side: act") for d_ in diff):
+                    c[5] = t - t0
+                if t - t0 >= a.len:
+                    res.setdefault("followed", []).append(dict(map=ctx.w_map[w], t0=t0, first=c[4][0], act=c[5]))
+                    live.remove(c)
+                continue
             if diff:
                 M["diffs"].append(dict(t0=t0, frame=t - t0, paths=diff[:20]))
                 res["first_diff"].append(dict(map=ctx.w_map[w], t0=t0, frame=t - t0, paths=diff[:20]))
@@ -117,9 +132,12 @@ def main():
                     state["dumped"] = True
                 live.remove(c)
                 continue
-            M["frames_equal"] += 1
+            if c[4] is None:
+                M["frames_equal"] += 1
             c[3] += 1
             if t - t0 >= a.len:
+                if a.follow:
+                    res.setdefault("followed", []).append(dict(map=ctx.w_map[w], t0=t0, first=None if c[4] is None else c[4][0], act=c[5]))
                 live.remove(c)
         # new moments: copy match 0 into the next free slot, both sides, at a moment in play
         if t >= a.first and (t - a.first) % a.every == 0 and t + a.len <= T:
@@ -137,7 +155,7 @@ def main():
                 tc1 = time.perf_counter()
                 copy30.copy_rows(ctx, rs, rows(w, 0), rows(w, j))
                 state.setdefault("t_copy", []).append((tc1 - tc0, time.perf_counter() - tc1))
-                live.append([w, j, t, 0])
+                live.append([w, j, t, 0, None, None])
                 res["maps"][ctx.w_map[w]]["moments"] += 1
                 res["moments"].append(dict(map=ctx.w_map[w], slot=j, t0=t))
         cap["done"] = False
@@ -182,6 +200,24 @@ def main():
     tc = np.array(state.get("t_copy") or [(0.0, 0.0)])
     res["copy_ms"] = dict(game_side_round_trip=round(1000 * float(np.median(tc[:, 0])), 2), seat_side=round(1000 * float(np.median(tc[:, 1])), 2),
                           copies=len(tc))
+    if a.follow:                                             # (3.0g G2) frames until the state, and an action, first differ
+        fo = res.get("followed", [])
+        fa = np.array([x["first"] if x["first"] is not None else a.len + 1 for x in fo], float)
+        fc = np.array([x["act"] if x["act"] is not None else a.len + 1 for x in fo], float)
+        res["follow_summary"] = dict(
+            moments=len(fo), state_equal_whole=int((fa > a.len).sum()), action_equal_whole=int((fc > a.len).sum()),
+            first_state_diff_frames=dict(median=float(np.median(fa)) if len(fa) else None, p10=float(np.percentile(fa, 10)) if len(fa) else None,
+                                         min=float(fa.min()) if len(fa) else None),
+            first_action_diff_frames=dict(median=float(np.median(fc)) if len(fc) else None, p10=float(np.percentile(fc, 10)) if len(fc) else None,
+                                          min=float(fc.min()) if len(fc) else None),
+            note="a value of len + 1 = {}: no difference within the copy's {} frames".format(a.len + 1, a.len))
+        print(json.dumps(res["follow_summary"], indent=1))
+        firsts = {}
+        for d_ in res["first_diff"]:
+            for p_ in d_["paths"][:3]:
+                firsts[p_] = firsts.get(p_, 0) + 1
+        res["first_paths"] = sorted(firsts.items(), key=lambda kv: -kv[1])[:20]
+        print("the first differences' paths (count):", res["first_paths"][:12])
     print(json.dumps(res["summary"], indent=1))
     print("a copy's cost (medians): the worker's copy and its reply {} ms, the rollout's rows {} ms ({} copies)".format(
         res["copy_ms"]["game_side_round_trip"], res["copy_ms"]["seat_side"], res["copy_ms"]["copies"]))

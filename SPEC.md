@@ -2737,7 +2737,17 @@ Worked out by the game for every seat whose COUNTERFACTUALS is on (the block abo
 | f30_scale_max | 1000000.0 | (owner 12-13, the builder's value) the level's scale is never above this (a backstop; the tiny run's weakest signal, the price, needed about 2e5 at its start) [factor] |
 | f30_weapon_decay | 0.01 | (card 3f) the per-weapon layers of the aim and both triggers: p_w -= lr x this x (the share of his frames weapon w was in his hand this rollout) x p_w [decoupled decay] |
 | g30_aim_pull | 10.0 | (stage G0; the card, section 4; PRINCIPLES 6.3; the builder's value) the aim's shared layers (its hidden layer, its shared final layer, the hidden layer's weight on the weapon row) pulled toward where they started after each step: p -= lr x this x (p - its start) (a weight pushed the same way every step settles about 1 / this from its start; with no push its distance falls to exp(-lr x this) a step) [decoupled pull (per step, times the group's lr)] |
+| g30_cap_fire | 0.2 | (stage G2; BUILD.md, the changes after Gemini's review) click fire's copy frames: at most this share of a worker's copy frames; a free slot takes click fire while under it, else strafe while under its share, else weapon (weapon: the rest, 0.65) [share 0..1] |
+| g30_cap_strafe | 0.15 | (stage G2) strafe's copy frames: at most this share of a worker's copy frames [share 0..1] |
+| g30_copy_share | 0.3333333333333333 | (stage G2; the card, section 1) the share of each group of a worker's matches (its self-play matches, its league matches) that are copy slots: they hold no game of their own, only copies of the group's real matches (teacher/train/copies30g.py) [share 0..1] |
+| g30_fire_on | true | (stage G2) click fire moments are sampled [on/off] |
+| g30_len_fire | 60 | (stage G2) a click fire moment's copy plays this many frames (1.5 s) [frames] |
+| g30_len_strafe | 40 | (stage G2) a strafe moment's copies play this many frames (1.0 s) [frames] |
+| g30_len_weapon | 120 | (stage G2; the card's table) a weapon moment's copies play this many frames (3.0 s) [frames] |
 | g30_side_clip | 0.5 | (stage G0; the card, section 4) the side part's gradient clipped on its own to this norm, out of the main step limit (as each other part's own clip in the trainer) [gradient norm] |
+| g30_strafe_on | true | (stage G2) strafe moments are sampled [on/off] |
+| g30_weapon_loaded2 | 3.0 | (stage G2; BUILD.md, the changes after Gemini's review) a weapon moment where he owns two or more of lightning, rail and rockets loaded is sampled this many times as readily as another [factor] |
+| g30_weapon_on | true | (stage G2; the card, section 1) weapon moments are sampled (each kind has its own switch so a kind can be left out whole) [on/off] |
 | wfade | 1.0 | (ANSWERS 5) the old weapon key scores' share (pi rows 107:117, held), x this; the run's file schedules it 1 -> 0 over run-updates 0 to 24 (updates 1 to 25), 0 from update 25 on; each rollout plays the value of its run-update and its update learns at the same [share 0..1] |
 
 ## Names that do not do what they say

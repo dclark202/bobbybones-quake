@@ -93,6 +93,13 @@ def _rows(ctx, u, chunk):
     nt_, np_ = out["et"].shape[-1], out["ep"].shape[-1]
     out["hits"] = CF_.unpack_bits(R_["hits"][k_].to(dev), nt_ * np_).reshape(-1, nt_, np_)
     out["weapon"] = R_["weapon"][k_].to(dev)
+    sp_all = torch.isin(R_["weapon"].long(), torch.as_tensor(CF_.SPREAD_W))   # (3.0g G2) the spread weapons' rows: the share that hits
+    if bool(sp_all.any()):
+        at_ = torch.cumsum(sp_all.long(), 0) - 1             # (each spread row's place among R_["hitp"]'s rows)
+        sk_ = sp_all[k_]
+        if bool(sk_.any()):
+            hp_ = R_["hitp"][at_[k_][sk_]].to(dev).float().div(255.0).reshape(-1, nt_, np_)
+            out["hits"][sk_.to(dev)] = hp_.to(out["hits"].dtype)
     return out
 
 

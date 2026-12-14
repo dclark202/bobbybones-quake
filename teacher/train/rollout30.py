@@ -134,10 +134,13 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
         lps[j_] = ds[j_].log_prob(cv_)
         lm_ = (~ctx.snap_players) if has_snaps else torch.ones_like(one_)
         rs.KS_N[c_] += torch.stack([(lm_ & one_).sum(), (lm_ & (ks_[:, c_] == (1 << ctx.ACTION_DIMS[j_]) - 1)).sum(), lm_.sum()]).double()
+    hm_ = head_masks(ctx, dec, live, lo, act)
     rs.b_logp[t] = sum(
         lp_ if m_ is None else lp_ * m_
-        for lp_, m_ in zip(lps, head_masks(ctx, dec, live, lo, act))
+        for lp_, m_ in zip(lps, hm_)
     )
+    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) the given or concerned output's own term of the joint log-chance
+        ctx.G30.after_logp(rs, t, lps, hm_)
     rs.b_lr[t] = torch.from_numpy(g["legs_raw"]).to(dev)
     with torch.no_grad():
         rs.b_llp[t] = TP.legs_lp(rs._lgl, rs.b_lr[t], dec, lo)[0]
@@ -171,9 +174,12 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     SNAP_IDX = ctx.SNAP_IDX
     rs = init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns)
     t_roll = time.time()
+    G30 = getattr(ctx, "G30", None)
     for t in range(T):
         if stop is not None and stop.is_set():
             return None
+        if G30 is not None:                                  # (3.0g G2) moments sampled, copies landed between frames
+            G30.before_frame(ctx, rs, t)
         tp0_ = time.perf_counter()
         act, ds, lps, an, bt_ = run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns)
         tp1_ = time.perf_counter()
@@ -222,6 +228,8 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
         rs.DICE_ = SeatDice.of(g["dice"], device=dev)        # (3.0g G1a) the next frame's draws: each seat's match's dice
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
+        if G30 is not None:                                  # (3.0g G2) the copies age and end, their slots free
+            G30.after_frame(ctx, rs, t, d, rs.aux[:, rs.AUXI_["died"]] > 0.5)
         wp_ = torch.from_numpy(g["win_pack"])
         ctx.WV_ST[0].frame(wp_[:, 0], wp_[:, 1], wp_[:, 2] > 0)
         live = torch.from_numpy(g["intent_live"].astype(np.float32)).to(dev)
@@ -330,6 +338,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         ctl_b = control_.batch(ctx.CTL_RING[0], ctx.CTL_G0[upd], rs.b_aux, ctx.TRK_IX, int(ctx.CTL_L["horizon"]))
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
+    G30R_ = G30.end_rollout(ctx, rs, T) if G30 is not None else None   # (3.0g G2) the credited moments, the copies' starts, the counts
     C.update(obs=rs.obs, wrows=rs.wrows, waim=rs.waim, tabsent=rs.tabsent, aux=rs.aux, legs_x=rs.legs_x, scr=rs.scr, h=rs.h, h_opp=rs.h_opp,
              rjl=rs.rjl, fing=rs.FING_, dice=rs.DICE_, dice_z=rs.DZ_, dice_reset=rs.DRES_, f30=rs.f30_arr, f30_lost=rs.F30_LOST)
     F30R_ = None
@@ -409,4 +418,6 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         b_hchg=rs.b_hchg if ctx.HELD else None, b_prf=rs.b_prf, fg=FGR_, b_hrc=rs.b_hrc,
         tmg=float(C.get("tmg", 1.0)), b_kp=rs.b_kp, b_tabs=rs.b_tabs, b_wpn=rs.b_wpn, b_wrow=rs.b_wrow, b_waft=rs.b_waft, d30=rs.D30_, dice_ms=rs.DMEM_, h2_cpay=rs.h2cpg_, wkeep=rs.WKEEP_.cpu().numpy(),
         f30=F30R_, trk30f=TRK30_,
+        g30=G30R_, b_gst=getattr(rs, "b_gst", None), b_gmark=getattr(rs, "b_gmark", None), b_gout=getattr(rs, "b_gout", None),
+        b_glp=getattr(rs, "b_glp", None), b_dgame=getattr(rs, "b_dgame", None),
     )

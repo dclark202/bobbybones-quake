@@ -116,6 +116,87 @@ class Group:
         return True
 
 
+KIND_OUT = dict(weapon=6, fire=5, strafe=1)                 # (3.0g G2) the output each kind of moment gives on a copy's first frame
+MAIN_W = (2, 1, 0)                                           # (3.0g G2) the main weapons in the options' order: lightning, rail, rockets
+#                                                              (game/game_base1_const.py LG, RG, RL); the only weapons ever given
+
+
+class Given:
+    """(3.0g G2; docs/runs/3.0g/CARD.md section 1) the given choices of one frame: on each row of `rows` (a copy's seat on the copy's first
+    frame) one output is the option given in place of his draw; every other output of the row is drawn as usual, the later ones with that
+    choice known (the order: the weapon key, the body keys, turn and pitch, fire). The option is worked out in the frame from what the real
+    match's seat `src` (the same seat of the copy's source match, whose state and dice the copy has) plays on the same frame: the options
+    of the kind less the real match's own, the copy's `rank` among them (rank -1: the real match's own option, the name test's copy).
+
+      kind      [n] "weapon", "fire" or "strafe"
+      options   weapon: the main weapons not played by the real match, in MAIN_W's order (two or three: the weapon that will be in his
+                hand, by the game's own rule keys_will_play weapon=True, is the real match's option; a rank past the list is a spare copy,
+                left as drawn); fire: 1 fire, 0 does not fire, the one the real match did not play (the fire finger as the game plays it);
+                strafe: 0 left, 1 none, 2 right, the two the real match did not play
+      the given value  weapon w: the weapon key w + 1 (w in his hand: 0, press nothing); fire, strafe: the option itself
+
+    After the frame: option [n] (-1 a spare), valid [n] (the game plays the given option: the weapon in his hand is it, the strafe key
+    played is it, the fire finger plays it and, to fire, the weapon fires this frame (fire_ready)), real [n] the real match's option"""
+
+    def __init__(self, rows, src, kind, rank):
+        self.rows = np.asarray(rows, np.int64)
+        self.src = np.asarray(src, np.int64)
+        self.kind = np.asarray(kind, object)
+        self.rank = np.asarray(rank, np.int64)
+        n = len(self.rows)
+        self.option = np.full(n, -1, np.int64)
+        self.real = np.full(n, -1, np.int64)
+        self.valid = np.ones(n, bool)
+        self.avail = None                                    # {row: [9] bool} the weapons that may be given (owned, or the map has its pad)
+        self.pad = None                                      # [N, 9] the ammo each seat's map's pad of a weapon gives (NaN: no pad)
+        self.gift = {}                                       # {row: his ammo after} the rows given a weapon they did not own
+        self.gift_before = {}                                # {row: his ammo of it before}
+
+    def of(self, k):
+        return np.nonzero(self.kind == k)[0]
+
+    @staticmethod
+    def options(k, real):
+        """the options of kind k the copies are given, the real match's own option `real` left out, in order"""
+        if k == "weapon":
+            return [w for w in MAIN_W if w != real]
+        if k == "fire":
+            return [1 - real]
+        return [v for v in (0, 1, 2) if v != real]
+
+    def assign(self, k, real_of_src, fingers=None):
+        """the options of kind k's rows from the real match's own (real_of_src [N] numpy, by seat). A weapon option he does not own is
+        put in his hands as its pad gives it (the pickup's rule: owned, min(AMMO_MAX, his ammo + the pad's)) in the fingers' state the
+        frame reads (the trainer's own copy of the workers'; the trainer gives it in the game before the game steps:
+        teacher/train/copies30g.py)"""
+        from game_base1_aim import AMMO_MAX
+        for i in self.of(k):
+            row = int(self.rows[i])
+            r = int(real_of_src[self.src[i]])
+            self.real[i] = r
+            opts = self.options(k, r)
+            if k == "weapon" and self.avail is not None:
+                opts = [w for w in opts if bool(self.avail[row][w])]
+            rk = int(self.rank[i])
+            o = r if rk < 0 else (opts[rk] if rk < len(opts) else -1)
+            self.option[i] = o
+            if k == "weapon" and o >= 0 and fingers is not None and not bool(np.asarray(fingers.has)[row, o]):
+                self.gift_before[row] = float(fingers.ammo[row, o])
+                fingers.has[row, o] = True
+                fingers.ammo[row, o] = min(AMMO_MAX[o], fingers.ammo[row, o] + self.pad[row, o])
+                self.gift[row] = float(fingers.ammo[row, o])
+
+    def put(self, act, k, in_hand=None):
+        """the given values of kind k into act [N, 13] (a torch tensor, in place)"""
+        j = KIND_OUT[k]
+        for i in self.of(k):
+            o = int(self.option[i])
+            if o < 0:
+                continue
+            v = o if k != "weapon" else (0 if in_hand is not None and int(in_hand[self.rows[i]]) == o else o + 1)
+            act[int(self.rows[i]), j] = v
+
+
 def fire_couple(f0, p0, p1, u):
     """(3.0d, B3) fire drawn from its final odds p1 given the draw f0 made from its odds before the part's add p0 (the maximal coupling:
     f0 is kept wherever it can be; where the odds rose a "hold" becomes "fire" with chance (p1 - p0) / (1 - p0), where they fell a "fire"
@@ -154,7 +235,7 @@ def _place(N, groups, part_of, like):
     return out
 
 
-def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_probs=True, rows=None, aims=None, trow=None):
+def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_probs=True, rows=None, aims=None, trow=None, given=None):
     """one frame's draw for N seats (N = len(who)). groups: [Group] in the order their outputs are drawn (the rollout: his network, then
     the league file's). fingers: the game's finger state before the frame (the game itself, or the trainer's Fingers of the workers').
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
@@ -174,7 +255,10 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
             row_full [N, 72] the full table row of the weapon that will be in his hand as read, ready [N] bool numpy (fire_ready),
             fire_kind [N] int8 (1 a click weapon on a seat a version-3 block plays, else 0), fire_mask [N] bool (False where the fire was
             forced off: the learner leaves that frame's fire out), groups (each with .logits its final scores, .ds their distributions, .own its draws with its
-            played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False))"""
+            played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False), given (3.0g G2:
+            the Given passed in, its options, validity and the real match's options worked out; None without one))
+    given: (3.0g G2) a Given (the copies' first frames: one output each replaced by its option, see Given), or None (the checks', the
+    server's and every frame without a copy's start): needs a version-2 or -3 part in the frame (the weapon that will be in his hand)"""
     AD, KWP = _game_modules()
     N = len(who)
     dev = groups[0].logits.device
@@ -187,6 +271,18 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
     act = _place(N, groups, lambda g: g.act, None)
     any_part = any(g.part is not None for g in groups)
     any_v2 = any(g.part is not None and g.part.reads_row for g in groups)   # (3.0e: a part that reads the weapon row: version 2 or 3)
+    if given is not None and len(given.rows):
+        if not any_v2:
+            raise ValueError("a given choice needs a version-2 or -3 part in the frame (the weapon that will be in his hand)")
+        with_part0 = np.zeros(N, bool)
+        for g in groups:
+            if g.part is not None:
+                with_part0[g.rows[g.plays].cpu().numpy()] = True
+        if len(given.of("weapon")):                          # (3.0g G2) the weapon key: the real match's weapon, then the copies' given keys
+            _, wpn0 = KWP.keys_will_play(fingers, act.cpu().numpy(), who=np.asarray(who, bool) & with_part0, weapon=True)
+            given.assign("weapon", wpn0, fingers)
+            act = act.clone()
+            given.put(act, "weapon", in_hand=np.asarray(fingers.weapon))
     v3s = [g for g in groups if g.plays_v3]
     kp = p11 = wpn = row = wpn_t = after = None
     keys0 = row_full = ready = fire_kind = fire_mask = None
@@ -235,6 +331,11 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
                 ready = _ready(fingers, wpn)
         else:
             kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_p)
+        if given is not None and len(given.of("strafe")):     # (3.0g G2) the strafe key: the real match's as played, the copies' given
+            given.assign("strafe", kp[:, 1])
+            act = act.clone()
+            given.put(act, "strafe")
+            kp = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_p)
         p11 = MA.eleven(torch.from_numpy(kp)).to(dev)
         for g in groups:
             if g.part is not None:
@@ -275,6 +376,24 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         lgf = _place(N, groups, lambda g: g.logits, None)
         pf1 = torch.softmax(lgf[:, FIRE_SL].double(), -1)[:, 1]
         act[:, 5] = fire_couple(act[:, 5], pf0, pf1, dice.uniform(FIRE_SITE).to(dev))
+    if given is not None and len(given.rows):                # (3.0g G2) fire: the real match's as the finger plays it, the copies' given;
+        who_g = np.asarray(who, bool) & with_part0           # then every given row checked against the game's own rules
+        if len(given.of("fire")):
+            _, fire0 = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_g, fire=True)
+            given.assign("fire", fire0)
+            given.put(act, "fire")
+        kp_g, wpn_g, fire_g = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_g, weapon=True, fire=True)
+        ready_g = _ready(fingers, wpn_g)
+        for i in range(len(given.rows)):
+            r, o, k = int(given.rows[i]), int(given.option[i]), given.kind[i]
+            if o < 0:
+                continue
+            if k == "weapon":
+                given.valid[i] = int(wpn_g[r]) == o
+            elif k == "strafe":
+                given.valid[i] = int(kp_g[r, 1]) == o
+            else:
+                given.valid[i] = int(fire_g[r]) == o and (o == 0 or bool(ready_g[r]))
     for g in groups:                                         # 6. the log-probabilities of each network's own draws under its final odds
         played = act[g.rows]
         g.own = torch.where(g.plays[:, None], played, g.own)
@@ -284,7 +403,7 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         else:
             g.ds = g.lps = None
     return dict(act=act, keys=kp, lean=zn, groups=groups, wpn=wpn, row=row, after=after, keys0=keys0, row_full=row_full, ready=ready,
-                fire_kind=fire_kind, fire_mask=fire_mask)
+                fire_kind=fire_kind, fire_mask=fire_mask, given=given)
 
 
 def _all(rows):

@@ -49,11 +49,21 @@ import torch.nn.functional as F
 SIGNALS = ("aim",)
 TURN_J, PITCH_J = 3, 4
 NW = 9
+SPREAD_W = (3, 4, 7)                                         # (3.0g G2) game/cf_aim.py SPREAD_W: the machine guns, the shotgun (checked below)
+
+
+def _spread_checked():
+    import cf_common  # noqa: F401
+    import cf_aim
+    if tuple(cf_aim.SPREAD_W) != SPREAD_W:
+        raise ValueError("the aim label's spread weapons are not the learner's: {} / {}".format(cf_aim.SPREAD_W, SPREAD_W))
+    return True
 
 
 def _cf_aim_consts():
     import cf_common  # noqa: F401  (game/ on the path, as the trainer has it; cf_common first: it brings in its parts)
     import cf_aim
+    _spread_checked()
     return float(cf_aim.CLOSER), float(cf_aim.CLOSER_DEG), int(cf_aim.NT), int(cf_aim.NP)
 
 

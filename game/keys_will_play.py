@@ -54,11 +54,13 @@ def fingers_before(game):
     return S
 
 
-def keys_will_play(game, drawn, who=None, weapon=False):
+def keys_will_play(game, drawn, who=None, weapon=False, fire=False):
     """the keys limit_keys will play this frame for the draws `drawn` [seats, outputs] (the actions as step() receives them, the keep
     column, if any, cut), from the game's state before the frame -> [seats, 4] int64: forward/back, strafe, jump/crouch, walk.
     who: the seats his network plays (default: the game's script == 0). weapon: also the weapon in his hand this frame (see the module's
-    note) -> ([seats, 4], [seats] int64, the game's weapon numbers). Changes nothing on the game"""
+    note) -> ([seats, 4], [seats] int64, the game's weapon numbers). fire: (3.0g G2) also the fire finger as the right hand plays it
+    (each seat's FIRE_HOLD: a change of the fire key within its hold plays as the key's last state) -> the answers above and [seats]
+    int64 (0 the fire key up, 1 down), in that order. Changes nothing on the game"""
     a = np.array(drawn, np.int64, copy=True)
     if who is None:
         who = np.asarray(game.script) == 0
@@ -75,9 +77,12 @@ def keys_will_play(game, drawn, who=None, weapon=False):
     in_hand = np.array(S.weapon, np.int64, copy=True)       # (before _fingers: it reads S.weapon, changes none of it)
     GameKeysPart._fingers(_NoBook(), S, a, who, dec, False)
     keys = np.stack([a[:, 0], a[:, 1], a[:, 2], a[:, 7]], 1).astype(np.int64)
-    if not weapon:
-        return keys
-    return keys, weapon_after_key(in_hand, a[:, 6], S.has, np.asarray(S.rsp_wait) > 0)
+    out = [keys]
+    if weapon:
+        out.append(weapon_after_key(in_hand, a[:, 6], S.has, np.asarray(S.rsp_wait) > 0))
+    if fire:
+        out.append(np.asarray(a[:, 5], np.int64).copy())
+    return out[0] if len(out) == 1 else tuple(out)
 
 
 def eleven(played):

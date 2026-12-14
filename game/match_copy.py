@@ -43,6 +43,8 @@ HAND = {
     # ---- caches of a pure function (keyed by an object's identity or a standing point): the same answer for any match
     "_en_row_cache": "game", "_en_ways_tables": "game", "_pvs_key": "game",
     "_sm_facts_held": "game",                                # (the small items' places' facts: the map's, held read-only)
+    "stats": "game",                                         # (3.0g G2: the game's counters, readouts nothing plays from; some of their
+    #                                                          keys are made on a rare event, e.g. knock_now_off, after the layout was made)
     # ---- by their own rule (copy_match)
     "_dice_cnt": "special",                                  # (each site's draws this frame, by owner: the seats' and the match's rows)
     "_ws_pend": "special",                                   # (the weapon readouts' shots of the frame before: seat numbers and weapons)
@@ -301,6 +303,30 @@ class GameMatchCopyPart:
             v = getattr(self, nm, None)
             out.append(None if v is None else np.asarray(v)[seats])
         return out
+
+    def pad_ammo(self, w):
+        """(3.0g G2) the ammo weapon w's pad on this map gives (game_step._items_pickups: a weapon pad adds its amount, up to AMMO_MAX),
+        or None where the map has no pad of it"""
+        for kind, amount, _respawn, cap, _label in self.item_def:
+            if kind == "wp" and int(amount) == int(w):
+                return float(cap)
+        return None
+
+    def give_pad_weapon(self, seat, w):
+        """(3.0g G2; the card, section 1) a main weapon he does not own put in seat's hands as its pad gives it: the weapon his, and the
+        pad's ammo added by the pickup's own rule (min(AMMO_MAX, his ammo + the pad's amount)). Nothing else of a pickup: no pay, no
+        sound, nobody sees it, the pad stays as it is (a copy's given choice, not an event of the match). Refuses a map without the pad
+        and a seat that already owns it -> the ammo he holds after"""
+        from game_base1_aim import AMMO_MAX                  # (here, not at the top: importing the game's modules loads its settings)
+        seat, w = int(seat), int(w)
+        cap = self.pad_ammo(w)
+        if cap is None:
+            raise ValueError("give_pad_weapon: the map has no pad of weapon {}".format(w))
+        if bool(self.has[seat, w]):
+            raise ValueError("give_pad_weapon: seat {} owns weapon {} already".format(seat, w))
+        self.has[seat, w] = True
+        self.ammo[seat, w] = min(AMMO_MAX[w], self.ammo[seat, w] + cap)
+        return float(self.ammo[seat, w])
 
     def copy_into(self, i, j):
         """the whole state of real match i copied into copy slot j (copy_match), both of the same networks under the same blocks"""

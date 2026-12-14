@@ -346,6 +346,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                  float(((r_ > a.overlap_is_cap).float() * w_).sum() / w_.sum().clamp(min=1.0)),
                  float(((r_ < 1.0 / a.overlap_is_cap).float() * w_).sum() / w_.sum().clamp(min=1.0)), time.time() - t_px]
         u.b_val[:T], u.b_val2[:T] = V_PX, V2_PX
+    u.G30 = R.get("g30")                                     # (3.0g G2) the copies' records and counts (teacher/train/copies30g.py)
     u.adv, u.ret, u.ret2, u.long_c, u.long_gap = _gae(ctx, u)
     with torch.no_grad():
         lw_, NF_ = u.b_w > 0, {}
@@ -383,6 +384,9 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
                         u.PULL_ERR[k_] = float(((ltp_ - R["b_lpi"][:, ch_d_]).abs() * wpm_).max())
                         if k_ == 1:                          # (3.0e, card 18) every output's log-probability as the rollout stored it
                             u.LOGP_ERR = _logp_err(ctx, u, lgp_, ch_d_, wpm_)
+                            if R.get("b_gst") is not None:   # (3.0g G2) the same on his copy frames of these seats (not learnt in G2: the
+                                gcm_ = ((R["b_gst"][:, ch_h_] == 1).to(dev) & (ctx.learn[ch_d_] > 0)[None, :]).float()   # learner starts
+                                u.G30_LPX = _logp_err(ctx, u, lgp_, ch_d_, gcm_)   # their memory from zero at a copy's start)
                         try:
                             u.PULL_WORST[k_] = _proof_worst(ctx, u, ltp_, R, ch_d_, wpm_)
                         except Exception as e_pw:  # noqa: BLE001

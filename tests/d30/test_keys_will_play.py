@@ -9,7 +9,9 @@ in a process of its own, every frame. Before each step: the answer from the game
 keys the game played (what limit_keys hands on to the move: forward/back, strafe, jump/crouch, walk; read by wrapping the game's
 limit_keys, which runs unchanged) on every seat his network plays. (Not key_last after the step: a respawn later in the same step
 sets it back to "no keys".) Also: the game's
-inputs equal the recording's on every frame (the answer changed nothing), and how often the answer differs from the keys drawn
+inputs equal the reference's on every frame (the answer changed nothing; 3.0g G2: the reference is this code's own run of the same
+recording with no answer asked, made first in the same process: the recordings were made with the random streams stage G1a replaced,
+so the game no longer plays their inputs), and how often the answer differs from the keys drawn
 (a test that would pass with the drawn keys alone proves nothing); and that the answer needs only the keys and walk (fire, the
 weapon key and zoom set to 0 give the same answer: in the frame's order they are drawn after the aim)."""
 import argparse
@@ -35,8 +37,13 @@ def one(path, out, frames):
     from tests.d30.drive import drive
     import keys_will_play as K
     import game_base3 as B
-    acc = dict(seat_frames=0, differ=[0, 0, 0, 0], drawn_differ=[0, 0, 0, 0], first=None, locked=0, no_rest_differ=0)
+    acc = dict(seat_frames=0, differ=[0, 0, 0, 0], drawn_differ=[0, 0, 0, 0], first=None, locked=0, no_rest_differ=0, ref_differ=[])
     pend = {}
+    import hashlib
+    from tests.replay import play as P_
+    ref = []                                                 # (3.0g G2: the reference, this code's own run with no answer asked)
+    drive(path, None, lambda t, env, act, obs: ref.append(hashlib.sha1(np.ascontiguousarray(P_._row(obs)).tobytes()).hexdigest()),
+          frames=frames)
 
     def before(t, env, act):
         a = np.asarray(act)
@@ -60,6 +67,8 @@ def one(path, out, frames):
             pend["wrapped"] = True
 
     def after(t, env, act, obs):
+        if hashlib.sha1(np.ascontiguousarray(P_._row(obs)).tobytes()).hexdigest() != ref[t] and len(acc["ref_differ"]) < 20:
+            acc["ref_differ"].append(t)
         who = pend["who"]
         played = pend.pop("played")
         d = (pend["ans"] != played) & who[:, None]
@@ -115,7 +124,9 @@ def main():
                 "jump/crouch {}, walk {}): the answer is not the draw".format(nm, sum(r["drawn_differ"]), *r["drawn_differ"]))
         C.check(r["no_rest_differ"] == 0, "{}: the answer is the same with fire, the weapon key and zoom left out (they are drawn after the aim): "
                 "{} seat-frames differ".format(nm, r["no_rest_differ"]))
-        C.check(not r["inputs_differ"], "{}: the game's inputs equal the recording's on every frame (the answer changed nothing)".format(nm))
+        C.check(not r["ref_differ"], "{}: the game's inputs equal the reference's (this code's own run with no answer asked) on every "
+                "frame (the answer changed nothing); against the recording's inputs (the old random streams) {} frames differ of the first "
+                "20 listed".format(nm, len(r["inputs_differ"])))
     C.finish()
 
 

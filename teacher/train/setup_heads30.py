@@ -213,3 +213,5 @@ def setup_heads(ctx):
     _setup_win_value_and_rings(ctx)
     _setup_slowplan_and_fight(ctx)
     _setup_h2_gates_and_carry(ctx)
+    from teacher.train import copies30g                      # (3.0g G2) the copy slots marked in the workers, the copies' manager
+    copies30g.setup(ctx)

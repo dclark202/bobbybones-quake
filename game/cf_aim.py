@@ -17,24 +17,44 @@ axis apart from the other (the turn and the pitch are each their own in hand_tur
 the 61 x 35 grid is put together from them; where the mouse is lifted in the air on one of the three frames (the pad: it holds the pitch
 still), the seat's whole grid is run cell by cell.
 
-The hit (ANSWERS 7, 0 or 1): the line from the eye along the cell's view, out to the weapon's reach, meets the enemy's box where he truly
-is at the first substep of frame t+2; and the line from the eye to that box is clear (traced to the box's middle and its eight corners;
-where one of the nine is blocked, each meeting cell's own line is traced). The enemy sees him 100 ms late, so the enemy's place then does
-not depend on the step judged.
+The hit (ANSWERS 7, 0 or 1): the line from the eye along the cell's view, out to the weapon's reach, meets the enemy's box the real shot
+of frame t+2 tests (3.0g G2: the step's target_state and target_duck, the frame's start, where _shot_instant and _shot_pellets look; before,
+the place a substep later); and the line from the eye to that box is clear (traced to the box's middle and its eight corners; where one of
+the nine is blocked, each meeting cell's own line is traced). The enemy sees him 100 ms late, so the enemy's place then does not depend on
+the step judged.
+
+(3.0g G2) The spread weapons (SPREAD_W) by the share of their spread that hits, kept as hitp (0 to 255, the share x 255, rounded):
+  shotgun       the game's own rule, its own arithmetic (game_weapons.sg_aim_errs, sg_halves, sg_axis_share, sg_pellets_of, the
+                pieces of sg_pellets_landing): the pellets that land of SG_PELLETS, the aim's error to the box's middle in yaw and in pitch,
+                the box at the frame's start crouched as the blast reads it (the crouch after the move); none where the line to the box's
+                middle is blocked (as there); no reach (as there)
+  machine guns  a bullet leaves in the cone of MG_SPREAD as _shot_instant draws it (the side and up shares cos(a)(2u - 1), sin(a)(2v - 1)
+                of tan(MG_SPREAD) on the view's side and up axes, a, u, v even): the chance that it meets the box, with the box seen as
+                the rectangle bounding its eight corners on the plane across the line to its middle (its side and up axes, the game's),
+                the cell's view placed on that plane by its turn (at the middle's pitch) and its pitch (at the middle's turn); the chance
+                exact in u and v, the angle a in MG_K even steps; the nine lines' clear share times it where some are blocked; none
+                past the reach. An approximation of the game's own draw where the box's outline is not its bounding rectangle (seen
+                from above or below) and where the view is far off the middle (the plane's axes turn with the view)
+  the rest      hitp = 255 x the hit
 
 Kept for each judged frame (cf.cfa[t]): the seats, the weapon, the 61 x 35 grid of hits packed in bits (numpy packbits of the grid read
-row by row, turn bin first), the settled error of each turn row and each pitch row to the target's middle in degrees (float16), for "closer
+row by row, turn bin first; 3.0g G2: a cell with any share hitting), the grid's share that hits (hitp, uint8, 255 x the share: the spread
+weapons' chance, the others' 0 or 255), the settled error of each turn row and each pitch row to the target's middle in degrees (float16), for "closer
 is better" (cfa_err_turn [k, 61], cfa_err_pitch [k, 35]: the pair's error is their length); cfa_ok [frame, seat]. cf_aim_scores works out
 each output's score from them with the odds he had."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import hand_turn, pitch_after  # noqa: E402
 from cf_common import SHOT_RING, LABEL_RING  # noqa: E402
+from game_weapons import sg_aim_errs, sg_axis_share, sg_halves, sg_pellets_of  # noqa: E402
 
 AIM_LEAD_S = 0.25                                            # a click weapon is judged from this long before its reload is over
 CLOSER = 0.1                                                 # "closer is better" when no cell hits: - CLOSER x min(error / 15 degrees, 1)
 CLOSER_DEG = 15.0
 CLICK_AIM = (RG, SG, G)                                      # the click weapons among AIM_W (judged near their ready frames)
 AIM_W = (RG, LG, MG, SG, HMG, G)                             # (3.0g) the instant weapons: the only ones judged
+SPREAD_W = (MG, SG, HMG)                                     # (3.0g G2) scored by the share of their spread that hits (hitp)
+MG_K = 64                                                    # (3.0g G2) the machine gun spread's angle in this many even steps (the
+#                                                              chance over its two other numbers worked out exactly at each)
 NT, NP = len(TURN), len(PITCH)
 T0, P0 = NT // 2, NP // 2                                    # the middle bins: no command
 
@@ -96,6 +116,9 @@ def cf_aim_scores(entry, q_turn=None, q_pitch=None):
     with the pitch's best row, and the reverse). -> (turn [k, 61], pitch [k, 35]) float64"""
     k = len(entry["seats"])
     hits = np.unpackbits(entry["hits"], axis=1)[:, :NT * NP].reshape(k, NT, NP).astype(np.float64)
+    if "hitp" in entry:                                      # (3.0g G2) the spread weapons: the share that hits
+        sp = np.isin(np.asarray(entry["weapon"]), SPREAD_W)
+        hits[sp] = np.asarray(entry["hitp"])[sp].reshape(-1, NT, NP).astype(np.float64) / 255.0
     q_turn = np.full((k, NT), 1.0 / NT) if q_turn is None else np.asarray(q_turn, np.float64)
     q_pitch = np.full((k, NP), 1.0 / NP) if q_pitch is None else np.asarray(q_pitch, np.float64)
     st = np.einsum("kij,kj->ki", hits, q_pitch)
@@ -223,14 +246,138 @@ class GameCFAimPart:
         eye = V2["eye1"][seats]
         entry = dict(seats=seats, weapon=weapon, eye=eye, gy=gy, gp=gp, cy=yaw[:, :NT], cp=pitch[:, NT:])
         q = np.arange(len(seats))
-        self._cf_aim_score(t0, entry, q, V2["en1"][seats], V2["en_duck"][seats])
+        entry["lifted"] = np.zeros(len(seats), bool)
+        entry["lifted"][lifted] = True
+        self._cf_aim_score(t0, entry, q, V2["tbox"][seats], V2["tduck"][seats],   # (3.0g G2: the box the real shot tests; the
+                           sg_duck=V2["en_duck"][seats])     # shotgun's box crouched by his crouch as the blast reads it, after the move)
 
-    def _cf_aim_score(self, t0, entry, q, box, duck):
+    def _cf_aim_score(self, t0, entry, q, box, duck, sg_duck=None):
         """the hits of rows q of a judged frame's entry against the enemy's box at `box` [len(q), 3] (his origin), crouched `duck`, out to
-        the weapon's reach. Writes cf.cfa[t0] and cfa_ok"""
+        the weapon's reach; (3.0g G2) the spread weapons' share that hits (the shotgun's box crouched by sg_duck, as _shot_pellets reads
+        the crouch). Writes cf.cfa[t0] and cfa_ok"""
         C = self.cf
         seats, weapon = entry["seats"][q], entry["weapon"][q]
+        k = len(q)
+        hits, hitp = self.cf_aim_hits(entry, q, box, duck, sg_duck)
         eye = entry["eye"][q].astype(np.float32)
+        box = np.asarray(box, np.float32)
+        target = box + np.array([0, 0, 4.0])
+        to = target - eye
+        ty = np.degrees(np.arctan2(to[:, 1], to[:, 0]))
+        tp = np.degrees(-np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1])))
+        err_t = (entry["cy"][q] - ty[:, None] + 180.0) % 360.0 - 180.0
+        err_p = entry["cp"][q] - tp[:, None]
+        out = C.cfa.setdefault(t0, dict(seats=np.zeros(0, np.int64), weapon=np.zeros(0, np.int64), hits=np.zeros((0, (NT * NP + 7) // 8), np.uint8),
+                                        hitp=np.zeros((0, NT * NP), np.uint8),
+                                        err_turn=np.zeros((0, NT), np.float16), err_pitch=np.zeros((0, NP), np.float16)))
+        out["seats"] = np.concatenate([out["seats"], seats])
+        out["weapon"] = np.concatenate([out["weapon"], weapon])
+        out["hits"] = np.concatenate([out["hits"], np.packbits((hitp > 0).reshape(k, -1), axis=1)])
+        out["hitp"] = np.concatenate([out["hitp"], np.rint(255.0 * np.clip(hitp, 0.0, 1.0)).astype(np.uint8).reshape(k, -1)])
+        out["err_turn"] = np.concatenate([out["err_turn"], err_t.astype(np.float16)])
+        out["err_pitch"] = np.concatenate([out["err_pitch"], err_p.astype(np.float16)])
+        li = t0 % LABEL_RING
+        if C.lab_t[li] == t0:
+            C.cfa_ok[li][seats] = True
+
+    def _cf_spread(self, eye, box, duck, weapon, cy, cp, gy, gp, lifted):
+        """(3.0g G2) the share of a spread weapon's shot that hits the box, for every cell of rows' grids [k, A, B] (see the module's note):
+        eye, box [k, 3] (the box's origin), duck [k], weapon [k], cy [k, A], cp [k, B] the settled views' turn rows and pitch rows, gy, gp
+        [k, A, B] each cell's view (read where lifted: the cells one by one) -> [k, A, B] float64"""
+        k, A, B = gy.shape
+        out = np.zeros((k, A, B))
+        top = np.where(duck, TOP_DUCK, TOP).astype(np.float64)
+        lo = box.astype(np.float64) + MINS
+        hi = box.astype(np.float64) + MAXS
+        hi[:, 2] = box[:, 2] + top
+        mid = (lo + hi) / 2.0
+        to = mid - eye.astype(np.float64)
+        dist = np.linalg.norm(to, axis=1) + 1e-6
+        yaw_c = np.degrees(np.arctan2(to[:, 1], to[:, 0]))
+        pit_c = np.degrees(-np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1])))
+        clear_mid = self.w.lines(eye.astype(np.float32), mid.astype(np.float32), mask=self.sight) >= 0.999
+        for r in range(k):
+            w = int(weapon[r])
+            if w == SG:                                      # (the game's own rule, axis by axis: _shot_pellets' arithmetic)
+                center_dz, half_height = (-4.0, 20.0) if duck[r] else (4.0, 28.0)
+                aim_point = np.asarray(box[r], np.float32) + np.array([0, 0, center_dz], np.float32)
+                if self.w.trace(eye[r], aim_point, mask=self.sight)["fraction"] < 0.999:
+                    continue
+                e_r = np.asarray(eye[r], np.float32)
+                yr_ = np.radians(np.asarray(cy[r]))
+                pr_ = np.radians(np.asarray(cp[r]))
+                dist_u, _, _ = sg_aim_errs(aim_point, e_r, yr_[0], pr_[0])
+                hw, hh = sg_halves(dist_u, half_height)
+                if not lifted[r]:
+                    sy = [sg_axis_share(hw, sg_aim_errs(aim_point, e_r, y_, pr_[0])[1]) for y_ in yr_]
+                    spp = [sg_axis_share(hh, sg_aim_errs(aim_point, e_r, yr_[0], p_)[2]) for p_ in pr_]
+                    out[r] = np.array([[sg_pellets_of(a_, b_) for b_ in spp] for a_ in sy]) / float(SG_PELLETS)
+                else:
+                    gyr, gpr = np.radians(np.asarray(gy[r])), np.radians(np.asarray(gp[r]))
+                    for i in range(A):
+                        for j in range(B):
+                            _, ey_, ep_ = sg_aim_errs(aim_point, e_r, gyr[i, j], gpr[i, j])
+                            out[r, i, j] = sg_pellets_of(sg_axis_share(hw, ey_), sg_axis_share(hh, ep_)) / float(SG_PELLETS)
+                continue
+            if dist[r] > float(W_RANGE[w]):
+                continue
+            dc = to[r] / dist[r]                             # (the line to the middle and its side and up axes, as _shot_instant makes them)
+            side = np.cross(dc, np.array([0.0, 0.0, 1.0]))
+            side = side / (np.linalg.norm(side) + 1e-6)
+            up = np.cross(dc, side)
+            corners = np.array([[(hi if a_ else lo)[r, 0], (hi if b_ else lo)[r, 1], (hi if c_ else lo)[r, 2]]
+                                for a_ in (0, 1) for b_ in (0, 1) for c_ in (0, 1)]) - eye[r]
+            fwd = corners @ dc
+            if (fwd <= 1.0).any():                           # (the eye inside or beside the box: every bullet meets it)
+                out[r] = 1.0
+                continue
+            xs, ys = (corners @ side) / fwd, (corners @ up) / fwd
+            x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+
+            def view_xy(yw, pt):                             # (a view's place on the plane across the middle's line: tangents)
+                yr, pr = np.radians(yw), np.radians(pt)
+                v = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], -1)
+                f = v @ dc
+                return (v @ side) / f, (v @ up) / f
+            ts = math.tan(math.radians(MG_SPREAD))
+            a = (np.arange(MG_K) + 0.5) * (2.0 * math.pi / MG_K)
+            ca, sa = np.cos(a), np.sin(a)
+
+            def share(lo_, hi_, c):                          # P(lo_ <= c x (2u - 1) <= hi_), u even, for each angle's c [K] and place [n]
+                c = c[:, None]
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    l_, h_ = lo_[None, :] / c, hi_[None, :] / c
+                l2, h2 = np.where(c >= 0, l_, h_), np.where(c >= 0, h_, l_)
+                got = np.clip(np.minimum(h2, 1.0) - np.maximum(l2, -1.0), 0.0, None) / 2.0
+                zero = np.abs(c) < 1e-12
+                return np.where(zero, ((lo_[None, :] <= 0) & (hi_[None, :] >= 0)).astype(np.float64), got)
+            if not lifted[r]:
+                xa, _ = view_xy(cy[r], np.full(A, pit_c[r]))
+                _, yb = view_xy(np.full(B, yaw_c[r]), cp[r])
+                pa = share((x0 - xa) / ts, (x1 - xa) / ts, ca)    # [K, A]
+                pb = share((y0 - yb) / ts, (y1 - yb) / ts, sa)    # [K, B]
+                out[r] = pa.T @ pb / MG_K
+            else:
+                xg, yg = view_xy(gy[r].reshape(-1), gp[r].reshape(-1))
+                pa = share((x0 - xg) / ts, (x1 - xg) / ts, ca)
+                pb = share((y0 - yg) / ts, (y1 - yg) / ts, sa)
+                out[r] = (pa * pb).mean(0).reshape(A, B)
+        if k:                                                # (the line to the box: the share of the nine lines that are clear)
+            sel = np.array([[a_, b_, c_] for a_ in (0, 1) for b_ in (0, 1) for c_ in (0, 1)], bool)
+            pts = np.concatenate([np.where(sel[None], hi[:, None, :], lo[:, None, :]), (box + np.array([0, 0, 4.0]))[:, None, :]], 1)
+            fr = self.w.lines(np.repeat(eye.astype(np.float32), 9, 0), pts.reshape(-1, 3).astype(np.float32), mask=self.sight).reshape(k, 9)
+            cl = (fr >= 0.999).mean(1)
+            mg = np.asarray(weapon) != SG
+            out[mg] = out[mg] * cl[mg, None, None]
+        return out
+
+    def cf_aim_hits(self, entry, q, box, duck, sg_duck=None):
+        """(3.0g G2: the label's own scoring, apart from its writing) rows q of an entry (seats, weapon, eye [k, 3], gy, gp [k, A, B]
+        the cells' views, cy [k, A], cp [k, B] its turn and pitch rows, lifted [k]) against the enemy's box at `box` (his origin),
+        crouched `duck` (the shotgun's by sg_duck) -> (hits [k, A, B] bool: a cell's line meets the box, clear; hitp [k, A, B] float64:
+        the share that hits, the spread weapons' chance, the others' 0 or 1)"""
+        eye = entry["eye"][q].astype(np.float32)
+        weapon = entry["weapon"][q]
         k = len(q)
         gy, gp = entry["gy"][q].astype(np.float32), entry["gp"][q].astype(np.float32)   # (float32: a hit is a cell's line on a box)
         yr, pr = np.radians(gy), np.radians(gp)
@@ -263,19 +410,12 @@ class GameCFAimPart:
             ends = (eye[j] + d[j, ci, cj] * (entry_t[j, ci, cj] - 0.5)[:, None]).astype(np.float32)
             clear = self.w.lines(np.repeat(eye[j:j + 1].astype(np.float32), len(ci), 0), ends, mask=self.sight) >= 0.999
             hits[j, ci[clear], cj[clear]] = True
-        target = box + np.array([0, 0, 4.0])
-        to = target - eye
-        ty = np.degrees(np.arctan2(to[:, 1], to[:, 0]))
-        tp = np.degrees(-np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1])))
-        err_t = (entry["cy"][q] - ty[:, None] + 180.0) % 360.0 - 180.0
-        err_p = entry["cp"][q] - tp[:, None]
-        out = C.cfa.setdefault(t0, dict(seats=np.zeros(0, np.int64), weapon=np.zeros(0, np.int64), hits=np.zeros((0, (NT * NP + 7) // 8), np.uint8),
-                                        err_turn=np.zeros((0, NT), np.float16), err_pitch=np.zeros((0, NP), np.float16)))
-        out["seats"] = np.concatenate([out["seats"], seats])
-        out["weapon"] = np.concatenate([out["weapon"], weapon])
-        out["hits"] = np.concatenate([out["hits"], np.packbits(hits.reshape(k, -1), axis=1)])
-        out["err_turn"] = np.concatenate([out["err_turn"], err_t.astype(np.float16)])
-        out["err_pitch"] = np.concatenate([out["err_pitch"], err_p.astype(np.float16)])
-        li = t0 % LABEL_RING
-        if C.lab_t[li] == t0:
-            C.cfa_ok[li][seats] = True
+        hitp = hits.astype(np.float64)
+        sp = np.nonzero(np.isin(weapon, SPREAD_W))[0]
+        if len(sp):                                          # (3.0g G2) the spread weapons: the share of the spread that hits
+            lifted = entry.get("lifted", np.zeros(len(entry["seats"]), bool))[q]
+            sgd = np.asarray(duck if sg_duck is None else sg_duck, bool)
+            dk = np.where(weapon == SG, sgd, np.asarray(duck, bool))
+            hitp[sp] = self._cf_spread(eye[sp], box[sp], dk[sp], weapon[sp], entry["cy"][q][sp], entry["cp"][q][sp],
+                                       gy[sp], gp[sp], lifted[sp])
+        return hits, hitp

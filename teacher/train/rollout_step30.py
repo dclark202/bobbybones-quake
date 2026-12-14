@@ -246,6 +246,8 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.TMU_ = None
     rs.ALLN_ = torch.arange(N, device=dev)
     rs.ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
+    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) the copies' buffers of this rollout (teacher/train/copies30g.py)
+        ctx.G30.begin(ctx, rs, T)
     return rs
 
 
@@ -492,8 +494,12 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
                                       torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1],
                                       f30=onet.f30 if (so_ is not None) else None))
+        cp_ = getattr(ctx, "G30", None)
         D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, rs.DICE_, ctx.TURN_T, ctx.PITCH_T,
-                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None))
+                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
+                              given=(rs.G30_GIVEN if cp_ is not None else None))
+        if cp_ is not None:                                  # (3.0g G2) the copies' options, gifts and marks of this frame
+            cp_.after_draw(ctx, rs, t, D30O_, G30_[0].logits)
         if rs.F30 and D30O_["ready"] is not None:           # (3.0f, card 3c) the trigger's facts as played
             rs.f_ready[t] = torch.from_numpy(np.asarray(D30O_["ready"], bool)).to(dev)
             rs.f_kind[t] = D30O_["fire_kind"].to(dev)
@@ -570,6 +576,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     if upd == 1:
         bel_check(ctx, rs.obs)
     rs.b_w[t] = ctx.learn * (1.0 - rs.scr)
+    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) no copy slot's frame is learnt from (G2: copy frames neither)
+        rs.b_w[t] = rs.b_w[t] * ctx.G30.learn_mask(rs, t, dev)
     rs.b_rj[t] = torch.from_numpy(rs.rjl).to(dev)
     rs.b_aux[t] = torch.from_numpy(rs.aux)
     if rs.TS_ is not None and bt_:

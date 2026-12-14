@@ -21,6 +21,9 @@ NOT_PLAY = (
     "KS_N", "KS_BAD", "D30_", "WKEEP_", "TS_", "RP_", "agg", "agg_map", "trips", "lk", "FX_", "FV_", "FPAY_", "FDN_", "FEV_", "FPS_",
     "FC_", "FSZ_", "LVC_", "LVF_", "LVMAX_", "PCH_", "PBK_", "CK_S", "CK_NB", "PCF_", "PCF_N", "PCF_ON", "PROLL_", "PREF_", "HD_CNT",
     "TMU_", "FX30_", "F30_SECS", "h0", "bs0", "h2s0", "PRF_", "PK_",
+    # (3.0g G2) the copies' bookkeeping of the rollout (teacher/train/copies30g.py): the frame's given choices, the memories at the
+    # copies' starts, the rollout's number and counts
+    "G30_GIVEN", "G30_STARTS", "G30_CNT", "G30_ROLL",
     # the seats' identity and the per-seat settings (a copy lands only on seats of the same networks and blocks)
     "MINE_F", "MI_F", "SI_F", "NM_F", "MINE_P", "PGS_", "PFLS_", "PHS_", "FOE_", "ALLN_", "ALLT_", "KEPT_H", "PU_",
     # the frame's scratch (made and read within one frame)
@@ -63,14 +66,38 @@ def _walk_copy(x, src, dst, N, depth, seen):
     return sum(_walk_copy(v, src, dst, N, depth + 1, seen) for v in items)
 
 
+def rows_of(x, rows, N, depth=0, seen=None):
+    """(3.0g G2) a copy of the rows `rows` of every array or tensor with N rows inside x (an object's attributes, a dict's values), as a
+    dict by name (nested as x is): a state's rows kept (the memory at a copy's start)"""
+    seen = set() if seen is None else seen
+    if x is None or id(x) in seen or depth > 3:
+        return None
+    seen.add(id(x))
+    if _is_rows(x, N):
+        r = torch.as_tensor(np.asarray(rows, np.int64), device=x.device) if torch.is_tensor(x) else np.asarray(rows, np.int64)
+        return x[r].detach().cpu().clone() if torch.is_tensor(x) else np.array(x[r], copy=True)
+    if isinstance(x, dict):
+        items = list(x.items())
+    elif hasattr(x, "__dict__") and not isinstance(x, (torch.nn.Module, type)) and not callable(x):
+        items = list(vars(x).items())
+    else:
+        return None
+    out = {}
+    for k, v in items:
+        r = rows_of(v, rows, N, depth + 1, seen)
+        if r is not None and not (isinstance(r, dict) and not r):
+            out[str(k)] = r
+    return out
+
+
 def check_namespace(rs):
     """the rollout attributes that are neither play (PLAY) nor named as not play: [] when every one is known"""
     return sorted(k for k in vars(rs) if k not in PLAY and k not in NOT_PLAY and not k.startswith(NOT_PLAY_PREFIX))
 
 
 def copy_rows(ctx, rs, src, dst):
-    """the rollout's play state of seats src (global seat numbers, the source match's two in order) copied into seats dst (the copy
-    slot's), and the item picker's states (ctx.H2S, his; ctx.H2O, the league's) -> the arrays and tensors copied. Refuses seats played
+    """the rollout's play state of seats src (global seat numbers, the source match's two in order; 3.0g G2: several matches' at once,
+    pair after pair) copied into seats dst (the copy slots'), and the item picker's states (ctx.H2S, his; ctx.H2O, the league's) -> the arrays and tensors copied. Refuses seats played
     by different networks (the league's seats, ctx.snap_players) and a rollout with an unclassified attribute"""
     src, dst = np.asarray(src, np.int64), np.asarray(dst, np.int64)
     bad = check_namespace(rs)

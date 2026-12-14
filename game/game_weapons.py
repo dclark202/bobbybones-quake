@@ -4,15 +4,40 @@ from game_weapons_proj import GameWeaponsProjPart  # noqa: E402
 import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
 
+def sg_axis_share(half_deg, err_deg):
+    """(3.0g G2: split out of sg_pellets_landing, the same arithmetic) the share of the shotgun's gaussian spread SG_SIGMA that falls within
+    half_deg of the box's centre along one axis, the aim off it by err_deg"""
+    return _phi((half_deg - err_deg) / SG_SIGMA) - _phi((-half_deg - err_deg) / SG_SIGMA)
+
+
+def sg_halves(dist_units, half_height):
+    """(3.0g G2) the box's half-width and half-height in degrees seen from dist_units (half-width 15)"""
+    return math.degrees(math.atan2(15.0, dist_units)), math.degrees(math.atan2(half_height, dist_units))
+
+
+def sg_pellets_of(yaw_share, pitch_share):
+    """(3.0g G2) the pellets that land from the two axes' shares: the expected share of SG_PELLETS, rounded"""
+    return int(round(SG_PELLETS * min(1.0, max(0.0, yaw_share * pitch_share))))
+
+
+def sg_aim_errs(aim_point, eye, yaw_rad, pitch_rad):
+    """(3.0g G2: moved out of _shot_pellets, the same arithmetic) the shotgun's distance to the box's middle aim_point from the eye and the
+    aim's error to it in yaw and in pitch, degrees (yaw_rad, pitch_rad: the shot's view, radians, as _step_shots makes them)"""
+    to_target = aim_point - eye
+    dist_units = float(_norm(to_target)) + 1e-6
+    flat_dist = math.hypot(to_target[0], to_target[1]) + 1e-6
+    yaw_err_deg = math.degrees(((math.atan2(to_target[1], to_target[0]) - yaw_rad) + math.pi) % (2 * math.pi) - math.pi)
+    pitch_err_deg = math.degrees(-math.atan2(to_target[2], flat_dist) - pitch_rad)
+    return dist_units, yaw_err_deg, pitch_err_deg
+
+
 def sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg):
     """the shotgun's pellets that land on a player's box (its half-height half_height: 28 standing, 20 crouched; half-width 15) at
     dist_units from the eye, the aim off its centre by yaw_err_deg and pitch_err_deg: the expected share of the SG_PELLETS under the
-    gaussian spread SG_SIGMA, rounded. One function for the blast (_shot_pellets) and the weapon rows' expected damage (game/weapon_rows.py)"""
-    half_width_deg, half_height_deg = math.degrees(math.atan2(15.0, dist_units)), math.degrees(math.atan2(half_height, dist_units))
-    hit_share = (_phi((half_width_deg - yaw_err_deg) / SG_SIGMA) - _phi((-half_width_deg - yaw_err_deg) / SG_SIGMA)) * (
-        _phi((half_height_deg - pitch_err_deg) / SG_SIGMA) - _phi((-half_height_deg - pitch_err_deg) / SG_SIGMA)
-    )
-    return int(round(SG_PELLETS * min(1.0, max(0.0, hit_share))))
+    gaussian spread SG_SIGMA, rounded. One function for the blast (_shot_pellets), the weapon rows' expected damage (game/weapon_rows.py)
+    and (3.0g G2) the aim label's shotgun (game/cf_aim.py, axis by axis)"""
+    half_width_deg, half_height_deg = sg_halves(dist_units, half_height)
+    return sg_pellets_of(sg_axis_share(half_width_deg, yaw_err_deg), sg_axis_share(half_height_deg, pitch_err_deg))
 
 
 def fire_leaves(cool, ammo_w, weapon, has_w):
@@ -457,13 +482,9 @@ class GameWeaponsPart(GameWeaponsProjPart):
         for enemy in enemies:
             center_dz, half_height = (-4.0, 20.0) if self.duck[enemy] else (4.0, 28.0)
             aim_point = rec.target_state[enemy, :3] + np.array([0, 0, center_dz], np.float32)
-            to_target = aim_point - eye[shooter]
-            dist_units = float(_norm(to_target)) + 1e-6
             if self.w.trace(eye[shooter], aim_point, mask=self.sight)["fraction"] < 0.999:
                 continue
-            flat_dist = math.hypot(to_target[0], to_target[1]) + 1e-6
-            yaw_err_deg = math.degrees(((math.atan2(to_target[1], to_target[0]) - yaw_rad[shooter]) + math.pi) % (2 * math.pi) - math.pi)
-            pitch_err_deg = math.degrees(-math.atan2(to_target[2], flat_dist) - pitch_rad[shooter])
+            dist_units, yaw_err_deg, pitch_err_deg = sg_aim_errs(aim_point, eye[shooter], yaw_rad[shooter], pitch_rad[shooter])
             pellets_hit = sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg)
             if pellets_hit:
                 self.stats[weapon_name + "_hits"] += network_seat * pellets_hit

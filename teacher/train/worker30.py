@@ -2,7 +2,8 @@
 
 Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, tabsent, aux, legs_x,
 route_items, fingers, dice); the trainer answers with its shared-memory slot ("shm"). (3.0g G1b) "copy_slots" marks the copy slots,
-"copy" copies real matches into copy slots between frames (replies with the seats' dice), "views" digests asked matches' own state. Each "step" message is (actions, the movement
+"copy" copies real matches into copy slots between frames (replies with the seats' dice; G2: "gift" gives a copy's seat a weapon as its pad
+does, "pad_ammo" the map's pads' ammo), "views" digests asked matches' own state. Each "step" message is (actions, the movement
 network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
 wrows (3.0e: the weapon rows), tabsent (3.0e, change 19), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
 frame ("delta": counters and per-seat lists). Never imports torch at module level."""
@@ -89,16 +90,18 @@ def f30_map_has(env):
 
 def f30_labels(env, T):
     """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
-    and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon). None
-    while no label is made"""
+    and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; 3.0g G2:
+    hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order). None while no label is made"""
     C = getattr(env, "cf", None)
     if C is None:
         return None
     t1 = int(C.t) + 1
     t0 = t1 - int(T)
+    import cf_aim as CA_
     L = env.cf_take(t0, t1)
     out = dict(cfa_ok=L["cfa_ok"])
     fr, se, cols = [], [], {k_: [] for k_ in ("hits", "err_turn", "err_pitch", "weapon")}
+    hp = []                                                  # (3.0g G2: the spread weapons' rows' share that hits, those rows only, in order)
     ok = L["cfa_ok"]
     for t_, e_ in sorted(L["cfa"].items()):
         i_ = int(t_) - t0
@@ -110,8 +113,10 @@ def f30_labels(env, T):
         se.append(s_[keep].astype(np.int16))
         for k_ in cols:
             cols[k_].append(np.asarray(e_[k_])[keep])
-    out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), **{k_: np.concatenate(v_) for k_, v_ in cols.items()})
-                       if fr else None)
+        sp_ = keep & np.isin(np.asarray(e_["weapon"]), CA_.SPREAD_W)
+        hp.append(np.asarray(e_["hitp"])[sp_])
+    out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), hitp=np.concatenate(hp),
+                            **{k_: np.concatenate(v_) for k_, v_ in cols.items()}) if fr else None)
     return out
 
 
@@ -258,7 +263,11 @@ def worker(remote, map_name, matches, seed):
             elif cmd == "copy":                              # (3.0g G1b) real match i copied whole into copy slot j, between frames
                 for i_, j_ in data:
                     env.copy_into(int(i_), int(j_))
-                remote.send(env.seat_dice())
+                remote.send(dict(dice=env.seat_dice()))
+            elif cmd == "gift":                              # (3.0g G2) weapons put in copies' seats as their pads give them, before
+                remote.send([env.give_pad_weapon(int(s_), int(w_)) for s_, w_ in data])   # the step (-> the ammo each holds after)
+            elif cmd == "pad_ammo":                          # (3.0g G2) the ammo each weapon's pad gives on this map (NaN: no pad)
+                remote.send([np.nan if env.pad_ammo(w_) is None else env.pad_ammo(w_) for w_ in range(len(env.has[0]))])
             elif cmd == "views":                             # (3.0g G1b) each asked match's own state, digested (the copy's proof)
                 import match_copy as MC_
                 remote.send(MC_.views_digest(env, data))

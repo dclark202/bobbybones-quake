@@ -2,13 +2,17 @@
 frames of check games (3.0d's end playing itself, tests/f30/cf_drive.py), nothing forced. Feeds the decision: do the aim label and the
 fight's close say what their names say, so the learner may teach from the one and the seat runner read the other?
 
-    python -m tests.f30.test_cf_labels [--maps bloodrun,toxicity] [--frames 2400] [--seed 5]
+    python -m tests.f30.test_cf_labels [--maps bloodrun,toxicity] [--frames 8000] [--seed 5] [--sg-frames 3000]
 
   2c  cfa: the hand's copy run with his real commands, pad keys and hand noise on the three frames reproduces his real shot view of the
       third frame to the bit; every judged frame's weapon is an instant weapon (cf_aim.AIM_W: never the rocket launcher, the plasma gun or
       the grenade launcher), and every frame with an instant weapon in hand, both alive, a clear line and the click weapons' reload rule
-      is judged; the played step's cell, where his two later commands were the middle bins, against whether a shot along his real view
-      of the third frame meets the enemy's box placed where the label places it (a count, printed).
+      is judged; (3.0g G2) the label's scoring of his real shot (his real view of the third frame, the real shot's box: the frame's start
+      place and crouch) against what the game's shot did, on every judged frame whose third frame's shot left with the judged weapon:
+      rail, lightning, gauntlet: the label's hit is the game's (every one); shotgun: the label's share x SG_PELLETS is the pellets the
+      game landed (every one; 3.0g G2: in a pass of its own on the first map where every seat owns only the shotgun and the gauntlet,
+      as no shotgun is fired in the check games); machine guns: the label's chances summed against the bullets that hit, within 3
+      standard errors. (3.0g G2: the default window 8,000 frames: 2,400 held no lost fight on Blood Run on the dice of stage G1a.)
   fight  lost_now: worked out here apart, frame by frame, from what the game recorded (the damage either way, the game's sight test and
       his sight delay as the step holds them when the fight's close runs, the deaths, the round's end): a fight opens on a frame where, his sight delay back, there was damage either way
       with the enemy in his sight; it closes on a death, the round's end or 120 frames with no damage as he perceives it; lost_now
@@ -25,7 +29,7 @@ sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
 
-def run(mp, frames, seed, save):
+def run(mp, frames, seed, save, sg_only=False):
     import numpy as np
     sys.path.insert(0, HERE)
     import cf_drive as D
@@ -35,8 +39,10 @@ def run(mp, frames, seed, save):
     import cf_common as CC
     import cf_aim as CA
     from cf_aim import NT, NP, T0, P0
-    res = dict(c_copy=0, c_copy_eq=0, c_played=0, c_played_eq=0, c_bad=[], judged=0, judged_bad_w=0, due_n=0, due_eq=0,
-               g_frames=0, g_eq=0, g_lost=0, g_bad=[])
+    res = dict(c_copy=0, c_copy_eq=0, c_bad=[], judged=0, judged_bad_w=0, due_n=0, due_eq=0,
+               g_frames=0, g_eq=0, g_lost=0, g_bad=[], x_n=0, x_eq=0, sg_n=0, sg_eq=0, mg_n=0, mg_hits=0.0, mg_p=0.0, mg_var=0.0,
+               box_bad=[])
+    wc_prev = dict(v=np.array(env.seat_wc, copy=True))
     settle_orig = env._cf_aim_settle
 
     def settle(t0):
@@ -53,9 +59,33 @@ def run(mp, frames, seed, save):
             res["c_copy_eq"] += int(ok.sum())
             for j in np.nonzero(~ok)[0][:3]:
                 res["c_bad"].append(("copy", t0, int(seats[j]), float(y[j] - V2["yaw1"][seats[j]]), float(p[j] - V2["pitch_end"][seats[j]])))
-            later_mid = np.array([all(Cs.view[t0 + k]["act"][s, 3] == T0 and Cs.view[t0 + k]["act"][s, 4] == P0 for k in (1, 2))
-                                  for s in seats], bool)
-            res["_c_pending"] = [(t0, s, int(Cs.view[t0]["act"][s, 3]), int(Cs.view[t0]["act"][s, 4])) for s in seats[later_mid]]
+            # (3.0g G2) his real shot scored by the label against what the game's shot did (the step of frame t0 + 2: now)
+            wc0, wc1 = wc_prev["v"], np.asarray(env.seat_wc)
+            for k_, s in enumerate(seats):
+                w = int(H["weapon"][np.nonzero(H["seats"] == s)[0][0]])
+                if not wc1[s, w, 0] > wc0[s, w, 0]:
+                    continue
+                ent = dict(seats=np.array([s]), weapon=np.array([w]), eye=V2["eye1"][[s]], gy=np.array([[[y[k_]]]]), gp=np.array([[[p[k_]]]]),
+                           cy=np.array([[y[k_]]]), cp=np.array([[p[k_]]]), lifted=np.zeros(1, bool))
+                hit, hp = env.cf_aim_hits(ent, np.array([0]), V2["tbox"][[s]], V2["tduck"][[s]], sg_duck=V2["en_duck"][[s]])
+                got = float(wc1[s, w, 1] - wc0[s, w, 1])
+                if w == E.SG:
+                    res["sg_n"] += 1
+                    good = abs(float(hp[0, 0, 0]) * E.SG_PELLETS - got) < 1e-6
+                    res["sg_eq"] += int(good)
+                elif w in (E.MG, E.HMG):
+                    pr = float(hp[0, 0, 0])
+                    res["mg_n"] += 1
+                    res["mg_hits"] += got
+                    res["mg_p"] += pr
+                    res["mg_var"] += pr * (1.0 - pr)
+                    good = True
+                else:
+                    res["x_n"] += 1
+                    good = bool(hit[0, 0, 0]) == (got > 0)
+                    res["x_eq"] += int(good)
+                if not good and len(res["box_bad"]) < 5:
+                    res["box_bad"].append((t0, int(s), w, float(hp[0, 0, 0]), got))
         return settle_orig(t0)
     env._cf_aim_settle = settle
     n = env.n
@@ -71,6 +101,12 @@ def run(mp, frames, seed, save):
     f_open = np.full(n, -1, np.int64)
     f_quiet = np.zeros(n, np.int64)
     for t in range(frames):
+        if sg_only:                                          # (the shotgun's pass: every seat owns the shotgun and the gauntlet only,
+            env.has[:] = False                               # the shotgun in hand with its full ammo, between frames)
+            env.has[:, [E.SG, E.G]] = True
+            env.ammo[:, E.SG] = E.AMMO_MAX[E.SG]
+            env.weapon[:] = np.where(env.weapon == E.G, E.G, E.SG)
+        wc_prev["v"] = np.array(env.seat_wc, copy=True)
         G.step()
         cf = env.cf
         tt = cf.t
@@ -111,24 +147,6 @@ def run(mp, frames, seed, save):
                 & np.isin(held, (E.RG, E.LG, E.MG, E.SG, E.HMG, E.G)) & (~np.isin(held, (E.RG, E.SG, E.G)) | click_ok))
         res["due_n"] += 1
         res["due_eq"] += int(np.array_equal(want, cf.cfa_due[li]))
-        # ---- 2c: the played step, where his two later commands were the middle bins
-        for (t0c, s, ti, pi) in res.pop("_c_pending", []):
-            ent = cf.cfa.get(t0c)
-            if ent is None or int(s) not in set(ent["seats"].tolist()):
-                continue
-            k = int(np.nonzero(ent["seats"] == s)[0][0])
-            hit = np.unpackbits(ent["hits"][k])[:NT * NP].reshape(NT, NP)[ti, pi]
-            V2 = cf.view[t0c + 2]
-            yaw, pit = math.radians(float(V2["yaw1"][s])), math.radians(float(V2["pitch_end"][s]))
-            d = np.array([[math.cos(pit) * math.cos(yaw), math.cos(pit) * math.sin(yaw), -math.sin(pit)]], np.float32)
-            w = int(ent["weapon"][k])
-            if w not in (E.RG, E.LG, E.MG, E.HMG, E.SG):
-                continue
-            eye = V2["eye1"][s:s + 1]
-            end = env._shot_line(eye, d, float(E.W_RANGE[w]))[1]
-            real_hit = bool(env._seg_box(eye, end, V2["en1"][s:s + 1], np.where(V2["en_duck"][s:s + 1], E.TOP_DUCK, E.TOP))[0])
-            res["c_played"] += 1
-            res["c_played_eq"] += int(bool(hit) == real_hit)
     for t0, ent in env.cf.cfa.items():
         res["judged"] += len(ent["weapon"])
         res["judged_bad_w"] += int((~np.isin(ent["weapon"], CA.AIM_W)).sum())
@@ -138,10 +156,12 @@ def run(mp, frames, seed, save):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--maps", default="bloodrun,toxicity")
-    ap.add_argument("--frames", type=int, default=2400)
+    ap.add_argument("--frames", type=int, default=8000)   # (3.0g G2: 2,400 frames held no lost fight on Blood Run on the new dice)
     ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--save", default="", help="a save (relative to the main checkout); default 3.0d's end as 3.0e's list")
     ap.add_argument("--one", action="store_true", help="(a map's own process)")
+    ap.add_argument("--sg-only", action="store_true", help="(3.0g G2) the shotgun's pass: every seat owns only the shotgun and gauntlet")
+    ap.add_argument("--sg-frames", type=int, default=3000, help="(3.0g G2) the shotgun's pass's frames (its map: the first of --maps)")
     a = ap.parse_args()
     C.setup()
     if not a.one:                                            # (one map a process: the settings are loaded once a process)
@@ -151,9 +171,17 @@ def main():
             cmd = [sys.executable, "-m", "tests.f30.test_cf_labels", "--maps", mp, "--frames", str(a.frames), "--seed", str(a.seed),
                    "--one"] + (["--save", a.save] if a.save else [])
             bad += subprocess.run(cmd, cwd=ROOT, creationflags=C.child_flags()).returncode != 0
+        cmd = [sys.executable, "-m", "tests.f30.test_cf_labels", "--maps", a.maps.split(",")[0], "--frames", str(a.sg_frames), "--seed",
+               str(a.seed), "--one", "--sg-only"] + (["--save", a.save] if a.save else [])
+        bad += subprocess.run(cmd, cwd=ROOT, creationflags=C.child_flags()).returncode != 0
         sys.exit(1 if bad else 0)
     mp = a.maps
-    res = run(mp, a.frames, a.seed, a.save)
+    res = run(mp, a.frames, a.seed, a.save, sg_only=a.sg_only)
+    if a.sg_only:                                            # (the shotgun's pass: its own mark)
+        print("== {} (the shotgun only) sg_n {} sg_eq {} {}".format(mp, res["sg_n"], res["sg_eq"], res["box_bad"]))
+        C.check(res["sg_n"] > 0 and res["sg_eq"] == res["sg_n"], "2c {} (the shotgun only): the label's shotgun share is the pellets the "
+                "game landed on {} of {} blasts".format(mp, res["sg_eq"], res["sg_n"]))
+        C.finish()
     print("==", mp, {k: v for k, v in res.items() if not k.endswith("bad")})
     for k in ("c_bad", "g_bad"):
         if res.get(k):
@@ -166,8 +194,15 @@ def main():
         mp, res["due_eq"], res["due_n"]))
     C.check(res["g_eq"] == res["g_frames"] and res["g_lost"] > 0, "fight {}: lost_now equals the fight's close worked out apart from his "
             "delayed senses on {} of {} frames ({} lost fights)".format(mp, res["g_eq"], res["g_frames"], res["g_lost"]))
-    print("info  2c {}: frames whose two later commands were the middle bins (the played cell against his real shot): {}, agreeing {}"
-          .format(mp, res["c_played"], res["c_played_eq"]))
+    if res["box_bad"]:
+        print("   box_bad (t0, seat, weapon, label, game)", res["box_bad"])
+    C.check(res["x_n"] > 0 and res["x_eq"] == res["x_n"], "2c {}: the label's hit of his real rail, lightning and gauntlet shots is the "
+            "game's on {} of {}".format(mp, res["x_eq"], res["x_n"]))
+    C.check(res["sg_eq"] == res["sg_n"], "2c {}: the label's shotgun share is the pellets the game landed on {} of {} blasts".format(
+        mp, res["sg_eq"], res["sg_n"]))
+    sd = math.sqrt(max(res["mg_var"], 1e-9))
+    C.check(abs(res["mg_hits"] - res["mg_p"]) <= 3.0 * sd + 1e-9, "2c {}: the machine guns' {} bullets: {:.0f} hit, the label's chances sum "
+            "to {:.1f} (standard error {:.1f})".format(mp, res["mg_n"], res["mg_hits"], res["mg_p"], sd))
     C.finish()
 
 
