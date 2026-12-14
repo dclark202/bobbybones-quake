@@ -135,6 +135,17 @@ def trainer_state(text, updates=ACCEPT_UPDATES):
     return None, ""
 
 
+def path_key(p):
+    """a path or a command line in one form on both systems (lower case, every separator a backslash), so a file's path is found in a
+    process's command line on Linux as on Windows (3.0g G4: on Linux the test's run file was never found, the trainer read as gone)"""
+    return str(p).lower().replace("/", "\\")
+
+
+def runs_file(cmd, path):
+    """a command line names the run file `path` (and is the trainer: trainer30.py)"""
+    return "trainer30.py" in cmd and path_key(os.path.normpath(path)) in path_key(cmd)
+
+
 def names_folder(name):
     """a command line naming the folder <name> as a path's part (a run named x_3_0 is not x_3_0c: tools/run/reaper.py's rule)"""
     return re.compile(r"[/\\]" + re.escape(name.lower()) + r"(?=[/\\.\"' ]|$)")
@@ -374,14 +385,14 @@ def main(argv=None):
                 say("     " + ln.strip())
         state, line = (None, "")
         if r.returncode == 0:
-            accl = os.path.normpath(acc).lower()
+            accl = path_key(os.path.normpath(acc))
             t0 = time.time()
             while time.time() - t0 < WAIT_UPDATES_MIN * 60:
                 txt = open(tlog, encoding="utf-8", errors="replace").read() if os.path.exists(tlog) else ""
                 state, line = trainer_state(txt)
                 if state:
                     break
-                if not any("trainer30.py" in c and accl in c.lower().replace("/", "\\") for _, c in all_procs()):
+                if not any(runs_file(c, acc) for _, c in all_procs()):
                     txt = open(tlog, encoding="utf-8", errors="replace").read() if os.path.exists(tlog) else ""
                     state, line = trainer_state(txt)
                     if not state:
@@ -395,10 +406,10 @@ def main(argv=None):
             if passed_c:                                    # its trainer saves, starts its end check and exits
                 t0 = time.time()
                 while time.time() - t0 < WAIT_EXIT_MIN * 60 and any(
-                        "trainer30.py" in c and accl in c.lower().replace("/", "\\") for _, c in all_procs()):
+                        runs_file(c, acc) for _, c in all_procs()):
                     time.sleep(10)
             pat = names_folder(tname)
-            mine = [(p, c) for p, c in all_procs() if p != os.getpid() and (pat.search(c.lower()) or accl in c.lower().replace("/", "\\"))]
+            mine = [(p, c) for p, c in all_procs() if p != os.getpid() and (pat.search(c.lower()) or accl in path_key(c))]
             for p, c in sorted(mine, key=lambda pc: 0 if "reaper.py" in pc[1] else 1):   # (the reaper first: it would stop the rest)
                 stop_tree(p, lambda s: say("   " + s))
         results["two updates"] = "passed" if passed_c else "FAILED"

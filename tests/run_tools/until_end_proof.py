@@ -96,9 +96,10 @@ def verify(o):
         if os.path.exists(p):
             s = json.load(open(p))["summary"]
             games[d] = s["won"] + s["lost"] + s["drawn"]
+    mine = {os.getpid()} | {q.pid for q in psutil.Process().parents()}   # (this check's own shell names the run too)
     pat = re.compile(r"[/\\]" + re.escape(o.name.lower()) + r"(?=[/\\.\"' ]|$)")
     left = [(p.info["pid"], " ".join(p.info["cmdline"] or [])[:150]) for p in psutil.process_iter(["pid", "cmdline"])
-            if pat.search(" ".join(p.info["cmdline"] or []).lower()) and p.info["pid"] != os.getpid()]
+            if pat.search(" ".join(p.info["cmdline"] or []).lower()) and p.info["pid"] not in mine]
     tb = "Traceback" in tl
     out = dict(until=L["until"], started=L["started"], updates_done=len(ups), last_update=(ups[-1] if ups else None), traceback=tb,
                checks=games, reaper_last=rl.strip().splitlines()[-1] if rl.strip() else None, processes_left=left,

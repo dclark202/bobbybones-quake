@@ -99,3 +99,13 @@ if __name__ == "__main__":
             n += 1
             print("ok   ", k)
     print("{} passed".format(n))
+
+
+def test_runs_file_on_both_systems():
+    """(3.0g G4) the test's trainer is found by its run file's path in its command line on Linux as on Windows"""
+    lin = "/home/u/q/docs/runs/3.0g/pre_start/20261213_2131/accept_run.toml"
+    assert P.runs_file("/home/u/q/.venv/bin/python /home/u/q/teacher/train/trainer30.py " + lin, lin)
+    win = r"C:\Users\u\q\docs\runs\3.0g\pre_start\20261213_2131\accept_run.toml"
+    assert P.runs_file(r"C:\py\python.exe C:\Users\u\q\teacher\train\trainer30.py " + win, win)
+    assert not P.runs_file("/home/u/q/.venv/bin/python -m checks.trainer_entry " + lin, lin)
+    assert not P.runs_file("/home/u/q/.venv/bin/python /home/u/q/teacher/train/trainer30.py /other/run.toml", lin)
