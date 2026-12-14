@@ -1,9 +1,12 @@
-"""(3.0f, stage S6) 3.0f's start folder made from 3.0d's end (the same file 3.0e started from: data/runs/duel_gru_3_0d/keep/policy_end_30d.pt,
-the run folder's policy.pt to the bit). Replaces 3.0e's maker (teacher/train/make_start_30e.py, moved here): its conversion to list 30e is
-kept (teacher/train/inputs_30e.py start_from_30d, opt_from_30d, part_v2_from_v1, opt_part_v2); 3.0e's one-time lift of the railgun target
-is not made (the card's "Dropped from 3.0e", 17) and its code is gone.
+"""(3.0g, stage G4; moved from 3.0f's teacher/train/make_start_30f.py, which made data/runs/start_30f_from_30d) 3.0g's start folder made from
+3.0d's end (the same file 3.0e and 3.0f started from: data/runs/duel_gru_3_0d/keep/policy_end_30d.pt, the run folder's policy.pt to the bit).
+3.0g's start is 3.0f's made again by today's code: the conversion to list 30e (teacher/train/inputs_30e.py start_from_30d, opt_from_30d,
+part_v2_from_v1, opt_part_v2) and the 3.0f shape (side30f.convert_30f) as they were; what 3.0g deleted from that shape (stage G3: the old
+weapon scores' fade side.wfade, its schedule and its "faded to 0" save path) is not made, because the code that made it is gone: the save
+has no side.wfade and the network that loads it none. 3.0f's own start folder (data/runs/start_30f_from_30d) is left as it is: it no longer
+loads (its side.wfade). (3.0e's maker, teacher/train/make_start_30e.py, was moved to make_start_30f.py by 3.0f's S6, and that to here.)
 
-    python -m teacher.train.make_start_30f [--src data/runs/duel_gru_3_0d] [--dst data/runs/start_30f_from_30d] [--report <json>]
+    python -m teacher.train.make_start_30g [--src data/runs/duel_gru_3_0d] [--dst data/runs/start_30g_from_30d] [--report <json>]
 
 Paths are under the main checkout (the folder that holds data/). Nothing in --src is changed: it is read only. --dst must be a NEW folder
 (it is refused if it exists: no file is ever replaced). Every file is made and checked before anything is written.
@@ -30,7 +33,7 @@ What it writes into --dst:
                        They play as themselves: a file without the side part loads into the 3.0f shape with it off (policy_check FILL,
                        side30f: f30_on False)
   start_record.json    what the start was made from and with
-The test: tests/f30/test_start_30f.py."""
+The test: tests/g30/test_start_30g.py."""
 import argparse
 import json
 import os
@@ -148,7 +151,7 @@ def make_opt(osd, ck_end, meas):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="data/runs/duel_gru_3_0d")
-    ap.add_argument("--dst", default="data/runs/start_30f_from_30d")
+    ap.add_argument("--dst", default="data/runs/start_30g_from_30d")
     ap.add_argument("--report", default=None)
     o = ap.parse_args()                                     # (not `a`: teacher/train/settings30.py reads every a.<name> here as a trainer setting)
     main_root = C.setup()
@@ -197,13 +200,15 @@ def main():
     net_, _, _ = PC.load(pol)
     if not net_.plays_f30():
         raise SystemExit("the start save's 3.0f parts do not play")
+    if any("wfade" in k for k in pol["model"]):              # (3.0g G3 deleted the old weapon scores' fade: nothing of it is made)
+        raise SystemExit("the start save holds the deleted fade: {}".format([k for k in pol["model"] if "wfade" in k]))
     os.makedirs(os.path.join(dst, "snapshots"))
     for n, obj in outs:
         torch.save(obj, os.path.join(dst, n))
     shutil.copy2(os.path.join(src, "metrics.jsonl"), os.path.join(dst, "metrics.jsonl"))
     n_rec = sum(1 for x in open(os.path.join(dst, "metrics.jsonl"), encoding="utf-8") if x.strip())
     rep["metrics_lines"] = n_rec
-    json.dump(dict(src=os.path.join(o.src, *END).replace(os.sep, "/"), made_by="teacher/train/make_start_30f.py",
+    json.dump(dict(src=os.path.join(o.src, *END).replace(os.sep, "/"), made_by="teacher/train/make_start_30g.py",
                    weights_added=added, control="control_30d_end.pt (3.0d's end, list 30e, its own block)",
                    league=sorted(f for f in os.listdir(os.path.join(dst, "snapshots")))),
               open(os.path.join(dst, "start_record.json"), "w", encoding="utf-8"), indent=1)

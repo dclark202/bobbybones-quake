@@ -309,7 +309,7 @@ def main():
     settings.use(settings.DEFAULT)
     work = tempfile.mkdtemp(prefix="town_")
     ck = torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")
-    from teacher.train.make_start_30f import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+    from teacher.train.make_start_30g import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
     ck3 = f30_shape(ck)
     conv = os.path.join(work, "start_30f_town.pt")
     torch.save(ck3, conv)

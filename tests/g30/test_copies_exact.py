@@ -77,7 +77,8 @@ def main():
         return
     import numpy as np
     import torch
-    tmp = os.path.join(ROOT, "data", "runs", "duel_gru_3_0g_tiny_g3_cfg")
+    import tempfile                                          # (G4: the parts' results in a folder of their own, not a run's folder)
+    tmp = tempfile.mkdtemp(prefix="copies_exact_")
     outs = {}
     for part in ("off", "on", "same"):
         outs[part] = os.path.join(tmp, "exact_{}.pt".format(part))

@@ -179,9 +179,10 @@ def join(box):
     return box["R"]
 
 
-def run_check(ctx, upd):
+def run_check(ctx, upd, games=None):
+    """the check of this update's save (checks/trainer_entry.py); games: games a map for this check (an early one), else checks.json's"""
     ru_ = ctx.UPD_DONE0 + upd
-    pid_ = ctx.checks_entry.start(run_dir=ctx.out, save=os.path.join(ctx.out, "policy.pt"), update=ru_)
+    pid_ = ctx.checks_entry.start(run_dir=ctx.out, save=os.path.join(ctx.out, "policy.pt"), update=ru_, games=games)
     ctx.CHECKED.add(upd)
     print("check of update {} (the run's {}) started (pid {}): {}".format(
         upd, ru_, pid_, os.path.join(ctx.out, "checks", "u{}".format(ru_))), flush=True)

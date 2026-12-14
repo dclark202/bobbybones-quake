@@ -1,4 +1,4 @@
-"""(3.0e; CLAUDE.md rule 20) 3.0e's start (made by 3.0e's maker, teacher/train/make_start_30e.py, moved to make_start_30f.py by 3.0f's S6; the conversion teacher/train/inputs_30e.py start_from_30d) gives
+"""(3.0e; CLAUDE.md rule 20) 3.0e's start (made by 3.0e's maker, teacher/train/make_start_30e.py, moved to make_start_30g.py by 3.0f's S6; the conversion teacher/train/inputs_30e.py start_from_30d) gives
 what 3.0d's end gives: every converted save, on the same frames, read through list 30e, plays as the original read through list 30d.
 Feeds the decision: may 3.0e start from data/runs/start_30e_from_30d (do his start, the control and the league read the eleven new inputs
 at weight 0 and every other input as before)?

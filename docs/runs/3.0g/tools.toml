@@ -1,0 +1,237 @@
+# 3.0g's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-13 with the build (stage G4,
+# WORKLOG.csv W-195); the run reads nothing here.
+
+# rule 20's "off = identical" replays: each compares what 3.0g's start plays with what it played before 3.0g's parts, to the bit, or a
+# copy with the real match it was copied from. They run on the CPU (the card's numbers depend on the batch's size: G2)
+[[prestart.replay]]
+module = "tests.g30.test_copies_exact"              # G2, G3: the real matches with copies off and on equal to the bit (actions, pay, long pay, done,
+args = ["docs/runs/3.0g/replay_small.toml"]         # log-chance, value, inputs); a copy given the real match's own option plays the same frames
+
+[[prestart.replay]]
+module = "tests.g30.test_start_30g"                 # G4: the start folder (strict loads, no side.wfade, every new weight zero, the block, opt.pt's
+args = []                                           # groups) and its network under 3.0d's block plays as 3.0d's end but for the click trigger's
+#                                                     forced-off frames, on two maps
+
+[[prestart.replay]]
+module = "tests.f30.test_learner_off_30f"           # 3.0f S5, kept: with every new term at zero, the usual PPO term's value and gradient on 3.0d's
+args = []                                           # parameters as without the 3.0f parts
+
+[[prestart.replay]]
+module = "tests.g30.test_restarts"                  # G3, G4: the learner's restarts at a copy's start against the rollout frame by frame (his memory,
+args = []                                           # the brain, the item picker; two copies on one seat inside one tick's window)
+
+[[prestart.replay]]
+module = "tests.g30.test_credit"                    # G3, G4: the credit term against a hand computation (both forms, the gift, the gate both ways,
+args = []                                           # the cap, the options' values, the worth lesson)
+
+[readout]
+# one line an update (metrics.jsonl): d30g = 3.0g's readouts (teacher/train/metrics_30g.py PATHS), d30f and d30 the kept ones
+update = [
+  "d30g.alarm_count",
+  "d30g.copies.sampled.{weapon,fire,strafe}",
+  "d30g.copies.credited.{weapon,fire,strafe}",
+  "d30g.copies.frame_share.{weapon,fire,strafe}",
+  "d30g.copies.idle_share",
+  "d30g.copies.weapon_left_1s",
+  "d30g.copies.weapon_left_by.{owned,gift}",
+  "d30g.copies.kept.{owned,gift}.median",
+  "d30g.copies.refused.frames",
+  "d30g.credit.{weapon,fire,strafe}.{push_ratio,ratio,capped_share,gated_share}",
+  "d30g.credit.{weapon,fire,strafe}.real_moved.{mean,p90}",
+  "d30g.options.{weapon,fire,strafe}.{real,copies}",
+  "d30g.critic.held_after.explained",
+  "d30g.aim.{scale,stop_turn,stop_pitch,mem_ratio,mem_capped_share}",
+  "d30g.keep_share",
+  "d30g.chooser_spread",
+  "d30g.aim_weapon_rms",
+  "d30g.en_contact",
+  "d30g.weapons.owning_loaded.{rl,rg,lg,all_three}",
+  "d30g.weapons.rail_shots_a_minute_owning_rail",
+  "d30g.weapons.rocket_shots_a_minute_owning_rockets",
+  "d30g.weapons.hit_rate.{rl,lg,mg}",
+  "d30g.weapons.lightning_ticks_a_second_in_reach",
+  "d30g.weapons.owning_lightning_dry",
+  "d30g.weapons.damage_taken_a_second_enemy_lightning",
+  "d30f.weapons.in_hand.{rl,rg,lg}",
+  "d30f.weapons.lightning_far_owning_rail_or_rockets",
+  "d30f.weapons.target_of_readings.{MH,RA,RL,RG,LG,EN}",
+  "d30.played_vs_learner_logp.{mean_err,max_err}",
+  "d30g.copies.lp_copy.max_err",
+  "kl",
+  "sps",
+]
+# every 3.0g path of an update record, grouped (teacher/train/metrics_30g.py PATHS), for readout.py --path
+all_30g = [
+  "d30g.{alarms,alarm_count,keep_share,chooser_spread,aim_weapon_rms,en_contact}",
+  "d30g.side_clip.{norm,bound_share,limit}",
+  "d30g.aim_pull.{dist,start,rel,alarm}",
+  "d30g.copies.{sampled,credited,cancelled,copy_frames,frame_share,planned_share,ended,early_share,death_share,his_copy_frames}.{weapon,fire,strafe}",
+  "d30g.copies.{spares,idle_share,weapon_by_owned,weapon_by_loaded,weapon_left_1s,uncredited}",
+  "d30g.copies.free_wait.{no_moment,weapon_under_3_free,over_share}",
+  "d30g.copies.secs.{message,land,draw,frame,end}",
+  "d30g.copies.{lp_copy,lp_learnt}.{max_err,mean_err,frames}",
+  "d30g.copies.weapon_left_by.{owned,gift}",
+  "d30g.copies.kept.{owned,gift}.{n,q25,median,q75}",
+  "d30g.copies.refused.{moments,frames,paths}",
+  "d30g.credit.{weapon,fire,strafe}.{moments,pushed,gated,push,applied,usual,push_ratio,ratio,capped_share,gated_share}",
+  "d30g.credit.{weapon,fire,strafe}.real_moved.{n,mean,p10,p90}",
+  "d30g.options.{weapon,fire,strafe}.{moments,real,copies,critic_share}",
+  "d30g.critic.{held_before,held_after}.{mse,explained,frames}",
+  "d30g.critic.{train_loss,frames,minibatches,secs}",
+  "d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,mem_ratio,mem_capped_share}",
+  "d30g.weapons.in_hand_by_distance.{close,middle,far}",
+  "d30g.weapons.owning_loaded.{rl,rg,lg,all_three}",
+  "d30g.weapons.{rail_shots_a_minute_owning_rail,rocket_shots_a_minute_owning_rockets,lightning_ticks_a_second_in_reach,owning_lightning_dry,damage_taken_a_second_enemy_lightning,enemy_lightning_frames}",
+  "d30g.weapons.hit_rate.{rl,lg,mg,sg,pg}",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "d30g.alarm_count",
+  "d30f.weapons.in_hand.{rl,rg,lg}",
+  "d30g.copies.weapon_left_by.{owned,gift}",
+  "d30g.credit.weapon.ratio",
+]
+# each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
+check = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.{he,opponent}.weapons.owning_loaded.{rl,rg,lg,all_three}",
+  "summary.seats.{he,opponent}.weapons.rail_shots_a_minute_owning_rail",
+  "summary.seats.{he,opponent}.weapons.rocket_shots_a_minute_owning_rockets",
+  "summary.seats.{he,opponent}.weapons.lightning_far_owning_rail_or_rockets",
+  "summary.seats.{he,opponent}.weapons.in_hand_by_distance.{close,middle,far}.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.in_hand.{rl,rg,lg}",
+  "summary.seats.{he,opponent}.weapons.lightning_ticks_a_second_in_reach",
+  "summary.seats.{he,opponent}.weapons.owning_lightning_dry",
+  "summary.seats.{he,opponent}.weapons.damage_taken_a_second_enemy_lightning",
+  "summary.seats.{he,opponent}.hit_rates.{lg,rl,rg}",
+  "summary.seats.{he,opponent}.{mega_share,red_share}",
+  "summary.seats.{he,opponent}.speed",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.win_rate",
+  "summary.seats.he.weapons.frag_share.{rl,rg,lg}",
+  "summary.seats.he.weapons.in_hand.{rl,rg,lg}",
+  "summary.seats.he.weapons.owning_loaded.all_three",
+  "summary.seats.he.weapons.rail_shots_a_minute_owning_rail",
+  "summary.seats.he.weapons.lightning_far_owning_rail_or_rockets",
+  "summary.seats.he.weapons.damage_taken_a_second_enemy_lightning",
+  "summary.seats.he.hit_rates.{lg,rl,rg}",
+  "summary.seats.he.{mega_share,red_share}",
+]
+
+[monitor]
+hourly_minutes = 60                   # the hourly line's period
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "nothing scheduled: every value fixed for the run's 40 updates or until its stop time (08:00 on 12-14 at the latest), whichever comes first; checks against 3.0d's end of 100 games at updates 5 and 10, of 200 at 20 and 40 (and at the end if it stops between)"
+expect = "the start plays as 3.0d's end but for four named differences (the senses' thin line, the weapon-key mask, the absent-target mask, the click trigger's forced-off frames); copy frames are a third of the learnt frames from update 1"
+# Alarms (the card's "shown wrong by" lines, and G3's d30g alarms). A check's number ("summary. ...") is read on the check at that update
+# (his seat against 3.0d's end in the opponent's); an update's number on that update's metrics.jsonl record; "any" on every check, or
+# every update record.
+[[monitor.alarm]]                     # rule 18 and the card's "The run": a check under 40% is flagged at once
+at = "any"
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "a check under 40% against 3.0d's end"
+
+[[monitor.alarm]]                     # G3's alarms in the trainer (teacher/train/metrics_30g.py): the names are in d30g.alarms
+at = "any"
+path = "d30g.alarm_count"
+op = ">"
+value = 0
+text = "a 3.0g alarm is on (d30g.alarms names it: credit.<kind> capped on over half the minibatches or under 1% of the usual pay's push; critic worse than a constant; aim.budget; aim.memory; keep_share; chooser_spread; aim_weapon_rms; en_contact; weapon_left_1s; copies.refused)"
+
+[[monitor.alarm]]                     # G4: a worker refused to copy (the game held state of no kind): no copy landed on those frames
+at = "any"
+path = "d30g.copies.refused.frames"
+op = ">"
+value = 0
+text = "a worker refused to land copies: its game held a piece of state the copy has no rule for (d30g.copies.refused.paths); the run goes on with no copy on those frames; the layout needs the path classified (tests/g30/match_layout_make.py) before the next run"
+
+[[monitor.alarm]]                     # card hand-set table: "The credit term's cap ... shown wrong if capped on most minibatches"
+at = "any"
+path = "d30g.credit.weapon.capped_share"
+op = ">"
+value = 0.5
+text = "the weapon key's credit term capped on over half the minibatches (its cap of 3 x the usual pay's push binds)"
+
+[[monitor.alarm]]                     # card hand-set table: "Copy frames by kind ... shown wrong if a kind's term stays under its alarm line all run"
+at = "any"
+path = "d30g.credit.weapon.ratio"
+op = "<"
+value = 0.01
+text = "the weapon key's credit term pushes under 1% of the usual pay's on the same output"
+
+[[monitor.alarm]]                     # card hand-set table: "Copies switching back: over half of weapon copies leave the given weapon within 1 s"
+at = "any"
+path = "d30g.copies.weapon_left_by.owned"
+op = ">"
+value = 0.5
+text = "over half of the weapon copies of a weapon he owns leave the given weapon within 1 s (the median frames kept: d30g.copies.kept.owned.median)"
+
+[[monitor.alarm]]                     # card hand-set table: "No moment in a rollout's last 1 s: shown wrong if idle copy slots above a quarter"
+at = "any"
+path = "d30g.copies.idle_share"
+op = ">"
+value = 0.25
+text = "copy slots idle above a quarter of their frames"
+
+[[monitor.alarm]]                     # card hand-set table: "The aim label's budget: hit on most updates"
+at = "any"
+path = "d30g.aim.stop_turn"
+value = "d30g.aim.minibatches"
+why = "the card names no single number: the minibatch the budget stopped the label at (none: not stopped) beside the update's minibatches; the trainer's own alarm aim.budget (stopped before half) is in d30g.alarms"
+text = "the aim label's budget on turn stops it on most updates"
+
+[[monitor.alarm]]                     # card hand-set table: "The cap on memory: capped all run and lightning's hit rate does not rise"
+at = "any"
+path = "d30g.aim.mem_capped_share"
+op = ">"
+value = 0.5
+text = "the labels' push on his memory capped on over half the minibatches (read beside d30g.weapons.hit_rate.lg)"
+
+[[monitor.alarm]]                     # the trainer's own check that the learner reads what played (3.0e card 18; G4 found and fixed the copies' 0.968)
+at = "any"
+path = "d30.played_vs_learner_logp.max_err"
+op = ">"
+value = 0.05
+text = "the learner's log-chances against the played ones off by more than 0.05 on a frame (3.0f's full size: 0.0009 to 0.0174; the card's batch-size difference)"
+
+[[monitor.alarm]]                     # card "What it should show": lightning's hit rate rising (the aim label); 3.0d's end 43.8% in the checks
+at = "any"
+path = "summary.seats.he.hit_rates.lg"
+op = "<"
+value = 0.40
+text = "his lightning hit rate in a check under 0.40 (3.0d's end 0.438)"
+
+[[monitor.alarm]]                     # card "What it should show": mega and red armour shares holding (3.0d's end 78%, 53%)
+at = "any"
+path = "summary.seats.he.mega_share"
+value = "summary.seats.opponent.mega_share"
+why = "the card says 'holding' with no level: his beside 3.0d's end's in the same check"
+text = "his mega share falls below 3.0d's end's"
+
+[[monitor.alarm]]                     # card "What it should show": lightning beyond its reach while owning rail or rockets falling (3.0d's end 72%)
+at = "any"
+path = "summary.seats.he.weapons.lightning_far_owning_rail_or_rockets"
+value = "summary.seats.opponent.weapons.lightning_far_owning_rail_or_rockets"
+why = "the card says 'falling' with no level: his beside 3.0d's end's in the same check, and its trend"
+text = "lightning beyond its reach while owning rail or rockets does not fall"
+
+[[monitor.alarm]]                     # card "What it should show": damage taken a second with the enemy's lightning on him falling (strafe)
+at = "any"
+path = "summary.seats.he.weapons.damage_taken_a_second_enemy_lightning"
+value = "summary.seats.opponent.weapons.damage_taken_a_second_enemy_lightning"
+why = "the card's level is 'to be read at the start check': his beside 3.0d's end's, and its trend"
+text = "damage taken a second under the enemy's lightning does not fall"
+
+[[monitor.alarm]]                     # G3's alarm en_contact (3.0f's G-11 4): the enemy as his target in contact
+at = "any"
+path = "d30g.en_contact"
+op = "<"
+value = 0.10
+text = "'the enemy' as his target in contact under 10% (3.0d's 15.0%)"

@@ -32,7 +32,9 @@ def _quiet_python():
     return w if os.path.exists(w) else sys.executable
 
 
-def start(run_dir, save, update):
+def start(run_dir, save, update, games=None):
+    """the check of `save` at `update`, started and returned from at once; games: games a map for this check alone (3.0g G4: the run file's
+    early checks), else checks.json's"""
     run_dir = os.path.abspath(run_dir)
     cfg_p = os.path.join(run_dir, "checks.json")
     if not os.path.exists(cfg_p):
@@ -50,7 +52,8 @@ def start(run_dir, save, update):
     with open(os.path.join(q, "u{:08d}.wait".format(int(update))), "w"):
         pass
     with open(os.path.join(out, "start.log"), "w") as out_fh:
-        p = subprocess.Popen([_quiet_python(), "-m", "checks.trainer_entry", run_dir, he, str(int(update))], cwd=HERE,
+        p = subprocess.Popen([_quiet_python(), "-m", "checks.trainer_entry", run_dir, he, str(int(update))]
+                             + ([str(int(games))] if games is not None else []), cwd=HERE,
                              creationflags=NO_WINDOW | BELOW_NORMAL, stdin=subprocess.DEVNULL, stdout=out_fh,
                              stderr=subprocess.STDOUT, close_fds=True,
                              env=dict(os.environ, OPENBLAS_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", CUDA_VISIBLE_DEVICES="-1"))   # (the games on the CPU)
@@ -99,10 +102,12 @@ def _cores_beside():
     return had, other
 
 
-def _run(run_dir, he, update):
+def _run(run_dir, he, update, games=None):
     from checks import run as R
     with open(os.path.join(run_dir, "checks.json"), encoding="utf-8") as fh:
         cfg = json.load(fh)
+    if games is not None:                                    # (3.0g G4: an early check's own number of games a map)
+        cfg["games"] = int(games)
     q = os.path.join(run_dir, "checks", "queue")
     out = os.path.dirname(he)
     wlog = os.path.join(run_dir, "checks", "watch.log")
@@ -150,4 +155,4 @@ def _one(R, cfg, run_dir, he, update, ctl, label, out, say):
 
 if __name__ == "__main__":
     sys.path.insert(0, HERE)
-    _run(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]))
+    _run(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else None)

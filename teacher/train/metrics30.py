@@ -116,6 +116,10 @@ def emit_metrics(ctx, u):
     if u.update % 5 == 1:
         print(" ".join("{}={}".format(k, v) for k, v in rec.items()), flush=True)
     save_checkpoint(ctx, os.path.join(ctx.out, "policy.pt"), u.mins, run_updates=ctx.RU0 + u.update)   # (every update, after its
-    if (ctx.RU0 + u.update) % a.check_every == 0:          # record: a stop loses at most the update in flight; settings30.run_clock)
+    ru_ = ctx.RU0 + u.update
+    early_ = ctx.RUN.get("checks", {}).get("early") or []   # (3.0g G4) the run file's early checks ([checks] early, early_games a map)
+    if ru_ % a.check_every == 0:                             # record: a stop loses at most the update in flight; settings30.run_clock)
         run_check(ctx, u.update)
+    elif ru_ in early_:
+        run_check(ctx, u.update, games=int(ctx.RUN["checks"]["early_games"]))
     return t_end

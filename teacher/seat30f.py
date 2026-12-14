@@ -68,7 +68,7 @@ class SeatRunner:
         """the brain ticked: its answers held for the fill until the next tick"""
         if not hasattr(net.ahead, "both") or not hasattr(trk_mod, "both"):
             raise ValueError("a 3.0f network's seat runner fills the block from the brain's new readouts (S4b): its save holds no widened "
-                             "readout ahead or tracker (teacher/train/make_start_30f.py widen)")
+                             "readout ahead or tracker (teacher/train/make_start_30g.py widen)")
         ans = fill30f_.answers(net, sb, ah_L)
         self.trk, self.trk_x = fill30f_.tracker_answers(trk_mod, tin)
         ans.update(trk=self.trk, trk_x=self.trk_x)

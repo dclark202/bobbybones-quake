@@ -164,7 +164,9 @@ def load(path=DEFAULT, names=None):
 SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
 RUN_KEYS = ("name", "start", "updates", "until")
 CHECK_KEYS = ("control", "label")                           # [checks]: the control the run is checked against, its name in the log
-CHECK_OPTS = ("games", "minutes", "procs", "maps")          # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8, the ten)
+CHECK_OPTS = ("games", "minutes", "procs", "maps", "early", "early_games")   # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8,
+#                                                             the ten); (3.0g G4) early: the run-updates checked before the first check_every one, each with
+#                                                             early_games a map (none: no early check)
 
 
 def run_file(path, T):
@@ -194,6 +196,12 @@ def run_file(path, T):
     if not set(CHECK_KEYS) <= set(c) or set(c) - set(CHECK_KEYS) - set(CHECK_OPTS):
         raise ValueError("run file {}: [checks] must name {} and may name {} (it names {}; one control: the run is checked against it "
                          "alone)".format(path, CHECK_KEYS, CHECK_OPTS, sorted(c)))
+    if "early" in c and not (isinstance(c["early"], list) and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in c["early"])
+                             and isinstance(c.get("early_games"), int) and c["early_games"] > 0):
+        raise ValueError("run file {}: [checks] early must be a list of run-updates (whole, above 0) with early_games (games a map, "
+                         "above 0) beside it".format(path))
+    if "early_games" in c and "early" not in c:
+        raise ValueError("run file {}: [checks] early_games without early".format(path))
     r = doc["run"]
     if set(r) != set(RUN_KEYS):
         raise ValueError("run file {}: [run] must name exactly {} (it names {})".format(path, RUN_KEYS, sorted(r)))

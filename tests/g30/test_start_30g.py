@@ -1,11 +1,11 @@
-"""(3.0f, stage S6; CLAUDE.md rules 8, 10 and 20; BUILD.md S6's proof) 3.0f's start folder (teacher/train/make_start_30f.py) holds what its
-maker's note says. Feeds the decision: may 3.0f start from data/runs/start_30f_from_30d (does his start load strictly as a 3.0f network
-whose every new part starts at zero, under the settings file's block, with an optimizer state the trainer's groups take, and play as 3.0d's
-end but for the click trigger's forced-off frames)?
+"""(3.0g, stage G4; moved from 3.0f's tests/f30/test_start_30f.py, stage S6; CLAUDE.md rules 8, 10 and 20) 3.0g's start folder
+(teacher/train/make_start_30g.py) holds what its maker's note says. Feeds the decision: may 3.0g start from data/runs/start_30g_from_30d
+(does his start load strictly as a 3.0f-shaped network without the deleted fade, whose every new part starts at zero, under the settings
+file's block, with an optimizer state the trainer's groups take, and play as 3.0d's end but for the click trigger's forced-off frames)?
 
-    python -m tests.f30.test_start_30f [--dst data/runs/start_30f_from_30d] [--frames 2000] [--maps bloodrun,campgrounds] [--no-play]
+    python -m tests.g30.test_start_30g [--dst data/runs/start_30g_from_30d] [--frames 2000] [--maps bloodrun,campgrounds] [--no-play]
 
-1. Loads: policy.pt strictly into its own network (policy_check.load) and through the checks' player (checks/torch_seats.py TorchSide), its
+1. Loads: policy.pt holds nothing of the deleted fade (side.wfade, G3) and loads strictly into its own network (policy_check.load) and through the checks' player (checks/torch_seats.py TorchSide), its
    3.0f parts playing; the control through the checks' player as itself (no side part); the control and the first and last league files
    into the learner's 3.0f shape (the trainer's league loader, setup_net30._make_load_net) with the side part off (plays_f30 False).
 2. Weights: every weight his save shares with the control (3.0d's end converted to list 30e) equal to the bit; every new weight zero but
@@ -43,7 +43,7 @@ AT_ZERO = ("side.mem.", "side.efp_out.", "move_aim.v3.read_keys.", "move_aim.v3.
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dst", default="data/runs/start_30f_from_30d")
+    ap.add_argument("--dst", default="data/runs/start_30g_from_30d")
     ap.add_argument("--frames", type=int, default=2000)
     ap.add_argument("--maps", default="bloodrun,campgrounds")
     ap.add_argument("--no-play", action="store_true")
@@ -65,6 +65,8 @@ def main():
     snaps = sorted(os.listdir(P("snapshots")))
 
     # ---- 1. loads
+    C.check(not [k for k in pol["model"] if "wfade" in k] and not [k for k in pol.get("f30_anchor", {}) if "wfade" in k],
+            "1. policy.pt holds nothing of the old weapon scores' fade (side.wfade, deleted by G3)")
     net, _, _ = PC.load(pol)
     C.check(net.plays_f30(), "1. policy.pt loads strictly into its own network (policy_check.load) and its 3.0f parts play")
     side = TS.TorchSide(P("policy.pt"))
@@ -147,7 +149,7 @@ def main():
     # ---- 5. play
     if not o.no_play:                                        # (his network under 3.0d's own block with the side tables and labels on: the
         import tempfile                                      # block's other differences, the senses' thin line and the two masks, are the
-        cp = os.path.join(tempfile.mkdtemp(prefix="start30f_"), "policy_3_0d_block.pt")   # start check's, card "Before the start")
+        cp = os.path.join(tempfile.mkdtemp(prefix="start30g_"), "policy_3_0d_block.pt")   # start check's, card "Before the start")
         torch.save(dict(pol, player=dict(ctl["player"], SIDE_TABLES=True, COUNTERFACTUALS=True)), cp)
         r = subprocess.run([sys.executable, "-m", "tests.f30.test_part_v3_replay", "--save", cp, "--frames", str(o.frames),
                             "--maps", o.maps], cwd=ROOT, creationflags=C.child_flags(), capture_output=True, text=True)

@@ -402,7 +402,7 @@ def main():
     torch.set_num_threads(1)
     work = tempfile.mkdtemp(prefix="v3names_")
     conv = os.path.join(work, "start_30f_test.pt")
-    from teacher.train.make_start_30f import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+    from teacher.train.make_start_30g import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
     torch.save(f30_shape(torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")), conv)
     import settings
     settings.use(settings.DEFAULT)

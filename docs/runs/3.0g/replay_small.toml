@@ -1,0 +1,28 @@
+# 3.0g's small run file for its "off = identical" replays (tools.toml [[prestart.replay]]: tests/g30/test_copies_exact.py and
+# tests/g30/test_copies.py through the trainer's own rollout on the CPU): 3 workers x 24 matches from the run's own start folder. Its run
+# folder data/runs/duel_gru_3_0g_tiny_g4replay is made once by `python teacher/train/start30.py docs/runs/3.0g/replay_small.toml` (it holds
+# checks.json and the start's saves); nothing trains in it.
+[run]
+name = "duel_gru_3_0g_tiny_g4replay"
+start = "data/runs/start_30g_from_30d"
+updates = 1
+until = "2027-12-31 00:00"
+
+[checks]
+control = "data/runs/start_30g_from_30d/control_30d_end.pt"
+label = "control_30d_end"
+games = 1
+procs = 1
+maps = "campgrounds"
+
+[settings]
+move_aim = true
+move_aim_cost = 0.01
+aim_dice_memory_ms = 127.0
+h2_cpay = 1.0
+h2_choice_warm = 0
+lr_warm_start = 28635.88381752173
+pull_floor = 0.01
+workers = 3
+matches = 24
+minibatches = 8
