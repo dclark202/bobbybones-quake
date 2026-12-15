@@ -9,13 +9,17 @@ the trainer's rollout, the checks and the server alike, CLAUDE.md rule 9).
 2. The price of a missing weapon (the card's 2f and 3e; 3.0g's card section 3): a fading average per seat and weapon (rocket launcher,
    railgun, lightning gun) of the every-frame part's worth answer for a weapon he lacks (3.0g G3: its value less his best owned weapon's,
    in pay units, learnt from the copies; never the truth). It feeds the item picker and the fight lever as an input only.
-   Added to on frames with the enemy in view, faded on every alive frame by RHO (a minute of play: exp(-0.025 / 60) a frame), carried
-   through his deaths (no fade while dead), 0 at a game's start. The input is zero for a weapon he has with ammo, or the map lacks.
+   Added to and faded only on frames in a fight (alive, the enemy in view; 3.0g H3: before, it was faded on every alive frame and fed on
+   a fifth of them, so it shrank toward zero between fights), by RHO (a minute of fighting: exp(-0.025 / 60) a frame), carried
+   unchanged through the frames out of a fight and his deaths, 0 at a game's start. The input is zero for a weapon he has with ammo,
+   or the map lacks. It is fed from the copies (credit30g.worth_targets: owned and gift alike, a moment with no main weapon counted
+   against his real play).
 3. The stack he was short by (2g, ANSWERS 9): from his belief, the brain's predicted margin of the fight (the tracker's "margin") held at
    the frame a fight he lost closes (game/ledger.py: the fight opened and closed by his own delayed senses), max(0, - margin); the same
    fading average.
 4. The item picker's and the fight lever's seat numbers (head2_np.X30F_SEAT, fightnet.X30F_SEAT), in their units, rounded to half
-   precision where the network reads them.
+   precision where the network reads them; (3.0g H3) the item picker's with the big three's pads from his own item belief (the game's
+   pad_belief, given by the driver), by the names its layout holds.
 Numpy throughout (the seat runner's arrays); nothing here draws a random number."""
 import math
 
@@ -155,16 +159,16 @@ def price_feed(est, has, ammo):
     return np.stack([np.where(lk[:, w], est[:, w], 0.0) for w in PRICE_W], 1)
 
 
-def fade_step(state, add, alive, on, game_start):
-    """one frame of a fading average per seat (state [n, ...]): 0 at a game's start; times RHO on an alive frame (carried unchanged
-    through his deaths); plus (1 - RHO) x add where `on`. -> the new state"""
+def fade_step(state, add, fade, on, game_start):
+    """one frame of a fading average per seat (state [n, ...]): 0 at a game's start; times RHO where `fade` (carried unchanged
+    elsewhere); plus (1 - RHO) x add where `on`. -> the new state"""
     st = np.asarray(state, np.float64).copy()
     gs = np.asarray(game_start, bool)
-    al = np.asarray(alive, bool)
+    fd = np.asarray(fade, bool)
     on = np.asarray(on, bool)
     ex = (slice(None),) + (None,) * (st.ndim - 1)
     st = np.where(gs[ex], 0.0, st)
-    st = np.where(al[ex], RHO * st, st)
+    st = np.where(fd[ex], RHO * st, st)
     return st + np.where(on[ex], (1.0 - RHO) * np.asarray(add, np.float64), 0.0)
 
 
@@ -175,8 +179,10 @@ def map_has(env):
 
 
 def price_step(state, est, has, ammo, alive, in_view, game_start):
-    """[n, 3] the price's state after this frame: fed on alive frames with the enemy in view (price_feed), faded on every alive frame"""
-    return fade_step(state, price_feed(est, has, ammo), alive, np.asarray(alive, bool) & np.asarray(in_view, bool), game_start)
+    """[n, 3] the price's state after this frame: fed and faded on the frames in a fight only (alive, the enemy in view; 3.0g H3), held
+    unchanged on every other frame"""
+    fight = np.asarray(alive, bool) & np.asarray(in_view, bool)
+    return fade_step(state, price_feed(est, has, ammo), fight, fight, game_start)
 
 
 def price_input(state, has, ammo, map_has):
@@ -188,21 +194,30 @@ def price_input(state, has, ammo, map_has):
 
 def short_step(state, lost_now, margin_pred, alive, game_start):
     """[n] the stack he was short by after this frame: where a fight he lost closes on this frame (lost_now: game/ledger.py's), the brain's
-    predicted margin held from its last tick (margin_pred, lethal points, + his) gives max(0, - margin_pred); faded as the price"""
+    predicted margin held from its last tick (margin_pred, lethal points, + his) gives max(0, - margin_pred); faded on every alive frame
+    (carried through his deaths)"""
     return fade_step(state, np.maximum(-np.asarray(margin_pred, np.float64), 0.0), alive, lost_now, game_start)
 
 
-def h2_seat(price_in, short, trk, trk_x):
-    """[n, 7] the item picker's seat numbers (head2_np.X30F_SEAT): the three prices / PRICE_U, the stack short / SHORT_U (each clipped to
-    0 .. 4), the brain's I die first, he dies first (the tracker's fo_lose, fo_win), the fight's margin (hundreds / 2: / 200), half
-    precision"""
+def h2_seat(price_in, short, trk, trk_x, pad, names):
+    """[n, len(names)] the item picker's seat numbers by name (names: its layout's x30f_seat, a subset of head2_np.X30F_SEAT in any order):
+    the three prices / PRICE_U, the stack short / SHORT_U (each clipped to 0 .. 4), the brain's I die first, he dies first (the
+    tracker's fo_lose, fo_win), the fight's margin (hundreds / 2: / 200); (3.0g H3) pad [n, 6] the big three's pads from his own item
+    belief (the game's pad_belief: believed up, seconds until back / 10, for the rocket launcher, railgun, lightning gun); half
+    precision. A name not made here is refused"""
+    from teacher import head2_np as h2np
     from teacher import tracker as tracker_
     trk, trk_x = np.asarray(trk, np.float64), np.asarray(trk_x, np.float64)
-    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
-                          np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
-                          trk[:, 5:6], trk[:, 4:5],
-                          np.clip(trk_x[:, tracker_.X_MARGIN:tracker_.X_MARGIN + 1] / 2.0, -IN_CLIP, IN_CLIP)], 1)
-    return out.astype(np.float16).astype(np.float32)
+    full = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
+                           np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
+                           trk[:, 5:6], trk[:, 4:5],
+                           np.clip(trk_x[:, tracker_.X_MARGIN:tracker_.X_MARGIN + 1] / 2.0, -IN_CLIP, IN_CLIP),
+                           np.asarray(pad, np.float64).reshape(len(trk), len(h2np.PAD_SEAT))], 1)
+    seat = list(h2np.X30F_SEAT)
+    bad = [x for x in names if x not in seat]
+    if bad:
+        raise ValueError("the item picker's layout names seat numbers the runner does not make: {}".format(bad))
+    return full[:, [seat.index(x) for x in names]].astype(np.float16).astype(np.float32)
 
 
 def lever_seat(price_in, short, sit, sit_known, trk_x):

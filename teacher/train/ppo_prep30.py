@@ -308,7 +308,7 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
         del l_[:-ctx.WAY_KEEP]
     u.G30 = R.get("g30")                                     # (3.0g G2) the copies' records and counts (teacher/train/copies30g.py)
     _g30_unpack(ctx, u, R)                                   # (3.0g G3) the copies' marks, the memories at their starts, the credited moments
-    u.mins, u.LIVE_REC, u.close_p, u.seek_now = RM["mins"], RM["live_rec"], RM["close_p"], RM["seek_now"]
+    u.mins, u.LIVE_REC, u.close_p = RM["mins"], RM["live_rec"], RM["close_p"]
     u.R_VA, u.R_SN, u.R_NS = RM["vs_anchor"], RM["has_snaps"], RM["n_snaps"]
     u.PEND = None
     if time.time() - ctx.t_start < ctx.RUN_MINUTES * 60 and not (ctx.RU0 + update >= ctx.RUN_UPDATES):
@@ -524,6 +524,11 @@ def _g30_after_gae(ctx, u):
     u.CR_ON = C.passed()
     if u.CR_ON:
         u.CR_WT = CR30_.worth_targets(u.CR)
+    T_ = getattr(ctx, "TRIP_W", None)                         # (3.0g H3) the gift copies' measure of the main weapons' worth: fed only once
+    if T_ is not None:                                       # the critic has passed its mark; sent to the workers at the next rollout
+        T_.feed(CR30_.gift_gains(u.CR) if u.CR_ON else None)
+        T_.save(ctx.out)
+        u.TRIP_R = dict(measure=[None if x != x else round(x, 5) for x in T_.measure()], **T_.last, fed=bool(u.CR_ON))
 
 
 def _prepare_aux_and_track(ctx, u):

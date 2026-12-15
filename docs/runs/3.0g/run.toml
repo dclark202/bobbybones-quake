@@ -31,4 +31,5 @@ h2_cpay = 1.0                           # (3.0d's F) the item picker's pay is hi
 h2_choice_warm = 0                      # the item picker is not held still at the start
 lr_warm_start = 28635.88381752173       # the learning rate warms up again from the start, as 3.0d's, 3.0e's and 3.0f's did: 0.1 x lr at the start
 #                                         save's minute (3.0d's end's 'minutes') to the full lr 60 training minutes later (lr_warm)
-pull_floor = 0.01                       # 3.0d's 0.01 (the rail-only floor is deleted, G0)
+pull_floor = 0.05                       # (3.0g H3, BUILD.md "The second build": 0.01 to 0.05, so the slow plan's pull on a target he rarely
+#                                         chooses is at most 2 x ln(0.05) = -6.0, not -9.2; the test run of 12-13 ran at 3.0d's 0.01)

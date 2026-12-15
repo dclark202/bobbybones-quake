@@ -194,7 +194,7 @@ def _cmp_arr(fail, t, what, ref, new):
     return 0.0
 
 
-FIRST_MESSAGE = ("close_p", "round_len", "dmg_reward", "intent_seek")     # the trainer's curriculum message's attributes
+FIRST_MESSAGE = ("close_p", "round_len", "dmg_reward")     # the trainer's curriculum message's attributes
 NOT_COMPARED = {
     "_pvs_key": "a cache key that holds id() of the state array: it differs between any two processes, the reference against itself too",
 }

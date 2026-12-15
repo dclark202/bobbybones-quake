@@ -12,7 +12,9 @@ from tests.names import game as T
 G = T.E()
 S = G.S
 IX = G.PT_IX
-BACKGROUND = {"stack_keep", "item_decay", "win_part", "win_pay"}       # paid on many frames whatever else happens
+BACKGROUND = {"stack_keep", "item_decay", "win_part", "win_pay", "big_trip"}   # paid on many frames whatever else happens (big_trip, 3.0g
+#                                                                               H3: the trip's potential moves as either player moves;
+#                                                                               its own tests: tests/names/test_trip.py)
 
 
 def frames(env, n, act=None, first=None):
@@ -98,7 +100,7 @@ def test_frag_and_death(env, arena):
     p = frames(env, 3, first=fire(env, 0))
     assert p["frag"].tolist() == [1.0, 0.0]
     assert p["death"].tolist() == [0.0, -1.0]
-    others_zero(p, {"frag", "death", "dmg_dealt", "dmg_taken", "rail", "high", "deaths_other", "big_order", "item_points",
+    others_zero(p, {"frag", "death", "dmg_dealt", "dmg_taken", "rail", "high", "deaths_other", "big_order",
                     "items_other", "drops"})
 
 
@@ -198,8 +200,9 @@ def test_item_decay_charges_back(env):
 
 
 def test_big_order(env):
-    """big_order: the big three weapons (rockets, lightning, rail) by order in a life: the first 0.10, the second 0.06, the third
-    0.05 (BIG_PICK_SEQ); the enemy loses as much; a weapon he holds already pays nothing"""
+    """big_order: the big three weapons (rockets, lightning, rail) by order in a life: the first 0.12, the second 0.16, the third
+    0.20 (BIG_PICK_SEQ, 3.0g H3; with no measure from the trainer W is the pay by order); the enemy loses as much; a weapon he holds
+    already pays nothing"""
     env.big_got[0] = False
     env.has[0, [G.RL, G.LG, G.RG]] = False
     got = []
@@ -208,7 +211,7 @@ def test_big_order(env):
             env.has[0, G.RL] = True
         p = take(env, item_of(env, kind="wp", val=w))
         got.append((round(float(p["big_order"][0]), 6), round(float(p["big_order"][1]), 6)))
-    assert got == [(0.1, -0.1), (0.06, -0.06), (0.05, -0.05), (0.0, 0.0)], got
+    assert got == [(0.12, -0.12), (0.16, -0.16), (0.2, -0.2), (0.0, 0.0)], got
 
 
 # ---------------------------------------------------------------- the stack he keeps
@@ -227,16 +230,15 @@ def test_stack_keep_bare(env, arena):
 # ---------------------------------------------------------------- the terms that pay nothing
 ZERO = {   # term: why it pays nothing in this game (settings/game.toml)
     "jerk": "COST_JERK_W = 0", "hop": "JUMP_COST = 0", "blind_fire": "BLIND_FIRE_W = 0",
-    "blind_rocket": "BLIND_RL_DMG = 0", "high": "HIGH_PAY = 0", "item_loss": "ITEM_REWARD = 0 (ITEM_LOSS 0.5 x ITEM_REWARD 0)",
-    "item_points": "ITEM_REWARD = 0", "item_seek": "ITEM_SEEK = 0", "speed": "SPEED_PAY = 0", "intent_switch": "INTENT_SWITCH = 0",
+    "blind_rocket": "BLIND_RL_DMG = 0", "high": "HIGH_PAY = 0",
+    "item_seek": "ITEM_SEEK = 0", "speed": "SPEED_PAY = 0", "intent_switch": "INTENT_SWITCH = 0",
     "watch": "WATCH_PAY = 0", "preaim": "PREAIM_PAY = 0", "lg_quiet": "LG_QUIET_COST = 0", "edge": "EDGE_PAY = 0",
-    "cover": "COVER_PAY = 0", "near_miss": "NEAR_PAY = 0", "rail_pick": "RAIL_PICK_PAY = 0", "rail_line": "RAIL_LINE_PAY = 0",
-    "contest": "CONTEST_W = 0", "contest_sec": "CONTEST_W = 0", "stack_diff": "STACK_PAY = 0 (and no STACK_DIFF)",
+    "cover": "COVER_PAY = 0", "near_miss": "NEAR_PAY = 0", "rail_line": "RAIL_LINE_PAY = 0",
+    "contest": "CONTEST_W = 0", "contest_sec": "CONTEST_W = 0", "stack_diff": "no STACK_DIFF: nothing is paid between its marks",
     "move_round": "KIND_P = [1, 0, 0, 0]: no movement rounds", "course": "DRILL_P = 0: no drills",
     "runs": "ITEM_RUN_P = 0, JUMP_RUN_P = 0: no runs", "speed_run": "ITEM_RUN_P = 0: no item runs (SPEED_PAY_RUN 0.4)",
     "style": "STYLE_P = 0",
-    "way": "ITEM_REWARD = 0 (a way's worth is ITEM_REWARD x INTENT_VALUE; INTENT_SEEK 1.0 multiplies 0)",
-    "way_claw": "ITEM_REWARD = 0 (nothing is paid on a way, so nothing is clawed back)",
+    "way_claw": "PACE_PAY = 0, SPEED_PAY = 0 (a trip given up gives back its pace and speed pay; 3.0g H3 deleted the way's own pay)",
     "shot_price": "no shot price in this game: a mark with nothing booked before it",
 }
 MARKS = {   # terms booked by a mark: whatever the pay gained between two marks that no named booking took
@@ -248,9 +250,10 @@ MARKS = {   # terms booked by a mark: whatever the pay gained between two marks 
     "win_part": "the blend's win part (WIN_ADD x the change of the judge's chance of winning): its amount is a fitted table's, "
                 "not constructed here; its sign and zero-sum are (a hit: + to the shooter, as much - to the one hit)",
 }
-PAY_ZERO_SETTINGS = ["CEDE_W", "CONTEST_W", "COST_JERK_W", "COVER_PAY", "EDGE_PAY", "FADE_V", "HIGH_PAY", "ITEM_REWARD",
-                     "ITEM_SEEK", "JUMP_COST", "LG_QUIET_COST", "NEAR_PAY", "PACE_PAY", "PREAIM_PAY", "RAIL_LINE_PAY", "RAIL_PICK_PAY",
-                     "RG_FAR_PRICE", "SPEED_PAY", "STACK_LOW", "STACK_PAY", "STACK_WPN", "WATCH_PAY", "WIN_SHAPE_K", "WIN_W"]
+PAY_ZERO_SETTINGS = ["CEDE_W", "CONTEST_W", "COST_JERK_W", "COVER_PAY", "EDGE_PAY", "FADE_V", "HIGH_PAY",
+                     "ITEM_SEEK", "JUMP_COST", "LG_QUIET_COST", "NEAR_PAY", "PACE_PAY", "PREAIM_PAY", "RAIL_LINE_PAY",
+                     "RG_FAR_PRICE", "SPEED_PAY", "WATCH_PAY", "WIN_SHAPE_K", "WIN_W"]   # (3.0g H3: ITEM_REWARD, RAIL_PICK_PAY, STACK_LOW,
+#                                                     STACK_PAY, STACK_WPN deleted with their code, rule 7)
 
 
 def test_zero_terms_pay_nothing(env):
@@ -278,6 +281,6 @@ def test_zero_pay_settings_listed():
 def test_every_term_has_a_test():
     """every pay term is tested by a constructed event above, listed as paying nothing, or a mark"""
     constructed = {"dmg_dealt", "dmg_taken", "frag", "death", "rail", "item_MH", "item_RA", "item_YA", "item_flat_other",
-                   "item_decay", "big_order", "stack_keep"}
+                   "item_decay", "big_order", "stack_keep", "big_trip"}     # (big_trip: tests/names/test_trip.py)
     left = set(G.PAY_TERMS) - constructed - set(ZERO) - set(MARKS)
     assert not left, sorted(left)

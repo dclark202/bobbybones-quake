@@ -51,7 +51,6 @@ class StepRecord:
         "walk",                  # the walk key held
         "way_gained",            # seconds of way gained: a pickup's, the item seek's, the way pay's; handed on whole as way_left
         "way_left",              # seconds of way left: the movement rounds', the item seek's, the way pay's; each sets it under its own condition only, so it is handed on whole
-        "way_pay_now",           # what the way paid this frame
         "way_pays",              # the seats the way pays this frame
         "yaw_sub1",              # his yaw at the first substep
         "yaw_turn",              # the yaw change this frame, after the hand
@@ -95,6 +94,7 @@ class GameStepPart:
         self._step_respawns_and_deaths(rec)
         self._weapon_split(rec)                              # (3.0e) the weapon readouts (game/weapon_readouts.py; read only)
         self._step_round_ends(rec)
+        self._step_trip_pay(rec)                        # (3.0g H3) the trip to a main weapon he lacks: its potential's change (game_pay_items)
         self._cf_end(rec)                               # (3.0f S2) what happened this frame; the aim grids settled now; the fights that close
         self._step_sight_and_hearing(rec)
         return self._step_finish(rec, land)
@@ -202,7 +202,7 @@ class GameStepPart:
         Hands on: way_gained (the points of health or armor the last pickup of the frame gained, or way_gained as it came: one
             name for both, as the old code had it; handed on unchanged in meaning so the game stays the same)
         Changes on the game: ammo, armor, big_got, contest_t, first_wp, has, hp, intent_done, intent_new, item_t, item_up,
-            pt_bal, race_n, sm_took, stats, and what note_take, note_pickup, _hear, _big_seq, _cb_pick, _rc_pick, _pt change"""
+            pt_bal, race_n, sm_took, stats, and what note_take, note_pickup, _hear, _big_seq, _cb_pick, _pt change"""
         points_gained = rec.way_gained      # (the points a pickup gained; handed on as way_gained, as the old code's one name did)
         if self.nI:
             dist_xy = _norm(rec.state[:, None, :2] - self.item_pos[None, :, :2], axis=2)
@@ -272,7 +272,7 @@ class GameStepPart:
                     # health and armor by the points gained; a weapon he did not have counts as 25 points, one he
                     # has already (ammo) as nothing, so standing on a weapon's spot earns nothing
                     points = points_gained if item_kind in ("hp", "ar") else 25.0 if new_weapon else 0.0
-                    pay = self.item_reward * points / 100.0
+                    pay = 0.0                                               # (3.0g H3: ITEM_REWARD's points pay deleted, rule 7)
                     if (item_kind, amount) in PICK_BY:
                         self.stats["pick_by"][PICK_BY[(item_kind, amount)]] += 1
                         self.stats["pick_by"][8 + PICK_BY[(item_kind, amount)]] += float(points)
@@ -323,11 +323,10 @@ class GameStepPart:
                             self._pt(part_name, seat, item_part)
                             for other in self._mates(seat):
                                 self._pt(part_name, other, -item_part)
-                        self._pt("big_order" if item_kind == "wp" and (BIG_PICK_SEQ or BIG_PICK > 0) else "item_points", seat, float(pay) - item_part)
+                        if item_kind == "wp" and (BIG_PICK_SEQ or BIG_PICK > 0):
+                            self._pt("big_order", seat, float(pay) - item_part)
                     if CONTEST and not own_target:          # the contest pay at this pickup (and his steal), off what it paid him
                         self._cb_pick(seat, item, pay, rec.reward, rec.pay_game, rec.state)
-                    if RAIL_CHAIN and item_kind == "wp" and int(amount) == RG and not had_weapon and not own_target and self.run_k[seat] < 0:
-                        self._rc_pick(seat, rec.reward, rec.pay_game)     # the rail taken while he held none: once a life
                     rec.reward[seat] += pay
                     rec.pay_game[seat] += pay
                     target_name = label if label in ("MH", "RA") else WEAPONS[int(amount)].upper() if item_kind == "wp" else ""
@@ -339,12 +338,6 @@ class GameStepPart:
                             self.intent_new[seat] = True            # a weapon taken ends the choice: read anew at once
                         self.stats["intent_trips"][1] += 1
                         self.stats["intent_reach"] += float(self.intent_t[seat])
-                    if label in ("MH", "RA") and self.item_loss > 0:       # the others lose a share: it was theirs to take
-                        for other in self._mates(seat):
-                            if self.hp[other] > 0 and self.run_k[other] < 0:      # (not in an item run: there everybody is alone)
-                                rec.reward[other] -= self.item_loss * self.item_reward * points_gained / 100.0
-                                self._pt("item_loss", other, -self.item_loss * self.item_reward * points_gained / 100.0)
-                                rec.pay_game[other] -= self.item_loss * self.item_reward * points_gained / 100.0
                     if self.contest_t[group] > 0 and item == self.contest_it[group]:    # the item the round began as a race for
                         self.stats["contest_taken"] += int(self.script[seat] == 0)
                         self.contest_t[group] = -1.0

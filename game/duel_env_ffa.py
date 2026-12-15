@@ -90,9 +90,7 @@ def new_game(map_name, n_matches, seed):
                   nav=nav if os.path.exists(nav) else None, close_p=S.CLOSE_P_FIRST, loadout=S.LOADOUT,
                   teacher=P.repo(S.TEACHER) if S.TEACHER else None)
     W = WEAPONS
-    env.item_reward = S.ITEM_REWARD
     env.item_seek = S.ITEM_SEEK
-    env.intent_seek, env.item_loss = S.INTENT_SEEK, S.ITEM_LOSS
     env.stack_p, env.near_item_p = S.STACK_P, S.NEAR_ITEM_P
     env.drill_p = S.DRILL_P
     env.react_frames = round(S.REACT_MS / 25)
@@ -114,7 +112,7 @@ def new_game(map_name, n_matches, seed):
         env.legs_keep_who = ~league_
     env.round_t[:] = 1e9                                     # every round starts anew at the first step
     env._teach_update()
-    env.close_p, env.round_len, env.dmg_reward, env.intent_seek = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD, S.INTENT_SEEK
+    env.close_p, env.round_len, env.dmg_reward = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD
     return env
 
 

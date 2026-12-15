@@ -120,6 +120,7 @@ none is in his saves.
 | `g30_side_clip` | 0.5 | The side part's own gradient clip |
 | `g30_critic_lr`, `g30_critic_share`, `g30_critic_batch` | 0.0003, 0.25, 4096 | The critic that sees the truth: its learning rate, the share of frames it learns on, its minibatch |
 | `g30_critic_mark` | 0.60 | (H1) The critic values nothing until it explains this share of the short return on the held-out matches after an update's lesson: until then no credit term and no worth lesson, and the copies' cuts are valued by his own value outputs |
+| `g30_trip_keep` | 0.8 | (H3) The gift copies' measure of each main weapon's worth (the trip's pay W, sent to the games each update): the share of the earlier updates' sums kept each update (about the last five updates' gifts). Fed only once the critic has passed its mark; before that W is the pickup pay by order. The game's own values of the trip's pay are `settings/game.toml`'s `BIG_PICK_SEQ` (0.12, 0.16, 0.20) and `BIG_TRIP_CAP` (0.30, W's most from the measure) |
 | `f30_level`, `f30_scale_max`, `f30_level_min_frames` ([f30]) | 1, 1e6, 50 | The aim label's multiplier (only falling) |
 
 Not a setting (fixed in the code): the options given (lightning, rail, rockets; fire or not; strafe left, none, right); "under fire" for a

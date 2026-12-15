@@ -12,10 +12,12 @@ the same methods in the same order:
     R.after_step(efp_r, pk[0], ..., alive, in_view, game_start, lost_now)   after the step: the price fed by the every-frame part's
                                                      answers as read and faded; the stack he was short by
     R.tick(net, sb, tin, ah_L, yaw, trk)             at the brain's tick: its answers held for the fill until the next tick
-    R.h2_seat(), R.lever_seat()                      the item picker's and the lever's seat numbers (fill30f)
+    R.h2_seat(pad, names), R.lever_seat()            the item picker's seat numbers by its layout's names (pad: the game's pad_belief,
+                                                     pad_belief() below; 3.0g H3) and the lever's (fill30f)
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
 
-What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, map_has, died_of), so a
+What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, map_has, died_of,
+pad_belief), so a
 driver adds no computation of its own. Nothing here draws a random number. Moved here from rollout_step30.Side30f (stage S5) unchanged in its numbers."""
 import numpy as np
 
@@ -87,8 +89,10 @@ class SeatRunner:
         self.price_in = fill30f_.price_input(self.price, has, ammo, self.map_has)
         self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
 
-    def h2_seat(self):
-        return fill30f_.h2_seat(self.price_in, self.short, self.trk, self.trk_x)
+    def h2_seat(self, pad, names):
+        """the item picker's seat numbers by its layout's names (names: L["x30f_seat"]); pad [n, 6] the big three's pads from his own item
+        belief (pad_belief(env, seats): the game's)"""
+        return fill30f_.h2_seat(self.price_in, self.short, self.trk, self.trk_x, pad, names)
 
     def lever_seat(self):
         return fill30f_.lever_seat(self.price_in, self.short, self.sit, self.sit_known, self.trk_x)
@@ -155,6 +159,13 @@ def map_has(env):
     """[3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (the game's items, item_def: ("wp", weapon))"""
     ws = {int(d[1]) for d in env.item_def if d[0] == "wp"}
     return np.array([w in ws for w in fill30f_.PRICE_W], bool)
+
+
+def pad_belief(env, seats=None):
+    """(3.0g H3) [n, 6] float32: the big three's pads as his own item belief has them (the game's pad_belief: believed up, seconds until
+    back / 10, for the rocket launcher, railgun, lightning gun; never the truth), of the seats (all where None)"""
+    v = np.asarray(env.pad_belief(), np.float32)
+    return v if seats is None else v[seats]
 
 
 def died_of(info):

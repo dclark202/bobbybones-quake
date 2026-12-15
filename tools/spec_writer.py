@@ -337,8 +337,9 @@ def f30_parts(G, S, T, val):
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
              ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("g30_chooser_pull")), "",
          "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
-         "the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of play fed by the "
-         "every-frame part's answers, never the truth; the stack he was short by; the brain's answers).".format(
+         "the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of fighting (fed and faded "
+         "only on his frames with the enemy in view) of the every-frame part's answers, never the truth; the stack he was short by; the "
+         "brain's answers; the big three's pads from his own item belief, the game's pad_belief, never the truth).".format(
              ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS) + "; " + ", ".join(H2N.X30F_SEAT), len(FN.X30F_SEAT)), "",
          "### 3.0f: the brain's new readouts and its shot count (the card's section 4)", "",
          "The tracker's new outputs ({}), the readout ahead's ({}: his place in half a second; where he next appears and its chance "

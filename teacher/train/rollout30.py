@@ -30,7 +30,7 @@ SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux",
 #                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
 #                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
-                "rj_lab", "win_pack", "keep_feat", "f30_lost", "dice", "shot")   # (f30_lost, 3.0f: a fight he lost closed on the step; dice, 3.0g G1a:
+                "rj_lab", "win_pack", "keep_feat", "f30_lost", "dice", "shot", "trip_pick")   # (f30_lost, 3.0f: a fight he lost closed on the step; dice, 3.0g G1a:
 #                                                              each seat's key, frame count and side, game/game_dice.py seat_dice)                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
@@ -240,6 +240,8 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
         rs.DICE_ = SeatDice.of(g["dice"], device=dev)        # (3.0g G1a) the next frame's draws: each seat's match's dice
         rs.SHOT_ = np.asarray(g["shot"], np.int64)           # (3.0g H2) the weapon each seat's shot of this step left from (-1 none)
+        if rs.F30:                                           # (3.0g H3) a main weapon he lacked taken this step (0 rl, 1 rg, 2 lg; -1 none)
+            rs.f_pick[t] = torch.from_numpy(np.asarray(g["trip_pick"], np.int8))
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
         if G30 is not None:                                  # (3.0g G2) the copies age and end, their slots free
             G30.after_frame(ctx, rs, t, d, rs.aux[:, rs.AUXI_["died"]] > 0.5)
@@ -364,7 +366,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         t_lb = time_.perf_counter()
         C["f30_gs"] = rs.F30_GS
         F30R_ = dict(trow=rs.f_trow, terow=rs.f_terow, tsit=rs.f_tsit, known=rs.f_known, nv=rs.F30_NV, efp=rs.f_efp, shot=rs.f_shot,
-                     ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, price=rs.f_price,
+                     ready=rs.f_ready, kind=rs.f_kind, mask=rs.f_mask, price=rs.f_price, pick=rs.f_pick,
                      town=rs.F30_TOWN, x30=rs.FX30_,
                      lab=f30_labels(ctx, T), secs=dict(rs.F30_SECS))
         F30R_["secs"]["labels"] = time_.perf_counter() - t_lb

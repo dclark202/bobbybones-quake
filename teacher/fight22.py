@@ -9,8 +9,9 @@ they sum to the frame's pay) in the parts each learner counts:
 The hands are paid the whole as ever. The groups are by the pay term's name; a term in none of the three named lists is OTHER.
 
 2.2c (docs/runs/2.2/2.2c/CARD.md "Kept from 2.2b's pay" and change 1b; FIGHT_SPLIT=22c in the workers' environment): the item picker counts the
-items, the win part, the contest pay ("contest", "contest_sec"), the rail's pickup and long line ("rail_pick", "rail_line") and the far rail
-("rail"); the fight network damage dealt less taken, frags and deaths (and the high ground's, 0) with the win part; the near miss goes to
+items, the win part, the contest pay ("contest", "contest_sec"), the rail's long line ("rail_line") and the far rail ("rail"); (3.0g H3) the
+pickup pay of a main weapon he lacks spread over the trip to its pad ("big_trip", with "big_order"; "rail_pick", "item_points" and
+"item_loss" deleted with their zero pays); the fight network damage dealt less taken, frags and deaths (and the high ground's, 0) with the win part; the near miss goes to
 the hands only. Unset (or 22b): 2.2b's groups as they were.
 
 Copied for the teacher (qlbot2 teacher/); trimmed: the pay split and its groups (pay_parts, groups, pack, cat) and FIGHT_SPLIT's environment read: the player reads only reader_fx."""
@@ -35,8 +36,8 @@ def reader_fx(env):
 # pay split the trainer's workers and its rollout execute (groups, pay_parts, pack, cat), FIGHT_SPLIT folded at 3.0c's 22c (its environment
 # is not read: the 22b lists are cut).
 
-ITEMS = ("item_MH", "item_RA", "item_YA", "item_flat_other", "big_order", "item_points", "item_loss", "items_other", "item_decay",
-         "stack_diff", "stack_keep", "pick_small", "pick_weapon", "pick_ammo", "contest", "contest_sec", "rail_pick", "rail_line", "rail")
+ITEMS = ("item_MH", "item_RA", "item_YA", "item_flat_other", "big_order", "big_trip", "items_other", "item_decay",
+         "stack_diff", "stack_keep", "pick_small", "pick_weapon", "pick_ammo", "contest", "contest_sec", "rail_line", "rail")
 FIGHT = ("dmg_dealt", "dmg_taken", "frag", "death", "deaths_other", "high")
 WIN = ("win_part", "win_pay")
 COLS = ("items", "fight", "win", "other", "dealt", "taken", "near", "way")    # (2.3c: "way", the way pay and its claw-back, a part of "other")

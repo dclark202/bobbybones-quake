@@ -141,9 +141,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
                     self.r_long[taker] += BIG_PICK
                 if big_slot >= 0:
                     self.big_got[taker, big_slot] = True
-            elif not had_it:
-                reward[taker] += self.item_reward * 25.0 / 100.0             # as any weapon he did not have
-                self.r_long[taker] += self.item_reward * 25.0 / 100.0
             weapon_name = WEAPONS[weapon].upper()
             if weapon_name in INTENTS and self.intent[taker] == INTENTS.index(weapon_name) and not self.intent_done[taker]:
                 self.intent_done[taker] = True                               # he has what he was going for

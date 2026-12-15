@@ -113,7 +113,7 @@ def part2(net):
             w_ = b_ * (1.0 - lr * 0.2)
         elif n_ in anchor:
             w_ = b_ - lr * 0.01 * (b_ - anchor[n_])
-        elif n_.startswith(("ahead.x30f.", "belief.shots.", "head2.xinp.")):
+        elif n_.startswith(("ahead.x30f.", "belief.shots.")):   # (3.0g H3: head2.xinp no longer decayed)
             w_ = b_ * (1.0 - lr * 0.01)
         elif n_ in ("move_aim.v3.click.fire_w", "move_aim.v3.click.fire_b"):
             f_ = (1.0 - lr * 0.01 * share).to(b_.dtype)

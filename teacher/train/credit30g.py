@@ -443,3 +443,85 @@ def efp_lesson(ctx, u, chunk, efp, a):
     o = efp[CR["t"][mi].to(dev), bb.to(dev), w.to(dev), 0]
     se = (o - y.to(dev, o.dtype)) ** 2
     return float(a.f30_efp_w) * se.mean(), float(se.detach().sum()), int(len(se))
+
+
+# ---- (3.0g H3; BUILD.md "The second build", H3) the gift copies' measure of each main weapon's worth, for the trip's pay
+
+TRIP_FILE = "trip_worth.json"
+
+
+def gift_gains(CR):
+    """(3.0g H3) the credited weapon moments' gift options: [(weapon, its value less the real option's)] (a gift: a main weapon he did not
+    own before the copy; the real option is always his own play, the machine gun's too). None without credited moments' values"""
+    if CR is None or CR.get("Q") is None:
+        return None
+    out = []
+    for i in torch.nonzero(CR["kind"] == 0, as_tuple=True)[0].tolist():
+        opt, Q, own = CR["opt"][i], CR["Q"][i], CR["owned"][i]
+        if int(opt[0]) < 0:
+            continue
+        for k in range(1, len(opt)):
+            w = int(opt[k])
+            if w in MAIN_W and not bool(own[k]):
+                out.append((w, float(Q[k]) - float(Q[0])))
+    return out
+
+
+class TripWorth:
+    """(3.0g H3) the trainer's running measure of what the gift copies showed each main weapon (rocket launcher, railgun, lightning gun) to
+    be worth in a fight: each update's gift options' values less their real option's, averaged with the earlier updates' at g30_trip_keep
+    a update (the sums and counts both kept at that share, so the measure is the weighted mean of the recent updates' gifts). Fed only once
+    the critic has passed its mark (before that the measure is none and the game pays a pickup its pay by order). Sent to the workers each
+    update (pre_rollout30: the game's set_trip_worth), kept with the run (TRIP_FILE in the run folder; never in policy.pt)"""
+
+    def __init__(self, keep):
+        self.keep = float(keep)
+        if not 0.0 <= self.keep < 1.0:
+            raise ValueError("g30_trip_keep {}: within 0 .. 1 (1 excluded)".format(keep))
+        self.s = [0.0, 0.0, 0.0]
+        self.n = [0.0, 0.0, 0.0]
+        self.last = dict(moments=[0, 0, 0], mean=[None, None, None])
+
+    def feed(self, gains):
+        """one update's gift options [(weapon, value less real)] (gift_gains)"""
+        cnt, tot = [0, 0, 0], [0.0, 0.0, 0.0]
+        for w, g in gains or ():
+            cnt[w] += 1
+            tot[w] += g
+        for w in MAIN_W:
+            self.s[w] = self.keep * self.s[w] + tot[w]
+            self.n[w] = self.keep * self.n[w] + cnt[w]
+        self.last = dict(moments=cnt, mean=[(tot[w] / cnt[w] if cnt[w] else None) for w in MAIN_W])
+
+    def measure(self):
+        """[3] the measure by weapon (the price's order), nan where no gift has been measured"""
+        return [(self.s[w] / self.n[w] if self.n[w] > 0 else float("nan")) for w in MAIN_W]
+
+    def save(self, folder):
+        import json
+        import os
+        p = os.path.join(folder, TRIP_FILE)
+        json.dump(dict(keep=self.keep, s=self.s, n=self.n), open(p + ".tmp", "w", encoding="utf-8"))
+        os.replace(p + ".tmp", p)
+
+    def load(self, folder):
+        import json
+        import os
+        p = os.path.join(folder, TRIP_FILE)
+        if not os.path.isfile(p):
+            return False
+        d = json.load(open(p, encoding="utf-8"))
+        self.s, self.n = [float(x) for x in d["s"]], [float(x) for x in d["n"]]
+        return True
+
+
+def trip_setup(ctx):
+    """ctx.TRIP_W: the gift copies' measure where the critic plays (ctx.CRITIC), loaded from the run folder if saved there; None otherwise"""
+    ctx.TRIP_W = None
+    if getattr(ctx, "CRITIC", None) is None:
+        return None
+    T = TripWorth(ctx.a.g30_trip_keep)
+    if T.load(ctx.out):
+        print("3.0g trip worth: loaded from the run folder: {}".format([round(x, 4) for x in T.measure()]), flush=True)
+    ctx.TRIP_W = T
+    return T

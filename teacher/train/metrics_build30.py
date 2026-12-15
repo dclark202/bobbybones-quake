@@ -174,7 +174,7 @@ def build_base_rec(ctx, u, t_end):
             reached=round(float(agg["intent_trips"][1] / max(1.0, agg["intent_trips"][0])), 3),
             abandoned=round(float(agg["intent_trips"][2] / max(1.0, agg["intent_trips"][0])), 3),
             died=round(float(agg["intent_trips"][3] / max(1.0, agg["intent_trips"][0])), 3),
-            reach_s=round(float(agg["intent_reach"] / max(1.0, agg["intent_trips"][1])), 1), seek=round(u.seek_now, 3),
+            reach_s=round(float(agg["intent_reach"] / max(1.0, agg["intent_trips"][1])), 1),
         ),
         keys=dict(asked_per_s=round(float(agg["key_asked"] / max(1.0, G * sim_min * 60)), 2),
                   changes_per_s=round(float(agg["key_changes"] / max(1.0, G * sim_min * 60)), 2),
@@ -188,7 +188,6 @@ def build_base_rec(ctx, u, t_end):
         stack=dict(over=round(float(agg.get("stack_over", 0)) / max(1, agg.get("stack_frames", 0)), 3),
                    big_weapons=round(float(agg.get("stack_big", 0)) / max(1, agg.get("stack_frames", 0)), 2),
                    bare=round(float(agg.get("stack_bare", 0)) / max(1, agg.get("stack_frames", 0)), 3),
-                   low=round(float(agg.get("stack_low", 0)) / max(1, agg.get("stack_frames", 0)), 3),
                    taught=round(float(agg.get("stack_teach_frames", 0)) / max(1, agg.get("stack_frames", 0)), 3)),
         style={nm_: dict(
             share=round(float(sy_[0] / max(1.0, agg["style"][:, 0].sum())), 2),
@@ -242,7 +241,7 @@ def add_head2_pull_rec(ctx, u, rec):
             pin_ = pol.head2.plan_in.weight.norm()
         rec["head2"] = dict(
             gate=round(float(pol.head2.gate), 5), mix=round(float(pol.head2.mix), 5),
-            is_w=round(float(u.ISW2.mean()), 4) if u.ISW2 is not None else None, seek_w=round(a.intent_seek_w, 5),
+            is_w=round(float(u.ISW2.mean()), 4) if u.ISW2 is not None else None,
             add=round(float(pol.head2.add), 3),
             h2_cpay=round(float(a.h2_cpay), 5),
             raw_max=round(float(ha2_[25]), 4), hands_max=round(float(ha2_[26]), 4), hands_scaled_max=round(float(ha2_[27]), 4),

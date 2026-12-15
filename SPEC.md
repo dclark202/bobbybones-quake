@@ -1457,7 +1457,7 @@ The intention's choices (INTENTS), read at his network's keep readings (five a s
 
 The pay is booked by named term (info['pay_terms']); the terms sum to the pay on every frame (tests/names).
 
-Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind_rocket`, `dmg_dealt`, `dmg_taken`, `high`, `rail`, `style`, `item_MH`, `item_RA`, `item_YA`, `item_flat_other`, `big_order`, `item_points`, `item_loss`, `items_other`, `item_seek`, `way`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `stack_diff`, `stack_keep`, `drops`, `know`, `frag`, `death`, `deaths_other`, `win_pay`, `watch`, `preaim`, `lg_quiet`, `win_part`, `item_decay`, `edge`, `cover`, `near_miss`, `contest`, `contest_sec`, `rail_pick`, `rail_line`.
+Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind_rocket`, `dmg_dealt`, `dmg_taken`, `high`, `rail`, `style`, `item_MH`, `item_RA`, `item_YA`, `item_flat_other`, `big_order`, `items_other`, `item_seek`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `stack_diff`, `stack_keep`, `drops`, `know`, `frag`, `death`, `deaths_other`, `win_pay`, `watch`, `preaim`, `lg_quiet`, `win_part`, `item_decay`, `edge`, `cover`, `big_trip`, `near_miss`, `contest`, `contest_sec`, `rail_line`.
 
 ### The [pay] values
 
@@ -1465,9 +1465,10 @@ Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind
 |---|---|---|
 | BIG_ONCE | true | (code's note) (no note in the code) [on or off] |
 | BIG_PICK | 0.1 | (code's note) STACK_DIFF > 0: frags a minute for his stack against the enemy's (health and armor, a dead player's 0): STACK_DIFF x (his - the enemy's) / 200, clampe ... [number] |
-| BIG_PICK_SEQ | "0.10,0.06,0.05" | (code's note) in the life pays nothing (BIG_PICK's rules, held weapons too: a rail start's railgun is one of his). Paid to him only, nothing taken from the enemy (a ... [text] |
+| BIG_PICK_SEQ | "0.12,0.16,0.20" | (3.0g H3, the owner 12-14, W-198) the big three (rockets, lightning, rail) paid once each a life by the order he gets them (first, second, third); one he holds pays nothing; zero-sum (SMALL_ZERO: the enemy loses as much). The worth W a pickup pays is the larger of this and the trainer's measure of the weapon from the gift copies (capped at BIG_TRIP_CAP), and its pay is spread over the trip to its pad (game_pay_items._step_trip_pay) [text] |
+| BIG_TRIP_CAP | 0.3 | (3.0g H3) the most a main weapon's worth W may be from the trainer's measure of the gift copies (W = max(the pickup pay by order, min(BIG_TRIP_CAP, the measure)); the trip's potential is his chance to reach its pad first x W) [pay] |
 | CEDE_W | 0.0 | (code's note) ... the free pickup's charge; unset: 0.1 [weight]; from 3.0c's live file at its end (live_checks.json) |
-| CONTEST | true | (code's note) and in possible sightlines'): RAIL_PICK_PAY (0.15, live) when he takes a railgun while he holds none, once a life, zero-sum as every item's pay (the t ... [on or off] |
+| CONTEST | true | (code's note) (2.2c) the contest pay at the contested items' pickups (CONTEST_W, CEDE_W; CONTEST_LOG: its counters only) [on or off] |
 | CONTEST_W | 0.0 | (code's note) (2.2c, CONTEST) the share of the item's pay full pressure moves; unset: 0.8 [weight]; from 3.0c's live file at its end (live_checks.json) |
 | COST_JERK_W | 0.0 | (code's note) (no note in the code) [weight]; from 3.0c's live file at its end (live_checks.json) |
 | COVER_PAY | 0.0 | (code's note) (no note in the code) [pay] |
@@ -1478,16 +1479,13 @@ Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind
 | FADE_V | 0.0 | (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json) |
 | HIGH_PAY | 0.0 | (code's note) HIGH_PAY who stands higher (B-160: he fights from below; owner, 2026-10-09: 'fights from the low ground'): a hit from above counts for more, to the on ... [pay] |
 | HIGH_Z | 128.0 | (code's note) (no note in the code) [game units] |
-| INTENT_SEEK | 1.0 | (code's note) (no note in the code) [number] |
 | ITEM_DECAY | 0.002 | (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json) |
 | ITEM_FLAT | "MH:0.35,RA:0.30,YA:0.15" | (code's note) (no note in the code) [text]; from 3.0c's live file at its end (live_checks.json) |
-| ITEM_LOSS | 0.5 | (code's note) (no note in the code) [number] |
 | ITEM_PT_HI | 0.002 | (code's note) (no note in the code) [game units]; from 3.0c's live file at its end (live_checks.json) |
 | ITEM_PT_LO | 0.004 | (code's note) stats['item_pt'] (points at or under 100, above 100, decayed: every seat). SM_PASS=1 (a counter only; with SM_ITEMS) a small place that is there, with ... [game units]; from 3.0c's live file at its end (live_checks.json) |
 | ITEM_PT_MIX | 1.0 | (code's note) ITEM_PT_MIX (live; 1 by default) the fade into the table by the point: a pickup pays MIX x the table's + (1 - MIX) x ITEM_RATE_HP / _AR's, and the dec ... [number]; from 3.0c's live file at its end (live_checks.json) |
 | ITEM_RATE_AR | 0.002 | (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json) |
 | ITEM_RATE_HP | 0.0025 | (code's note) ITEM_RATE_HP, ITEM_RATE_AR (live) pay a point of health or armor actually gained, on every such item, bubbles and shards too; zero-sum: the enemy lose ... [number]; from 3.0c's live file at its end (live_checks.json) |
-| ITEM_REWARD | 0.0 | (code's note) (no note in the code) [number] |
 | ITEM_SEEK | 0.0 | (code's note) (no note in the code) [number] |
 | JUDGE_ITEMS | "docs/runs/2.2/2.2b/items_22b.json" | (code's note) 'the judge just pays the head') the HEAD's win_raw reads the judge with the next mega's and red armor's race in it (sim/win_judge.py chance_items: the ... [text] |
 | JUDGE_PAY | true | (code's note) (2.2b; the owner's correction, 11-17) JUDGE_PAY=1 with WIN_JUDGE and JUDGE_ITEMS: the PAID win part (WIN_ADD x the blend's win part, the hands' and ev ... [on or off] |
@@ -1506,7 +1504,6 @@ Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind
 | RAIL_FAR_LO | 500.0 | (code's note) (no note in the code) [game units] |
 | RAIL_FAR_PAY | 0.2 | (code's note) Equilibrium in self-play: each side is paid for its long rail hits what it pays for the other's, so a far rail fight is worth more to the one who wins ... [pay]; from 3.0c's live file at its end (live_checks.json) |
 | RAIL_LINE_PAY | 0.0 | (code's note) ... the long line's; unset: 0.10 [pay]; from 3.0c's live file at its end (live_checks.json) |
-| RAIL_PICK_PAY | 0.0 | (code's note) (2.2c, RAIL_CHAIN) the rail's pickup pay; unset: 0.15 [pay]; from 3.0c's live file at its end (live_checks.json) |
 | RAIL_STREAK_CAP | 1.0 | (code's note) (no note in the code) [number] |
 | RG_FAR_DIST | 700.0 | (code's note) (no note in the code) [game units] |
 | RG_FAR_PRICE | 0.0 | (code's note) enemy is more than RG_FAR_DIST units away (3D, origin to origin, as RAIL_FAR_PAY measures it) costs this fixed price in place of SHOT_COST's (no scarc ... [number] |
@@ -1515,9 +1512,6 @@ Terms: `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind
 | SPEED_PAY_RUN | 0.4 | (code's note) ... its number in item runs (the same unless given) [number] |
 | STACK_BARE | 0.25 | (code's note) (no note in the code) [number] |
 | STACK_BARE_MAX | 1.0 | (code's note) (v0.3.1's pay, the owner 2026-10-15: 1 = a steady bleed, capped) [number] |
-| STACK_LOW | 0.0 | (code's note) (no note in the code) [number] |
-| STACK_PAY | 0.0 | (code's note) above 100 and armor (each counted to 100, half each), STACK_WPN for the big weapons in hand (rockets, lightning, rail: a third each). Costs: STACK_BAR ... [pay] |
-| STACK_WPN | 0.0 | (code's note) (no note in the code) [number] |
 | WATCH_PAY | 0.0 | (code's note) worse, so both learn to watch the openings the other comes out of and to come out of the ones not watched (goals 3 and 4: positioning, counterplay). 0 ... [pay]; ramped by 3.0c over updates 0 to 25 (0.03 -> 0): held here at its end |
 | WIN_ADD | 0.33 | (code's note) (no note in the code) [number]; from 3.0c's live file at its end (live_checks.json) |
 | WIN_END | true | (code's note) the judge reads at 0 s. (2) A limit frame (regulation's last, or an overtime period's last) with the score level that goes on into another period read ... [on or off] |
@@ -2597,10 +2591,10 @@ Each frame's pay is booked by term (above) and summed into parts (teacher/fight2
 
 | Part | Terms |
 |---|---|
-| items | `item_MH`, `item_RA`, `item_YA`, `item_flat_other`, `big_order`, `item_points`, `item_loss`, `items_other`, `item_decay`, `stack_diff`, `stack_keep`, `contest`, `contest_sec`, `rail_pick`, `rail_line`, `rail` |
+| items | `item_MH`, `item_RA`, `item_YA`, `item_flat_other`, `big_order`, `big_trip`, `items_other`, `item_decay`, `stack_diff`, `stack_keep`, `contest`, `contest_sec`, `rail_line`, `rail` |
 | fight | `dmg_dealt`, `dmg_taken`, `frag`, `death`, `deaths_other`, `high` |
 | win | `win_part`, `win_pay` |
-| other | `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind_rocket`, `style`, `item_seek`, `way`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `drops`, `know`, `watch`, `preaim`, `lg_quiet`, `edge`, `cover`, `near_miss` |
+| other | `jerk`, `hop`, `blind_fire`, `move_round`, `course`, `shot_price`, `blind_rocket`, `style`, `item_seek`, `way_claw`, `speed`, `speed_run`, `intent_switch`, `runs`, `drops`, `know`, `watch`, `preaim`, `lg_quiet`, `edge`, `cover`, `near_miss` |
 
 h2_cpay: 0.0 at run-update 0 to 1.0 at run-update 10, a straight line, then held (the run's schedule). win_scale_items: 1.0 (settings/train30.toml).
 
@@ -2710,7 +2704,7 @@ Made by observe() for every seat whose per-player SIDE_TABLES is on (the block a
 
 The side part (one layer of 64 over each kind of row, pooled; its add to his memory's input 256 wide, at zero), the every-frame part (128 wide, on his memory before the frame and the tables, its gradient cut from the brain: each weapon's worth over the next 1.5 s and 'a shot now would hit'), the weapon chooser (64 wide, one network over the nine weapons: his memory, the weapon's row, the enemy's row of it, the every-frame answers, the side features; its score for the weapon in hand on 'press nothing' too), the movement-and-aim part version 3 (four reading layers at zero: the keys, the aim, the hold trigger, the click trigger), the click trigger for the weapons rl, rg, sg, gl (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is known. The weapon key's scores are the old ones (pi rows 107:117, frozen since 3.0g's H1: no term moves them) plus the chooser's, whose last layer is pulled toward zero (g30_chooser_pull 0.2 (settings/train30.toml)).
 
-The item picker's item facts (routes: mega health: travel time, routes: red armor: travel time, routes: rocket launcher: travel time, routes: railgun: travel time, routes: lightning gun: travel time, routes: yellow armor: travel time, routes: second yellow armor: travel time; price: rocket launcher, price: railgun, price: lightning gun, the stack he was short by, the brain: I die first, the brain: he dies first, the brain: the fight's margin; head2.xinp at zero) and the fight lever's fight facts (37 numbers; xin at zero) are given by the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of play fed by the every-frame part's answers, never the truth; the stack he was short by; the brain's answers).
+The item picker's item facts (routes: mega health: travel time, routes: red armor: travel time, routes: rocket launcher: travel time, routes: railgun: travel time, routes: lightning gun: travel time, routes: yellow armor: travel time, routes: second yellow armor: travel time; price: rocket launcher, price: railgun, price: lightning gun, the stack he was short by, the brain: I die first, the brain: he dies first, the brain: the fight's margin, rocket launcher: pad believed up, rocket launcher: seconds until its pad is back, railgun: pad believed up, railgun: seconds until its pad is back, lightning gun: pad believed up, lightning gun: seconds until its pad is back; head2.xinp at zero) and the fight lever's fight facts (37 numbers; xin at zero) are given by the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of fighting (fed and faded only on his frames with the enemy in view) of the every-frame part's answers, never the truth; the stack he was short by; the brain's answers; the big three's pads from his own item belief, the game's pad_belief, never the truth).
 
 ### 3.0f: the brain's new readouts and its shot count (the card's section 4)
 
@@ -2730,8 +2724,8 @@ Worked out by the game for every seat whose COUNTERFACTUALS is on (the block abo
 | f30_efp_w | 1.0 | (card 3d; the builder's) weight of the every-frame part's own lesson (squared error on the worth / 100, cross entropy on the hit) [weight on a loss term] |
 | f30_level | 1.0 | (3.0g G3; the card, section 4) the aim label's multiplier is set so its push on turn and pitch is this x the usual pay's on the same scores, measured over a whole update after one warm update, and may only fall (cf_loss30f.Level) [factor] |
 | f30_level_min_frames | 50 | (owner 12-13, the builder's value) a minibatch with fewer of a signal's frames than this is left unscaled (scale 1) and counted in the readout, and does not move its averages [frames (seat-frames of the minibatch)] |
-| f30_read_pull | 0.01 | (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory, the every-frame part and the item picker's target layer: p -= lr x this x (p - where it started) [decoupled decay] |
-| f30_readout_decay | 0.01 | (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the item picker's item facts (head2.xinp), the lever's fight facts (xin): plain decay [decoupled decay] |
+| f30_read_pull | 0.01 | (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory and the every-frame part (3.0g H3: not the item picker's target layer): p -= lr x this x (p - where it started) [decoupled decay] |
+| f30_readout_decay | 0.01 | (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the lever's fight facts (xin): plain decay (3.0g H3: not the item picker's item facts, head2.xinp) [decoupled decay] |
 | f30_scale_max | 1000000.0 | (owner 12-13, the builder's value) the level's scale is never above this (a backstop; the tiny run's weakest signal, the price, needed about 2e5 at its start) [factor] |
 | f30_weapon_decay | 0.01 | (card 3f) the per-weapon layers of the aim and both triggers: p_w -= lr x this x (the share of his frames weapon w was in his hand this rollout) x p_w [decoupled decay] |
 | g30_aim_budget_pitch | 0.02936 | (stage G3) the same for the pitch output: twice 3.0d's 0.01468 [nats] |
@@ -2763,6 +2757,7 @@ Worked out by the game for every seat whose COUNTERFACTUALS is on (the block abo
 | g30_pre_recent | 80 | (stage H2) a moment before contact: he noticed or heard the enemy within this many frames (the game's seen_t, his senses' clock; 2 s) [frames] |
 | g30_side_clip | 0.5 | (stage G0; the card, section 4) the side part's gradient clipped on its own to this norm, out of the main step limit (as each other part's own clip in the trainer) [gradient norm] |
 | g30_strafe_on | true | (stage G2) strafe moments are sampled [on/off] |
+| g30_trip_keep | 0.8 | (stage H3; the builder's value) the gift copies' measure of each main weapon's worth (credit30g.TripWorth, the trip's pay W): the share of the earlier updates' sums kept each update (about the last five updates' gifts) [share 0..1) |
 | g30_weapon_far | 3.0 | (stage H2; the card, section 2) an in-view weapon moment with the enemy beyond lightning's reach (the game's W_RANGE, 768 units) is sampled this many times as readily as another (on top of g30_weapon_loaded2) [factor] |
 | g30_weapon_keep | "shot" | (stage H2; BUILD.md "The second build"; the card, section 2) in a weapon copy the given weapon is kept from the frame after its given frame (his weapon key replaced where it would leave it; everything else his own) until "shot": its first shot has left, or "up": it is in his hand and can fire; also released when the enemy has been out of his view g30_keep_sight frames in a row (counted once he has seen him in the copy), when the game takes it (out of his hand or ammo) and at the copy's end. Only in copy slots [one of "shot", "up"] |
 | g30_weapon_loaded2 | 3.0 | (stage G2; BUILD.md, the changes after Gemini's review) a weapon moment where he owns two or more of lightning, rail and rockets loaded is sampled this many times as readily as another [factor] |

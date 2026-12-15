@@ -63,9 +63,10 @@ def fingers_of(env):
     return out
 
 
-F30_SHM = ("wrows_add", "wrows_known", "erows", "erows_known", "sit", "sit_known", "fr_shot")   # (3.0f, stage S5) the side tables
-#   (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TABLES_BUILT.md) and the enemy's shots he perceived this frame by
-#   weapon (game/fair_records.py fr_shot, the brain's shot count); made by observe() while a seat's SIDE_TABLES is on (None otherwise)
+F30_SHM = ("wrows_add", "wrows_known", "erows", "erows_known", "sit", "sit_known", "fr_shot", "pad_bel")   # (3.0f, stage S5) the side
+#   tables (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TABLES_BUILT.md) and the enemy's shots he perceived this frame
+#   by weapon (game/fair_records.py fr_shot, the brain's shot count); made by observe() while a seat's SIDE_TABLES is on (None otherwise);
+#   (3.0g H3) the big three's pads as his item belief has them (the game's pad_belief, teacher/seat30f.py pad_belief: the item picker's)
 
 
 def shot_of(env):
@@ -80,9 +81,10 @@ def shot_of(env):
 
 def f30_arrays(env):
     """(3.0f, stage S5) {name: array} of F30_SHM as observe() made them, or None while the game makes no side tables"""
-    if any(getattr(env, k_, None) is None for k_ in F30_SHM):
+    from teacher import seat30f
+    if any(getattr(env, k_, None) is None for k_ in F30_SHM if k_ != "pad_bel"):
         return None
-    return {k_: np.asarray(getattr(env, k_), np.float32) for k_ in F30_SHM}
+    return {k_: (seat30f.pad_belief(env) if k_ == "pad_bel" else np.asarray(getattr(env, k_), np.float32)) for k_ in F30_SHM}
 
 
 def f30_lost_now(env):
@@ -278,6 +280,7 @@ def worker(remote, map_name, matches, seed):
                     f30_lost=f30_lost_now(env),                  # (3.0f, stage S5: a fight he lost closed on this step)
                     dice=env.seat_dice(),                        # (3.0g G1a: each seat's dice for the next frame's draws)
                     shot=shot_of(env),                           # (3.0g H2: the weapon each seat's shot of this step left from, -1 none)
+                    trip_pick=np.asarray(env.trip_pick_seat, np.int8).copy(),   # (3.0g H3: a main weapon he lacked taken this step, -1 none)
                     g30=landed or None,                          # (3.0g G3: the moments landed in this step, teacher/train/moments30g.py)
                 ))
                 tw_["send"] += time.perf_counter() - t_lp
@@ -290,8 +293,10 @@ def worker(remote, map_name, matches, seed):
                 remote.send(dict(tw_))
                 tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)
             elif cmd == "curriculum":
-                env.close_p, env.round_len, env.dmg_reward, env.intent_seek = data
+                env.close_p, env.round_len, env.dmg_reward = data
                 remote.send(True)
+            elif cmd == "trip_worth":                        # (3.0g H3) the gift copies' measure of each main weapon's worth (nan: none)
+                remote.send(env.set_trip_worth(data))
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))
             elif cmd == "copy_slots":                        # (3.0g G1b) which matches are copy slots (game/match_copy.py)

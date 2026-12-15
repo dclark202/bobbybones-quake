@@ -138,11 +138,79 @@ class GameSensesHuntPart:
             out[:, col + 12] = gives[place, seats]
         return out
 
+    PAD_W = ("RL", "RG", "LG")                               # (3.0g H3) the big three in the price's order (teacher/fill30f.PRICE_W)
+    PAD_BACK_U = 10.0                                        # (3.0g H3) "seconds until it is back" as read: seconds / 10 (a weapon's 5 s: 0.5)
+
+    def pad_belief(self):
+        """(3.0g H3; BUILD.md "The second build", H3: the item picker's facts) [n, 6] float32: for the rocket launcher, the railgun and
+        the lightning gun (the price's order), "the pad is believed up" (1 / 0) and "seconds until it is back" (/ PAD_BACK_U, at most 3; 0
+        when believed up), from his own item belief (bel_t: the seconds since he knew it taken, by sight and hearing, ITEM_BELIEF; the
+        same belief the yellow armors' timers and his chosen item's "is up" read): believed up where those seconds reach its respawn
+        time (99: seen up, or nothing known); a weapon with several pads: believed up when any is, back in the least. 0 and 0 where
+        the map has none. Never the truth. Read only"""
+        n = self.n
+        out = np.zeros((n, 6), np.float32)
+        for j_, lab_ in enumerate(self.PAD_W):
+            up_ = np.zeros(n, bool)
+            back_ = np.full(n, np.inf)
+            has_ = False
+            for g_, (l_, it_) in enumerate(zip(self.route_goal, self.route_item)):
+                if l_ != lab_ or g_ >= self.bel_t.shape[1]:
+                    continue
+                has_ = True
+                since_ = np.asarray(self.bel_t[:n, g_], np.float64)
+                resp_ = float(self.item_def[it_][2])
+                up_ |= since_ >= resp_
+                back_ = np.minimum(back_, np.maximum(0.0, resp_ - since_))
+            if not has_:
+                continue
+            out[:, 2 * j_] = up_
+            out[:, 2 * j_ + 1] = np.where(up_, 0.0, np.minimum(back_ / self.PAD_BACK_U, 3.0))
+        return out
+
+    def pad_truth(self):
+        """(3.0g H3, the readouts only) [n, 3] bool: the big three's pads up now, the truth (the price's order; any of a weapon's pads), and
+        [3] bool: the map has one"""
+        n = self.n
+        m = np.arange(n) // (self._others_arr().shape[1] + 1)
+        up = np.zeros((n, 3), bool)
+        has = np.zeros(3, bool)
+        for j_, lab_ in enumerate(self.PAD_W):
+            for l_, it_ in zip(self.route_goal, self.route_item):
+                if l_ == lab_:
+                    up[:, j_] |= self.item_up[m, it_]
+                    has[j_] = True
+        return up, has
+
+    def _pad_bel_count(self):
+        """(3.0g H3) stats["pad_bel"] [3, 4] for his seats (script 0, counted) alive in a normal round, each of the big three the map has:
+        frames, frames his belief "believed up" equals the truth, frames believed up, frames truly up"""
+        st = self.stats.get("pad_bel")
+        if st is None:
+            return
+        n = self.n
+        m = np.arange(n) // (self._others_arr().shape[1] + 1)
+        on = (self.script[:n] == 0) & self._counted(np.arange(n)) & (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0) & (self.kind[m] == NORMAL)
+        if not on.any():
+            return
+        bel = self.pad_belief()[:, 0::2] > 0.5
+        up, has = self.pad_truth()
+        for j_ in range(3):
+            if not has[j_]:
+                continue
+            st[j_] += (float(on.sum()), float((on & (bel[:, j_] == up[:, j_])).sum()), float((on & bel[:, j_]).sum()),
+                       float((on & up[:, j_]).sum()))
+
     def _belief_update(self):
         """ITEM_BELIEF: what each player knows about the things he can go for (see ITEM_BELIEF)"""
         self._sm_update()
         if not self.route_item:
             return
+        self._belief_items()
+        self._pad_bel_count()                                # (3.0g H3: his belief of the big three's pads against the truth, counted)
+
+    def _belief_items(self):
+        """ITEM_BELIEF: the route items' belief (bel_t) this frame: an item taken heard within earshot, the items' places looked at"""
         n_seats = self.n
         eye = self._eye(self.state)
         yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)

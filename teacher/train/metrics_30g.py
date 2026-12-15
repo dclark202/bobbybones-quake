@@ -89,6 +89,20 @@ term's readouts here.
   d30g.copies.refused.{moments,frames,paths}  (G4) the moments a worker did not land because its game held a piece of state of no kind
                            (game/match_copy.py UnknownState: the copy would not be exact), the worker-frames that happened on and the
                            paths (up to 20). The run goes on with no copy landed on those frames; a FLAG line in trainer.log. Alarm: any
+  d30g.trip.*              (H3; BUILD.md "The second build", H3: fetching the weapons he lacks) by weapon (rl, rg, lg):
+                           price.<w>: the item picker's price input (teacher/fill30f.py) on his learnt real alive frames where he lacks
+                             the weapon (the map has it), its mean and its median;
+                           worth: the trainer's measure from the gift copies (credit30g.TripWorth: measure, the update's gift moments and
+                             their mean value less the real option's, fed: the critic had passed its mark), and W in the game this rollout
+                             (W_lacking: its mean on every seat-frame that lacked the weapon, alive in a normal round; W_at_pickup: its mean
+                             at those pickups; the game's stats["trip"]);
+                           pay_min.<w>.{toward,back,pickup}: the trip's pay a player-minute (every seat, as big_seq's): its rises, its
+                             falls, and at the pickup (W less the potential held before it);
+                           pickups_min.<w>.{all,first,second,third}: pickups a player-minute of the weapon while he lacked it, by his order;
+                           by_price.<w>.{split,high,low,high_n,low_n}: his pickups of the weapon he lacked a minute of his learnt real alive
+                             frames lacking it, those frames split at the median of the price (high: over it; low: at or under it);
+                           pad_belief.<w>.{accuracy,believed_up,up,frames}: his seats' "pad believed up" input against the truth (the
+                             game's stats["pad_bel"]): the share of frames it is right, the shares believed up and truly up
   d30g.alarms              the names of this update's alarms
   d30g.alarm_count         how many there are (the monitoring session's alarm reads it)"""
 import numpy as np
@@ -101,7 +115,9 @@ PATHS = tuple("d30g.side_clip." + k for k in ("norm", "bound_share", "limit")) +
                                  "weapon_left_1s", "his_copy_frames", "free_wait", "secs", "lp_copy", "lp_learnt", "weapon_left_by",
                                  "kept", "uncredited", "refused", "weapon_class", "keep_frames")) + (
     "d30g.credit", "d30g.options", "d30g.critic", "d30g.aim", "d30g.mem", "d30g.rows", "d30g.real_only", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms",
-    "d30g.en_contact", "d30g.weapons", "d30g.alarms", "d30g.alarm_count")
+    "d30g.en_contact", "d30g.weapons", "d30g.alarms", "d30g.alarm_count") + tuple(
+    "d30g.trip." + k for k in ("price", "worth", "pay_min", "pickups_min", "by_price", "pad_belief"))
+TRIP_W = ("rl", "rg", "lg")                                  # (3.0g H3: the price's order, teacher/fill30f.PRICE_W)
 KEEP_ALARM = 0.97                                            # (the builder's value: a switch every 33 frames, under a second)
 SPREAD_ALARM = 5.0                                           # (the builder's value)
 CREDIT_CAPPED, CREDIT_LOW = 0.5, 0.01                        # (as 3.0f's f30_alarm_capped, f30_alarm_low)
@@ -252,6 +268,63 @@ def _options(u):
     return out
 
 
+def trip(ctx, u):
+    """(3.0g H3) the readouts of fetching the weapons he lacks (see the module's note, d30g.trip), or None without the game's counters"""
+    from teacher.train import ctx30
+    agg = u.agg
+    if "trip" not in agg:
+        return None
+    st = np.asarray(agg["trip"], np.float64).reshape(3, -1)
+    pmin = max(1e-9, ctx.NP * ctx.T * ctx30.DT_MIN)
+    out = dict(pay_min={}, pickups_min={}, worth={}, price={}, by_price={}, pad_belief={})
+    for j, w in enumerate(TRIP_W):
+        out["pay_min"][w] = dict(toward=_r(st[j, 0] / pmin), back=_r(st[j, 1] / pmin), pickup=_r(st[j, 2] / pmin))
+        out["pickups_min"][w] = dict(all=_r(st[j, 3] / pmin, 4), first=_r(st[j, 4] / pmin, 4), second=_r(st[j, 5] / pmin, 4),
+                                     third=_r(st[j, 6] / pmin, 4))
+        out["worth"][w] = dict(W_lacking=(_r(st[j, 9] / st[j, 8]) if st[j, 8] > 0 else None),
+                               W_at_pickup=(_r(st[j, 7] / st[j, 3]) if st[j, 3] > 0 else None))
+    tr = getattr(u, "TRIP_R", None)
+    if tr is not None:
+        for j, w in enumerate(TRIP_W):
+            out["worth"][w].update(measure=tr["measure"][j], gift_moments=int(tr["moments"][j]),
+                                   gift_mean=(_r(tr["mean"][j]) if tr["mean"][j] is not None else None))
+        out["worth"]["fed"] = bool(tr["fed"])
+    pb = np.asarray(agg.get("pad_bel", np.zeros((3, 4))), np.float64).reshape(3, 4)
+    for j, w in enumerate(TRIP_W):
+        out["pad_belief"][w] = (dict(accuracy=_r(pb[j, 1] / pb[j, 0], 4), believed_up=_r(pb[j, 2] / pb[j, 0], 4),
+                                     up=_r(pb[j, 3] / pb[j, 0], 4), frames=int(pb[j, 0])) if pb[j, 0] > 0 else None)
+    F3 = getattr(u, "F30R", None)
+    if F3 is not None and F3.get("pick") is not None:
+        from teacher import seat30f
+        mine = (u.b_w > 0).cpu()
+        rs_ = getattr(ctx, "G30_REAL_S", None)
+        real = rs_.cpu()[None, :].expand_as(mine) if rs_ is not None else torch.ones_like(mine)
+        tb = ctx.pol.side.cfg["tables"] if hasattr(ctx.pol, "side") else None
+        al = mine & real & (u.b_live.cpu() >= 0)
+        pr = F3["price"].float()
+        pk = F3["pick"].long()
+        own = None
+        if tb is not None:
+            oi, _ = seat30f.owned_ammo_ix(tb)
+            own = F3["trow"][:, :, :3, oi].float() > 0.5
+        for j, w in enumerate(TRIP_W):
+            lk = al & (pr[..., j] != 0.0) if own is None else al & ~own[..., j]
+            x = pr[..., j][lk]
+            if not len(x):
+                out["price"][w] = None
+                out["by_price"][w] = None
+                continue
+            med = float(x.median())
+            out["price"][w] = dict(mean=_r(x.mean(), 4), median=_r(med, 4), frames=int(len(x)))
+            got = (pk == j) & lk
+            hi, lo = lk & (pr[..., j] > med), lk & (pr[..., j] <= med)
+            mh, ml = float(hi.sum()) * ctx30.DT_MIN, float(lo.sum()) * ctx30.DT_MIN
+            out["by_price"][w] = dict(split=_r(med, 4), high=(_r(float((got & hi).sum()) / mh, 4) if mh > 0 else None),
+                                      low=(_r(float((got & lo).sum()) / ml, 4) if ml > 0 else None),
+                                      high_n=int((got & hi).sum()), low_n=int((got & lo).sum()))
+    return out
+
+
 def record(ctx, u, rec):
     """rec["d30g"] for an update that played a 3.0f-shaped network (nothing for another)"""
     cp = copies(u)
@@ -341,6 +414,7 @@ def record(ctx, u, rec):
             alarms.append("copies.kept." + w_)
     if cp is not None and cp["refused"]["frames"] > 0:       # (G4) a worker's game held state of no kind: no copy landed on those frames
         alarms.append("copies.refused")
+    out["trip"] = trip(ctx, u)                               # (3.0g H3) fetching the weapons he lacks
     out["alarms"] = alarms
     out["alarm_count"] = len(alarms)
     for a_ in alarms:

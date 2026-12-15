@@ -58,11 +58,15 @@ def pre_rollout(ctx, upd):
         for p_, q_ in zip(ctx.FN_ACT.parameters(), ctx.FN.parameters()):
             p_.copy_(q_)
     close_p, round_len, dmg_reward = S.CLOSE_P, S.ROUND_LEN, S.DMG_REWARD
-    seek_now = a.intent_seek_w * S.INTENT_SEEK
     for p in ctx.pipes:
-        p.send(("curriculum", (close_p, round_len, dmg_reward, seek_now)))
+        p.send(("curriculum", (close_p, round_len, dmg_reward)))
     for p in ctx.pipes:
         p.recv()
+    T_ = getattr(ctx, "TRIP_W", None)                         # (3.0g H3) the gift copies' measure of each main weapon's worth (none before
+    if T_ is not None:                                       # the critic's mark: nan, the pickup pay by order): the game's set_trip_worth
+        for p in ctx.pipes:
+            p.send(("trip_worth", T_.measure()))
+        ctx.TRIP_SENT = [p.recv() for p in ctx.pipes][0]
     if time.time() - ctx.last_snap > a.snapshot_min * 60:
         ctx.last_snap = time.time()
         sd_new = export_sd(ctx, pol, to_cpu=False)
@@ -128,7 +132,7 @@ def pre_rollout(ctx, upd):
         p.send(("brain_g", gs_[ctx.w_off[w_]:ctx.w_off[w_ + 1]]))
     for p in ctx.pipes:
         p.recv()
-    return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, seek_now=seek_now, vs_anchor=ctx.vs_anchor,
+    return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, vs_anchor=ctx.vs_anchor,
                 has_snaps=bool(ctx.snaps), n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),
                 opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
 

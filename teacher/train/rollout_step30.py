@@ -275,6 +275,7 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f_kind = torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.f_mask = torch.ones(T, N, dtype=torch.bool, device=dev)
     rs.f_price = torch.zeros(T, N, 3, dtype=torch.float16)
+    rs.f_pick = torch.full((T, N), -1, dtype=torch.int8)     # (3.0g H3) a main weapon he lacked taken on the frame's step (worker30: trip_pick)
     rs.FX30_ = torch.zeros(T // ctx.BK, rs.NM_F, fightnet_.x30f_width(ctx.FL), dtype=torch.float16) if fightnet_.x30f_width(ctx.FL) else None
     rs.F30_GS = np.ones(N, bool)                             # (a game's start: the price's and the stack's reset; the carry's first frame counts)
     if C.get("f30_gs") is not None:
@@ -363,7 +364,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rd_ = dict(brain=sb_, trk=net.track(sb_), trz=net.trackz(sb_) if ctx.TRZ else None,
                        ahead=net.ahead(sb_) if ctx.AH else None, obs=x)
             GU_ = head2_.goal_u(ctx.H2L, rs.HD_["kf"], rs.HD_["on"]) if (ctx.HELD and head2_.has_goal(ctx.H2L)) else None
-            x30h_ = (torch.from_numpy(rs.FS.h2_seat()).to(dev) if (rs.F30 and head2_.has_x30f(net.head2)) else None)   # (3.0f) the item facts
+            x30h_ = (torch.from_numpy(rs.FS.h2_seat(rs.f30_arr["pad_bel"], ctx.H2L["x30f_seat"])).to(dev)   # (3.0f) the item facts (3.0g
+                     if (rs.F30 and head2_.has_x30f(net.head2)) else None)                       # H3: the pads, by the layout's names)
             u2_ = head2_.feats(ctx.H2L, hands=rs.h, ctrl=head2_.control_t(net, sb_, head2_.ctrl_src(ctx.H2L)), goal=GU_, x30f=x30h_, **rd_)
             rs.b_u2[t // BK] = u2_.half().cpu()
             ctx.H2S.tick(net.head2, u2_)

@@ -218,3 +218,5 @@ def setup_heads(ctx):
     copies30g.setup(ctx)
     from teacher.train import critic30g                      # (3.0g G3) the critic that sees the truth (training only), where copies play
     critic30g.setup(ctx)
+    from teacher.train import credit30g                      # (3.0g H3) the gift copies' measure of the main weapons' worth (the trip's pay)
+    credit30g.trip_setup(ctx)

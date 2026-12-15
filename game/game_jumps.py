@@ -358,7 +358,7 @@ class GameJumpsPart(GameJumpsPlanPart):
         """Item runs and jump runs: the way gained against the clock, a bonus on taking the item, a jump's try counted; the
         way's seconds kept for the next frame. (Its condition repeats _step_way_pay's: the two were one block, split here.)
         Reads from the step's record: has_target, in_run, item_soon, n_seats, pay_game, reward, state, state_before, way_gained,
-            way_left, way_pay_now, way_pays
+            way_left, way_pays
         Hands on: pay_game, reward
         Changes on the game: intent_phi, jrun_edge, jrun_f, jrun_lift, jrun_new, jrun_open, jrun_over, jrun_paid, jrun_past, jrun_spd,
             jrun_t, stats"""
@@ -412,7 +412,7 @@ class GameJumpsPart(GameJumpsPlanPart):
         back, at the take-off, over the gap (JUMP_OVER_ANY), its pay and his success at the jump (JUMP_WEIGHT), past the landing,
         fallen short; a try that ends without the item (fallen short, or out of time, and not arrived) gives back what it paid
         and the next try begins. Called by _step_run_pay where its lines stood.
-        Reads from the step's record: n_seats, state, state_before, way_gained, way_pay_now, way_pays
+        Reads from the step's record: n_seats, state, state_before, way_gained, way_pays
         Changes in the step's record (in place): pay_game, reward
         Changes on the game: jrun_edge, jrun_f, jrun_lift, jrun_open, jrun_over, jrun_paid, jrun_past, jrun_spd, jrun_t, stats
             (and, through _jump_place, a new try's state)"""
@@ -421,7 +421,7 @@ class GameJumpsPart(GameJumpsPlanPart):
         seat_jump = self.jrun_k[jump_seats]
         takeoff, landing, pos = self.jump_a[seat_jump], self.jump_b[seat_jump], rec.state[jump_seats, :3]
         self.jrun_paid[jump_seats] += (
-            rec.way_pay_now[jump_seats] + RUN_SCALE * np.where(rec.way_pays[jump_seats], rec.way_gained[jump_seats], 0.0)
+            RUN_SCALE * np.where(rec.way_pays[jump_seats], rec.way_gained[jump_seats], 0.0)
         ).astype(np.float32)
         if JRUN_SPEED_BACK and getattr(self, "_speed_run_pay_now", None) is not None and len(self._speed_run_pay_now) == rec.n_seats:
             if getattr(self, "jrun_spd", None) is None or len(self.jrun_spd) != rec.n_seats:

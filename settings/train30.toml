@@ -64,9 +64,6 @@ head2_pg                     = 1.0                      # weight on head2's targ
 head2_v                      = 0.5                      # weight of head2's value loss (0.5 x squared error to its return) [weight on a loss term]
 
 
-[intent]
-intent_seek_w                = 1.0                      # pay per second of way gained to his chosen item = game INTENT_SEEK x this; sent to the simulators every rollout [factor on the game's INTENT_SEEK]
-
 [legs]
 legs_door_lr_scale           = 0.25                     # lr multiplier of the movement parts' group (legs_door, gate, motor) [factor on lr]
 legs_learn                   = 1.0                      # lr multiplier of the legs branch (legs.*) group; must be > 0 [factor on lr]
@@ -176,9 +173,9 @@ f30_level_min_frames         = 50                       # (owner 12-13, the buil
 f30_efp_w                    = 1.0                      # (card 3d; the builder's) weight of the every-frame part's own lesson (squared error on the worth / 100, cross entropy on the hit) [weight on a loss term]
 f30_aim_cost                 = 0.001                    # (card 3f, W-163) the shared aim's add, centred on each of turn and pitch, costs this x the sum of its 96 squares (a frame's mean) [weight on a loss term]
 f30_click_pull               = 0.01                     # (card 3f) the click trigger's pull toward where it started: this x the mean square of its two scores less their starting values [weight on a loss term]
-f30_read_pull                = 0.01                     # (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory, the every-frame part and the item picker's target layer: p -= lr x this x (p - where it started) [decoupled decay]
+f30_read_pull                = 0.01                     # (ANSWERS 3, card 3f) the reading layers, the side part's add to his memory and the every-frame part (3.0g H3: not the item picker's target layer): p -= lr x this x (p - where it started) [decoupled decay]
 f30_weapon_decay             = 0.01                     # (card 3f) the per-weapon layers of the aim and both triggers: p_w -= lr x this x (the share of his frames weapon w was in his hand this rollout) x p_w [decoupled decay]
-f30_readout_decay            = 0.01                     # (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the item picker's item facts (head2.xinp), the lever's fight facts (xin): plain decay [decoupled decay]
+f30_readout_decay            = 0.01                     # (card 3f; W-170 S5 item 8) the brain's new readout layers (ahead.x30f, the tracker's x30f), its shot count (belief.shots), the lever's fight facts (xin): plain decay (3.0g H3: not the item picker's item facts, head2.xinp) [decoupled decay]
 
 [g30]
 # (3.0g; docs/runs/3.0g/CARD.md, BUILD.md) the run's own hand-set values. Read by teacher/train/ppo_epoch30.py
@@ -215,4 +212,5 @@ g30_chooser_pull             = 0.2                      # (stage G3; the owner 1
 g30_critic_lr                = 0.0003                   # (stage G3; rule 11; the builder's value) the critic that sees the truth: its own Adam's learning rate (teacher/train/critic30g.py) [learning rate]
 g30_critic_share             = 0.25                     # (stage G3; the builder's value) the share of an update's learnt frames (the held-out seats left out) the critic is taught on, once each [share 0..1]
 g30_critic_mark              = 0.6                      # (stage H1; BUILD.md "The second build") the critic values nothing (the copies' cuts by his own value outputs, no credit term, no worth lesson) until the share of the short return's variance it explains on the held-out matches after an update's lesson reaches this; then for the rest of the run [share 0..1]
+g30_trip_keep                = 0.8                      # (stage H3; the builder's value) the gift copies' measure of each main weapon's worth (credit30g.TripWorth, the trip's pay W): the share of the earlier updates' sums kept each update (about the last five updates' gifts) [share 0..1)
 g30_critic_batch             = 4096                     # (stage G3; the builder's value) the critic's minibatch [frames]

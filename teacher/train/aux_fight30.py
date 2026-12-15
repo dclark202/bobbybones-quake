@@ -250,14 +250,14 @@ def fg_record_lever(ctx, FGR, agg):
         far_hits_min=round(float(R_[5] + R_[6]) / rmin_, 4) if len(R_) >= 7 else None,
         far_pay_got=round(float(R_[13]), 4) if len(R_) >= 15 else None,
         far_pay_lost=round(float(R_[14]), 4) if len(R_) >= 15 else None,
-        pickup_pays=int(RC_[0]), far_sightings=int(RC_[1]), far_sightings_rail_in_hand=int(RC_[2]),
+        far_sightings=int(RC_[1]), far_sightings_rail_in_hand=int(RC_[2]),
         long_line_pay_net=round(float(RC_[3]), 5), long_line_pay_size=round(float(RC_[4]), 5),
     )
     PT_ = np.asarray(ag_.get("pay_terms", np.zeros((3, len(E_.PAY_TERMS)))), np.float64)
     terms_ = {}
     if PT_.ndim == 2 and PT_.shape[1] == len(E_.PAY_TERMS):
         tot_ = max(1e-12, float(PT_[2].sum()))
-        for k_ in ("contest", "contest_sec", "rail_pick", "rail_line", "rail", "near_miss", "win_part", "dmg_dealt", "item_MH", "item_RA", "item_YA"):
+        for k_ in ("contest", "contest_sec", "rail_line", "rail", "near_miss", "win_part", "dmg_dealt", "item_MH", "item_RA", "item_YA"):
             if k_ in E_.PAY_TERMS:
                 j_ = list(E_.PAY_TERMS).index(k_)
                 terms_[k_] = dict(sum=round(float(PT_[0, j_]), 4), size=round(float(PT_[2, j_]), 4), share=round(float(PT_[2, j_]) / tot_, 5))

@@ -366,7 +366,7 @@ ST_JUMP_Z, ST_JUMP_V = 16.0, 10.0
 #                 SMALL_W. The mega, red and yellow armor as before. Counted: stats["pick23"] (by kind: pickups, points, pay).
 #   WAY23=1       THE WAY PAY'S WORTH (change 3): a trip's worth is what its pickup would pay him by the table at the moment of choice (the
 #                 mega, red and yellow armor: their points at ITEM_PT_LO / _HI; a weapon he lacks EZ_WPN x ITEM_PT_LO; ammo by its points;
-#                 a nearby row's own nr_pay), in place of item_reward x INTENT_VALUE; the enemy and the holding places stay unpaid. With
+#                 a nearby row's own nr_pay), in place of the old way's pay (deleted in 3.0g H3); the enemy and the holding places stay unpaid. With
 #                 the trainer's --intent-seek (2.3c: 0.5) as before: new ground of the trip's way, running best, given up = taken back.
 #   SMALL_W       (live, 1) the scale of every PICK23 pay and the nearby rows' worth (not the mega, red or yellow armor's).
 NEAR23 = False

@@ -65,7 +65,7 @@ class GameSetupArenaPart:
         Reads from the set-up's record: close_p, dmg_reward, drill_weapons, group, loadout, n_matches, seed, substeps
         Sets on the game: _level, acquire_frames, acquire_seat, acquired, aim_weapons, bot_p, close_p,
             contact_seat, ct_free, ct_in, dice_f, dice_key, dmg_reward, drill_mix, drill_mix_p, drill_p, drill_weapons, hold_ahead,
-            human_aim, hunt_t, intent_gone, item_reward, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
+            human_aim, hunt_t, intent_gone, item_run_p, kind, kind_p, load_sets, loadout, loadout_p, mix_first,
             mode, move_len, persona_force, persona_p, react_frames, react_seat, route_x, run_k, run_stuck, runner_p, sc_dir,
             sc_fwd, sc_jump, sc_look, sc_persona, sc_stuck, sc_t, sc_wpn, script, sg_spawn, spawn_yaw, spawns, stag_first,
             substeps, teach, teacher, vis_run, watch_t, wown_seat, x_goal, x_watch, xpts"""
@@ -88,7 +88,6 @@ class GameSetupArenaPart:
         # (machine gun + gauntlet) / every weapon. Sets are drawn per player at the start of each round.
         self.loadout_p = (0.4, 0.2, 0.2, 0.2)           # ..., and both players with the same single weapon
         self.load_sets = [None] * (su.group * su.n_matches)
-        self.item_reward = 0.0                          # optional shaping: reward per 100 points of health/armor picked up
         spawn_points = self.w.spawns()
         spawn_points = spawn_points + [ent for ent in self.w.entities if ent.get("classname") == "info_player_start" and "origin" in ent]
         self.spawns = np.array([ent["origin"] for ent in spawn_points], np.float32)
@@ -195,7 +194,7 @@ class GameSetupArenaPart:
         Reads from the set-up's record: n_matches
         Hands on: trigger_spots
         Sets on the game: drop_kn, drop_pos, drop_t, drop_w, item_def, item_pos, item_t, item_up, map_weapons, nI, pad_dest, pads,
-            pt_bal, rc_paid, slot_items, sm_bel, sm_g0, sm_ids, sm_open, sm_place_of, sm_places, sm_prev, sm_took, tele_in, tele_out, xslots"""
+            pt_bal, slot_items, sm_bel, sm_g0, sm_ids, sm_open, sm_place_of, sm_places, sm_prev, sm_took, tele_in, tele_out, xslots"""
         # the items, each dropped to the floor below it unless it is marked to hang (spawnflags 1)
         item_ents = [ent for ent in self.w.entities if ent.get("classname") in ITEM_DEFS and "origin" in ent]
         self.item_pos = np.array([ent["origin"] for ent in item_ents], np.float32).reshape(-1, 3)
@@ -256,7 +255,6 @@ class GameSetupArenaPart:
         self.pt_bal = np.zeros((self.n, 2), np.float64)      # (ITEM_DECAY) per player, health and armor: points paid above 100 not yet decayed
         #                                                      (3.0g G1a: made at set-up, not at any match's first pickup: a match's state
         #                                                      does not depend on what another match did)
-        self.rc_paid = np.zeros(self.n, bool)                # (RAIL_CHAIN) the rail's pickup pay given this life (made at set-up, as pt_bal)
         # teleporter entrances with their exits, and jump pads with where they throw (from the map's trigger brushes):
         # (kind: 1 a teleporter, 0 a pad; its place; where it takes him)
         su.trigger_spots = self.w.trigger_spots() if hasattr(self.w, "trigger_spots") else []

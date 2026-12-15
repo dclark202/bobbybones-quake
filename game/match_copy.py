@@ -40,6 +40,9 @@ HAND = {
     "kn_hit": "frame", "kn_subs": "frame", "kn_moves": "frame",   # (the frame's knockback: _step_move makes them)
     "item_rows._pk": "frame", "item_rows._heard_back": "frame",   # (the frame's pickups and returns: emptied by observe()'s update)
     "_cf_s0": "frame", "_cf_kept": "frame",                  # (the aim label's frame-start hand and the frame's hand noise: _cf_begin)
+    "trip_pick": "frame", "trip_pick_seat": "frame",         # (3.0g H3: the frame's big pickups, made in _big_seq and read by _step_trip_pay)
+    # ---- (3.0g H3) the trip's pay: each seat's potential held (copied with its match), the trainer's measure (every match alike)
+    "trip_phi": "seat@0", "trip_meas": "game",
     # ---- caches of a pure function (keyed by an object's identity or a standing point): the same answer for any match
     "_en_row_cache": "game", "_en_ways_tables": "game", "_pvs_key": "game",
     "_sm_facts_held": "game",                                # (the small items' places' facts: the map's, held read-only)

@@ -288,30 +288,22 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
         Changes on the game: bare_t, stats, ws_flat"""
         pay_game = rec.pay_game
         self._ps("stack_diff", rec.reward)
-        if STACK_PAY or STACK_WPN or STACK_BARE or STACK_LOW:   # pay for the stack he keeps (see STACK_PAY)
+        if STACK_BARE:                                       # the cost of holding none of the big three (see STACK_BARE; 3.0g H3: the
+            #                                                  stack's pays at zero, STACK_PAY, STACK_WPN and STACK_LOW, deleted, rule 7)
             paid = (rec.seat_kind == NORMAL) & (self.hp > 0) & (self.script == 0) & (self.run_k < 0)
             big_weapons = self.has[:, [RL, LG, RG]].sum(1)
             stack_over = (_clip(self.hp - 100.0, 0.0, 100.0) + _clip(self.armor, 0.0, 100.0)) / 200.0
             if getattr(self, "bare_t", None) is None or len(self.bare_t) != len(self.hp):
                 self.bare_t = np.zeros(len(self.hp), np.float32)       # seconds of this life without a big weapon
             self.bare_t = np.where(paid & (big_weapons == 0), self.bare_t + DT, 0.0).astype(np.float32)
-            low = _clip((STACK_LOW_AT - (self.hp + self.armor)) / STACK_LOW_AT, 0.0, 1.0)
-            stack_pay = (
-                STACK_PAY * stack_over
-                + STACK_WPN * big_weapons / 3.0
-                - STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP)
-                - STACK_LOW * low
-            ) * (DT / 60.0)
+            stack_pay = -STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) * (DT / 60.0)
             rec.reward += np.where(paid, stack_pay, 0.0)
             pay_game += np.where(paid, stack_pay, 0.0)
             self.stats["stack_frames"] += int(paid.sum())
             self.stats["stack_over"] += float(stack_over[paid].sum())
             self.stats["stack_big"] += float(big_weapons[paid].sum())
             self.stats["stack_bare"] += int((paid & (big_weapons == 0)).sum())
-            self.stats["stack_low"] += int((paid & (low > 0)).sum())
-            self.stats["stack_cost"] += (
-                float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP) + STACK_LOW * low)[paid].sum()) * DT / 60.0
-            )
+            self.stats["stack_cost"] += float((STACK_BARE * np.minimum(STACK_BARE_MAX, self.bare_t / STACK_BARE_RAMP))[paid].sum()) * DT / 60.0
         self._ps("stack_keep", rec.reward)
         self._drops_step(rec.reward)                          # weapons that dead players left (every frame: 3.0g G1a, an empty slot's clock
         #                                                      0 whatever another match left)

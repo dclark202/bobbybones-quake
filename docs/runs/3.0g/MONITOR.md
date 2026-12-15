@@ -38,6 +38,13 @@ the clock stops it between).
 | (H1) The policy's frozen weapon key rows (0), its turn and pitch rows and the fire add from their start | `d30g.rows.{weapon_key,turn_pitch,fire_add}` |
 | (H1) The head's gradient from a copy slot's frames (0) | `d30g.real_only.*.copy_slot`, `d30g.real_only.lever_events_copy_slot` |
 | The item picker's target shares and its largest raw score | `d30f.weapons.target_of_readings.*`; `d30g.en_contact` (alarm under 0.10); the raw score: `pull.max` |
+| (H3) Fetching: the price by weapon | `d30g.trip.price.<w>.{mean,median}` (the item picker's price input on his real alive frames lacking the weapon; the pickup review's mark for update 10: rl and rg over +0.05) |
+| (H3) The weapon's worth W in the trip's pay | `d30g.trip.worth.<w>.{measure,gift_moments,gift_mean}` (the gift copies' measure, none before the critic's mark), `d30g.trip.worth.<w>.{W_lacking,W_at_pickup}` (W in the game), `d30g.trip.worth.fed` |
+| (H3) The trip's pay a player-minute by weapon | `d30g.trip.pay_min.<w>.{toward,back,pickup}` (rises, falls, at the pickup: W less the potential held) |
+| (H3) Pickups a player-minute of a weapon he lacked | `d30g.trip.pickups_min.<w>.{all,first,second,third}` by weapon and his order; all weapons by order `big_seq.pickups_per_player_min` (the card: third weapon at least 0.35 by update 10) |
+| (H3) Pickups with the price high against low | `d30g.trip.by_price.<w>.{split,high,low,high_n,low_n}` (a minute of his frames lacking it, split at the price's median) |
+| (H3) The pads' belief against the truth | `d30g.trip.pad_belief.<w>.{accuracy,believed_up,up,frames}` |
+| (H3) His target's shares | `intent.share.{MH,RA,RL,RG,LG,EN}` |
 | Record (not under 40%) | `summary.win_rate` (rule 18: flagged at once) |
 | Lightning beyond its reach owning rail or rockets (3.0d's end 72%) | check `summary.seats.he.weapons.lightning_far_owning_rail_or_rockets` beside the opponent's |
 | Rockets and rail share of frags (3.0d's end 7.2%, 0%) | check `summary.seats.he.weapons.frag_share.{rl,rg}` |

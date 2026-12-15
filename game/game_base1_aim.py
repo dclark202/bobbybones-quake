@@ -30,15 +30,15 @@ LOADOUTS = {   # weapons owned at spawn, ammo
 # forward, strafe, vertical (none / jump / crouch), turn, pitch, fire, weapon (keep/...), walk
 # Intention (2026-10-06, v8): an explicit choice of what to go for (v8: read once a second and held in between; 3.0f S0: that
 # reading and the hold are deleted, intend() reads it at his keep readings, five a second, see below): nothing, the mega, the red armor, the rocket launcher, the railgun, the lightning
-# gun. Changing it costs INTENT_SWITCH. Travel toward the chosen item pays (env.intent_seek per second of the way
-# gained, while the item is up or comes up before he gets there), taking it pays env.item_reward. The choice is an
+# gun. Changing it costs INTENT_SWITCH. (3.0g H3: the way's pay to the chosen item, env.intent_seek x env.item_reward, both
+# deleted at zero with ITEM_REWARD and INTENT_SEEK; the trip to a main weapon he lacks is paid by its own potential.) The choice is an
 # input back to him, with the way to it, so "follow the arrow" is easy and "which arrow" is the decision.
 # (Corrected 2026-12-05: the above is v8's design. What runs now: with the trainer's held draw (--held 1, HELD_G; 2.1c on, 3.0a
 # at HELD_G 1) the keep column makes every head tick (every HEAD_EVERY = 8 frames, five a second) a reading (3.0f S0: the lock
 # rule of a seat with no keep column deleted: such a seat is read every frame), and the target changes there when his scores plus the
 # trip's held random numbers put another first (intend()). INTENT_SWITCH is unset 0.02 but 0 since 1.5a (3.0a: 0). The
-# travel pay is intent_seek x item_reward x the item's INTENT_VALUE: 3.0a's command has --item-reward 0, so the way and
-# the pickup pay nothing through it; items are paid by the point (ITEM_PT_LO / ITEM_PT_HI) and BIG_PICK_SEQ.)
+# travel pay was intent_seek x item_reward x the item's INTENT_VALUE, 0 from 3.0a on, deleted in 3.0g H3; items are paid by the
+# point (ITEM_PT_LO / ITEM_PT_HI) and BIG_PICK_SEQ with its trip, BIG_TRIP_CAP.)
 INTENTS = ("none", "MH", "RA", "RL", "RG", "LG", "YA", "YA2", "EN",   # (v13: the yellow armors, up to two a map; the pros take them most of all)
            "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8")                # (TARGETS: the map's holding places, see below)
 # "EN" (FIGHT_TARGET; owner, 2026-10-11: "'fight' is a target"): the enemy. Until then every target was an item, so his
@@ -251,8 +251,8 @@ assert 0.0 <= NEAR_PAY <= 10.0 and max(P_RADIUS.values()) < NEAR_OUT <= 600.0, "
 #   The pay terms "contest" (the pickup's, the free pickup's, the steal) and "contest_sec" (by the second), with the switch only. Counters
 #   stats["contest"] (CB_COLS). Live CONTEST_W (0 .. 1) and CEDE_W (0 .. 0.5). Off: the simulator as before, to the bit.
 # RAIL_CHAIN=1 (change 1b; the owner, 11-18: "Pay him to pickup and own the rail. Pay him to have it out when the enemy is suspected far away
-# and in possible sightlines"): RAIL_PICK_PAY (0.15, live) when he takes a railgun while he holds none, once a life, zero-sum as every item's
-# pay (the term "rail_pick"); RAIL_LINE_PAY (0.10, live) at the pre-aim pay's own event (a fresh sighting) from beyond RAIL_LINE_D (768)
+# and in possible sightlines"): (3.0g H3, rule 7: its pickup pay RAIL_PICK_PAY, at zero, deleted with its code and its term "rail_pick";
+# the rail's pickup is paid by BIG_PICK_SEQ and its trip, BIG_TRIP_CAP) RAIL_LINE_PAY (0.10, live) at the pre-aim pay's own event (a fresh sighting) from beyond RAIL_LINE_D (768)
 # units: RAIL_LINE_PAY x (his pre-aim grade with the railgun in his hand, else 0, less the enemy's the same), zero-sum (the term "rail_line";
 # PREAIM_PAY beside it unchanged). The far-rail pay is RAIL_FAR_PAY's (its own switch, live).
 CONTEST = S.CONTEST
@@ -273,11 +273,10 @@ CB_COLS = ("enemy big pickups (his counted seats' enemy)", "of them under pressu
 CB_BCOLS = ("rl", "gl", "pg")                               # (stats["contest_burst"] [3 weapons, 2: in view / out of view, 3: near an item up,
 #                                                             about to come up (4 s), just taken (4 s)]: his bursts within CB_NEAR of an item)
 RAIL_CHAIN = S.RAIL_CHAIN
-RAIL_PICK_PAY = S.RAIL_PICK_PAY
 RAIL_LINE_PAY = S.RAIL_LINE_PAY
 RAIL_LINE_D = 768.0
 assert 0.0 <= CONTEST_W <= 1.0 and 0.0 <= CEDE_W <= 0.5, "CONTEST_W within 0 .. 1, CEDE_W within 0 .. 0.5"
-assert 0.0 <= RAIL_PICK_PAY <= 1.0 and 0.0 <= RAIL_LINE_PAY <= 1.0, "RAIL_PICK_PAY and RAIL_LINE_PAY within 0 .. 1"
+assert 0.0 <= RAIL_LINE_PAY <= 1.0, "RAIL_LINE_PAY within 0 .. 1"
 # (2.2d, docs/runs/2.2/2.2d/CARD.md "What is added": logging only; none of it reaches his play or his pay)
 # CONTEST_LOG=1 (with CONTEST=1): THE CONTEST PAY'S COUNTERS ONLY. Every transfer of the contest pay is exactly 0.0 (at the pickup, the free
 #   pickup's charge, the steal, by the second): nothing is added to the frame's pay, to r_long or to the terms "contest" and "contest_sec"
@@ -309,18 +308,13 @@ AHEAD_IN = True
 # hands' and every learner's) is the judge WITH the items (wh_raw), not the item-blind judge (wb_raw). Off: as before, to the bit
 JUDGE_PAY = S.JUDGE_PAY
 # (12:50; its hold, INTENT_HOLD, deleted in 3.0f S0) A choice holds unless the item was taken or he died;
-# the way to the chosen item is worth its pickup (INTENT_VALUE x env.item_reward), paid in parts as the way is gained,
-# so a whole trip never pays more than the item itself.
 # Pay for keeping a stack (owner, 2026-10-07: "good players maintain stack; bad players spawn and immediately start
-# fighting"). Paid every second of a normal game while alive, in frags a minute at full value: STACK_PAY for health
-# above 100 and armor (each counted to 100, half each), STACK_WPN for the big weapons in hand (rockets, lightning, rail:
-# a third each). Costs: STACK_BARE while he holds none of the three, growing with the time he has gone without (nothing
-# at the spawn, the full rate after STACK_BARE_RAMP seconds, on up to STACK_BARE_MAX times it); STACK_LOW while health
-# and armor together are under STACK_LOW_AT (one rail shot kills), in proportion to how far under. All zero by default.
-STACK_PAY = S.STACK_PAY
-STACK_WPN = S.STACK_WPN
+# fighting"). Paid every second of a normal game while alive, in frags a minute at full value. A cost, STACK_BARE, while he
+# holds none of the three big weapons, growing with the time he has gone without (nothing at the spawn, the full rate after
+# STACK_BARE_RAMP seconds, on up to STACK_BARE_MAX times it). (3.0g H3, rule 7: the stack's pays that sat at zero, STACK_PAY for
+# health above 100 and armor, STACK_WPN for the big weapons in hand, STACK_LOW for a stack under STACK_LOW_AT, deleted with their
+# code; STACK_LOW_AT stays: the walking teacher and the drills read it.)
 STACK_BARE = S.STACK_BARE
-STACK_LOW = S.STACK_LOW
 STACK_BARE_RAMP, STACK_LOW_AT = 5.0, 70.0
 STACK_BARE_MAX = S.STACK_BARE_MAX   # (v0.3.1's pay, the owner 2026-10-15: 1 = a steady bleed, capped)
 # v0.3.1's pay (the owner, 2026-10-15 evening, after his play test: "a bot that doesn't want to fight"), all off by default:
@@ -343,6 +337,23 @@ BIG_ONCE = S.BIG_ONCE
 #           (Corrected 2026-12-05: with SMALL_ZERO=1 (v0.5.0 on, 3.0a included) the enemy IS charged the same amount: the pay
 #           is zero-sum, see SMALL_ZERO and the pickup code. "Nothing taken from the enemy" holds only with SMALL_ZERO off.)
 BIG_PICK_SEQ = tuple(float(x_) for x_ in (S.BIG_PICK_SEQ).split(",") if x_.strip())
+# (3.0g H3; BUILD.md "The second build", H3; the owner 12-14, W-198: "the pickup pay of a main weapon he lacks spread over the trip to its
+#           pad, as the judge already does for the mega and the red armor") THE TRIP'S PAY. A pickup of the big three by order pays W, the
+#           weapon's worth for him now: the larger of its pay by order (BIG_PICK_SEQ) and the trainer's running measure of what the gift
+#           copies showed that weapon to be worth (set_trip_worth; none until the critic has passed its mark), the measure capped at
+#           BIG_TRIP_CAP. For each of the three he does not own in this life (alive, in a normal round), a potential: his chance to reach
+#           its pad first (win_judge.race_p, the judge's own chance for the mega and the red armor, on the truth: both players' walks on
+#           the route field, the pad up or the seconds until it is back; the best of the weapon's pads) x W; each frame pays the change
+#           of the potential (0 where he owns it, is dead, or the round has ended: a round's end pays minus what was held), the pickup
+#           itself pays W. So a trip that ends in the pickup pays W in total, a walk there and back pays 0, and the enemy taking it or the
+#           pad going down takes back what the trip had paid. Zero-sum as BIG_PICK_SEQ (SMALL_ZERO: the enemy loses as much). The truth is
+#           read in the pay only, never in his inputs. The term "big_trip"; counters stats["trip"] (game_pay_items._step_trip_pay).
+BIG_TRIP_CAP = S.BIG_TRIP_CAP
+TRIP_ORDER = (0, 2, 1)                                      # (big_got's order rocket launcher, lightning gun, railgun -> the price's: rl, rg, lg)
+TRIP_COLS = ("paid toward (the potential's rises)", "paid back (its falls)", "paid at the pickup (W less the potential held before it)",
+             "pickups of it while he lacked it", "of them his first of the three", "his second", "his third", "W paid at those pickups",
+             "seat-frames he lacked it (alive, a normal round)", "W summed on those frames")
+assert 0.0 <= BIG_TRIP_CAP <= 1.0, "BIG_TRIP_CAP within 0 .. 1"
 ITEM_FLAT = {k_: float(v_) for k_, v_ in (x_.split(":") for x_ in (S.ITEM_FLAT).split(",") if ":" in x_)}
 # The walking teacher inside normal games (the fallback of 2026-10-07, off by default): while he holds none of the big
 # weapons or is under STACK_LOW_AT, and no enemy is in view, the keys that walk to what the item rule names (intent_rule)

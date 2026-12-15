@@ -256,8 +256,8 @@ def _f30_decays(ctx, u):
     steps the aim label pushed on their output only (_aim_pull_rows, u.AIM_RAN); (H1) the hold trigger's fire add (g30_fire_pull:
     G30_FIRE_PULL_PFX) and the policy's turn and pitch rows (g30_pi_aim_pull: PI_AIM_ROWS) toward where they started, every step; the pull
     toward where each other part started (f30_read_pull: setup_net30.F30_PULL_PFX); the click trigger's per-weapon layers by
-    f30_weapon_decay x the share of his frames that weapon was in his hand this rollout; the brain's new readout layers and the item
-    picker's item facts plain (f30_readout_decay)"""
+    f30_weapon_decay x the share of his frames that weapon was in his hand this rollout; the brain's new readout layers plain
+    (f30_readout_decay; 3.0g H3: not the item picker's item facts' layer)"""
     a, pol = ctx.a, ctx.pol
     lr_ = {id(p_): g_["lr"] for g_ in ctx.opt.param_groups for p_ in g_["params"]}
     with torch.no_grad():
@@ -280,8 +280,8 @@ def _f30_decays(ctx, u):
                 r_.sub_(lr * float(a.g30_pi_aim_pull) * (r_ - ctx.F30_ANCHOR[G30_PI_ANCHOR[n_]]))
             elif n_ in ctx.F30_ANCHOR:
                 p_.sub_(lr * float(a.f30_read_pull) * (p_ - ctx.F30_ANCHOR[n_]))
-            elif n_.startswith(("ahead.x30f.", "belief.shots.", "head2.xinp.")):
-                p_.mul_(1.0 - lr * float(a.f30_readout_decay))
+            elif n_.startswith(("ahead.x30f.", "belief.shots.")):   # (3.0g H3: the item picker's item facts' layer, head2.xinp, not
+                p_.mul_(1.0 - lr * float(a.f30_readout_decay))   # decayed: it reads the price and the pads)
         sh_ = u.F30_WSHARE
         for n_ in ("v3.click.fire_w", "v3.click.fire_b"):   # (3.0g G3: the aim's in the pull; H1: the hold trigger's in its pull)
             p_ = pol.move_aim.get_parameter(n_)

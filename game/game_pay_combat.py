@@ -126,25 +126,6 @@ class GamePayCombatPart:
         R_[4] += float(np.abs(pl_[c2_]).sum())               # (... its size)
         return d_
 
-    def _rc_pick(self, i, reward, r_long):
-        """(RAIL_CHAIN) player i took a railgun while he held none: RAIL_PICK_PAY, once a life, zero-sum (the others lose as much)"""
-        if getattr(self, "rc_paid", None) is None or len(self.rc_paid) != self.n:
-            self.rc_paid = np.zeros(self.n, bool)
-        i = int(i)
-        if self.rc_paid[i] or RAIL_PICK_PAY <= 0:
-            return
-        self.rc_paid[i] = True
-        p_ = float(RAIL_PICK_PAY)
-        reward[i] += p_
-        r_long[i] += p_
-        self._pt("rail_pick", i, p_)
-        R = self.stats.setdefault("rail_chain", np.zeros(6))
-        R[0] += float(self.script[i] == 0 and bool(self._counted(i)))
-        for o_ in self._mates(i):
-            reward[o_] -= p_
-            r_long[o_] -= p_
-            self._pt("rail_pick", o_, -p_)
-
     # ---------------------------------------------------------------- (2.2d) two log lines (RAIL_WOULD, FREE_SEE): read only, never paid
     def _free_see(self, j, it, dj, s):
         """(FREE_SEE, from _cb_pick at a free big pickup of the enemy) player j's clear line from his eye to item it's place + 16 units up now;

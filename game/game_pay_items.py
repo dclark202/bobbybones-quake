@@ -70,7 +70,7 @@ class GamePayItemsPart:
         gain = max(0.0, min(float(cap), cur + float(val)) - cur)
         if gain <= 0.0:
             return 0.0
-        pay_ = self.item_reward * gain / 100.0
+        pay_ = 0.0                                           # (3.0g H3: ITEM_REWARD's points pay deleted, rule 7)
         if ITEM_PT_LO > 0:
             lo_ = min(max(0.0, 100.0 - cur), gain)
             fl_r = lo_ * ITEM_PT_LO + (gain - lo_) * ITEM_PT_HI
@@ -398,7 +398,9 @@ class GamePayItemsPart:
 
     def _big_seq(self, i, b_, had):
         """(BIG_PICK_SEQ) player i picks up the big weapon b_ (0 rocket launcher, 1 lightning gun, 2 railgun; had: he held
-        it before the pickup): the pay by order, and the weapon marked as got this life"""
+        it before the pickup): the pay, and the weapon marked as got this life. (3.0g H3) The pay is the weapon's worth W for him now
+        (_big_worth: the pay by order, or the gift copies' measure where larger); the trip's potential he held for it is taken back
+        by _step_trip_pay on this frame, so the trip and its pickup pay W in total"""
         st = self.stats.get("big_seq")
         if st is None:                                       # (also when turned on by live.json in a running simulator)
             st = self.stats["big_seq"] = np.zeros(6)
@@ -408,7 +410,129 @@ class GamePayItemsPart:
         if own_[b_]:
             return 0.0
         k_ = int(own_.sum())                                 # the big ones he had before: 0 = this is his first
-        p_ = float(BIG_PICK_SEQ[k_]) if k_ < len(BIG_PICK_SEQ) else 0.0
+        p_ = float(self._big_worth(np.array([k_]), b_)[0])
         st[k_] += 1
         st[3 + k_] += p_
+        self.trip_pick.append((int(i), int(b_), int(k_), p_))   # (3.0g H3: this frame's pickups, read by _step_trip_pay)
         return p_
+
+    # ---------------------------------------------------------------- (3.0g H3) the pickup pay of a main weapon he lacks spread over its trip
+    def _trip_setup(self):
+        """(3.0g H3) the trip's state: the potential each seat held last frame for each of the big three (trip_phi [n, 3], in big_got's
+        order: rocket launcher, lightning gun, railgun), the trainer's measure of each weapon's worth from the gift copies (trip_meas [3],
+        nan: none), this frame's pickups (trip_pick) and each seat's lacked weapon taken this frame (trip_pick_seat [n]: 0 rocket
+        launcher, 1 railgun, 2 lightning gun, the price's order, teacher/fill30f.PRICE_W; -1 none)"""
+        self.trip_phi = np.zeros((self.n, 3), np.float64)
+        self.trip_meas = np.full(3, np.nan, np.float64)
+        self.trip_pick = []
+        self.trip_pick_seat = np.full(self.n, -1, np.int8)
+        self.stats.setdefault("trip", np.zeros((3, len(TRIP_COLS)), np.float64))
+        self.stats.setdefault("pad_bel", np.zeros((3, 4), np.float64))
+
+    def set_trip_worth(self, meas):
+        """(3.0g H3) the trainer's measure of what the gift copies showed each main weapon to be worth (rocket launcher, railgun, lightning
+        gun: the price's order; None or nan: none, the worth is the pay by order), sent each update; kept in big_got's order"""
+        m = np.full(3, np.nan, np.float64)
+        if meas is not None:
+            v = np.asarray(meas, np.float64)
+            for j_, w_ in enumerate((RL, RG, LG)):
+                m[(RL, LG, RG).index(w_)] = v[j_]
+        self.trip_meas = m
+        return self.trip_meas.copy()
+
+    def _big_worth(self, k, b_):
+        """(3.0g H3) W, big weapon b_'s worth for players who own k [m] of the big three: the larger of its pay by order (BIG_PICK_SEQ[k],
+        0 past its end) and the gift copies' measure (trip_meas, capped at BIG_TRIP_CAP; none: the pay by order alone)"""
+        k = np.asarray(k, np.int64)
+        seq = np.asarray(BIG_PICK_SEQ + (0.0,) * 4, np.float64)[np.minimum(k, len(BIG_PICK_SEQ))]
+        m = float(self.trip_meas[b_]) if getattr(self, "trip_meas", None) is not None else float("nan")
+        if np.isfinite(m):
+            return np.maximum(seq, min(float(BIG_TRIP_CAP), m))
+        return seq
+
+    def _trip_chance(self):
+        """(3.0g H3) [n, 3] each player's chance to reach the pad of each of the big three first (big_got's order), the judge's chance for
+        the mega and the red armor (win_judge.race_p with the items' judge's fit, ji_P), on the truth: his and the enemy's seconds of
+        walking on the route field (a dead player: his respawn's wait + the fit's dead_walk; no way: the fit's far), the pad up (0) or its
+        seconds until it is back; the best of the weapon's pads; 0 where the map has none or neither player can reach it"""
+        import win_judge as wj_
+        n = self.n
+        out = np.zeros((n, 3), np.float64)
+        R = self.route
+        if R is None or not self.route_goal:
+            return out
+        if self.ji_P is None:
+            raise ValueError("BIG_PICK_SEQ's trip pay reads the items' judge's chance (JUDGE_ITEMS with WIN_JUDGE): the game has none")
+        far_ = float(self.ji_P.get("far", 60.0))
+        dw_ = float(self.ji_P.get("dead_walk", 8.0))
+        m = np.arange(n) // (self._others_arr().shape[1] + 1)
+        en = self._others_arr()[:, 0]
+        nh = R.locate(self.state[:, :3].astype(np.float32))
+        dead_ = (self.hp <= 0) | (self.rsp_wait > 0)
+        for b_, w_ in enumerate((RL, LG, RG)):
+            lab_ = WEAPONS[w_].upper()
+            for g_, (l_, it_) in enumerate(zip(self.route_goal, self.route_item)):
+                if l_ != lab_:
+                    continue
+                tsp = np.where(self.item_up[m, it_], 0.0, self.item_t[m, it_]).astype(np.float64)
+                wt_ = np.asarray(R.T[g_, nh], np.float64)
+                walk = np.where(wt_ < 1e4, np.minimum(wt_, far_), far_)
+                walk = np.where(dead_, np.minimum(np.asarray(self.rsp_wait, np.float64) + dw_, far_), walk)
+                p_ = wj_.race_p(walk, walk[en], tsp, self.ji_P, far_)
+                p_ = np.where((walk < far_) | (walk[en] < far_), p_, 0.0)
+                out[:, b_] = np.maximum(out[:, b_], p_)
+        return out
+
+    def _step_trip_pay(self, rec):
+        """(3.0g H3; BIG_PICK_SEQ, BIG_TRIP_CAP: see game_base1_aim) the trip's pay of this frame: for each player and each of the big three
+        he does not own in this life, alive in a normal round (not in a run), the potential his chance to reach its pad first x W
+        (_trip_chance, _big_worth); a player whose round ended this frame holds 0 (a round's end pays minus what was held; the new round's
+        potential is paid from its first frame). Pays the potential's change since the last frame (a pickup's own W is paid by the pickup,
+        _big_seq), zero-sum (SMALL_ZERO: the others lose as much); the term "big_trip". Counters stats["trip"] [3, TRIP_COLS] (every seat,
+        as big_seq's; the price's order: rocket launcher, railgun, lightning gun) and trip_pick_seat for the trainer's readouts.
+        Reads from the step's record: done, pay_game, reward, seat_ids. Changes on the game: stats, trip_phi, trip_pick, trip_pick_seat"""
+        n = self.n
+        picked = self.trip_pick
+        self.trip_pick = []
+        self.trip_pick_seat[:] = -1
+        if not BIG_PICK_SEQ:
+            return
+        G_ = self._others_arr().shape[1] + 1
+        m = np.arange(n) // G_
+        own = self.big_got[:n] | self.has[:n][:, [RL, LG, RG]]
+        alive = (self.hp[:n] > 0) & (self.rsp_wait[:n] <= 0)
+        live = alive & (self.kind[m] == NORMAL) & (self.run_k[:n] < 0) & ~np.asarray(self.jrun[:n], bool) & ~(rec.done[:n] > 0)
+        k = own.sum(1)
+        W = np.stack([self._big_worth(k, b_) for b_ in range(3)], 1)
+        phi = np.where(live[:, None] & ~own, self._trip_chance() * W, 0.0)
+        pay = phi - self.trip_phi
+        self.trip_phi = phi
+        tot = pay.sum(1)
+        if np.any(tot != 0.0):
+            rec.reward[:n] += tot
+            rec.pay_game[:n] += tot
+            self._pt("big_trip", rec.seat_ids, tot)
+            if SMALL_ZERO:                                   # (SMALL_ZERO) the others lose as much
+                for c_ in range(G_ - 1):
+                    o_ = self._others_arr()[:, c_]
+                    np.subtract.at(rec.reward, o_, tot)
+                    np.subtract.at(rec.pay_game, o_, tot)
+                    self._pt("big_trip", o_, -tot)
+        st = self.stats["trip"]
+        at_pick = np.zeros((n, 3), bool)
+        for (i_, b_, k_, p_) in picked:                      # (the readouts: the price's order rocket launcher, railgun, lightning gun)
+            j_ = TRIP_ORDER[b_]
+            at_pick[i_, b_] = True
+            st[j_, 2] += p_ + float(pay[i_, b_])             # (the pickup's frame: W less the potential held before it)
+            st[j_, 3] += 1.0
+            st[j_, 4 + min(k_, 2)] += 1.0
+            st[j_, 7] += p_
+            self.trip_pick_seat[i_] = j_
+        for b_ in range(3):
+            j_ = TRIP_ORDER[b_]
+            p_ = np.where(at_pick[:, b_], 0.0, pay[:, b_])
+            st[j_, 0] += float(p_[p_ > 0].sum())
+            st[j_, 1] += float(p_[p_ < 0].sum())
+            lk_ = live & ~own[:, b_]
+            st[j_, 8] += float(lk_.sum())
+            st[j_, 9] += float(W[lk_, b_].sum())

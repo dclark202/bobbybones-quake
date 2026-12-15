@@ -425,7 +425,7 @@ class TorchSide:
             self.k_r = torch.zeros_like(self.k_r)             # the item picker's tick with the brain's: the next frame is a keep reading
             if tick:
                 sb = self.BS.s
-                x30h = (T_(R_.h2_seat()) if (self.f30 and head2_.has_x30f(net.head2)) else None)   # (3.0f) the item facts (the
+                x30h = (T_(R_.h2_seat(F_["pad"], self.H2L["x30f_seat"])) if (self.f30 and head2_.has_x30f(net.head2)) else None)   # (3.0f) the item facts (the
                 #                                              rollout's rule: none, read as zeros, where the side part does not play)
                 u2 = head2_.feats(self.H2L, hands=h, ctrl=head2_.control_t(net, sb, head2_.ctrl_src(self.H2L)),
                                   goal=head2_.goal_u(self.H2L, k7, hon_prev), brain=sb, trk=o1, trz=o2, ahead=ah, obs=x, x30f=x30h)
@@ -529,7 +529,8 @@ class TorchSeats:
                     pol.gs = pol.gs | gs_[seats]             # (a game's start: the price's and the stack's reset)
                     pol.f30_in = dict(A=seat30f.game_arrays(env, seats), yaw=yaw_[seats], pitch=pit_[seats], lost=lost_[seats],
                                       shots=None if shots_ is None else shots_[seats], alive=np.asarray(env.hp[:n])[seats] > 0,
-                                      in_view=np.asarray(env.visible, bool)[:n][seats])
+                                      in_view=np.asarray(env.visible, bool)[:n][seats],
+                                      pad=seat30f.pad_belief(env, seats))   # (3.0g H3: the item picker's pads, his own item belief)
         grp = []
         for i, (seats, pol) in enumerate(self.sides):
             obs_ = pol.statement.flatten(groups)[seats]

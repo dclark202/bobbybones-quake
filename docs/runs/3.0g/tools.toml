@@ -68,6 +68,14 @@ update = [
   "d30f.weapons.target_of_readings.{MH,RA,RL,RG,LG,EN}",
   "d30.played_vs_learner_logp.{mean_err,max_err}",
   "d30g.copies.lp_copy.max_err",
+  "d30g.trip.price.{rl,rg,lg}.mean",
+  "d30g.trip.worth.{rl,rg,lg}.{measure,W_lacking}",
+  "d30g.trip.pay_min.{rl,rg,lg}.{toward,back,pickup}",
+  "d30g.trip.pickups_min.{rl,rg,lg}.{all,third}",
+  "d30g.trip.by_price.{rl,rg,lg}.{high,low}",
+  "d30g.trip.pad_belief.{rl,rg,lg}.accuracy",
+  "big_seq.pickups_per_player_min",
+  "intent.share.{MH,RA,RL,RG,LG,EN}",
   "kl",
   "sps",
 ]
@@ -106,6 +114,13 @@ all_30g = [
   "d30g.weapons.owning_loaded.{rl,rg,lg,all_three}",
   "d30g.weapons.{rail_shots_a_minute_owning_rail,rocket_shots_a_minute_owning_rockets,lightning_ticks_a_second_in_reach,owning_lightning_dry,damage_taken_a_second_enemy_lightning,enemy_lightning_frames}",
   "d30g.weapons.hit_rate.{rl,lg,mg,sg,pg}",
+  "d30g.trip.price.{rl,rg,lg}.{mean,median,frames}",
+  "d30g.trip.worth.{rl,rg,lg}.{measure,gift_moments,gift_mean,W_lacking,W_at_pickup}",
+  "d30g.trip.worth.fed",
+  "d30g.trip.pay_min.{rl,rg,lg}.{toward,back,pickup}",
+  "d30g.trip.pickups_min.{rl,rg,lg}.{all,first,second,third}",
+  "d30g.trip.by_price.{rl,rg,lg}.{split,high,low,high_n,low_n}",
+  "d30g.trip.pad_belief.{rl,rg,lg}.{accuracy,believed_up,up,frames}",
 ]
 # the hourly line's key numbers (the last update's record)
 key = [

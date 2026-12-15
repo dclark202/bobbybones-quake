@@ -28,15 +28,15 @@ PAY_SPLIT = S.PAY_SPLIT
 WIN_SHADOW = S.WIN_SHADOW
 PAY_TERMS = ("jerk", "hop", "blind_fire", "move_round", "course", "shot_price", "blind_rocket",
              "dmg_dealt", "dmg_taken", "high", "rail", "style", "item_MH", "item_RA", "item_YA", "item_flat_other", "big_order",
-             "item_points", "item_loss", "items_other", "item_seek", "way", "way_claw", "speed", "speed_run", "intent_switch",
+             "items_other", "item_seek", "way_claw", "speed", "speed_run", "intent_switch",
              "runs", "stack_diff", "stack_keep", "drops", "know", "frag", "death", "deaths_other", "win_pay", "watch", "preaim",
-             "lg_quiet", "win_part", "item_decay", "edge", "cover")
+             "lg_quiet", "win_part", "item_decay", "edge", "cover", "big_trip")
 if NEAR_MISS:                                               # (2.2b) the near miss's own term, with the switch only (the list as before without it)
     PAY_TERMS = PAY_TERMS + ("near_miss",)
 if CONTEST:                                                 # (2.2c) the contest pay's terms, with the switch only
     PAY_TERMS = PAY_TERMS + ("contest", "contest_sec")
-if RAIL_CHAIN:                                              # (2.2c) the rail chain's terms, with the switch only
-    PAY_TERMS = PAY_TERMS + ("rail_pick", "rail_line")
+if RAIL_CHAIN:                                              # (2.2c) the rail chain's term, with the switch only (3.0g H3: "rail_pick" deleted)
+    PAY_TERMS = PAY_TERMS + ("rail_line",)
 PT_IX = {k_: i_ for i_, k_ in enumerate(PAY_TERMS)}
 WS_COLS = ("his shadow WIN_PAY in games, summed", "its size", "his flat frag pay in games, summed", "its size", "his frames in games",
            "his games' frags (+1) and deaths (-1) counted")

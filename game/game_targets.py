@@ -19,7 +19,7 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             ins_heard_t, ins_in, ins_noise, ins_norow, ins_o, ins_ook, ins_p, ins_pain_p, ins_pok, ins_q, ins_rt, ins_rt_ok,
             ins_s0, ins_s00, ins_sok, ins_spfire, ins_spk, ins_spn, ins_st, ins_t, ins_tg, ins_unseen, ins_v, ins_vis_t, ins_w,
             ins_wake_f, ins_when, ins_when0, intent, intent_arr, intent_best, intent_changed, intent_done, intent_ins,
-            intent_live, intent_new, intent_paid, intent_phi, intent_phi0, intent_seek, intent_t, intent_teach, item_loss, item_seek,
+            intent_live, intent_new, intent_paid, intent_phi, intent_t, intent_teach, item_seek,
             keep_in, keep_live, khit_t, kown, ks_b0, ks_b0k, ks_out, ks_s0, ks_s0k, ks_tick, last_spawn, nm_bud, nm_pay, out_qt,
             route_item, seek_phi"""
         self.intent_paid = np.zeros(self.n, np.float32)     # what the current trip has paid (taken back if abandoned)
@@ -33,7 +33,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.intent_best = np.zeros(self.n, np.float32)     # ... and the least it has been on this trip (only new ground pays)
         self.contest_it = np.full(su.n_matches, -1, np.int64)  # CONTEST_P: the item this round began as a race for, and the seconds
         self.contest_t = np.full(su.n_matches, -1.0, np.float32)   # left in which taking it is counted (statistics only)
-        self.intent_phi0 = np.ones(self.n, np.float32)      # ... and when the choice was made (the whole way)
         self.intent_live = np.zeros(self.n, bool)           # the head was read this frame
         self.intent_changed = np.zeros(self.n, bool)
         self.intent_new = np.ones(self.n, bool)             # just spawned: read the head at once
@@ -130,8 +129,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         self.ins_rt = np.zeros(self.M, np.float32)          # ... each match's clock at the last frame (a clock that went back: a start)
         self.ins_rt_ok = False
         self.ins_dtick = 0
-        self.intent_seek = 0.0                              # reward per second of the chosen way gained
-        self.item_loss = 0.5                                # an enemy's mega or red costs this share of its pickup reward
 
     def _setup_holding_places(self, su):
         """The map's holding places (the pros' file) as targets and route goals, and the map's numbers for the order (the order
@@ -255,12 +252,14 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         rec.seat_kind = np.repeat(self.kind, self.G)
 
     def _step_way_pay(self, rec):
-        """The way to his target pays as he goes (seconds gained while the item is up or coming up in time), a trip given up
-        gives its pay back, a change of target costs; the pace and speed pay.
+        """The way to his target: its seconds gained (while the item is up or coming up in time), a trip given up gives its pay
+        back (the pace and speed pay), a change of target costs; the pace and speed pay. (3.0g H3, rule 7: the way's own pay,
+        ITEM_REWARD x INTENT_VALUE x INTENT_SEEK, always 0, deleted with ITEM_REWARD; the trip to a main weapon he lacks is
+        paid by its own potential, _step_trip_pay)
         Reads from the step's record: has_target, in_run, intent_before, intent_done_before, item_soon, n_seats, pay_game, reward,
-            seat_ids, state, way_gained, way_left, way_pay_now, way_pays
-        Hands on: has_target, item_soon, pay_game, reward, round_over, way_gained, way_left, way_pay_now, way_pays
-        Changes on the game: _speed_run_pay_now, intent_best, intent_fast, intent_gone, intent_paid, intent_phi0, pace_g, stats"""
+            seat_ids, state, way_gained, way_left, way_pays
+        Hands on: has_target, item_soon, pay_game, reward, round_over, way_gained, way_left, way_pays
+        Changes on the game: _speed_run_pay_now, intent_best, intent_fast, intent_gone, intent_paid, pace_g, stats"""
         rec.round_over = np.zeros(rec.n_seats, bool)
         if self.route is not None:
             # The chosen way pays as he goes (see INTENTS): seconds of it gained, while the item is up or comes up before
@@ -320,7 +319,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
                     ],
                     np.float64,
                 )
-            self.intent_phi0 = np.where(self.intent_changed, np.maximum(rec.way_left, 1.0), self.intent_phi0).astype(np.float32)
             # Only ground never reached before on this trip pays (the least seconds-to-go so far): the walk back after a fall is
             # not paid again, and a trip pays at most its item and never less than 0.
             self.intent_best = np.where(self.intent_changed, rec.way_left, self.intent_best).astype(np.float32)
@@ -331,7 +329,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             if self.hold_n:                                  # (nothing is paid for the way to a holding place, nor for speed on it)
                 rec.way_pays = rec.way_pays & (self.intent < HOLD_INTENT)
             rec.way_pays = rec.way_pays & (self.intent != EN_INTENT)
-            worth = self.item_reward * np.array(INTENT_VALUE, np.float32)[self.intent]      # the whole way is worth the pickup
             # a trip given up pays nothing; one whose item another player took is not given up
             given_up = self.intent_changed & (rec.intent_before > 0) & ~rec.intent_done_before & ~rec.in_run & ~gone_before[:len(rec.intent_before)]
             rec.reward -= self.intent_paid * given_up
@@ -340,12 +337,9 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             rec.pay_game -= (self.intent_paid - speed_part) * given_up              # put intent_paid to nothing: _fresh)
             self.intent_fast = np.where(given_up | self.intent_done, 0.0, speed_part).astype(np.float32)
             self.intent_paid = np.where(given_up | self.intent_done, 0.0, self.intent_paid).astype(np.float32)
-            rec.way_pay_now = self.intent_seek * worth * rec.way_gained / self.intent_phi0 * rec.way_pays
             changed = self.intent_changed                    # a change of target costs INTENT_SWITCH
-            rec.reward += rec.way_pay_now - INTENT_SWITCH * (changed & (rec.intent_before > 0) & ~rec.in_run)
-            self._pt("way", rec.seat_ids, rec.way_pay_now)
-            rec.pay_game += rec.way_pay_now - INTENT_SWITCH * (changed & (rec.intent_before > 0) & ~rec.in_run)
-            self.intent_paid = (self.intent_paid + rec.way_pay_now).astype(np.float32)
+            rec.reward -= INTENT_SWITCH * (changed & (rec.intent_before > 0) & ~rec.in_run)
+            rec.pay_game -= INTENT_SWITCH * (changed & (rec.intent_before > 0) & ~rec.in_run)
             if self.hold_n:                                  # (leaving a holding place costs nothing, as leaving "nothing")
                 hold_refund = INTENT_SWITCH * (changed & (rec.intent_before >= HOLD_INTENT) & ~rec.in_run)
                 rec.reward += hold_refund

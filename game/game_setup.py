@@ -71,6 +71,7 @@ class GameSetupPart(GameSetupArenaPart):
         self._setup_movement_network(su)
         self._setup_bodies(su)
         self._setup_counters(su)
+        self._trip_setup()                              # (3.0g H3: the trip's potential, the measure, the counters)
         self._setup_hand_and_hops(su)
         self._setup_pay_parts_and_first_spawns(su)
         self.item_rows = ItemRows(self)                 # (3.1, W-102: the map's items as rows and each seat's belief of them)
@@ -112,8 +113,6 @@ class GameSetupPart(GameSetupArenaPart):
         self.flinch[i], self.focus[i] = 0.0, FOCUS_SECS
         self.life_t[i], self.first_wp[i] = 0.0, False
         self.big_got[i], self.self_debt[i] = False, 0.0
-        if RAIL_CHAIN and getattr(self, "rc_paid", None) is not None and i < len(self.rc_paid):
-            self.rc_paid[i] = False                          # a new life: the rail's pickup pay may come again
         if self.intent[i] > 0 and not self.intent_done[i]:
             self.stats["intent_trips"][3] += 1               # a trip ended by his death
         self.intent[i], self.intent_t[i], self.intent_new[i], self.intent_done[i] = 0, 0.0, True, False
@@ -289,7 +288,7 @@ class GameSetupPart(GameSetupArenaPart):
                           zoom_frames=0.0, key_asked=0, key_changes=0, key_blocked=0,   # movement-key changes made / refused by the finger limits
                           switches=0, fire_frames=0, blind_frames=0, play_frames=0, aim_err=0.0, aim_frames=0,
                           on_target=0, move_frames=0, move_arrive=0, move_speed=0.0, move_fast=0,
-                          stack_frames=0, stack_over=0.0, stack_big=0.0, stack_bare=0, stack_low=0, stack_cost=0.0, stack_teach_frames=0, fire_vis=0, vis_frames_h=0, shot_cost=0.0, shot_n=0, shot_fac=0.0, soak=0.0, pick_wpnew=0, contest_rounds=0, contest_taken=0,
+                          stack_frames=0, stack_over=0.0, stack_big=0.0, stack_bare=0, stack_cost=0.0, stack_teach_frames=0, fire_vis=0, vis_frames_h=0, shot_cost=0.0, shot_n=0, shot_fac=0.0, soak=0.0, pick_wpnew=0, contest_rounds=0, contest_taken=0,
                           know=0.0, know_frames=0, pace_pay=0.0, pace_frames=0, trip_frames=0, trip_speed=0.0,
                           drops=0, pick_drop=0, pick_drop_new=0, drop_teach_frames=0,
                           close_v=np.zeros(3), close_n=np.zeros(3),     # his speed toward an enemy in view, by health plus armor: under 60, to 125, over
@@ -370,11 +369,11 @@ class GameSetupPart(GameSetupArenaPart):
         Reads from the set-up's record: bsp, group_size, seats, seed
         Sets on the game: big_ids, intent_fast, r_long, state, stats, visible"""
         # The game's pay: the part of the last frame's reward that pays for items and stack, per player. In it: a
-        # pickup's pay (item_reward: health, armor, a new weapon, a dropped one; the items room's), what an enemy's mega
-        # or red costs (item_loss), the way to his chosen item (intent_seek, what a trip given up gives back, the price of
-        # changing the intention; item_seek), item runs and jump runs (RUN_SCALE against the clock, RUN_ARRIVE, what a
-        # failed try gives back) and the older movement rounds' run to a big item, the stack (STACK_PAY, STACK_WPN,
-        # STACK_BARE, STACK_LOW) and knowing where the enemy is (KNOW_PAY). Not in it: damage, frags and deaths, shots,
+        # pickup's pay (health and armor by the point, the big three by order and their trips: BIG_PICK_SEQ, BIG_TRIP_CAP), what a
+        # trip given up gives back, the price of changing the intention; item_seek, item runs and jump runs (RUN_SCALE against the
+        # clock, RUN_ARRIVE, what a failed try gives back) and the older movement rounds' run to a big item, the stack's cost
+        # (STACK_BARE) and knowing where the enemy is (KNOW_PAY). (3.0g H3, rule 7: ITEM_REWARD, ITEM_LOSS and INTENT_SEEK, at
+        # zero or multiplying zero, deleted with the pickup's points pay, the item loss and the way pay.) Not in it: damage, frags and deaths, shots,
         # blind fire, the hand's costs, styles, speed and pace pay, hop pay, the test map's courses. The reward is the same.
         self.r_long = np.zeros(su.seats, np.float32)
         self.intent_fast = np.zeros(su.seats, np.float32)          # the part of intent_paid that was pay for speed (not the game's pay)
