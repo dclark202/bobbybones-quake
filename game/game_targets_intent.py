@@ -169,8 +169,8 @@ class GameTargetsIntentPart:
                                       (keep_own_choice & ~contact_now & heard).sum(), (keep_may & ~contact_now & heard).sum(),
                                       (keep_own_choice & ~contact_now & ~heard).sum(), (keep_may & ~contact_now & ~heard).sum()], np.float64)
             self.stats["keep2"] = keep2_counts
-        # (tools/run/branch_hook.py: a measurement) a seat's target forced while its entry is 0 or more: read at once and held;
-        # not there: nothing changes
+        # (a measurement's hook, set only by docs/runs/3.1/measure/teacher_targets.py: nothing in training, the checks or the server
+        # sets it) a seat's target forced while its entry is 0 or more: read at once and held; not there: nothing changes
         forced_intent = getattr(self, "force_intent", None)
         if forced_intent is not None:
             forced_seats = who & (np.asarray(forced_intent[:n_seats]) >= 0)

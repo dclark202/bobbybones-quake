@@ -422,6 +422,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rs.FX_[j_f] = xn_f[rs.MI_F].half().cpu()
             rs.FV_[j_f] = V_f[rs.MI_F].float()
             pe_f = rs.MI_F[(torch.arange(rs.NM_F, device=dev) % max(1, int(a.fight_pass_every))) == (j_f % max(1, int(a.fight_pass_every)))]
+            if getattr(ctx, "G30_REAL_S", None) is not None:  # (3.0g H1) the pass odds' rows of real matches' seats only
+                pe_f = pe_f[ctx.G30_REAL_S[pe_f]]
             if len(pe_f):
                 rs.FPS_["t"].append(torch.full((len(pe_f),), t, dtype=torch.int16))
                 rs.FPS_["i"].append(pe_f.int().cpu())

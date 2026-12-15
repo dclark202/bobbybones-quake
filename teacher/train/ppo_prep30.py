@@ -138,8 +138,8 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
         lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
-    u.WKPRE_ = [lg_out_[..., TP.HAND_O:TP.HAND_O + TP.HAND_D].float() if f3 is not None else None]   # (3.0g G4) the weapon key's scores
-    lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # before the mask: the credit term moves a gift's key there (credit30g.loss)
+    u.WKCH_ = [side30f_.chooser_add(f3["cs"], f3["held"]).float() if f3 is not None else None]   # (3.0g H1) the chooser's add on the
+    lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # weapon key's scores: the weapon key's credit term moves it alone (credit30g.loss)
     ab_ = pol.absent_of(ctx30.hsel(ctx, u.B_TABS, 1, chunk) if u.B_TABS is not None else None)   # (3.0e, change 19) the targets that led
     lg_out_ = TP.absent_mask(lg_out_, ab_)                   # nowhere on each frame, as the rollout's draw read them: the same mask
     if ctx.H2:
@@ -212,9 +212,14 @@ def _gae(ctx, u):
 
 def f30_masks(u, chunk, hm):
     """(3.0f, card 3c) the fire output left out on a click weapon's frames forced off (the stored fire_mask), on the head masks hm; (3.0g
-    G3) each given or concerned output left out on its frames (teacher/train/learn30g.py head_mask)"""
+    G3) each given or concerned output left out on its frames (teacher/train/learn30g.py head_mask); (3.0g H1) the target output left out
+    of a copy slot's frames (it learns on real matches only: learn30g.real_frames)"""
     if getattr(u, "B_GMARK_D", None) is not None:
         hm = L30G_.head_mask(hm, u.B_GMARK_D.index_select(1, chunk), u.B_GOUT_D.index_select(1, chunk), len(hm))
+    if getattr(u, "G30_REAL", None) is not None:
+        hm = list(hm)
+        rl_ = u.G30_REAL.index_select(1, chunk)
+        hm[TP.I_HEAD] = rl_ if hm[TP.I_HEAD] is None else hm[TP.I_HEAD] * rl_.to(hm[TP.I_HEAD].dtype)
     if getattr(u, "F30R", None) is None:
         return hm
     fm_ = u.F30R["mask"][:, chunk].float()
@@ -383,7 +388,8 @@ def prep_update(ctx, update, R, RM, t_prev, ovl_wait):
             print("MAJOR PROBLEM: non-finite numbers in the learning's inputs (frames): {}".format(NF_), flush=True)
     u.B_HR = R.get("b_hr") if R.get("b_hr") is not None else u.b_rew
     u.H2_PAYS = [float(u.B_HR.abs().mean()), float(u.b_rew.abs().mean())]
-    u.ADV_H, u.RET_H = head2_.gae(u.B_HR, u.B_VH, u.b_done, float(ctx.H2L["gamma"]), a.head2_lam)
+    u.ADV_H, u.RET_H = head2_.gae(u.B_HR, u.B_VH, L30G_.done_or_cut(u.b_done, u.G30_CUT), float(ctx.H2L["gamma"]), a.head2_lam)
+    #                                                          (3.0g H1: a copy's cut ends the item picker's trace as a round's end does)
     u.h2_acc = torch.zeros(28, dtype=torch.float64, device=dev)
     u.LP0 = [None]
     u.IF_ACC = torch.zeros(len(ctx.IF_MAPS), ctx.IF_OK.shape[1], device=dev)
@@ -453,55 +459,76 @@ def _g30_unpack(ctx, u, R):
     """(3.0g G3) what the learner reads of the copies: the frames' marks on the card (the given or concerned outputs left out: f30_masks),
     the memories at the copies' starts (learn30g.restarts: seq_pass restarts there), his value outputs' lesson left out on a copy's given
     frame (VMASK), the truth the critic reads, the credited moments (credit30g.records)"""
-    u.B_GMARK_D = u.B_GOUT_D = u.G30_RS = u.VMASK = u.CR = u.G30_CUT = u.G30_WR = None
+    u.B_GMARK_D = u.B_GOUT_D = u.G30_RS = u.VMASK = u.CR = u.G30_CUT = u.G30_WR = u.G30_REAL = None
     u.b_truth = R.get("b_truth")
     if R.get("b_gmark") is None:
         return
     dev = ctx.dev
     u.B_GMARK_D, u.B_GOUT_D = R["b_gmark"].to(dev), R["b_gout"].to(dev)
     u.b_logp = L30G_.played_logp(u.b_logp, R["b_glp"], u.B_GMARK_D, u.B_GOUT_D)   # (the given output left out of the played joint too)
+    u.G30_CUT = L30G_.cut_frames(u.B_GMARK_D, R["b_dgame"]).to(dev)   # (a copy's cut: GAE, the item picker's trace, the look-ahead labels)
+    u.G30_REAL = L30G_.real_frames(R["b_gst"].to(dev))       # (3.0g H1: the target output learns on real matches' frames only)
+    if R.get("b_lpi") is None:
+        raise ValueError("copies need the target output's played log-chance (b_lpi) to leave it out of a copy slot's frames")
+    mi_ = head_masks(ctx, u.b_dec, u.b_live, u.b_lo, u.b_act)[ctx.I_HEAD]
+    u.b_logp = L30G_.target_logp_out(u.b_logp, R["b_lpi"], mi_, u.G30_REAL)
     u.VMASK = L30G_.value_mask(u.B_GMARK_D, u.B_GOUT_D)
     u.G30_RS = L30G_.restarts(R)
     u.CR = CR30_.records(u)
 
 
 def _g30_boot(ctx, u):
-    """(3.0g G3) u.G30_CUT [T, N] (a copy's last frame whose game did not end there) and the critic's values at the next frame of each:
-    G30_BOOT [T, N] (the short) and G30_BOOT2 [T, N, 2] (the long value's two), read by _gae"""
+    """(3.0g G3; H1) the values at the next frame of each copy's cut (u.G30_CUT, made by _g30_unpack): G30_BOOT [T, N] (the short) and
+    G30_BOOT2 [T, N, 2] (the long value's two), read by _gae. The critic that sees the truth's once it has passed its mark (critic30g:
+    g30_critic_mark of the short return explained on the held-out matches); before that his own value outputs' at that frame (b_val, b_val2:
+    the proximal pass's), so the critic never values a copy before it has learnt (on the first update it learns first: _g30_after_gae)"""
     C = getattr(ctx, "CRITIC", None)
-    if u.B_GMARK_D is None or C is None:
+    if u.G30_CUT is None or C is None:
         return
     dev = ctx.dev
-    cut = L30G_.cut_frames(u.B_GMARK_D, u.R["b_dgame"]).to(dev)
-    u.G30_CUT = cut
+    cut = u.G30_CUT
     u.G30_BOOT = torch.zeros_like(u.b_rew)
     u.G30_BOOT2 = torch.zeros(u.b_rew.shape + (2,), device=dev)
     t_, s_ = torch.nonzero(cut > 0.5, as_tuple=True)
+    u.G30_BOOT_BY = "critic" if C.passed() else "his value"
     if len(t_):
-        V = C.values(u.b_aux, u.b_truth, (t_ + 1).cpu(), s_.cpu()).to(dev)
-        u.G30_BOOT[t_, s_] = V[:, 0]
-        u.G30_BOOT2[t_, s_] = V[:, 1:]
+        if C.passed():
+            V = C.values(u.b_aux, u.b_truth, (t_ + 1).cpu(), s_.cpu()).to(dev)
+            u.G30_BOOT[t_, s_] = V[:, 0]
+            u.G30_BOOT2[t_, s_] = V[:, 1:]
+        else:
+            u.G30_BOOT[t_, s_] = u.b_val[t_ + 1, s_]
+            u.G30_BOOT2[t_, s_] = u.b_val2[t_ + 1, s_]
 
 
 def _g30_after_gae(ctx, u):
-    """(3.0g G3) the credited options' values (credit30g.q_values), the critic's lesson on this update's returns (critic30g: every learnt frame
-    but a copy's given frame, the held-out seats left out) and the worth lesson's rows (credit30g.worth_targets)"""
+    """(3.0g G3; H1) the critic's lesson on this update's returns (critic30g: every learnt frame but a copy's given frame, the held-out
+    matches left out), then its mark (passed once its short return's share explained on the held-out matches after the lesson reaches
+    g30_critic_mark; kept for the run), then the credited options' values (credit30g.q_values, by the critic as it is after the lesson) and
+    the worth lesson's rows (credit30g.worth_targets). Until the mark is passed the credit terms and the worth lesson are not taught
+    (u.CR_ON False: credit30g.loss and efp_lesson give nothing)"""
     C = getattr(ctx, "CRITIC", None)
     u.CRITIC_R = None
     u.CR_WT = None
+    u.CR_ON = False
     if C is None:
         return
-    CR30_.q_values(ctx, u)
-    u.CR_WT = CR30_.worth_targets(u.CR)
     w_ = (u.b_w > 0).float() * (u.VMASK if u.VMASK is not None else 1.0)
     t0_ = time.time()
     u.CRITIC_R = C.learn(u.b_aux, u.b_truth, u.ret, u.ret2, w_)
+    C.mark(u.CRITIC_R, ctx.RU0 + u.update, float(ctx.a.g30_critic_mark))
     u.CRITIC_R["secs"] = round(time.time() - t0_, 2)
+    u.CRITIC_R["mark"] = dict(level=float(ctx.a.g30_critic_mark), passed_at=C.passed_at, boot=getattr(u, "G30_BOOT_BY", None))
     C.save(ctx.out)
+    CR30_.q_values(ctx, u)
+    u.CR_ON = C.passed()
+    if u.CR_ON:
+        u.CR_WT = CR30_.worth_targets(u.CR)
 
 
 def _prepare_aux_and_track(ctx, u):
     dev, ADEV, T, N, BK = ctx.dev, ctx.ADEV, ctx.T, ctx.N, ctx.BK
+    dc_ = L30G_.done_or_cut(u.b_done, getattr(u, "G30_CUT", None)).cpu()   # (3.0g H1: a copy's cut ends the look-ahead labels as a round's end)
     u.trk_w = trk_lesson_w(ctx, u.mins) if ctx.TRK_ON else 0.0
     u.trz_w = trz_lesson_w(ctx, u.mins) if (ctx.TRZ_ON and u.trk_w > 0) else 0.0
     u.ah_w = ah_lesson_w(ctx, u.mins) if (ctx.AH_ON and u.trk_w > 0) else 0.0
@@ -511,14 +538,14 @@ def _prepare_aux_and_track(ctx, u):
     if u.ah_w > 0:
         AHC_ = tuple(ctx.AH_L["cols"])
         AH_C = [ctx.TRK_IX[c_] for c_ in AHC_]
-        ys_ = [ahead_.labels(u.b_aux[:, c0_:c0_ + 2048][..., AH_C].float(), u.b_done[:, c0_:c0_ + 2048].cpu(),
+        ys_ = [ahead_.labels(u.b_aux[:, c0_:c0_ + 2048][..., AH_C].float(), dc_[:, c0_:c0_ + 2048],
                              AHC_, BK, ctx.AH_L["n_target"], race=bool(ctx.AH_L.get("race"))) for c0_ in range(0, N, 2048)]
         u.AH_Y = [torch.cat([y_[i_] for y_ in ys_], 1) for i_ in range(len(ys_[0]))]
         u.NPA_ = len(ahead_.PARTS)
         u.AH30_Y = None
         if ctx.AH_L.get("x30f"):                             # (3.0f S4b) the new readouts' truth at the brain's ticks (ahead.labels30f)
             C30_ = [ctx.TRK_IX[c_] for c_ in ahead_.X30F_COLS]
-            ys30_ = [ahead_.labels30f(u.b_aux[:, c0_:c0_ + 2048][..., C30_].float(), u.b_done[:, c0_:c0_ + 2048].cpu(),
+            ys30_ = [ahead_.labels30f(u.b_aux[:, c0_:c0_ + 2048][..., C30_].float(), dc_[:, c0_:c0_ + 2048],
                                       ahead_.X30F_COLS, BK) for c0_ in range(0, N, 2048)]
             u.AH30_Y = [torch.cat([y_[i_] for y_ in ys30_], 1) for i_ in range(len(ys30_[0]))]
             u.ah30_acc = torch.zeros(4, dtype=torch.float64, device=ADEV)
@@ -532,8 +559,7 @@ def _prepare_aux_and_track(ctx, u):
         u.tk_acc = torch.zeros(len(track_.PARTS) + 1, dtype=torch.float64, device=ADEV)
     u.aux_w = ctx.AUX_W
     t_aux = time.time()
-    dn_ = u.b_done.cpu()
-    AX2_ = AL_.aux2_labels(u.b_aux, dn_, u.b_bel, ctx.AUX_IX, ctx.AUX_FR, ctx.AUX_NW if ctx.AUX_NEAR else 0, ctx.AUX_NEAR,
+    AX2_ = AL_.aux2_labels(u.b_aux, dc_, u.b_bel, ctx.AUX_IX, ctx.AUX_FR, ctx.AUX_NW if ctx.AUX_NEAR else 0, ctx.AUX_NEAR,
                            ctx.AUX_FRESH, True, ctx.AUX_TW, ctx.AUX_TAILD, ctx.AUX_LIFE)
     u.AUX_Y, u.AUX_M, u.AUX_C = AX2_["Y"], AX2_["M"], AX2_["C"]
     if ctx.AUX_NEAR:

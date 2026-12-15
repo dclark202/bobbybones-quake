@@ -112,10 +112,11 @@ class Ring:
         return self.buf[k] if int(self.g[k]) == int(g) else None
 
 
-def batch(ring, g0, aux, ix, D):
+def batch(ring, g0, aux, ix, D, seats=None):
     """this rollout's labels: aux [T + 1, n, C] (b_aux, rows g0 .. g0 + T), ix: column -> index; -> (states [B, width]
     float16, labels [B, 4], mask [B, 4]) on the host (copies: the ring may be written over after), the rows whose frame
-    D rows back has a kept state (B = kept rows x n, less the rows with no label); None if none"""
+    D rows back has a kept state (B = kept rows x n, less the rows with no label); None if none. seats (bool [n], 3.0g H1): only
+    these seats' rows (the real matches'; a copy slot's are left out)"""
     T = aux.shape[0] - 1
     xs, ys = [], []
     for t in range(T):
@@ -123,7 +124,10 @@ def batch(ring, g0, aux, ix, D):
         if s_ is None:
             continue
         xs.append(s_)
-        ys.append(torch.stack([aux[t, :, ix[c_]] for c_ in ("ctl_lab", "ctl_one", "ctl_mh", "ctl_ra")], -1).float())
+        y_ = torch.stack([aux[t, :, ix[c_]] for c_ in ("ctl_lab", "ctl_one", "ctl_mh", "ctl_ra")], -1).float()
+        if seats is not None:
+            y_[~seats] = -1.0                                 # (no label: left out below)
+        ys.append(y_)
     if not xs:
         return None
     X = torch.cat(xs, 0)

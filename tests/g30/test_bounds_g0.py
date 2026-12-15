@@ -11,8 +11,9 @@ aim label's new bounds on these two, and the run start with them?
    step limit); with a side gradient under the limit, nothing changes.
 2. The aim's pull (g30_aim_pull; ppo_epoch30._f30_decays, setup_net30.G30_AIM_PULL_PFX; corrected in G3): every layer that writes the
    aim's scores moved off its anchor is moved back by exactly lr x g30_aim_pull x (its distance) in one call, every other pulled or decayed
-   weight by its own rule (f30_read_pull, f30_weapon_decay on the triggers' per-weapon layers, G3's g30_chooser_pull on the chooser's last
-   layer toward zero) and nothing else; the pulled set is the aim's hidden layer and shared final layer, the row's weight, the nine
+   weight by its own rule (f30_read_pull, f30_weapon_decay on the click trigger's per-weapon layers, G3's g30_chooser_pull on the
+   chooser's last layer toward zero; H1: g30_fire_pull on the hold trigger's fire add, g30_pi_aim_pull on the policy's turn and pitch rows
+   alone, with the aim label running on both outputs) and nothing else; the pulled set is the aim's hidden layer and shared final layer, the row's weight, the nine
    per-weapon final layers and the version-3 aim reading layer, nothing more.
 3. The aim pull's readout (teacher/train/metrics_30g.py aim_pull): its distance, start size and their ratio against a hand computation;
    0 at the anchors."""
@@ -79,18 +80,22 @@ def part2(net):
     want = sorted(["move_aim.aim.0.weight", "move_aim.aim.0.bias", "move_aim.aim.2.weight", "move_aim.aim.2.bias", "move_aim.wrow.aim_in",
                    "move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.v3.read_aim.weight", "move_aim.v3.read_aim.bias"])
     C.check(sorted(names) == want, "2. the aim's pulled layers are every layer that writes its scores: {}".format(sorted(names)))
-    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, g30_chooser_pull=0.2, f30_readout_decay=0.01, f30_weapon_decay=0.01)
+    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, g30_chooser_pull=0.2, f30_readout_decay=0.01, f30_weapon_decay=0.01,
+                              g30_fire_pull=0.3, g30_pi_aim_pull=0.4)
     lr = 1e-4
     opt = torch.optim.SGD(list(net.parameters()), lr=lr)
-    anchor = {n_: p_.detach().clone() for n_, p_ in net.named_parameters() if n_.startswith(SN.F30_PULL_PFX + SN.G30_AIM_PULL_PFX)}
+    anchor = {n_: p_.detach().clone() for n_, p_ in net.named_parameters()
+              if n_.startswith(SN.F30_PULL_PFX + SN.G30_AIM_PULL_PFX + SN.G30_FIRE_PULL_PFX)}
+    pi_anc = {n_: getattr(net.pi, n_.split(".")[1]).detach()[SN.PI_AIM_ROWS].clone() for n_ in ("pi.weight", "pi.bias")}
+    anchor.update({SN.G30_PI_ANCHOR[n_]: v_ for n_, v_ in pi_anc.items()})
     ctx = types.SimpleNamespace(a=a, pol=net, opt=opt, F30_ANCHOR=anchor)
     share = torch.zeros(9, dtype=torch.float64)
     share[2] = 1.0                                           # (lightning in his hand on every frame of the rollout)
-    u = types.SimpleNamespace(F30_WSHARE=share)
+    u = types.SimpleNamespace(F30_WSHARE=share, AIM_RAN=(True, True))
     torch.manual_seed(2)
     with torch.no_grad():
         for n_, p_ in net.named_parameters():
-            if n_ in anchor:
+            if n_ in anchor or n_ in pi_anc:
                 p_.add_(torch.randn_like(p_) * 0.05)        # every pulled layer moved off its anchor
     before = {n_: p_.detach().clone() for n_, p_ in net.named_parameters()}
     PE._f30_decays(ctx, u)
@@ -99,13 +104,18 @@ def part2(net):
         b_ = before[n_]
         if n_.startswith(SN.G30_AIM_PULL_PFX):
             w_ = b_ - lr * 0.2 * (b_ - anchor[n_])
+        elif n_.startswith(SN.G30_FIRE_PULL_PFX):           # (H1: the hold trigger's fire add)
+            w_ = b_ - lr * 0.3 * (b_ - anchor[n_])
+        elif n_ in pi_anc:                                   # (H1: the policy's turn and pitch rows only)
+            w_ = b_.clone()
+            w_[SN.PI_AIM_ROWS] = b_[SN.PI_AIM_ROWS] - lr * 0.4 * (b_[SN.PI_AIM_ROWS] - pi_anc[n_])
         elif n_.startswith("move_aim.v3.ch_out."):
             w_ = b_ * (1.0 - lr * 0.2)
         elif n_ in anchor:
             w_ = b_ - lr * 0.01 * (b_ - anchor[n_])
         elif n_.startswith(("ahead.x30f.", "belief.shots.", "head2.xinp.")):
             w_ = b_ * (1.0 - lr * 0.01)
-        elif n_ in ("move_aim.wrow.fire_w", "move_aim.wrow.fire_b", "move_aim.v3.click.fire_w", "move_aim.v3.click.fire_b"):
+        elif n_ in ("move_aim.v3.click.fire_w", "move_aim.v3.click.fire_b"):
             f_ = (1.0 - lr * 0.01 * share).to(b_.dtype)
             w_ = b_ * f_.reshape((-1,) + (1,) * (b_.dim() - 1))
         else:

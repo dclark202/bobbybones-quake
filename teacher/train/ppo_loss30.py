@@ -205,7 +205,8 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
         u.IF_CNT += torch.einsum("tn,nm->m", mr_, oh_).detach()
     if ctx.H2:
         ho2_ = u.HO2_[0]
-        m2_ = lv * wgt
+        rl2_ = u.G30_REAL.index_select(1, chunk) if getattr(u, "G30_REAL", None) is not None else 1.0   # (3.0g H1: the item picker
+        m2_ = lv * wgt * rl2_                                # learns, its policy and its value, on real matches' frames only)
         ms2_ = m2_.sum().clamp(min=1.0)
         if u.H2ADD:
             lmx_ = (1.0 - ho2_["k"]) * ho2_["hands_g"] + (ho2_["k"] + ho2_["a"]) * ho2_["raw"] + ho2_["bias"]
@@ -237,7 +238,9 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
                 u.h2_acc[20] += mv2_.sum()
                 u.h2_acc[21] += ((hc2_ + rc2_).norm(dim=-1) * m2_).sum()
         vh_ = head2_.value(pol.head2, ho2_["s_held"], hs_all.detach())
-        vl2_ = (0.5 * (vh_ - u.RET_H[:, chunk]).pow(2) * wgt).sum() / wsum
+        ho2_["vh"] = vh_                                     # (3.0g H1: read by the real-matches-only probe, ppo_epoch30._real_probe)
+        wv2_ = wgt * rl2_
+        vl2_ = (0.5 * (vh_ - u.RET_H[:, chunk]).pow(2) * wv2_).sum() / wv2_.sum().clamp(min=1.0)
         pg_coef = 0.0 if (ctx.UPD_DONE0 + u.update <= a.h2_choice_warm) else (
             min(1.0, max(0.0, ctx.H2_PG_[0] * a.h2_pg)) if u.H2ADD else ctx.H2_PG_[0] * a.h2_pg
         )

@@ -100,15 +100,21 @@ none is in his saves.
 | `g30_len_weapon`, `g30_len_fire`, `g30_len_strafe` | 120, 60, 16 frames | How long each kind's copies play (3.0 s, 1.5 s, 0.4 s) |
 | `g30_cap_fire`, `g30_cap_strafe` | 0.20, 0.15 | The largest share of a worker's copy frames click fire and strafe may take (weapon the rest) |
 | `g30_weapon_loaded2` | 3 | How much more readily a weapon moment is sampled where he owns two or more main weapons loaded |
-| `g30_credit_form` | "advantage" | The credit term's form: "advantage" moves each played option's scores by its advantage itself; "chance" by his chance of each value times it, gifts left out (G3's form) |
+| `g30_credit_form` | "advantage" | The credit term's form: "advantage" moves each live option's scores by its advantage itself (its value less the live options' plain mean); "chance" by his chance of each value times it (G3's form). Either way a weapon he did not own before the copy (a gift) takes no part (H1) |
 | `g30_credit_cap` | 3 | The credit term's push on an output at most this times the usual pay's on the same output |
-| `g30_credit_gate` | 0.2 | The credit term stops on a moment once the real option's chance has moved past 1 +/- this |
-| `g30_mem_cap` | 0.5 | The aim label's and the credit terms' push on his memory at most this times the usual pay's |
-| `g30_aim_budget_turn`, `g30_aim_budget_pitch` | 0.03193, 0.02936 | How far turn and pitch may move in an update before the aim label stops on them |
-| `g30_aim_pull` | 0.2 | The pull of every aim layer toward where it started |
+| `g30_credit_gate` | 0.2 | (H1: each option on its own) An option's credit term stops on a moment once its own chance has moved past 1 +/- this the way the term pushes it |
+| `g30_credit_floor` | 0.01 | (H1) A losing option's credit term is scaled by its chance / this when its chance is under this: a rare key is not pushed further down for ever |
+| `g30_mem_cap` | 0.5 | (H1: the aim label's alone) The aim label's push on his memory at most this times the usual pay's |
+| `g30_mem_cap_credit` | 0.25 | (H1) The credit terms' push on his memory at most this times the usual pay's, capped apart from the aim label's |
+| `g30_aim_budget_turn`, `g30_aim_budget_pitch` | 0.03193, 0.02936 | How far turn and pitch may move in an update (H1: the mean of the last `g30_aim_budget_window` minibatches' measures) before the aim label stops on them |
+| `g30_aim_budget_window` | 64 | (H1) How many of the update's latest minibatches the aim budget's mean is taken over (no stop before that many have run) |
+| `g30_aim_pull` | 0.2 | The pull of every aim layer toward where it started (H1: on the steps the aim label pushed on its output only) |
+| `g30_pi_aim_pull` | 0.2 | (H1) The pull of the policy's turn and pitch rows toward where they started, every step |
+| `g30_fire_pull` | 0.2 | (H1) The pull of the hold trigger's fire add (`move_aim.fire`, `wrow.fire_*`) toward where it started, every step |
 | `g30_chooser_pull` | 0.2 | The pull of the weapon chooser's last layer toward zero |
 | `g30_side_clip` | 0.5 | The side part's own gradient clip |
 | `g30_critic_lr`, `g30_critic_share`, `g30_critic_batch` | 0.0003, 0.25, 4096 | The critic that sees the truth: its learning rate, the share of frames it learns on, its minibatch |
+| `g30_critic_mark` | 0.60 | (H1) The critic values nothing until it explains this share of the short return on the held-out matches after an update's lesson: until then no credit term and no worth lesson, and the copies' cuts are valued by his own value outputs |
 | `f30_level`, `f30_scale_max`, `f30_level_min_frames` ([f30]) | 1, 1e6, 50 | The aim label's multiplier (only falling) |
 
 Not a setting (fixed in the code): the options given (lightning, rail, rockets; fire or not; strafe left, none, right); "under fire" for a

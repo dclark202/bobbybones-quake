@@ -1,20 +1,25 @@
-"""(3.0g G3; CLAUDE.md rule 8; BUILD.md G3 item 5 and "G3, the credit term") The credit term (teacher/train/credit30g.py) against a hand
-computation on made-up moments, and the options' values against their parts:
+"""(3.0g G3, H1; CLAUDE.md rule 8; BUILD.md G3 item 5, "G3, the credit term" and "The second build", H1) The credit term
+(teacher/train/credit30g.py) against a hand computation on made-up moments, and the options' values against their parts:
 
  1. A weapon moment: he holds the machine gun (the real match's option, "press nothing" and its key summed as one option), owns the
-    lightning gun and the railgun (copies), lacks the rocket launcher (a gift: it takes part like an owned option, G4). The push on each
-    of the weapon key's ten scores is its option's advantage itself (the option's value less the played options' average under his summed
-    real chances, not renormalised to one), not times its chance (BUILD.md "After G3's report") / the advantage's spread / the minibatch's
-    frames; both values of the kept option move by the same; zero on every value of no played option. The gift's key moves on the weapon
-    key's scores before their mask (u.WKPRE_), where the mask would make it "never".
- 1c. g30_credit_form "chance" (G3's form, kept as a setting on the owner's word, W-194): each value's push his chance of it times
-    its option's advantage, gifts left out.
- 2. A click fire moment (fire, does not fire) and a strafe moment (three options), the same rule.
- 3. The gate: the real match's option's chance now past (1 + clip) x its chance at the played weights while the term raises it: no push.
+    lightning gun and the railgun (copies), lacks the rocket launcher (a gift: H1, it takes no part). The push on each of the weapon key's
+    ten values is its live option's advantage itself (its value less the live options' plain mean: centred, the pushes over the live
+    options sum to zero), not times its chance / the advantage's spread / the minibatch's frames; both values of the kept option move by
+    the same; zero on the gift's key and on every value of no live option. It lands on the chooser's add alone (u.WKCH_): nothing reaches
+    the weapon key's scores any other way.
+ 1c. g30_credit_form "chance" (G3's form, kept as a setting on the owner's word, W-194): each value's push his chance of it times its
+    option's (centred) advantage, the gift left out.
+ 2. A click fire moment (fire, does not fire) and a strafe moment (three options), the same rule; fire on the click trigger's frames only:
+    on a frame where it does not play, no push and the moment counted "unrouted".
+ 3. The gate, each option on its own ratio, both ways: an option whose chance now is past (1 + gate) x its chance at the played weights
+    while the term raises it, or under (1 - gate) x while the term lowers it, gets no push; the other options still push; the other way
+    round (the term pulling it back) it pushes.
  4. The cap: a push over cap x the usual pay's push on the same output is scaled down to it.
+ 4b. The floor: a losing option whose chance at the played weights is 0.002 (under g30_credit_floor 0.01) has its push scaled by 0.2.
  5. The options' values: q_values = the pay + the discount x the critic's value at the option's end, with the long share (long_c x (long
     - short)) added; a round's end inside (discount 0) takes no value.
- 6. The worth lesson's rows: each main weapon played less the best option he owned.
+ 6. The worth lesson's rows: each main weapon played (the gift too) less the best option he owned.
+ 7. Before the critic's mark (u.CR_ON False) the term is zero.
 
     python -m tests.g30.test_credit"""
 import os
@@ -38,7 +43,7 @@ def main():
     torch.manual_seed(1)
     T, n, A = 6, 2, OFFS[-1]
     MG, LG, RG, RL = 3, 2, 1, 0
-    # three moments on seat 0 (frames 1, 3, 4) and the record the rollout gives
+    # three moments on seat 0 (frames 1, 3) and seat 1 (frame 4), and the record the rollout gives
     rec = dict(kind=torch.tensor([0, 1, 2], dtype=torch.int8), seat=torch.tensor([0, 0, 1]), t=torch.tensor([1, 3, 4]),
                opt=torch.tensor([[MG, LG, RG, RL], [1, 0, -1, -1], [1, 0, 2, -1]], dtype=torch.int8),
                oseat=torch.tensor([[0, 2, 4, 6], [0, 2, -1, -1], [1, 3, 5, -1]]),
@@ -50,14 +55,17 @@ def main():
                disc2=torch.ones(3, 4, 2, dtype=torch.float64))
     rec["disc1"][0, 1] = 0.0                                  # (a round's end inside the lightning gun's copy)
     rec["disc2"][0, 1] = 0.0
-    u = SimpleNamespace(G30=dict(rec=rec), long_c=0.5, b_aux=None, b_truth=None)
+    u = SimpleNamespace(G30=dict(rec=rec), long_c=0.5, b_aux=None, b_truth=None, CR_ON=True)
     u.CR = CR.records(u)
+    check(u.CR["live"][0].tolist() == [True, True, True, False], "1. the gift (rockets, not owned before the copy) is not live: {}".format(
+        u.CR["live"][0].tolist()))
 
     class Crit:                                              # (a made-up critic: its value by the option's seat)
         def values(self, aux, truth, t, seat):
             s = torch.as_tensor(seat).double()
             return torch.stack([0.1 * s, 0.01 * s, 0.03 * s], -1)
-    ctx = SimpleNamespace(CRITIC=Crit(), N=8, clip=0.2, a=SimpleNamespace(g30_credit_cap=1e9, g30_credit_gate=0.2, g30_credit_form="advantage", f30_efp_w=1.0),
+    ctx = SimpleNamespace(CRITIC=Crit(), N=8, clip=0.2, a=SimpleNamespace(g30_credit_cap=1e9, g30_credit_gate=0.2, g30_credit_form="advantage",
+                                                                          g30_credit_floor=0.01, f30_efp_w=1.0),
                           CHK_=[torch.arange(8), None])
     CR.q_values(ctx, u)
     want = rec["pay1"] + rec["disc1"] * 0.1 * rec["oseat"].double() + 0.5 * (
@@ -65,129 +73,141 @@ def main():
     ok = rec["opt"] >= 0
     check(bool(torch.allclose(u.CR["Q"][ok], want[ok])), "5. the options' values: pay + discount x the critic's value at the end, the long "
           "share added (long_c 0.5); the lightning copy's round ended inside: its value its pay alone ({:.3f})".format(float(u.CR["Q"][0, 1])))
-    # the scores: a minibatch of seats 0 and 1 (the whole made-up game)
+    # the scores: a minibatch of seats 0 and 1 (the whole made-up game); the chooser's add on the weapon key its own tensor
     lg = torch.randn(T, n, A, dtype=torch.float32, requires_grad=True)
+    wch = torch.randn(T, n, 10, dtype=torch.float32, requires_grad=True)
+    u.WKCH_ = [wch]
+    u.F3X = [dict(click=torch.ones(T, n, dtype=torch.bool), fmask=torch.ones(T, n, dtype=torch.bool))]
     u.b_act = torch.zeros(T, n, 13, dtype=torch.long)
     ctx.CHK_ = [torch.arange(n), None]
     ctx.N = n
     u.CR["seat"] = torch.tensor([0, 0, 1])
-    with torch.no_grad():
-        for i in range(3):
-            j = CR.KIND_OUT[int(rec["kind"][i])]
-            P = torch.softmax(lg[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]].double(), -1)
-            u.CR["pprox"][i] = CR.option_chance(P[None], u.CR["keys"][i:i + 1])[0]
+
+    def prox():
+        with torch.no_grad():
+            for i in range(3):
+                j = CR.KIND_OUT[int(rec["kind"][i])]
+                P = torch.softmax(lg[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]].double(), -1)
+                u.CR["pprox"][i] = CR.option_chance(P[None], u.CR["keys"][i:i + 1])[0]
+    prox()
     a_lp = torch.ones(T, n)
     hm = [None] * 13
-    acc = CR.Acc()
     sd, wsum = 1.7, 40.0
-    loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
-    g = torch.autograd.grad(loss, lg)[0].double()
-    for i, name in ((0, "1. weapon"), (1, "2. click fire"), (2, "2. strafe")):
+
+    def run():
+        acc = CR.Acc()
+        loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
+        g, gw = torch.autograd.grad(loss, [lg, wch], allow_unused=True)
+        g = torch.zeros_like(lg) if g is None else g
+        gw = torch.zeros_like(wch) if gw is None else gw
+        return acc, g.double(), gw.double()
+
+    def hand(i, form="advantage", scale=None):
         j = CR.KIND_OUT[int(rec["kind"][i])]
         z = lg[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]].detach().double()
         p = torch.softmax(z, -1)
         keys, live, Q = u.CR["keys"][i], u.CR["live"][i], u.CR["Q"][i]
-        Pk = torch.tensor([float(sum(p[x] for x in keys[k] if x >= 0)) if live[k] else 0.0 for k in range(4)], dtype=torch.float64)
-        Qbar = float((Pk * Q).sum() / Pk.sum())
-        hand = torch.zeros_like(p)
+        Qm = float(Q[live].mean())
+        h = torch.zeros_like(p)
         for k in range(4):
             if live[k]:
                 for x in keys[k]:
                     if x >= 0:
-                        hand[x] = (float(Q[k]) - Qbar) / sd / wsum
-        got = -g[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]]
-        err = float((got - hand).abs().max())
-        extra = ""
+                        v = (float(Q[k]) - Qm) / sd / wsum * (1.0 if scale is None else scale[k])
+                        h[x] = v * (float(p[x]) if form == "chance" else 1.0)
+        return h
+    acc, g, gw = run()
+    for i, name in ((0, "1. weapon"), (1, "2. click fire"), (2, "2. strafe")):
+        j = CR.KIND_OUT[int(rec["kind"][i])]
+        t_, s_ = rec["t"][i], u.CR["seat"][i]
+        got = -(gw[t_, s_] if i == 0 else g[t_, s_, OFFS[j]:OFFS[j + 1]])
+        h = hand(i)
+        err = float((got - h).abs().max())
+        live = u.CR["live"][i]
+        Q = u.CR["Q"][i]
+        zs = float((Q[live] - Q[live].mean()).sum())
+        extra, ok_extra = "", True
         if i == 0:
-            extra = "; keep = keys 0 and {} summed (push on key 0 {:.2e}, on key 4 {:.2e}); the rocket key (a gift) {:.2e}".format(
-                MG + 1, float(got[0]), float(got[MG + 1]), float(got[RL + 1]))
-            ok_extra = (float(got[RL + 1]) != 0.0 and float(got[0]) == float(got[MG + 1]) != 0.0
+            other = float(g[t_, s_, OFFS[6]:OFFS[7]].abs().sum())
+            extra = ("; keep = keys 0 and {} (push {:.2e}, {:.2e}); the rocket gift's key {:.1e}; through the weapon key's scores other than "
+                     "the chooser's add {:.1e}".format(MG + 1, float(got[0]), float(got[MG + 1]), float(got[RL + 1]), other))
+            ok_extra = (float(got[RL + 1]) == 0.0 and float(got[0]) == float(got[MG + 1]) != 0.0 and other == 0.0
                         and all(float(got[x]) == 0.0 for x in (5, 6, 7, 8, 9)))
-        else:
-            ok_extra = True
-        zs = float((Pk * (Q - Qbar)).sum())
-        check(err < 1e-9 and ok_extra and abs(zs) < 1e-12, "{} moment: the push on each score against the hand computation, largest "
-              "difference {:.1e}; sum_k P_k A_k {:.1e}{}".format(name, err, zs, extra))
-    # 1c. g30_credit_form "chance" (G3's form): each value's push his chance of it times its option's advantage, the gift left out
+        check(err < 1e-9 and ok_extra and abs(zs) < 1e-12, "{} moment: the push on each value against the hand computation, largest "
+              "difference {:.1e}; the live options' advantages sum to {:.1e}{}".format(name, err, zs, extra))
+    # 1c. G3's form: p_i x A_k
     ctx.a.g30_credit_form = "chance"
-    acc = CR.Acc()
-    loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
-    g = torch.autograd.grad(loss, lg)[0].double()
+    acc, g, gw = run()
     errs = []
     for i in range(3):
         j = CR.KIND_OUT[int(rec["kind"][i])]
-        z = lg[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]].detach().double()
-        p = torch.softmax(z, -1)
-        keys, Q = u.CR["keys"][i], u.CR["Q"][i]
-        live = u.CR["live"][i] & (u.CR["owned"][i] if int(rec["kind"][i]) == 0 else torch.ones_like(u.CR["live"][i]))
-        Pk = torch.tensor([float(sum(p[x] for x in keys[k] if x >= 0)) if live[k] else 0.0 for k in range(4)], dtype=torch.float64)
-        Qbar = float((Pk * Q).sum() / Pk.sum())
-        hand = torch.zeros_like(p)
-        for k in range(4):
-            if live[k]:
-                for x in keys[k]:
-                    if x >= 0:
-                        hand[x] = p[x] * (float(Q[k]) - Qbar) / sd / wsum
-        got = -g[rec["t"][i], u.CR["seat"][i], OFFS[j]:OFFS[j + 1]]
-        errs.append(float((got - hand).abs().max()))
-        if i == 0:
-            rl0 = float(got[RL + 1])
-    check(max(errs) < 1e-9 and rl0 == 0.0, "1c. g30_credit_form chance (G3's): each value's push p_i x A_k against the hand computation on "
-          "the three kinds, largest difference {:.1e}; the rocket gift's key {:.1e}".format(max(errs), rl0))
+        t_, s_ = rec["t"][i], u.CR["seat"][i]
+        got = -(gw[t_, s_] if i == 0 else g[t_, s_, OFFS[j]:OFFS[j + 1]])
+        if i == 0:                                           # (the chance form reads the chances of the weapon key's final scores)
+            z = lg[t_, s_, OFFS[6]:OFFS[7]].detach().double()
+            p = torch.softmax(z, -1)
+            h = hand(0) * p
+        else:
+            h = hand(i, "chance")
+        errs.append(float((got - h).abs().max()))
+    check(max(errs) < 1e-9, "1c. g30_credit_form chance (G3's): each value's push p_i x A_k against the hand computation on the three kinds, "
+          "largest difference {:.1e}".format(max(errs)))
     ctx.a.g30_credit_form = "advantage"
-    # 1b. the gift's key moves on the scores before the weapon keys' mask (u.WKPRE_), the others as on the masked scores
-    WK = torch.randn(T, n, 10, dtype=torch.float32, requires_grad=True)
-    lgm = lg.detach().clone()
-    lgm[1, 0, OFFS[6] + RL + 1] = -30.0                       # (the rocket key masked "never" on the moment's frame, as wkey_mask does)
-    lgm.requires_grad_(True)
-    with torch.no_grad():
-        WK[...] = lgm[..., OFFS[6]:OFFS[7]]
-        WK[1, 0, RL + 1] = lg[1, 0, OFFS[6] + RL + 1]
-    u.WKPRE_ = [WK]
-    acc = CR.Acc()
-    loss = CR.loss(ctx, u, torch.arange(n), lgm, a_lp, hm, sd, wsum, acc)
-    gw_, gl_ = torch.autograd.grad(loss, [WK, lgm], allow_unused=True)
-    p = torch.softmax(lgm[1, 0, OFFS[6]:OFFS[7]].detach().double(), -1)
-    keys, Q = u.CR["keys"][0], u.CR["Q"][0]
-    Pk = torch.tensor([float(sum(p[x] for x in keys[k] if x >= 0)) for k in range(4)], dtype=torch.float64)
-    Qbar = float((Pk * Q).sum() / Pk.sum())
-    want_rl = (float(Q[3]) - Qbar) / sd / wsum
-    got_rl = -float(gw_[1, 0, RL + 1])
-    gl_w = 0.0 if gl_ is None else float(gl_[1, 0, OFFS[6]:OFFS[7]].abs().sum())
-    check(abs(got_rl - want_rl) < 1e-9 and gl_w == 0.0, "1b. the gift (rockets, masked on the frame): its key's push on the score before the "
-          "mask {:.4e} against the hand's {:.4e} (its chance {:.1e}); nothing through the masked scores ({:.1e})".format(got_rl, want_rl,
-                                                                                                                    float(p[RL + 1]), gl_w))
-    u.WKPRE_ = [None]
-    # 3. the gate, both ways: the real option's chance now past 1 + clip of its played one while its advantage raises it, and past
-    #    1 - clip while it lowers it: no push; the other way round (the term pulling it back): the push stays
-    with torch.no_grad():
-        z = lg[1, 0, OFFS[6]:OFFS[7]].double()
-        p = torch.softmax(z, -1)
-        pk = CR.option_chance(p[None], u.CR["keys"][:1])[0] * u.CR["live"][0]
-        a_real = float(u.CR["Q"][0, 0]) - float((pk * u.CR["Q"][0]).sum() / pk.sum())
-    p0 = u.CR["pprox"][0, 0].clone()
+    # 2b. fire on a frame the click trigger does not play: no push, counted
+    u.F3X[0]["click"][3, 0] = False
+    acc, g, gw = run()
+    gf = float(g[3, 0, OFFS[5]:OFFS[6]].abs().sum())
+    check(gf == 0.0 and acc.d["fire"]["unrouted"] == 1, "2b. a fire moment where the click trigger does not play: push {:.1e}, unrouted {}".format(
+        gf, acc.d["fire"]["unrouted"]))
+    u.F3X[0]["click"][3, 0] = True
+    # 3. the gate, each option its own ratio, both ways (strafe: three live options)
+    i = 2
+    A_ = hand(i)
+    keys = u.CR["keys"][i]
+    adv = [float(A_[int(keys[k, 0])]) for k in range(3)]
+    p0 = u.CR["pprox"][i].clone()
     res = []
-    for f, binds in ((0.5, a_real > 0), (2.0, a_real < 0)):      # (pprox x 0.5: the ratio now 2; x 2: the ratio now 0.5)
-        u.CR["pprox"][0, 0] = p0 * f
-        acc = CR.Acc()
-        loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
-        g = torch.autograd.grad(loss, lg)[0]
-        gw = float(g[1, 0, OFFS[6]:OFFS[7]].abs().sum())
-        res.append((f, binds, gw, acc.d["weapon"]["gated"]))
-    u.CR["pprox"][0, 0] = p0
-    check(all((gw == 0.0 and gd == 1) if bd else (gw > 0.0 and gd == 0) for _f, bd, gw, gd in res),
-          "3. the gate (A_real {:.3f}): ratio 2 -> push {:.1e} gated {}; ratio 0.5 -> push {:.1e} gated {}".format(
-              a_real, res[0][2], res[0][3], res[1][2], res[1][3]))
+    for k in range(3):
+        for f in (0.5, 2.0):                                 # (pprox x 0.5: its ratio now 2; x 2: its ratio now 0.5)
+            u.CR["pprox"][i] = p0.clone()
+            u.CR["pprox"][i, k] = p0[k] * f
+            acc, g, gw = run()
+            got = -g[4, 1, OFFS[1]:OFFS[2]]
+            binds = (f == 0.5 and adv[k] > 0) or (f == 2.0 and adv[k] < 0)
+            mine = float(got[int(keys[k, 0])])
+            others = [float(got[int(keys[q, 0])]) for q in range(3) if q != k]
+            okk = (mine == 0.0 if binds else mine != 0.0) and all(o != 0.0 for o in others)
+            res.append((k, f, binds, okk, acc.d["strafe"]["opts"]))
+    u.CR["pprox"][i] = p0
+    check(all(r[3] for r in res), "3. the gate on each option's own ratio, both ways (advantages {}): {}".format(
+        [round(x, 4) for x in adv], [(k, f, "gated" if b else "pushes", "ok" if o else "WRONG") for k, f, b, o, _ in res]))
     # 4. the cap
     ctx.a.g30_credit_cap = 1e-4
-    acc = CR.Acc()
-    loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
-    g = torch.autograd.grad(loss, lg)[0]
+    acc, g, gw = run()
     e = acc.d["strafe"]
     gs = float(g[4, 1, OFFS[1]:OFFS[2]].norm())
     check(e["capped"] == 1 and abs(gs - 1e-4 * e["usual"]) < 1e-6 * max(1.0, e["usual"]),
           "4. the cap: the strafe push {:.3e} (before the cap {:.3e}) = 0.0001 x the usual pay's {:.3e} on the strafe output".format(
               gs, e["push"], e["usual"]))
+    ctx.a.g30_credit_cap = 1e9
+    # 4b. the floor: the losing strafe option at 0.002 of chance at the played weights
+    kl = min(range(3), key=lambda q: adv[q])
+    u.CR["pprox"][i] = p0.clone()
+    u.CR["pprox"][i, kl] = 0.002
+    acc, g, gw = run()
+    got = -g[4, 1, OFFS[1]:OFFS[2]]
+    h = hand(i, scale=[0.2 if q == kl else 1.0 for q in range(4)])
+    # (the gate reads the same pprox: the losing option's ratio now is p/0.002, far over 1 - gate, so it is not gated)
+    err = float((got - h).abs().max())
+    check(adv[kl] < 0 and err < 1e-9 and acc.d["strafe"]["opts"][int(rec["opt"][i, kl])][2] == 1, "4b. the floor: the losing option ({:.4f}) at 0.002 pushed "
+          "0.2 x its advantage: largest difference {:.1e}; counted floored".format(adv[kl], err))
+    u.CR["pprox"][i] = p0
+    # 7. before the critic's mark
+    u.CR_ON = False
+    acc = CR.Acc()
+    loss = CR.loss(ctx, u, torch.arange(n), lg, a_lp, hm, sd, wsum, acc)
+    check(float(loss) == 0.0 and not loss.requires_grad and acc.d["weapon"]["n"] == 0, "7. before the critic's mark: the term is zero")
+    u.CR_ON = True
     # 6. the worth lesson's rows
     wt = CR.worth_targets(u.CR)
     Q = u.CR["Q"][0]
@@ -197,6 +217,8 @@ def main():
     check(got.keys() == want.keys() and all(abs(got[k] - want[k]) < 1e-12 for k in want),
           "6. the worth lesson: lightning, rail and the rocket gift each its value less the best owned option's (the machine gun's "
           "counted): {}".format({k: round(v, 4) for k, v in got.items()}))
+    rec_ = acc.record()
+    check(set(rec_) == {"weapon", "fire", "strafe"}, "the readouts by kind: {}".format(sorted(rec_)))
     print("{} failed".format(len(fails)) if fails else "all passed", flush=True)
     return 1 if fails else 0
 

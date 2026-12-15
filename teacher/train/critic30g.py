@@ -12,11 +12,17 @@ Each column scaled by hand (SCALE) and clipped to +-10.
 WHAT IT LEARNS: the same returns as his value outputs, on the same frames (every learnt frame, real and copy, but a copy's given frame):
 the usual pay's short return (his value v's target, ppo_prep30's ret) and the long value's two (v2's, ret2). Mean squared error, its own
 optimiser (Adam), after the advantages of each update, on a share g30_critic_share of the update's learnt frames, minibatches of
-g30_critic_batch; the seats whose number is a multiple of HOLD are never trained on: its error is read on their frames (held out).
+g30_critic_batch; (3.0g H1) the matches whose number is a multiple of HOLD (both their seats: a duel's two returns mirror each other) are
+never trained on: its error is read on their frames (held out).
 
-WHAT READS IT: the value at each copy's end and at the real option's end of every credited moment (the options' values, in place of his
-value output: credit30g), and the value at a copy's last frame's next frame in the advantages (ppo_prep30._gae: the copy's end is a cut
-valued by this critic). It starts from zero outputs (its last layer zero): until it has learnt, an option's value is the pay inside the copy.
+ITS MARK (3.0g H1; BUILD.md "The second build", H1): it values nothing until it has passed its mark: the share of the short return's
+variance it explains on the held-out matches after an update's lesson at least g30_critic_mark (0.60). Until then the copies' cuts are
+valued by his own value outputs (ppo_prep30._g30_boot) and the credit terms and the worth lesson are not taught (ppo_prep30._g30_after_gae);
+once passed it stays passed for the run (kept in critic30g.pt with the run-update it passed at).
+
+WHAT READS IT: once past its mark, the value at each copy's end and at the real option's end of every credited moment (the options'
+values, in place of his value output: credit30g), and the value at a copy's last frame's next frame in the advantages (ppo_prep30._gae: the
+copy's end is a cut valued by this critic). It starts from zero outputs (its last layer zero).
 
 It lives on ctx (ctx.CRITIC) and in the run folder (critic30g.pt, with its optimiser: a resume continues it); never in policy.pt, so
 nothing that plays (the checks, the server, the league) ever loads it."""
@@ -26,7 +32,7 @@ import torch
 import torch.nn as nn
 
 FILE = "critic30g.pt"
-HOLD = 16                                                    # the seats whose number is a multiple of this are held out (never trained on)
+HOLD = 16                                                    # the matches (seat // 2) whose number is a multiple of this are held out
 _W = ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")
 AUX_OWN = (("en_fwd", 1e-3), ("en_left", 1e-3), ("en_up", 1e-3), ("en_alive", 1.0), ("en_in_view", 1.0), ("mega_s", 1 / 30.0),
            ("red_s", 1 / 30.0), ("x", 1e-3), ("y", 1e-3), ("z", 1e-3), ("pitch", 1 / 90.0), ("eye_h", 1 / 64.0),
@@ -40,6 +46,11 @@ AUX_FOE = (("en_in_view", 1.0), ("x", 1e-3), ("y", 1e-3), ("z", 1e-3), ("en_vfwd
     ("en_hp", 1 / 100.0), ("en_armor", 1 / 100.0), ("en_shoot_me", 1.0), ("en_aims_me", 1.0))
 ONEHOT = (("en_weapon", 9), ("zone_map", 12))                # (his row's en_weapon: the enemy's weapon in hand; the enemy row's: his)
 OUT = 3                                                      # the short return, the long value's two
+
+
+def held_out(N):
+    """bool [N]: the seats of the held-out matches (match = seat // 2; both seats of a match together)"""
+    return ((torch.arange(N) // 2) % HOLD) == 0
 
 
 class Critic(nn.Module):
@@ -74,6 +85,7 @@ class TruthCritic:
         self.share, self.batch = float(a.g30_critic_share), int(a.g30_critic_batch)
         self.gen = torch.Generator().manual_seed(int(a.seed) + 50311)   # (its own: no stream of play or of the learner is drawn)
         self.updates = 0
+        self.passed_at = None                                # (H1) the run-update its mark was passed at (None: not yet)
 
     # ---- its values
     def values(self, aux, truth, t, seat):
@@ -103,7 +115,7 @@ class TruthCritic:
         the returns' variance explained), on the trained frames, its minibatches"""
         T, N = ret.shape
         w = (w.detach().cpu() > 0)
-        held = (torch.arange(N) % HOLD) == 0
+        held = held_out(N)
         tr = w & ~held[None, :]
         ho = w & held[None, :]
         y = torch.cat([ret.detach().cpu()[..., None], ret2.detach().cpu()], -1).float()
@@ -147,10 +159,23 @@ class TruthCritic:
         return dict(frames=int(len(idx)), mse=[round(float(x), 6) for x in mse], explained=[round(float(1.0 - a / b), 4)
                                                                                            for a, b in zip(mse, var)])
 
+    # ---- its mark (3.0g H1)
+    def passed(self):
+        return self.passed_at is not None
+
+    def mark(self, rec, run_update, level):
+        """after an update's lesson (rec: learn's readouts): passed once the short return's share explained on the held-out matches after
+        the lesson is at least `level`; once passed, kept"""
+        ha = (rec or {}).get("held_after")
+        if self.passed_at is None and ha is not None and ha["explained"][0] >= float(level):
+            self.passed_at = int(run_update)
+        return self.passed()
+
     # ---- kept with the run (never in policy.pt)
     def save(self, folder):
         p = os.path.join(folder, FILE)
-        torch.save(dict(model=self.mod.state_dict(), opt=self.opt.state_dict(), updates=self.updates, n_in=self.n_in), p + ".tmp")
+        torch.save(dict(model=self.mod.state_dict(), opt=self.opt.state_dict(), updates=self.updates, n_in=self.n_in,
+                        passed_at=self.passed_at), p + ".tmp")
         os.replace(p + ".tmp", p)
 
     def load(self, folder):
@@ -163,6 +188,7 @@ class TruthCritic:
         self.mod.load_state_dict(d["model"])
         self.opt.load_state_dict(d["opt"])
         self.updates = int(d["updates"])
+        self.passed_at = d["passed_at"]
         return True
 
 

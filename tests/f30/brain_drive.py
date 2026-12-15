@@ -1,6 +1,6 @@
 """(3.0f S4b) A game for the brain truth's tests: one match on one map, both seats played by a save through the checks' own player
 (checks/torch_seats.py, set up as checks/arena.py play() sets a game: the job built by checks/run.py build_jobs from the save), whole games
-(no rounds cut short), stepped frame by frame. The setup is the one tests/branch/game.py uses for its checks' games.
+(no rounds cut short), stepped frame by frame. The setup is the one the checks use for their games (checks/arena.py play()).
 
     G = BrainGame(save, map, seed)
     for t in range(T): r, info, a = G.step()"""

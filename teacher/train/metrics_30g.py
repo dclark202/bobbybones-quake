@@ -22,26 +22,45 @@ term's readouts here.
                            mean_err, frames) on his copy frames and on the frames he learns from
 
 (3.0g G3) the learner's readouts, each with its alarm line (ALARM; an alarm is True in the record and printed as a FLAG line):
-  d30g.credit.<kind>.{moments,pushed,gated,push,applied,usual,push_ratio,ratio,capped_share,gated_share,real_moved}   the credit term
-                           (teacher/train/credit30g.py; G4: each played option's scores moved by its advantage itself) by kind: the
-                           credited moments of the update's minibatches, those whose term pushed, those the gate stopped; its push on
-                           the output's scores before and after the cap and the usual pay's on the same output (means a minibatch); the
-                           push before the cap over the usual's, the applied push over the usual's; the share of minibatches the cap
-                           bound; the share of moments the gate stopped; the real option's chance at the last epoch's pass over its
-                           chance at the played weights (n, mean, p10, p90: how far an update moved it). Alarm: capped on over half the
-                           minibatches, or pushing under 1% of the usual pay's (the card's "a kind's term stays under its alarm line")
+  d30g.credit.<kind>.{moments,pushed,push,applied,usual,push_ratio,ratio,capped_share,options,gated_share,floored_share,by_option,
+           unrouted,real_moved}   the credit term (teacher/train/credit30g.py; H1: owned options only, centred, each option gated on its
+                           own ratio both ways, a losing option faded below g30_credit_floor) by kind: the credited moments of the
+                           update's minibatches, those whose term pushed on some option; its push on the output's scores before and after
+                           the cap and the usual pay's on the same output (means a minibatch); the push before the cap over the usual's,
+                           the applied push over the usual's; the share of minibatches the cap bound; the live options counted, the shares
+                           the gate stopped and the floor faded, the same by option; the moments it could not route (fire off the click
+                           trigger); each live option's chance at the last epoch's pass over its chance at the played weights, by option
+                           (n, mean, p10, p90). Nothing is taught before the critic's mark (moments 0 then). Alarm: capped on over half
+                           the minibatches, or pushing under 1% of the usual pay's (the card's "a kind's term stays under its alarm line")
   d30g.options.<kind>.{real,copies,critic_share,moments}   the credited options' mean values (pay units, the long share in): the real
                            match's, the copies'; the share of the values' size that is the critic's value at the end
-  d30g.critic.{held_before,held_after,train_loss,frames,minibatches,secs}   the critic that sees the truth (teacher/train/critic30g.py):
-                           its error on the held-out seats' frames before and after the update's lesson (mean squared error by output:
-                           short, long's two; the share of the returns' variance explained). Alarm: the short value's share explained
-                           after the lesson under 0 (worse than a constant)
-  d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,mem_ratio,mem_capped_share}   the aim label's
-                           bounds: the multiplier in force for the next update and this update's whole measure (the warm update's sets
-                           it; it may only fall); the minibatch each output's budget stopped the label at (None: not stopped) of the
-                           update's minibatches, the largest move measured; the labels' push on his memory (the aim label's and the
-                           credit terms') over the usual pay's (mean) and the share of minibatches the cap bound. Alarm: a budget
-                           stopped the label before half the update's minibatches; the memory cap bound on over half of them
+  d30g.critic.{held_before,held_after,train_loss,frames,minibatches,secs,mark}   the critic that sees the truth
+                           (teacher/train/critic30g.py): its error on the held-out matches' frames before and after the update's lesson
+                           (mean squared error by output: short, long's two; the share of the returns' variance explained); (H1) its mark:
+                           the level (g30_critic_mark), the run-update it was passed at (None: not yet; until then the credit terms wait
+                           and the cuts are valued by his own value outputs), what valued this update's cuts. Alarm: the short value's
+                           share explained after the lesson under 0 (worse than a constant)
+  d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,window,wmax_turn,wmax_pitch,mb_max_turn,
+           mb_max_pitch,ran_share_turn,ran_share_pitch}   the aim label's bounds: the multiplier in force for the next update and this
+                           update's whole measure (the warm update's sets it; it may only fall); the minibatch each output's budget
+                           stopped the label at (None: not stopped) of the update's minibatches; (H1) the budget's weighted mean of the
+                           output's move over its window of the last g30_aim_budget_window minibatches where it stopped or at the
+                           update's end (move_*), the update's largest windowed mean (wmax_*), the largest one minibatch measured
+                           (mb_max_*); the share of steps the
+                           label pushed on each output (the aim pull runs on those steps only). Alarm: a budget stopped the label before
+                           half the update's minibatches
+  d30g.mem.{aim,credit}.{cap,before,after,capped_share,minibatches}   (H1; G3's d30g.aim.mem_ratio, which counted both together before
+                           the cap) each label's push on his memory over the usual pay's (means over the minibatches' sums), before its
+                           cap and after it, its cap (g30_mem_cap, g30_mem_cap_credit), the share of minibatches the cap bound. Alarm:
+                           a cap bound on over half of them
+  d30g.real_only.{target,item_picker,item_picker_value}.{copy_slot,real}, copy_slot_frames, lever_events_copy_slot, lever_rows_real,
+           lever_rows   (H1) on the update's first minibatch the whole loss's gradient (summed in size) on the target output's scores,
+                           the item picker's scores and its value over a copy slot's frames (0: they learn on real matches only) and over
+                           the real matches' frames; the fight lever's events on a copy slot's seats (0) and its rows on real matches'
+                           seats. Alarm: any of the copy slot's not 0
+  d30g.rows.{weapon_key,turn_pitch,fire_add}   (H1) the policy's weapon key rows' distance from where they started (frozen: 0; alarm
+                           otherwise), its turn and pitch rows' (pulled, g30_pi_aim_pull), the hold trigger's fire add's (pulled,
+                           g30_fire_pull)
   d30g.keep_share          the share of his learnt frames he keeps the weapon in hand from the frame before. Alarm: under KEEP_ALARM
   d30g.chooser_spread      the chooser's scores' spread: its largest less its smallest score among the three main weapons, his learnt
                            frames' mean. Alarm: over SPREAD_ALARM (a weapon e^5 = 150 times another's odds from the chooser alone)
@@ -67,7 +86,7 @@ PATHS = tuple("d30g.side_clip." + k for k in ("norm", "bound_share", "limit")) +
                                  "weapon_by_owned", "weapon_by_loaded", "given", "gifts", "ended", "early_share", "death_share",
                                  "weapon_left_1s", "his_copy_frames", "free_wait", "secs", "lp_copy", "lp_learnt", "weapon_left_by",
                                  "kept", "uncredited", "refused")) + (
-    "d30g.credit", "d30g.options", "d30g.critic", "d30g.aim", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms",
+    "d30g.credit", "d30g.options", "d30g.critic", "d30g.aim", "d30g.mem", "d30g.rows", "d30g.real_only", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms",
     "d30g.en_contact", "d30g.weapons", "d30g.alarms", "d30g.alarm_count")
 KEEP_ALARM = 0.97                                            # (the builder's value: a switch every 33 frames, under a second)
 SPREAD_ALARM = 5.0                                           # (the builder's value)
@@ -98,6 +117,24 @@ def aim_pull(ctx):
         return None
     dist, start = d2 ** 0.5, s2 ** 0.5
     return dict(dist=dist, start=start, rel=dist / start if start > 0 else None)
+
+
+def rows_from_start(ctx):
+    """(3.0g H1) how far from where they started (the root of the summed squares of the move): the policy's weapon key rows (frozen: 0),
+    its turn and pitch rows (pulled at g30_pi_aim_pull) and the hold trigger's fire add (move_aim.fire, wrow.fire_*: pulled at
+    g30_fire_pull); None where the network has no anchors"""
+    from teacher.train.setup_net30 import G30_FIRE_PULL_PFX, G30_PI_ANCHOR, G30_WKEY_ANCHOR, PI_AIM_ROWS, WKEY_ROWS
+    anc = getattr(ctx, "F30_ANCHOR", None) or {}
+    pol = ctx.pol
+    if G30_WKEY_ANCHOR["pi.weight"] not in anc:
+        return None
+    with torch.no_grad():
+        def d2(x, y):
+            return float(((x.double() - y.double()) ** 2).sum())
+        wk = sum(d2(getattr(pol.pi, n.split(".")[1])[WKEY_ROWS], anc[G30_WKEY_ANCHOR[n]]) for n in ("pi.weight", "pi.bias"))
+        pa = sum(d2(getattr(pol.pi, n.split(".")[1])[PI_AIM_ROWS], anc[G30_PI_ANCHOR[n]]) for n in ("pi.weight", "pi.bias"))
+        fi = sum(d2(p_, anc[n_]) for n_, p_ in pol.named_parameters() if n_.startswith(G30_FIRE_PULL_PFX) and n_ in anc)
+    return dict(weapon_key=wk ** 0.5, turn_pitch=_r(pa ** 0.5, 6), fire_add=_r(fi ** 0.5, 6))
 
 
 def copies(u):
@@ -186,7 +223,7 @@ def record(ctx, u, rec):
             if v["moments"] and ((v["capped_share"] or 0.0) > CREDIT_CAPPED or (v["ratio"] is not None and v["ratio"] < CREDIT_LOW)):
                 alarms.append("credit." + k)
     out["options"] = _options(u)
-    out["critic"] = getattr(u, "CRITIC_R", None)
+    out["critic"] = getattr(u, "CRITIC_R", None)       # (H1: with its mark: the level, the run-update it was passed at, what valued the cuts)
     cr = out["critic"]
     if cr and cr.get("held_after") and cr["held_after"]["explained"][0] < 0.0:
         alarms.append("critic")
@@ -194,15 +231,33 @@ def record(ctx, u, rec):
     if lev is not None and getattr(u, "AIM_STOP", None) is not None:
         e = lev.st["aim"]
         nm = max(int(u.MB_I), 1)
-        mem = u.G30_MEM
         out["aim"] = dict(scale=e["s"], measured=e["measured"], warm=bool(e["updates"] <= 1), stop_turn=u.AIM_STOP[0],
                           stop_pitch=u.AIM_STOP[1], minibatches=int(u.MB_I), move_turn=_r(u.AIM_MOVE[0], 6), move_pitch=_r(u.AIM_MOVE[1], 6),
-                          mem_ratio=(_r(float(mem[0]) / float(mem[1]), 4) if float(mem[1]) > 0 else None),
-                          mem_capped_share=(_r(float(mem[2]) / float(mem[3]), 4) if float(mem[3]) > 0 else None))
+                          window=int(ctx.a.g30_aim_budget_window), wmax_turn=_r(u.AIM_WMAX[0], 6), wmax_pitch=_r(u.AIM_WMAX[1], 6),
+                          mb_max_turn=_r(u.AIM_MB_MAX[0], 6), mb_max_pitch=_r(u.AIM_MB_MAX[1], 6),
+                          ran_share_turn=_r(u.AIM_RAN_N[0] / nm, 4), ran_share_pitch=_r(u.AIM_RAN_N[1] / nm, 4))
         if any(s_ is not None and s_ < nm / 2 for s_ in u.AIM_STOP):
             alarms.append("aim.budget")
-        if (out["aim"]["mem_capped_share"] or 0.0) > 0.5:
-            alarms.append("aim.memory")
+        mem = u.G30_MEM
+        out["mem"] = {}
+        for i_, (k_, cap_) in enumerate((("aim", ctx.a.g30_mem_cap), ("credit", ctx.a.g30_mem_cap_credit))):
+            m_ = mem[i_]
+            out["mem"][k_] = dict(cap=float(cap_), before=(_r(float(m_[0]) / float(m_[2]), 4) if float(m_[2]) > 0 else None),
+                                  after=(_r(float(m_[1]) / float(m_[2]), 4) if float(m_[2]) > 0 else None),
+                                  capped_share=(_r(float(m_[3]) / float(m_[4]), 4) if float(m_[4]) > 0 else None),
+                                  minibatches=int(m_[4]))
+            if (out["mem"][k_]["capped_share"] or 0.0) > 0.5:
+                alarms.append("mem." + k_)
+    rp = getattr(u, "G30_REAL_PROBE", None)                  # (H1) the head's gradient from a copy slot's frames; the lever's events there
+    if rp is not None:
+        lv = (getattr(ctx, "FG_ST", [None])[0] or {})
+        out["real_only"] = dict(rp, lever_events_copy_slot=lv.get("events_copy_slot"), lever_rows_real=lv.get("rows_real"),
+                                lever_rows=lv.get("rows"))
+        if any(isinstance(v, dict) and v.get("copy_slot", 0.0) != 0.0 for v in rp.values()) or (lv.get("events_copy_slot") or 0) > 0:
+            alarms.append("real_only")
+    out["rows"] = rows_from_start(ctx)
+    if out["rows"] is not None and out["rows"]["weapon_key"] != 0.0:
+        alarms.append("rows.weapon_key")
     wr = getattr(u, "G30_WR", None)
     if wr is not None:
         out["keep_share"] = _r(float(wr[0]) / float(wr[1]), 5) if float(wr[1]) > 0 else None

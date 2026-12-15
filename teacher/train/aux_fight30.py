@@ -41,20 +41,25 @@ def fg_learn_lever(ctx, FGR, update):
         raise ValueError("the lever reads the fight facts: the rollout must store them (FGR['X30'])")
     J_, NMf = X.shape[0], X.shape[1]
     T_ = J_ * BK
+    rl_ = FGR.get("real")                                    # (3.0g H1) its rows' seats of real matches (None: no copies): the forecast
+    rw_ = (torch.ones(NMf) if rl_ is None else rl_.float()).to(dev)   # learns on those rows only (the events were taken there only)
     payJ = pay[:T_].reshape(J_, BK, NMf, 3).sum(1)
     dJ = (dn[:T_].reshape(J_, BK, NMf).sum(1) > 0).float()
     gam_, lam_ = float(ctx.H2L["gamma"]) ** BK, (a.head2_lam) ** BK
     pd_, pw_ = payJ[..., 1], payJ[..., 2] * float(a.win_scale_fight)
     Ad_, Rd_ = fightnet_.gae_ticks(pd_, V0[..., 0], dJ, gam_, lam_)
     Aw_, Rw_ = fightnet_.gae_ticks(pw_, V0[..., 1], dJ, gam_, lam_)
-    ones_ = torch.ones_like(Ad_)
+    ones_ = rw_[None, :].expand_as(Ad_)                      # (3.0g H1: the advantages' spread over the real matches' rows)
     As_ = fightnet_.std_adv(Ad_, ones_) + fightnet_.std_adv(Aw_, ones_)
-    err_ = dict(dmg=round(float(((V0[:J_, :, 0] - Rd_) ** 2).mean()), 6),
-                win=round(float(((V0[:J_, :, 1] - Rw_) ** 2).mean()), 6),
-                dmg_var=round(float(Rd_.var()), 6), win_var=round(float(Rw_.var()), 6))
+    rk_ = rw_ > 0.5
+    err_ = dict(dmg=round(float(((V0[:J_, rk_, 0] - Rd_[:, rk_]) ** 2).mean()), 6),
+                win=round(float(((V0[:J_, rk_, 1] - Rw_[:, rk_]) ** 2).mean()), 6),
+                dmg_var=round(float(Rd_[:, rk_].var()), 6), win_var=round(float(Rw_[:, rk_].var()), 6))
     ev_ = FGR["ev"]
     NE_ = int(len(ev_["t"])) if ev_ else 0
     rec_ = dict(rows=int(J_ * NMf), events=NE_, forecast_err_before=err_)
+    if rl_ is not None:                                      # (3.0g H1) its rows and events on a copy slot's seats: 0 events, rows unweighted
+        rec_.update(rows_real=int(J_ * int(rl_.sum())), events_copy_slot=(int((~rl_.bool()[ev_["seat"].long()]).sum()) if NE_ else 0))
     EN_ = int(E_.EN_INTENT)
     if NE_:
         jE_ = (ev_["t"] // BK).clamp(max=J_ - 1).to(dev)
@@ -97,7 +102,9 @@ def fg_learn_lever(ctx, FGR, update):
                     continue
                 xb_ = Xf_[rr_].to(dev).float()
                 _, Vb_ = fn_(xb_, rr_)
-                lv_ = 0.5 * ((Vb_[:, 0] - Rdf_[rr_.to(dev)]) ** 2).mean() + 0.5 * ((Vb_[:, 1] - Rwf_[rr_.to(dev)]) ** 2).mean()
+                wb_ = rw_[(rr_ % NMf).to(dev)]
+                wn_ = wb_.sum().clamp(min=1.0)
+                lv_ = (0.5 * ((Vb_[:, 0] - Rdf_[rr_.to(dev)]) ** 2 * wb_).sum() + 0.5 * ((Vb_[:, 1] - Rwf_[rr_.to(dev)]) ** 2 * wb_).sum()) / wn_
                 loss_ = lv_
                 e_ = eb_[b_] if b_ < len(eb_) else None
                 if e_ is not None and len(e_):

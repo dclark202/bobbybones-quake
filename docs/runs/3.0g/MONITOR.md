@@ -29,7 +29,11 @@ the clock stops it between).
 | Hit rates | `d30g.weapons.hit_rate.*`; check `summary.seats.he.hit_rates.{lg,rl,rg}` (alarm: lightning under 0.40 in a check) |
 | Lightning ticks a second in view and reach; owning lightning with no cells | `d30g.weapons.lightning_ticks_a_second_in_reach`, `d30g.weapons.owning_lightning_dry` |
 | Damage taken a second with the enemy's lightning on him | `d30g.weapons.damage_taken_a_second_enemy_lightning`; check `summary.seats.{he,opponent}.weapons.damage_taken_a_second_enemy_lightning` |
-| The aim label: multiplier, budget hits, capped share on memory | `d30g.aim.{scale,stop_turn,stop_pitch,minibatches,mem_ratio,mem_capped_share}` |
+| The aim label: multiplier, budget hits (the running mean `move_turn`, `move_pitch`) | `d30g.aim.{scale,stop_turn,stop_pitch,minibatches,move_turn,move_pitch}` |
+| (H1) The pushes on his memory, the aim label's and the credit terms' apart, before and after each cap | `d30g.mem.{aim,credit}.{before,after,capped_share}` |
+| (H1) The critic's mark (the credit terms wait for it) | `d30g.critic.mark.passed_at` |
+| (H1) The policy's frozen weapon key rows (0), its turn and pitch rows and the fire add from their start | `d30g.rows.{weapon_key,turn_pitch,fire_add}` |
+| (H1) The head's gradient from a copy slot's frames (0) | `d30g.real_only.*.copy_slot`, `d30g.real_only.lever_events_copy_slot` |
 | The item picker's target shares and its largest raw score | `d30f.weapons.target_of_readings.*`; `d30g.en_contact` (alarm under 0.10); the raw score: `pull.max` |
 | Record (not under 40%) | `summary.win_rate` (rule 18: flagged at once) |
 | Lightning beyond its reach owning rail or rockets (3.0d's end 72%) | check `summary.seats.he.weapons.lightning_far_owning_rail_or_rockets` beside the opponent's |

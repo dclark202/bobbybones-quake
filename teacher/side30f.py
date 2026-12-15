@@ -380,11 +380,17 @@ def held_of(side, trow):
     return (trow[..., int(side.cfg["in_hand"])] > 0.5).to(trow.dtype)
 
 
+def chooser_add(cs, held):
+    """(3.0g H1) the chooser's add on the weapon key's ten scores [..., 10]: its score for the weapon in his hand (held [..., 9]) on "press
+    nothing", each weapon's on its key"""
+    return torch.cat([(cs * held.to(cs.dtype)).sum(-1, keepdim=True), cs], -1)
+
+
 def weapon_scores(lg_, cs, held):
     """(card 3a; 3.0g G3) the weapon key's scores: the old ones (pi's, with the item picker's add) plus the chooser's (cs [..., 9]): its score
     for the weapon in his hand (held [..., 9]) on "press nothing" and on that weapon's key, each other weapon's on its key"""
     wk = lg_[..., HAND_O:HAND_O + HAND_D]
-    add = torch.cat([(cs * held.to(cs.dtype)).sum(-1, keepdim=True), cs], -1).to(lg_.dtype)
+    add = chooser_add(cs, held).to(lg_.dtype)
     return torch.cat([lg_[..., :HAND_O], wk + add, lg_[..., HAND_O + HAND_D:]], -1)
 
 

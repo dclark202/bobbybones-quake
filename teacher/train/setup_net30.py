@@ -212,10 +212,16 @@ def _f30_start(ctx):
     anc = getattr(ctx, "F30_ANCHOR_CK", None) or {}
     ctx.F30_ANCHOR = {}
     for n_, p_ in pol.named_parameters():
-        if n_.startswith(F30_PULL_PFX + G30_AIM_PULL_PFX):
+        if n_.startswith(F30_PULL_PFX + G30_AIM_PULL_PFX + G30_FIRE_PULL_PFX):
             a_ = anc.get(n_)
             ctx.F30_ANCHOR[n_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(p_.shape)
                                   else p_.detach().clone())
+    for n_, p_ in (("pi.weight", pol.pi.weight), ("pi.bias", pol.pi.bias)):   # (3.0g H1) the policy's turn and pitch rows' start (their
+        for k_, rows_ in ((G30_PI_ANCHOR[n_], PI_AIM_ROWS), (G30_WKEY_ANCHOR[n_], WKEY_ROWS)):   # pull) and its frozen weapon key rows'
+            r_ = p_.detach()[rows_]                          # (the readout of their distance from the start: 0)
+            a_ = anc.get(k_)
+            ctx.F30_ANCHOR[k_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(r_.shape)
+                                  else r_.clone())
 
 
 # (3.0f, stage S5; card 3f, BUILD.md ANSWERS 3) the parts a signal reached that pay a pull toward where they started (decoupled, after each
@@ -230,6 +236,16 @@ F30_PULL_PFX = ("side.rows.", "side.erows.", "side.sit.", "side.town.", "side.me
 # each step): its hidden layer and shared final layer, its hidden layer's weight on the weapon row, the nine per-weapon final layers, the
 # version-3 aim reading layer. Their anchors are kept with the others (F30_ANCHOR, the save's "f30_anchor")
 G30_AIM_PULL_PFX = ("move_aim.aim.", "move_aim.wrow.aim_in", "move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.v3.read_aim.")
+# (3.0g H1; BUILD.md "The second build", H1: the hold trigger's fire add, move_aim.fire and the per-weapon fire layers, pulled toward where
+# they started: p -= lr x g30_fire_pull x (p - its start), after each step, every step)
+G30_FIRE_PULL_PFX = ("move_aim.fire.", "move_aim.wrow.fire_in", "move_aim.wrow.fire_w", "move_aim.wrow.fire_b")
+# (3.0g H1) the policy's last layer's turn and pitch rows (outputs 3 and 4: rows 9 .. 104) pulled toward where they started at
+# g30_pi_aim_pull, every step; their start kept in F30_ANCHOR under these names (not a parameter's name: no other rule reads them). The
+# weapon key rows (HAND_O .. HAND_O + HAND_D) are frozen (ppo_epoch30.freeze_rows); their start is kept for the readout of their distance
+PI_AIM_ROWS = slice(9, 105)
+WKEY_ROWS = slice(107, 117)
+G30_PI_ANCHOR = {"pi.weight": "g30.pi_aim.weight", "pi.bias": "g30.pi_aim.bias"}
+G30_WKEY_ANCHOR = {"pi.weight": "g30.pi_wkey.weight", "pi.bias": "g30.pi_wkey.bias"}
 # (3.0g G3; BUILD.md, the owner's answers: "the chooser's add carries a pull toward zero") the chooser's last layer, the one that writes its
 # scores onto the weapon key (it starts at zero): p -= lr x g30_chooser_pull x p after each step
 G30_CHOOSER_PFX = ("move_aim.v3.ch_out.",)

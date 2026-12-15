@@ -37,11 +37,13 @@ update = [
   "d30g.copies.weapon_left_by.{owned,gift}",
   "d30g.copies.kept.{owned,gift}.median",
   "d30g.copies.refused.frames",
-  "d30g.credit.{weapon,fire,strafe}.{push_ratio,ratio,capped_share,gated_share}",
-  "d30g.credit.{weapon,fire,strafe}.real_moved.{mean,p90}",
+  "d30g.credit.{weapon,fire,strafe}.{push_ratio,ratio,capped_share,gated_share,floored_share}",
   "d30g.options.{weapon,fire,strafe}.{real,copies}",
   "d30g.critic.held_after.explained",
-  "d30g.aim.{scale,stop_turn,stop_pitch,mem_ratio,mem_capped_share}",
+  "d30g.aim.{scale,stop_turn,stop_pitch,move_turn,move_pitch}",
+  "d30g.mem.{aim,credit}.{before,after,capped_share}",
+  "d30g.critic.mark.passed_at",
+  "d30g.rows.{weapon_key,turn_pitch,fire_add}",
   "d30g.keep_share",
   "d30g.chooser_spread",
   "d30g.aim_weapon_rms",
@@ -74,12 +76,18 @@ all_30g = [
   "d30g.copies.weapon_left_by.{owned,gift}",
   "d30g.copies.kept.{owned,gift}.{n,q25,median,q75}",
   "d30g.copies.refused.{moments,frames,paths}",
-  "d30g.credit.{weapon,fire,strafe}.{moments,pushed,gated,push,applied,usual,push_ratio,ratio,capped_share,gated_share}",
-  "d30g.credit.{weapon,fire,strafe}.real_moved.{n,mean,p10,p90}",
+  "d30g.credit.{weapon,fire,strafe}.{moments,pushed,push,applied,usual,push_ratio,ratio,capped_share,options,gated_share,floored_share,unrouted}",
+  "d30g.credit.{weapon,fire,strafe}.by_option",
+  "d30g.credit.{weapon,fire,strafe}.real_moved",
   "d30g.options.{weapon,fire,strafe}.{moments,real,copies,critic_share}",
   "d30g.critic.{held_before,held_after}.{mse,explained,frames}",
   "d30g.critic.{train_loss,frames,minibatches,secs}",
-  "d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,mem_ratio,mem_capped_share}",
+  "d30g.critic.mark.{level,passed_at,boot}",
+  "d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,mb_max_turn,mb_max_pitch,ran_share_turn,ran_share_pitch}",
+  "d30g.mem.{aim,credit}.{cap,before,after,capped_share,minibatches}",
+  "d30g.rows.{weapon_key,turn_pitch,fire_add}",
+  "d30g.real_only.{target,item_picker,item_picker_value}.{copy_slot,real}",
+  "d30g.real_only.{copy_slot_frames,lever_events_copy_slot,lever_rows_real,lever_rows}",
   "d30g.weapons.in_hand_by_distance.{close,middle,far}",
   "d30g.weapons.owning_loaded.{rl,rg,lg,all_three}",
   "d30g.weapons.{rail_shots_a_minute_owning_rail,rocket_shots_a_minute_owning_rockets,lightning_ticks_a_second_in_reach,owning_lightning_dry,damage_taken_a_second_enemy_lightning,enemy_lightning_frames}",
@@ -189,10 +197,17 @@ text = "the aim label's budget on turn stops it on most updates"
 
 [[monitor.alarm]]                     # card hand-set table: "The cap on memory: capped all run and lightning's hit rate does not rise"
 at = "any"
-path = "d30g.aim.mem_capped_share"
+path = "d30g.mem.aim.capped_share"
 op = ">"
 value = 0.5
-text = "the labels' push on his memory capped on over half the minibatches (read beside d30g.weapons.hit_rate.lg)"
+text = "the aim label's push on his memory capped on over half the minibatches (read beside d30g.weapons.hit_rate.lg)"
+
+[[monitor.alarm]]                     # (3.0g H1) the credit terms' own cap on his memory
+at = "any"
+path = "d30g.mem.credit.capped_share"
+op = ">"
+value = 0.5
+text = "the credit terms' push on his memory capped on over half the minibatches"
 
 [[monitor.alarm]]                     # the trainer's own check that the learner reads what played (3.0e card 18; G4 found and fixed the copies' 0.968)
 at = "any"

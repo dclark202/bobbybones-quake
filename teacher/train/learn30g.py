@@ -143,3 +143,36 @@ def value_mask(gmark, gout):
 def cut_frames(gmark, dgame):
     """[T, N] float: 1 on a copy's last frame whose game did not end there (a cut: the trace stops, the next frame valued by the critic)"""
     return (((gmark.long() & CUT) > 0) & (dgame.to(gmark.device) < 0.5)).float()
+
+
+# ---------------------------------------------------------------------------------------------------------- (3.0g H1) real matches only
+# BUILD.md "The second build", H1: the head (the target output, the item picker, the fight lever) and the learners that read whole rollouts
+# of rows (the slow plan, the pass odds, the tracker's near rows, the control readouts, the win value) learn on real matches only: a copy
+# slot's frames (a copy's or a frame nobody learns from) feed none of them. A copy slot holds no game of its own for the whole run
+# (copies30g: the slots are marked once), so its seats are never a real match's.
+def real_frames(gst):
+    """[T, N] float: 1 on a real match's seat's frame (b_gst ST_REAL), 0 on a copy slot's frame (a copy's, or one nobody learns from)"""
+    return (gst == ST_REAL).float()
+
+
+def real_seats(ctx):
+    """bool [N] on the host: the seats of real matches (not a copy slot's), or None where no match is a copy slot"""
+    G = getattr(ctx, "G30", None)
+    if G is None:
+        return None
+    return ~torch.from_numpy(np.repeat(G.slot, 2))
+
+
+def done_or_cut(done, cut):
+    """the breaks a trace or a look-ahead label stops at: a round's end (done) or a copy's cut (cut; None: no copies) [T, N]"""
+    if cut is None:
+        return done
+    return torch.maximum(done, cut.to(done.device, done.dtype))
+
+
+def target_logp_out(logp, lpi, mask_i, real):
+    """the played joint log-chance [T, N] with the target output's own term (lpi: its log-chance as played, b_lpi; mask_i its mask as the
+    learner's head_masks has it) taken out where the frame is not a real match's (real [T, N] float 1/0): the learner leaves the target
+    output out of a copy slot's frames, the played one alike"""
+    m = (1.0 if mask_i is None else mask_i.to(logp.device, logp.dtype))
+    return torch.where(real.to(logp.device) > 0.5, logp, logp - lpi.to(logp.device, logp.dtype) * m)

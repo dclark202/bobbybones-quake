@@ -8,32 +8,34 @@ Q = pay1 + disc1 x V(end) for the usual pay, and the same of the long pay with t
 value's share as the usual advantage does (long_c x (long - short), ppo_prep30._gae's long_c of this update). A round's end inside an
 option stops its pay there and takes no value after it.
 
-THE TERM (loss, on each minibatch, at the real match's frame of each credited moment whose seat is in the minibatch). The output concerned
-(the weapon key, fire, strafe) and its options: on the weapon key "press nothing" and "press the held weapon's key" are one option (both
-keep the weapon in hand), their chances summed; a weapon he did not own before the copy (given as its pad gives it, a gift) takes part like
-an owned option: its key's score moves by its advantage (on the real match's frame that key is masked "never", so the move is made on its
-score before the weapon keys' mask, teacher/train/ppo_prep30.py seq_pass u.WKPRE_); fire and strafe: each option its own value. With P_k
-his real chance now of option k (summed over its values, held fixed):
-    each value of played option k has its score moved by A_k = Q_k - Qbar,  Qbar = sum_k P_k Q_k / sum_k P_k (over the played options)
-the advantage itself, not times its chance (BUILD.md "After G3's report": the natural-gradient form of the same lesson, the softmax's own
-flattening taken out; g30_credit_form "advantage", the run's). g30_credit_form "chance" is G3's form: each value i's score moves by his
-chance p_i times its option's A_k, gifts left out (G3 read it at 1e-4 to 6e-3 of the usual pay's push); kept as a setting on the owner's
-word (W-194: every part of the copies changeable without a code edit). The values of no played option do not
-move. In pay units, divided by the spread of the usual pay's advantage in the minibatch (as the usual advantage is scaled) and by the
-minibatch's learnt frames (as one frame of the usual term). No multiplier.
-Bounded (PRINCIPLES 6; as 3.0f's _term), and these now are what bound it: the gate (g30_credit_gate, 0.2 as the PPO clip): a moment's term is zero where his chance now of
-the real match's option against its chance at the played weights (the proximal pass) is past 1 + gate and the term raises it, or past 1 - gate and
-the term lowers it; the cap: the term's push on the output's scores is at most g30_credit_cap (3) times the usual pay's gradient on the same
-output's scores over the minibatch's frames (it is left out on the moment frames themselves, so the reference is the output's usual push
-where it plays). Both counted in the readouts, by kind, with the real option's chance ratio at the last epoch (how far it moved).
-
-Where the card's formula and the bullet differ (the bullet built): the card renormalised the chances over the played options and moved
-their chances; here the scores move by the advantage under the real chances, the played options always include the real match's own, and
-"press nothing" and the held weapon's key are one option.
+THE TERM (loss, on each minibatch, at the real match's frame of each credited moment whose seat is in the minibatch; 3.0g H1, BUILD.md
+"The second build": the run review's part 3 with the owner's decisions of W-198). The output concerned (the weapon key, fire, strafe) and
+its live options: the played options he owned (the real match's own always; on the weapon key "press nothing" and "press the held weapon's
+key" are one option, both keep the weapon in hand, their chances summed). A weapon he did not own before the copy (a gift) takes no part
+(it still feeds the worth lesson below and the critic). With Q_k each live option's value:
+    each value of live option k has its score moved by A_k = Q_k - mean of Q over the live options (centred: no common move of the
+    played options against the unplayed ones), / the usual advantage's spread in the minibatch / its learnt frames (one frame's weight)
+the advantage itself, not times its chance (the natural-gradient form; g30_credit_form "advantage", the run's). g30_credit_form "chance"
+(G3's form, kept as a setting on the owner's word, W-194): each value i's push is his chance p_i times its option's A_k. The values of no
+live option do not move. No multiplier.
+Bounded (PRINCIPLES 6), each option on its own:
+  the gate (g30_credit_gate, 0.2 as the PPO clip): option k's push is zero where its chance now against its chance at the played weights
+    (the proximal pass) is past 1 + gate and the term raises it, or under 1 - gate and the term lowers it (both ways, each option its own
+    ratio);
+  the floor (g30_credit_floor, 0.01): a losing option's push (A_k < 0) is scaled by min(1, its chance at the played weights / the floor),
+    so a key already rare is not pushed further down for ever;
+  the cap: the term's push on the output's scores is at most g30_credit_cap (3) times the usual pay's gradient on the same output's scores
+    over the minibatch's frames;
+  where it lands: the weapon key's lesson moves the chooser's add alone (u.WKCH_: the policy's old weapon key rows are frozen, the owner's
+    decision W-198, ppo_epoch30.freeze_rows); the fire lesson the click trigger's scores alone (on a click weapon's frame that can fire
+    the fire output's scores are the click trigger's: move_aim.with_fire_v3; a moment on a frame where they are not takes no part and is
+    counted, "unrouted"); its push on his memory is capped apart from the aim label's (g30_mem_cap_credit, ppo_epoch30._memory_cap).
+It waits for the critic: nothing until the critic that sees the truth has passed its mark (u.CR_ON; critic30g, g30_critic_mark).
+Counted in the readouts by kind and by option (Acc).
 
 THE EVERY-FRAME PART'S WORTH LESSON (efp_lesson). At a credited weapon moment, for each main weapon played (owned or a gift): its value less
 the best value among the options he owned (the real match's included), squared error against the every-frame part's worth answer of that
-weapon on the real match's frame, x f30_efp_w. Nothing on other frames; the other six weapons' worth answers have no lesson and are read as
+weapon on the real match's frame, x f30_efp_w. Like the term, only once the critic has passed its mark (3.0g H1). Nothing on other frames; the other six weapons' worth answers have no lesson and are read as
 not known (teacher/side30f.py efp_read, SidePart.fill)."""
 import torch
 
@@ -61,7 +63,7 @@ def records(u):
         return None
     m, K = rec["opt"].shape
     kind = rec["kind"].long()
-    live = rec["opt"] >= 0                                       # (G4: a gift takes part like an owned option)
+    live = (rec["opt"] >= 0) & rec["owned"]                      # (H1: a weapon he did not own before the copy, a gift, takes no part)
     keys = torch.full((m, K, 2), -1, dtype=torch.long)
     for i in range(m):
         for k in range(K):
@@ -134,22 +136,25 @@ def capture_prox(ctx, u, chunk, lg):
 def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
     """the credit term on one minibatch (see the module's note): lg [T, n, all] the scores (with their gradient), a_lp [T, n] dpg / dlp of
     the usual term (its gradient on each frame's joint log-chance), hm the head masks, adv_sd the spread of the usual advantage in the
-    minibatch, wsum its learnt frames; acc the update's readouts (Acc); epoch (2: the real option's chance ratios are kept for the readout)
-    -> the surrogate loss, whose gradient on each played option's values' scores is - A_k (gated, capped) / adv_sd / wsum"""
+    minibatch, wsum its learnt frames; acc the update's readouts (Acc); epoch (2: each live option's chance ratios are kept for the readout)
+    -> the surrogate loss, whose gradient on each live option's values' scores is - A_k (gated, floored, capped) / adv_sd / wsum: on the
+    weapon key through the chooser's add alone (u.WKCH_), on fire through the click trigger's scores alone (the moment's frames where the
+    click trigger plays: u.F3X's click and fmask), on strafe on its scores. Nothing until the critic has passed its mark (u.CR_ON)"""
     from teacher.train.draw30 import OFFS
     CR = getattr(u, "CR", None)
     total = lg.new_zeros(())
-    if CR is None:
+    if CR is None or not getattr(u, "CR_ON", False):
         return total
     k, b = _rows_in(ctx, CR, chunk)
     if not len(k):
         return total
-    clip, cap = float(ctx.a.g30_credit_gate), float(ctx.a.g30_credit_cap)
+    clip, cap, floor = float(ctx.a.g30_credit_gate), float(ctx.a.g30_credit_cap), float(ctx.a.g30_credit_floor)
     form = str(ctx.a.g30_credit_form)
     if form not in FORMS:
         raise ValueError("g30_credit_form {!r}: one of {}".format(form, FORMS))
     dev = lg.device
-    wpre = (getattr(u, "WKPRE_", None) or [None])[0]         # (the weapon key's scores before its mask: a gift's key moves there)
+    wch = (getattr(u, "WKCH_", None) or [None])[0]           # (the chooser's add on the weapon key's scores: the weapon lesson moves it alone)
+    f3 = getattr(u, "F3X", [None])[0]
     for kd in range(3):
         sel = torch.nonzero(CR["kind"][k] == kd, as_tuple=True)[0]
         if not len(sel):
@@ -158,26 +163,38 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
         ii, bb = k[sel], b[sel]
         tt = CR["t"][ii]
         z = lg[tt.to(dev), bb.to(dev), OFFS[j]:OFFS[j + 1]]
-        zm = z if (kd != 0 or wpre is None) else wpre[tt.to(dev), bb.to(dev)]
+        if kd == 0:
+            if wch is None:
+                raise ValueError("the weapon key's credit term moves the chooser's add (u.WKCH_), which this network does not have")
+            zm = wch[tt.to(dev), bb.to(dev)]
+            route = torch.ones(len(ii), dtype=torch.bool, device=dev)
+        elif kd == 1:
+            if f3 is None or f3.get("click") is None:
+                raise ValueError("the fire credit term moves the click trigger's scores, which this network does not have")
+            zm = z
+            route = (f3["click"][tt.to(dev), bb.to(dev)] & f3["fmask"][tt.to(dev), bb.to(dev)]).bool()
+        else:
+            zm = z
+            route = torch.ones(len(ii), dtype=torch.bool, device=dev)
         with torch.no_grad():
             P = torch.softmax(z.detach().double(), -1)
             keys = CR["keys"][ii].to(dev)
-            live = CR["live"][ii].to(dev)
-            if form == "chance" and kd == 0:                 # (G3's form: a gift, which his weapon key cannot press, takes no part)
-                live = live & CR["owned"][ii].to(dev)
-            Pk = option_chance(P, keys) * live.double()
+            live = CR["live"][ii].to(dev) & route[:, None]
+            Pk = option_chance(P, keys)
             Q = CR["Q"][ii].to(dev)
             n_live = live.sum(-1)
-            Ps = Pk.sum(-1)
-            Qbar = (Pk * Q).sum(-1) / Ps.clamp(min=1e-300)
-            A = (Q - Qbar[:, None]) * live.double() / float(adv_sd)
-            A = torch.where((n_live >= 2)[:, None], A, torch.zeros_like(A))
-            rk = Pk[:, 0] / CR["pprox"][ii, 0].to(dev).clamp(min=1e-300)   # (the real match's option: the gate)
-            up = A[:, 0] > 0
-            dn = A[:, 0] < 0
-            ok = ~((up & (rk > 1.0 + clip)) | (dn & (rk < 1.0 - clip))) & (n_live >= 2)
-            A = A * ok[:, None].double()
-            g = torch.zeros(len(ii), z.shape[-1], dtype=torch.float64, device=dev)   # (each played option's values move by its A_k)
+            two = n_live >= 2
+            lv = live.double()
+            Qm = (Q * lv).sum(-1) / n_live.clamp(min=1).double()           # (centred over the live options: their plain mean)
+            A = (Q - Qm[:, None]) * lv / float(adv_sd)
+            A = torch.where(two[:, None], A, torch.zeros_like(A))
+            px = CR["pprox"][ii].to(dev)
+            rk = Pk / px.clamp(min=1e-300)                                  # (each option's own chance ratio: its gate)
+            gated = live & two[:, None] & (((A > 0) & (rk > 1.0 + clip)) | ((A < 0) & (rk < 1.0 - clip)))
+            fl = torch.where(A < 0, (px / floor).clamp(max=1.0), torch.ones_like(px))   # (a losing option fades below the floor)
+            floored = live & two[:, None] & (A < 0) & (px < floor)
+            A = A * (~gated).double() * fl
+            g = torch.zeros(len(ii), z.shape[-1], dtype=torch.float64, device=dev)   # (each live option's values move by its A_k)
             kk = keys.clamp(min=0)
             g.scatter_add_(1, kk.reshape(len(ii), -1), (A[..., None] * (keys >= 0).double()).reshape(len(ii), -1))
             if form == "chance":                             # (G3's form: each value's push times his chance of it)
@@ -188,47 +205,77 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
                                            .to(a_lp.dtype) - torch.softmax(lg[..., OFFS[j]:OFFS[j + 1]].detach().float(), -1))
             ns, nu = float(g.norm()), float(gu.norm())
             c = min(1.0, cap * nu / ns) if ns > 0 else 1.0
-        acc.add(KINDS[kd], n=int(len(ii)), live=int(ok.sum()), gated=int(((n_live >= 2) & ~ok).sum()), push=ns, usual=nu,
-                capped=int(c < 1.0), applied=ns * c, ratios=(rk[n_live >= 2].cpu().tolist() if epoch == 2 else None))
+            lo = live & two[:, None]
+        acc.add(KINDS[kd], n=int(len(ii)), live=int((lo & ~gated).any(-1).sum()), gated=gated, floored=floored, opts=lo,
+                opt_id=CR["opt"][ii].to(dev), push=ns, usual=nu, capped=int(c < 1.0), applied=ns * c, unrouted=int((~route).sum()),
+                ratios=((rk[lo], CR["opt"][ii].to(dev).long()[lo]) if epoch == 2 else None))
         total = total - (zm * (g * c).to(zm.dtype)).sum()
     return total
 
 
 class Acc:
-    """the credit term's readouts of an update, by kind: moments, those that pushed, gated, its push on the output's scores before the cap
-    and after, the usual pay's push on the same output, minibatches capped; the real option's chance now over its chance at the played
-    weights at the last epoch's pass (how far an update moved it)"""
+    """the credit term's readouts of an update, by kind: moments, those whose term pushed (an option not gated), its push on the output's
+    scores before the cap and after, the usual pay's push on the same output, minibatches capped; (3.0g H1) by option (the weapon played,
+    fire's two, strafe's three): the live options counted, those the gate stopped and those the floor faded (a losing option under
+    g30_credit_floor of chance); the moments of a kind whose output the term cannot reach there (fire on a frame the click trigger does not
+    play: none expected); each live option's chance now over its chance at the played weights at the last epoch's pass, by option"""
 
     def __init__(self):
-        self.d = {k: dict(n=0, live=0, gated=0, push=0.0, usual=0.0, capped=0, applied=0.0, mb=0, ratios=[]) for k in KINDS}
+        self.d = {k: dict(n=0, live=0, push=0.0, usual=0.0, capped=0, applied=0.0, mb=0, unrouted=0, opts={}, ratios={}) for k in KINDS}
 
-    def add(self, k, n, live, gated, push, usual, capped, applied, ratios=None):
+    def add(self, k, n, live, gated, floored, opts, opt_id, push, usual, capped, applied, unrouted=0, ratios=None):
         e = self.d[k]
         e["n"] += n
         e["live"] += live
-        e["gated"] += gated
         e["push"] += push
         e["usual"] += usual
         e["capped"] += capped
         e["applied"] += applied
+        e["unrouted"] += unrouted
         e["mb"] += 1
-        if ratios:
-            e["ratios"].extend(ratios)
+        oid = opt_id.long()
+        for o in torch.unique(oid[opts]).tolist():
+            m = opts & (oid == o)
+            c = e["opts"].setdefault(int(o), [0, 0, 0])
+            c[0] += int(m.sum())
+            c[1] += int((gated & m).sum())
+            c[2] += int((floored & m).sum())
+        if ratios is not None:
+            r, o_ = ratios
+            for o in torch.unique(o_).tolist():
+                e["ratios"].setdefault(int(o), []).extend(r[o_ == o].double().cpu().tolist())
 
     def record(self):
         out = {}
         for k, e in self.d.items():
             mb = max(e["mb"], 1)
-            r = torch.as_tensor(e["ratios"], dtype=torch.float64)
-            out[k] = dict(moments=e["n"], pushed=e["live"], gated=e["gated"], push=round(e["push"] / mb, 8),
+            nl = sum(c[0] for c in e["opts"].values())
+            ng = sum(c[1] for c in e["opts"].values())
+            nf = sum(c[2] for c in e["opts"].values())
+            rm = {}
+            for o, x in sorted(e["ratios"].items()):
+                r = torch.as_tensor(x, dtype=torch.float64)
+                rm[_opt_name(k, o)] = dict(n=len(r), mean=round(float(r.mean()), 5), p10=round(float(torch.quantile(r, 0.1)), 5),
+                                           p90=round(float(torch.quantile(r, 0.9)), 5))
+            out[k] = dict(moments=e["n"], pushed=e["live"], push=round(e["push"] / mb, 8),
                           applied=round(e["applied"] / mb, 8), usual=round(e["usual"] / mb, 8),
                           push_ratio=(round(e["push"] / e["usual"], 4) if e["usual"] > 0 else None),
                           ratio=(round(e["applied"] / e["usual"], 4) if e["usual"] > 0 else None),
                           capped_share=(round(e["capped"] / e["mb"], 4) if e["mb"] else None),
-                          gated_share=(round(e["gated"] / e["n"], 4) if e["n"] else None),
-                          real_moved=(dict(n=len(r), mean=round(float(r.mean()), 5), p90=round(float(torch.quantile(r, 0.9)), 5),
-                                           p10=round(float(torch.quantile(r, 0.1)), 5)) if len(r) else None))
+                          options=nl, gated_share=(round(ng / nl, 4) if nl else None), floored_share=(round(nf / nl, 4) if nl else None),
+                          by_option={_opt_name(k, o): dict(n=c[0], gated_share=round(c[1] / c[0], 4), floored_share=round(c[2] / c[0], 4))
+                                     for o, c in sorted(e["opts"].items()) if c[0]},
+                          unrouted=e["unrouted"], real_moved=(rm or None))
         return out
+
+
+def _opt_name(kind, o):
+    """an option's readout name: the weapon's (weapon key), "fire" / "no_fire", the strafe key's value"""
+    if kind == "weapon":
+        return ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")[int(o)]
+    if kind == "fire":
+        return ("does_not_fire", "fire")[int(o)]
+    return "strafe_" + str(int(o))
 
 
 def worth_targets(CR):

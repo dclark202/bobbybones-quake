@@ -332,8 +332,8 @@ def f30_parts(G, S, T, val):
          "nothing' too), the movement-and-aim part version 3 (four reading layers at zero: the keys, the aim, the hold trigger, the "
          "click trigger), the click trigger for the weapons {} (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot "
          "fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is "
-         "known. The weapon key's scores are the old ones (pi rows {}:{}, learning) plus the chooser's, whose last layer is pulled toward zero "
-         "(g30_chooser_pull {}).".format(
+         "known. The weapon key's scores are the old ones (pi rows {}:{}, frozen since 3.0g's H1: no term moves them) plus the chooser's, whose "
+         "last layer is pulled toward zero (g30_chooser_pull {}).".format(
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
              ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("g30_chooser_pull")), "",
          "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "

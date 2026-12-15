@@ -62,6 +62,7 @@ def setup(ctx):
     slot (g30_copy_share 0)"""
     a = ctx.a
     ctx.G30 = None
+    ctx.G30_REAL_S = None                                    # (H1: the seats of real matches, on the card: the head's learners read only them)
     if float(a.g30_copy_share) <= 0.0:
         return None
     if not (a.g30_weapon_on or a.g30_fire_on or a.g30_strafe_on):
@@ -74,6 +75,7 @@ def setup(ctx):
     for p in ctx.pipes:
         p.recv()
     ctx.G30 = G
+    ctx.G30_REAL_S = L30G.real_seats(ctx).to(ctx.dev)
     print("3.0g copies: {} copy slots of {} matches (a share {:.4f} of each group of each worker); kinds on: {}; lengths {}".format(
         int(G.slot.sum()), G.M, float(a.g30_copy_share), [k for k in KINDS if G.on[k]], G.L), flush=True)
     return G

@@ -14,15 +14,29 @@ The columns (COLUMNS, by name):
   in_game                  his match plays a game (a whole game or a pro start)
   <item>_back, <item>_has  for each kind of item the win judge and the item picker weigh (the mega, the red, yellow armour, the pads of
                            the rockets, rail, lightning, plasma, shotgun, grenades): the seconds until the first of its kind on the map is
-                           back (0: one is up; / 30, at most 1), and 1 where the map has one"""
+                           back (0: one is up; / 30, at most 1), and 1 where the map has one
+  (3.0g H1; BUILD.md "The second build", H1: projectiles in flight and dropped weapons, from the game's own arrays)
+  my_proj<k>_{live,dx,dy,dz,vx,vy,vz}   his projectiles in flight (rp, rv, ra of his own slots), the nearest two (k 0, 1) to the enemy
+                           (their target): 1 where one is in flight, its place less the enemy's (units / 1000), its velocity (units a
+                           second / 1000); 0 where fewer are in flight
+  en_proj<k>_{...}         the same of the enemy's projectiles, the nearest two to him (their target), placed against him
+  drop<k>_{live,dx,dy,dz}, drop<k>_w_<weapon>   the weapons lying where dead players dropped them in his match (drop_w, drop_pos), the
+                           nearest two to him: 1 where one lies, its place less his (units / 1000), which weapon (one of nine, 1 on it)"""
 import numpy as np
 
 from game_base1_const import RL, RG, LG, SG, GL, PG
 
 ITEM_KINDS = (("mh", "hp", None, "MH"), ("ra", "ar", None, "RA"), ("ya", "ar", None, "YA"), ("rl", "wp", RL, "RL"), ("rg", "wp", RG, "RG"),
               ("lg", "wp", LG, "LG"), ("pg", "wp", PG, "PG"), ("sg", "wp", SG, "SG"), ("gl", "wp", GL, "GL"))
+NEAR = 2                                                     # (H1) the nearest projectiles of each side and dropped weapons kept
+PROJ_PARTS = ("live", "dx", "dy", "dz", "vx", "vy", "vz")
+DROP_PARTS = ("live", "dx", "dy", "dz")
+W_NAMES = ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")   # (the game's weapon order)
+PLACE_SCALE = 1.0 / 1000.0                                   # (units / 1000; velocities units a second / 1000)
 COLUMNS = ("fire_cd", "cool", "alive", "respawning", "vel_x", "vel_y", "vel_z", "ground", "lead", "left", "in_game") + tuple(
-    "{}_{}".format(k, s) for k, *_r in ITEM_KINDS for s in ("back", "has"))
+    "{}_{}".format(k, s) for k, *_r in ITEM_KINDS for s in ("back", "has")) + tuple(
+    "{}_proj{}_{}".format(who, k, p) for who in ("my", "en") for k in range(NEAR) for p in PROJ_PARTS) + tuple(
+    "drop{}_{}".format(k, p) for k in range(NEAR) for p in DROP_PARTS + tuple("w_" + w for w in W_NAMES))
 BACK_CAP = 30.0
 _KINDS = {}
 
@@ -67,4 +81,59 @@ def critic_truth(env):
         back = np.where(up[:, ix], 0.0, it[:, ix]).min(1)
         out[:, c[name + "_back"]] = np.minimum(back[m], BACK_CAP) / BACK_CAP
         out[:, c[name + "_has"]] = 1.0
+    _projectiles(env, out, c)
+    _drops(env, out, c)
     return out
+
+
+def _nearest(d, live, k):
+    """[n, k] the indices of the k smallest d [n, m] among live [n, m] (a slot past the live ones: -1)"""
+    dd = np.where(live, d, np.inf)
+    o = np.argsort(dd, axis=1, kind="stable")[:, :k]
+    ok = np.take_along_axis(live, o, 1)
+    return np.where(ok, o, -1)
+
+
+def _projectiles(env, out, c):
+    """his and the enemy's projectiles in flight, the nearest two of each to their target (see the module's note)"""
+    n = env.n
+    foe = np.arange(n) ^ 1
+    pos = np.asarray(env.state, np.float32)[:, :3]
+    rp, rv, ra = np.asarray(env.rp, np.float32), np.asarray(env.rv, np.float32), np.asarray(env.ra, bool)
+    for who, owner, target in (("my", np.arange(n), foe), ("en", foe, np.arange(n))):
+        rel = rp[owner] - pos[target][:, None, :]                       # [n, K, 3]
+        idx = _nearest(np.linalg.norm(rel, axis=-1), ra[owner], NEAR)
+        for k in range(NEAR):
+            j = idx[:, k]
+            ok = j >= 0
+            jj = np.where(ok, j, 0)
+            r = np.take_along_axis(rel, jj[:, None, None].repeat(3, 2), 1)[:, 0]
+            v = rv[owner][np.arange(n), jj]
+            base = "{}_proj{}_".format(who, k)
+            out[:, c[base + "live"]] = ok
+            for a, nm in enumerate(("dx", "dy", "dz")):
+                out[:, c[base + nm]] = np.where(ok, r[:, a] * PLACE_SCALE, 0.0)
+            for a, nm in enumerate(("vx", "vy", "vz")):
+                out[:, c[base + nm]] = np.where(ok, v[:, a] * PLACE_SCALE, 0.0)
+
+
+def _drops(env, out, c):
+    """the dropped weapons of his match, the nearest two to him (see the module's note)"""
+    n = env.n
+    m = np.arange(n) // env.G
+    pos = np.asarray(env.state, np.float32)[:, :3]
+    dw, dp = np.asarray(env.drop_w, np.int64)[m], np.asarray(env.drop_pos, np.float32)[m]   # [n, D], [n, D, 3]
+    rel = dp - pos[:, None, :]
+    idx = _nearest(np.linalg.norm(rel, axis=-1), dw >= 0, NEAR)
+    for k in range(NEAR):
+        j = idx[:, k]
+        ok = j >= 0
+        jj = np.where(ok, j, 0)
+        r = rel[np.arange(n), jj]
+        w = dw[np.arange(n), jj]
+        base = "drop{}_".format(k)
+        out[:, c[base + "live"]] = ok
+        for a, nm in enumerate(("dx", "dy", "dz")):
+            out[:, c[base + nm]] = np.where(ok, r[:, a] * PLACE_SCALE, 0.0)
+        for wi, wn in enumerate(W_NAMES):
+            out[:, c[base + "w_" + wn]] = ok & (w == wi)

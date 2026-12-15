@@ -1,5 +1,5 @@
 """(3.0f S2) A check game for the labels' tests: one match on one map, both seats played by a save through the checks' own player
-(checks/torch_seats.py, as checks/arena.py play() sets a game up: the same set-up as tests/branch/game.py's), both seats under the save's
+(checks/torch_seats.py, as checks/arena.py play() sets a game up), both seats under the save's
 own block with COUNTERFACTUALS laid on (or off), stepped frame by frame with a hook after each step. Runs in the tree it is imported from
 (the tree's game, checks and settings file).
 

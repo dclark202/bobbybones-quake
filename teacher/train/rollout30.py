@@ -104,8 +104,8 @@ def _update_held_and_plan_post(ctx, rs, g, live, has_snaps, t):
             except Exception:
                 ctx.ck_fail()
     ev_f = rs.b_hon[t] & (live > 0) & dec_h & rs.MINE_F
-    if lnd_ is not None and lnd_.any():
-        ev_f = ev_f & ~torch.from_numpy(lnd_).to(dev)
+    if getattr(ctx, "G30_REAL_S", None) is not None:         # (3.0g H1) the fight lever's events on real matches' seats only
+        ev_f = ev_f & ctx.G30_REAL_S
     if bool(ev_f.any()):
         em_ = torch.nonzero(ev_f, as_tuple=True)[0]
         la_e = rs.FG_["levadd"][em_]
@@ -349,7 +349,8 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
     ctl_b = None
     if ctx.CTL_ON:
         ctx.CTL_G[0] = ctx.CTL_G0[upd] + T
-        ctl_b = control_.batch(ctx.CTL_RING[0], ctx.CTL_G0[upd], rs.b_aux, ctx.TRK_IX, int(ctx.CTL_L["horizon"]))
+        ctl_b = control_.batch(ctx.CTL_RING[0], ctx.CTL_G0[upd], rs.b_aux, ctx.TRK_IX, int(ctx.CTL_L["horizon"]),
+                               seats=(ctx.G30_REAL_S.cpu() if getattr(ctx, "G30_REAL_S", None) is not None else None))   # (3.0g H1)
         ctx.CTL_G0.pop(upd, None)
     t_done = time.time()
     G30R_ = G30.end_rollout(ctx, rs, T) if G30 is not None else None   # (3.0g G2) the credited moments, the copies' starts, the counts
@@ -380,7 +381,11 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
             with torch.no_grad():
                 lab_p = slowplan_.labels(rs.b_pf, rs.b_done[:T], rs.b_prow, ctx.PLAN_L["horizons"], BK)
             S_l, P_l, Y_l, H_l = [], [], [], []
+            rsp_ = getattr(ctx, "G30_REAL_S", None)          # (3.0g H1: the slow plan learns on real matches' seats only)
             for h_i, (jj_p, ii_p, yy_p) in enumerate(lab_p):
+                if rsp_ is not None:
+                    kp_ = rsp_[ii_p.to(rsp_.device)].to(ii_p.device)
+                    jj_p, ii_p, yy_p = jj_p[kp_], ii_p[kp_], yy_p[kp_]
                 S_l.append(rs.b_ps[jj_p, ii_p].half().cpu())
                 P_l.append(rs.b_pf[jj_p, ii_p].half().cpu())
                 Y_l.append(yy_p.half().cpu())
@@ -413,6 +418,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         X=rs.FX_, V=rs.FV_.cpu(), pay=rs.FPAY_.cpu(), done=rs.FDN_.cpu(),
         ev=({k_: (torch.cat([torch.full((len(e_["i"]),), e_["t"], dtype=torch.long) for e_ in rs.FEV_]) if k_ == "t" else torch.cat([e_[k_] for e_ in rs.FEV_]).cpu()) for k_ in rs.FEV_[0]} | {"seat": rs.SI_F[torch.cat([e_["i"] for e_ in rs.FEV_])].cpu()}) if rs.FEV_ else {},
         mine=rs.MI_F.cpu(), nm=rs.NM_F, lever=True,
+        real=(ctx.G30_REAL_S[rs.MI_F].cpu() if getattr(ctx, "G30_REAL_S", None) is not None else None),   # (3.0g H1: its rows' seats)
         pas={k_: (torch.cat(v_) if v_ else None) for k_, v_ in rs.FPS_.items()}, nonfinite=int(rs.FC_[46]), sz=rs.FSZ_.cpu().numpy(),
         lvc=rs.LVC_.cpu().numpy(), lvf=rs.LVF_.cpu().numpy(), lvmax=float(rs.LVMAX_),
         dials=dict(LEV_G=rs.LV_G, league_fight=bool(rs.FGO_), league_lev_g=float(ctx.FN_OPP_D[0]) if rs.FGO_ else 0.0), b_lev=rs.b_lev,

@@ -18,11 +18,14 @@ signal already levelled and capped.
 
 THE LEVEL (3.0g G3; the card, section 4): the multiplier is measured over a whole update after one warm update and may only fall (Level):
 level with the usual pay's push on turn and pitch (f30_level x U / S, U and S the update's sums of the two pushes); s carries no gradient.
-THE BUDGET (the card, section 4): once turn or pitch has moved within an update (its log-chance's mean fall on the update's frames against
-the played weights) past g30_aim_budget_turn / _pitch (twice 3.0d's 90th-percentile move a update: docs/runs/3.0g/measure/numbers.md), the
-label stops on that output for the rest of the update (stop); the usual pay carries on (ppo_epoch30).
-THE CAP ON HIS MEMORY (the card, section 4; BUILD.md G3): the label's push on his memory, counted with the credit terms', at most
-g30_mem_cap (half) the usual pay's (ppo_epoch30._memory_cap).
+Where the label has stopped on one output (the budget) the usual pay's push U is counted on the other output alone (3.0g H1: the
+"one-axis fault", U of both outputs against S of one).
+THE BUDGET (the card, section 4; 3.0g H1): once turn or pitch has moved within an update (its log-chance's mean fall against the played
+weights, the weighted mean over the update's last g30_aim_budget_window minibatches' measures) past g30_aim_budget_turn / _pitch (twice 3.0d's 90th-percentile
+move a update: docs/runs/3.0g/measure/numbers.md), the label stops on that output for the rest of the update (stop); the usual pay carries
+on (ppo_epoch30). The pull of the aim's layers toward their start runs only on the steps the label pushed on their output (ran).
+THE CAP ON HIS MEMORY (the card, section 4; 3.0g H1): the label's push on his memory at most g30_mem_cap (half) the usual pay's, measured
+and capped apart from the credit terms' (ppo_epoch30._memory_cap).
 
 THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
   1. the gate: on a frame where the output's own chance ratio of the played value against the played (proximal) odds is already past
@@ -49,6 +52,7 @@ import torch.nn.functional as F
 
 SIGNALS = ("aim",)
 TURN_J, PITCH_J = 3, 4
+N_TURN = 61                                                  # (the turn output's values; the aim's 96 scores: turn's 61, then pitch's 35)
 NW = 9
 SPREAD_W = (3, 4, 7)                                         # (3.0g G2) game/cf_aim.py SPREAD_W: the machine guns, the shotgun (checked below)
 
@@ -179,6 +183,7 @@ class Pushes:
     def __init__(self):
         self.d = {k: dict(signal=0.0, levelled=0.0, usual=0.0, scale=0.0, n=0, capped=0, unscaled=0, frames=0.0, gated=0.0) for k in SIGNALS}
         self.aim_grad = dict(c2c=0.0, ppo=0.0, size=0.0, n=0)
+        self.ran = (False, False)                            # (3.0g H1) the last minibatch: the label pushed on turn, on pitch
 
     def add(self, k, ns, nl, nu, s, scaled, capped, frames, gated):
         e = self.d[k]
@@ -231,6 +236,7 @@ def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
     rows = X["rows"]["aim"]
     if rows is None:
         acc.add("aim", 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
+        acc.ran = (False, False)
         return total
     t_, i_ = rows["t"], rows["i"]
     Pt, Pp = X["P"][TURN_J][t_, i_], X["P"][PITCH_J][t_, i_]
@@ -252,8 +258,12 @@ def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
     gg = gg * (mk > 0)[..., None].to(gg.dtype)
     gu_all = torch.cat([usual_grad(X["a_lp"], X["P"][TURN_J], At, X["hm1"][TURN_J]),
                         usual_grad(X["a_lp"], X["P"][PITCH_J], Ap, X["hm1"][PITCH_J])], -1)
-    gu = gu_all * (mk > 0)[..., None]
+    nt = Pt.shape[-1]                                        # (3.0g H1: the usual pay's push counted on the outputs still running only,
+    run = torch.cat([torch.full((nt,), not stop[0], device=gu_all.device),   # so U and S of the level are the same outputs' when one
+                     torch.full((Pp.shape[-1],), not stop[1], device=gu_all.device)]).to(gu_all.dtype)   # has stopped)
+    gu = gu_all * (mk > 0)[..., None] * run
     out = _bound(acc, lev, "aim", gg, gu, float((mk > 0).sum()), float(((mk > 0) & ~(okt & okp)).sum()), cap)
+    acc.ran = (bool(float(out[..., :nt].norm()) > 0.0), bool(float(out[..., nt:].norm()) > 0.0))
     acc.aim_grad["c2c"] += float(out.norm())
     acc.aim_grad["ppo"] += float(gu_all.norm())
     acc.aim_grad["n"] += 1
