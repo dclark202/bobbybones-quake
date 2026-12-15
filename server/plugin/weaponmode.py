@@ -1,14 +1,16 @@
 """One-weapon modes for the play-test server (owner, 2026-12-14: "!weapon <rockets|lg|rail> where on a given mode you have only
 that weapon in your inventory with unlimited ammo"; "when weapon is used the weapons and ammo ON the map should disappear. There
-is also an infinite ammo setting that should be used").
+is also an infinite ammo setting that should be used"; then, after trying it: "go back to the very first way you had the ammo
+worked out, with the infinite ammo setting he thinks he doesnt have ANY ammo").
 
 !weapon <rockets|lg|rail> puts every player in the game, Bobby included, on that one weapon:
-- the game's own infinite ammo (g_infiniteAmmo 1) while the mode is on;
+- unlimited ammo: the weapon's ammo topped back up to AMMO whenever it is below (a plain count, so Bobby's ammo input reads
+  as ammo; g_infiniteAmmo and the game's -1 marker read to him as none, the owner 2026-12-14);
 - the weapon is the only one in the inventory: given at each spawn (after duelbot's warmup loadout) and again only when the
   inventory differs (nothing is written to a player on frames where it is already right);
 - every weapon and ammo item on the map is removed (and weapons dropped by the dead), checked every second, so a new map
   loses them too.
-!weapon off: g_infiniteAmmo back to what it was, the map's duel weapons and ammo put back (powerups.duel_layout), the
+!weapon off: the map's duel weapons and ammo put back (powerups.duel_layout), the
 normal inventory from the next spawn. The mode stays across map changes until it is turned off. Load after duelbot.
 """
 import importlib
@@ -29,6 +31,7 @@ MODES = {                                                    # chat word -> (min
     "lg": ("lg", 6), "lightning": ("lg", 6),
     "rail": ("rg", 7), "rg": ("rg", 7),
 }
+AMMO = 100                                                   # the count the ammo is topped back up to
 WEAPON_KEYS = ("g", "mg", "sg", "gl", "rl", "lg", "rg", "pg", "bfg", "gh", "ng", "pl", "cg", "hmg", "hands")
 
 
@@ -44,7 +47,6 @@ class weaponmode(minqlx.Plugin):
         self.mode = None                                     # (key, number) or None
         self.alive = {}
         self.next_strip = 0.0
-        self.saved_infinite = None
 
     def cmd_weapon(self, player, msg, channel):
         arg = msg[1].lower() if len(msg) > 1 else ""
@@ -57,20 +59,15 @@ class weaponmode(minqlx.Plugin):
             cur = "off" if self.mode is None else self.mode[0]
             player.tell("Usage: ^6!weapon <rockets|lg|rail|off>^7 (now: {})".format(cur))
             return minqlx.RET_STOP_ALL
-        if self.saved_infinite is None:
-            self.saved_infinite = (minqlx.get_cvar("g_infiniteAmmo") or "0").strip().strip('"')
-        minqlx.console_command("set g_infiniteAmmo 1")
         self.mode = MODES[arg]
         self.strip_items()
         for p in self.players():
             self.enforce(p, spawn=True)
-        self.msg("^3{} set the weapon mode: {} only, infinite ammo, no weapons or ammo on the map.^7".format(player.clean_name, arg))
+        self.msg("^3{} set the weapon mode: {} only, unlimited ammo, no weapons or ammo on the map.^7".format(player.clean_name, arg))
         return minqlx.RET_STOP_ALL
 
     def turn_off(self):
         self.mode = None
-        minqlx.console_command("set g_infiniteAmmo {}".format(self.saved_infinite or "0"))
-        self.saved_infinite = None
         try:
             _pu.duel_layout((minqlx.get_cvar("mapname") or "").lower())
         except Exception:                                    # noqa: BLE001
@@ -87,8 +84,6 @@ class weaponmode(minqlx.Plugin):
         if now >= self.next_strip:
             self.next_strip = now + 1.0
             self.strip_items()
-            if (minqlx.get_cvar("g_infiniteAmmo") or "").strip().strip('"') != "1":   # (a map change can reset it)
-                minqlx.console_command("set g_infiniteAmmo 1")
         for p in self.players():
             self.enforce(p)
 
@@ -114,6 +109,8 @@ class weaponmode(minqlx.Plugin):
             if not getattr(own, key) or any(getattr(own, k) for k in WEAPON_KEYS if k != key):
                 p.weapons(reset=True, **{key: True})
                 spawn = True
+            if getattr(st.ammo, key) < AMMO:
+                p.ammo(**{key: AMMO})
             if spawn and int(st.weapon) != num:
                 p.weapon(num)
         except Exception:                                    # noqa: BLE001 - a player leaving mid-frame
