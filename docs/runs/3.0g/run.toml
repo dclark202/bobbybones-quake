@@ -13,7 +13,7 @@ start = "data/runs/start_30g_b_from_30d"  # 3.0d's end made 3.0g-shaped by today
 #                                           opt.pt, metrics.jsonl (3.0d's record), snapshots/ (3.0d's league converted to list 30e, each under its
 #                                           own block), control_30d_end.pt
 updates = 100                             # the owner (W-198): 100 updates or 12 hours, whichever comes first ...
-until = "2026-12-14 00:00"                # ... or this local time. A placeholder in the past: the design session sets it at the start to the start
+until = "2026-12-15 12:42"                # ... or this local time. A placeholder in the past: the design session sets it at the start to the start
 #                                           time plus 12 hours ("YYYY-MM-DD HH:MM", local); the start script refuses a stop time less than an hour
 #                                           away, so the run cannot start with this one
 
