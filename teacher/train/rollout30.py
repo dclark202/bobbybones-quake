@@ -30,7 +30,7 @@ SHM_FIELDS = ("obs", "wrows", "waim", "tabsent", "legs_x", "rew", "done", "aux",
 #                                                              slot; wrows, waim: 3.0e's weapon rows and aim points, game/weapon_rows.py;
 #                                                              tabsent: the targets that lead nowhere, change 19, the game's target_absent)
 REPLY_FIELDS = ("script", "intent_live", "intent_teach", "key_dec", "legs_on", "r_long", "legs_lab", "legs_raw",
-                "rj_lab", "win_pack", "keep_feat", "f30_lost", "dice")   # (f30_lost, 3.0f: a fight he lost closed on the step; dice, 3.0g G1a:
+                "rj_lab", "win_pack", "keep_feat", "f30_lost", "dice", "shot")   # (f30_lost, 3.0f: a fight he lost closed on the step; dice, 3.0g G1a:
 #                                                              each seat's key, frame count and side, game/game_dice.py seat_dice)                    # (each worker's small arrays: in its pipe reply, worker30.worker)
 DELTA_FIELDS = ("fg", "pay4", "o22", "trip_end", "key_set")  # (the per-seat lists of its record of the frame, "delta")
 
@@ -239,6 +239,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.b_done[t] = d
         rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
         rs.DICE_ = SeatDice.of(g["dice"], device=dev)        # (3.0g G1a) the next frame's draws: each seat's match's dice
+        rs.SHOT_ = np.asarray(g["shot"], np.int64)           # (3.0g H2) the weapon each seat's shot of this step left from (-1 none)
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
         if G30 is not None:                                  # (3.0g G2) the copies age and end, their slots free
             G30.after_frame(ctx, rs, t, d, rs.aux[:, rs.AUXI_["died"]] > 0.5)

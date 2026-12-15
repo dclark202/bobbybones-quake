@@ -68,6 +68,16 @@ F30_SHM = ("wrows_add", "wrows_known", "erows", "erows_known", "sit", "sit_known
 #   weapon (game/fair_records.py fr_shot, the brain's shot count); made by observe() while a seat's SIDE_TABLES is on (None otherwise)
 
 
+def shot_of(env):
+    """(3.0g H2) [n] int8: the weapon each seat fired this step by the game's own trigger (game/game_weapons.py _step_trigger: trig_shoots,
+    trig_weapon, the frame's shots by weapon), -1 where no shot left. The weapon copies' release reads it (teacher/train/copies30g.py)"""
+    sh, w = getattr(env, "trig_shoots", None), getattr(env, "trig_weapon", None)
+    n = env.n
+    if sh is None or w is None:
+        return np.full(n, -1, np.int8)
+    return np.where(np.asarray(sh[:n], bool), np.asarray(w[:n], np.int64), -1).astype(np.int8)
+
+
 def f30_arrays(env):
     """(3.0f, stage S5) {name: array} of F30_SHM as observe() made them, or None while the game makes no side tables"""
     if any(getattr(env, k_, None) is None for k_ in F30_SHM):
@@ -267,6 +277,7 @@ def worker(remote, map_name, matches, seed):
                     keep_feat=env.keep_feat(),
                     f30_lost=f30_lost_now(env),                  # (3.0f, stage S5: a fight he lost closed on this step)
                     dice=env.seat_dice(),                        # (3.0g G1a: each seat's dice for the next frame's draws)
+                    shot=shot_of(env),                           # (3.0g H2: the weapon each seat's shot of this step left from, -1 none)
                     g30=landed or None,                          # (3.0g G3: the moments landed in this step, teacher/train/moments30g.py)
                 ))
                 tw_["send"] += time.perf_counter() - t_lp

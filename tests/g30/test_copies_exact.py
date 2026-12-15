@@ -9,7 +9,10 @@ choice change nothing but the output given?
          pay, the done flags, the log-chance of the frame, the value output, the inputs as stored
   same   a copy given the option the real match itself played plays the same frames as the real match: every copy given its real
          match's own option (the Given's rank -1), on each copy's two seats against its source's two, from the copy's first frame to its
-         last (or the rollout's end): the same numbers as above
+         last (or the rollout's end): the same numbers as above. (3.0g H2) A weapon copy keeps its given weapon (the real match's own here)
+         until its release: it equals its source while the real match itself keeps that weapon; the compare ends at the first kept frame
+         where the real match's weapon in hand is another (from there the copy is held to the weapon and the real match is not). The
+         copies whose compare ends so are counted
 Each part runs in its own process (one game set up a process); the parent compares."""
 import argparse
 import os
@@ -46,6 +49,7 @@ def _run(run, rollouts, share, same, out):
     def each(k, R):
         d = {kk: R[kk].detach().cpu().clone() for kk in KEYS}
         d["b_obs"] = R["b_obs"].detach().cpu().clone()
+        d["b_wpn"] = R["b_wpn"].detach().cpu().clone()
         if R.get("b_gmark") is not None:
             d["b_gmark"] = R["b_gmark"].clone()
         saved.append(d)
@@ -109,12 +113,19 @@ def main():
         n_eq, n, int(real.sum()), "" if first is None else "; first difference {}".format(first)))
     frames = frames_eq = 0
     first = None
+    left = kept_eq = 0
     for (roll, t0, r, s) in same["pairs"]:
         S = same["saved"][roll]
         mk = S["b_gmark"].numpy().astype(np.int64)
         T = same["T"]
         cuts = np.nonzero((mk[t0:, r] & 2) > 0)[0]
         t1 = t0 + int(cuts[0]) if len(cuts) else T - 1
+        wp = S["b_wpn"].numpy()
+        apart = np.nonzero(((mk[t0:t1 + 1, r] & 16) > 0) & (wp[t0:t1 + 1, r] != wp[t0:t1 + 1, s]))[0]   # (KEPT, the real match left it)
+        if len(apart):
+            t1 = t0 + int(apart[0]) - 1
+            left += 1
+        kept_eq += int(((mk[t0:t1 + 1, r] & 16) > 0).sum())
         for t in range(t0, t1 + 1):
             for a_, b_ in ((r, s), (r ^ 1, s ^ 1)):
                 frames += 1
@@ -123,8 +134,10 @@ def main():
                 if not good and first is None:
                     first = (roll, t0, t - t0, a_, b_, [kk for kk in KEYS if not _eq(S[kk][t, a_], S[kk][t, b_])])
     C.check(len(same["pairs"]) > 0 and frames > 0 and frames_eq == frames,
-            "same: {} copies given the real match's own option: {} of {} seat-frames equal to the bit{}".format(
-                len(same["pairs"]), frames_eq, frames, "" if first is None else "; first difference {}".format(first)))
+            "same: {} copies given the real match's own option: {} of {} seat-frames equal to the bit ({} kept frames among them; {} "
+            "compares ended where the real match left the kept weapon){}".format(
+                len(same["pairs"]), frames_eq, frames, kept_eq, left, "" if first is None else "; first difference {}".format(first)))
+    C.check(kept_eq > 0, "same: kept frames compared ({})".format(kept_eq))
     C.finish()
 
 

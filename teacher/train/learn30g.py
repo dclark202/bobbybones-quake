@@ -9,7 +9,8 @@ those rows, not from zero (restarts / chunk_restarts): his memory (torch_policy.
 restart), the brain (belief.seq restart) and the every-frame part's "memory before the frame". So the learner's log-chance of a copy's
 frames equals the played one as on real frames (the readout d30g.copies_logp).
 
-THE GIVEN OUTPUT. On the real match's frame of a moment (b_gmark MOMENT) and on each copy's first frame (GIVEN), the output concerned
+THE GIVEN OUTPUT. On the real match's frame of a moment (b_gmark MOMENT), on each copy's first frame (GIVEN) and (3.0g H2) on each weapon copy's
+frame with the given weapon kept (KEPT: the weapon key), the output concerned
 (b_gout: the weapon key, fire or strafe) is left out of the frame's joint log-chance, the played one (played_logp: the rollout's b_logp
 less the output's own term b_glp) and the learner's (head_mask) alike, so the usual pay's term on that output is left out there and no ratio of the frame reads it. On a
 copy's given frame his value outputs' lesson is left out too (value_mask): the frame's choice was not his.
@@ -21,7 +22,7 @@ import torch
 
 from teacher.train import copy30
 
-START, GIVEN, CUT, MOMENT = 8, 1, 2, 4                       # (copies30g's b_gmark bits)
+START, GIVEN, CUT, MOMENT, KEPT = 8, 1, 2, 4, 16            # (copies30g's b_gmark bits)
 ST_REAL, ST_COPY, ST_IDLE = 0, 1, 2
 
 
@@ -104,9 +105,10 @@ def learn_weight(gst):
 
 
 def given_at(gmark, gout):
-    """bool [T, N]: the frames on which the output gout is given (a copy's first frame) or concerned (the real match's frame of a moment)"""
+    """bool [T, N]: the frames on which the output gout is given (a copy's first frame), concerned (the real match's frame of a moment) or
+    (3.0g H2) kept (a weapon copy's frame with the given weapon kept: the weapon key not his)"""
     gm = gmark.long()
-    return (gout.long() >= 0) & (((gm & GIVEN) > 0) | ((gm & MOMENT) > 0))
+    return (gout.long() >= 0) & ((gm & (GIVEN | MOMENT | KEPT)) > 0)
 
 
 def head_mask(hm, gmark, gout, n_out):

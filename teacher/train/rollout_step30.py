@@ -499,7 +499,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         cp_ = getattr(ctx, "G30", None)
         D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, rs.DICE_, ctx.TURN_T, ctx.PITCH_T,
                               rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
-                              given=(rs.G30_GIVEN if cp_ is not None else None))
+                              given=(rs.G30_GIVEN if cp_ is not None else None), keep=(rs.G30_KEEP if cp_ is not None else None))
         if cp_ is not None:                                  # (3.0g G2) the copies' options, gifts and marks of this frame
             cp_.after_draw(ctx, rs, t, D30O_, G30_[0].logits)
         if rs.F30 and D30O_["ready"] is not None:           # (3.0f, card 3c) the trigger's facts as played

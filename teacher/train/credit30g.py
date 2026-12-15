@@ -33,8 +33,17 @@ Bounded (PRINCIPLES 6), each option on its own:
 It waits for the critic: nothing until the critic that sees the truth has passed its mark (u.CR_ON; critic30g, g30_critic_mark).
 Counted in the readouts by kind and by option (Acc).
 
+THE KEPT FRAMES (3.0g H2, BUILD.md "The second build": the lesson covers the staying, not only the pressing). In a weapon copy the given
+weapon is kept from the frame after the given frame until its release (teacher/train/copies30g.py; the frames marked KEPT, their weapon key
+out of the usual pay's term). For a live (owned) option whose value beat the live options' plain mean (A_k > 0), the same lesson is also
+given on each of that copy's K kept frames, toward the kept weapon's key ("press nothing" and its own key: it is in his hand there), each
+frame's push A_k / K (so the pushes over the kept frames sum to one frame's), on the chooser's add alone; each kept frame gated on its own
+chance ratio of keeping (the same g30_credit_gate); the weapon kind's cap counts the kept frames' push with the moment's. A losing option
+(A_k under 0) is taught at the real match's frame alone; a gift takes no part (it is not live). Readouts: Acc.kept.
+
 THE EVERY-FRAME PART'S WORTH LESSON (efp_lesson). At a credited weapon moment, for each main weapon played (owned or a gift): its value less
-the best value among the options he owned (the real match's included), squared error against the every-frame part's worth answer of that
+the best value among the options he owned (the real match's included: it is always his own, so a moment where he owns no main weapon is
+counted against his real play's value, the machine gun's or the gauntlet's; 3.0g H2), squared error against the every-frame part's worth answer of that
 weapon on the real match's frame, x f30_efp_w. Like the term, only once the critic has passed its mark (3.0g H1). Nothing on other frames; the other six weapons' worth answers have no lesson and are read as
 not known (teacher/side30f.py efp_read, SidePart.fill)."""
 import torch
@@ -71,9 +80,38 @@ def records(u):
                 continue
             kk = option_keys(int(kind[i]), int(rec["opt"][i, k]), int(rec["held"][i]))
             keys[i, k, :len(kk)] = torch.as_tensor(kk)
+    kept = rec["kept"].long() if rec.get("kept") is not None else torch.zeros(m, K, dtype=torch.long)
+    cls = rec["cls"].long() if rec.get("cls") is not None else torch.full((m,), -1, dtype=torch.long)
     return dict(t=rec["t"].long(), seat=rec["seat"].long(), kind=kind, keys=keys, live=live, owned=rec["owned"], opt=rec["opt"].long(),
                 te=rec["t"].long()[:, None] + rec["length"].long(), se=rec["oseat"].long(), pay1=rec["pay1"], pay2=rec["pay2"],
-                disc1=rec["disc1"], disc2=rec["disc2"], pprox=torch.zeros(m, K, dtype=torch.float64), Q=None, Qs=None)
+                disc1=rec["disc1"], disc2=rec["disc2"], pprox=torch.zeros(m, K, dtype=torch.float64), Q=None, Qs=None, kept=kept, cls=cls,
+                KR=kept_rows(kind, live, rec["opt"].long(), rec["t"].long(), rec["oseat"].long(), kept))
+
+
+def kept_rows(kind, live, opt, t, oseat, kept):
+    """(3.0g H2) the kept frames of the credited weapon moments' live copies (an owned weapon's copy, its given weapon kept after its given
+    frame: teacher/train/copies30g.py): frames t0 + 1 .. t0 + K of the copy's seat, K its kept frames -> dict(mi (the moment), k (the
+    option), t, seat, w (the kept weapon), K, keys [r, 2] (the weapon key's values that keep it: "press nothing" and its own key; it is in
+    his hand on a kept frame), pprox [r]) or None"""
+    mi, kk, tt, ss, ww, KK = [], [], [], [], [], []
+    for i in torch.nonzero(kind == 0, as_tuple=True)[0].tolist():
+        for k in range(1, opt.shape[1]):
+            n = int(kept[i, k])
+            if n <= 0 or not bool(live[i, k]):
+                continue
+            for d in range(1, n + 1):
+                mi.append(i)
+                kk.append(k)
+                tt.append(int(t[i]) + d)
+                ss.append(int(oseat[i, k]))
+                ww.append(int(opt[i, k]))
+                KK.append(n)
+    if not mi:
+        return None
+    w = torch.as_tensor(ww, dtype=torch.long)
+    return dict(mi=torch.as_tensor(mi, dtype=torch.long), k=torch.as_tensor(kk, dtype=torch.long), t=torch.as_tensor(tt, dtype=torch.long),
+                seat=torch.as_tensor(ss, dtype=torch.long), w=w, K=torch.as_tensor(KK, dtype=torch.float64),
+                keys=torch.stack([torch.zeros_like(w), w + 1], -1), pprox=torch.zeros(len(mi), dtype=torch.float64))
 
 
 def q_values(ctx, u):
@@ -103,7 +141,7 @@ def option_chance(P, keys):
 
 
 def _rows_in(ctx, CR, chunk):
-    """the credited moments whose seat is in `chunk`: (their indices, their place in the chunk)"""
+    """the credited moments whose seat is in `chunk` (CR: or any dict with "seat", the kept rows): (their indices, their place in the chunk)"""
     from teacher.train import ctx30
     ch = ctx30.hchunk(ctx, chunk)
     pos = torch.full((ctx.N,), -1, dtype=torch.long)
@@ -119,6 +157,13 @@ def capture_prox(ctx, u, chunk, lg):
     if CR is None:
         return
     from teacher.train.draw30 import OFFS
+    KR = CR.get("KR")
+    if KR is not None:                                       # (3.0g H2) the kept frames' own chances at the played weights: their gate
+        kr, br = _rows_in(ctx, KR, chunk)
+        if len(kr):
+            with torch.no_grad():
+                P = torch.softmax(lg[KR["t"][kr].to(lg.device), br.to(lg.device), OFFS[6]:OFFS[7]].double(), -1).cpu()
+                KR["pprox"][kr] = option_chance(P, KR["keys"][kr][:, None, :])[:, 0]
     k, b = _rows_in(ctx, CR, chunk)
     if not len(k):
         return
@@ -146,7 +191,9 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
     if CR is None or not getattr(u, "CR_ON", False):
         return total
     k, b = _rows_in(ctx, CR, chunk)
-    if not len(k):
+    KR = CR.get("KR")
+    kr, br = _rows_in(ctx, KR, chunk) if KR is not None else ([], None)
+    if not len(k) and not len(kr):
         return total
     clip, cap, floor = float(ctx.a.g30_credit_gate), float(ctx.a.g30_credit_cap), float(ctx.a.g30_credit_floor)
     form = str(ctx.a.g30_credit_form)
@@ -156,8 +203,13 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
     wch = (getattr(u, "WKCH_", None) or [None])[0]           # (the chooser's add on the weapon key's scores: the weapon lesson moves it alone)
     f3 = getattr(u, "F3X", [None])[0]
     for kd in range(3):
-        sel = torch.nonzero(CR["kind"][k] == kd, as_tuple=True)[0]
-        if not len(sel):
+        sel = torch.nonzero(CR["kind"][k] == kd, as_tuple=True)[0] if len(k) else torch.zeros(0, dtype=torch.long)
+        kp = None
+        if kd == 0 and len(kr):                              # (3.0g H2) the winning owned copies' kept frames in this minibatch
+            if wch is None:
+                raise ValueError("the weapon key's credit term moves the chooser's add (u.WKCH_), which this network does not have")
+            kp = _kept_push(CR, KR, kr, br, lg, clip, form, adv_sd, wsum)
+        if not len(sel) and kp is None:
             continue
         j = KIND_OUT[kd]
         ii, bb = k[sel], b[sel]
@@ -203,14 +255,60 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
             mk = 1.0 if hm[j] is None else hm[j]
             gu = (a_lp * mk)[..., None] * (torch.nn.functional.one_hot(u.b_act[:, chunk, j].long().clamp(0, z.shape[-1] - 1), z.shape[-1])
                                            .to(a_lp.dtype) - torch.softmax(lg[..., OFFS[j]:OFFS[j + 1]].detach().float(), -1))
-            ns, nu = float(g.norm()), float(gu.norm())
+            nsm = float(g.norm())
+            nsk = float(kp["g"].norm()) if kp is not None else 0.0
+            ns, nu = (nsm ** 2 + nsk ** 2) ** 0.5, float(gu.norm())
             c = min(1.0, cap * nu / ns) if ns > 0 else 1.0
             lo = live & two[:, None]
         acc.add(KINDS[kd], n=int(len(ii)), live=int((lo & ~gated).any(-1).sum()), gated=gated, floored=floored, opts=lo,
                 opt_id=CR["opt"][ii].to(dev), push=ns, usual=nu, capped=int(c < 1.0), applied=ns * c, unrouted=int((~route).sum()),
                 ratios=((rk[lo], CR["opt"][ii].to(dev).long()[lo]) if epoch == 2 else None))
-        total = total - (zm * (g * c).to(zm.dtype)).sum()
+        if len(ii):
+            total = total - (zm * (g * c).to(zm.dtype)).sum()
+        if kp is not None:
+            acc.kept(rows=kp["rows"], pushed=kp["pushed"], gated=kp["gated"], push=nsk, applied=nsk * c, by=kp["by"])
+            zk = wch[kp["t"].to(dev), kp["b"].to(dev)]
+            total = total - (zk * (kp["g"].to(dev) * c).to(zk.dtype)).sum()
     return total
+
+
+def _kept_push(CR, KR, kr, br, lg, clip, form, adv_sd, wsum):
+    """(3.0g H2) the credit term on the kept frames of a minibatch (kr: the kept rows in it, br: their place): a kept frame of a live
+    (owned) option k whose value beat the live options' plain mean (A_k > 0, the moment's own centred advantage, / adv_sd) is pushed toward
+    the kept weapon's key ("press nothing" and its own key, both values by the same) by A_k / K / wsum (K: that copy's kept frames, so the
+    pushes over its kept frames sum to one frame's); gated on the kept frame's own chance ratio (its chance of keeping now against at the
+    played weights, past 1 + gate: no push); a losing option (A_k <= 0) takes none here (its lesson is the real match's frame's alone);
+    "chance" form: times his chance of each value. -> dict(t, b, g [r, 10] the push on the chooser's add, rows, pushed, gated, by {weapon:
+    [rows, pushed, gated]}) or None"""
+    from teacher.train.draw30 import OFFS
+    dev = lg.device
+    mi, kk = KR["mi"][kr], KR["k"][kr]
+    with torch.no_grad():
+        live = CR["live"][mi]
+        n_live = live.sum(-1)
+        Q = CR["Q"][mi].double()
+        Qm = (Q * live.double()).sum(-1) / n_live.clamp(min=1).double()
+        Ak = (Q.gather(1, kk[:, None])[:, 0] - Qm) / float(adv_sd)
+        Ak = torch.where((n_live >= 2) & live.gather(1, kk[:, None])[:, 0], Ak, torch.zeros_like(Ak))
+        tt = KR["t"][kr]
+        z = lg[tt.to(dev), br.to(dev), OFFS[6]:OFFS[7]].detach().double().cpu()
+        P = torch.softmax(z, -1)
+        keys = KR["keys"][kr]
+        Pk = option_chance(P, keys[:, None, :])[:, 0]
+        rk = Pk / KR["pprox"][kr].clamp(min=1e-300)
+        win = Ak > 0
+        gated = win & (rk > 1.0 + clip)
+        a = torch.where(win & ~gated, Ak / KR["K"][kr], torch.zeros_like(Ak))
+        g = torch.zeros(len(kr), z.shape[-1], dtype=torch.float64)
+        g.scatter_add_(1, keys, a[:, None].expand(-1, 2).contiguous())
+        if form == "chance":
+            g = g * P
+        g = g / float(wsum)
+        by = {}
+        for w in torch.unique(KR["w"][kr]).tolist():
+            m = KR["w"][kr] == w
+            by[int(w)] = [int(m.sum()), int((m & win & ~gated).sum()), int((m & gated).sum())]
+    return dict(t=tt, b=br, g=g, rows=int(len(kr)), pushed=int((win & ~gated).sum()), gated=int(gated.sum()), by=by)
 
 
 class Acc:
@@ -222,6 +320,22 @@ class Acc:
 
     def __init__(self):
         self.d = {k: dict(n=0, live=0, push=0.0, usual=0.0, capped=0, applied=0.0, mb=0, unrouted=0, opts={}, ratios={}) for k in KINDS}
+        self.k = dict(rows=0, pushed=0, gated=0, push=0.0, applied=0.0, mb=0, by={})   # (3.0g H2: the kept frames' term)
+
+    def kept(self, rows, pushed, gated, push, applied, by):
+        """(3.0g H2) the kept frames' term of a minibatch: its rows, those pushed and gated, its push before and after the weapon kind's cap,
+        by weapon"""
+        e = self.k
+        e["rows"] += rows
+        e["pushed"] += pushed
+        e["gated"] += gated
+        e["push"] += push
+        e["applied"] += applied
+        e["mb"] += 1
+        for w, v in by.items():
+            c = e["by"].setdefault(int(w), [0, 0, 0])
+            for i in range(3):
+                c[i] += v[i]
 
     def add(self, k, n, live, gated, floored, opts, opt_id, push, usual, capped, applied, unrouted=0, ratios=None):
         e = self.d[k]
@@ -266,6 +380,11 @@ class Acc:
                           by_option={_opt_name(k, o): dict(n=c[0], gated_share=round(c[1] / c[0], 4), floored_share=round(c[2] / c[0], 4))
                                      for o, c in sorted(e["opts"].items()) if c[0]},
                           unrouted=e["unrouted"], real_moved=(rm or None))
+        e = self.k                                           # (3.0g H2) the kept frames' share of the weapon kind's term
+        out["weapon"]["kept"] = dict(rows=e["rows"], pushed=e["pushed"], gated_share=(round(e["gated"] / e["rows"], 4) if e["rows"] else None),
+                                     push=round(e["push"] / max(e["mb"], 1), 8), applied=round(e["applied"] / max(e["mb"], 1), 8),
+                                     by_weapon={_opt_name("weapon", w): dict(rows=c[0], pushed=c[1], gated=c[2])
+                                                for w, c in sorted(e["by"].items())})
         return out
 
 
@@ -287,7 +406,8 @@ def worth_targets(CR):
     for i in torch.nonzero(CR["kind"] == 0, as_tuple=True)[0].tolist():
         opt, Q, own = CR["opt"][i], CR["Q"][i], CR["owned"][i]
         ok = (opt >= 0) & own
-        if not bool(ok.any()):
+        ok[0] = bool(opt[0] >= 0)                            # (H2: the real match's option is always his own play: with no main weapon
+        if not bool(ok.any()):                               # owned the gifts are counted against it)
             continue
         best = float(Q[ok].max())
         for k in range(len(opt)):

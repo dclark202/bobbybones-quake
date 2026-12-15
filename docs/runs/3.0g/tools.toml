@@ -23,7 +23,11 @@ args = []                                           # the brain, the item picker
 
 [[prestart.replay]]
 module = "tests.g30.test_credit"                    # G3, G4: the credit term against a hand computation (both forms, the gift, the gate both ways,
-args = []                                           # the cap, the options' values, the worth lesson)
+args = []                                           # the cap, the options' values, the worth lesson); H2: the kept frames' share, the worth with no main weapon
+
+[[prestart.replay]]
+module = "tests.g30.test_keep_reach"                # H2: the kept weapon reaches no seat but a copy slot's (no check, server or seat runner passes one)
+args = []
 
 [readout]
 # one line an update (metrics.jsonl): d30g = 3.0g's readouts (teacher/train/metrics_30g.py PATHS), d30f and d30 the kept ones
@@ -35,15 +39,19 @@ update = [
   "d30g.copies.idle_share",
   "d30g.copies.weapon_left_1s",
   "d30g.copies.weapon_left_by.{owned,gift}",
-  "d30g.copies.kept.{owned,gift}.median",
+  "d30g.copies.kept.{rl,rg,lg}.{median,q75,fired_share}",
+  "d30g.copies.kept.{rl,rg,lg}.released.{shot,sight,end}",
+  "d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}",
   "d30g.copies.refused.frames",
   "d30g.credit.{weapon,fire,strafe}.{push_ratio,ratio,capped_share,gated_share,floored_share}",
   "d30g.options.{weapon,fire,strafe}.{real,copies}",
+  "d30g.options.weapon.by_class.{before_contact,in_view_near,in_view_beyond}.{owned_less_real,gift_less_real}",
+  "d30g.credit.weapon.kept.{rows,pushed,gated_share}",
   "d30g.critic.held_after.explained",
   "d30g.aim.{scale,stop_turn,stop_pitch,move_turn,move_pitch}",
   "d30g.mem.{aim,credit}.{before,after,capped_share}",
   "d30g.critic.mark.passed_at",
-  "d30g.rows.{weapon_key,turn_pitch,fire_add}",
+  "d30g.rows.{weapon_key,turn_pitch,fire_add,chooser}",
   "d30g.keep_share",
   "d30g.chooser_spread",
   "d30g.aim_weapon_rms",
@@ -74,18 +82,24 @@ all_30g = [
   "d30g.copies.secs.{message,land,draw,frame,end}",
   "d30g.copies.{lp_copy,lp_learnt}.{max_err,mean_err,frames}",
   "d30g.copies.weapon_left_by.{owned,gift}",
-  "d30g.copies.kept.{owned,gift}.{n,q25,median,q75}",
+  "d30g.copies.kept.{rl,rg,lg,rl.owned,rl.gift,rg.owned,rg.gift,lg.owned,lg.gift}.{n,median,q75,median_s,shots_mean,fired_share}",
+  "d30g.copies.kept.{rl,rg,lg}.released.{shot,up,sight,lost,end}",
+  "d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}",
+  "d30g.copies.keep_frames.{frames,replaced,not_held}",
   "d30g.copies.refused.{moments,frames,paths}",
   "d30g.credit.{weapon,fire,strafe}.{moments,pushed,push,applied,usual,push_ratio,ratio,capped_share,options,gated_share,floored_share,unrouted}",
   "d30g.credit.{weapon,fire,strafe}.by_option",
   "d30g.credit.{weapon,fire,strafe}.real_moved",
   "d30g.options.{weapon,fire,strafe}.{moments,real,copies,critic_share}",
+  "d30g.options.weapon.by_class.{before_contact,in_view_near,in_view_beyond}.{moments,real,copies_less_real,owned_less_real,gift_less_real,lg_less_real,rg_less_real,rl_less_real}",
+  "d30g.credit.weapon.kept.{rows,pushed,gated_share,push,applied}",
+  "d30g.credit.weapon.kept.by_weapon",
   "d30g.critic.{held_before,held_after}.{mse,explained,frames}",
   "d30g.critic.{train_loss,frames,minibatches,secs}",
   "d30g.critic.mark.{level,passed_at,boot}",
   "d30g.aim.{scale,measured,warm,stop_turn,stop_pitch,minibatches,move_turn,move_pitch,mb_max_turn,mb_max_pitch,ran_share_turn,ran_share_pitch}",
   "d30g.mem.{aim,credit}.{cap,before,after,capped_share,minibatches}",
-  "d30g.rows.{weapon_key,turn_pitch,fire_add}",
+  "d30g.rows.{weapon_key,turn_pitch,fire_add,chooser}",
   "d30g.real_only.{target,item_picker,item_picker_value}.{copy_slot,real}",
   "d30g.real_only.{copy_slot_frames,lever_events_copy_slot,lever_rows_real,lever_rows}",
   "d30g.weapons.in_hand_by_distance.{close,middle,far}",
@@ -98,6 +112,7 @@ key = [
   "d30g.alarm_count",
   "d30f.weapons.in_hand.{rl,rg,lg}",
   "d30g.copies.weapon_left_by.{owned,gift}",
+  "d30g.copies.kept.{rl,rg,lg}.median",
   "d30g.credit.weapon.ratio",
 ]
 # each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
@@ -151,7 +166,7 @@ at = "any"
 path = "d30g.alarm_count"
 op = ">"
 value = 0
-text = "a 3.0g alarm is on (d30g.alarms names it: credit.<kind> capped on over half the minibatches or under 1% of the usual pay's push; critic worse than a constant; aim.budget; aim.memory; keep_share; chooser_spread; aim_weapon_rms; en_contact; weapon_left_1s; copies.refused)"
+text = "a 3.0g alarm is on (d30g.alarms names it: credit.<kind> capped on over half the minibatches or under 1% of the usual pay's push; critic worse than a constant; aim.budget; aim.memory; keep_share; chooser_spread; aim_weapon_rms; en_contact; copies.kept.<weapon>; copies.refused)"
 
 [[monitor.alarm]]                     # G4: a worker refused to copy (the game held state of no kind): no copy landed on those frames
 at = "any"
@@ -174,12 +189,26 @@ op = "<"
 value = 0.01
 text = "the weapon key's credit term pushes under 1% of the usual pay's on the same output"
 
-[[monitor.alarm]]                     # card hand-set table: "Copies switching back: over half of weapon copies leave the given weapon within 1 s"
+[[monitor.alarm]]                     # card hand-set table (H2): "The given weapon kept until its first shot: the median he is kept exceeds 1.5 s for a weapon"
 at = "any"
-path = "d30g.copies.weapon_left_by.owned"
+path = "d30g.copies.kept.rl.median"
 op = ">"
-value = 0.5
-text = "over half of the weapon copies of a weapon he owns leave the given weapon within 1 s (the median frames kept: d30g.copies.kept.owned.median)"
+value = 60
+text = "the given rocket launcher kept over 1.5 s (60 frames) at the median: he does not fire it; the card's fallback is g30_weapon_keep \"up\""
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.copies.kept.rg.median"
+op = ">"
+value = 60
+text = "the given railgun kept over 1.5 s (60 frames) at the median: he does not fire it; the card's fallback is g30_weapon_keep \"up\""
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.copies.kept.lg.median"
+op = ">"
+value = 60
+text = "the given lightning gun kept over 1.5 s (60 frames) at the median: he does not fire it; the card's fallback is g30_weapon_keep \"up\""
 
 [[monitor.alarm]]                     # card hand-set table: "No moment in a rollout's last 1 s: shown wrong if idle copy slots above a quarter"
 at = "any"

@@ -192,6 +192,33 @@ class Given:
             act[int(self.rows[i]), j] = v
 
 
+class Keep:
+    """(3.0g H2; docs/runs/3.0g/CARD.md section 2; BUILD.md "The second build", H2) the weapon copies' seats whose given weapon is kept on
+    this frame: on each row of `rows` (a weapon copy's seat, from the frame after its given frame until its release: teacher/train/
+    copies30g.py) his weapon key, where it would take the weapon `w` out of his hand by the game's own rule (game/keys_will_play.py
+    weapon=True), is replaced by the key that keeps it (press nothing while it is in his hand, else its own key); where his own draw keeps
+    it, his draw stands (the game plays the same either way). Every other output is his own, drawn as usual with the weapon known. Only
+    the trainer's rollout makes one, for copy slots' seats (copies30g.Copies.keep_rows); the checks and the server never pass one.
+
+    After the frame: replaced [n] (his own draw would have left the weapon), held [n] (the weapon that will be in his hand is w)"""
+
+    def __init__(self, rows, w):
+        self.rows = np.asarray(rows, np.int64)
+        self.w = np.asarray(w, np.int64)
+        self.replaced = np.zeros(len(self.rows), bool)
+        self.held = np.ones(len(self.rows), bool)
+
+    def put(self, act, wpn0, in_hand):
+        """the keeping key into act [N, 13] (a torch tensor, in place) where his drawn key would leave w (wpn0 [N]: the weapon his draw puts
+        in his hand by the game's rule; in_hand [N]: the weapon in his hand before the frame)"""
+        for i in range(len(self.rows)):
+            r, w = int(self.rows[i]), int(self.w[i])
+            if int(wpn0[r]) == w:
+                continue
+            self.replaced[i] = True
+            act[r, KIND_OUT["weapon"]] = 0 if int(in_hand[r]) == w else w + 1
+
+
 def fire_couple(f0, p0, p1, u):
     """(3.0d, B3) fire drawn from its final odds p1 given the draw f0 made from its odds before the part's add p0 (the maximal coupling:
     f0 is kept wherever it can be; where the odds rose a "hold" becomes "fire" with chance (p1 - p0) / (1 - p0), where they fell a "fire"
@@ -230,7 +257,8 @@ def _place(N, groups, part_of, like):
     return out
 
 
-def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_probs=True, rows=None, aims=None, trow=None, given=None):
+def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_probs=True, rows=None, aims=None, trow=None, given=None,
+          keep=None):
     """one frame's draw for N seats (N = len(who)). groups: [Group] in the order their outputs are drawn (the rollout: his network, then
     the league file's). fingers: the game's finger state before the frame (the game itself, or the trainer's Fingers of the workers').
     who: [N] bool numpy, the seats his networks play (the game's script == 0). lean: [N, 2] float64, every seat's turn and pitch lean
@@ -253,7 +281,9 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
             played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False), given (3.0g G2:
             the Given passed in, its options, validity and the real match's options worked out; None without one))
     given: (3.0g G2) a Given (the copies' first frames: one output each replaced by its option, see Given), or None (the checks', the
-    server's and every frame without a copy's start): needs a version-2 or -3 part in the frame (the weapon that will be in his hand)"""
+    server's and every frame without a copy's start): needs a version-2 or -3 part in the frame (the weapon that will be in his hand).
+    keep: (3.0g H2) a Keep (the weapon copies' seats whose given weapon is kept this frame, see Keep), or None (the checks', the server's,
+    and every frame without one); needs a version-2 or -3 part in the frame"""
     AD, KWP = _game_modules()
     N = len(who)
     dev = groups[0].logits.device
@@ -278,6 +308,16 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
             given.assign("weapon", wpn0)
             act = act.clone()
             given.put(act, "weapon", in_hand=np.asarray(fingers.weapon))
+    if keep is not None and len(keep.rows):                  # (3.0g H2) the weapon copies' kept weapon: his key replaced where it would leave
+        if not any_v2:
+            raise ValueError("a kept weapon needs a version-2 or -3 part in the frame (the weapon that will be in his hand)")
+        with_part_k = np.zeros(N, bool)
+        for g in groups:
+            if g.part is not None:
+                with_part_k[g.rows[g.plays].cpu().numpy()] = True
+        _, wpn_k = KWP.keys_will_play(fingers, act.cpu().numpy(), who=np.asarray(who, bool) & with_part_k, weapon=True)
+        act = act.clone()
+        keep.put(act, wpn_k, np.asarray(fingers.weapon))
     v3s = [g for g in groups if g.plays_v3]
     kp = p11 = wpn = row = wpn_t = after = None
     keys0 = row_full = ready = fire_kind = fire_mask = None
@@ -295,6 +335,8 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
             if rows is None or aims is None:
                 raise ValueError("a version-2 movement-and-aim part reads the weapon rows and the aim points: the frame was given none")
             kp, wpn = KWP.keys_will_play(fingers, act.cpu().numpy(), who=who_p, weapon=True)
+            if keep is not None and len(keep.rows):          # (3.0g H2) the kept weapon is the one that will be in his hand
+                keep.held = np.asarray(wpn)[keep.rows] == keep.w
             row_np = np.asarray(rows)[np.arange(N), wpn].astype(np.float16).astype(np.float32)
             row = torch.from_numpy(np.ascontiguousarray(row_np)).to(dev)
             wpn_t = torch.from_numpy(np.asarray(wpn, np.int64)).to(dev)
@@ -398,7 +440,7 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         else:
             g.ds = g.lps = None
     return dict(act=act, keys=kp, lean=zn, groups=groups, wpn=wpn, row=row, after=after, keys0=keys0, row_full=row_full, ready=ready,
-                fire_kind=fire_kind, fire_mask=fire_mask, given=given)
+                fire_kind=fire_kind, fire_mask=fire_mask, given=given, keep=keep)
 
 
 def _all(rows):

@@ -100,6 +100,11 @@ none is in his saves.
 | `g30_len_weapon`, `g30_len_fire`, `g30_len_strafe` | 120, 60, 16 frames | How long each kind's copies play (3.0 s, 1.5 s, 0.4 s) |
 | `g30_cap_fire`, `g30_cap_strafe` | 0.20, 0.15 | The largest share of a worker's copy frames click fire and strafe may take (weapon the rest) |
 | `g30_weapon_loaded2` | 3 | How much more readily a weapon moment is sampled where he owns two or more main weapons loaded |
+| `g30_weapon_keep` | "shot" | (H2) In a weapon copy the given weapon is kept from the frame after its given frame until "shot": its first shot has left, or "up": it is in his hand and can fire; his weapon key is replaced only where it would leave it, every other output is his own. Only in copy slots |
+| `g30_keep_sight` | 20 frames | (H2) A kept weapon is also released after the enemy has been out of his view this many frames in a row (0.5 s), counted only once he has seen the enemy in that copy |
+| `g30_weapon_precontact` | 0.40 | (H2) The share of weapon moments sampled before contact (the enemy not in his view, believed recent and near) |
+| `g30_pre_recent`, `g30_pre_near` | 80 frames, 900 units | (H2) A moment before contact: he noticed or heard the enemy within this many frames (the game's `seen_t`), and believes him within this distance (the game's `known`) |
+| `g30_weapon_far` | 3 | (H2) How much more readily an in-view weapon moment is sampled with the enemy beyond lightning's reach (768 units) |
 | `g30_credit_form` | "advantage" | The credit term's form: "advantage" moves each live option's scores by its advantage itself (its value less the live options' plain mean); "chance" by his chance of each value times it (G3's form). Either way a weapon he did not own before the copy (a gift) takes no part (H1) |
 | `g30_credit_cap` | 3 | The credit term's push on an output at most this times the usual pay's on the same output |
 | `g30_credit_gate` | 0.2 | (H1: each option on its own) An option's credit term stops on a moment once its own chance has moved past 1 +/- this the way the term pushes it |

@@ -24,6 +24,8 @@ NOT_PLAY = (
     # (3.0g G2) the copies' bookkeeping of the rollout (teacher/train/copies30g.py): the frame's given choices, the memories at the
     # copies' starts, the rollout's number and counts
     "G30_GIVEN", "G30_STARTS", "G30_CNT", "G30_ROLL",
+    # (3.0g H2) the frame's kept weapons (draw30.Keep) and the weapon each seat's shot of the step left from (read after the step)
+    "G30_KEEP", "SHOT_",
     # the seats' identity and the per-seat settings (a copy lands only on seats of the same networks and blocks)
     "MINE_F", "MI_F", "SI_F", "NM_F", "MINE_P", "PGS_", "PFLS_", "PHS_", "FOE_", "ALLN_", "ALLT_", "KEPT_H", "PU_",
     # the frame's scratch (made and read within one frame)

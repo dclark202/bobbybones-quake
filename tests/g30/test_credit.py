@@ -20,6 +20,13 @@
     - short)) added; a round's end inside (discount 0) takes no value.
  6. The worth lesson's rows: each main weapon played (the gift too) less the best option he owned.
  7. Before the critic's mark (u.CR_ON False) the term is zero.
+ (3.0g H2, BUILD.md "The second build": the lesson covers the staying)
+ 8. The kept frames: a winning owned copy (lightning, its value over the live options' mean) kept 3 frames after its given frame gets, on
+    each of them, A / K / spread / frames on "press nothing" and its own key, on the chooser's add alone (the pushes over its kept frames sum
+    to one frame's: A / spread / frames on each value); a losing owned copy (rail) none on its kept frames; a gift (rockets) none; the real
+    match's moment frame its usual push; a kept frame whose chance of keeping is past (1 + gate) x its chance at the played weights none,
+    the others unchanged; "chance" form: each kept value's push times his chance of it there.
+ 9. The worth lesson at a moment where he owns no main weapon: each gift's value less his real play's (the machine gun's).
 
     python -m tests.g30.test_credit"""
 import os
@@ -219,6 +226,86 @@ def main():
           "counted): {}".format({k: round(v, 4) for k, v in got.items()}))
     rec_ = acc.record()
     check(set(rec_) == {"weapon", "fire", "strafe"}, "the readouts by kind: {}".format(sorted(rec_)))
+    # 8. the kept frames: seat 0 the real match (moment at frame 1), seat 1 the lightning copy (owned, kept 3), seat 2 rail (owned, kept 2),
+    #    seat 3 a rocket gift (kept 4)
+    T2, n2 = 8, 4
+    rec2 = dict(kind=torch.tensor([0], dtype=torch.int8), seat=torch.tensor([0]), t=torch.tensor([1]),
+                opt=torch.tensor([[MG, LG, RG, RL]], dtype=torch.int8), oseat=torch.tensor([[0, 1, 2, 3]]),
+                length=torch.tensor([[5, 5, 5, 5]], dtype=torch.int16), owned=torch.tensor([[True, True, True, False]]),
+                held=torch.tensor([MG], dtype=torch.int8), pay1=torch.zeros(1, 4, dtype=torch.float64), pay2=torch.zeros(1, 4, 2, dtype=torch.float64),
+                disc1=torch.ones(1, 4, dtype=torch.float64), disc2=torch.ones(1, 4, 2, dtype=torch.float64),
+                kept=torch.tensor([[0, 3, 2, 4]], dtype=torch.int16), cls=torch.tensor([1], dtype=torch.int8))
+    u2 = SimpleNamespace(G30=dict(rec=rec2), long_c=0.0, CR_ON=True, b_act=torch.zeros(T2, n2, 13, dtype=torch.long))
+    u2.CR = CR.records(u2)
+    u2.CR["Q"] = torch.tensor([[0.10, 0.40, -0.20, 0.90]], dtype=torch.float64)    # (the gift's 0.9 takes no part)
+    KR = u2.CR["KR"]
+    check(KR is not None and KR["t"].tolist() == [2, 3, 4, 2, 3] and KR["seat"].tolist() == [1, 1, 1, 2, 2] and KR["w"].tolist() == [LG] * 3 + [RG] * 2,
+          "8. the kept rows: the owned copies' kept frames after the given frame (lightning 2..4 on seat 1, rail 2..3 on seat 2), the gift's "
+          "none: {}".format(None if KR is None else list(zip(KR["t"].tolist(), KR["seat"].tolist(), KR["w"].tolist()))))
+    lg2 = torch.randn(T2, n2, A, dtype=torch.float32, requires_grad=True)
+    wch2 = torch.randn(T2, n2, 10, dtype=torch.float32, requires_grad=True)
+    u2.WKCH_ = [wch2]
+    u2.F3X = [dict(click=torch.ones(T2, n2, dtype=torch.bool), fmask=torch.ones(T2, n2, dtype=torch.bool))]
+    ctx.N = n2
+    ctx.CHK_ = [torch.arange(n2), None]
+    CR.capture_prox(ctx, u2, torch.arange(n2), lg2.detach())
+
+    def run2():
+        acc_ = CR.Acc()
+        loss_ = CR.loss(ctx, u2, torch.arange(n2), lg2, torch.ones(T2, n2), [None] * 13, sd, wsum, acc_)
+        gw_ = torch.autograd.grad(loss_, [wch2], allow_unused=True)[0]
+        return acc_, (torch.zeros_like(wch2) if gw_ is None else gw_).double()
+    acc2, gw2 = run2()
+    Qm = (0.10 + 0.40 - 0.20) / 3
+    a_lg = (0.40 - Qm) / sd / wsum
+    pk = [float(-gw2[t, 1, x]) for t in (2, 3, 4) for x in (0, LG + 1)]
+    others_lg = float(gw2[2:5, 1].abs().sum()) - sum(abs(x) for x in pk)
+    rail_k = float(gw2[2:4, 2].abs().sum())
+    gift_k = float(gw2[:, 3].abs().sum())
+    mom = -gw2[1, 0]
+    want_m = torch.zeros(10, dtype=torch.float64)
+    for o, ks in ((MG, (0, MG + 1)), (LG, (LG + 1,)), (RG, (RG + 1,))):
+        q = {MG: 0.10, LG: 0.40, RG: -0.20}[o]
+        for x in ks:
+            want_m[x] = (q - Qm) / sd / wsum
+    check(max(abs(x - a_lg / 3) for x in pk) < 1e-9 and abs(sum(pk[1::2]) - a_lg) < 1e-9 and others_lg < 1e-12 and rail_k == 0.0
+          and gift_k == 0.0 and float((mom - want_m).abs().max()) < 1e-9 and float(gw2[[0, 5, 6, 7]].abs().sum()) == 0.0,
+          "8. kept frames: the lightning copy's 3 kept frames each {:.3e} on 'press nothing' and its key (A / K / spread / frames; their sum "
+          "{:.3e} = one frame's {:.3e}); rail (losing) {:.1e}; the gift {:.1e}; the moment frame as usual (largest difference {:.1e})".format(
+              pk[1], sum(pk[1::2]), a_lg, rail_k, gift_k, float((mom - want_m).abs().max())))
+    kr = acc2.record()["weapon"]["kept"]
+    check(kr["rows"] == 5 and kr["pushed"] == 3 and kr["gated_share"] == 0.0, "8. the kept readout: {}".format(kr))
+    p0k = KR["pprox"].clone()
+    KR["pprox"][1] = p0k[1] / 2.0                             # (frame 3's chance of keeping now twice the played one's: past 1 + gate)
+    acc2, gw2 = run2()
+    g3 = float(gw2[3, 1].abs().sum())
+    pk2 = [float(-gw2[t, 1, LG + 1]) for t in (2, 4)]
+    check(g3 == 0.0 and max(abs(x - a_lg / 3) for x in pk2) < 1e-9 and acc2.record()["weapon"]["kept"]["gated_share"] == 0.2,
+          "8. the gate on a kept frame's own ratio: frame 3 gated ({:.1e}), frames 2 and 4 unchanged".format(g3))
+    KR["pprox"][:] = p0k
+    ctx.a.g30_credit_form = "chance"
+    acc2, gw2 = run2()
+    errs = []
+    for t in (2, 3, 4):
+        p_ = torch.softmax(lg2[t, 1, OFFS[6]:OFFS[7]].detach().double(), -1)
+        for x in (0, LG + 1):
+            errs.append(abs(float(-gw2[t, 1, x]) - a_lg / 3 * float(p_[x])))
+    check(max(errs) < 1e-9, "8. chance form on the kept frames: each value's push times his chance of it (largest difference {:.1e})".format(max(errs)))
+    ctx.a.g30_credit_form = "advantage"
+    # 9. the worth lesson where he owns no main weapon: the real play (machine gun) owned, every main weapon a gift
+    rec3 = dict(rec2)
+    rec3["owned"] = torch.tensor([[True, False, False, False]])
+    u3 = SimpleNamespace(G30=dict(rec=rec3))
+    u3.CR = CR.records(u3)
+    u3.CR["Q"] = torch.tensor([[0.10, 0.40, -0.20, 0.90]], dtype=torch.float64)
+    wt3 = CR.worth_targets(u3.CR)
+    got3 = {int(w): round(float(y), 9) for w, y in zip(wt3[1], wt3[2])} if wt3 is not None else None
+    check(got3 == {LG: 0.3, RG: -0.3, RL: 0.8}, "9. no main weapon owned: each gift's value less the real play's: {}".format(got3))
+    rec3["owned"] = torch.tensor([[False, False, False, False]])   # (the real option is his own play whatever its owned flag says)
+    u3.CR = CR.records(u3)
+    u3.CR["Q"] = torch.tensor([[0.10, 0.40, -0.20, 0.90]], dtype=torch.float64)
+    wt3 = CR.worth_targets(u3.CR)
+    check(wt3 is not None and len(wt3[0]) == 3, "9. the real option counted as his own play even if not marked owned")
     print("{} failed".format(len(fails)) if fails else "all passed", flush=True)
     return 1 if fails else 0
 

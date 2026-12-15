@@ -22,7 +22,10 @@ the clock stops it between).
 | Share of copy slots idle | `d30g.copies.idle_share` (alarm over 0.25) |
 | Mean values of the options | `d30g.options.<kind>.{real,copies}` (pay units) |
 | The term's push against the usual pay's, capped share | `d30g.credit.<kind>.{push_ratio,ratio,capped_share,gated_share}`; how far the real option's chance moved in the update `d30g.credit.<kind>.real_moved.{mean,p90}` |
-| Weapon copies that left the given weapon within 1 s | `d30g.copies.weapon_left_1s`, by a weapon he owned and a gift `d30g.copies.weapon_left_by.{owned,gift}`, the median frames he kept it `d30g.copies.kept.{owned,gift}.median` (alarm: owned over 0.5) |
+| (H2) How long he was kept on the given weapon, by weapon and owned or not | `d30g.copies.kept.<w>.{n,median,q75,median_s}` and `d30g.copies.kept.<w>.<owned or gift>.*` (frames from the given frame to the release; alarm: a weapon's median over 60 frames, 1.5 s: the card's fallback is `g30_weapon_keep` "up"); why released `d30g.copies.kept.<w>.released.{shot,up,sight,lost,end}`; shots of the given weapon in its copy `d30g.copies.kept.<w>.{shots_mean,fired_share}`; his own key would have left it on `d30g.copies.keep_frames.replaced` of `frames` kept frames |
+| (H2) Weapon copies that left the given weapon within 1 s after its release | `d30g.copies.weapon_left_1s`, by a weapon he owned and a gift `d30g.copies.weapon_left_by.{owned,gift}` (no alarm: a switch after the first shot may be a combo) |
+| (H2) Weapon moments by class; the options' values against the real one's by class | `d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}` (before contact about 0.40 of weapon moments); `d30g.options.weapon.by_class.<class>.{real,owned_less_real,gift_less_real,lg_less_real,rg_less_real,rl_less_real}` (the card: before-contact copies sitting below the real one as the in-view ones did shows the moments' rule wrong) |
+| (H2) The credit term on the kept frames | `d30g.credit.weapon.kept.{rows,pushed,gated_share,push,applied}`, by weapon `d30g.credit.weapon.kept.by_weapon` |
 | Weapon in hand by distance | update `d30g.weapons.in_hand_by_distance.{close,middle,far}`; check `summary.seats.he.weapons.in_hand_by_distance.<d>.<w>` |
 | Owning each of the three loaded | `d30g.weapons.owning_loaded.{rl,rg,lg,all_three}`; check `summary.seats.he.weapons.owning_loaded.*` |
 | Rail and rocket shots a minute owning them | `d30g.weapons.{rail_shots_a_minute_owning_rail,rocket_shots_a_minute_owning_rockets}` |
@@ -48,9 +51,9 @@ line in `trainer.log` for each.
 - **The learner reads what played.** The card run of G3 read 0.968 once; the cause was two copies started on one seat inside one tick
   window of the brain and the item picker (fixed in G4). After the fix on the card: 0.0144 and 0.0076 at most, 1 frame in 10,229 above
   0.01. The alarm `d30.played_vs_learner_logp.max_err` is set at 0.05 (3.0f's full size: 0.0009 to 0.0174 a update).
-- **Weapon copies of a weapon he owns are left within 1 s on nearly every copy** (G3: 88 to 100%, median kept 6 to 9 frames; G4's card
-  run 97%, median 7). The alarm will be on from update 1. It is the owner's open question (W-192: "let's monitor that"), not a fault of the
-  run.
+- **(H2) A weapon copy keeps its given weapon until its first shot** (`g30_weapon_keep` "shot"; the test run left it within 1 s in 93 to
+  97% of owned copies, after 5 to 6 frames, and its copies measured two switch times of lost lightning). Nothing of it is in a real match, a
+  check or the server (`tests/g30/test_keep_reach.py`). The small runs' numbers: `WORKLOG.csv` W-201.
 - **"The enemy as his target in contact" was under 0.10 in every small run** (0.077 to 0.099) and at the pre-start's update 1 (its alarm
   on), 0.124 at update 2.
 - **The pre-start's two updates at full size** (`pre_start/20261213_2135/`): weapon copies left within 1 s, owned 0.925 and 0.957, gifts

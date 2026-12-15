@@ -2752,16 +2752,22 @@ Worked out by the game for every seat whose COUNTERFACTUALS is on (the block abo
 | g30_critic_share | 0.25 | (stage G3; the builder's value) the share of an update's learnt frames (the held-out seats left out) the critic is taught on, once each [share 0..1] |
 | g30_fire_on | true | (stage G2) click fire moments are sampled [on/off] |
 | g30_fire_pull | 0.2 | (stage H1; BUILD.md "The second build") the hold trigger's fire add (move_aim.fire, move_aim.wrow.fire_in, fire_w, fire_b) pulled toward where it started after each step, as g30_pi_aim_pull; the builder's value [decoupled pull (per step, times the group's lr)] |
+| g30_keep_sight | 20 | (stage H2; W-198 1) a kept weapon is released after the enemy has been out of his view this many frames in a row (0.5 s), counted only after he has been in his view once inside the copy [frames] |
 | g30_len_fire | 60 | (stage G2) a click fire moment's copy plays this many frames (1.5 s) [frames] |
 | g30_len_strafe | 16 | (stage G2; G3: the owner's decision of W-192, compared at 0.4 s) a strafe moment's copies play this many frames (0.4 s) [frames] |
 | g30_len_weapon | 120 | (stage G2; the card's table) a weapon moment's copies play this many frames (3.0 s) [frames] |
 | g30_mem_cap | 0.5 | (stage G3; H1: the aim label's alone, BUILD.md "The second build") the aim label's push on his memory (its gradient on his memory's output) at most this x the usual pay's; above it scaled down to it, each minibatch [factor] |
 | g30_mem_cap_credit | 0.25 | (stage H1; BUILD.md "The second build") the credit terms' push on his memory at most this x the usual pay's, measured and capped apart from the aim label's [factor] |
 | g30_pi_aim_pull | 0.2 | (stage H1; BUILD.md "The second build": the policy's turn and pitch rows anchored) the policy's last layer's turn and pitch rows (pi 9 .. 104) pulled toward where they started after each step: p -= lr x this x (p - its start); the builder's value, the aim layers' g30_aim_pull [decoupled pull (per step, times the group's lr)] |
+| g30_pre_near | 900.0 | (stage H2) a moment before contact: the place he believes the enemy at (the game's known) within this distance of him [units] |
+| g30_pre_recent | 80 | (stage H2) a moment before contact: he noticed or heard the enemy within this many frames (the game's seen_t, his senses' clock; 2 s) [frames] |
 | g30_side_clip | 0.5 | (stage G0; the card, section 4) the side part's gradient clipped on its own to this norm, out of the main step limit (as each other part's own clip in the trainer) [gradient norm] |
 | g30_strafe_on | true | (stage G2) strafe moments are sampled [on/off] |
+| g30_weapon_far | 3.0 | (stage H2; the card, section 2) an in-view weapon moment with the enemy beyond lightning's reach (the game's W_RANGE, 768 units) is sampled this many times as readily as another (on top of g30_weapon_loaded2) [factor] |
+| g30_weapon_keep | "shot" | (stage H2; BUILD.md "The second build"; the card, section 2) in a weapon copy the given weapon is kept from the frame after its given frame (his weapon key replaced where it would leave it; everything else his own) until "shot": its first shot has left, or "up": it is in his hand and can fire; also released when the enemy has been out of his view g30_keep_sight frames in a row (counted once he has seen him in the copy), when the game takes it (out of his hand or ammo) and at the copy's end. Only in copy slots [one of "shot", "up"] |
 | g30_weapon_loaded2 | 3.0 | (stage G2; BUILD.md, the changes after Gemini's review) a weapon moment where he owns two or more of lightning, rail and rockets loaded is sampled this many times as readily as another [factor] |
 | g30_weapon_on | true | (stage G2; the card, section 1) weapon moments are sampled (each kind has its own switch so a kind can be left out whole) [on/off] |
+| g30_weapon_precontact | 0.4 | (stage H2; the card, section 2) the share of weapon moments sampled before contact (the enemy not in his view; his belief of the enemy recent, within g30_pre_recent frames, and near, within g30_pre_near units), while the in-view class also has a seat [share 0..1] |
 
 ## Names that do not do what they say
 

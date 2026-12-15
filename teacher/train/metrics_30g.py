@@ -58,9 +58,9 @@ term's readouts here.
                            the item picker's scores and its value over a copy slot's frames (0: they learn on real matches only) and over
                            the real matches' frames; the fight lever's events on a copy slot's seats (0) and its rows on real matches'
                            seats. Alarm: any of the copy slot's not 0
-  d30g.rows.{weapon_key,turn_pitch,fire_add}   (H1) the policy's weapon key rows' distance from where they started (frozen: 0; alarm
-                           otherwise), its turn and pitch rows' (pulled, g30_pi_aim_pull), the hold trigger's fire add's (pulled,
-                           g30_fire_pull)
+  d30g.rows.{weapon_key,turn_pitch,fire_add,chooser}   (H1) the policy's weapon key rows' distance from where they started (frozen: 0;
+                           alarm otherwise), its turn and pitch rows' (pulled, g30_pi_aim_pull), the hold trigger's fire add's (pulled,
+                           g30_fire_pull); (H2) the chooser's last layer's distance from zero (where it started; pulled, g30_chooser_pull)
   d30g.keep_share          the share of his learnt frames he keeps the weapon in hand from the frame before. Alarm: under KEEP_ALARM
   d30g.chooser_spread      the chooser's scores' spread: its largest less its smallest score among the three main weapons, his learnt
                            frames' mean. Alarm: over SPREAD_ALARM (a weapon e^5 = 150 times another's odds from the chooser alone)
@@ -69,9 +69,23 @@ term's readouts here.
   d30g.weapons.*           his weapon in hand by distance, owning each of the three loaded, rail and rocket shots a minute owning them,
                            hit rates, lightning ticks a second in reach, owning lightning with no cells, damage taken a second with the
                            enemy's lightning on him (game/weapon_readouts.py; the same as d30f.weapons' keys)
-  d30g.copies.weapon_left_by.{owned,gift}  the weapon copies that left the given weapon within 1 s, by a weapon he owned and a gift;
-  d30g.copies.kept.{owned,gift}            the frames he kept the given weapon in hand before leaving it (quartiles; a copy that never
-                           left counts its length). Alarm (the card's): over half of the weapon copies left within 1 s
+  d30g.copies.weapon_left_1s, weapon_left_by.{owned,gift}   (H2) of the weapon copies whose kept weapon was released before the copy's
+                           end, the share that left the given weapon within 1 s after the release, all and by a weapon he owned and a gift
+  d30g.copies.kept.{<weapon>.<owned|gift>, <weapon>}   (H2) the weapon copies' kept weapon (teacher/train/copies30g.py: from the given frame
+                           to the release): n, the kept frames' median and 75th percentile (the given frame counted), the median in
+                           seconds; the shares released by its first shot, by its being up, by the enemy out of his view g30_keep_sight
+                           frames, lost (the game took it: out of his hand or ammo), at the copy's end; the mean shots of the given weapon in
+                           its copy and the share of copies that fired it. Alarm (the card's): a weapon's median over KEPT_ALARM frames (1.5
+                           s): set g30_weapon_keep to "up"
+  d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}   (H2) the weapon moments sampled by class (moments30g)
+  d30g.copies.keep_frames.{frames,replaced,not_held}   (H2) the kept frames, those where his own key would have left the weapon (replaced),
+                           those where the weapon that will be in his hand was not the kept one (0)
+  d30g.options.weapon.by_class.<class>.{moments,real,copies_less_real,owned_less_real,gift_less_real,<weapon>_less_real}   (H2) the credited
+                           weapon moments by class: the real option's mean value, each copy's value less its real one's (all, owned, gifts,
+                           by weapon)
+  d30g.credit.weapon.kept.{rows,pushed,gated_share,push,applied,by_weapon}   (H2) the credit term on the kept frames (credit30g: a winning
+                           owned copy's lesson spread over its kept frames): the kept frames of the minibatches, those pushed and the share
+                           gated on their own ratio, the push before and after the weapon kind's cap (a minibatch's mean), by weapon
   d30g.copies.refused.{moments,frames,paths}  (G4) the moments a worker did not land because its game held a piece of state of no kind
                            (game/match_copy.py UnknownState: the copy would not be exact), the worker-frames that happened on and the
                            paths (up to 20). The run goes on with no copy landed on those frames; a FLAG line in trainer.log. Alarm: any
@@ -85,13 +99,16 @@ PATHS = tuple("d30g.side_clip." + k for k in ("norm", "bound_share", "limit")) +
     "d30g.copies." + k for k in ("sampled", "credited", "cancelled", "spares", "copy_frames", "frame_share", "planned_share", "idle_share",
                                  "weapon_by_owned", "weapon_by_loaded", "given", "gifts", "ended", "early_share", "death_share",
                                  "weapon_left_1s", "his_copy_frames", "free_wait", "secs", "lp_copy", "lp_learnt", "weapon_left_by",
-                                 "kept", "uncredited", "refused")) + (
+                                 "kept", "uncredited", "refused", "weapon_class", "keep_frames")) + (
     "d30g.credit", "d30g.options", "d30g.critic", "d30g.aim", "d30g.mem", "d30g.rows", "d30g.real_only", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms",
     "d30g.en_contact", "d30g.weapons", "d30g.alarms", "d30g.alarm_count")
 KEEP_ALARM = 0.97                                            # (the builder's value: a switch every 33 frames, under a second)
 SPREAD_ALARM = 5.0                                           # (the builder's value)
 CREDIT_CAPPED, CREDIT_LOW = 0.5, 0.01                        # (as 3.0f's f30_alarm_capped, f30_alarm_low)
 KINDS = ("weapon", "fire", "strafe")
+CLASSES = ("before_contact", "in_view_near", "in_view_beyond")   # (3.0g H2: a weapon moment's class, teacher/train/moments30g.py)
+RELEASE = ("shot", "up", "sight", "lost", "end")             # (3.0g H2: why a kept weapon was released, teacher/train/copies30g.py)
+KEPT_ALARM = 60                                              # (3.0g H2; the card's table) the median kept frames of a weapon over 1.5 s
 WEAPON_NAMES = ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")
 AIM_PULL_ALARM = 1.0                                         # the shared layers moved as far from their start as their start's own size
 
@@ -123,7 +140,7 @@ def rows_from_start(ctx):
     """(3.0g H1) how far from where they started (the root of the summed squares of the move): the policy's weapon key rows (frozen: 0),
     its turn and pitch rows (pulled at g30_pi_aim_pull) and the hold trigger's fire add (move_aim.fire, wrow.fire_*: pulled at
     g30_fire_pull); None where the network has no anchors"""
-    from teacher.train.setup_net30 import G30_FIRE_PULL_PFX, G30_PI_ANCHOR, G30_WKEY_ANCHOR, PI_AIM_ROWS, WKEY_ROWS
+    from teacher.train.setup_net30 import G30_CHOOSER_PFX, G30_FIRE_PULL_PFX, G30_PI_ANCHOR, G30_WKEY_ANCHOR, PI_AIM_ROWS, WKEY_ROWS
     anc = getattr(ctx, "F30_ANCHOR", None) or {}
     pol = ctx.pol
     if G30_WKEY_ANCHOR["pi.weight"] not in anc:
@@ -134,7 +151,8 @@ def rows_from_start(ctx):
         wk = sum(d2(getattr(pol.pi, n.split(".")[1])[WKEY_ROWS], anc[G30_WKEY_ANCHOR[n]]) for n in ("pi.weight", "pi.bias"))
         pa = sum(d2(getattr(pol.pi, n.split(".")[1])[PI_AIM_ROWS], anc[G30_PI_ANCHOR[n]]) for n in ("pi.weight", "pi.bias"))
         fi = sum(d2(p_, anc[n_]) for n_, p_ in pol.named_parameters() if n_.startswith(G30_FIRE_PULL_PFX) and n_ in anc)
-    return dict(weapon_key=wk ** 0.5, turn_pitch=_r(pa ** 0.5, 6), fire_add=_r(fi ** 0.5, 6))
+        ch = sum(float((p_.double() ** 2).sum()) for n_, p_ in pol.named_parameters() if n_.startswith(G30_CHOOSER_PFX))
+    return dict(weapon_key=wk ** 0.5, turn_pitch=_r(pa ** 0.5, 6), fire_add=_r(fi ** 0.5, 6), chooser=_r(ch ** 0.5, 6))
 
 
 def copies(u):
@@ -165,7 +183,27 @@ def copies(u):
         secs={k: round(float(v), 2) for k, v in c["secs"].items()},
         lp_copy=lx, lp_learnt=lg, uncredited=int(c.get("uncredited", 0)),
         weapon_left_by={nm: (round(c["w_by"][i][1] / c["w_by"][i][0], 4) if c["w_by"][i][0] else None) for i, nm in enumerate(("owned", "gift"))},
-        kept={nm: _quart([k for g_, k, _n in c["kept"] if g_ == i]) for i, nm in enumerate(("owned", "gift"))})
+        kept=_kept(c["kept"]), weapon_class={nm: int(x) for nm, x in zip(CLASSES, c.get("wcls", [0, 0, 0]))},
+        keep_frames=dict(frames=int(c.get("keep_frames", 0)), replaced=int(c.get("keep_replaced", 0)), not_held=int(c.get("keep_bad", 0))))
+
+
+def _kept(rows):
+    """(3.0g H2) the weapon copies' kept weapon, ended in the rollout: rows (weapon, gift, frames kept (the given frame and the kept frames),
+    why released, shots of the given weapon in the copy, left it within 1 s after the release, released before the copy's end) -> by
+    "<weapon>.<owned|gift>" and by weapon: n, the kept frames' median and 75th percentile (frames) and median in seconds, the shares released
+    by each reason, the mean shots of the given weapon in its copy and the share of copies with one or more"""
+    out = {}
+    groups = {}
+    for (w, gf, n, why, sh, lf, rel) in rows:
+        groups.setdefault("{}.{}".format(WEAPON_NAMES[int(w)], ("owned", "gift")[int(gf)]), []).append((n, why, sh))
+        groups.setdefault(WEAPON_NAMES[int(w)], []).append((n, why, sh))
+    for k, v in sorted(groups.items()):
+        x = np.asarray([r[0] for r in v], np.float64)
+        sh = np.asarray([r[2] for r in v], np.float64)
+        out[k] = dict(n=len(v), median=float(np.median(x)), q75=float(np.percentile(x, 75)), median_s=round(float(np.median(x)) * 0.025, 3),
+                      released={r: round(sum(1 for q in v if q[1] == r) / len(v), 4) for r in RELEASE},
+                      shots_mean=round(float(sh.mean()), 4), fired_share=round(float((sh > 0).mean()), 4))
+    return out or None
 
 
 def _quart(x):
@@ -191,6 +229,26 @@ def _options(u):
         out[k] = dict(moments=int(sel.sum()), real=round(float(Q[:, 0].mean()), 5),
                       copies=(round(float(Q[:, 1:][ok[:, 1:]].mean()), 5) if bool(ok[:, 1:].any()) else None),
                       critic_share=round(float(crit / max(float(Q.abs()[ok].sum()), 1e-12)), 4))
+        if kd == 0 and CR.get("cls") is not None:            # (3.0g H2) by the moment's class: each option's value against the real one's
+            by = {}
+            cl = CR["cls"][sel]
+            for ci, nm in enumerate(CLASSES):
+                m = cl == ci
+                if not bool(m.any()):
+                    continue
+                Qc, oc, okc, own = Q[m], op[m], ok[m], CR["owned"][sel][m]
+                d = (Qc[:, 1:] - Qc[:, :1])
+                e = dict(moments=int(m.sum()), real=round(float(Qc[:, 0].mean()), 5),
+                         copies_less_real=(round(float(d[okc[:, 1:]].mean()), 5) if bool(okc[:, 1:].any()) else None))
+                for nm_o, sel_o in (("owned", own[:, 1:]), ("gift", ~own[:, 1:])):
+                    s_ = okc[:, 1:] & sel_o
+                    e[nm_o + "_less_real"] = round(float(d[s_].mean()), 5) if bool(s_.any()) else None
+                for w in (2, 1, 0):
+                    s_ = okc[:, 1:] & (oc[:, 1:] == w)
+                    if bool(s_.any()):
+                        e[WEAPON_NAMES[w] + "_less_real"] = round(float(d[s_].mean()), 5)
+                by[nm] = e
+            out[k]["by_class"] = by
     return out
 
 
@@ -277,8 +335,10 @@ def record(ctx, u, rec):
     out["weapons"] = {k: wp.get(k) for k in ("in_hand_by_distance", "owning_loaded", "rail_shots_a_minute_owning_rail",
                                              "rocket_shots_a_minute_owning_rockets", "hit_rate", "lightning_ticks_a_second_in_reach",
                                              "owning_lightning_dry", "damage_taken_a_second_enemy_lightning", "enemy_lightning_frames")}
-    if cp is not None and cp.get("weapon_left_1s") is not None and cp["weapon_left_1s"] > 0.5:
-        alarms.append("weapon_left_1s")
+    for w_ in ("lg", "rg", "rl"):                            # (3.0g H2; the card) the given weapon kept over 1.5 s at the median: he does not fire it
+        kw = ((cp or {}).get("kept") or {}).get(w_)
+        if kw is not None and kw["median"] > KEPT_ALARM:
+            alarms.append("copies.kept." + w_)
     if cp is not None and cp["refused"]["frames"] > 0:       # (G4) a worker's game held state of no kind: no copy landed on those frames
         alarms.append("copies.refused")
     out["alarms"] = alarms
