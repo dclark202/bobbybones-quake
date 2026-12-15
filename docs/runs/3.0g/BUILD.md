@@ -244,3 +244,61 @@ divided by the minibatch's advantage spread as before; the gate on the real opti
 of 3 against the usual pay's push stay, and are now what bounds it; no multiplier. A gift takes part like an owned option.
 This is the same lesson with the softmax's own flattening taken out (the natural-gradient form). Told to the owner the same
 night. Weapon copies he leaves within 1 s (88% to 100% for an owned weapon with learning on) are put to him separately.
+
+## The second build, after the test run (decided with the owner 12-14, W-198)
+
+The test run (W-196), its diagnosis (W-197, `measure/diag_after_20.md`) and Gemini's two reviews (`GEMINI_RUN_REVIEW.md` section
+"Owner-Agreed Decisions & Next-Run Build Specification", parts 1 to 5; `GEMINI_PICKUP_REVIEW.md`) are the brief. Both review files
+are untracked and local. What follows is what the owner decided, and where it differs from those files this section wins.
+
+**Settings.** Weapon copies and click-fire copies on; strafe copies off for this run (their code stays: the kind is a setting the
+owner will open again in 3.1). Start from 3.0d's end, a start save made again. Learning rate and the aim budgets unchanged.
+
+**H1, the faults found** (run review, parts 1, 3, 4, 5):
+- The target output, the item picker (its policy and value) and the fight lever learn on real matches only; a copy's cut ends the
+  item picker's trace, the look-ahead labels and the fight lever's windows as a round's end does; idle slots feed nothing.
+- The credit term: an unowned weapon takes no part; played options' advantages centred over the live options; each option gated on
+  its own chance ratio, both ways; a losing option's lesson fades below 1% chance; the weapon lesson reaches the chooser only and
+  the fire lesson the click part only. **The old weapon rows of the policy are frozen entirely** (the owner, W-198 3): no term
+  moves them; all weapon learning is the chooser's, under its pull.
+- The aim label: the budget on the update's running mean, not one minibatch; the pull runs only while the label runs; the policy's
+  turn and pitch rows and the fire add's layers anchored to the start; the one-axis fault in the level; the memory cap split
+  between the aim label (0.5) and the credit terms (0.25), each read before and after the cap.
+- The critic: projectiles in flight and dropped weapons in its truth; whole matches held out; it learns before it values on the
+  first update; the credit terms wait until it explains 0.60 of the short return on the held-out matches.
+
+**H2, weapon copies** (run review, part 2, with the owner's changes):
+- In a weapon copy the given weapon is kept until its first shot. Release also when the enemy has been out of sight 0.5 s, **but
+  only after he has seen the enemy once inside the copy** (W-198 1). The release point is a setting, `g30_weapon_keep`: "shot" (the
+  run's) or "up" (the weapon is up). A readout of how long he was kept, by weapon and by owned / unowned. The owner: a copy is a
+  special place; this is not a lock in rule 33's sense, and nothing of it exists in a real match, a check or the server.
+- The weapon key is left out of the usual pay's ratio on the kept frames. A winning owned option's lesson is also spread over the
+  kept frames (each a share), so he learns to stay through the switch, not only to press the key.
+- Moments: about 40% before contact (he believes the enemy near and recent, not in view), and in-view moments weighted to beyond
+  lightning's reach.
+- An unowned weapon's copies feed the every-frame part's worth answer and the critic, and are experience; they are not in the
+  credit term.
+
+**H3, fetching the weapons he lacks** (pickup review, with the owner's changes):
+- The item picker's facts gain, for rockets, rail and lightning: the pad is believed up, and seconds until it is back, from his
+  own sight and hearing (the belief the game already keeps for the armors).
+- The price: faded only on frames in a fight, moments where he owns no main weapon counted (against his real play), fed from the
+  unowned-weapon copies. The decay on the item picker's layer that reads these facts is removed; so is the item picker's target
+  layer from the pull list.
+- The slow plan's floor 0.01 to 0.05.
+- `BIG_PICK_SEQ = "0.12,0.16,0.20"`.
+- The pickup pay of a main weapon he lacks is spread over the trip to its pad, as the judge already does for the mega and the red
+  armor: each frame pays the change in (his chance to reach the pad first) x (the weapon's worth), and the pickup pays the rest, so
+  the total a pickup pays is unchanged and going there and back pays nothing. The worth is the larger of the pickup pay by order
+  and the running measure of what the unowned-weapon copies showed the weapon to be worth in a fight (never below the pickup pay,
+  never counted twice). The simulator's truth is used in the pay only; his inputs stay his senses.
+- Pickup copies are not built. Held for after update 20 if rail ownership on the side-room maps has not moved.
+- Rule 7: the pays in the settings file at zero that nothing reads for a live purpose (`RAIL_PICK_PAY`, `STACK_PAY` and its parts,
+  `ITEM_REWARD`) are deleted with their code, or reported if something live reads them.
+
+**H4, the run's files and the pre-start.** A new run folder (the test run's `data/runs/duel_gru_3_0g` is kept untouched), the start
+save made again, `run.toml`, `tools.toml` with the marks for update 10 from the pickup review's section 6 and the run review's
+section C as alarms, `START.md`, `MONITOR.md`; a 200-game check of the start itself against 3.0d's end (each seat under its own
+settings, and with the same settings on both seats: rule 21); the pre-start.
+
+Every setting named in the reviews is a setting in `[g30]`, so a change the next day needs no rebuild (the owner, W-194).
