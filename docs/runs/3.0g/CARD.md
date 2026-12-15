@@ -1,266 +1,244 @@
 # 3.0g: the card
 
-**Status: decided with the owner 2026-12-13 (`WORKLOG.csv` W-184, W-186); being built (W-187); not started.** It replaces 3.0f,
-whose pilot was stopped at update 38 and lost 13-187 (W-181 to W-183). The owner: "call f = failure, and hope g = good".
-Gemini reviews this card (`GEMINI_CARD_REVIEW_PROMPT.md`); the build goes on meanwhile. The design session runs the build and every check, the full-size ones on Linux included, without waiting (the owner, 12-13:
-"don't wait for 'my word' for the checks, just do them when it's appropriate"); the start waits for the owner's word. Everything runs on Linux (CachyOS) from here (W-185).
+**Status: decided with the owner 2026-12-14 (`WORKLOG.csv` W-198); being built (the second build, `BUILD.md`'s last section); not
+started.** This card replaces the card of 12-13, which the test run and two reviews overtook. The test run (W-196, 40 updates,
+the night of 12-13) is not this run: this is the actual 3.0g (the owner: "100 updates overnight (12 hrs), the 'actual' 3.0g").
+The start waits for the owner's word.
 
 ## The aim, in the owner's words
 
-- "We are keeping with the idea of 3.0e - and bringing forward all of the fixes that are non negotiable."
 - "LG is the best weapon in the game, by far. But we want him to use at least the main three. The people playing him agree:
   his weapon usage is not conditionally correct."
 - "it's not clear/possible to correctly 'pay' for rocket knockback, so the right way to get that signal into him is by letting
   him actually experience each of the three and learn for himself their value."
-- "this is basically just freezing a moment, forcing a choice and letting him learn from it."
 - "Anything we're paying this way has to be able to 'let the game play out' with the choices made, learn from them, and pay
   accordingly."
 - "I've already seen that he *can* learn how to use these weapons fairly easily. It's just a matter of stubbornnness."
-- On strafing: he is "pretty good at not walking into rockets. What he's not good at is the type of dodging needed for LG
-  fights"; "that's strafe training. It's the right thing to learn."
+- On a copy keeping him on the given weapon: "it's not really a lock, I'm viewing things in counterfactual world as somewhat
+  special. We're trying to tell him 'HERES WHAT ROCKETS WOULD DO DUMMY' which might need to be a bit crude to get over the
+  initial hump."
+- On a copy that strips his other weapons: "he should also be learning to use combos."
 - On the click weapons: "*bad* players will fire their rockets and rail as soon as the reload is over. A good player will
-  pick the right time, and NOT just fire as fast as possible (opponent can easily dodge then because they can time your
-  shots really easily)."
-- On direct shifts of his chances: "I'm very skeptical of anything you're calling a push"; for the aim of an instant weapon
-  it "makes sense ... you're doing some type of quantized gradient descent on the position".
+  pick the right time."
+- On fetching weapons: "the inverted pay is fine and simple, but I think we need a stronger signal to get him to actually
+  learn to pick up the weapons."
 
-## What 3.0f showed (W-181 to W-184)
+## What the test run showed (W-196, W-197)
 
-- Check at update 20 against 3.0d's end: 13-187. Rail in hand 0.6% to 50% of frames; lightning 37% to 7.6%.
-- **Every label that replayed the recorded fight with one thing swapped was wrong in the same way:** the enemy and his own body
-  moved as recorded, so nothing reacted to the swapped choice. Read in `game/cf_common.py:335-351`, `cf_weapon.py:395-412`,
-  `cf_fire.py:62-96`, `cf_aim.py:242-263`. The rail reloaded free of the enemy's fire; a rocket's knockback did nothing; the
-  click trigger was taught to wait for a crossing seen in hindsight (7 to 10 rail shots a minute of 40 possible).
-- **The labels were scaled to match the usual pay on every minibatch all run.** The weapon label's multiplier rose from 42 to
-  2,462 as his choice settled.
-- **The item picker ran to the rail pad** (rail his target 3% to 74% of readings; mega share 9.5% against 78%).
-- The aim label for the instant weapons was the one clear gain: lightning's hit rate 43.5% to 57.5% in training, the
-  machine gun's 37.3% to 61.4% in the check (Gemini's reading of `u265/check.json`, not re-derived here).
-- **The assumption every failed label shared:** a choice can be scored without playing it. Removed in this card.
+Checks against 3.0d's end, 200 games each from update 20:
+
+| Update | Record | Win | Lightning hit | Mega share | Red share | All three loaded |
+|---|---|---|---|---|---|---|
+| 5 (100 games) | 60-40 | 60.0% | 0.440 | 0.541 | 0.412 | 0.085 |
+| 10 (100 games) | 73-27 | 73.0% | 0.465 | 0.556 | 0.426 | 0.079 |
+| 20 | 170-30 | 85.0% | 0.486 | 0.562 | 0.469 | 0.089 |
+| 24 | 171-29 | 85.5% | 0.478 | 0.584 | 0.484 | 0.077 |
+| 30 | 146-54 | 73.0% | 0.462 | 0.496 | 0.413 | 0.071 |
+| 36 | 119-81 | 59.5% | 0.456 | 0.462 | 0.362 | 0.058 |
+| 40 | 109-91 | 54.5% | 0.448 | 0.435 | 0.341 | 0.048 |
+
+Updates 20 and 40 repeat on other dice (176-24, 120-80).
+
+- **The machinery works.** 40 updates at 7,100 steps a second, no crash, no copy refused; the copy is exact on the CPU and on
+  the card; the learner's numbers match the played ones.
+- **The aim label is the gain to update 24.** Lightning's hit rate 0.42 (3.0d's) to 0.486.
+- **The fall after update 24 was items, from two faults.** The item picker and the fight lever learnt on copy frames, which are
+  all fights: his target was the enemy 5.5% of frames at update 1 and 23% at update 40, and mega and red went to the enemy
+  (contacts he began ahead on stack for each begun behind: 1.44 to 0.80). Read in `teacher/head2_train.py` (the item picker's
+  trace does not stop at a copy's end) and `teacher/train/rollout30.py:106` (the fight lever takes events from copy and idle slots).
+- **Weapon copies taught nothing.** He left a given weapon he owned within 1 s in 93% to 97% of copies, after 5 to 6 frames, so
+  every copy measured two switch times of lost lightning (the options' values sat 0.11 to 0.21 below the real one's, about
+  0.85 s of lightning damage). Rail in hand 0.1% to 0.5% in every check.
+- **The lesson from copies had no bound that worked.** Its gate watched only his usual choice. The rows for the rocket, rail and
+  lightning keys grew 6.3 to 21.8 and the chooser's last layer 0 to 11.1; unowned weapons were pushed down on frames where he
+  could not press them.
+- **The aim label's bounds misfired.** The budget shut it off on one minibatch's reading (from update 22 in every update, at
+  about a third of the way through), while the pull toward the start kept running and nothing held the policy's own turn and
+  pitch rows or the fire add: lightning's hit rate 0.486 to 0.448.
+- **Strafe copies did nothing:** the options' values within 0.008 of each other all run; damage taken a second under the
+  enemy's lightning 115 to 116 throughout. His strafe keys in a fight are set by the movement network's add (39.8 against 0.018).
+- **He does not fetch the weapons he lacks.** A third main weapon in 0.07 to 0.14 pickups a player-minute; about 90% of trips to
+  a target abandoned (he re-decides his target about 5 times a second); the price input read below zero for rail and rockets all
+  run; the item picker has no fact for "that weapon's pad is up".
+- **The assumption the failures shared:** that a short copy of a fight may teach every part of him. It may teach the hands and
+  the critic. The head (where to go, what to fetch) learns from real matches.
 
 ## From where
 
-**From 3.0d's end**, made 3.0g-shaped: the start save of 3.0f (`data/runs/start_30f_from_30d`, `teacher/train/make_start_30f.py`)
-with what this card drops taken out. Nothing of 3.0f's training is carried. The control is 3.0d's end.
+**From 3.0d's end**, made 3.0g-shaped again by `teacher/train/make_start_30g.py` (the item picker gains inputs, so the start save
+of the test run is not reused). Nothing of the test run's training is carried: its saves at updates 20 and 24 already hold the
+rows pushed against rockets and rail. The control is 3.0d's end.
 
-## Kept from 3.0f, as built
+## Kept, as built and proven in the test run
 
-- The network parts: the side tables and the situation block, the weapon chooser, the every-frame part, the click trigger
-  apart from the held trigger, the body keys chosen after the weapon, his own facts read directly (W-172, W-173).
-- What the brain keeps of the enemy (his weapons and ammo).
-- The one seat runner for the trainer, the checks and the server (W-179).
-- The old weapon scores' fade to zero over the first 25 updates (3.0f's card, 3a). See "Weaknesses".
-- The aim label for the instant weapons (below).
-- 3.0f's own deletions of 3.0e (W-175).
+- Copies of the game played on: a real match's whole state copied into a spare match of its worker, the same dice, both networks
+  playing on; the real match alone continues; the copy's frames are training play; a third of each worker's matches are copy slots.
+- Each match's dice are its own (a match plays the same frames whatever plays beside it).
+- The critic that sees the truth, in training only, valuing each copy's end.
+- The aim label for the instant weapons (lightning, rail, machine guns, shotgun, gauntlet), scored against the box the real
+  shot tests.
+- The network parts kept from 3.0f: the side tables, the weapon chooser, the every-frame part, the click trigger.
 
-## Dropped from 3.0f (deleted, rule 7)
+## The changes
 
-| What | Why |
-|---|---|
-| The weapon label by replay (`game/cf_weapon.py`'s label, the ledger built on it) | Replaced by copies |
-| The fire label, both halves (`game/cf_fire.py`) | Click fire by copies; the held trigger learns from pay alone |
-| The dodge label (`game/cf_dodge.py`) | Taught what he already does; cannot teach strafing against tracking; 45.6% of the game's step. Replaced by strafe copies |
-| The freelook label (`game/cf_freelook.py`) | Owner: "I'm fine with it out" |
-| The price's direct shift of the item picker (`cf_loss30f.py`'s price term) | It shifted "walk to the pad", which was never played |
-| Rockets and plasma in the aim label | Scored against where the enemy walked with no such shell coming |
-| The rail-only floor on the item target (`RAIL_FLOOR`) | Owner: "Ok remove it" |
-| The usual pay cut to 0.2 (weapon) and 0.15 (aim) | Back to 1 |
-| The per-minibatch matching of every label to the usual pay | Only the aim label is left; its rule is below |
+### 1. The head learns from real matches only
 
-## The design
+The target output, the item picker (its policy and its value) and the fight lever take frames of real matches only. A copy's
+end stops the item picker's trace, the look-ahead labels and the fight lever's windows as a round's end does. Idle copy slots
+feed nothing. The copies still play with every part; only the learning is cut.
 
-### 1. Copies of the game, played on
+### 2. Weapon copies show the weapon used
 
-At a sampled moment the whole state of one real match is copied into a spare match of the same worker (a "copy slot"). In the
-copy one choice of his is given on the first frame. Then he and the enemy play freely, each choosing as they would, for a
-fixed number of frames. The copy is then thrown away and its slot freed.
+- **The given weapon stays in his hand until its first shot.** Then he is free, to keep it or to switch (a rail shot then
+  lightning is a combo he can play in the copy). If the enemy goes out of sight for 0.5 s he is also freed, but only after he
+  has seen the enemy once in that copy. The release point is a setting ("first shot" or "the weapon is up").
+- This exists only inside copies. Nothing of it is in a real match, a check or the server. The owner's exception: a copy is a
+  special place (W-198).
+- **The lesson covers the staying, not only the pressing.** Where an owned weapon's copy beat the real match, the credit is
+  spread over the frames he was kept on it, so in a real fight he learns to finish the switch he started.
+- **Moments:** about 40% before contact (he believes the enemy near and recent, not in view), so a switch can finish behind
+  cover; in-view moments are weighted to beyond lightning's reach.
+- **An unowned weapon** put in his hands is experience, feeds the critic and the price, and takes no part in the key's lesson.
+- Only lightning, rail and rockets are ever given; he keeps all his weapons in a copy.
 
-- **The real match is the only thing that continues.** A copy is never copied and never becomes the game.
-- **The given choice lasts one frame.** After it only the game's own finger rules apply, as in every game. Nothing holds him
-  to it (rule 14, rule 33; the owner: "the choice ... does not need to last 100ms").
-- **The same dice.** A copy draws the same random numbers, frame by frame, as the match it was copied from, for the game's
-  streams and for both seats' draws.
-- **The copy's frames are training play.** Both seats' frames, where the seat is the learner's, go to the learner as any
-  frame does: the usual pay, the value output, the aim label. A copy that reaches its last frame is valued there by his
-  value output, as a rollout's end is.
-- **The update's size does not change.** Copy slots are a share of each worker's matches, so the copies take a share of the
-  update's frames.
+### 3. The lesson from copies, bounded
 
-**The three kinds of moment**
+At the real match's frame, each played option's score moves by its advantage (its value less the played options' average under
+his chances), centred over the options, with:
+- each option stopped on its own chance ratio, up and down, at 20% an update;
+- a losing option's lesson fading once its chance is under 1%;
+- the weapon lesson reaching the chooser only and the fire lesson the click part only;
+- **the policy's old weapon-key rows frozen.** All weapon learning is the chooser's, under its pull toward zero (the owner:
+  "they stay separate and get added with regularization").
+- Nothing until the critic explains 0.60 of the short return on held-out matches.
 
-| | Weapon | Click fire | Strafe |
-|---|---|---|---|
-| Moment | The enemy in his view; his weapon key free | A click weapon in hand that can fire this frame; fire finger free; the enemy in his view | The enemy in his view and the enemy fired an instant weapon at him in the last 0.5 s; strafe finger free |
-| Options | Lightning, rail, rockets | Fire, does not fire | Strafe left, none, right |
-| Copies | One for each main weapon that is not in his hand | One: the option he did not play | Two: the options he did not play |
-| Length | 3.0 s (120 frames) | 1.5 s (60 frames) | 1.0 s (40 frames) |
+### 4. Click-fire copies stay; strafe copies are out
 
-- **Only lightning, rail and rockets are ever given.** Whatever he holds (the machine gun, shotgun, plasma, grenades), the
-  copies are of the main three (the owner: "mg should never be forced").
-- **A main weapon he does not own** is put in his hands in its copy as if picked up from its pad, with the pad's ammo, and
-  stays his in that copy (the owner: "yes, for the three main weapons"). Such a copy measures what the weapon is worth to him
-  (section 3) and is training play. It takes no part in the credit for his weapon key, which can only press what he owns.
-- **Click weapons:** rockets, rail, shotgun, grenades (the click trigger's four).
-- A real match has at most one moment's copies alive at a time. No moment is sampled in the last 1 s of a rollout; a copy
-  still running at the rollout's last frame ends there.
+- Click fire (fire / does not fire, one frame, played on 1.5 s) stays, at most 0.20 of copy frames. In the test run he fired a
+  rocket every 4.0 s with rockets in hand against a 0.8 s reload, and a rail every 4.6 s against 1.5 s.
+- Strafe copies are switched off for this run and return in 3.1, when his movement is one network's.
 
-### 2. How a given choice is credited
+### 5. The critic sees the shells
 
-On the first frame the choice was given, not drawn by him. So:
+Projectiles in flight and dropped weapons are added to what the critic reads (a rocket in the air at a copy's end was invisible
+to it); whole matches are held out to read its error; it learns before it values on the first update.
 
-- Each option played from a moment (the real match's and each copy's) has a value: the pay collected over the copy's length
-  plus his value output at its end, discounted as the trainer discounts.
-- At the real match's frame of the moment, the output concerned (weapon key, fire, strafe) gets one term: each played option's
-  chance moves by its chance times (its value less the average of the played options' values under his own chances). It is
-  in the usual pay's own units and scaled as the usual pay's advantage is. No multiplier.
-- The usual pay's own term on that output is left out on that frame of the real match and on the given frame of each copy.
-  Every other output on those frames, and every later frame, is ordinary.
-- Bounded as every added term (`PRINCIPLES.md` 6): the term stops on a frame once his chance of the played option has
-  moved past the PPO clip; capped at 3 times the usual pay's push on the same output; a readout from the first update.
+### 6. The aim label's bounds, mended
 
-This is pay for options that were really played. It is not a label from a formula.
+- The budget is read on the update's running mean, not on one minibatch.
+- The pull toward the start runs only while the label runs.
+- The policy's own turn and pitch rows and the fire add's layers are anchored to their start.
+- The cap on his memory is split: the aim label at half the usual pay's, the lesson from copies at a quarter.
+- The learning rate and the budgets' sizes are unchanged.
 
-### 3. The price, as an input only
+### 7. Fetching the weapons he lacks
 
-"What would each main weapon he lacks have been worth in his recent fights" stays a fact he is shown; nothing shifts the item
-picker with it. The every-frame part learns to predict, from what he senses, each main weapon's value at a moment less his
-best owned weapon's; its lesson is the copies' results at the sampled moments. The item picker's input is that prediction's
-fading average, zero for a weapon he owns, as built. Whether to walk to a pad is decided by the usual pay.
+- **He is shown the fact:** for rockets, rail and lightning, "the pad is believed up" and "seconds until it is back", from his
+  own sight and hearing, as he has for the armors.
+- **The price is mended** (faded only in fights so it lasts to the next item choice; moments with no main weapon counted) and
+  fed by the unowned-weapon copies. It stays an input.
+- **The item picker is freed:** its anchor to the start and the decay on the layer that reads these facts are removed; the slow
+  plan's floor on a rarely chosen target goes from 0.01 to 0.05.
+- **The pickup pay is inverted:** 0.12 for the first main weapon in a life, 0.16 for the second, 0.20 for the third (it was
+  0.10, 0.06, 0.05). Once per weapon per life, nothing for one he holds, the enemy loses as much.
+- **The pickup pay is spread over the trip,** as the judge already does for the mega and the red armor. Each frame pays the
+  change in (his chance of reaching the pad before the enemy) x (the weapon's worth), and the pickup pays the rest. The total
+  is unchanged; going there and turning back pays nothing. The worth is the pickup pay, or what the unowned-weapon copies
+  measured the weapon to be worth in a fight when that is larger. The simulator's truth is in the pay only.
+- Pickup copies are not built. They are the next step if rail ownership on the side-room maps has not moved by update 20.
 
-### 4. The aim label, instant weapons only
+### 8. Deleted (rule 7)
 
-As built (`game/cf_aim.py`): on a frame with a clear line, every turn and pitch he could have made is run through a copy of
-his hand, and scored by whether a shot 50 ms later would hit the enemy where he truly was then. The enemy sees him 100 ms
-late, so the enemy's place does not depend on the mouse move. Weapons: lightning, rail, machine guns, shotgun, gauntlet.
-
-This is the one direct shift of his chances left. Its bounds:
-
-- **Its multiplier may only fall.** Measured over a whole update after one warm update; set so its push starts level with the
-  usual pay's on turn and pitch; re-measured every update and lowered if the level calls for less, never raised.
-- **A budget on turn and on pitch.** Once an output has moved, within an update, twice as far as its 90th-percentile update
-  in 3.0d, the aim label stops on it until the next update. The usual pay carries on.
-- **Its push on his memory is capped** at half the usual pay's push on his memory.
-- **Decay on the aim part's shared layers** (their output grew from 0.17 to 25.8 in the pilot, Gemini's figure).
-- The side part's own lesson is clipped apart from the main step limit (it was inside it: `ppo_epoch30.py:47-52`).
-
-### 5. Everything else is the usual pay
-
-The held trigger (lightning, machine guns, plasma), rocket and plasma aim, the item picker, when to stop firing: no label.
-More of the update is fight frames with the weapons he neglects; that is the lever.
-
-## What was measured before, and why this is not that (W-162)
-
-On 12-12 "fight or leave" was played both ways from 903 moments with four sets of dice each, from an exact copy of the game.
-The dice moved the outcome more than the choice (signal against noise 0.34 to 0.39 raw, 0.09 to 0.14 with the noise's share
-removed; all four sets of dice agreed on the sign at 20 to 24% of moments). It was judged not steady enough to teach from.
-
-- **That test asked whether one moment's answer can be trusted as a label.** Here no moment's answer is trusted. The term in
-  section 2 is pay: right on average, noisy each time, like every frame's usual pay. It needs many moments, not steady ones.
-- **The main gain does not depend on the comparison at all:** the copies' frames are fights with the rail and rockets in his
-  hand, learnt from by ordinary pay.
-- **It does bear on strafe and click fire.** One frame's choice moves the next second less than a two-second forced target
-  did. Their term will be weaker than the weapon's. See the hand-set table.
-- The copy there was a deep copy of a one-match game, 52 s a moment. The copy here is one match's rows inside the worker's own
-  game.
-
-## Before the start
-
-- **The copy is exact:** a copy given his real choice, with the same dice, plays out as the real match did, frame for frame,
-  on every map.
-- **Each kind of copy does what its name says** (rule 8): the given weapon is in his hand after the game's switch time; the
-  fire leaves or does not; the strafe key is the given one on that frame; an unowned weapon arrives with the pad's ammo; he
-  is free from the next frame.
-- **A save without the new per-player names plays as before** ("off = identical"), and 3.0d's end converted is the control.
-- **The start check:** 200 games against 3.0d's end on the start save, level.
-- **Rule 20:** the "off = identical" replay, the start script's dry run, two updates at full size.
-- **Linux, owed since the move (W-185):** the test sweep and the rest of `tests.names` (the 2 of 920 toxicity ranges
-  explained); the two updates at full size read for steps a second and memory beside 3.0f's on Windows; the 200-game check.
-- **Measured in a small run before the start:** worker time per frame with copies on; the share of copy slots idle; for each
-  kind, how far copies of different options differ against repeat copies of one option.
-
-The design session runs each when the build is ready for it and the machine is free, one heavy job at a time. The start is
-the owner's.
+The four-dice test (it returns with strafe in 3.1); the pays that sit at zero in the settings file (`RAIL_PICK_PAY`, `STACK_PAY`
+and its parts, `ITEM_REWARD`), with their code, unless something live reads them.
 
 ## The run
 
-Length and checks as 3.0f's unless the owner says otherwise at the go: 100 updates or 12 hours. Checks against 3.0d's end:
-100 games at updates 5 and 10, 200 games every 20 updates (rule 21).
+100 updates or 12 hours, whichever comes first (about 7 minutes an update in the test run). Checks against 3.0d's end: 100
+games at updates 5 and 10, 200 games every 20 updates (rule 21). The run changes the game's pay (the pickup pay), so each check
+is also read in the start's own game and with each seat under its own settings.
 
 ## What it should show
 
-| In the checks' real game against 3.0d's end | 3.0d's end | Wanted |
+| In the checks against 3.0d's end | The test run | Wanted |
 |---|---|---|
-| Record | level | not under 40% at any check (rule 18) |
-| Lightning in hand beyond its reach, owning rail or rockets | 72% of far frames | falling |
-| Rail in hand at far range; rail shots a minute owning it | 0.6% of frames; 0.19 | rising |
-| Rockets and rail share of frags | 7.2%, 0.0% | rising |
-| Owning each of the three, loaded | rail 11.3% | rising |
-| Lightning's hit rate | 43.8% | rising (the aim label) |
-| Damage taken a second with the enemy's lightning on him | to be read at the start check | falling (strafe) |
-| Mega and red armour share | 78%, 53% | holding |
+| Record | 85% at updates 20 and 24, 54.5% at 40 | not under 40% at any check (rule 18); no fall after update 20 |
+| Mega and red armour share | 0.56, 0.47 at update 20; 0.44, 0.34 at 40 | at least 0.50 and 0.40 at every check |
+| Contacts begun ahead for each begun behind | 1.48 at update 20; 0.80 at 40 | at least 1.15 |
+| Lightning's hit rate | 0.465 at update 10, 0.486 at 20, 0.448 at 40 | 0.465 by 10, 0.48 by 20, held to 100 |
+| Rail in hand; rail shots a minute owning it | 0.1% to 0.5%; 0.13 to 0.69 | at least 1.5%; at least 1.2, by update 10 |
+| Owning all three, loaded | 0.05 to 0.09 | at least 0.18 by update 10, 0.35 by 20 |
+| Third main weapon, pickups a player-minute (training) | 0.07 to 0.14 | at least 0.35 by update 10 |
 
 ## Hand-set or assumed, and what would show each wrong
 
 | Value | Set to | Shown wrong if |
 |---|---|---|
-| Copy lengths | 3.0 s, 1.5 s, 1.0 s | The options' values in a kind differ no more than repeat copies of one option, at any length tried in the small run |
-| Copy slots' share of a worker's matches | One third | Check records fall while the copies' own numbers look right: the real game is starved |
-| Copy frames by kind | Weapon one half, click fire one quarter, strafe one quarter | A kind's term stays under its alarm line all run |
-| No moment in a rollout's last 1 s | 1 s | Idle copy slots above a quarter |
-| "Under fire" for a strafe moment | An instant shot at him in the last 0.5 s | Strafe moments too few to fill their share |
-| The credit term's cap | 3 times the usual pay's push | Capped on most minibatches |
-| The aim label's budget | Twice 3.0d's 90th-percentile move on turn and on pitch | Hit on most updates |
-| The cap on memory | Half the usual pay's push | The aim label's readout shows it capped all run and lightning's hit rate does not rise |
-| The old weapon scores' fade | 1 to 0 over updates 0 to 25 (3.0f's) | His weapon choice turns erratic as the fade ends: the chooser has not learnt in time |
-| An unowned weapon arrives with the pad's ammo | As a pickup | (assumed) |
-| Copies switching back | Free play | Over half of weapon copies leave the given weapon within 1 s: the copies teach nothing |
+| The given weapon kept until | its first shot | The median he is kept exceeds 1.5 s for a weapon (he does not fire it): set to "the weapon is up" |
+| Moments before contact | 40% of weapon moments | Their copies' values sit below the real one's as the in-view ones did |
+| Each option's gate | 20% an update | Gated on most moments, or the chooser's scores still run away |
+| The losing option's floor | 1% chance | Rail and rockets stay pressed under 1 in 1,000 with their copies winning |
+| The chooser's pull; the anchors on turn, pitch and the fire add | 0.2; the builder's values, reported | A pulled part's distance from start grows all run, or lightning's hit rate does not rise |
+| The memory caps | 0.5 (aim), 0.25 (copies) | Capped on most minibatches |
+| The critic's mark | 0.60 of the short return | Not passed by update 5 |
+| The pickup pay | 0.12, 0.16, 0.20 | Mega share under 0.50 or red under 0.40: weapon trips are taking the big items |
+| The slow plan's floor | 0.05 | His target changes rise and trips reached fall |
+| A weapon's worth in the trip's pay | the larger of the pickup pay and the copies' measure | The third weapon's pickups rise while rail shots a minute owning it stay under 0.4: he fetches and does not use |
+| Copy slots' share; click fire's share | one third; at most 0.20 | Check records fall while the copies' own numbers look right |
+| The aim budgets | twice 3.0d's 90th-percentile move | Stopped before half the update on most updates with the running mean |
 
 ## Weaknesses, unasked
 
-- **Strafe and click fire may be too faint.** One frame's choice against a second of dice. W-162 is the evidence. The small
-  run measures it; if faint, their copies are still fight frames but their term teaches little.
-- **He learns to beat his own play.** The enemy in a copy is his own network or a league save. Timing a click shot matters
-  only if the enemy learns to dodge on timing; strafing matters as his own tracking improves.
-- **A weapon's value is at his present skill with it.** Rockets score poorly until his rocket play improves, and rocket aim
-  now has no label.
-- **The fade of the old weapon scores was decided for a stronger weapon signal** than the copies give. It may outrun the
-  chooser's learning.
-- **"All three most of the time" has lost its direct pull** with the price's shift deleted.
-- **The copy must be exact, and the game has many parts.** A part of a match's state missed in the copy makes the copies
-  play a slightly different game. The "exact" test is the guard.
-- **His value output reads only what he senses.** A copy's end is valued by it, not by a critic that sees the truth
-  (that critic is the meld's).
-- **Cost.** Not measured. The dodge label's 45.6% of the game's step is given back.
+- **The trip's pay is pay for heading to an item.** It adds nothing in total and chooses nothing for him, but it is the kind of
+  pay that made him take the mega 56% of the time. Too large a worth and he runs items. The alarms above are the guard.
+- **It judges a trip by travel times.** It cannot foresee a pad that is a trap; he learns that only from the damage he takes there.
+- **"Until the first shot" may last most of a copy** while he still hesitates to fire. Such copies hold no combos. The click-fire
+  copies are meant to cure the hesitation; the setting is the fallback.
+- **Owning is not using.** The pay can fill his kit before the copies have taught him to use it. Rail and rockets in hand and
+  their shots, not ownership, show the copies worked.
+- **A weapon's value is at his present skill with it,** and rocket aim has no label.
+- **He learns to beat his own play.** The enemy in a copy is his own network or a league save.
+- **Many bounds are hand-set at once** (the table above). Each is a setting; none was tuned on a run.
+- **The 85% may flatter.** His saves play with newer per-player settings than 3.0d's end does, and the save after two small
+  updates was already 56%. The pre-start plays the start itself against 3.0d's end, both ways, to measure it.
+- **The fall after update 24 was diagnosed from the code and the trend, not split by measurement.** If item control slides again
+  with the head on real matches only, the diagnosis was incomplete.
 
 ## Research check
 
-- Branching a simulator from saved states with common random numbers to score the actions not taken is the "vine" procedure
-  of the TRPO paper (Schulman et al., 2015). Cited from memory; Gemini is asked to check it and what is published about its
-  noise.
-- W-162 in this repository (above).
-- `docs/design/PRINCIPLES.md` 7 is rewritten with this card: the truth is used by playing the choice out, and by replay only
-  where nothing can react inside the replay's time.
+- Branching a simulator from saved states with common random numbers to score actions not taken: the "vine" procedure of TRPO
+  (Schulman et al., 2015).
+- Moving each option's score by its advantage is the tabular natural policy gradient (Kakade, 2001; Agarwal et al., 2021); on a
+  shared network it needs the per-option bound, which the test run lacked (Gemini's run review, question 4).
+- Pay spread over a trip as the change of a potential leaves the best policy unchanged (Ng, Harada and Russell, 1999).
+- Both of Gemini's reviews of the test run (`GEMINI_RUN_REVIEW.md`, `GEMINI_PICKUP_REVIEW.md`, local, untracked); the design
+  session checked their main claims in the code and records before adopting them (W-198).
 
-## Departures from `PRINCIPLES.md`
+## Departures from `PRINCIPLES.md` and the rules
 
-- **6.1 (starts at exactly zero):** the credit term of section 2 and the copies' frames act from the first update; they add
-  no new part to the network. The start save plays as 3.0d's end.
-- **6.2:** the credit term has the clip and the cap, and no multiplier of its own.
-- **7:** rewritten, as above.
+- **Rule 33 and principle 7:** inside a copy the given weapon is kept until its first shot. The owner's exception for copies.
+- **6.1 (starts at exactly zero):** the lesson from copies acts from the update the critic passes its mark; it adds no part.
+- **A pay that uses the truth:** the trip's pay reads both players' travel times and the pad's true state, as the judge's item
+  part already does.
 
 ## What the monitoring session reads
 
-Per update, under `d30g` in `metrics.jsonl`:
-- per kind: moments sampled, copies played, share of copy slots idle, mean values of the options, the term's push against
-  the usual pay's, capped share;
-- weapon copies that left the given weapon within 1 s;
-- weapon in hand by distance; owning each of the three loaded; rail and rocket shots a minute owning them; hit rates;
-- lightning ticks a second with the enemy in view and in reach; share of time owning lightning with no cells;
-- damage taken a second with the enemy's lightning on him;
-- the aim label: multiplier, budget hits on turn and on pitch, capped share on memory;
-- the item picker's target shares and its largest raw score (3.0f's alarm).
+Per update in `metrics.jsonl` (the paths are in `tools.toml`, checked against the pre-start's two updates):
+- **The head:** his target's shares (the enemy, mega, red, each weapon pad); the item picker's and the lever's enemy scores;
+  trips reached and abandoned; main-weapon pickups a player-minute by order.
+- **Weapon copies:** moments sampled and credited by kind; how long he was kept on the given weapon, by weapon and owned or
+  not; the options' values against the real one's, by before contact / in view / beyond lightning's reach.
+- **The lesson from copies:** its size against the usual pay's; the gated and floored shares; the chooser's spread and its
+  distance from zero; the old weapon rows' distance from the start (0).
+- **The critic:** explained share on held-out matches; the update its mark was passed.
+- **The aim label:** the update's running move on turn and pitch; where it stopped; both memory caps, before and after.
+- **Fetching:** the price by weapon; the trip's pay a player-minute; owning each of the three loaded.
+- **Weapons:** in hand by distance; rail and rocket shots a minute owning them and in hand; hit rates.
+
+Per check: the record and by map; mega and red shares; contacts begun ahead against behind; lightning's hit rate; rail and
+rockets in hand and their shots; owning all three loaded.
 
 ## Record
 
-`WORKLOG.csv` W-183 (the pilot's review), W-184 (the decisions, in the owner's words), W-186 (this card), W-187 (the build).
-The build plan: `BUILD.md` beside this file.
+`WORKLOG.csv`: W-184 and W-186 (the first card), W-188 to W-195 (the first build), W-196 (the test run), W-197 (its diagnosis),
+W-198 (the decisions, in the owner's words). The build plan: `BUILD.md` beside this file.
