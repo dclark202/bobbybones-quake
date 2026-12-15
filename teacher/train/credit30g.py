@@ -136,7 +136,7 @@ def q_values(ctx, u):
 
 def option_chance(P, keys):
     """P [m, n_values] chances, keys [m, K, 2] (-1 none) -> [m, K] each option's summed chance"""
-    g = P.gather(-1, keys.clamp(min=0).reshape(len(keys), -1)).reshape(keys.shape)
+    g = P.gather(-1, keys.clamp(min=0).reshape(len(keys), keys.shape[1] * keys.shape[2])).reshape(keys.shape)   # (no rows: a minibatch with kept frames only)
     return (g * (keys >= 0).to(g.dtype)).sum(-1)
 
 
@@ -248,7 +248,8 @@ def loss(ctx, u, chunk, lg, a_lp, hm, adv_sd, wsum, acc, epoch=None):
             A = A * (~gated).double() * fl
             g = torch.zeros(len(ii), z.shape[-1], dtype=torch.float64, device=dev)   # (each live option's values move by its A_k)
             kk = keys.clamp(min=0)
-            g.scatter_add_(1, kk.reshape(len(ii), -1), (A[..., None] * (keys >= 0).double()).reshape(len(ii), -1))
+            nk_ = keys.shape[1] * keys.shape[2]
+            g.scatter_add_(1, kk.reshape(len(ii), nk_), (A[..., None] * (keys >= 0).double()).reshape(len(ii), nk_))
             if form == "chance":                             # (G3's form: each value's push times his chance of it)
                 g = g * P
             g = g / float(wsum)

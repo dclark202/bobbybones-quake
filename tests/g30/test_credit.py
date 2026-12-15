@@ -256,6 +256,17 @@ def main():
         gw_ = torch.autograd.grad(loss_, [wch2], allow_unused=True)[0]
         return acc_, (torch.zeros_like(wch2) if gw_ is None else gw_).double()
     acc2, gw2 = run2()
+    # 8b. a minibatch that holds kept frames but not their moment's frame (the pre-start of 12-14 crashed on it: no moment rows)
+    ch_ = torch.tensor([1, 2, 3])
+    f3_, acc_b = u2.F3X, CR.Acc()
+    u2.WKCH_ = [wch2[:, ch_]]
+    u2.F3X = [dict(click=torch.ones(T2, 3, dtype=torch.bool), fmask=torch.ones(T2, 3, dtype=torch.bool))]
+    loss_b = CR.loss(ctx, u2, ch_, lg2[:, ch_], torch.ones(T2, 3), [None] * 13, sd, wsum, acc_b)
+    gw_b = torch.autograd.grad(loss_b, [wch2], allow_unused=True)[0].double()
+    u2.WKCH_, u2.F3X = [wch2], f3_
+    check(float((gw_b[:, 1:4] - gw2[:, 1:4]).abs().max()) < 1e-12 and float(gw_b[:, 0].abs().sum()) == 0.0
+          and acc_b.record()["weapon"]["kept"]["pushed"] == 3,
+          "8b. a minibatch with kept frames only (no moment's frame in it): the kept pushes as in the whole batch, nothing else")
     Qm = (0.10 + 0.40 - 0.20) / 3
     a_lg = (0.40 - Qm) / sd / wsum
     pk = [float(-gw2[t, 1, x]) for t in (2, 3, 4) for x in (0, LG + 1)]
