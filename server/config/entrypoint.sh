@@ -15,7 +15,7 @@ cd /ql
     +set net_ip 0.0.0.0 \
     +set net_port 27960 \
     +set fs_homepath /ql/home \
-    +set qlx_plugins "botctl, banlist, ladder, banter, botmode, duelbot" \
+    +set qlx_plugins "botctl, banlist, ladder, banter, botmode, duelbot, weaponmode" \
     +set qlx_pluginsPath /ql/minqlx-plugins \
     +set qlx_database none \
     +set qlx_owner "${QLX_OWNER:-}" \
