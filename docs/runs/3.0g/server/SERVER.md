@@ -17,3 +17,7 @@ Connect: `connect 127.0.0.1:27970`. Stop: `bash server/stop.sh qlduel`.
 kept). The same save and image started as container `qlduel_aerowalk`, port 27970: brain ready in 2.2 s, map file check aerowalk:
 same. Started from a worktree of an older commit with `IMAGE=qlbot:c2dfa37` given, because the main checkout held uncommitted
 build work and `server/start.sh` refuses that. Stop: `bash server/stop.sh qlduel_aerowalk`.
+
+**20:30, one-weapon modes, then stopped.** `!weapon <rockets|lg|rail|off>` (server/plugin/weaponmode.py, W-202) copied into
+`qlduel_aerowalk` and loaded by restarting the container (minqlx's pyrestart crashes Python 3.12); the image `qlbot:c2dfa37` does not
+hold it. The owner: "it works". Stopped with `bash server/stop.sh qlduel_aerowalk` (kept; helpers: none running).
