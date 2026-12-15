@@ -1,16 +1,18 @@
 # 3.0g's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
 # table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-13 with the build (stage G4,
-# WORKLOG.csv W-195); the run reads nothing here.
+# WORKLOG.csv W-195); made for the actual 3.0g 12-14 (stage H4, W-205: the new start folder, the alarms of the card and of the two reviews'
+# update-10 marks); the run reads nothing here.
 
 # rule 20's "off = identical" replays: each compares what 3.0g's start plays with what it played before 3.0g's parts, to the bit, or a
 # copy with the real match it was copied from. They run on the CPU (the card's numbers depend on the batch's size: G2)
 [[prestart.replay]]
 module = "tests.g30.test_copies_exact"              # G2, G3: the real matches with copies off and on equal to the bit (actions, pay, long pay, done,
 args = ["docs/runs/3.0g/replay_small.toml"]         # log-chance, value, inputs); a copy given the real match's own option plays the same frames
+#                                                     (H4: its folder data/runs/duel_gru_3_0g_tiny_h4replay, made from the new start)
 
 [[prestart.replay]]
 module = "tests.g30.test_start_30g"                 # G4: the start folder (strict loads, no side.wfade, every new weight zero, the block, opt.pt's
-args = []                                           # groups) and its network under 3.0d's block plays as 3.0d's end but for the click trigger's
+args = ["--dst", "data/runs/start_30g_b_from_30d"]  # (H4: the actual 3.0g's start folder)                                         # groups) and its network under 3.0d's block plays as 3.0d's end but for the click trigger's
 #                                                     forced-off frames, on two maps
 
 [[prestart.replay]]
@@ -41,6 +43,7 @@ update = [
   "d30g.copies.weapon_left_by.{owned,gift}",
   "d30g.copies.kept.{rl,rg,lg}.{median,q75,fired_share}",
   "d30g.copies.kept.{rl,rg,lg}.released.{shot,sight,end}",
+  "d30g.copies.kept.{rl,rg,lg}.{owned,gift}.median",
   "d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}",
   "d30g.copies.refused.frames",
   "d30g.credit.{weapon,fire,strafe}.{push_ratio,ratio,capped_share,gated_share,floored_share}",
@@ -51,6 +54,7 @@ update = [
   "d30g.aim.{scale,stop_turn,stop_pitch,move_turn,move_pitch}",
   "d30g.mem.{aim,credit}.{before,after,capped_share}",
   "d30g.critic.mark.passed_at",
+  "d30g.trip.worth.fed",
   "d30g.rows.{weapon_key,turn_pitch,fire_add,chooser}",
   "d30g.keep_share",
   "d30g.chooser_spread",
@@ -76,6 +80,9 @@ update = [
   "d30g.trip.pad_belief.{rl,rg,lg}.accuracy",
   "big_seq.pickups_per_player_min",
   "intent.share.{MH,RA,RL,RG,LG,EN}",
+  "intent.{reached,abandoned,died}",
+  "d30.en_item_picker",
+  "d30.move_aim_rms.fire",
   "kl",
   "sps",
 ]
@@ -129,6 +136,9 @@ key = [
   "d30g.copies.weapon_left_by.{owned,gift}",
   "d30g.copies.kept.{rl,rg,lg}.median",
   "d30g.credit.weapon.ratio",
+  "d30g.critic.held_after.explained.0",
+  "intent.share.EN",
+  "big_seq.pickups_per_player_min.2",
 ]
 # each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
 check = [
@@ -146,6 +156,8 @@ check = [
   "summary.seats.{he,opponent}.weapons.damage_taken_a_second_enemy_lightning",
   "summary.seats.{he,opponent}.hit_rates.{lg,rl,rg}",
   "summary.seats.{he,opponent}.{mega_share,red_share}",
+  "summary.seats.{he,opponent}.d30.fights_begun.ahead_over_behind",
+  "summary.seats.{he,opponent}.weapons.target_of_readings.{RL,RG,EN}",
   "summary.seats.{he,opponent}.speed",
 ]
 # the checks' trend table (one row a check), his seat
@@ -159,52 +171,268 @@ check_trend = [
   "summary.seats.he.weapons.damage_taken_a_second_enemy_lightning",
   "summary.seats.he.hit_rates.{lg,rl,rg}",
   "summary.seats.he.{mega_share,red_share}",
+  "summary.seats.he.d30.fights_begun.ahead_over_behind",
 ]
+
 
 [monitor]
 hourly_minutes = 60                   # the hourly line's period
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
-clock = "nothing scheduled: every value fixed for the run's 40 updates or until its stop time (08:00 on 12-14 at the latest), whichever comes first; checks against 3.0d's end of 100 games at updates 5 and 10, of 200 at 20 and 40 (and at the end if it stops between)"
-expect = "the start plays as 3.0d's end but for four named differences (the senses' thin line, the weapon-key mask, the absent-target mask, the click trigger's forced-off frames); copy frames are a third of the learnt frames from update 1"
-# Alarms (the card's "shown wrong by" lines, and G3's d30g alarms). A check's number ("summary. ...") is read on the check at that update
-# (his seat against 3.0d's end in the opponent's); an update's number on that update's metrics.jsonl record; "any" on every check, or
-# every update record.
-[[monitor.alarm]]                     # rule 18 and the card's "The run": a check under 40% is flagged at once
+clock = "nothing scheduled: every value fixed for the run's 100 updates or until its stop time (the start time plus 12 hours), whichever comes first; checks against 3.0d's end of 100 games at updates 5 and 10, of 200 at 20, 40, 60, 80, 100 (and at the end if it stops between)"
+expect = "the start plays as 3.0d's end but for the named differences (the senses' thin line, the weapon-key mask, the absent-target mask, the click trigger's forced-off frames; the item picker's six pad columns at zero); copy frames are a third of the learnt frames from update 1; no credit term and no worth lesson until the critic passes its mark (d30g.critic.mark.passed_at); strafe copies off"
+# the marks with no machine test (a sum, a trend, a compound of two numbers, or no readout): read by the session at each check
+wrong_if = [
+  "update 10: the first-weapon, second-weapon and third-weapon pickups by order (big_seq.pickups_per_player_min) and the rail pad's share (intent.share.RG) read beside rail owned loaded on each map with a rail pad (summary.seats.he.rail_by_map.<map>.owning_loaded_rail): the pickup review's mark is at least 0.15 on every rail map (the test run 0.00 to 0.06 on five maps)",
+  "the pickup review 6B.1: his target the mega plus the red armour (intent.share.MH + intent.share.RA) under 0.30 (0.351 at update 20 of the test run)",
+  "the pickup review 6B.3: damage taken rising faster than damage dealt (pay_terms.per_player_min.dmg_dealt + pay_terms.per_player_min.dmg_taken under 0)",
+  "the pickup review 6B.4 and the card's 'a weapon's worth' line: third-weapon pickups (big_seq.pickups_per_player_min.2) over 0.35 while the check's win rate is under 0.65 or rail shots a minute owning the rail stay under 0.4: he fetches and does not use",
+  "the card's 'the losing option's floor' line: rail and rockets pressed under 1 in 1,000 (d30g.credit.weapon.by_option) while their copies win (d30g.options.weapon.by_class.<class>.rg_less_real, rl_less_real over 0)",
+  "the card's 'the chooser's pull; the anchors' line: a pulled part's distance from its start (d30g.rows.turn_pitch, fire_add, chooser) grows every update, or lightning's hit rate does not rise",
+  "the card's 'the slow plan's floor' line: his target changes (summary.seats.he.weapons.target_changes_a_minute) rise and trips reached (intent.reached) fall",
+  "the card's 'copy slots' share; click fire's share' line: check records fall while the copies' own numbers look right",
+  "the run review C: shots a minute carrying the rocket launcher or the railgun in hand rise above update 20 of the test run (14.9, about 13): no readout counts shots a minute with the weapon in hand (summary.seats.he.weapons.shots_a_minute.<w> is over all his minutes)",
+  "the run review C: the click-fire copies' values (d30g.options.fire.copies) begin to beat the real play's (d30g.options.fire.real) on moments he does not fire: no readout splits the fire moments by what the real play did",
+]
+# Alarms: the card's "What it should show" and "shown wrong if" lines, the run review's section C and the pickup review's section 6 (their
+# update-10 marks; GEMINI_RUN_REVIEW.md, GEMINI_PICKUP_REVIEW.md, local and untracked), and the trainer's own (d30g.alarms). A check's number
+# ("summary. ...") is read on the check at that update (his seat against 3.0d's end in the opponent's); an update's number on that update's
+# metrics.jsonl record; "any" on every check, or every update record. Marks that are a sum, a trend or a compound of two numbers have no
+# machine test: they are the wrong_if lines at the end, read by the session.
+
+# ---- the record (rule 18; the card's "The run")
+[[monitor.alarm]]
 at = "any"
 path = "summary.win_rate"
 op = "<"
 value = 0.4
 text = "a check under 40% against 3.0d's end"
 
-[[monitor.alarm]]                     # G3's alarms in the trainer (teacher/train/metrics_30g.py): the names are in d30g.alarms
-at = "any"
-path = "d30g.alarm_count"
-op = ">"
-value = 0
-text = "a 3.0g alarm is on (d30g.alarms names it: credit.<kind> capped on over half the minibatches or under 1% of the usual pay's push; critic worse than a constant; aim.budget; aim.memory; keep_share; chooser_spread; aim_weapon_rms; en_contact; copies.kept.<weapon>; copies.refused)"
-
-[[monitor.alarm]]                     # G4: a worker refused to copy (the game held state of no kind): no copy landed on those frames
-at = "any"
-path = "d30g.copies.refused.frames"
-op = ">"
-value = 0
-text = "a worker refused to land copies: its game held a piece of state the copy has no rule for (d30g.copies.refused.paths); the run goes on with no copy on those frames; the layout needs the path classified (tests/g30/match_layout_make.py) before the next run"
-
-[[monitor.alarm]]                     # card hand-set table: "The credit term's cap ... shown wrong if capped on most minibatches"
-at = "any"
-path = "d30g.credit.weapon.capped_share"
-op = ">"
-value = 0.5
-text = "the weapon key's credit term capped on over half the minibatches (its cap of 3 x the usual pay's push binds)"
-
-[[monitor.alarm]]                     # card hand-set table: "Copy frames by kind ... shown wrong if a kind's term stays under its alarm line all run"
-at = "any"
-path = "d30g.credit.weapon.ratio"
+[[monitor.alarm]]                     # the card's "What it should show": record "no fall after update 20" (the test run: 85% at 20, 54.5% at 40)
+at = [40, 60, 80, 100]
+path = "summary.win_rate"
 op = "<"
-value = 0.01
-text = "the weapon key's credit term pushes under 1% of the usual pay's on the same output"
+value = 0.65
+why = "the card says 'no fall after update 20' with no level; 0.65 is the pickup review's section 6B.4 line for 'collecting weapons without converting to wins'; read the trend beside the check at update 20"
+text = "the record falls after update 20 (under 65%; read beside the check at 20)"
 
-[[monitor.alarm]]                     # card hand-set table (H2): "The given weapon kept until its first shot: the median he is kept exceeds 1.5 s for a weapon"
+# ---- items: the item-run alarms (the card's "What it should show"; the pickup review 6B.1, 6B.2)
+[[monitor.alarm]]
+at = "any"
+path = "summary.seats.he.mega_share"
+op = "<"
+value = 0.50
+text = "his mega share under 0.50 in a check (the card; the test run 0.56 at 20, 0.44 at 40): weapon trips are taking the big items"
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.seats.he.red_share"
+op = "<"
+value = 0.40
+text = "his red armour share under 0.40 in a check (the card; the test run 0.47 at 20, 0.34 at 40)"
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.seats.he.d30.fights_begun.ahead_over_behind"
+op = "<"
+value = 1.15
+text = "contacts he began ahead on stack for each begun behind under 1.15 in a check (the card; the test run 1.48 at 20, 0.80 at 40)"
+
+[[monitor.alarm]]                     # the run review C: intent.share.EN stays 0.055 to 0.080 at update 10, not climbing toward 0.23
+at = "any"
+path = "intent.share.EN"
+op = ">"
+value = 0.08
+text = "the enemy as his target over 0.08 of his readings in training (the run review's mark; the test run 0.055 at update 1, 0.23 at 40)"
+
+[[monitor.alarm]]                     # the run review C: the item picker's score for the enemy at most -2.35 at update 10
+at = [10]
+path = "d30.en_item_picker"
+op = ">"
+value = -2.35
+text = "the item picker's score for the enemy above -2.35 at update 10 (the run review's mark)"
+
+[[monitor.alarm]]                     # the pickup review 6B.3: trips ending in his death
+at = "any"
+path = "intent.died"
+op = ">"
+value = 0.035
+text = "over 0.035 of his target trips end in his death (the pickup review's mark; the test run 0.018 to 0.022)"
+
+[[monitor.alarm]]                     # G3's alarm en_contact (3.0f's G-11 4): the enemy as his target in contact
+at = "any"
+path = "d30g.en_contact"
+op = "<"
+value = 0.10
+text = "'the enemy' as his target in contact under 10% (3.0d's 15.0%)"
+
+# ---- lightning (the card's "What it should show"; the run review C)
+[[monitor.alarm]]
+at = "any"
+path = "summary.seats.he.hit_rates.lg"
+op = "<"
+value = 0.40
+text = "his lightning hit rate in a check under 0.40 (3.0d's end 0.438)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.hit_rates.lg"
+op = "<"
+value = 0.465
+text = "his lightning hit rate under 0.465 at update 10 (the card; the test run 0.465)"
+
+[[monitor.alarm]]
+at = [20, 40, 60, 80, 100]
+path = "summary.seats.he.hit_rates.lg"
+op = "<"
+value = 0.48
+text = "his lightning hit rate under 0.48 from update 20 on (the card: 0.48 by 20, held to 100; the test run 0.486 at 20, 0.448 at 40)"
+
+# ---- the three weapons (the card's "What it should show"; the pickup review 6A; the run review C)
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.rail_shots_a_minute_owning_rail"
+op = "<"
+value = 1.2
+text = "rail shots a minute owning the rail under 1.2 at update 10 (the card; the test run 0.13 to 0.69)"
+
+[[monitor.alarm]]
+at = [20]
+path = "summary.seats.he.weapons.rail_shots_a_minute_owning_rail"
+op = "<"
+value = 2.5
+text = "rail shots a minute owning the rail under 2.5 at update 20 (the pickup review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.in_hand.rg"
+op = "<"
+value = 0.015
+text = "the rail in hand under 1.5% of his frames at update 10 (the card; the pickup review; the test run 0.1% to 0.5%)"
+
+[[monitor.alarm]]
+at = [20]
+path = "summary.seats.he.weapons.in_hand.rg"
+op = "<"
+value = 0.04
+text = "the rail in hand under 4% of his frames at update 20 (the pickup review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.owning_loaded.all_three"
+op = "<"
+value = 0.18
+text = "owning all three main weapons loaded under 0.18 at update 10 (the card; the test run 0.05 to 0.09)"
+
+[[monitor.alarm]]
+at = [20]
+path = "summary.seats.he.weapons.owning_loaded.all_three"
+op = "<"
+value = 0.35
+text = "owning all three main weapons loaded under 0.35 at update 20 (the card)"
+
+[[monitor.alarm]]
+at = [10]
+path = "d30g.weapons.owning_loaded.all_three"
+op = "<"
+value = 0.20
+text = "owning all three loaded in training under 0.20 at update 10 (the pickup review's mark; the test run 0.109)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.owning_loaded.rg"
+op = "<"
+value = 0.22
+text = "owning the rail loaded under 0.22 at update 10 (the pickup review's mark; the test run 0.095)"
+
+[[monitor.alarm]]
+at = [20]
+path = "summary.seats.he.weapons.owning_loaded.rg"
+op = "<"
+value = 0.35
+text = "owning the rail loaded under 0.35 at update 20 (the pickup review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "big_seq.pickups_per_player_min.2"
+op = "<"
+value = 0.35
+text = "a third main weapon picked up under 0.35 a player-minute in training at update 10 (the card; the pickup review; the test run 0.07 to 0.14)"
+
+[[monitor.alarm]]
+at = [20]
+path = "big_seq.pickups_per_player_min.2"
+op = "<"
+value = 0.50
+text = "a third main weapon picked up under 0.50 a player-minute in training at update 20 (the pickup review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "big_seq.pickups_per_player_min.1"
+op = "<"
+value = 0.95
+text = "a second main weapon picked up under 0.95 a player-minute in training at update 10 (the pickup review's mark; the test run 0.77)"
+
+[[monitor.alarm]]
+at = [10]
+path = "intent.share.RG"
+op = "<"
+value = 0.045
+text = "the rail pad as his target under 0.045 of his readings in training at update 10 (the pickup review's mark; the test run 0.024)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.target_of_readings.RG"
+op = "<"
+value = 0.05
+text = "the rail pad as his target under 0.05 in the check at update 10 (the pickup review's mark; the test run 0.020)"
+
+[[monitor.alarm]]
+at = [10]
+path = "intent.share.RL"
+op = "<"
+value = 0.095
+text = "the rocket pad as his target under 0.095 of his readings in training at update 10 (the pickup review's mark; the test run 0.093)"
+
+[[monitor.alarm]]
+at = [10]
+path = "summary.seats.he.weapons.target_of_readings.RL"
+op = "<"
+value = 0.085
+text = "the rocket pad as his target under 0.085 in the check at update 10 (the pickup review's mark; the test run 0.060)"
+
+[[monitor.alarm]]
+at = [10]
+path = "intent.reached"
+op = "<"
+value = 0.12
+text = "under 0.12 of his target trips reached at update 10 (the pickup review's mark; the test run 0.081)"
+
+# ---- the price (the pickup review 6A: both positive, +0.05 to +0.30, at update 10)
+[[monitor.alarm]]
+at = [10]
+path = "d30g.trip.price.rl.mean"
+op = "<"
+value = 0.05
+text = "the price input for the rocket launcher (his real alive frames lacking it) under +0.05 at update 10 (the pickup review's mark; the test run -0.005)"
+
+[[monitor.alarm]]
+at = [10]
+path = "d30g.trip.price.rg.mean"
+op = "<"
+value = 0.05
+text = "the price input for the railgun (his real alive frames lacking it) under +0.05 at update 10 (the pickup review's mark; the test run -0.016)"
+
+# ---- the critic (the card's hand-set table)
+[[monitor.alarm]]
+at = [5]
+path = "d30g.critic.held_after.explained.0"
+op = "<"
+value = 0.60
+why = "the mark is passed on this number (critic30g.mark: the short return's share explained on the held-out matches after the update's lesson at least g30_critic_mark); d30g.critic.mark.passed_at says the run-update it was passed at (null: not yet)"
+text = "the critic has not passed its mark (0.60 of the short return on the held-out matches) by update 5: no credit term and no worth lesson yet"
+
+# ---- weapon copies (the card's hand-set table; the run review C)
+[[monitor.alarm]]                     # the card: "the median he is kept exceeds 1.5 s for a weapon (he does not fire it): set to 'the weapon is up'"
 at = "any"
 path = "d30g.copies.kept.rl.median"
 op = ">"
@@ -223,74 +451,128 @@ at = "any"
 path = "d30g.copies.kept.lg.median"
 op = ">"
 value = 60
-text = "the given lightning gun kept over 1.5 s (60 frames) at the median: he does not fire it; the card's fallback is g30_weapon_keep \"up\""
+text = "the given lightning gun kept over 1.5 s (60 frames) at the median: he does not fire it; the card's fallback is g30_weapon_keep \"up\" (lightning gifts read 49 to 72 frames in H2's small run)"
 
-[[monitor.alarm]]                     # card hand-set table: "No moment in a rollout's last 1 s: shown wrong if idle copy slots above a quarter"
+[[monitor.alarm]]                     # the run review C: d30g.copies.kept.owned.median >= 18 frames (the test run left an owned weapon after 5 to 6)
+at = [10]
+path = "d30g.copies.kept.rl.owned.median"
+op = "<"
+value = 18
+text = "a given rocket launcher he owned kept under 18 frames at the median at update 10 (the run review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "d30g.copies.kept.rg.owned.median"
+op = "<"
+value = 18
+text = "a given railgun he owned kept under 18 frames at the median at update 10 (the run review's mark)"
+
+[[monitor.alarm]]
+at = [10]
+path = "d30g.copies.kept.lg.owned.median"
+op = "<"
+value = 18
+text = "a given lightning gun he owned kept under 18 frames at the median at update 10 (the run review's mark)"
+
+[[monitor.alarm]]                     # the card: "Moments before contact: their copies' values sit below the real one's as the in-view ones did"
+at = "any"
+path = "d30g.options.weapon.by_class.before_contact.owned_less_real"
+op = "<"
+value = 0.0
+why = "one update's mean over few moments is noisy (H2's small run: -0.16 to +0.20): read the trend over updates, not one record"
+text = "weapon copies before contact (owned weapons) worth less than the real play on average"
+
+[[monitor.alarm]]                     # G4: a worker refused to copy (the game held state of no kind): no copy landed on those frames
+at = "any"
+path = "d30g.copies.refused.frames"
+op = ">"
+value = 0
+text = "a worker refused to land copies: its game held a piece of state the copy has no rule for (d30g.copies.refused.paths); the run goes on with no copy on those frames; the layout needs the path classified (tests/g30/match_layout_make.py) before the next run"
+
+[[monitor.alarm]]                     # card hand-set table (G4's): copy slots idle
 at = "any"
 path = "d30g.copies.idle_share"
 op = ">"
 value = 0.25
 text = "copy slots idle above a quarter of their frames"
 
-[[monitor.alarm]]                     # card hand-set table: "The aim label's budget: hit on most updates"
+# ---- the lesson from copies (the card's hand-set table; the run review C)
+[[monitor.alarm]]                     # the card: "Each option's gate: gated on most moments"
+at = "any"
+path = "d30g.credit.weapon.gated_share"
+op = ">"
+value = 0.5
+text = "the weapon key's credit term gated on over half its moments"
+
+[[monitor.alarm]]                     # the card: "Each option's gate ... or the chooser's scores still run away"
+at = "any"
+path = "d30g.chooser_spread"
+value = "d30g.rows.chooser"
+why = "no level on the card: the chooser's spread beside its last layer's distance from zero, read as a trend (the trainer's own alarm chooser_spread is in d30g.alarms)"
+text = "the chooser's scores run away"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.credit.weapon.capped_share"
+op = ">"
+value = 0.5
+text = "the weapon key's credit term capped on over half the minibatches (its cap of 3 x the usual pay's push binds)"
+
+[[monitor.alarm]]                     # the run review C: pol.pi[107:117] from its start 0.0 (all weapon learning in the chooser)
+at = "any"
+path = "d30g.rows.weapon_key"
+op = ">"
+value = 0.0
+text = "the policy's frozen weapon key rows moved from their start"
+
+[[monitor.alarm]]                     # the run review C: d30.move_aim_rms.fire under 0.05
+at = "any"
+path = "d30.move_aim_rms.fire"
+op = ">"
+value = 0.05
+text = "the hold trigger's fire add over 0.05 (the run review's mark; the test run's start 0.005)"
+
+[[monitor.alarm]]                     # G3's alarms in the trainer (teacher/train/metrics_30g.py): the names are in d30g.alarms
+at = "any"
+path = "d30g.alarm_count"
+op = ">"
+value = 0
+text = "a 3.0g alarm is on (d30g.alarms names it: credit.<kind> capped on over half the minibatches or under 1% of the usual pay's push; critic worse than a constant; aim.budget; mem.<aim|credit>; real_only; rows.weapon_key; keep_share; chooser_spread; aim_weapon_rms; en_contact; copies.kept.<weapon>; copies.refused)"
+
+# ---- the aim label's bounds (the card's hand-set table)
+[[monitor.alarm]]                     # the card: "The aim budgets: stopped before half the update on most updates with the running mean"
 at = "any"
 path = "d30g.aim.stop_turn"
 value = "d30g.aim.minibatches"
 why = "the card names no single number: the minibatch the budget stopped the label at (none: not stopped) beside the update's minibatches; the trainer's own alarm aim.budget (stopped before half) is in d30g.alarms"
-text = "the aim label's budget on turn stops it on most updates"
+text = "the aim label's budget on turn stops it before half the update on most updates"
 
-[[monitor.alarm]]                     # card hand-set table: "The cap on memory: capped all run and lightning's hit rate does not rise"
+[[monitor.alarm]]                     # the card: "The memory caps: capped on most minibatches"
 at = "any"
 path = "d30g.mem.aim.capped_share"
 op = ">"
 value = 0.5
 text = "the aim label's push on his memory capped on over half the minibatches (read beside d30g.weapons.hit_rate.lg)"
 
-[[monitor.alarm]]                     # (3.0g H1) the credit terms' own cap on his memory
+[[monitor.alarm]]
 at = "any"
 path = "d30g.mem.credit.capped_share"
 op = ">"
 value = 0.5
 text = "the credit terms' push on his memory capped on over half the minibatches"
 
-[[monitor.alarm]]                     # the trainer's own check that the learner reads what played (3.0e card 18; G4 found and fixed the copies' 0.968)
+# ---- the learner reads what played (3.0e card 18; G4 found and fixed the copies' 0.968)
+[[monitor.alarm]]
 at = "any"
 path = "d30.played_vs_learner_logp.max_err"
 op = ">"
 value = 0.05
-text = "the learner's log-chances against the played ones off by more than 0.05 on a frame (3.0f's full size: 0.0009 to 0.0174; the card's batch-size difference)"
+text = "the learner's log-chances against the played ones off by more than 0.05 on a frame, all frames (3.0f's full size: 0.0009 to 0.0174; the card's batch-size difference)"
 
-[[monitor.alarm]]                     # card "What it should show": lightning's hit rate rising (the aim label); 3.0d's end 43.8% in the checks
+[[monitor.alarm]]
 at = "any"
-path = "summary.seats.he.hit_rates.lg"
-op = "<"
-value = 0.40
-text = "his lightning hit rate in a check under 0.40 (3.0d's end 0.438)"
+path = "d30g.copies.lp_copy.max_err"
+op = ">"
+value = 0.05
+text = "the learner's log-chances against the played ones off by more than 0.05 on a copy frame"
 
-[[monitor.alarm]]                     # card "What it should show": mega and red armour shares holding (3.0d's end 78%, 53%)
-at = "any"
-path = "summary.seats.he.mega_share"
-value = "summary.seats.opponent.mega_share"
-why = "the card says 'holding' with no level: his beside 3.0d's end's in the same check"
-text = "his mega share falls below 3.0d's end's"
-
-[[monitor.alarm]]                     # card "What it should show": lightning beyond its reach while owning rail or rockets falling (3.0d's end 72%)
-at = "any"
-path = "summary.seats.he.weapons.lightning_far_owning_rail_or_rockets"
-value = "summary.seats.opponent.weapons.lightning_far_owning_rail_or_rockets"
-why = "the card says 'falling' with no level: his beside 3.0d's end's in the same check, and its trend"
-text = "lightning beyond its reach while owning rail or rockets does not fall"
-
-[[monitor.alarm]]                     # card "What it should show": damage taken a second with the enemy's lightning on him falling (strafe)
-at = "any"
-path = "summary.seats.he.weapons.damage_taken_a_second_enemy_lightning"
-value = "summary.seats.opponent.weapons.damage_taken_a_second_enemy_lightning"
-why = "the card's level is 'to be read at the start check': his beside 3.0d's end's, and its trend"
-text = "damage taken a second under the enemy's lightning does not fall"
-
-[[monitor.alarm]]                     # G3's alarm en_contact (3.0f's G-11 4): the enemy as his target in contact
-at = "any"
-path = "d30g.en_contact"
-op = "<"
-value = 0.10
-text = "'the enemy' as his target in contact under 10% (3.0d's 15.0%)"

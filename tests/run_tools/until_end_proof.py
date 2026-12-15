@@ -24,12 +24,12 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RUN = """# (tests/run_tools/until_end_proof.py) a tiny 3.0g run that must end itself at its stop time
 [run]
 name = "{name}"
-start = "data/runs/start_30g_from_30d"
+start = "data/runs/start_30g_b_from_30d"
 updates = 40
 until = "{until}"
 
 [checks]
-control = "data/runs/start_30g_from_30d/control_30d_end.pt"
+control = "data/runs/start_30g_b_from_30d/control_30d_end.pt"
 label = "control_30d_end"
 games = 1
 procs = 2

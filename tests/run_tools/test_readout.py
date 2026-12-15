@@ -122,6 +122,14 @@ def test_leaf_paths_and_list_index():
     assert RF.get_path(d, "a.c.2") is RF.MISSING and RF.get_path(d, "a.b.0") is RF.MISSING
 
 
+def test_get_path_reads_a_key_that_holds_a_dot():
+    """(3.0g H4) the trainer's d30g.copies.kept holds keys "lg" and "lg.owned" side by side: both are read by their dotted paths"""
+    d = {"kept": {"lg": {"n": 13, "median": 20.0}, "lg.owned": {"n": 3, "median": 17.0}, "lg.gift": {"n": 10, "median": 27.5}}}
+    assert RF.get_path(d, "kept.lg.median") == 20.0
+    assert RF.get_path(d, "kept.lg.owned.median") == 17.0 and RF.get_path(d, "kept.lg.gift.n") == 10
+    assert RF.get_path(d, "kept.lg.other.median") is RF.MISSING and RF.get_path(d, "kept.rg.owned.median") is RF.MISSING
+
+
 def test_paths_lists_every_number_of_the_newest_update_and_of_a_check():
     f = _fake_series()
     rc, out = _readout("--run", "9.9t", "--root", f.root, "--paths")

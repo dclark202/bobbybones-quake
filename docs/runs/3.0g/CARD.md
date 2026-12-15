@@ -186,6 +186,13 @@ is also read in the start's own game and with each seat under its own settings.
 | A weapon's worth in the trip's pay | the larger of the pickup pay and the copies' measure | The third weapon's pickups rise while rail shots a minute owning it stay under 0.4: he fetches and does not use |
 | Copy slots' share; click fire's share | one third; at most 0.20 | Check records fall while the copies' own numbers look right |
 | The aim budgets | twice 3.0d's 90th-percentile move | Stopped before half the update on most updates with the running mean |
+| The enemy out of view that frees a kept weapon (`g30_keep_sight`) | 20 frames (0.5 s), counted once he has seen him in the copy | Most kept weapons freed by sight before their first shot (`d30g.copies.kept.<w>.released.sight` over `.shot`): the copies show no shot of the weapon |
+| The share of weapon moments before contact (`g30_weapon_precontact`) | 0.4 | The before-contact share falls short of 0.4 (`d30g.copies.weapon_class.before_contact`), or their copies' values sit below the real one's |
+| Before contact (`g30_pre_recent`, `g30_pre_near`) | he noticed or heard the enemy within 80 frames (2 s) and believes him within 900 units | Before-contact copies mostly end with the enemy never seen in them (kept to the copy's end: `released.end`) |
+| In-view moments beyond lightning's reach (`g30_weapon_far`) | 3 times as readily | Beyond-reach moments stay a small share of the in-view ones (`d30g.copies.weapon_class.in_view_beyond`), or rail and rockets never beat the real play there (`d30g.options.weapon.by_class.in_view_beyond.rg_less_real`, `rl_less_real`) |
+| A weapon's worth in the trip's pay at most (`BIG_TRIP_CAP`) | 0.30 | W at the cap for a weapon (`d30g.trip.worth.<w>.W_lacking`) while mega or red share falls: too large a worth; or the measure far above it while pickups do not move |
+| The gift copies' measure kept each update (`g30_trip_keep`) | 0.8 (about the last five updates) | The measure swings by more than its own size from update to update (`d30g.trip.worth.<w>.measure`) |
+| "In a fight", where the price is fed and faded | alive with the enemy in view | The price input stays at zero on his frames lacking the weapon after the critic's mark (`d30g.trip.price.<w>.mean`): too few fight frames to feed it |
 
 ## Weaknesses, unasked
 
@@ -220,6 +227,10 @@ is also read in the start's own game and with each seat under its own settings.
 - **6.1 (starts at exactly zero):** the lesson from copies acts from the update the critic passes its mark; it adds no part.
 - **A pay that uses the truth:** the trip's pay reads both players' travel times and the pad's true state, as the judge's item
   part already does.
+- **`DEVIATIONS.md` 31:** a kept weapon is also freed when the game itself takes it (out of his hand or out of ammo with no shot), a
+  release the build adds to the three asked for.
+- **`DEVIATIONS.md` 32:** the trip's chance (the judge's) does not fall back to where it began when the pad goes down, so a trip to a pad
+  the enemy took keeps part of its pay.
 
 ## What the monitoring session reads
 

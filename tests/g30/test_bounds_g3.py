@@ -112,7 +112,7 @@ def main():
     # 4. the aim pull where the label ran; 5. the frozen rows
     from teacher import policy_check as PC
     from teacher.train import setup_net30 as SN
-    path = os.path.join(C.main_checkout(), "data", "runs", "start_30g_from_30d", "policy.pt")
+    path = os.path.join(C.main_checkout(), "data", "runs", "start_30g_b_from_30d", "policy.pt")
     ck = torch.load(path, weights_only=False, map_location="cpu")
     net = PC.net_of(ck)
     PC.load_net(net, ck["model"])

@@ -1,6 +1,6 @@
 """(3.0g G1b) Makes game/match_layout.py: what each piece of the game's state is to one match (game/match_walk.py's paths). Two games of
 the trainer's own set-up (teacher/train/game30.py new_game) are played, each in a process of its own (the engine's library is one a
-process), one of 3 matches and one of 4, by the checks' player (checks/torch_seats.py: the start save of 3.0f/3.0g on the even seats,
+process), one of 3 matches and one of 4, by the checks' player (checks/torch_seats.py: the start save of 3.0g on the even seats,
 its aim label and side tables on, 3.0d's end on the odd ones), for --frames frames on
 each map of --maps; every path's signature is kept at every --every-th frame. A path is classified by its shapes in the two games of each map, and kept
 where every map that has it in both games gives it the same kind:
@@ -25,7 +25,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "game"))
-START = os.path.join(ROOT, "data", "runs", "start_30f_from_30d")
+START = os.path.join(ROOT, "data", "runs", "start_30g_b_from_30d")   # (3.0g H4: the actual 3.0g's start; 3.0f's no longer loads)
 HE, OPP = os.path.join(START, "policy.pt"), os.path.join(START, "control_30d_end.pt")   # (his: the start save, its side tables and aim
 #                                                              label on; the other: 3.0d's end under its own block)
 

@@ -96,15 +96,30 @@ MISSING = object()
 def get_path(doc, path):
     """the value a dotted path names in a parsed record, or MISSING. A part that is a whole number indexes a list ("legs.speed.1" is
     the second number of the list at legs.speed)"""
-    cur = doc
-    for k in path.split("."):
-        if isinstance(cur, dict) and k in cur:
-            cur = cur[k]
-        elif isinstance(cur, list) and k.isdigit() and int(k) < len(cur):
-            cur = cur[int(k)]
-        else:
-            return MISSING
-    return cur
+    return _get_parts(doc, path.split("."))
+
+
+def _get_parts(cur, parts):
+    """get_path on a path split at its dots. A record's key may itself hold a dot (3.0g H2: d30g.copies.kept's "lg.owned"): where a part is
+    not a key of the dict, the part joined with the parts after it is tried, the shortest join first"""
+    if not parts:
+        return cur
+    k = parts[0]
+    if isinstance(cur, dict):
+        if k in cur:
+            v = _get_parts(cur[k], parts[1:])
+            if v is not MISSING:
+                return v
+        for j in range(2, len(parts) + 1):
+            kj = ".".join(parts[:j])
+            if kj in cur:
+                v = _get_parts(cur[kj], parts[j:])
+                if v is not MISSING:
+                    return v
+        return MISSING
+    if isinstance(cur, list) and k.isdigit() and int(k) < len(cur):
+        return _get_parts(cur[int(k)], parts[1:])
+    return MISSING
 
 
 def leaf_paths(doc, prefix=""):

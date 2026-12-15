@@ -6,7 +6,7 @@ weapon scores' fade side.wfade, its schedule and its "faded to 0" save path) is 
 has no side.wfade and the network that loads it none. 3.0f's own start folder (data/runs/start_30f_from_30d) is left as it is: it no longer
 loads (its side.wfade). (3.0e's maker, teacher/train/make_start_30e.py, was moved to make_start_30f.py by 3.0f's S6, and that to here.)
 
-    python -m teacher.train.make_start_30g [--src data/runs/duel_gru_3_0d] [--dst data/runs/start_30g_from_30d] [--report <json>]
+    python -m teacher.train.make_start_30g [--src data/runs/duel_gru_3_0d] [--dst data/runs/start_30g_b_from_30d] [--report <json>]
 
 Paths are under the main checkout (the folder that holds data/). Nothing in --src is changed: it is read only. --dst must be a NEW folder
 (it is refused if it exists: no file is ever replaced). Every file is made and checked before anything is written.
@@ -151,7 +151,7 @@ def make_opt(osd, ck_end, meas):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="data/runs/duel_gru_3_0d")
-    ap.add_argument("--dst", default="data/runs/start_30g_from_30d")
+    ap.add_argument("--dst", default="data/runs/start_30g_b_from_30d")
     ap.add_argument("--report", default=None)
     o = ap.parse_args()                                     # (not `a`: teacher/train/settings30.py reads every a.<name> here as a trainer setting)
     main_root = C.setup()

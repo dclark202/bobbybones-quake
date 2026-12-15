@@ -1,18 +1,44 @@
 # 3.0g: what the monitoring session reads
 
 For the session that says `monitor 3.0g` (the skill `.claude/skills/monitor-run`). The run's numbers come only from
-`python tools/run/readout.py --run 3.0g ...`; the alarms are `tools.toml`'s `[[monitor.alarm]]` lines, read by `tools/run/watch.py`. This page
-says which paths answer each line of the card's "What the monitoring session reads" and "What it should show", and what is known about
+`python tools/run/readout.py --run 3.0g ...` (the run folder `data/runs/duel_gru_3_0g_b`, from `run.toml`); the alarms are `tools.toml`'s
+`[[monitor.alarm]]` lines and its `wrong_if` lines, read by `tools/run/watch.py` and `tools/run/report.py`. This page says which paths answer
+each line of the card's "What the monitoring session reads" and "What it should show", the three things to watch, and what is known about
 them before the start. It never decides anything: a flag is the owner's to judge.
+
+The test run of 12-13 (W-196) is a different folder, `data/runs/duel_gru_3_0g`: read it with `--folder data/runs/duel_gru_3_0g`, never as
+this run.
 
 ## The run in one paragraph
 
-3.0d's end, made 3.0g-shaped (`data/runs/start_30g_from_30d`), trains at most 40 updates, ending no later than 08:00 on 2026-12-14 (the
-owner's test run, W-194). A third of each worker's matches are copy slots: at a sampled moment the real match is copied there, one output
-is given on the copy's first frame (a main weapon, fire or not, a strafe key) and both players then play freely for 3 s (weapon), 1.5 s
-(click fire) or 0.4 s (strafe). Copy frames are learnt as any frame. At the real match's frame of the moment the output's options move by
-their values' advantage (the credit term). Checks against 3.0d's end: 100 games at updates 5 and 10, 200 at 20 and 40 (and at the end if
-the clock stops it between).
+3.0d's end, made 3.0g-shaped again (`data/runs/start_30g_b_from_30d`), trains 100 updates or until its stop time 12 hours after the start,
+whichever comes first (the owner, W-198). A third of each worker's matches are copy slots: at a sampled moment the real match is copied
+there, one output is given on the copy's first frame (a main weapon or fire or not; strafe copies are off for this run) and both players
+then play on for 3 s (weapon) or 1.5 s (click fire). In a weapon copy the given weapon is kept until its first shot (`g30_weapon_keep`
+"shot"). Copy frames are learnt as any frame by the hands; the head (his target, the item picker, the fight lever) learns on real matches
+only. Once the critic that sees the truth explains 0.60 of the short return on held-out matches, the played options' scores move by their
+values' advantage at the real match's frame (the credit term; weapon on the chooser only, fire on the click trigger only), and the gift copies
+measure each main weapon's worth for the trip's pay. Checks against 3.0d's end: 100 games at updates 5 and 10, 200 at 20, 40, 60, 80, 100
+(and at the end if the clock stops it between).
+
+## Three things to watch
+
+1. **The critic's mark.** `d30g.critic.held_after.explained` (its first number: the short return) and `d30g.critic.mark.passed_at` (the
+   run-update it was passed at; null: not yet). Until it passes 0.60 there is no credit term, no worth lesson and no gift measure for the
+   trip's pay (W is the pickup pay by order). The card: shown wrong if not passed by update 5 (an alarm at update 5). The test run's leaky
+   hold-out read 0.44 then 0.60 at the pre-start; H1's whole-match hold-out read 0.00 to 0.04 in small runs; the pre-start's two full-size
+   updates give the first honest full-size number (below).
+2. **Lightning gifts' kept frames.** `d30g.copies.kept.lg.gift.median` and `d30g.copies.kept.lg.median` (frames from the given frame to the
+   release; alarm over 60 frames, 1.5 s). H2's small run read lightning gifts kept 49 to 72 frames at the median (he does not fire a gun
+   he was just handed with no cells to spare, or the enemy is out of reach). The card's fallback is `g30_weapon_keep = "up"` in
+   `settings/train30.toml` (released once the weapon is up), read at the trainer's start: a change the owner decides, applied by a stop
+   and a resume.
+3. **The enemy as his target against the mega and red shares.** `intent.share.EN` (alarm over 0.08; the test run 0.055 at update 1 and 0.23
+   at update 40) beside the checks' `summary.seats.he.mega_share` and `red_share` (alarms under 0.50 and 0.40) and
+   `summary.seats.he.d30.fights_begun.ahead_over_behind` (alarm under 1.15). The test run's fall after update 24 was the head learning on
+   copy frames (all fights): the enemy's share rose and the big items went to 3.0d's end. H1 took the head off copy frames; if the shares
+   slide again, the diagnosis was incomplete (the card's last weakness). Also `d30g.en_contact` (the enemy as his target in contact; alarm
+   under 0.10: it was under 0.10 in every small run).
 
 ## The card's lines and their paths
 
@@ -22,7 +48,7 @@ the clock stops it between).
 | Share of copy slots idle | `d30g.copies.idle_share` (alarm over 0.25) |
 | Mean values of the options | `d30g.options.<kind>.{real,copies}` (pay units) |
 | The term's push against the usual pay's, capped share | `d30g.credit.<kind>.{push_ratio,ratio,capped_share,gated_share}`; how far the real option's chance moved in the update `d30g.credit.<kind>.real_moved.{mean,p90}` |
-| (H2) How long he was kept on the given weapon, by weapon and owned or not | `d30g.copies.kept.<w>.{n,median,q75,median_s}` and `d30g.copies.kept.<w>.<owned or gift>.*` (frames from the given frame to the release; alarm: a weapon's median over 60 frames, 1.5 s: the card's fallback is `g30_weapon_keep` "up"); why released `d30g.copies.kept.<w>.released.{shot,up,sight,lost,end}`; shots of the given weapon in its copy `d30g.copies.kept.<w>.{shots_mean,fired_share}`; his own key would have left it on `d30g.copies.keep_frames.replaced` of `frames` kept frames |
+| (H2) How long he was kept on the given weapon, by weapon and owned or not | `d30g.copies.kept.<w>.{n,median,q75,median_s}` and `d30g.copies.kept.<w>.<owned or gift>.*` (the record's keys are `"lg.owned"` and the like; `tools/run/runfiles.py` get_path reads them by the dotted path since H4; frames from the given frame to the release; alarm: a weapon's median over 60 frames, 1.5 s: the card's fallback is `g30_weapon_keep` "up"); why released `d30g.copies.kept.<w>.released.{shot,up,sight,lost,end}`; shots of the given weapon in its copy `d30g.copies.kept.<w>.{shots_mean,fired_share}`; his own key would have left it on `d30g.copies.keep_frames.replaced` of `frames` kept frames |
 | (H2) Weapon copies that left the given weapon within 1 s after its release | `d30g.copies.weapon_left_1s`, by a weapon he owned and a gift `d30g.copies.weapon_left_by.{owned,gift}` (no alarm: a switch after the first shot may be a combo) |
 | (H2) Weapon moments by class; the options' values against the real one's by class | `d30g.copies.weapon_class.{before_contact,in_view_near,in_view_beyond}` (before contact about 0.40 of weapon moments); `d30g.options.weapon.by_class.<class>.{real,owned_less_real,gift_less_real,lg_less_real,rg_less_real,rl_less_real}` (the card: before-contact copies sitting below the real one as the in-view ones did shows the moments' rule wrong) |
 | (H2) The credit term on the kept frames | `d30g.credit.weapon.kept.{rows,pushed,gated_share,push,applied}`, by weapon `d30g.credit.weapon.kept.by_weapon` |
@@ -48,34 +74,27 @@ the clock stops it between).
 | Record (not under 40%) | `summary.win_rate` (rule 18: flagged at once) |
 | Lightning beyond its reach owning rail or rockets (3.0d's end 72%) | check `summary.seats.he.weapons.lightning_far_owning_rail_or_rockets` beside the opponent's |
 | Rockets and rail share of frags (3.0d's end 7.2%, 0%) | check `summary.seats.he.weapons.frag_share.{rl,rg}` |
-| Mega and red armour share holding (78%, 53%) | check `summary.seats.he.{mega_share,red_share}` beside the opponent's |
+| Mega and red armour share at least 0.50 and 0.40 at every check | check `summary.seats.he.{mega_share,red_share}` (alarms under 0.50, 0.40) |
+| Contacts begun ahead for each begun behind at least 1.15 | check `summary.seats.he.d30.fights_begun.ahead_over_behind` (alarm under 1.15) |
+| (the run review C) the item picker's enemy score; the hold trigger's fire add | `d30.en_item_picker` (mark: at most -2.35 at update 10); `d30.move_aim_rms.fire` (alarm over 0.05) |
+| (the pickup review 6) trips reached, trips ending in his death | `intent.reached` (mark: at least 0.12 at update 10), `intent.died` (alarm over 0.035) |
 
 Every 3.0g alarm the trainer raises is named in `d30g.alarms` and counted in `d30g.alarm_count`; the trainer also prints a `FLAG (3.0g)`
 line in `trainer.log` for each.
 
-## Known before the start (W-195)
+## Known before the start
 
-- **The learner reads what played.** The card run of G3 read 0.968 once; the cause was two copies started on one seat inside one tick
-  window of the brain and the item picker (fixed in G4). After the fix on the card: 0.0144 and 0.0076 at most, 1 frame in 10,229 above
-  0.01. The alarm `d30.played_vs_learner_logp.max_err` is set at 0.05 (3.0f's full size: 0.0009 to 0.0174 a update).
-- **(H2) A weapon copy keeps its given weapon until its first shot** (`g30_weapon_keep` "shot"; the test run left it within 1 s in 93 to
-  97% of owned copies, after 5 to 6 frames, and its copies measured two switch times of lost lightning). Nothing of it is in a real match, a
-  check or the server (`tests/g30/test_keep_reach.py`). The small runs' numbers: `WORKLOG.csv` W-201.
-- **"The enemy as his target in contact" was under 0.10 in every small run** (0.077 to 0.099) and at the pre-start's update 1 (its alarm
-  on), 0.124 at update 2.
-- **The pre-start's two updates at full size** (`pre_start/20261213_2135/`): weapon copies left within 1 s, owned 0.925 and 0.957, gifts
-  0.338 and 0.653 (median frames kept owned 6, gifts 116 then 9); the credit term's push against the usual pay's weapon 0.060 and 0.071,
-  fire 0.114 and 0.190, strafe 0.034 and 0.058, never capped, gated on under 0.4% of moments; the real option's chance moved by under 1%
-  in an update (p90 1.0002 weapon, 1.007 strafe); the critic's short value explained 0.44 then 0.60; idle copy slots 16.9%, 12.5%.
-- **The start check** (the save after the two updates against 3.0d's end, 200 games): 112-88, 56.0%, frag share 53.3%. His lightning hit
-  rate 0.429 (3.0d's end 0.422), lightning far owning rail or rockets 0.726 (0.667), damage a second under the enemy's lightning 116.9
-  (118.3), mega share 0.505 (0.442), all three owned loaded 0.078 (0.069).
-- **The critic that sees the truth starts new**; its alarm (short value worse than a constant) may be on in the first updates.
-- **A worker that meets a piece of the game's state the copy has no rule for lands no copy that frame** and says so
-  (`FLAG (3.0g): worker <w> refused to copy` in `trainer.log`, `d30g.copies.refused`, the alarm `copies.refused`). The run goes on; the
-  copies of that worker stop only on the frames that hold that state. Not seen in any run so far.
+(filled by H4 from the start check and the pre-start; W-205)
+
+## Marks with no machine test
+
+`tools.toml`'s `wrong_if` lines: the sums (the mega plus the red armour as his target; damage dealt plus taken), the compounds (third-weapon
+pickups with the check's win rate or rail shots), the trends (the pulled parts' distance, target changes against trips reached), the rail
+on every map with a rail pad, and two marks of the run review that have no readout: shots a minute with the rocket launcher or the railgun
+in hand (`summary.seats.he.weapons.shots_a_minute.<w>` is over all his minutes), and the click-fire copies against the real play on the
+moments he does not fire (`d30g.options.fire.{real,copies}` are over all fire moments).
 
 ## What the session never does
 
-Stop, resume or change the run; edit `run.toml`, the settings or the code. The stop at `until` or at 40 updates is the trainer's own; the
+Stop, resume or change the run; edit `run.toml`, the settings or the code. The stop at `until` or at 100 updates is the trainer's own; the
 reaper ends the checks after it (up to 150 minutes for the end check) and then every process that names the run.

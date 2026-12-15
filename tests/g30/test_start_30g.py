@@ -1,9 +1,9 @@
 """(3.0g, stage G4; moved from 3.0f's tests/f30/test_start_30f.py, stage S6; CLAUDE.md rules 8, 10 and 20) 3.0g's start folder
-(teacher/train/make_start_30g.py) holds what its maker's note says. Feeds the decision: may 3.0g start from data/runs/start_30g_from_30d
+(teacher/train/make_start_30g.py) holds what its maker's note says. Feeds the decision: may 3.0g start from data/runs/start_30g_b_from_30d
 (does his start load strictly as a 3.0f-shaped network without the deleted fade, whose every new part starts at zero, under the settings
 file's block, with an optimizer state the trainer's groups take, and play as 3.0d's end but for the click trigger's forced-off frames)?
 
-    python -m tests.g30.test_start_30g [--dst data/runs/start_30g_from_30d] [--frames 2000] [--maps bloodrun,campgrounds] [--no-play]
+    python -m tests.g30.test_start_30g [--dst data/runs/start_30g_b_from_30d] [--frames 2000] [--maps bloodrun,campgrounds] [--no-play]
 
 1. Loads: policy.pt holds nothing of the deleted fade (side.wfade, G3) and loads strictly into its own network (policy_check.load) and through the checks' player (checks/torch_seats.py TorchSide), its
    3.0f parts playing; the control through the checks' player as itself (no side part); the control and the first and last league files
@@ -43,7 +43,7 @@ AT_ZERO = ("side.mem.", "side.efp_out.", "move_aim.v3.read_keys.", "move_aim.v3.
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dst", default="data/runs/start_30g_from_30d")
+    ap.add_argument("--dst", default="data/runs/start_30g_b_from_30d")
     ap.add_argument("--frames", type=int, default=2000)
     ap.add_argument("--maps", default="bloodrun,campgrounds")
     ap.add_argument("--no-play", action="store_true")

@@ -1,5 +1,5 @@
 """(3.0g H1; CLAUDE.md rule 8; BUILD.md "The second build", H1: "the weapon lesson reaches the chooser only and the fire lesson the click
-part only") Where the credit term's push lands, on 3.0g's start network (data/runs/start_30g_from_30d/policy.pt) with made-up inputs, the
+part only") Where the credit term's push lands, on 3.0g's start network (data/runs/start_30g_b_from_30d/policy.pt) with made-up inputs, the
 network's own one computation of the scores (teacher/side30f.py weapon_key, chooser_add; teacher/train/move_aim.py with_fire_v3), seconds:
 
  1. The weapon key: a push on the chooser's add (u.WKCH_, what credit30g.loss moves) reaches the chooser's layers and none of the policy's
@@ -25,7 +25,7 @@ def main():
     from teacher import policy_check as PC
     from teacher import side30f as SF
     torch.manual_seed(4)
-    ck = torch.load(os.path.join(C.main_checkout(), "data", "runs", "start_30g_from_30d", "policy.pt"), weights_only=False, map_location="cpu")
+    ck = torch.load(os.path.join(C.main_checkout(), "data", "runs", "start_30g_b_from_30d", "policy.pt"), weights_only=False, map_location="cpu")
     net = PC.net_of(ck)
     PC.load_net(net, ck["model"])
     ma = net.move_aim
