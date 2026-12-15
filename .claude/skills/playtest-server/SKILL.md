@@ -16,7 +16,7 @@ say the run is going and ask; stops a container `server/start.sh` did not start.
 ## Start
 
 Inputs from the owner: **the save** (default: the save `STATE.md`'s "Server" row plays, which is `server/start.sh`'s default
-`data/runs/duel_gru_3_0d/policy.pt`; say which one you take) and **the map** (default `bloodrun`). Work in the main checkout
+`data/runs/duel_gru_3_0d/policy.pt`; say which one you take) and **the map** (default `aerowalk`: the owner, 2026-12-14). Work in the main checkout
 (rule: server work for the public server is in the worktree; the play test is here).
 
 1. `STATE.md` "Running": a run going? Then ask the owner before going on (the build and the checks' game load the machine).

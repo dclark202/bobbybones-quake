@@ -12,3 +12,8 @@
 | Checks (`server/checks.sh qlduel`) | 4 passed, 0 failed. The check game (`qlcheck_20261214-191800`, 5.5 minutes against the game's bot): 14-0; the brain's time a frame 13.3 to 13.6 ms; 0 errors. Its data: `data/server_checks/20261214-191800`; the check container is kept, stopped |
 
 Connect: `connect 127.0.0.1:27970`. Stop: `bash server/stop.sh qlduel`.
+
+**19:51, the map changed to aerowalk** (the owner: the play test's default map is aerowalk). `qlduel` stopped (`server/stop.sh`,
+kept). The same save and image started as container `qlduel_aerowalk`, port 27970: brain ready in 2.2 s, map file check aerowalk:
+same. Started from a worktree of an older commit with `IMAGE=qlbot:c2dfa37` given, because the main checkout held uncommitted
+build work and `server/start.sh` refuses that. Stop: `bash server/stop.sh qlduel_aerowalk`.
