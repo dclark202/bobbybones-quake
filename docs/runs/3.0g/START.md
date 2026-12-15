@@ -83,7 +83,7 @@ to 150 minutes to finish, then stops anything left that names the run's folder a
 
 ## Measured before the start (12-14, H4)
 
-(filled by H4 from the start check and the pre-start; W-205)
+Start against 3.0d's end (200 games each): each seat under its own settings 101-99, the same settings on both seats 102-98. Pre-start 20261214_2356: replays, dry run and two full-size updates passed; the check after them 109-91. Two updates: 5,789 and 7,266 steps a second; host memory peak 63 GB used, 37 GB swap; the critic 0.509 then 0.605 (mark passed at update 2); kept frames median 21 to 28; credit push 0.025 (weapon), 0.108 (fire) of the usual pay's; the price 0. At the start his mega share 0.456 to 0.480, red share 0.376 to 0.382 and contacts ahead per behind 0.99 to 1.00 are under the alarm levels 0.50, 0.40 and 1.15 (levels from the test run while it led): read those three as a fall from their own peak. Started 2026-12-15 00:42:54 (W-206).
 
 ## 3.0g's settings: each one changes by `settings/train30.toml` [g30] alone
 
