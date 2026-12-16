@@ -8,12 +8,12 @@
 # ---- stage C (3.0d-rr's own changes: NO_LG, the league's share and draw, the fight readouts)
 [[prestart.replay]]
 module = "tests.rr.test_identical_rr"               # NO_LG false: the game the reference tree's to the bit (inputs, actions, pay, done, info, every
-args = ["{tree:REFERENCE}"]                         # attribute but the fight readouts' own); NO_LG true on one side: that side never owns the gun.
+args = ["{tree:6a83e8d}"]                         # attribute but the fight readouts' own); NO_LG true on one side: that side never owns the gun.
 #                                                     REFERENCE: a commit with stage B's game and none of stage C's. Stage B's commit 63657ab
 #                                                     is that commit but its game/game_weapons.py does not parse (line 323: the damage book's
 #                                                     by_w line inside the teleport's if): passed 12-15 against a copy of 63657ab with that file
-#                                                     as stage B's working copy held it. The design session writes the commit in once the shared
-#                                                     files are committed
+#                                                     as stage B's working copy held it. 6a83e8d (branch ref-3.0d-rr-stageb, not main):
+#                                                     63657ab with game_weapons.py in a form that parses, none of stage C's
 
 [[prestart.replay]]
 module = "tests.rr.test_no_lg"                      # the ban on every path that gives a weapon (a life's start, a recorded start, the pad, a dropped
@@ -32,7 +32,15 @@ module = "tests.rr.test_seats_alike"                # the two seats play alike: 
 args = ["--games", "20", "--procs", "20"]           # maps; the even seat's frag share has 0.5 in its 95% range (the card's "Before the start" 2)
 
 # ---- stage B (the click label, 3.0g-nc): its replays go here
-# (stage B's [[prestart.replay]] entries: the click label's off = identical and its tests; written by stage B's worker)
+# (written by the design session 12-15 from stage B's report)
+[[prestart.replay]]
+module = "tests.f30.test_cf_identical"              # AIM_LABEL off: the game 58aae55's (stage A's) to the bit; on: nothing changes but the labels'
+args = ["{tree:58aae55}"]                           # own attributes (the aim label's and the click label's)
+
+[[prestart.replay]]
+module = "tests.g30.test_click_label"               # the click label: scripted frames (fire / hold pushes, fired and not-asked frames unlabelled, the
+args = ["--frames", "3000"]                         # window's end, a round's end, the rollout's cut, the gradient, the memory cap) and real frames
+#                                                     (v_fire = the game's booked damage on fired frames; the windows)
 
 
 [readout]
