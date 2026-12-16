@@ -1,0 +1,48 @@
+# (tools/run/prestart.py, 20261215_2233) the pre-start test's copy of docs/runs/3.0d-rr/run.toml: its name, 2 updates and its stop time differ
+# 3.0d-rr's own file (docs/runs/3.0d-rr/CARD.md; WORKLOG.csv W-213 to W-217): 3.0d's end made 3.0g-nc-shaped, the lightning gun banned for his
+# seats (NO_LG true in his save's player block, and the run's no_lg), sparring against 3.0d's end frozen in every match. How to start and
+# stop it: START.md beside this file. Built 12-15 (stage C of W-217); not started. The card: 80 updates; the stop time set at the start from
+# the pre-start's measured update time. The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md
+# rule 6: no game setting here; NO_LG is his network's own per-player value, written into his saves as aim_dice_memory_ms is).
+
+[run]
+name = "duel_gru_3_0d_rr_accept_20261215_2233"                 # the run folder: data/runs/duel_gru_3_0d_rr (outside git)
+start = "data/runs/start_30drr_from_30d"  # teacher/train/make_start_30drr.py: 3.0g-nc's start (3.0d's end made 3.0g-nc-shaped) with NO_LG true in
+#                                           policy.pt's player block; opt.pt, metrics.jsonl (3.0d's record), control_30d_end.pt; snapshots/ holds
+#                                           one file, anchor_30d_end.pt (the control's bytes): the league's one opponent
+updates = 2                              # the card: 80 updates ...
+until = "2026-12-16 01:33"                # ... or this local time. A placeholder in the past: the design session sets it at the start from the
+#                                           pre-start's measured update time ("YYYY-MM-DD HH:MM", local); the start script refuses a stop time less
+#                                           than an hour away, so the run cannot start with this one
+
+[checks]                                  # (the card "The run"; rule 21) 200 games (20 a map) every check_every (20) updates and at the end
+control = "data/runs/start_30drr_from_30d/control_30d_end.pt"   # 3.0d's end (list 30e), under its own saved block (no NO_LG: the lightning gun
+#                                           is its own), playing as itself: the one control
+label = "control_30d_end"
+procs = 12                                # the cores beside the trainer's eight (trainer_cpu_mask FF): the checks run there (checks/trainer_entry.py)
+baseline = true                           # (the card: 200 games at update 0) the start save itself, before any learning: the check of run-update 0
+#                                           with the run's 200 games, started by the trainer before its first update (teacher/train/train_loop30.py)
+early = [5, 10]                           # (the card: 100 games at updates 5 and 10) the run-updates checked before the first every-20 one ...
+early_games = 10                          # ... with this many games a map (10 a map on the ten maps: 100 games)
+
+[settings]                                # 3.0d-rr's own values of trainer settings: 3.0g's (docs/runs/3.0g/run.toml: every value 3.0d ended at),
+#                                           3.0g-nc's values from settings/train30.toml, and the card's
+move_aim = true                           # (3.0d's B) the movement-and-aim part beside the hands (version 3 in his save)
+move_aim_cost = 0.01                      # (3.0d's B) its size cost
+aim_dice_memory_ms = 127.0                # (3.0d's D) the aim's dice memory 3.0d ended at; written into his saves
+h2_cpay = 1.0                             # (3.0d's F) the item picker's pay is his whole pay, as 3.0d ended
+h2_choice_warm = 0                        # the item picker is not held still at the start
+lr_warm_start = 28635.88381752173         # the learning rate warms up again from the start, as 3.0d's to 3.0g's did: 0.1 x lr at the start save's
+#                                           minute (3.0d's end's 'minutes') to the full lr 60 training minutes later (lr_warm)
+pull_floor = 0.05                         # (3.0g H3) the slow plan's floor, as 3.0g's
+no_lg = true                              # (the card, change 1) his seats' NO_LG: the lightning gun is never his; laid over his seats at the start and
+#                                           written into every save of his; the start save's own NO_LG (true) must equal it or the trainer refuses
+league_share = 1.0                        # (the card, change 2) every match a league match: his even seat against the league's opponent in the odd seat
+anchor_p = 1.0                            # (the card, change 2) the league's opponent always an anchor: the league holds one, 3.0d's end; his own
+#                                           snapshots are still saved every snapshot_min (20) minutes and never drawn
+steps = 480                               # (the card, change 2: frames per update) one learner seat a match against 3.0d's 1.5: the card asks
+#                                           1.5 x 384 = 576 rollout steps (3.0d's learner frames an update, 30 x 168 x 576 = 2,903,040). Measured 12-15
+#                                           at full size (stage C, W-217): 576 ran the graphics card out of memory in the first update's learning
+#                                           (the first minibatch's memory-push measure, ppo_epoch30._f30_memory_push: 11.76 GiB held, 1.97 GiB more
+#                                           asked, 1.03 GiB free); 480 ran two updates with the card's peak at 15.76 of 16.38 GB (before stage B's
+#                                           click label is counted): 2,419,200 learner frames an update, 0.83 of 3.0d's

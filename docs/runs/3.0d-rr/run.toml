@@ -10,7 +10,7 @@ start = "data/runs/start_30drr_from_30d"  # teacher/train/make_start_30drr.py: 3
 #                                           policy.pt's player block; opt.pt, metrics.jsonl (3.0d's record), control_30d_end.pt; snapshots/ holds
 #                                           one file, anchor_30d_end.pt (the control's bytes): the league's one opponent
 updates = 80                              # the card: 80 updates ...
-until = "2026-12-15 12:42"                # ... or this local time. A placeholder in the past: the design session sets it at the start from the
+until = "2026-12-16 18:30"                # ... or this local time. A placeholder in the past: the design session sets it at the start from the
 #                                           pre-start's measured update time ("YYYY-MM-DD HH:MM", local); the start script refuses a stop time less
 #                                           than an hour away, so the run cannot start with this one
 

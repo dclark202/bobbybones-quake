@@ -9,7 +9,8 @@ seeded game a map in a process of its own, below normal, no window. Three games 
 tree with the name false; this tree with it true. Every frame: every input group, the actions drawn, the pay, the done flags, the info,
 each hashed; every attribute of the game hashed every tenth frame and on the last (tests/replay/common.py state_digest; its random
 streams with it).
-  off: everything equal; the attributes only this tree has listed (the labels' own, empty).
+  off: everything equal; the attributes, per-seat names and stats only this tree has listed, not compared (3.0d-rr's stage C adds NO_LG,
+       wsplit_rr, wsplit_side and the fight readouts' attributes after 58aae55; tests/rr/test_identical_rr.py proves those).
   on:  everything equal but the labels' own attributes (LABEL_ATTRS), which must be there (else nothing was worked out)."""
 import argparse
 import json
@@ -57,8 +58,15 @@ def child(tree, map_name, seed, frames, out_path, mode):
         for x, f_ in BY_ID.items():
             if x in st and st[x] != Dg.SKIPPED and getattr(env, x, None) is not None:
                 st[x] = Dg.digest(f_(getattr(env, x)))
-        if st and isinstance(getattr(env, "seat_settings", None), dict):   # (the per-seat names without this tree's new one)
-            st["seat_settings"] = Dg.digest({k_: v_ for k_, v_ in env.seat_settings.items() if k_ != "AIM_LABEL"})
+        if st and isinstance(getattr(env, "seat_settings", None), dict):   # (by name, without this tree's AIM_LABEL: a name one tree alone
+            st.pop("seat_settings", None)                                 # has, as 3.0d-rr's NO_LG, is listed, not compared; as
+            for k_, v_ in env.seat_settings.items():                      # tests/rr/test_identical_rr.py)
+                if k_ != "AIM_LABEL":
+                    st["seat_settings: " + k_] = Dg.digest(v_)
+        if st and isinstance(getattr(env, "stats", None), dict):          # (the stats by name: a later stage's own, as the fight readouts'
+            st.pop("stats", None)                                         # wsplit_rr and wsplit_side, listed, not compared)
+            for sk, sv in env.stats.items():
+                st["stats: " + sk] = Dg.digest(sv)
         rows.append(dict(groups=groups, act=Dg.digest(a), pay=Dg.digest(r), done=Dg.digest(G.prev_done), info=Dg.digest(info), state=st))
     with open(out_path, "w") as fh:
         json.dump(rows, fh)
