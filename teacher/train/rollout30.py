@@ -147,21 +147,23 @@ def _finalize_logp_and_masks(ctx, rs, g, act, ds, lps, has_snaps, t):
 def f30_labels(ctx, T):
     """(3.0f, stage S5; 3.0g G0) the rollout's finished aim labels from every worker (worker30.f30_labels), joined in seat order as the
     learner keeps them: cfa_ok [T, N] and the judged rows (t, seat, the grid, the errors, the weapon). A frame whose label is not finished
-    is not ok and teaches nothing (the last two frames of the rollout among them)"""
+    is not ok and teaches nothing (the last two frames of the rollout among them). (3.0g-nc) click_rows: the click label's frames from every
+    worker the same way (worker30.f30_labels; seats in the learner's order), None where none"""
     for p in ctx.pipes:
         p.send(("cf_labels", T))
     res = [p.recv() for p in ctx.pipes]
     if any(r_ is None for r_ in res):
         return None
     out = dict(cfa_ok=torch.from_numpy(np.ascontiguousarray(np.swapaxes(np.concatenate([r_["cfa_ok"] for r_ in res], 0), 0, 1))))
-    parts = [(w_, r_["cfa_rows"]) for w_, r_ in enumerate(res) if r_["cfa_rows"] is not None]
-    if not parts:
-        out["cfa_rows"] = None
-        return out
-    d_ = {k_: np.concatenate([p_[k_] for _, p_ in parts]) for k_ in parts[0][1]}
-    d_["seat"] = np.concatenate([p_["seat"].astype(np.int64) + ctx.w_off[w_] for w_, p_ in parts])
-    d_["t"] = d_["t"].astype(np.int64)
-    out["cfa_rows"] = {k_: torch.from_numpy(np.ascontiguousarray(v_)) for k_, v_ in d_.items()}
+    for nm_ in ("cfa_rows", "click_rows"):
+        parts = [(w_, r_[nm_]) for w_, r_ in enumerate(res) if r_.get(nm_) is not None]
+        if not parts:
+            out[nm_] = None
+            continue
+        d_ = {k_: np.concatenate([p_[k_] for _, p_ in parts]) for k_ in parts[0][1]}
+        d_["seat"] = np.concatenate([p_["seat"].astype(np.int64) + ctx.w_off[w_] for w_, p_ in parts])
+        d_["t"] = d_["t"].astype(np.int64)
+        out[nm_] = {k_: torch.from_numpy(np.ascontiguousarray(v_)) for k_, v_ in d_.items()}
     return out
 
 

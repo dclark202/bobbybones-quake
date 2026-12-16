@@ -85,7 +85,9 @@ def f30_lost_now(env):
 def f30_labels(env, T):
     """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
     and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; 3.0g G2:
-    hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order). None while no label is made"""
+    hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order); (3.0g-nc) click_rows: the click label's frames
+    (game/cf_click.py ClickWindows.take: frame index in the rollout, seat, weapon, fire, fired, real, hold, k, ok). None while no label is
+    made"""
     C = getattr(env, "cf", None)
     if C is None:
         return None
@@ -111,6 +113,7 @@ def f30_labels(env, T):
         hp.append(np.asarray(e_["hitp"])[sp_])
     out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), hitp=np.concatenate(hp),
                             **{k_: np.concatenate(v_) for k_, v_ in cols.items()}) if fr else None)
+    out["click_rows"] = L["click"] if len(L["click"]["t"]) else None
     return out
 
 

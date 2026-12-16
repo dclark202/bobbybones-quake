@@ -1,10 +1,12 @@
-"""(3.0f, S2; 3.0g, stage G0) The aim label of the instant weapons and the fight's close, worked out from the game's own truth after the fact.
+"""(3.0f, S2; 3.0g, stage G0; 3.0g-nc: the click label) The aim label of the instant weapons, the click label and the fight's close, worked
+out from the game's own truth after the fact.
 Methods of the game (DuelEnv), mixed in as GameCounterfactualsPart; the per-player name AIM_LABEL (game/game_seats.py) switches them:
 off for every seat (a save made before 3.0f), nothing here runs and nothing is kept.
 
 Nothing here changes the game: no projectile, no damage, no count in stats, no number drawn from any random stream (the aim's hand copy
 reads the hand noise the game drew that frame, kept by the marked line in game_hand.py). A label belongs to the frame (the step) of the
-choice it judges and is finished two frames later, when the shot it scores leaves; until then its "ok" is false.
+choice it judges and is finished two frames later, when the shot it scores leaves; until then its "ok" is false. (3.0g-nc) The click
+label of a frame is finished when its window closes: his next shot of the weapon, his death, the round's end, or one reload of frames.
 
 3.0g (docs/runs/3.0g/CARD.md, "Dropped from 3.0f") deleted the weapon, fire, dodge and freelook labels, the price's truth side and the
 fight ledger's rows; what this module keeps is what the aim label for the instant weapons reads (the frame-start facts: his weapon before
@@ -12,10 +14,13 @@ and after the frame's weapon key, its reload, who is alive, his hand and view; t
 fight's close reads (the damage he dealt this frame).
 
 The hooks (game/game_step.py, the lines marked "(3.0f S2)"): _cf_begin at the step's start, _cf_before_shots just before the frame's
-shots leave (the weapon in his hand after the frame's weapon key), _cf_end after the round ends (what really happened this frame; the aim
-grids that can be settled now, the fights that close now).
+shots leave (the weapon in his hand after the frame's weapon key; the click label's shot he did not fire), _cf_end after the round ends
+(what really happened this frame; the aim grids that can be settled now, the click label's windows that close now, the fights that close
+now).
 
   cf_aim.py     cfa   every turn and pitch step he could have drawn, scored by a hit of the settled view (the instant weapons)
+  cf_click.py   ck    (3.0g-nc) the rail's and the shotgun's fire on a frame the trigger could fire: the damage the shot would have dealt,
+                      and what his own next shot of that weapon within one reload really dealt
   ledger.py           the fight's close: a fight he lost closing on this frame (lost_now), from his own delayed senses"""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import HandState  # noqa: E402
@@ -46,6 +51,7 @@ class CFState:
         self.lab_t = np.full(L, -1, np.int64)
         self.cfa_due, self.cfa_ok = z((L, n), b), z((L, n), b)
         self.cfa = {}                                        # frame -> dict (cf_aim.py: the judged seats' grids)
+        self.ck = ClickWindows(n, L)                         # (3.0g-nc) the click label's frames and windows (cf_click.py)
         self.hand = {}                                       # frame -> the hand's copy and his commands (cf_aim.py)
         self.view = {}                                       # frame -> the shot view of the frame (cf_aim.py)
 
@@ -96,6 +102,7 @@ class GameCFCommonPart:
             return
         C = self.cf
         C.held1[C.t % SHOT_RING] = np.asarray(self.weapon[:self.n], np.int64)
+        self._cf_click_pre(rec)
 
     def _cf_end(self, rec):
         """(after the round's end) what really happened this frame; the aim grids that can be settled now; the fights that close now"""
@@ -117,12 +124,23 @@ class GameCFCommonPart:
         C.lab_t[li] = t
         C.cfa_ok[li] = False
         C.cfa.pop(t - LABEL_RING, None)
+        self._cf_clear_now = self._cf_clear_line(rec)
         self._cf_aim_end(rec)
+        self._cf_click_end(rec)
         self._cf_ledger_end(rec)
+
+    def _cf_clear_line(self, rec):
+        """[n] bool: the line from his eye to the enemy's middle is clear (the truth, at the frame's end): read by the aim label's and
+        (3.0g-nc) the click label's judged frames"""
+        n = self.n
+        eye_end = self._eye(rec.state)[:n].astype(np.float32)
+        mid = (rec.state[self._cf_enemy, :3] + np.array([0, 0, 4.0], np.float32)).astype(np.float32)
+        return self.w.lines(eye_end, mid, mask=self.sight) >= 0.999
 
     def cf_take(self, t_from, t_to):
         """the finished aim labels of frames t_from .. t_to - 1 (the steps counted by self.cf.t), for the learner: dict(t, kept, cfa_due,
-        cfa_ok [seats, frames], cfa {frame: the judged seats' grids}); a frame no longer kept reads not ok"""
+        cfa_ok [seats, frames], cfa {frame: the judged seats' grids}, (3.0g-nc) click: the click label's frames as rows); a frame no
+        longer kept reads not ok"""
         C = self.cf
         ts = np.arange(t_from, t_to)
         li = ts % LABEL_RING
@@ -131,13 +149,15 @@ class GameCFCommonPart:
         for nm in ("cfa_due", "cfa_ok"):
             out[nm] = np.swapaxes(getattr(C, nm)[li] & kept[:, None], 0, 1)
         out["cfa"] = {int(x): C.cfa[int(x)] for x in ts if int(x) in C.cfa}
+        out["click"] = C.ck.take(int(t_from), int(t_to))      # (3.0g-nc) the click label's frames (cf_click.ClickWindows.take)
         return out
 
 
 # the parts, mixed into the game as one (their modules import this one's names: imported last)
 from cf_aim import GameCFAimPart  # noqa: E402
+from cf_click import ClickWindows, GameCFClickPart  # noqa: E402
 from ledger import GameCFLedgerPart  # noqa: E402
 
 
-class GameCounterfactualsPart(GameCFCommonPart, GameCFAimPart, GameCFLedgerPart):
-    """the aim label of the instant weapons and the fight's close (see the module's note)"""
+class GameCounterfactualsPart(GameCFCommonPart, GameCFAimPart, GameCFClickPart, GameCFLedgerPart):
+    """the aim label of the instant weapons, the click label and the fight's close (see the module's note)"""

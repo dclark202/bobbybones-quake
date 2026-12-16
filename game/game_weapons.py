@@ -287,7 +287,8 @@ class GameWeaponsPart(GameWeaponsProjPart):
 
     def _book(self, st, i, v, dmg, wpn):
         """player i did dmg to player v: booked per attacker (each attacker is paid for what he dealt, not only the last to
-        hit); the frag is his whose hit took the health below zero"""
+        hit); the frag is his whose hit took the health below zero; also per attacker, victim and weapon (by_w: 3.0d-rr's fight readouts
+        and (3.0g-nc) the click label, which reads the damage of his own shot of a weapon, game/cf_click.py)"""
         k_ = (int(i), int(v))
         st["by"][k_] = st["by"].get(k_, 0.0) + float(dmg)
         if st["killer"][v] < 0:
@@ -319,6 +320,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
                 if self.hp[victim] > 0 and self.run_k[victim] < 0 and not (RESPAWN_QL and self.rsp_wait[victim] > 0):
                     gap = np.abs(rec.state[victim, :3] - rec.state[arriver, :3])
                     if gap[0] < MAXS[0] - MINS[0] and gap[1] < MAXS[1] - MINS[1] and gap[2] < MAXS[2] - MINS[2]:
+            by_w={},                                        # (3.0g-nc) the same per (attacker, victim, weapon): _book
                         # his whole stack as damage, through the armor as any hit (armor takes 2/3 at most, so the
                         # health always goes below zero)
                         self._hit(
@@ -436,17 +438,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         Hands on: state
         Changes on the game: kn_hit, ra, rage, rbase, rnew, rp, rrest, rv, rw, seat_wc, state, stats"""
         if rec.shots_out.any():
-            yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
-            aim_dir = _stack(
-                [np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1
-            ).astype(np.float32)
-            eye = self._eye(rec.state)
-            if rec.shots_first_sub.any():                     # the eye and the yaw of the frame's first substep, the final pitch
-                yaw_rad = np.where(rec.shots_first_sub, np.radians(rec.yaw_sub1), yaw_rad)
-                aim_dir[rec.shots_first_sub] = _stack(
-                    [np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1
-                ).astype(np.float32)[rec.shots_first_sub]
-                eye[rec.shots_first_sub] = self._eye(rec.state_sub1)[rec.shots_first_sub]
+            eye, aim_dir, yaw_rad, pitch_rad = self._shot_aim(rec, rec.shots_first_sub)
             for shooter in np.nonzero(rec.shots_out)[0]:
                 wpn = int(rec.shots_weapon[shooter])
                 network_seat = int(self.script[shooter] == 0)   # 1 for a seat a network plays: the statistics count only those
@@ -477,12 +469,43 @@ class GameWeaponsPart(GameWeaponsProjPart):
             self.seat_wc[shooter, WEAPONS.index(weapon_name), 0] += SG_PELLETS
         self.stats[weapon_name + "_shots_vis"] += network_seat * SG_PELLETS * int(self.visible[shooter])
         for enemy in enemies:
-            center_dz, half_height = (-4.0, 20.0) if self.duck[enemy] else (4.0, 28.0)
-            aim_point = rec.target_state[enemy, :3] + np.array([0, 0, center_dz], np.float32)
-            if self.w.trace(eye[shooter], aim_point, mask=self.sight)["fraction"] < 0.999:
-                continue
-            dist_units, yaw_err_deg, pitch_err_deg = sg_aim_errs(aim_point, eye[shooter], yaw_rad[shooter], pitch_rad[shooter])
-            pellets_hit = sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg)
+    def _shot_aim(self, rec, first_sub):
+        """every seat's shot as _step_shots aims it this frame: the eye, yaw and pitch at the frame's end, and for the seats first_sub [n]
+        (FIRE_QL: the instant shots and the rockets) the eye and the yaw of the frame's first substep with the final pitch -> (eye [n, 3],
+        aim_dir [n, 3] float32, yaw_rad [n], pitch_rad [n]). Reads the step's record: state, state_sub1, yaw_sub1. One function for the
+        shots and (3.0g-nc) the click label's shot he did not fire (game/cf_click.py), read just before the shots leave"""
+        yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
+        aim_dir = _stack(
+            [np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1
+        ).astype(np.float32)
+        eye = self._eye(rec.state)
+        if first_sub.any():                                   # the eye and the yaw of the frame's first substep, the final pitch
+            yaw_rad = np.where(first_sub, np.radians(rec.yaw_sub1), yaw_rad)
+            aim_dir[first_sub] = _stack(
+                [np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1
+            ).astype(np.float32)[first_sub]
+            eye[first_sub] = self._eye(rec.state_sub1)[first_sub]
+        return eye, aim_dir, yaw_rad, pitch_rad
+
+    def _pellets_on(self, rec, eye_i, yaw_i, pitch_i, enemy):
+        """the shotgun's pellets that land on the enemy's box (the box an instant shot tests, rec.target_state; his crouch now), the blast
+        from eye_i along yaw_i, pitch_i (radians): 0 where the line to the box's middle is blocked. One function for the blast
+        (_shot_pellets) and (3.0g-nc) the click label's blast he did not fire (game/cf_click.py)"""
+        center_dz, half_height = (-4.0, 20.0) if self.duck[enemy] else (4.0, 28.0)
+        aim_point = rec.target_state[enemy, :3] + np.array([0, 0, center_dz], np.float32)
+        if self.w.trace(eye_i, aim_point, mask=self.sight)["fraction"] < 0.999:
+            return 0
+        dist_units, yaw_err_deg, pitch_err_deg = sg_aim_errs(aim_point, eye_i, yaw_i, pitch_i)
+        return sg_pellets_landing(dist_units, half_height, yaw_err_deg, pitch_err_deg)
+
+    def _shot_meets(self, rec, eye, end_pos, enemy):
+        """[k] bool: an instant shot's line from eye [k, 3] to end_pos [k, 3] (_shot_line's end) meets the enemy's box (the box an
+        instant shot tests: rec.target_state, rec.target_duck) of the seats enemy [k]. One function for _shot_instant and (3.0g-nc) the
+        click label's rail he did not fire (game/cf_click.py)"""
+        enemy = np.asarray(enemy, np.int64)
+        return self._seg_box(eye, end_pos, rec.target_state[enemy, :3], np.where(rec.target_duck[enemy], TOP_DUCK, TOP))
+
+            pellets_hit = self._pellets_on(rec, eye[shooter], yaw_rad[shooter], pitch_rad[shooter], enemy)
             if pellets_hit:
                 self.stats[weapon_name + "_hits"] += network_seat * pellets_hit
                 if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
@@ -526,18 +549,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
         if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
             self.seat_wc[shooter, WEAPONS.index(weapon_name), 0] += 1
         self.stats[weapon_name + "_shots_vis"] += network_seat * int(self.visible[shooter])
-        enemies_hit = [
-            enemy
-            for enemy in enemies
-            if bool(
-                self._seg_box(
-                    eye[shooter : shooter + 1],
-                    end_pos[None],
-                    rec.target_state[enemy : enemy + 1, :3],
-                    np.where(rec.target_duck[enemy : enemy + 1], TOP_DUCK, TOP),
-                )[0]
-            )
-        ]
+        enemies_hit = [enemy for enemy in enemies if bool(self._shot_meets(rec, eye[shooter:shooter + 1], end_pos[None], [enemy])[0])]
         if enemies_hit:                                     # the nearest player on the line takes the shot
             hit_enemy = min(enemies_hit, key=lambda enemy: float(_norm(rec.target_state[enemy, :3] - eye[shooter])))
             self.stats[weapon_name + "_hits"] += network_seat

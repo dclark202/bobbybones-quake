@@ -103,19 +103,41 @@ def _rows(ctx, u, chunk):
     return out
 
 
-def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp):
+def _click_rows(ctx, u, chunk):
+    """(3.0g-nc) the click label's labelled rows (cf_loss30f.click_rows, u.CLICK_ROWS) for the seats of `chunk`: t, i (their place in the
+    chunk), vf, vh"""
+    R_ = getattr(u, "CLICK_ROWS", None)
+    if R_ is None:
+        return None
+    pos = torch.full((ctx.N,), -1, dtype=torch.long)
+    pos[ctx30.hchunk(ctx, chunk)] = torch.arange(len(chunk))
+    i_ = pos[R_["seat"]]
+    k_ = torch.nonzero(i_ >= 0, as_tuple=True)[0]
+    if len(k_) == 0:
+        return None
+    dev = ctx.dev
+    return dict(t=R_["t"][k_].to(dev), i=i_[k_].to(dev), vf=R_["vf"][k_].to(dev), vh=R_["vh"][k_].to(dev))
+
+
+def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp, lg=None):
     """the aim signal's inputs on this minibatch (cf_loss30f.signal_loss): the turn's and the pitch's odds, the played values' ratios
     against the proximal pass, the judged rows of these seats, the aim's add recomputed from his memory UNDER the gradient (owner 12-13:
     the signal trains his memory, its encoder, attention and GRU, and the side part's add to it; the bounding is measured on the scores),
-    the every-frame part's answers (its lesson)"""
+    the every-frame part's answers (its lesson); (3.0g-nc) the click label's: the fire output's odds and ratio, its labelled rows of these
+    seats, the fire output's two scores as the learner recomputed them under the gradient (lg: seq_pass's scores; on a labelled frame they are
+    the click trigger's own, move_aim.with_fire_v3)"""
     pol, f3 = ctx.pol, u.F3X[0]
-    P = {j: ds[j].probs for j in (CF_.TURN_J, CF_.PITCH_J)}
+    P = {j: ds[j].probs for j in (CF_.TURN_J, CF_.PITCH_J, CF_.FIRE_J)}
     r = {j: (ds[j].log_prob(A[..., j]).detach() - u.LPJ_PX[:, chunk, j]).clamp(max=30.0).exp() for j in P}
     hs_d = f3["hs"]                                          # (his memory, under the gradient: owner 12-13)
     aim_d = pol.move_aim.aim_add(hs_d, f3["p11"], f3["row"], f3["wpn"], f3["rd"])
     hm1 = {j: (torch.ones_like(wgt) if hm[j] is None else hm[j]) for j in P}
-    return dict(P=P, r=r, A=A, hm1=hm1, wgt=wgt, wsum=wsum, a_lp=a_lp, rows=dict(aim=_rows(ctx, u, chunk)), adds=dict(aim=aim_d),
-                efp=f3["efp"])
+    adds = dict(aim=aim_d)
+    if lg is not None:
+        o5 = sum(ctx.ACTION_DIMS[:CF_.FIRE_J])
+        adds["click"] = lg[..., o5:o5 + ctx.ACTION_DIMS[CF_.FIRE_J]]
+    return dict(P=P, r=r, A=A, hm1=hm1, wgt=wgt, wsum=wsum, a_lp=a_lp, rows=dict(aim=_rows(ctx, u, chunk), click=_click_rows(ctx, u, chunk)),
+                adds=adds, efp=f3["efp"])
 
 
 CLIP_MAIN = 0.5                                              # the global clip of the main parameters' gradient (his memory, encoder, attention, pi)
@@ -169,11 +191,12 @@ def _aim_budget(ctx, u, chunk, ds, A, hm, iw):
     return (u.AIM_STOP[0] is not None, u.AIM_STOP[1] is not None)
 
 
-def _memory_cap(ctx, u, pg, sig, hs, cap):
-    """(3.0g G3; H1) the aim label's push on his memory (its gradient on his memory hs) at most `cap` (g30_mem_cap) x the usual pay's (pg's
+def _memory_cap(ctx, u, pg, sig, hs, cap, acc="G30_MEM"):
+    """(3.0g G3; H1) a label's push on his memory (its gradient on his memory hs) at most `cap` (g30_mem_cap) x the usual pay's (pg's
     gradient on hs): above it, an added term scales that label's gradient into his memory down to the cap (its gradient on the parts it
-    reaches after his memory is untouched). Readouts u.G30_MEM: its push before the cap, after it, the usual's, minibatches capped,
-    minibatches -> the added term (0: not capped)"""
+    reaches after his memory is untouched). Each label capped on its own (the aim label's readout u.G30_MEM, 3.0g-nc's click label's
+    u.G30_MEM_CLICK: acc): its push before the cap, after it, the usual's, minibatches capped, minibatches -> the added term (0: not
+    capped)"""
     if not (torch.is_tensor(sig) and sig.requires_grad):
         return 0.0
     gs = torch.autograd.grad(sig, hs, retain_graph=True, allow_unused=True)[0]
@@ -182,7 +205,7 @@ def _memory_cap(ctx, u, pg, sig, hs, cap):
     gu = torch.autograd.grad(pg, hs, retain_graph=True, allow_unused=True)[0]
     ns, nu = float(gs.norm()), (float(gu.norm()) if gu is not None else 0.0)
     c = min(1.0, float(cap) * nu / ns) if ns > 0 else 1.0
-    u.G30_MEM += torch.tensor([ns, ns * c, nu, float(c < 1.0), 1.0], dtype=torch.float64)
+    setattr(u, acc, getattr(u, acc) + torch.tensor([ns, ns * c, nu, float(c < 1.0), 1.0], dtype=torch.float64))
     if c >= 1.0:
         return 0.0
     return (hs * ((c - 1.0) * gs).detach()).sum()
@@ -272,7 +295,7 @@ def run_ppo_epochs(ctx, u):
         if u.F30L is None:
             raise ValueError("a 3.0f rollout came without its labels (the workers' games make none: AIM_LABEL off?)")
         if getattr(ctx, "F30_LEVEL", None) is None:          # (3.0g G3) the aim label's multiplier: the run folder's if saved
-            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_scale_max, a.f30_level_min_frames)
+            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_scale_max, dict(aim=a.f30_level_min_frames, click=a.f30_click_level_min_frames))
             ru_ = ctx.F30_LEVEL.load(ctx.out)
             if ru_ is not None:
                 print("3.0g level: the aim label's multiplier loaded from {} (saved after run-update {})".format(
@@ -282,6 +305,8 @@ def run_ppo_epochs(ctx, u):
         #                                                                          the largest one minibatch read)
         u.AIM_RAN, u.AIM_RAN_N = (False, False), [0, 0]      # (H1: the aim label ran this step, by output; the steps it ran)
         u.G30_MEM = torch.zeros(5, dtype=torch.float64)      # (H1: the aim label's push: before, after, the usual's, capped, all)
+        u.G30_MEM_CLICK = torch.zeros(5, dtype=torch.float64)   # (3.0g-nc: the click label's, its own cap)
+        u.CLICK_ROWS, u.CLICK_RD = CF_.click_rows(ctx, u)   # (3.0g-nc) the click label's labelled rows and its readouts' sums
     for epoch in range(3):
         u.HO_[2] = (epoch == 0)
         perm = torch.randperm(ctx.N, device=dev)
@@ -353,12 +378,14 @@ def run_ppo_epochs(ctx, u):
                 t3_ = time_.perf_counter()
                 a_lp = torch.autograd.grad(pg, lp, retain_graph=True)[0].detach()
                 stop_ = _aim_budget(ctx, u, chunk, ds, A, hm, isw * wgt)
-                X3 = f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp)
+                X3 = f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp, lg=lg)
                 sa_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, stop=stop_)
                 u.AIM_RAN = u.F30_PUSH.ran
                 if epoch == 0 and u.F30_MEM is None:         # (owner 12-13) one minibatch an update: the memory's gradient from each side
                     u.F30_MEM = _f30_memory_push(ctx, pg, sa_)
                 loss = loss + sa_ + _memory_cap(ctx, u, pg, sa_, hs_all, a.g30_mem_cap)
+                sc_ = CF_.click_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, u.CLICK_RD if epoch == 0 else None)   # (3.0g-nc) the click label
+                loss = loss + sc_ + _memory_cap(ctx, u, pg, sc_, hs_all, a.g30_mem_cap, acc="G30_MEM_CLICK")
                 le_, eo_ = CF_.efp_lesson(a, X3)
                 loss = loss + le_
                 if epoch == 0:

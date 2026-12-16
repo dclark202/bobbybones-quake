@@ -140,9 +140,7 @@ class GameCFAimPart:
         s0 = self._cf_s0
         r = t % SHOT_RING
         enemy = self._cf_enemy
-        eye_end = self._eye(rec.state)[:n].astype(np.float32)
-        mid = (rec.state[enemy, :3] + np.array([0, 0, 4.0], np.float32)).astype(np.float32)
-        clear = self.w.lines(eye_end, mid, mask=self.sight) >= 0.999
+        clear = self._cf_clear_now                           # (cf_common._cf_clear_line: the frame's end, shared with the click label)
         held = C.held1[r]
         cool_after = np.maximum(np.float32(0.0), C.cool0[r] - DT)
         switched = C.held0[r] != held

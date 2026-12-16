@@ -22,6 +22,20 @@ critic's, the trip's and the frozen rows' readouts deleted with their parts.)
   d30g.mem.aim.{cap,before,after,capped_share,minibatches}   (H1) the aim label's push on his memory over the usual pay's (means over the
                            minibatches' sums), before its cap and after it, its cap (g30_mem_cap), the share of minibatches the cap bound.
                            Alarm: the cap bound on over half of them
+  d30g.click.{gamma,candidates,weapons.{rg,sg}.{frames,v_fire,v_hold,fire_better,hold_better,equal,ready_hit_frames,
+             shots_a_minute_ready_hit},p_fire,not_asked,locked,cut,fired_check.{n,hits,max_err},level.{scale,measured,warm,
+             minibatch_scale,ratio,capped_share,unscaled_share},mem.{cap,before,after,capped_share,minibatches}}   (3.0g-nc) the click
+                           label (cf_loss30f.click_rows, click_loss): the trainer's gamma it discounts by; the rollout's click frames of
+                           the game (every seat); by weapon, his frames labelled, the mean v_fire and v_hold (damage / 100), the shares of
+                           those with v_fire over, under and equal to v_hold, his frames ready with v_fire > 0 and his shots a minute on
+                           them; his mean chance of "fire" on the labelled frames; his frames left out: the game's candidate not asked by
+                           his click trigger as played (should be 0), the fire finger locked, the window cut by the rollout's end; on the
+                           frames he fired (every seat) the shot the label works out against the damage the game booked: frames, hits,
+                           the largest difference (0: the would-have-fired shot is the game's). Its level (Level "click": the
+                           multiplier in force, this update's measure, the warm update; the minibatches' mean scale, its push after the
+                           level over the usual pay's, the shares capped and left unscaled under f30_click_level_min_frames) and its push on
+                           his memory over the usual pay's before and after its own cap (g30_mem_cap). Alarms: mem.click (the cap bound
+                           on over half the minibatches), click.fired_check (a fired frame's shot off the game's by over 0.001)
   d30g.rows.{turn_pitch,fire_add,chooser}   (H1) the policy's turn and pitch rows' distance from where they started (pulled,
                            g30_pi_aim_pull), the hold trigger's fire add's (pulled, g30_fire_pull); (H2) the chooser's last layer's distance
                            from zero (where it started; pulled, g30_chooser_pull)
@@ -42,7 +56,7 @@ import torch
 
 PATHS = tuple("d30g.side_clip." + k for k in ("norm", "bound_share", "limit")) + tuple(
     "d30g.aim_pull." + k for k in ("dist", "start", "rel", "alarm")) + (
-    "d30g.aim", "d30g.mem", "d30g.rows", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms", "d30g.en_contact", "d30g.weapons",
+    "d30g.aim", "d30g.mem", "d30g.click", "d30g.rows", "d30g.keep_share", "d30g.chooser_spread", "d30g.aim_weapon_rms", "d30g.en_contact", "d30g.weapons",
     "d30g.pad_belief", "d30g.alarms", "d30g.alarm_count")
 PAD_W = ("rl", "rg", "lg")                                   # (3.0g H3: the big three's order in the game's stats["pad_bel"])
 KEEP_ALARM = 0.97                                            # (the builder's value: a switch every 33 frames, under a second)
@@ -91,6 +105,29 @@ def rows_from_start(ctx):
     return dict(turn_pitch=_r(pa ** 0.5, 6), fire_add=_r(fi ** 0.5, 6), chooser=_r(ch ** 0.5, 6))
 
 
+def click_record(ctx, u, lev):
+    """(3.0g-nc) d30g.click (see the module's note), or None where the update made no click readouts"""
+    rd = getattr(u, "CLICK_RD", None)
+    if rd is None:
+        return None
+    e = lev.st["click"]
+    pu = u.F30_PUSH.d["click"]
+    n = max(pu["n"], 1)
+    m_ = u.G30_MEM_CLICK
+    ws = {k: {kk: (_r(vv, 5) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in rd.get("w", {}).items()}
+    return dict(gamma=rd.get("gamma"), candidates=rd["n_cand"], weapons=ws,
+                p_fire=(_r(rd["p_fire"] / rd["p_n"], 5) if rd.get("p_n") else None),
+                not_asked=rd.get("not_asked"), locked=rd.get("locked"), cut=rd.get("cut"),
+                fired_check=dict(n=rd.get("fired_n"), hits=rd.get("fired_hits"), max_err=rd.get("fired_max_err")),
+                level=dict(scale=e["s"], measured=e["measured"], warm=bool(e["updates"] <= 1), minibatch_scale=_r(pu["scale"] / n, 4),
+                           ratio=(_r(pu["levelled"] / pu["usual"], 4) if pu["usual"] > 0 else None),
+                           capped_share=(_r(pu["capped"] / n, 4) if pu["n"] else None),
+                           unscaled_share=(_r(pu["unscaled"] / n, 4) if pu["n"] else None), minibatches=int(pu["n"])),
+                mem=dict(cap=float(ctx.a.g30_mem_cap), before=(_r(float(m_[0]) / float(m_[2]), 4) if float(m_[2]) > 0 else None),
+                         after=(_r(float(m_[1]) / float(m_[2]), 4) if float(m_[2]) > 0 else None),
+                         capped_share=(_r(float(m_[3]) / float(m_[4]), 4) if float(m_[4]) > 0 else None), minibatches=int(m_[4])))
+
+
 def pad_belief(u):
     """(3.0g H3) his seats' "pad believed up" input against the truth by weapon (the game's stats["pad_bel"] summed over the rollout)"""
     pb = np.asarray(u.agg.get("pad_bel", np.zeros((3, 4))), np.float64).reshape(3, 4)
@@ -133,6 +170,13 @@ def record(ctx, u, rec):
                                    minibatches=int(m_[4])))
         if (out["mem"]["aim"]["capped_share"] or 0.0) > 0.5:
             alarms.append("mem.aim")
+        out["click"] = click_record(ctx, u, lev)
+        if out["click"] is not None:
+            if (out["click"]["mem"]["capped_share"] or 0.0) > 0.5:
+                alarms.append("mem.click")
+            fc = out["click"]["fired_check"]["max_err"]
+            if fc is not None and fc > 1e-3:
+                alarms.append("click.fired_check")
     out["rows"] = rows_from_start(ctx)
     wr = getattr(u, "G30_WR", None)
     if wr is not None:

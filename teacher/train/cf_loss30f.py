@@ -40,6 +40,16 @@ THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
      minibatches the cap scaled it down and the share left unscaled (too few frames), and the alarm (scaled down by the cap in more than
      f30_alarm_capped of the minibatches, or its push after the level under f30_alarm_low of the usual's).
 
+THE CLICK LABEL (3.0g-nc; docs/runs/3.0g-nc/CARD.md "The click label"; the owner 2026-12-15, W-216) on the click trigger's fire output, the
+same all-action form: on a labelled frame (click_rows: a frame of a rail or a shotgun in his hand his click trigger was asked on, his fire
+choice live, and he did not fire; game/cf_click.py) fire is worth v_fire (the damage the shot would have dealt / 100) and hold v_hold (the
+damage his own next shot of that weapon within one reload really dealt / 100 x gamma ** the frames until it left, gamma the trainer's
+discount per frame; 0 where none came); E = p_hold v_hold + p_fire v_fire under his odds of the two values, dE/dz_k = p_k (v_k - E) on the
+click trigger's two scores (written as the surrogate with g held fixed; the scores recomputed under the gradient: the click trigger's base
+and add, its reading layer and his memory). Its own level (Level, "click": its push matched to the usual pay's on the fire output's scores
+on its frames, f30_level, only falling; its own minibatch floor f30_click_level_min_frames), the gate and the cap (f30_cap) as the aim's, no budget; its push on his memory capped at
+g30_mem_cap x the usual pay's apart from the aim label's (ppo_epoch30._memory_cap with its own readout).
+
 THE EVERY-FRAME PART'S LESSON (3d): its hit answer of the held weapon against "a shot now would hit", taken from the aim label's grid at the
 cell he played (judged frames), binary cross entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part (his
 memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G3's worth answer, taught from the
@@ -50,8 +60,11 @@ import os
 import torch
 import torch.nn.functional as F
 
-SIGNALS = ("aim",)
+SIGNALS = ("aim", "click")
 TURN_J, PITCH_J = 3, 4
+FIRE_J = 5                                                   # (3.0g-nc, the click label) the fire output: value 0 "do not fire", 1 "fire"
+HOLD_V, FIRE_V = 0, 1                                        # (move_aim.FIRE_ON: the value the triggers add to)
+CLICK_LABEL_W = (1, 4)                                       # (3.0g-nc) game/cf_click.py CLICK_LABEL_W: the rail, the shotgun (checked below)
 N_TURN = 61                                                  # (the turn output's values; the aim's 96 scores: turn's 61, then pitch's 35)
 NW = 9
 SPREAD_W = (3, 4, 7)                                         # (3.0g G2) game/cf_aim.py SPREAD_W: the machine guns, the shotgun (checked below)
@@ -62,6 +75,16 @@ def _spread_checked():
     import cf_aim
     if tuple(cf_aim.SPREAD_W) != SPREAD_W:
         raise ValueError("the aim label's spread weapons are not the learner's: {} / {}".format(cf_aim.SPREAD_W, SPREAD_W))
+    return True
+
+
+def _click_checked():
+    import cf_common  # noqa: F401
+    import cf_click
+    from teacher.train import move_aim
+    if tuple(int(w) for w in cf_click.CLICK_LABEL_W) != CLICK_LABEL_W or int(move_aim.FIRE_ON) != FIRE_V:
+        raise ValueError("the click label's weapons or fire value are not the learner's: {} / {}, {} / {}".format(
+            cf_click.CLICK_LABEL_W, CLICK_LABEL_W, move_aim.FIRE_ON, FIRE_V))
     return True
 
 
@@ -126,17 +149,20 @@ class Level:
     minibatches with at least min_frames of its frames. The first update is the warm one: its minibatches take level x U / S of the update
     so far (at most scale_max). At each update's end (end_update) its whole-update measure m = level x U / S sets the multiplier of the
     updates after: the warm update's m, then the smaller of it and each later update's (it may only fall). A minibatch with fewer frames is
-    left unscaled (1) and counted. Kept on ctx, saved in the run folder (f30_level.json) after every update, so a resume continues it"""
+    left unscaled (1) and counted. Kept on ctx, saved in the run folder (f30_level.json) after every update, so a resume continues it.
+    min_frames: one floor for every signal, or {signal: floor} (3.0g-nc: the click label's own, f30_click_level_min_frames)"""
     FILE = "f30_level.json"
 
     def __init__(self, level, scale_max, min_frames):
-        self.level, self.smax, self.minf = float(level), float(scale_max), float(min_frames)
+        self.level, self.smax = float(level), float(scale_max)
+        self.minf = ({k: float(min_frames[k]) for k in SIGNALS} if isinstance(min_frames, dict)
+                     else {k: float(min_frames) for k in SIGNALS})
         self.st = {k: dict(s=None, U=0.0, S=0.0, n=0, updates=0, measured=None) for k in SIGNALS}
 
     def scale(self, name, ns, nu, frames):
         """(s, scaled): this minibatch's multiplier (see the class's note); 1, not scaled, under the frames' floor or with no push"""
         e = self.st[name]
-        if frames < self.minf or not (ns > 0.0):
+        if frames < self.minf[name] or not (ns > 0.0):
             return 1.0, False
         e["U"] += float(nu)
         e["S"] += float(ns)
@@ -289,3 +315,94 @@ def efp_lesson(a, X):
     else:
         out["hit_bce"], out["hit_n"] = efp.new_zeros(()), efp.new_zeros(())
     return float(a.f30_efp_w) * lh, out
+
+
+# ---------------------------------------------------------------------------------------------------------------- the click label
+DT_S = 0.025                                                 # (a frame, seconds: the shots-a-minute readout)
+
+
+def click_rows(ctx, u):
+    """(3.0g-nc) the update's click-label rows from the rollout's click frames (u.F30L["click_rows"], game/cf_click.py) and what the learner
+    stored of the same frames -> (rows, readouts). A frame is labelled where all hold: his learner seat (the frame's weight > 0); the click
+    trigger was asked on it (the stored fire kind 1 and ready, the click trigger's own test as played) with the weapon the game labels in his
+    hand (the stored weapon that played); his fire choice live and "do not fire" (the stored fire value plain 0: a locked fire finger's
+    frame, stored as a key set, is no choice and is left out); he did not fire (the game's own record); its window finished (ok: the shot
+    came, or the window closed; a frame whose window the rollout's end cut is not labelled). rows: t, seat, vf (v_fire), vh (v_hold, after
+    gamma ** k), weapon (cpu tensors, None where none); readouts: dict of sums (click_readouts reads them)"""
+    from teacher import torch_policy as TP
+    _click_checked()
+    R = (u.F30L or {}).get("click_rows")
+    rd = dict(n_cand=0)
+    if R is None:
+        return None, rd
+    t_, s_ = R["t"].long(), R["seat"].long()
+    w_ = R["weapon"].long()
+    F3 = u.F30R
+    ready = F3["ready"].cpu().bool()[t_, s_]
+    kind = F3["kind"].cpu()[t_, s_] == 1
+    wpn = u.B_WPN.cpu()[t_, s_].long() if getattr(u, "B_WPN", None) is not None else torch.full_like(w_, -1)
+    act = u.b_act.cpu()[t_, s_, FIRE_J].long()
+    mine = u.b_w.cpu()[t_, s_] > 0
+    fired, ok = R["fired"].bool(), R["ok"].bool()
+    asked = ready & kind & (wpn == w_)
+    live = act < TP.KS_CODE
+    lab = mine & asked & live & (act == HOLD_V) & ~fired & ok
+    gam = float(ctx.gamma)
+    k_ = R["k"].long()
+    vf = R["fire"].double() / 100.0
+    vh = torch.where(k_ >= 0, R["hold"].double() / 100.0 * gam ** k_.clamp(min=0).double(), torch.zeros_like(vf))
+    rd = dict(n_cand=int(len(t_)), gamma=gam, not_asked=int((mine & ~fired & ~asked).sum()), locked=int((mine & asked & ~live & ~fired).sum()),
+              cut=int((mine & asked & live & (act == HOLD_V) & ~fired & ~ok).sum()),
+              fired_n=int(fired.sum()), fired_max_err=(float((R["fire"][fired] - R["real"][fired]).abs().max()) if bool(fired.any()) else None),
+              fired_hits=int((fired & (R["real"] > 0)).sum()), p_fire=0.0, p_n=0.0, w={})
+    for nm, w in (("rg", 1), ("sg", 4)):
+        m = lab & (w_ == w)
+        n = int(m.sum())
+        e = dict(frames=n)
+        if n:
+            a_, b_ = vf[m], vh[m]
+            e.update(v_fire=float(a_.mean()), v_hold=float(b_.mean()), fire_better=float((a_ > b_).double().mean()),
+                     hold_better=float((a_ < b_).double().mean()), equal=float((a_ == b_).double().mean()))
+        rf = mine & asked & (w_ == w) & (R["fire"] > 0)       # (ready, v_fire > 0: his shots a minute there)
+        nf = int(rf.sum())
+        e["ready_hit_frames"] = nf
+        e["shots_a_minute_ready_hit"] = (float((rf & fired).sum()) / (nf * DT_S / 60.0)) if nf else None
+        rd["w"][nm] = e
+    if not bool(lab.any()):
+        return None, rd
+    rows = dict(t=t_[lab], seat=s_[lab], vf=vf[lab].float(), vh=vh[lab].float(), weapon=w_[lab])
+    return rows, rd
+
+
+def click_loss(a, ctx, X, acc, lev, rd=None):
+    """(3.0g-nc) the click label's term on one minibatch (see the module's note). X: the minibatch's pieces (ppo_epoch30.f30_pieces): P
+    (the fire output's odds, P[FIRE_J]), A, hm1, wgt, wsum, a_lp, r, the labelled rows of these seats (rows["click"]: t, i, vf, vh), the fire
+    output's scores recomputed under the gradient (adds["click"]); rd: the readout's sums (his p_fire on the rows; None: not counted)
+    -> the surrogate loss"""
+    clip, cap = float(ctx.clip), float(a.f30_cap)
+    total = X["wgt"].new_zeros(())
+    rows = X["rows"].get("click")
+    if rows is None:
+        acc.add("click", 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
+        return total
+    wn = X["wgt"] / X["wsum"]
+    t_, i_ = rows["t"], rows["i"]
+    P = X["P"][FIRE_J]
+    Pr = P[t_, i_].detach()
+    v = torch.stack([rows["vh"], rows["vf"]], -1).to(Pr.dtype)    # (value 0: do not fire, 1: fire)
+    g, _ = ev_grad(Pr, v)
+    G = torch.zeros_like(P)
+    G[t_, i_] = g * wn[t_, i_][:, None]
+    mk = torch.zeros_like(X["wgt"])
+    mk[t_, i_] = 1.0
+    mk = mk * (X["wgt"] > 0).float() * X["hm1"][FIRE_J]
+    Af = X["A"][..., FIRE_J].long().clamp(0, P.shape[-1] - 1)
+    okf = gate(G.gather(-1, Af[..., None]).squeeze(-1), X["r"][FIRE_J], clip)
+    on = (mk > 0)
+    gg = G * (okf & on)[..., None].to(G.dtype)
+    gu = usual_grad(X["a_lp"], P.detach(), Af, X["hm1"][FIRE_J]) * on[..., None].to(G.dtype)
+    out = _bound(acc, lev, "click", gg, gu, float(on.sum()), float((on & ~okf).sum()), cap)
+    if rd is not None:
+        rd["p_fire"] += float(Pr[:, FIRE_V].sum())
+        rd["p_n"] += float(len(t_))
+    return total - (out * X["adds"]["click"]).sum()
