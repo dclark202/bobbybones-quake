@@ -2,6 +2,7 @@
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_weapons_proj import GameWeaponsProjPart  # noqa: E402
 import events as _events  # noqa: E402  (W-101: the list of what he perceived)
+import fight_readouts as FR_  # noqa: E402  (3.0d-rr: the fight readouts' columns)
 
 
 def sg_axis_share(half_deg, err_deg):
@@ -111,6 +112,14 @@ class GameWeaponsPart(GameWeaponsProjPart):
                 continue
             taker = int(seats[near_idx[np.hypot(from_weapon[near_idx, 0], from_weapon[near_idx, 1]).argmin()]])
             weapon = int(self.drop_w[match, slot])
+            if weapon == LG and self.lg_banned(taker):      # (3.0d-rr, NO_LG) a dropped lightning gun he touches is taken as for anyone
+                self.drop_w[match, slot] = -1                # (gone, heard, perceived as taken) and gives him nothing: no weapon, no
+                self.fr_take(taker, FR_.FR_LG_DROP_BANNED)  # rounds, no pay, not his first weapon
+                self._hear(0, np.array([taker]), 3)
+                _events.keeper(self).took_drop(taker, weapon, self.drop_pos[match, slot])
+                continue
+            if weapon == LG:                                 # (3.0d-rr's readout: a dropped lightning gun taken by a seat it can be his)
+                self.fr_take(taker, FR_.FR_LG_DROP)
             had_it = bool(self.has[taker, weapon])
             self.has[taker, weapon] = True
             self.ammo[taker, weapon] = min(AMMO_MAX[weapon], self.ammo[taker, weapon] + DROP_AMMO[weapon])
@@ -291,6 +300,8 @@ class GameWeaponsPart(GameWeaponsProjPart):
         and (3.0g-nc) the click label, which reads the damage of his own shot of a weapon, game/cf_click.py)"""
         k_ = (int(i), int(v))
         st["by"][k_] = st["by"].get(k_, 0.0) + float(dmg)
+        kw_ = (int(i), int(v), int(wpn))                     # (3.0d-rr's readouts: by weapon too, game/fight_readouts.py)
+        st.setdefault("by_w", {})[kw_] = st.setdefault("by_w", {}).get(kw_, 0.0) + float(dmg)
         if st["killer"][v] < 0:
             st["kill_w"][v] = wpn
             if self.hp[v] <= 0:
@@ -309,6 +320,7 @@ class GameWeaponsPart(GameWeaponsProjPart):
             kill_w={},
             kicked=False,
             by={},
+            by_w={},                                        # (3.0g-nc) the same per (attacker, victim, weapon): _book
             killer=np.full(rec.n_seats, -1),
         )  # damage per (attacker, victim) this frame; who took him below zero
         # (games only: in an item or jump run each player is alone)
@@ -320,7 +332,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
                 if self.hp[victim] > 0 and self.run_k[victim] < 0 and not (RESPAWN_QL and self.rsp_wait[victim] > 0):
                     gap = np.abs(rec.state[victim, :3] - rec.state[arriver, :3])
                     if gap[0] < MAXS[0] - MINS[0] and gap[1] < MAXS[1] - MINS[1] and gap[2] < MAXS[2] - MINS[2]:
-            by_w={},                                        # (3.0g-nc) the same per (attacker, victim, weapon): _book
                         # his whole stack as damage, through the armor as any hit (armor takes 2/3 at most, so the
                         # health always goes below zero)
                         self._hit(
@@ -458,17 +469,6 @@ class GameWeaponsPart(GameWeaponsProjPart):
         else:
             self.kn_hit = None
 
-    def _shot_pellets(self, rec, shooter, wpn, network_seat, weapon_name, enemies, eye, aim_dir, yaw_rad, pitch_rad):
-        """The shooter's shotgun blast: 20 pellets with a gaussian spread; each enemy in clear line takes the expected number of
-        pellets that land on his box (rounded), seen from the eye with the aim of the shot (yaw_rad, pitch_rad: every seat's
-        aim in radians). The shot and the hits are counted (network_seat: 1 for a seat a network plays).
-        Reads from the step's record: damage_book, target_state
-        Changes on the game: seat_wc, stats (and through _hit the damage book, the bodies hit, hp, armor)"""
-        self.stats[weapon_name + "_shots"] += network_seat * SG_PELLETS
-        if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
-            self.seat_wc[shooter, WEAPONS.index(weapon_name), 0] += SG_PELLETS
-        self.stats[weapon_name + "_shots_vis"] += network_seat * SG_PELLETS * int(self.visible[shooter])
-        for enemy in enemies:
     def _shot_aim(self, rec, first_sub):
         """every seat's shot as _step_shots aims it this frame: the eye, yaw and pitch at the frame's end, and for the seats first_sub [n]
         (FIRE_QL: the instant shots and the rockets) the eye and the yaw of the frame's first substep with the final pitch -> (eye [n, 3],
@@ -505,6 +505,17 @@ class GameWeaponsPart(GameWeaponsProjPart):
         enemy = np.asarray(enemy, np.int64)
         return self._seg_box(eye, end_pos, rec.target_state[enemy, :3], np.where(rec.target_duck[enemy], TOP_DUCK, TOP))
 
+    def _shot_pellets(self, rec, shooter, wpn, network_seat, weapon_name, enemies, eye, aim_dir, yaw_rad, pitch_rad):
+        """The shooter's shotgun blast: 20 pellets with a gaussian spread; each enemy in clear line takes the expected number of
+        pellets that land on his box (rounded), seen from the eye with the aim of the shot (yaw_rad, pitch_rad: every seat's
+        aim in radians). The shot and the hits are counted (network_seat: 1 for a seat a network plays).
+        Reads from the step's record: damage_book, target_state
+        Changes on the game: seat_wc, stats (and through _hit the damage book, the bodies hit, hp, armor)"""
+        self.stats[weapon_name + "_shots"] += network_seat * SG_PELLETS
+        if self.seat_wc is not None:                  # (a check's readouts: shots and hits by seat and weapon)
+            self.seat_wc[shooter, WEAPONS.index(weapon_name), 0] += SG_PELLETS
+        self.stats[weapon_name + "_shots_vis"] += network_seat * SG_PELLETS * int(self.visible[shooter])
+        for enemy in enemies:
             pellets_hit = self._pellets_on(rec, eye[shooter], yaw_rad[shooter], pitch_rad[shooter], enemy)
             if pellets_hit:
                 self.stats[weapon_name + "_hits"] += network_seat * pellets_hit
