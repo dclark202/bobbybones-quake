@@ -17,7 +17,6 @@ reads: PATHS). Readouts only: nothing here is paid or taught.
   d30f.every_frame.hit_bce                     (G-11 5) the every-frame part's hit answer against the aim label's played cell
   d30f.shots_on_crossing.{rg,rl,sg}, d30f.trigger_off_the_point.{rg,rl,sg}   (G-11 5) from the weapon readouts
   d30f.labels.aim_rows                         the aim label's judged rows this rollout (a count)
-  d30f.price.{rl,rg,lg}                        the price input's mean on his alive frames
   d30f.brain.{ahead30f,tracker30f}             the brain's new readouts' lessons (S4b): the readout ahead's half-second place and next
                                                appearance (loss, frames), the tracker's new readouts (each: frames, mean label, mean readout)
   d30f.memory.{usual,signals,ratio}.{gru,enc,attn}, d30f.memory.alarm   (owner 12-13) on one minibatch an update, the gradient norm on
@@ -37,7 +36,6 @@ PATHS = ("d30f.alarms", "d30f.alarm_count", "d30f.speed_out_of_view", "d30f.en_s
     "d30f.aim_grad." + k for k in ("c2c", "ppo", "size")) + ("d30f.hit_rate.rl", "d30f.hit_rate.pg", "d30f.every_frame.hit_bce") + tuple(
     "d30f.{}.{}".format(g, w) for g in ("shots_on_crossing", "trigger_off_the_point") for w in ("rg", "rl", "sg")) + (
     "d30f.labels.aim_rows",) + tuple(
-    "d30f.price." + k for k in ("rl", "rg", "lg")) + tuple(
     "d30f.secs." + k for k in ("tables", "seat", "labels", "signals")) + tuple(
     "d30f.memory.{}.{}".format(g, k) for g in ("usual", "signals", "ratio") for k in ("gru", "enc", "attn")) + (
     "d30f.memory.alarm", "d30f.clip.norm", "d30f.clip.bound_share") + ("d30f.brain.ahead30f", "d30f.brain.tracker30f")
@@ -107,11 +105,7 @@ def record(ctx, u, rec):
         print("FLAG (3.0f, G-11 4): the enemy as his target in contact {} is under {}".format(ec, EN_ALARM), flush=True)
     E = u.F30_EFP
     out["every_frame"] = dict(hit_bce=_r(E["hit_bce"] / max(E["hit_n"], 1.0)))
-    mine = (u.b_w > 0).cpu()
     out["labels"] = dict(aim_rows=int(len(L["cfa_rows"]["t"])) if L.get("cfa_rows") is not None else 0)
-    pr = F3["price"].float()
-    al = mine & (u.b_live.cpu() >= 0)
-    out["price"] = dict(rl=_r(pr[..., 0][al].mean(), 3), rg=_r(pr[..., 1][al].mean(), 3), lg=_r(pr[..., 2][al].mean(), 3))
     ah = getattr(u, "ah30_acc", None)                         # (the brain's new readouts' lessons: S4b's, wired here)
     out["brain"] = dict(
         ahead30f=(dict(fut05=_r(float(ah[0]) / max(float(ah[2]), 1.0)), next=_r(float(ah[1]) / max(float(ah[3]), 1.0)),

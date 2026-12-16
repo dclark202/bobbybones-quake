@@ -174,7 +174,7 @@ def _aim_on_network(C, CF, cf_aim):
     R_, E_, S_ = 2 * len(tb["row"]), 2 * len(tb["erow"]), 2 * len(tb["sit"])
     trow, terow, tsit = torch.rand(T, n, 9, R_), torch.rand(T, n, 9, E_), torch.rand(T, n, S_)
     town = torch.rand(T, n, net.side.n_town) if net.side.n_town else None
-    efp_r = torch.zeros(T, n, 9, 2)
+    efp_r = torch.zeros(T, n, 9, 1)
     bt = torch.randn(T, n, int(net.side.cfg["btok"]))
     p11 = torch.rand(T, n, MA.N_PLAYED).round()
     row = torch.rand(T, n, len(part.row))

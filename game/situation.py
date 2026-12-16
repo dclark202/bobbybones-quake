@@ -97,9 +97,7 @@ BRAIN = (
     ("the brain: he is going for the red armor", "(S4) the red armor"),
     ("the brain: he is shooting at me", "(S4) the brain's belief that the enemy is shooting at him"),
     ("the brain: he is out of ammo or nearly", "(S4) for the weapon in the enemy's hand"),
-) + tuple(("the brain: the worth of the {}".format(nm), "(S4) the every-frame part's answer: what that weapon would deal from here")
-          for nm in ("rocket launcher", "railgun", "lightning gun", "machine gun", "shotgun", "grenade launcher", "plasma gun",
-                     "heavy machine gun", "gauntlet")) + tuple(
+) + tuple(                                                   # (3.0g-nc: the nine "the brain: the worth of <weapon>" deleted with the copies)
     ("the brain: a shot now would hit with the {}".format(nm), "(S4) the every-frame part's answer: a shot of it now would hit")
     for nm in ("rocket launcher", "railgun", "lightning gun", "machine gun", "shotgun", "grenade launcher", "plasma gun",
                "heavy machine gun", "gauntlet"))

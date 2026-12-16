@@ -3,12 +3,10 @@
     python -m tests.f30.test_brain30f_units
 
 1. fill (teacher/fill30f.py) writes exactly its named placeholders of the situation block and the enemy's rows (by the game's names), value
-   and known flag, and nothing else; every placeholder is either filled here or one of the every-frame part's 18 (stage S4a's); the values:
+   and known flag, and nothing else; every placeholder is either filled here or one of the every-frame part's 9 (stage S4a's); the values:
    "he has me in view while I cannot see him" 0 while I see him; the next appearance's turn and pitch from the tick's facing to the view
    now; the margin and damage in their units; who he is going for from the readout's own odds.
-2. The price accumulator: its feed is how much more a weapon he lacks would deal than his best usable one; it fades by exp(-0.025 / 60) a
-   frame alive, to exp(-1) of itself after a minute alive with no enemy in view; it is carried through a death unchanged; 0 at a game's
-   start; the input is 0 for a weapon he has with ammo and for a weapon the map lacks. The stack short: max(0, - margin) at a lost fight.
+2. The stack short: max(0, - margin) at a lost fight. (3.0g-nc: the price accumulator's tests deleted with it.)
 4. The constants copied from the game: the enemy, mega and red armor targets are INTENTS'; the tracker's AMMO_MAX and
    W_REFIRE; the lethal stack (game/brain_truth_30f.py lethal_np) against would_kill by brute force on a grid of stacks.
 5. The tracker's labels of the moment (now30f): "out of ammo or nearly" by its threshold, "in view and turned toward me" asked only unseen,
@@ -57,9 +55,9 @@ def t_fill():
     eo = [j for j in range(ER.WIDTH) if j not in ej]
     C.check(bool((er[..., eo] == 7.0).all() and (ek[..., eo] == 7.0).all() and (ek[:3][..., ej] == 1.0).all()),
             "1. fill: the enemy's rows: only 'in his possession' and 'his ammo for it' written, every weapon's row")
-    efp = [nm for nm in SI.PLACEHOLDERS if nm.startswith(("the brain: the worth of", "the brain: a shot now would hit"))]
-    C.check(set(SI.PLACEHOLDERS) == set(F.SIT_FILLED) | set(efp) and len(efp) == 18 and len(F.SIT_FILLED) == 17,
-            "1. fill: the block's 35 placeholders are its 17 and the every-frame part's 18 (left for S4a)")
+    efp = [nm for nm in SI.PLACEHOLDERS if nm.startswith("the brain: a shot now would hit")]
+    C.check(set(SI.PLACEHOLDERS) == set(F.SIT_FILLED) | set(efp) and len(efp) == 9 and len(F.SIT_FILLED) == 17,
+            "1. fill: the block's 26 placeholders are its 17 and the every-frame part's 9 (left for S4a; 3.0g-nc deleted the 9 worth columns)")
     ix = SI.IX
     C.check(abs(sit[0, ix["the brain: where he next appears, turn"]] - 0.5) < 1e-6
             and abs(sit[1, ix["the brain: where he next appears, pitch"]] - (45.0 - 10.0) / 90.0) < 1e-6,
@@ -76,42 +74,10 @@ def t_fill():
             "1. fill: 'coming for me' the readout's odds of the target 'the enemy'; the margin / 200; the bag the tracker's chances")
 
 
-def t_price():
+def t_short():
     from teacher import fill30f as F
     n = 3
-    has = np.zeros((n, 9), bool)
-    has[:, 3] = has[:, 8] = True                             # the machine gun and the gauntlet
-    ammo = np.zeros((n, 9))
-    ammo[:, 3] = 100
-    has[1, 1], ammo[1, 1] = True, 5                          # seat 1 has the rail loaded
-    has[2, 2], ammo[2, 2] = True, 0                          # seat 2 owns the lightning gun with no ammo
-    est = np.zeros((n, 9))
-    est[:, 3] = 10.0
-    est[:, 1] = 40.0
-    est[:, 2] = 25.0
-    est[:, 0] = 5.0
-    feed = F.price_feed(est, has, ammo)
-    C.check(np.allclose(feed[0], [5.0, 40.0, 25.0]) and np.allclose(feed[1], [5.0, 0.0, 25.0]) and np.allclose(feed[2], [5.0, 40.0, 25.0]),
-            "2. (3.0g G3) the price's feed: a lacking main weapon's worth answer (its value less his best owned weapon's) as it is; seat 1 "
-            "has the rail loaded: nothing for it; an empty lightning gun is lacked: {}".format(feed.tolist()))
-    st = np.zeros((n, 3))
-    al, iv, gs = np.ones(n, bool), np.ones(n, bool), np.zeros(n, bool)
-    st = F.price_step(st, est, has, ammo, al, iv, gs)
-    C.check(np.allclose(st[0], (1 - F.RHO) * feed[0]), "2. one frame in view: (1 - rho) x the feed, rho = exp(-0.025 / 60)")
-    s0 = st.copy()
-    for _ in range(2400):
-        st = F.price_step(st, est, has, ammo, al, ~iv, gs)
-    C.check(np.allclose(st, s0 * np.exp(-1.0), rtol=1e-9), "2. a minute alive with no enemy in view: exp(-1) of itself ({:.6f})".format(
-        float(st[0, 1] / s0[0, 1])))
-    s1 = st.copy()
-    for _ in range(400):
-        st = F.price_step(st, est, has, ammo, ~al, iv, gs)
-    C.check(np.array_equal(st, s1), "2. dead for 10 s (in view or not): carried unchanged")
-    st = F.price_step(st, est, has, ammo, al, ~iv, np.array([True, False, False]))
-    C.check(bool((st[0] == 0).all()) and bool((st[2] > 0).any()), "2. a game's start sets it to 0 (that seat only)")
-    pin = F.price_input(np.ones((n, 3)), has, ammo, np.array([[True, True, True], [True, True, True], [True, False, True]]))
-    C.check(np.array_equal(pin, np.array([[1, 1, 1], [1, 0, 1], [1, 0, 1]], float)),
-            "2. the input: 0 for a weapon he has with ammo (seat 1's rail), 0 where the map lacks it (seat 2's rail), the state else")
+    al, gs = np.ones(n, bool), np.zeros(n, bool)
     sh = F.short_step(np.zeros(n), np.array([True, False, True]), np.array([-50.0, -50.0, 30.0]), al, gs)
     C.check(np.allclose(sh, [(1 - F.RHO) * 50.0, 0.0, 0.0]), "2. the stack short: max(0, - the predicted margin) at a lost fight's close")
 
@@ -201,8 +167,9 @@ def t_names():
     FL = fightnet_.layout30f(ck["fight22"]["layout"], ck["input_names"])
     names = [tuple(x) for x in ck["input_names"]]
     C.check([names[i] for i in L["x30f_cols"]] == [tuple(x) for x in h2np.X30F_OBS] and FL["x30f"]["obs_cols"] == L["x30f_cols"]
-            and L["widths"]["x30f"] == 14 and FL["x30f"]["width"] == 44,
-            "7. the item facts' route columns found by name ({}); the item picker's part 14 wide, the lever's 44".format(L["x30f_cols"]))
+            and L["widths"]["x30f"] == 17 and FL["x30f"]["width"] == 41,
+            "7. the item facts' route columns found by name ({}); the item picker's part 17 wide (7 route columns, the stack short, the "
+            "brain's three, the six pads: 3.0g-nc deleted the price's 3), the lever's 41 (7 + 34)".format(L["x30f_cols"]))
 
 
 def t_losses():
@@ -252,7 +219,7 @@ def main():
     C.setup()
     import duel_env_ffa  # noqa: F401  (the game's names on the path)
     t_fill()
-    t_price()
+    t_short()
     t_constants()
     t_now()
     t_shots()

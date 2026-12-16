@@ -6,7 +6,7 @@ library in place of the old one?
         [--old data/game/qsim_kept_2026-12-12_before_save_load.dll] [--new data/game/qsim5.dll]
 
 The reference tree's own code (the commit before, which knows neither call), its own test (tests/f30/test_cf_identical.py's child: 3.0d's
-end playing itself through the checks' set-up, seeded, the name COUNTERFACTUALS off), each map's game twice in processes of their own
+end playing itself through the checks' set-up, seeded, the name AIM_LABEL off), each map's game twice in processes of their own
 (below normal, no window): once with the old library, once with the new (QLBOT2_QSIM). Every frame: every input group, the actions, the
 pay, the done flags, the info; every attribute of the game (its random streams with it) every tenth frame and on the last: all equal."""
 import argparse

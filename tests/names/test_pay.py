@@ -12,9 +12,7 @@ from tests.names import game as T
 G = T.E()
 S = G.S
 IX = G.PT_IX
-BACKGROUND = {"stack_keep", "item_decay", "win_part", "win_pay", "big_trip"}   # paid on many frames whatever else happens (big_trip, 3.0g
-#                                                                               H3: the trip's potential moves as either player moves;
-#                                                                               its own tests: tests/names/test_trip.py)
+BACKGROUND = {"stack_keep", "item_decay", "win_part", "win_pay"}   # paid on many frames whatever else happens
 
 
 def frames(env, n, act=None, first=None):
@@ -201,7 +199,7 @@ def test_item_decay_charges_back(env):
 
 def test_big_order(env):
     """big_order: the big three weapons (rockets, lightning, rail) by order in a life: the first 0.12, the second 0.16, the third
-    0.20 (BIG_PICK_SEQ, 3.0g H3; with no measure from the trainer W is the pay by order); the enemy loses as much; a weapon he holds
+    0.20 (BIG_PICK_SEQ, 3.0g H3, paid at the pickup); the enemy loses as much; a weapon he holds
     already pays nothing"""
     env.big_got[0] = False
     env.has[0, [G.RL, G.LG, G.RG]] = False
@@ -281,6 +279,6 @@ def test_zero_pay_settings_listed():
 def test_every_term_has_a_test():
     """every pay term is tested by a constructed event above, listed as paying nothing, or a mark"""
     constructed = {"dmg_dealt", "dmg_taken", "frag", "death", "rail", "item_MH", "item_RA", "item_YA", "item_flat_other",
-                   "item_decay", "big_order", "stack_keep", "big_trip"}     # (big_trip: tests/names/test_trip.py)
+                   "item_decay", "big_order", "stack_keep"}
     left = set(G.PAY_TERMS) - constructed - set(ZERO) - set(MARKS)
     assert not left, sorted(left)

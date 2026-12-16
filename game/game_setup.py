@@ -71,7 +71,8 @@ class GameSetupPart(GameSetupArenaPart):
         self._setup_movement_network(su)
         self._setup_bodies(su)
         self._setup_counters(su)
-        self._trip_setup()                              # (3.0g H3: the trip's potential, the measure, the counters)
+        self.stats.setdefault("pad_bel", np.zeros((3, 4), np.float64))   # (3.0g H3) his belief of the big three's pads against the truth
+        #                                                     (game_senses_hunt._pad_bel_count)
         self._setup_hand_and_hops(su)
         self._setup_pay_parts_and_first_spawns(su)
         self.item_rows = ItemRows(self)                 # (3.1, W-102: the map's items as rows and each seat's belief of them)
@@ -369,7 +370,7 @@ class GameSetupPart(GameSetupArenaPart):
         Reads from the set-up's record: bsp, group_size, seats, seed
         Sets on the game: big_ids, intent_fast, r_long, state, stats, visible"""
         # The game's pay: the part of the last frame's reward that pays for items and stack, per player. In it: a
-        # pickup's pay (health and armor by the point, the big three by order and their trips: BIG_PICK_SEQ, BIG_TRIP_CAP), what a
+        # pickup's pay (health and armor by the point, the big three by order: BIG_PICK_SEQ), what a
         # trip given up gives back, the price of changing the intention; item_seek, item runs and jump runs (RUN_SCALE against the
         # clock, RUN_ARRIVE, what a failed try gives back) and the older movement rounds' run to a big item, the stack's cost
         # (STACK_BARE) and knowing where the enemy is (KNOW_PAY). (3.0g H3, rule 7: ITEM_REWARD, ITEM_LOSS and INTENT_SEEK, at

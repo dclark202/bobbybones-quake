@@ -50,11 +50,6 @@ def _lib():
         lib.qsim_keep_one.argtypes = [ctypes.c_int]
         lib.qsim_restore_one.argtypes = [ctypes.c_int, ctypes.c_int]
         lib.qsim_step_one.argtypes = [ctypes.c_int, I8, F32, ctypes.c_int]
-    if hasattr(lib, "qsim_save_one"):                     # (3.0f, the dodge's label; qsim5.dll, 2026-12-12) one player's state to and from
-        lib.qsim_save_one.argtypes = [ctypes.c_int, ctypes.c_void_p]     # a buffer the caller holds
-        lib.qsim_save_one.restype = ctypes.c_int
-        lib.qsim_load_one.argtypes = [ctypes.c_int, ctypes.c_void_p]
-        lib.qsim_load_one.restype = ctypes.c_int
     lib.qsim_add_trigger.argtypes = [ctypes.c_int, ctypes.c_int, F32, ctypes.c_float]
     if hasattr(lib, "qsim_version"):                         # the library of 2026-10-09: masks, many contents, solid pieces
         I32 = np.ctypeslib.ndpointer(np.int32, flags="C_CONTIGUOUS")
@@ -85,18 +80,11 @@ def _fast(lib):
         sig.update(qsim_rays_md=[I, P, P, P, I, P])
     if hasattr(lib, "qsim_locate_f32"):
         sig.update(qsim_locate_f32=[I, P, P, P, P, P], qsim_locate_f64=[I, P, P, P, P, P])
-    if hasattr(lib, "qsim_save_one"):                       # (qsim5.dll, the dodge's label: one player's replays) a player's move, the
-        sig.update(qsim_step_one=[I, P, P, I], qsim_get=[I, P])   # players' state read, his state saved and loaded
     out = {}
     for name, at in sig.items():
         f = lib[name]                                        # (a new function object: lib's own keeps its ndpointer types)
         f.argtypes, f.restype = at, None
         out[name] = f
-    if hasattr(lib, "qsim_save_one"):
-        for name in ("qsim_save_one", "qsim_load_one"):
-            f = lib[name]
-            f.argtypes, f.restype = [I, P], ctypes.c_int
-            out[name] = f
     return out
 
 
@@ -381,31 +369,6 @@ class World:
     def step_one(self, i, move, angles, msec):
         """one player's move alone, as step() moves him"""
         self.lib.qsim_step_one(int(i), np.ascontiguousarray(move, np.int8), np.ascontiguousarray(angles, np.float32), int(msec))
-
-    def state_size(self):
-        """(qsim5.dll) the bytes of one player's whole movement state (his playerState_t); 0 when the library has no save and load"""
-        if not hasattr(self.lib, "qsim_save_one") or self.n < 1:      # (nothing kept on the world: the game's state is the same with or
-            return 0                                                   # without the call)
-        return int(self.lib.qsim_save_one(0, None))
-
-    def save_one(self, i, buf):
-        """(qsim5.dll) player i's whole movement state (every flag, timer and the command time) copied into buf, a writable C-contiguous
-        uint8 array of at least state_size() bytes the caller holds; nothing else is read or written. -> the bytes written"""
-        if not (buf.flags.c_contiguous and buf.flags.writeable and buf.dtype == np.uint8 and buf.nbytes >= self.state_size()):
-            raise ValueError("qsim save_one: buf must be a writable C-contiguous uint8 array of state_size() bytes")
-        out = int(self.lib.qsim_save_one(int(i), buf.ctypes.data))
-        if out == 0:
-            raise IndexError("qsim save_one: no player {}".format(i))
-        return out
-
-    def load_one(self, i, buf):
-        """(qsim5.dll) player i's whole movement state put back from buf (as save_one wrote it); nothing else is written"""
-        if not (buf.flags.c_contiguous and buf.dtype == np.uint8 and buf.nbytes >= self.state_size()):
-            raise ValueError("qsim load_one: buf must be a C-contiguous uint8 array of state_size() bytes")
-        out = int(self.lib.qsim_load_one(int(i), buf.ctypes.data))
-        if out == 0:
-            raise IndexError("qsim load_one: no player {}".format(i))
-        return out
 
     def knockback_t(self, i, kick, t):
         """(KNOCK_QL) the kick with a no-friction time of t ms as given (0: none; no 50 ms floor), at most 200"""

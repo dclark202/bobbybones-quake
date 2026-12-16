@@ -47,7 +47,7 @@ def main():
     R_, E_, S_ = 2 * len(tb["row"]), 2 * len(tb["erow"]), 2 * len(tb["sit"])
     trow, terow, tsit = torch.rand(T, n, 9, R_), torch.rand(T, n, 9, E_), torch.rand(T, n, S_)
     town = torch.rand(T, n, on.side.n_town) if on.side.n_town else None
-    efp_r = torch.zeros(T, n, 9, 2)
+    efp_r = torch.zeros(T, n, 9, 1)
     wpn = torch.tensor([2, 1, 0, 4, 2, 1, 2, 0])[None].expand(T, n)       # lightning, rail, rockets, shotgun ...
     ih = int(on.side.cfg["in_hand"])
     trow[..., ih] = 0.0

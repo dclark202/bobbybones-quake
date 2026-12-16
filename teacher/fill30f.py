@@ -4,22 +4,15 @@ the trainer's rollout, the checks and the server alike, CLAUDE.md rule 9).
 
 1. fill(): the brain's readouts of its last tick written into the placeholders of the game's situation block (`sit`, `sit_known`,
    game/situation.py BRAIN, by name) and of the enemy's rows (`erows`, `erows_known`, game/enemy_rows.py: "the brain's belief: in his
-   possession", "... his ammo for it"), value and known flag. Not filled here: the every-frame part's 18 columns ("the worth of ...",
-   "a shot now would hit with ...": stage S4a's), left as the game made them.
-2. The price of a missing weapon (the card's 2f and 3e; 3.0g's card section 3): a fading average per seat and weapon (rocket launcher,
-   railgun, lightning gun) of the every-frame part's worth answer for a weapon he lacks (3.0g G3: its value less his best owned weapon's,
-   in pay units, learnt from the copies; never the truth). It feeds the item picker and the fight lever as an input only.
-   Added to and faded only on frames in a fight (alive, the enemy in view; 3.0g H3: before, it was faded on every alive frame and fed on
-   a fifth of them, so it shrank toward zero between fights), by RHO (a minute of fighting: exp(-0.025 / 60) a frame), carried
-   unchanged through the frames out of a fight and his deaths, 0 at a game's start. The input is zero for a weapon he has with ammo,
-   or the map lacks. It is fed from the copies (credit30g.worth_targets: owned and gift alike, a moment with no main weapon counted
-   against his real play).
-3. The stack he was short by (2g, ANSWERS 9): from his belief, the brain's predicted margin of the fight (the tracker's "margin") held at
-   the frame a fight he lost closes (game/ledger.py: the fight opened and closed by his own delayed senses), max(0, - margin); the same
-   fading average.
-4. The item picker's and the fight lever's seat numbers (head2_np.X30F_SEAT, fightnet.X30F_SEAT), in their units, rounded to half
+   possession", "... his ammo for it"), value and known flag. Not filled here: the every-frame part's 9 columns ("a shot now would hit
+   with ...": stage S4a's), left as the game made them.
+2. The stack he was short by (2g, ANSWERS 9): from his belief, the brain's predicted margin of the fight (the tracker's "margin") held at
+   the frame a fight he lost closes (game/ledger.py: the fight opened and closed by his own delayed senses), max(0, - margin); a fading
+   average per seat, faded by RHO (a minute of play: exp(-0.025 / 60) a frame) on every alive frame, 0 at a game's start.
+3. The item picker's and the fight lever's seat numbers (head2_np.X30F_SEAT, fightnet.X30F_SEAT), in their units, rounded to half
    precision where the network reads them; (3.0g H3) the item picker's with the big three's pads from his own item belief (the game's
    pad_belief, given by the driver), by the names its layout holds.
+(3.0g-nc deleted the price of a missing weapon: the every-frame part's worth answer it was fed from is deleted with the copies.)
 Numpy throughout (the seat runner's arrays); nothing here draws a random number."""
 import math
 
@@ -27,8 +20,6 @@ import numpy as np
 
 DT = 0.025
 RHO = math.exp(-DT / 60.0)                                  # a minute of play
-PRICE_W = (0, 1, 2)                                          # the rocket launcher, the railgun, the lightning gun (the game's WEAPONS order)
-PRICE_U = 1.0                                                # (3.0g G3) the price as read: pay units, clipped to -4 .. 4
 SHORT_U = 100.0                                              # the stack short as read: lethal points / 100, clipped to 0 .. 4
 IN_CLIP = 4.0
 EN_TARGET, MH_TARGET, RA_TARGET = 8, 1, 2                   # (the game's INTENTS: "EN", "MH", "RA"; a test holds them equal)
@@ -140,23 +131,7 @@ def fill(sit, sit_known, erows, erows_known, ans, known, seen, yaw_now, pitch_no
     return sit, sit_known, erows, erows_known
 
 
-# ---- the price of a missing weapon and the stack he was short by: fading averages per seat
-
-
-def lacks(has, ammo):
-    """[n, 9] bool: he lacks the weapon (not owned, or owned with no ammo; the gauntlet never)"""
-    has, ammo = np.asarray(has, bool), np.asarray(ammo, np.float64)
-    out = ~has | (ammo < 1.0)
-    out[:, 8] = False
-    return out
-
-
-def price_feed(est, has, ammo):
-    """[n, 3] this frame's feed of the price of the rocket launcher, railgun, lightning gun: for a weapon he lacks, the every-frame part's
-    worth answer est [n, 9] (3.0g G3: its value less his best owned weapon's, pay units), else 0"""
-    est = np.asarray(est, np.float64)
-    lk = lacks(has, ammo)
-    return np.stack([np.where(lk[:, w], est[:, w], 0.0) for w in PRICE_W], 1)
+# ---- the stack he was short by: a fading average per seat
 
 
 def fade_step(state, add, fade, on, game_start):
@@ -172,26 +147,6 @@ def fade_step(state, add, fade, on, game_start):
     return st + np.where(on[ex], (1.0 - RHO) * np.asarray(add, np.float64), 0.0)
 
 
-def map_has(env):
-    """[n, 3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (the game's items, item_def: ("wp", weapon))"""
-    ws = {int(d[1]) for d in env.item_def if d[0] == "wp"}
-    return np.tile(np.array([w in ws for w in PRICE_W], bool), (env.n, 1))
-
-
-def price_step(state, est, has, ammo, alive, in_view, game_start):
-    """[n, 3] the price's state after this frame: fed and faded on the frames in a fight only (alive, the enemy in view; 3.0g H3), held
-    unchanged on every other frame"""
-    fight = np.asarray(alive, bool) & np.asarray(in_view, bool)
-    return fade_step(state, price_feed(est, has, ammo), fight, fight, game_start)
-
-
-def price_input(state, has, ammo, map_has):
-    """[n, 3] the price as his inputs read it (damage points): the state where he lacks the weapon and the map has it (map_has [n, 3]), else
-    0"""
-    lk = lacks(has, ammo)[:, list(PRICE_W)]
-    return np.where(lk & np.asarray(map_has, bool), np.asarray(state, np.float64), 0.0)
-
-
 def short_step(state, lost_now, margin_pred, alive, game_start):
     """[n] the stack he was short by after this frame: where a fight he lost closes on this frame (lost_now: game/ledger.py's), the brain's
     predicted margin held from its last tick (margin_pred, lethal points, + his) gives max(0, - margin_pred); faded on every alive frame
@@ -199,17 +154,16 @@ def short_step(state, lost_now, margin_pred, alive, game_start):
     return fade_step(state, np.maximum(-np.asarray(margin_pred, np.float64), 0.0), alive, lost_now, game_start)
 
 
-def h2_seat(price_in, short, trk, trk_x, pad, names):
+def h2_seat(short, trk, trk_x, pad, names):
     """[n, len(names)] the item picker's seat numbers by name (names: its layout's x30f_seat, a subset of head2_np.X30F_SEAT in any order):
-    the three prices / PRICE_U, the stack short / SHORT_U (each clipped to 0 .. 4), the brain's I die first, he dies first (the
+    the stack short / SHORT_U (clipped to 0 .. 4), the brain's I die first, he dies first (the
     tracker's fo_lose, fo_win), the fight's margin (hundreds / 2: / 200); (3.0g H3) pad [n, 6] the big three's pads from his own item
     belief (the game's pad_belief: believed up, seconds until back / 10, for the rocket launcher, railgun, lightning gun); half
     precision. A name not made here is refused"""
     from teacher import head2_np as h2np
     from teacher import tracker as tracker_
     trk, trk_x = np.asarray(trk, np.float64), np.asarray(trk_x, np.float64)
-    full = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
-                           np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
+    full = np.concatenate([np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
                            trk[:, 5:6], trk[:, 4:5],
                            np.clip(trk_x[:, tracker_.X_MARGIN:tracker_.X_MARGIN + 1] / 2.0, -IN_CLIP, IN_CLIP),
                            np.asarray(pad, np.float64).reshape(len(trk), len(h2np.PAD_SEAT))], 1)
@@ -220,15 +174,14 @@ def h2_seat(price_in, short, trk, trk_x, pad, names):
     return full[:, [seat.index(x) for x in names]].astype(np.float16).astype(np.float32)
 
 
-def lever_seat(price_in, short, sit, sit_known, trk_x):
-    """[n, 37] the lever's seat numbers (fightnet.X30F_SEAT): the prices and the stack short as h2_seat; the situation block's 15 enemy
+def lever_seat(short, sit, sit_known, trk_x):
+    """[n, 34] the lever's seat numbers (fightnet.X30F_SEAT): the stack short as h2_seat; the situation block's 15 enemy
     columns and their known flags; the brain's margin, damage dealt and taken in 5 s (hundreds / 2: / 200), half precision"""
     from teacher import fightnet as fightnet_
     from teacher import tracker as tracker_
     trk_x = np.asarray(trk_x, np.float64)
     E = fightnet_.X30F_ENEMY
-    out = np.concatenate([np.clip(np.asarray(price_in, np.float64) / PRICE_U, -IN_CLIP, IN_CLIP),
-                          np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
+    out = np.concatenate([np.clip(np.asarray(short, np.float64) / SHORT_U, 0.0, IN_CLIP)[:, None],
                           np.asarray(sit, np.float64)[:, :E], np.asarray(sit_known, np.float64)[:, :E],
                           np.clip(trk_x[:, [tracker_.X_MARGIN, tracker_.X_DEALT, tracker_.X_TAKEN]] / 2.0, -IN_CLIP, IN_CLIP)], 1)
     return out.astype(np.float16).astype(np.float32)

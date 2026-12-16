@@ -59,8 +59,8 @@ def _tables_on(env):
     """the side tables on for every seat; the counterfactual labels (stage S2's, not read here) off where the game has the name"""
     import numpy as np
     vals = {"SIDE_TABLES": True}
-    if "COUNTERFACTUALS" in env.SEAT_AIM:
-        vals["COUNTERFACTUALS"] = False
+    if "AIM_LABEL" in env.SEAT_AIM:
+        vals["AIM_LABEL"] = False
     env.set_seat_values(np.arange(env.n), vals)
 
 
@@ -402,7 +402,7 @@ def main():
     torch.set_num_threads(1)
     work = tempfile.mkdtemp(prefix="v3names_")
     conv = os.path.join(work, "start_30f_test.pt")
-    from teacher.train.make_start_30g import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+    from teacher.train.make_start_30gnc import f30_shape  # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
     torch.save(f30_shape(torch.load(os.path.join(main_root, SAVE_30D), weights_only=False, map_location="cpu")), conv)
     import settings
     settings.use(settings.DEFAULT)

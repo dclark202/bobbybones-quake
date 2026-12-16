@@ -64,12 +64,10 @@ class StepRecord:
 class GameStepPart:
     """one frame of the game (step)"""
 
-    def step(self, actions, land=None):
+    def step(self, actions):
         """One frame of the game: its phases in the order a frame runs them. Each phase's docstring says what it reads and what it
         changes; the values one phase hands to a later one go on the step's record (StepRecord, made here, dropped at the end).
-        Returns the inputs by group, the pay, the done flags and info.
-        land: (3.0g G3) None, or a function land(game, rec) called once the frame has played and before the inputs are made (observe):
-        the trainer's copies land there (game/match_copy.py land), so a copy's inputs of its first frame are made from its own state"""
+        Returns the inputs by group, the pay, the done flags and info."""
         self.dice_tick()                                # (3.0g G1a) every match's frame count one more: this frame's dice
         rec = StepRecord()                              # (the frame's values handed from phase to phase)
         rec.actions = actions
@@ -94,10 +92,9 @@ class GameStepPart:
         self._step_respawns_and_deaths(rec)
         self._weapon_split(rec)                              # (3.0e) the weapon readouts (game/weapon_readouts.py; read only)
         self._step_round_ends(rec)
-        self._step_trip_pay(rec)                        # (3.0g H3) the trip to a main weapon he lacks: its potential's change (game_pay_items)
         self._cf_end(rec)                               # (3.0f S2) what happened this frame; the aim grids settled now; the fights that close
         self._step_sight_and_hearing(rec)
-        return self._step_finish(rec, land)
+        return self._step_finish(rec)
 
     def _step_move(self, rec):
         """The engine moves everyone through the frame's substeps (the view turning on the way); then the jump held, the travel
@@ -348,7 +345,7 @@ class GameStepPart:
                         self.item_t[group, item] = respawn_s
         rec.way_gained = points_gained
 
-    def _step_finish(self, rec, land=None):
+    def _step_finish(self, rec):
         """The frame's last pay (pre-aim), the pay's books closed into info, the hand's counters, the truth labels, the inputs.
         Returns the step's value: the inputs by group, the pay, the done flags, info.
         Reads from the step's record: damage_book, died, done, events, fall_dmg, info, reward, state
@@ -378,8 +375,6 @@ class GameStepPart:
             self._ctl_step(rec.done, rec.info["aux"])
         if FIGHT_TRUTH:                                      # (FIGHT_TRUTH) the fight odds' label of the frame FIGHT_D ago (labels only)
             self._fight_step(rec.done, rec.info["aux"], rec.damage_book, rec.died)
-        if land is not None:                                 # (3.0g G3) the copies land here: after the frame, before the inputs
-            land(self, rec)
         obs = self.observe()
         if AWARE_LOG:                                        # (AWARE_LOG) measuring only
             self._aware_log()

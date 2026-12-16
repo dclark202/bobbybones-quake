@@ -138,12 +138,12 @@ class GameSensesHuntPart:
             out[:, col + 12] = gives[place, seats]
         return out
 
-    PAD_W = ("RL", "RG", "LG")                               # (3.0g H3) the big three in the price's order (teacher/fill30f.PRICE_W)
+    PAD_W = ("RL", "RG", "LG")                               # (3.0g H3) the big three in this order (the item picker's pad inputs, the readouts)
     PAD_BACK_U = 10.0                                        # (3.0g H3) "seconds until it is back" as read: seconds / 10 (a weapon's 5 s: 0.5)
 
     def pad_belief(self):
         """(3.0g H3; BUILD.md "The second build", H3: the item picker's facts) [n, 6] float32: for the rocket launcher, the railgun and
-        the lightning gun (the price's order), "the pad is believed up" (1 / 0) and "seconds until it is back" (/ PAD_BACK_U, at most 3; 0
+        the lightning gun (PAD_W's order), "the pad is believed up" (1 / 0) and "seconds until it is back" (/ PAD_BACK_U, at most 3; 0
         when believed up), from his own item belief (bel_t: the seconds since he knew it taken, by sight and hearing, ITEM_BELIEF; the
         same belief the yellow armors' timers and his chosen item's "is up" read): believed up where those seconds reach its respawn
         time (99: seen up, or nothing known); a weapon with several pads: believed up when any is, back in the least. 0 and 0 where
@@ -169,7 +169,7 @@ class GameSensesHuntPart:
         return out
 
     def pad_truth(self):
-        """(3.0g H3, the readouts only) [n, 3] bool: the big three's pads up now, the truth (the price's order; any of a weapon's pads), and
+        """(3.0g H3, the readouts only) [n, 3] bool: the big three's pads up now, the truth (PAD_W's order; any of a weapon's pads), and
         [3] bool: the map has one"""
         n = self.n
         m = np.arange(n) // (self._others_arr().shape[1] + 1)

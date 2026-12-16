@@ -30,7 +30,7 @@ The 3.0d readouts the check adds (checks/d30_readouts.py) read each frame throug
 
 (3.0f) A save whose side part plays (teacher/side30f.py; Policy.plays_f30) runs its seats through THE ONE SEAT RUNNER
 (teacher/seat30f.py SeatRunner, the trainer's rollout's and the server's too: rule 9): the frame's side tables with the brain's placeholders
-filled from its last tick (SeatRunner.tables), read in its step; after the step the price of a missing weapon and the stack he was short by
+filled from its last tick (SeatRunner.tables), read in its step; after the step the stack he was short by
 (after_step); the brain's shot count (the game's fr_shot) in the brain's frame and, at its tick, the brain's answers held (tick); the item
 picker's item facts at its tick (h2_seat), the lever's fight facts at a keep reading (lever_seat).
 The driver gives each frame the deaths of the step before (TorchSeats.frame's died, the game's truth row "died": seat30f.died_of) beside
@@ -105,7 +105,7 @@ F30_OUT = ("sf", "click_base", "efp", "efp_r", "chooser", "held")   # (3.0f) wha
 
 
 class _Step(torch.nn.Module):
-    """net.step as the trace sees it: every argument a tensor, the item picker's six adds given one by one, (3.0e, change 19) the targets
+    """net.step as the trace sees it: every argument a tensor, the item picker's five adds given one by one, (3.0e, change 19) the targets
     that lead nowhere, then (3.0f) the side tables one by one (three, or four with his own facts); -> (his logits, his memory after the
     frame, what the movement part's gate and motor added to his logits, and for a 3.0f network the tensors of net.f30 in F30_OUT's order)"""
 
@@ -113,8 +113,8 @@ class _Step(torch.nn.Module):
         super().__init__()
         self.net = net
 
-    def forward(self, x, h, xl, bt, g0, g1, g2_, g3, g4, g5, ab, *side):
-        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=(g0, g1, g2_, g3, g4, g5), value=False, absent=ab,
+    def forward(self, x, h, xl, bt, g0, g1, g2_, g3, g4, ab, *side):
+        lg, _, h2 = self.net.step(x, h, xl=xl, bt=bt, g2=(g0, g1, g2_, g3, g4), value=False, absent=ab,
                                   side=tuple(side) if side else None)
         if not side:
             return lg, h2, self.net.legs_add
@@ -178,8 +178,8 @@ class TracedStep:
         return lg, h2
 
     def _make(self, x, h, xl, bt, g2, ab, side=()):
-        if any(t is None for t in (x, h, xl, bt, ab)) or g2 is None or len(g2) != 6 or any(t is None for t in g2):
-            self._drop("the trace needs every argument given (xl, bt, the item picker's six adds and the targets that lead nowhere)")
+        if any(t is None for t in (x, h, xl, bt, ab)) or g2 is None or len(g2) != 5 or any(t is None for t in g2):
+            self._drop("the trace needs every argument given (xl, bt, the item picker's five adds and the targets that lead nowhere)")
             return
         try:
             with warnings.catch_warnings():
@@ -286,8 +286,6 @@ class TorchSide:
         self.last_logits = self.last_target_logits = self.last_legs_add = self.last_side = None
         self.traced = TracedStep(self.net) if trace else None   # (trace: the server's; the checks play the eager step)
         self.f30 = self.net.plays_f30()                       # (3.0f) its side part plays: it reads the side tables (side30f.pack)
-        if self.f30:                                          # (the price's columns of his rows, by name)
-            self.own_ix, self.ammo_ix = seat30f.owned_ammo_ix(self.net.side.cfg["tables"])
         self.n = 0
 
     # ---- the driver's calls
@@ -331,9 +329,9 @@ class TorchSide:
         self.runner = None                                    # (3.0f) the one seat runner (TorchSeats.start makes it with the map's weapons)
         self.f30_in = None                                    # (3.0f) the frame's game numbers for the runner (TorchSeats.frame)
 
-    def start_f30(self, map_has):
-        """(3.0f) a game's start: a fresh seat runner for its seats (map_has [n, 3]); the first frame is a game's start"""
-        self.runner = seat30f.SeatRunner(self.n, map_has)
+    def start_f30(self):
+        """(3.0f) a game's start: a fresh seat runner for its seats; the first frame is a game's start"""
+        self.runner = seat30f.SeatRunner(self.n)
         self.gs = np.ones(self.n, bool)
 
     def norm(self, obs):
@@ -364,9 +362,8 @@ class TorchSide:
                                     **({"side": sd_} if self.f30 else {}))
             zl = h
             self.last_legs_add = net.legs_add
-            if self.f30:                                      # (3.0f) the price fed by the every-frame part's answers as read; the stack short
-                R_.after_step(net.f30["efp_r"].float().cpu().numpy(), side[0], self.own_ix, self.ammo_ix, F_["alive"], F_["in_view"],
-                              self.gs, F_["lost"])
+            if self.f30:                                      # (3.0f) the stack he was short by
+                R_.after_step(F_["alive"], self.gs, F_["lost"])
             s_keep = self.H2S.s
             if bool(self.k_r.any()):                          # the lever at a keep reading (the frame after the item picker's tick), as the
                 r_ = torch.nonzero(self.k_r).squeeze(1)        # rollout: the brain's state of its tick, the tracker's readouts, his inputs,
@@ -485,8 +482,8 @@ class TorchSeats:
             env.set_brain_g(g_)
         for seats, pol in self.sides:
             pol.start(len(seats))
-            if getattr(pol, "f30", False):                    # (3.0f) the one seat runner of its seats, the map's weapons (seat30f.map_has)
-                pol.start_f30(np.tile(seat30f.map_has(env), (len(seats), 1)))
+            if getattr(pol, "f30", False):                    # (3.0f) the one seat runner of its seats
+                pol.start_f30()
         self.lean = torch.zeros(n, 2, dtype=torch.float64, device=self.dev)
         self.first = True
 
@@ -526,10 +523,9 @@ class TorchSeats:
             for seats, pol in self.sides:
                 if getattr(pol, "f30", False):
                     pol.runner.end_life(gone_[seats])        # (a death or a game's end: the brain's answers no longer known, as the rollout)
-                    pol.gs = pol.gs | gs_[seats]             # (a game's start: the price's and the stack's reset)
+                    pol.gs = pol.gs | gs_[seats]             # (a game's start: the stack's reset)
                     pol.f30_in = dict(A=seat30f.game_arrays(env, seats), yaw=yaw_[seats], pitch=pit_[seats], lost=lost_[seats],
                                       shots=None if shots_ is None else shots_[seats], alive=np.asarray(env.hp[:n])[seats] > 0,
-                                      in_view=np.asarray(env.visible, bool)[:n][seats],
                                       pad=seat30f.pad_belief(env, seats))   # (3.0g H3: the item picker's pads, his own item belief)
         grp = []
         for i, (seats, pol) in enumerate(self.sides):

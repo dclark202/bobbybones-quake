@@ -163,7 +163,7 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.RUN_MINUTES = settings30.minutes_to(ctx.RUN["run"]["until"])
     ctx.UPD_DONE0 = settings30.start_records(out) + ctx.RU0  # (the network's updates in all, its start's and this run's: the save's clock)
     ctx.H2FZ = h2frz_.Freeze(pol.head2, window=a.h2_choice_warm, done0=ctx.UPD_DONE0, freeze=bool(a.h2_freeze),
-                             wfreeze=True, seed=4057)        # (the head's weapon scores held for good: their add, head2.wadd, is 0)
+                             wfreeze=True, seed=4057)        # (the head's weapon part's input layer, winp, held for good: it is 0)
     ctx.log = open(os.path.join(out, "metrics.jsonl"), "a", encoding="utf-8")
     ctx.WAY_STORE, ctx.WAY_KEEP, ctx.WAY_MIN = {}, 50, int(a.way_trips_min)
     ctx.MAP_KEYS = ("players", "visible", "frags", "suicides", "pick_wp", "pick_mega", "pick_ra", "pick_ar", "stack_frames",
@@ -194,7 +194,6 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.RF_T0, ctx.RF_LAST, ctx.RF_OPP = float(a.rule_fade_start), [None], [0.0]
     ctx.CHECKED = set()
     ctx.CARRY = dict(obs=ctx.obs, wrows=ctx.wrows, waim=ctx.waim, tabsent=ctx.tabsent, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
-                     truth=ctx.truth,
                      h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl,
                      fing=Fingers([f_["fingers"] for f_ in ctx.first]),
                      dice=SeatDice.of(np.concatenate([f_["dice"] for f_ in ctx.first]), device=dev),   # (3.0g G1a: the seats' dice)
@@ -203,7 +202,7 @@ def _setup_h2_gates_and_carry(ctx):
                      tok=btoken_.Token(ctx.N, ctx.BTOK_L), btg=ctx.BTOK_G[0], rfg=ctx.RF_G[0],
                      tmg=ctx.TURN_MID_G[0],
                      bs=belief_.State(ctx.N, ctx.BEL_L, dev),
-                     f30=ctx.f30, f30_map_has=ctx.f30_map_has)       # (3.0f, stage S5: the side tables of the first frame; the maps' weapons)
+                     f30=ctx.f30)                                    # (3.0f, stage S5: the side tables of the first frame)
     if hasattr(pol.head2.trk, "x30f"):                      # (3.0f S4b) the tracker's new readouts: the frames of their 5 s windows
         from teacher import tracker as tracker_
         ctx.TRK30F_HIST = tracker_.History30f(ctx.N, int(ctx.H2L["trk22"]["h_near"]) + 2 * ctx.T + tracker_.FIGHT_W + 4 * ctx.BK)
@@ -214,9 +213,3 @@ def setup_heads(ctx):
     _setup_win_value_and_rings(ctx)
     _setup_slowplan_and_fight(ctx)
     _setup_h2_gates_and_carry(ctx)
-    from teacher.train import copies30g                      # (3.0g G2) the copy slots marked in the workers, the copies' manager
-    copies30g.setup(ctx)
-    from teacher.train import critic30g                      # (3.0g G3) the critic that sees the truth (training only), where copies play
-    critic30g.setup(ctx)
-    from teacher.train import credit30g                      # (3.0g H3) the gift copies' measure of the main weapons' worth (the trip's pay)
-    credit30g.trip_setup(ctx)

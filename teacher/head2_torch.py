@@ -69,13 +69,10 @@ def make_module(L, seed=4044):
                         tau = 1.0 + torch.rand(S) * (tmax - 1.0)
                     self.gru.bias_ih[S:2 * S] = torch.log((tau - 1.0).clamp(min=1e-3))
                     self.gru.bias_hh[S:2 * S] = 0.0
-            if L.get("weapon"):                              # (1.5a) the weapon part: zeros here (after the draws above: their stream as before)
-                self.winp = nn.Linear(int(L["widths"]["wobs"]), int(L["inp"]))
-                self.wsc = nn.Linear(S, int(L["weapon"]))
-                for l_ in (self.winp, self.wsc):
-                    nn.init.zeros_(l_.weight)
-                    nn.init.zeros_(l_.bias)
-                self.register_buffer("wadd", torch.zeros(()))
+            if L.get("weapon"):                              # (1.5a) the weapon part's inputs: zeros here (after the draws above: their stream
+                self.winp = nn.Linear(int(L["widths"]["wobs"]), int(L["inp"]))   # as before). (3.0g-nc: its weapon scores wsc and their add
+                nn.init.zeros_(self.winp.weight)                                 # wadd, 0 in every save 3.0d on plays, deleted)
+                nn.init.zeros_(self.winp.bias)
             if x30f_width(L):                                # (3.0f S4b) the item facts' layer, at zero (no draw: the stream as before)
                 with torch.random.fork_rng(devices=[]):
                     self.xinp = nn.Linear(x30f_width(L), int(L["inp"]))
@@ -101,8 +98,6 @@ def make_module(L, seed=4044):
                 state_dict[prefix + "add"] = torch.zeros(())
             if prefix + "held_g" not in state_dict:          # (2.1c) no held-draw share in the file: 0 (the lock rule)
                 state_dict[prefix + "held_g"] = torch.zeros(())
-            if L.get("weapon") and prefix + "wadd" not in state_dict:     # (1.5a) no add in the file: 0
-                state_dict[prefix + "wadd"] = torch.zeros(())
             super()._load_from_state_dict(state_dict, prefix, *args, **kw)
 
     with torch.random.fork_rng(devices=[]):
@@ -148,8 +143,8 @@ def feats(L, brain=None, trk=None, trz=None, ahead=None, ctrl=None, obs=None, ha
 
 
 def has_weapon(mod):
-    """(1.5a) the module has the weapon part"""
-    return mod is not None and hasattr(mod, "wsc")
+    """(1.5a) the module has the weapon part's inputs (winp)"""
+    return mod is not None and hasattr(mod, "winp")
 
 
 def has_x30f(mod):
@@ -211,7 +206,6 @@ class State:
         self.plan = torch.zeros(n, int(L["plan"]), device=dev)
         self.bias = torch.zeros(n, int(L["n_target"]), device=dev)
         self.raw = torch.zeros(n, int(L["n_target"]), device=dev)     # (b1.4a) its own target choice, held as the bias is
-        self.wraw = torch.zeros(n, int(L["weapon"]), device=dev) if L.get("weapon") else None   # (1.5a) its weapon scores, held so
         if L.get("cmb") or L.get("fire"):                    # (the combat order and the fire push: cut W-073, in no save 3.0d plays)
             raise ValueError("the item picker's layout has the combat order or the fire push: 3.0c's network has neither")
 
@@ -223,15 +217,12 @@ class State:
             p, b = outs(mod, self.s)
             self.plan, self.bias = p * self.valid[:, None], b * self.valid[:, None]
             self.raw = mod.target(self.s) * self.valid[:, None]
-            if self.wraw is not None and has_weapon(mod):
-                self.wraw = mod.wsc(self.s) * self.valid[:, None]
 
     def adds(self, mod):
         """(what the hands' fast GRU input gets, what the intention's logits get, the mix k [n, 1], the head's own choice, the
-        add [n, 1], (1.5a) what the weapon key's logits get [n, weapon] or None) on this frame"""
+        add [n, 1]) on this frame"""
         return (mod.gate * mod.plan_in(self.plan) * self.valid[:, None], self.bias, mod.mix * self.valid[:, None], self.raw,
-                mod.add * self.valid[:, None],
-                mod.wadd * self.valid[:, None] * self.wraw if (self.wraw is not None and has_weapon(mod)) else None)
+                mod.add * self.valid[:, None])
 
     def tick(self, mod, u):
         import torch
@@ -239,8 +230,6 @@ class State:
         self.valid = torch.ones_like(self.valid)
         self.plan, self.bias = outs(mod, self.s)
         self.raw = mod.target(self.s)
-        if self.wraw is not None and has_weapon(mod):
-            self.wraw = mod.wsc(self.s)
 
     def reset(self, d):
         k = 1.0 - d
@@ -249,14 +238,12 @@ class State:
         self.plan = self.plan * k[:, None]
         self.bias = self.bias * k[:, None]
         self.raw = self.raw * k[:, None]
-        if self.wraw is not None:
-            self.wraw = self.wraw * k[:, None]
 
     def snap(self):
         return self.s.clone(), self.valid.clone()
 
 
-def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=None):
+def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False):
     """the learning step over a rollout's whole sequences, the same numbers as the rollout's State frame by frame:
       U   [J, B, u]  the ticks' inputs as stored (J = T / every; tick j on frame j every + every - 1)
       dn  [T, B]     1 - done (a reset after that frame)
@@ -264,32 +251,12 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=N
     -> dict gin [T, B, enc] (into the fast GRU's input), bias [T, B, n_target], s_held [T, B, size] (the state each frame's
     outputs read; zeros after a reset), alive [T, B], s [J, B, size], plan [J + 1, B, plan] (the held plans: the rollout's
     own first), raw [T, B, n_target] (b1.4a: its own target choice), k [T, B, 1] (the mix where it has a state), a [T, B, 1]
-    (1.3b: the add where it has a state), w [T, B, weapon] (1.5a: wadd x its weapon scores where it has a state; None without).
-      restart  (3.0g G3) None, or (t [k], b [k], s [k, size], valid [k]): player b's state restarted on frame t (a copy's start, after a
-            reset on the frame before) from the state and valid flag its source held there (State's rows, before that frame's tick): the
-            frames t .. the segment's tick read it (alive: valid, then no reset since t), and the segment's tick starts from it"""
+    (1.3b: the add where it has a state)"""
     import torch
     T, B = dn.shape
     K = int(L["every"])
     assert T % K == 0, (T, K)
     J = T // K
-    if restart is not None and len(restart[0]) == 0:
-        restart = None
-    if restart is not None and fast:
-        raise ValueError("the item picker's restarts at a copy's start are made by the frame-by-frame path (fast=False)")
-    if restart is not None:
-        rt_ = [int(x) for x in restart[0].tolist()]
-        rb_ = [int(x) for x in restart[1].tolist()]
-        rS_ = restart[2].to(s0.device, s0.dtype)
-        rV_ = restart[3].to(v0.device, v0.dtype)
-        by_j = {}                                            # (3.0g G4: two copies started on one seat inside one segment, the
-        last_ = {}                                           # first ended before the second: the segment's tick starts from the
-        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):        # later one's state alone; on the card index_copy with a repeated row
-            k_ = (t_ // K, b_)                               # kept either, the learner's item picker then differing from the played)
-            if k_ not in last_ or t_ > rt_[last_[k_]]:
-                last_[k_] = r_
-        for (j_, _b), r_ in last_.items():
-            by_j.setdefault(j_, []).append(r_)
     if fast:
         upre = pre(mod, U)                                       # [J, B, size] in one batched GEMM
         G = torch.cat([torch.ones_like(v0)[None], dn[:-1]], 0).view(J, K, B)
@@ -313,14 +280,7 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=N
         for j in range(J):
             f0 = j * K
             keep = dn[max(f0 - 1, 0):f0 + K - 1].prod(0)       # no reset since the last tick (the rollout's start: s0 is after it)
-            s_in = s * keep[:, None]
-            if restart is not None and j in by_j:            # (3.0g G3) a copy's start inside this segment: its stored state, kept
-                rr_ = by_j[j]                                # since (no reset from its frame to the tick's)
-                bi_ = torch.as_tensor([rb_[r_] for r_ in rr_], device=s0.device)
-                kp_ = torch.stack([dn[rt_[r_]:f0 + K - 1, rb_[r_]].prod() if rt_[r_] < f0 + K - 1 else dn.new_ones(())
-                                   for r_ in rr_])
-                s_in = s_in.index_copy(0, bi_, rS_[rr_] * kp_[:, None].to(s_in.dtype))
-            s = mod.gru(pre(mod, U[j]), s_in)
+            s = mod.gru(pre(mod, U[j]), s * keep[:, None])
             S_l.append(s)
         St = torch.stack(S_l)                                    # [J + 1, B, size]: the state each segment's frames read
         P, Bi = outs(mod, St)
@@ -331,40 +291,15 @@ def seq(mod, L, U, dn, s0, v0, plan_grad=0.0, gru_fn=None, fast=False, restart=N
             al.append(torch.cumprod(g, 0))
         alive = torch.cat(al, 0)                                 # [T, B]
     idx = torch.arange(T, device=dn.device) // K
-    if restart is not None:                                  # (3.0g G3) the frames from a copy's start to its segment's tick read the
-        fr_, bb_, rr2_ = [], [], []                          # stored state: alive = its valid flag, then no reset since
-        for r_, (t_, b_) in enumerate(zip(rt_, rb_)):
-            f1_ = (t_ // K) * K + K
-            f1_ = min([f1_] + [t2_ for t2_, b2_ in zip(rt_, rb_) if b2_ == b_ and t_ < t2_ < f1_])   # (G4: up to a later restart
-            fr_ += list(range(t_, f1_))                                                            # of the seat, which has its frames)
-            bb_ += [b_] * (f1_ - t_)
-            rr2_ += [r_] * (f1_ - t_)
-            g_ = torch.cat([rV_[r_:r_ + 1].to(dn.dtype), dn[t_:f1_ - 1, b_]], 0)
-            alive = alive.clone() if r_ == 0 else alive
-            alive[t_:f1_, b_] = torch.cumprod(g_, 0).to(alive.dtype)
-        fr_t = torch.as_tensor(fr_, device=dn.device)
-        bb_t = torch.as_tensor(bb_, device=dn.device)
-        rr_t = torch.as_tensor(rr2_, device=dn.device)
-        Pr_, Br_ = outs(mod, rS_)
     am = alive[..., None]
-    if restart is not None:
-        def _at(full, part):                                 # per-frame [T, B, ...] with the restarted frames' rows from part [k, ...]
-            out_ = full.clone()
-            out_[fr_t, bb_t] = part[rr_t].to(out_.dtype)
-            return out_
-        Pf = _at(P[idx], Pr_) * am
-        Sh = _at(St[idx], rS_) * am
-        Bi_f = _at(Bi[idx], Br_) * am
-    else:
-        Pf = P[idx] * am
+    Pf = P[idx] * am
     if plan_grad != 1.0:                                     # (the gradient into the head through the plan, times plan_grad)
         Pf = Pf.detach() + plan_grad * (Pf - Pf.detach()) if plan_grad > 0 else Pf.detach()
     gin = mod.gate * mod.plan_in(Pf) * am
-    if restart is None:
-        Sh = St[idx] * am
-        Bi_f = Bi[idx] * am
+    Sh = St[idx] * am
+    Bi_f = Bi[idx] * am
     return dict(gin=gin, bias=Bi_f, s_held=Sh, alive=alive, s=St[1:], plan=P, raw=mod.target(Sh) * am, k=mod.mix * am,
-                a=mod.add * am, w=(mod.wadd * am * mod.wsc(Sh)) if has_weapon(mod) else None)
+                a=mod.add * am)
 
 
 def add_bias(lg, bias, i0):

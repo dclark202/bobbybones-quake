@@ -34,10 +34,10 @@ def _make_load_net(ctx):
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
                 sd["head2." + k_] = torch.zeros_like(v_) if k_.startswith(("plan_in.", "target.", "gate")) else v_
-        if head2_.has_weapon(getattr(net, "head2", None)) and "head2.wsc.weight" not in sd:
+        if head2_.has_weapon(getattr(net, "head2", None)) and "head2.winp.weight" not in sd:
             sd = dict(sd)
             for k_, v_ in net.head2.state_dict().items():
-                if k_.startswith(("winp.", "wsc.", "wadd")):
+                if k_.startswith("winp."):
                     sd["head2." + k_] = torch.zeros_like(v_)
         h2n_ = getattr(net, "head2", None)
         if h2n_ is not None and getattr(h2n_, "out", None) is None and any(str(k_).startswith("head2.out.") for k_ in sd):
@@ -50,8 +50,6 @@ def _make_load_net(ctx):
                                                    if n_.startswith(("plan_in.", "target."))))
                 or ((float(net.head2.mix) > 0 or float(net.head2.add) > 0)
                     and any(float(p_.abs().sum()) > 0 for n_, p_ in net.head2.named_parameters() if n_.startswith("target.")))
-                or (head2_.has_weapon(net.head2) and float(net.head2.wadd) > 0
-                    and any(float(p_.abs().sum()) > 0 for n_, p_ in net.head2.named_parameters() if n_.startswith("wsc.")))
             )
 
     return load_net
@@ -113,14 +111,14 @@ def _setup_opt_groups(ctx):
     def h2_group():
         if ctx.H2 and not ctx.H2_GROUP[0]:
             opt.add_param_group({"params": [p_ for n_, p_ in pol.head2.named_parameters()
-                                            if not n_.startswith(("winp.", "wsc.", "plan.", "trk.", "xinp."))],   # (their own groups or Adams)
+                                            if not n_.startswith(("winp.", "plan.", "trk.", "xinp."))],   # (their own groups or Adams)
                                  "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             ctx.GROUP_NAMES.append("h2")
             ctx.H2_GROUP[0] = True
 
     def wpn_group():
         if ctx.WPN and not ctx.WPN_GROUP[0]:
-            opt.add_param_group({"params": list(pol.head2.winp.parameters()) + list(pol.head2.wsc.parameters()),
+            opt.add_param_group({"params": list(pol.head2.winp.parameters()),
                                  "lr": a.lr * a.head2_lr_scale, "lr_scale": a.head2_lr_scale})
             ctx.GROUP_NAMES.append("wpn")
             ctx.WPN_GROUP[0] = True
@@ -197,18 +195,9 @@ def _resume_checkpoint(ctx):
 
 
 def _f30_start(ctx):
-    """(3.0f, stage S5; BUILD.md ANSWERS 5, card 3f) the old weapon rows held: their Adam first moments zeroed (with no gradient reaching
-    them they then never move); the anchors of the pulls toward where each part started: the file's own (saved "f30_anchor") where it holds
+    """(3.0f, stage S5; card 3f) the anchors of the pulls toward where each part started: the file's own (saved "f30_anchor") where it holds
     them, else the weights as loaded (the run's start)"""
-    pol, opt = ctx.pol, ctx.opt
-    from teacher import side30f as SF_
-    st_ = opt.state.get(pol.pi.weight)
-    with torch.no_grad():
-        for p_ in (pol.pi.weight, pol.pi.bias):
-            m_ = opt.state.get(p_, {}).get("exp_avg")
-            if m_ is not None:
-                m_[SF_.HAND_O:SF_.HAND_O + SF_.HAND_D].zero_()
-    del st_
+    pol = ctx.pol
     anc = getattr(ctx, "F30_ANCHOR_CK", None) or {}
     ctx.F30_ANCHOR = {}
     for n_, p_ in pol.named_parameters():
@@ -217,11 +206,11 @@ def _f30_start(ctx):
             ctx.F30_ANCHOR[n_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(p_.shape)
                                   else p_.detach().clone())
     for n_, p_ in (("pi.weight", pol.pi.weight), ("pi.bias", pol.pi.bias)):   # (3.0g H1) the policy's turn and pitch rows' start (their
-        for k_, rows_ in ((G30_PI_ANCHOR[n_], PI_AIM_ROWS), (G30_WKEY_ANCHOR[n_], WKEY_ROWS)):   # pull) and its frozen weapon key rows'
-            r_ = p_.detach()[rows_]                          # (the readout of their distance from the start: 0)
-            a_ = anc.get(k_)
-            ctx.F30_ANCHOR[k_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(r_.shape)
-                                  else r_.clone())
+        k_ = G30_PI_ANCHOR[n_]                               # pull)
+        r_ = p_.detach()[PI_AIM_ROWS]
+        a_ = anc.get(k_)
+        ctx.F30_ANCHOR[k_] = (a_.to(p_.device, p_.dtype).clone() if a_ is not None and tuple(a_.shape) == tuple(r_.shape)
+                              else r_.clone())
 
 
 # (3.0f, stage S5; card 3f, BUILD.md ANSWERS 3) the parts a signal reached that pay a pull toward where they started (decoupled, after each
@@ -240,12 +229,9 @@ G30_AIM_PULL_PFX = ("move_aim.aim.", "move_aim.wrow.aim_in", "move_aim.wrow.aim_
 # they started: p -= lr x g30_fire_pull x (p - its start), after each step, every step)
 G30_FIRE_PULL_PFX = ("move_aim.fire.", "move_aim.wrow.fire_in", "move_aim.wrow.fire_w", "move_aim.wrow.fire_b")
 # (3.0g H1) the policy's last layer's turn and pitch rows (outputs 3 and 4: rows 9 .. 104) pulled toward where they started at
-# g30_pi_aim_pull, every step; their start kept in F30_ANCHOR under these names (not a parameter's name: no other rule reads them). The
-# weapon key rows (HAND_O .. HAND_O + HAND_D) are frozen (ppo_epoch30.freeze_rows); their start is kept for the readout of their distance
+# g30_pi_aim_pull, every step; their start kept in F30_ANCHOR under these names (not a parameter's name: no other rule reads them)
 PI_AIM_ROWS = slice(9, 105)
-WKEY_ROWS = slice(107, 117)
 G30_PI_ANCHOR = {"pi.weight": "g30.pi_aim.weight", "pi.bias": "g30.pi_aim.bias"}
-G30_WKEY_ANCHOR = {"pi.weight": "g30.pi_wkey.weight", "pi.bias": "g30.pi_wkey.bias"}
 # (3.0g G3; BUILD.md, the owner's answers: "the chooser's add carries a pull toward zero") the chooser's last layer, the one that writes its
 # scores onto the weapon key (it starts at zero): p -= lr x g30_chooser_pull x p after each step
 G30_CHOOSER_PFX = ("move_aim.v3.ch_out.",)

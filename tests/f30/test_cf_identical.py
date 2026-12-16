@@ -1,4 +1,4 @@
-"""(3.0f S2; CLAUDE.md rule 20) "Off = identical" and "on changes nothing in the game" for the counterfactual labels (COUNTERFACTUALS).
+"""(3.0f S2; CLAUDE.md rule 20) "Off = identical" and "on changes nothing in the game" for the counterfactual labels (AIM_LABEL).
 Feeds the decision: may the labels go into 3.0f's game: with the name false (every save made before 3.0f) is the game the commit before's
 to the bit, and with it true are the game's states, actions, pay, inputs and random streams the same to the bit as with it false?
 
@@ -58,7 +58,7 @@ def child(tree, map_name, seed, frames, out_path, mode):
             if x in st and st[x] != Dg.SKIPPED and getattr(env, x, None) is not None:
                 st[x] = Dg.digest(f_(getattr(env, x)))
         if st and isinstance(getattr(env, "seat_settings", None), dict):   # (the per-seat names without this tree's new one)
-            st["seat_settings"] = Dg.digest({k_: v_ for k_, v_ in env.seat_settings.items() if k_ != "COUNTERFACTUALS"})
+            st["seat_settings"] = Dg.digest({k_: v_ for k_, v_ in env.seat_settings.items() if k_ != "AIM_LABEL"})
         rows.append(dict(groups=groups, act=Dg.digest(a), pay=Dg.digest(r), done=Dg.digest(G.prev_done), info=Dg.digest(info), state=st))
     with open(out_path, "w") as fh:
         json.dump(rows, fh)

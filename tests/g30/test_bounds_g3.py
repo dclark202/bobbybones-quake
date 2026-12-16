@@ -1,10 +1,9 @@
 """(3.0g G3, H1; CLAUDE.md rule 8; the card, section 4; BUILD.md "The second build", H1) The aim label's bounds and the policy's rows' rules
-do what their names say (teacher/train/ppo_epoch30.py, cf_loss30f.py), on made-up numbers and 3.0g's start network, seconds:
+do what their names say (teacher/train/ppo_epoch30.py, cf_loss30f.py), on made-up numbers and 3.0g-nc's start network, seconds:
 
- 1. The memory caps, each on its own (_memory_cap; g30_mem_cap for the aim label, g30_mem_cap_credit for the credit terms): a label whose
-    gradient on his memory is 4 times the usual pay's gets an added term that leaves its gradient on his memory at its cap x the usual's
-    (0.5 for the aim label, 0.25 for the credit terms), its gradient on the parts after his memory untouched; one under its cap: no term;
-    the readouts hold each one's push before and after its cap.
+ 1. The memory cap (_memory_cap; g30_mem_cap for the aim label): a label whose gradient on his memory is 4 times the usual pay's gets an
+    added term that leaves its gradient on his memory at its cap (0.5) x the usual's, its gradient on the parts after his memory untouched;
+    one under its cap: no term; the readouts hold its push before and after its cap.
  2. The budget on a window of the update's minibatches (_aim_budget; g30_aim_budget_turn / _pitch, g30_aim_budget_window, 3 here): no
     test before the window is full (a first minibatch at 0.05 alone does not stop turn); the windowed weighted means 0.0125, 0.01 leave it
     running, 0.035 stops it there for the rest of the update; pitch under its budget does not stop.
@@ -12,8 +11,7 @@ do what their names say (teacher/train/ppo_epoch30.py, cf_loss30f.py), on made-u
     alone (not on both), its own push S on turn alone; the label is counted as having run on turn and not on pitch.
  4. The aim pull runs where the label ran (_f30_decays, _aim_pull_rows): label on turn only: the final layers' turn rows and the hidden
     layers pulled, the pitch rows not; on neither: no aim layer moves; the pull lr x g30_aim_pull x the distance (to float32 rounding).
- 5. The frozen weapon key rows (freeze_rows): after a backward pass their gradient is zero and every other row of the policy's last layer
-    keeps its own.
+(3.0g-nc: the credit terms' cap and the frozen weapon key rows deleted with their parts, and their tests.)
 
     python -m tests.g30.test_bounds_g3"""
 import os
@@ -39,25 +37,24 @@ def main():
     head = torch.randn(8, requires_grad=True)                # (a part after his memory)
     a_, b_ = torch.randn(5, 3, 8), torch.randn(5, 3, 8)
     pg = (hs * a_).sum()
-    u = SimpleNamespace(G30_MEM=torch.zeros(2, 5, dtype=torch.float64))
-    ctx = SimpleNamespace(a=SimpleNamespace(g30_mem_cap=0.5, g30_mem_cap_credit=0.25))
-    for slot, cap in ((0, 0.5), (1, 0.25)):
-        sig = (hs * (b_ / b_.norm() * a_.norm() * 4.0)).sum() + (hs.detach() * head).sum()
-        extra = PE._memory_cap(ctx, u, pg, sig, hs, cap, slot)
-        g_sig = torch.autograd.grad(sig + extra, hs, retain_graph=True)[0]
-        g_use = torch.autograd.grad(pg, hs, retain_graph=True)[0]
-        g_head = torch.autograd.grad(sig + extra, head, retain_graph=True)[0]
-        r = float(g_sig.norm() / g_use.norm())
-        m = u.G30_MEM[slot]
-        C.check(abs(r - cap) < 1e-5 and torch.allclose(g_head, hs.detach().sum((0, 1))) and float(m[3]) == 1.0
-                and abs(float(m[0] / m[2]) - 4.0) < 1e-5 and abs(float(m[1] / m[2]) - cap) < 1e-5,
-                "1. {}: a push 4 x the usual pay's on his memory left at {:.6f} x it (its cap {}); the part after his memory gets its whole "
-                "gradient; readouts before {:.4f}, after {:.4f}, counted capped".format(("the aim label", "the credit terms")[slot], r, cap,
-                                                                                       float(m[0] / m[2]), float(m[1] / m[2])))
+    u = SimpleNamespace(G30_MEM=torch.zeros(5, dtype=torch.float64))
+    ctx = SimpleNamespace(a=SimpleNamespace(g30_mem_cap=0.5))
+    cap = 0.5
+    sig = (hs * (b_ / b_.norm() * a_.norm() * 4.0)).sum() + (hs.detach() * head).sum()
+    extra = PE._memory_cap(ctx, u, pg, sig, hs, cap)
+    g_sig = torch.autograd.grad(sig + extra, hs, retain_graph=True)[0]
+    g_use = torch.autograd.grad(pg, hs, retain_graph=True)[0]
+    g_head = torch.autograd.grad(sig + extra, head, retain_graph=True)[0]
+    r = float(g_sig.norm() / g_use.norm())
+    m = u.G30_MEM
+    C.check(abs(r - cap) < 1e-5 and torch.allclose(g_head, hs.detach().sum((0, 1))) and float(m[3]) == 1.0
+            and abs(float(m[0] / m[2]) - 4.0) < 1e-5 and abs(float(m[1] / m[2]) - cap) < 1e-5,
+            "1. the aim label: a push 4 x the usual pay's on his memory left at {:.6f} x it (its cap {}); the part after his memory gets its "
+            "whole gradient; readouts before {:.4f}, after {:.4f}, counted capped".format(r, cap, float(m[0] / m[2]), float(m[1] / m[2])))
     sig2 = (hs * (b_ / b_.norm() * a_.norm() * 0.2)).sum()
-    extra2 = PE._memory_cap(ctx, u, pg, sig2, hs, 0.25, 1)
-    C.check(isinstance(extra2, float) and extra2 == 0.0 and float(u.G30_MEM[1, 3]) == 1.0 and float(u.G30_MEM[1, 4]) == 2.0,
-            "1. the credit terms at 0.2 x the usual's (cap 0.25): no term added, not counted capped")
+    extra2 = PE._memory_cap(ctx, u, pg, sig2, hs, cap)
+    C.check(isinstance(extra2, float) and extra2 == 0.0 and float(u.G30_MEM[3]) == 1.0 and float(u.G30_MEM[4]) == 2.0,
+            "1. the aim label at 0.2 x the usual's (cap 0.5): no term added, not counted capped")
     # 2. the budget on a window of minibatches (window 3 here)
     T, n = 4, 6
     A = torch.zeros(T, n, 13, dtype=torch.long)
@@ -109,10 +106,10 @@ def main():
     C.check(abs(U - float(ut.norm())) < 1e-6 and abs(U - float(torch.cat([ut, up], -1).norm())) > 1e-3 and acc.ran == (True, False),
             "3. pitch stopped: the level's U {:.6f} = the usual pay's push on turn alone {:.6f} (both {:.6f}); ran (turn, pitch) {}".format(
                 U, float(ut.norm()), float(torch.cat([ut, up], -1).norm()), acc.ran))
-    # 4. the aim pull where the label ran; 5. the frozen rows
+    # 4. the aim pull where the label ran
     from teacher import policy_check as PC
     from teacher.train import setup_net30 as SN
-    path = os.path.join(C.main_checkout(), "data", "runs", "start_30g_b_from_30d", "policy.pt")
+    path = os.path.join(C.main_checkout(), "data", "runs", "start_30gnc_from_30d", "policy.pt")
     ck = torch.load(path, weights_only=False, map_location="cpu")
     net = PC.net_of(ck)
     PC.load_net(net, ck["model"])
@@ -149,16 +146,6 @@ def main():
     C.check(res[(True, False)][0] < 1e-7 and res[(True, False)][1] == 0.0 and res[(True, False)][2] > 0.0 and res[(False, False)][0] == 0.0,
             "4. the aim pull: label on turn only: largest difference from the rule {:.1e}, the pitch rows moved {:.1e}, the turn rows {:.1e}; "
             "on neither: largest move {:.1e}".format(res[(True, False)][0], res[(True, False)][1], res[(True, False)][2], res[(False, False)][0]))
-    x = torch.randn(7, 512)
-    net.zero_grad()
-    (net.pi(x) * torch.randn(7, 145)).sum().backward()
-    g0 = net.pi.weight.grad.clone()
-    PE.freeze_rows(net)
-    gw, gb = net.pi.weight.grad, net.pi.bias.grad
-    C.check(float(gw[107:117].abs().max()) == 0.0 and float(gb[107:117].abs().max()) == 0.0 and torch.equal(gw[:107], g0[:107])
-            and torch.equal(gw[117:], g0[117:]) and float(g0[107:117].abs().max()) > 0,
-            "5. the frozen weapon key rows: their gradient 0 after a backward pass ({:.2e} before), every other row's kept".format(
-                float(g0[107:117].abs().max())))
     C.finish()
 
 

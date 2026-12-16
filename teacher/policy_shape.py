@@ -32,3 +32,14 @@ PARTS.update(
     shots30f="belief.shots.",                                # the brain's shot count input
     h2x30f="head2.xinp.",                                    # the item picker's item facts' layer
 )
+# (3.0g-nc) the weights a save made before 3.0g-nc may hold that no network now has, by the prefix of their names: dropped when such a file
+# is loaded (teacher/policy_check.py load_net, load), every other unknown key refused. The item picker's weapon scores and their add
+# (head2.wsc, head2.wadd: 0 in every save 3.0d on plays; 1 in six of the league's anchors from before 3.0c, which now play without them)
+RETIRED_KEYS = ("head2.wsc.", "head2.wadd")
+
+
+def drop_retired(sd):
+    """the state dict sd without the keys RETIRED_KEYS names (sd itself where it holds none)"""
+    if not any(str(k).startswith(RETIRED_KEYS) for k in sd):
+        return sd
+    return {k: v for k, v in sd.items() if not str(k).startswith(RETIRED_KEYS)}

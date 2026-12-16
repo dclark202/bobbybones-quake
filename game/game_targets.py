@@ -254,8 +254,7 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
     def _step_way_pay(self, rec):
         """The way to his target: its seconds gained (while the item is up or coming up in time), a trip given up gives its pay
         back (the pace and speed pay), a change of target costs; the pace and speed pay. (3.0g H3, rule 7: the way's own pay,
-        ITEM_REWARD x INTENT_VALUE x INTENT_SEEK, always 0, deleted with ITEM_REWARD; the trip to a main weapon he lacks is
-        paid by its own potential, _step_trip_pay)
+        ITEM_REWARD x INTENT_VALUE x INTENT_SEEK, always 0, deleted with ITEM_REWARD)
         Reads from the step's record: has_target, in_run, intent_before, intent_done_before, item_soon, n_seats, pay_game, reward,
             seat_ids, state, way_gained, way_left, way_pays
         Hands on: has_target, item_soon, pay_game, reward, round_over, way_gained, way_left, way_pays

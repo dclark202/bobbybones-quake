@@ -422,8 +422,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", default=os.path.join(root, "data", "runs", "duel_gru_3_0d", "policy.pt"))
     ap.add_argument("--cache-map", default=None, help="(the child process of one map's small items' facts)")
-    ap.add_argument("--save30f", default=os.path.join(root, "data", "runs", "start_30g_b_from_30d", "policy.pt"),
-                    help="(3.0f; G4: 3.0g's start, 3.0f's own no longer loads) a 3.0f-shaped save for the server's trace with the side tables and its ms a frame")
+    ap.add_argument("--save30f", default=os.path.join(root, "data", "runs", "start_30gnc_from_30d", "policy.pt"),
+                    help="(3.0f; 3.0g-nc's start: 3.0f's and 3.0g's own no longer load) a 3.0f-shaped save for the server's trace with the side "
+                         "tables and its ms a frame")
     ap.add_argument("--frames30f", type=int, default=400)
     ap.add_argument("--trace30f", nargs=3, default=None, help="(the child process of one save's trace and ms on the server)")
     a = ap.parse_args()

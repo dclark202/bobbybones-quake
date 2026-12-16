@@ -1,7 +1,6 @@
-"""(3.0g, stage G0; CLAUDE.md rule 8; docs/runs/3.0g/BUILD.md G0 item 2) The two new bounds do what their names say, on 3.0f's start save
-(G3: data/runs/duel_gru_3_0g_tiny_g3_start/policy.pt, 3.0f's start with the deleted fade's buffer taken out: tests/g30/g3_tiny_start.py),
-on the CPU, seconds. Feeds the decision: may stage G3 build the
-aim label's new bounds on these two, and the run start with them?
+"""(3.0g, stage G0; CLAUDE.md rule 8; docs/runs/3.0g/BUILD.md G0 item 2) The two new bounds do what their names say, on 3.0g-nc's start
+save (data/runs/start_30gnc_from_30d/policy.pt; until 3.0g-nc 3.0f's start with the deleted fade's buffer taken out), on the CPU, seconds.
+Feeds the decision: may a run start with these two bounds?
 
     python -m tests.g30.test_bounds_g0
 
@@ -30,7 +29,7 @@ from tests.d30 import common as C  # noqa: E402
 def _net():
     import torch
     from teacher import policy_check as PC
-    path = os.path.join(C.main_checkout(), "data", "runs", "duel_gru_3_0g_tiny_g3_start", "policy.pt")
+    path = os.path.join(C.main_checkout(), "data", "runs", "start_30gnc_from_30d", "policy.pt")
     ck = torch.load(path, weights_only=False, map_location="cpu")
     net = PC.net_of(ck)
     PC.load_net(net, ck["model"])

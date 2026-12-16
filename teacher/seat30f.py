@@ -1,23 +1,21 @@
 """(3.0f, stage S6) THE ONE SEAT RUNNER (CLAUDE.md rule 9; the card's "What the build must also do"; BUILD.md S4 and S6): the seat's side of
-the situation block, the price of a missing weapon, the stack he was short by, the item picker's and the fight lever's item facts, one
-frame at a time. The trainer's rollout (teacher/train/rollout_step30.py, rollout30.py), the checks' player
+the situation block, the stack he was short by, the item picker's and the fight lever's item facts, one frame at a time. The trainer's rollout (teacher/train/rollout_step30.py, rollout30.py), the checks' player
 (checks/torch_seats.py TorchSide) and the server (server/seat.py, through TorchSeats) all hold one SeatRunner per network's seats and call
 the same methods in the same order:
 
-    R = SeatRunner(n, map_has)                       at a game's start (map_has [n, 3]: map_has(env))
+    R = SeatRunner(n)                                at a game's start
     pk = R.tables(A, yaw, pitch, tables, x, names)   before the network's step: the frame's tables (the brain's placeholders filled from its
                                                      last tick's answers, teacher/fill30f.py fill), packed as the network reads them
                                                      (side30f.pack); A the game's arrays of the seats (game_arrays), yaw / pitch his view
                                                      as the game's truth row holds it (view_of)
-    R.after_step(efp_r, pk[0], ..., alive, in_view, game_start, lost_now)   after the step: the price fed by the every-frame part's
-                                                     answers as read and faded; the stack he was short by
+    R.after_step(alive, game_start, lost_now)        after the step: the stack he was short by
     R.tick(net, sb, tin, ah_L, yaw, trk)             at the brain's tick: its answers held for the fill until the next tick
     R.h2_seat(pad, names), R.lever_seat()            the item picker's seat numbers by its layout's names (pad: the game's pad_belief,
                                                      pad_belief() below; 3.0g H3) and the lever's (fill30f)
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
 
-What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, map_has, died_of,
-pad_belief), so a
+What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, died_of, pad_belief),
+so a
 driver adds no computation of its own. Nothing here draws a random number. Moved here from rollout_step30.Side30f (stage S5) unchanged in its numbers."""
 import numpy as np
 
@@ -31,14 +29,10 @@ SHOT_ARRAY = "fr_shot"                                       # (game/fair_record
 
 class SeatRunner:
     """per seat: the brain's last answers (fill30f.answers / tracker_answers), whether they are known in this life, his yaw at that tick,
-    the price's fading average [n, 3] and its input as read, the stack he was short by [n]. map_has [n, 3]: the map has the rocket launcher,
-    railgun, lightning gun"""
+    the stack he was short by [n]"""
 
-    def __init__(self, n, map_has):
+    def __init__(self, n):
         self.n = int(n)
-        self.map_has = np.asarray(map_has, bool)
-        self.price = np.zeros((self.n, 3))
-        self.price_in = np.zeros((self.n, 3))
         self.short = np.zeros(self.n)
         self.known = np.zeros(self.n, bool)
         self.yaw_tick = np.zeros(self.n)
@@ -70,7 +64,7 @@ class SeatRunner:
         """the brain ticked: its answers held for the fill until the next tick"""
         if not hasattr(net.ahead, "both") or not hasattr(trk_mod, "both"):
             raise ValueError("a 3.0f network's seat runner fills the block from the brain's new readouts (S4b): its save holds no widened "
-                             "readout ahead or tracker (teacher/train/make_start_30g.py widen)")
+                             "readout ahead or tracker (teacher/train/make_start_30gnc.py widen)")
         ans = fill30f_.answers(net, sb, ah_L)
         self.trk, self.trk_x = fill30f_.tracker_answers(trk_mod, tin)
         ans.update(trk=self.trk, trk_x=self.trk_x)
@@ -78,24 +72,17 @@ class SeatRunner:
         self.yaw_tick = np.asarray(yaw, np.float64).copy()
         self.known[:] = True
 
-    def after_step(self, efp_r, trow, owned_ix, ammo_ix, alive, in_view, game_start, lost_now):
-        """after the network's step: the price fed by the every-frame part's worth answer (3.0g G3: a main weapon's value less his best
-        owned weapon's, in pay units), faded; the stack short. trow [n, 9, cols] his rows as read (owned and ammo by their columns: a weapon
-        with an ammo share of 0 he lacks)"""
-        has = np.asarray(trow[:, :, owned_ix]) > 0.5
-        ammo = (np.asarray(trow[:, :, ammo_ix]) > 0.0).astype(np.float64)
-        est = np.asarray(efp_r[..., 0], np.float64)
-        self.price = fill30f_.price_step(self.price, est, has, ammo, alive, in_view, game_start)
-        self.price_in = fill30f_.price_input(self.price, has, ammo, self.map_has)
+    def after_step(self, alive, game_start, lost_now):
+        """after the network's step: the stack he was short by (fill30f.short_step)"""
         self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
 
     def h2_seat(self, pad, names):
         """the item picker's seat numbers by its layout's names (names: L["x30f_seat"]); pad [n, 6] the big three's pads from his own item
         belief (pad_belief(env, seats): the game's)"""
-        return fill30f_.h2_seat(self.price_in, self.short, self.trk, self.trk_x, pad, names)
+        return fill30f_.h2_seat(self.short, self.trk, self.trk_x, pad, names)
 
     def lever_seat(self):
-        return fill30f_.lever_seat(self.price_in, self.short, self.sit, self.sit_known, self.trk_x)
+        return fill30f_.lever_seat(self.short, self.sit, self.sit_known, self.trk_x)
 
 
 class _Src:
@@ -103,11 +90,6 @@ class _Src:
 
     def __init__(self, **kw):
         self.__dict__.update(kw)
-
-
-def owned_ammo_ix(tables):
-    """(owned, ammo): the columns of his rows the price reads, by name"""
-    return list(tables["row"]).index("owned"), list(tables["row"]).index("ammo")
 
 
 # ---- what the drivers read of the game for the runner (the trainer's workers ship the same arrays by name: worker30.F30_SHM)
@@ -148,17 +130,11 @@ def view_of(env, seats=None):
 
 def lost_now(env):
     """[n] bool: a fight he lost closed on the step just made (game/ledger.py lost_now: the fight opened and closed by his own delayed
-    senses), for the stack he was short by (fill30f.short_step); all False while the game works out no fight's close (COUNTERFACTUALS off)"""
+    senses), for the stack he was short by (fill30f.short_step); all False while the game works out no fight's close (AIM_LABEL off)"""
     C = getattr(env, "cf", None)
     if C is None or getattr(C, "lost_now", None) is None:
         return np.zeros(env.n, bool)
     return np.asarray(C.lost_now, bool)[:env.n].copy()
-
-
-def map_has(env):
-    """[3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (the game's items, item_def: ("wp", weapon))"""
-    ws = {int(d[1]) for d in env.item_def if d[0] == "wp"}
-    return np.array([w in ws for w in fill30f_.PRICE_W], bool)
 
 
 def pad_belief(env, seats=None):

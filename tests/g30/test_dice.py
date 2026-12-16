@@ -1,6 +1,6 @@
 """(3.0g G1a; CLAUDE.md rule 8) The dice belong to the match: every name of game/dice.py, game/game_dice.py and draw30's dice does what it
-says, and a match plays the same frames whatever the other matches of its game are. Feeds the decision: may a copy of a match (stage G1b)
-be given its source's numbers by the match's key and frame count alone?
+says, and a match plays the same frames whatever the other matches of its game are. Feeds the decision: may a run, the checks and the
+server rely on each match's own dice (a match's play depends on its key and frame count alone)?
 
     python -m tests.g30.test_dice [--frames 2000] [--maps bloodrun,campgrounds] [--quick]
 
@@ -10,11 +10,12 @@ be given its source's numbers by the match's key and frame count alone?
   2. the game's dice (game_dice.GameDicePart): dice_u, dice_n, dice_mu, dice_choice, dice_view's calls (random, uniform, integers,
      choice with odds, permutation, normal, exponential) each of its distribution; a seat's number the same whatever other seats are
      drawn with it; a second draw of a site for one owner in a frame a new number; dice_tick a new frame; seat_dice each seat's key,
-     frame and side; the game holds no random generator; the matches' keys all different
+     frame and side; the game holds no random generator (numpy's Generator, anywhere in its attributes: _generators); the matches' keys
+     all different
   3. a match plays the same frames in a game of 3 matches and in a game of 7 (the same seed: match 0 has the same key in both and the
      same identity), 3.0d's end on every seat through the checks' one player (checks/torch_seats.py), each game in its own process: every
-     frame, match 0's two seats' actions, pay, input groups, info rows and every piece of the match's state (game/match_copy.py
-     match_view, the engine's two players' states) equal to the bit, on each map of --maps
+     frame, match 0's two seats' actions, pay, input groups and info rows equal to the bit, on each map of --maps (3.0g-nc: the compare of
+     every piece of the match's state, game/match_copy.py match_view, deleted with the copies)
   4. the seats' draws (teacher/train/draw30.py): a seat's actions the same with and without other seats in the frame (and at another
      place in it); held() the same numbers whatever seats are drawn with it"""
 import argparse
@@ -34,6 +35,35 @@ for _p in (ROOT, os.path.join(ROOT, "game")):
 from tests.d30 import common as C  # noqa: E402
 
 SAVE = os.path.join(ROOT, "data", "runs", "start_30f_from_30d", "control_30d_end.pt")
+
+
+def _generators(env):
+    """the paths of every numpy random Generator (or RandomState) reachable from the game's attributes (dicts, lists, tuples and objects
+    with attributes walked; modules, classes, functions and arrays not entered)"""
+    import types
+    out, seen = [], set()
+
+    def walk(v, path, depth):
+        if id(v) in seen or depth > 6:
+            return
+        seen.add(id(v))
+        if isinstance(v, (np.random.Generator, np.random.RandomState)):
+            out.append(path)
+            return
+        if isinstance(v, (np.ndarray, str, bytes, int, float, bool, type(None), types.ModuleType, type, types.FunctionType,
+                          types.MethodType, types.BuiltinFunctionType)):
+            return
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, "{}[{!r}]".format(path, k), depth + 1)
+        elif isinstance(v, (list, tuple)):
+            for i, x in enumerate(v):
+                walk(x, "{}[{}]".format(path, i), depth + 1)
+        elif hasattr(v, "__dict__"):
+            for k, x in vars(v).items():
+                walk(x, "{}.{}".format(path, k), depth + 1)
+    walk(env, "env", 0)
+    return out
 
 
 def _z(x, mean, sd_one, n):
@@ -95,8 +125,7 @@ def test_game_dice():
     import torch
     from tests.names import game as T
     env = T.build("bloodrun")
-    import match_walk as MW
-    gens = [p for p, s in MW.walk(env).items() if s[0] == "S" and s[1] == "Generator"]
+    gens = _generators(env)
     C.check(not gens, "the game holds no random generator (numpy's Generator): {}".format(gens))
     C.check(len(set(env.dice_key.tolist())) == env.M and env.dice_key.dtype == np.uint64, "every match's key its own ({} matches)".format(env.M))
     f0 = env.dice_f.copy()
@@ -181,7 +210,6 @@ def child(mp, m, frames, out):
     torch.set_num_threads(1)
     from tests.g30 import drive
     from tests.replay import common as Dg
-    import match_copy as MC
     G = drive.CheckGame(mp, m, 9, SAVE, SAVE)
     env = G.env
     rows = []
@@ -193,8 +221,6 @@ def child(mp, m, frames, out):
         for k, v in sorted(info.items()):
             if isinstance(v, np.ndarray) and v.ndim >= 1 and v.shape[0] == env.n:
                 d["info " + k] = Dg.digest(v[0:2])
-        if f % 5 == 0 or f == frames - 1:
-            d.update({"state " + k: Dg.digest(v) for k, v in MC.match_view(env, 0).items()})
         rows.append(d)
     with open(out, "wb") as fh:
         pickle.dump(rows, fh)
@@ -216,17 +242,14 @@ def test_three_and_seven(maps, frames):
             continue
         a, b = (pickle.load(open(outs[(mp, m)], "rb")) for m in (3, 7))
         first = None
-        n_state = 0
         for f, (x, y) in enumerate(zip(a, b)):
             diff = sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k))
-            n_state += sum(1 for k in x if k.startswith("state "))
             if diff:
                 first = (f, diff[:12])
                 break
         C.check(first is None and len(a) == len(b) == frames,
-                "{}: match 0 in a game of 3 and of 7 (3.0d's end on every seat): {} frames, every action, pay, input group, info row and "
-                "piece of its state ({} state compares) equal to the bit{}".format(
-                    mp, len(a), n_state, "" if first is None else "; first difference at frame {}: {}".format(*first)))
+                "{}: match 0 in a game of 3 and of 7 (3.0d's end on every seat): {} frames, every action, pay, input group and info row "
+                "equal to the bit{}".format(mp, len(a), "" if first is None else "; first difference at frame {}: {}".format(*first)))
 
 
 def main():

@@ -65,13 +65,12 @@ Its start (tools/keep_init.py): the lock made soft, the weights on s, the hands'
 keep_g (a buffer, 0 for a save without it): the share of his seconds it decides (the coin at each lock-rule reading; the rest:
 the lock rule). Learnt in the head's own term with the target (the trainer).
 
-The weapon part (1.5a; the layout's "weapon", absent before; tools/weapon_init.py): the head informs his weapon choice. wsc(s)
--> one score per choice of the weapon key (no press and the nine weapons), held from tick to tick as the target's scores; wadd
-(a buffer, 0 for a save without it) times it is added to the hands' weapon-key logits where the head has a state (the trainer,
-the checks): one set of weapon-key scores, as the target's since 1.3b. Its own inputs: the part "wobs" at the end of u (the
-columns of W_OBS: the weapon in his hand and whether he can fire, the enemy's weapon in view and since his last death, the hums
-heard, the enemy in view and his last known place), read by a layer of their own, winp, added to inp's: tanh(inp(u before
-wobs) + winp(wobs)). winp and wsc start at exactly zero: a network given the part answers exactly as it did.
+The weapon part (1.5a; the layout's "weapon", absent before; tools/weapon_init.py): its own inputs, the part "wobs" at the end of u
+(the columns of W_OBS: the weapon in his hand and whether he can fire, the enemy's weapon in view and since his last death, the hums
+heard, the enemy in view and his last known place), read by a layer of their own, winp, added to inp's: tanh(inp(u before wobs) +
+winp(wobs)). winp starts at exactly zero (and is held there: teacher/h2freeze.py). (3.0g-nc: its weapon scores wsc(s), added to the
+hands' weapon-key scores times the buffer wadd, deleted: wadd was 0 in every save 3.0d on plays; the six league anchors from before
+3.0c that held wadd 1 play without them.)
 
 The combat order (1.7, docs/runs/1.7/README.md and BUILD.md; the layout's "cmb", absent before; tools/order_init.py): a kind, then
 a candidate by a pointer, then the way. At each keep reading (the frame after its tick) the head reads every candidate's numbers

@@ -1,9 +1,7 @@
 """A rollout worker: one simulator process running `matches` games on one map (worker()), and the numpy packers of what it sends.
 
 Protocol (setup_layout30._setup_workers, rollout30.rollout): the first message is a dict of the first frame (obs, wrows, tabsent, aux, legs_x,
-route_items, fingers, dice); the trainer answers with its shared-memory slot ("shm"). (3.0g G1b) "copy_slots" marks the copy slots,
-"copy" copies real matches into copy slots between frames (replies with the seats' dice; the copy's proof, tests/g30/copy_proof.py; G3: the
-trainer's copies land inside the step: its message's last member, teacher/train/moments30g.py), "views" digests asked matches' own state. Each "step" message is (actions, the movement
+route_items, fingers, dice); the trainer answers with its shared-memory slot ("shm"). Each "step" message is (actions, the movement
 network's scores, the brain's answers, a tick's frame?, the lever's add); the worker steps the game, writes its large arrays (obs,
 wrows (3.0e: the weapon rows), tabsent (3.0e, change 19), legs_x, rew, done, aux) into its slot and replies with a dict of the small ones by name (rollout30.REPLY_FIELDS) and its record of the
 frame ("delta": counters and per-seat lists). Never imports torch at module level."""
@@ -69,16 +67,6 @@ F30_SHM = ("wrows_add", "wrows_known", "erows", "erows_known", "sit", "sit_known
 #   (3.0g H3) the big three's pads as his item belief has them (the game's pad_belief, teacher/seat30f.py pad_belief: the item picker's)
 
 
-def shot_of(env):
-    """(3.0g H2) [n] int8: the weapon each seat fired this step by the game's own trigger (game/game_weapons.py _step_trigger: trig_shoots,
-    trig_weapon, the frame's shots by weapon), -1 where no shot left. The weapon copies' release reads it (teacher/train/copies30g.py)"""
-    sh, w = getattr(env, "trig_shoots", None), getattr(env, "trig_weapon", None)
-    n = env.n
-    if sh is None or w is None:
-        return np.full(n, -1, np.int8)
-    return np.where(np.asarray(sh[:n], bool), np.asarray(w[:n], np.int64), -1).astype(np.int8)
-
-
 def f30_arrays(env):
     """(3.0f, stage S5) {name: array} of F30_SHM as observe() made them, or None while the game makes no side tables"""
     from teacher import seat30f
@@ -92,12 +80,6 @@ def f30_lost_now(env):
     (teacher/seat30f.py lost_now; the checks and the server read the same)"""
     from teacher import seat30f
     return seat30f.lost_now(env)
-
-
-def f30_map_has(env):
-    """(3.0f, stage S5) [3] bool: the map has a pad of the rocket launcher, the railgun, the lightning gun (teacher/seat30f.py map_has)"""
-    from teacher import seat30f
-    return seat30f.map_has(env)
 
 
 def f30_labels(env, T):
@@ -130,24 +112,6 @@ def f30_labels(env, T):
     out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), hitp=np.concatenate(hp),
                             **{k_: np.concatenate(v_) for k_, v_ in cols.items()}) if fr else None)
     return out
-
-
-def _land(env, rec, msg, rng, E_):
-    """(3.0g G3) inside the step, once the frame has played and before its inputs are made: the frame's moments drawn (moments30g.sample) and
-    their copies landed with their gifts (game/match_copy.py land) -> dict(moments, gifts (the ammo each holds after), wait)"""
-    from teacher.train import moments30g as M30
-    aux = rec.info["aux"]
-    ix = {c: i for i, c in enumerate(E_.AUX_COLS)}
-    pad = np.tile(np.array([np.nan if env.pad_ammo(w) is None else env.pad_ammo(w) for w in range(env.has.shape[1])]), (env.n, 1))
-    mom, wait = M30.sample(env, aux, ix, msg, pad, rng)
-    pairs = [(m["m"], j) for m in mom for j in m["slots"]]
-    gifts = [g for m in mom for g in m["gifts"]]
-    import match_copy as MC_
-    try:
-        got = env.land(rec, pairs, gifts) if pairs else []
-    except MC_.UnknownState as e_:                           # (3.0g G4) a piece of the game's state of no kind: nothing is landed this
-        return dict(moments=[], gifts=[], wait=wait.tolist(), refused=e_.paths[:20], refused_n=len(mom))   # frame, the trainer told
-    return dict(moments=mom, gifts=got, wait=wait.tolist())
 
 
 class Fingers:
@@ -198,9 +162,7 @@ def worker(remote, map_name, matches, seed):
         sys.path.insert(0, HERE)
     import game30 as E_
     from teacher import fight22 as fight22_w
-    from critic_truth import critic_truth                    # (3.0g G3; game/ is on the path once game30 is imported)
     env = E_.new_game(map_name, matches, seed)
-    moments_rng = np.random.default_rng(int(seed) + 77031)  # (3.0g G3: the moments' draw, the worker's own: no match's play reads it)
     G = 2
     shm_slot = None
     try:
@@ -212,9 +174,7 @@ def worker(remote, map_name, matches, seed):
                                    if l_ in E_.INTENTS and 1 <= E_.INTENTS.index(l_) <= 7)),
             fingers=fingers_of(env),
             dice=env.seat_dice(),                             # (3.0g G1a: each seat's dice for the seats' draws: key, frame, side)
-            truth=critic_truth(env),                          # (3.0g G3: the truth the trainer's critic reads, game/critic_truth.py)
             f30=f30_arrays(env),                              # (3.0f, stage S5: the side tables and the perceived shots, or None)
-            f30_map_has=f30_map_has(env),
         ))
         last = {k: np.copy(v) for k, v in env.stats.items()}
         tw_ = dict(step=0.0, legs_prep=0.0, send=0.0, idle=0.0, frames=0)
@@ -229,17 +189,15 @@ def worker(remote, map_name, matches, seed):
                 shm_slot = ShmPool.attach(data)
                 remote.send(True)
             elif cmd == "step":
-                acts, legs_logits, brain_rows, want_, lever, g30 = data   # (rollout30: his actions, the movement net's scores, the
-                if lever is not None:                                 # brain's answers, a tick's frame, the lever's add on a tick;
-                    env.fg_score = np.asarray(lever, np.float32)      # 3.0g G3: the copies' part, or None)
-                landed = {}
+                acts, legs_logits, brain_rows, want_, lever = data   # (rollout30: his actions, the movement net's scores, the
+                if lever is not None:                                 # brain's answers, a tick's frame, the lever's add on a tick)
+                    env.fg_score = np.asarray(lever, np.float32)
                 if brain_rows is not None:
                     env.brain_in(brain_rows)
                 env.legs_lg = legs_logits
                 data = acts
                 wv_pre = ((env.game.copy(), env.g_tick.copy()) if getattr(env, "ws_tab", None) is not None else None)
-                obs, rew, done, info = env.step(data, land=(None if g30 is None else (
-                    lambda env_, rec_: landed.update(_land(env_, rec_, g30, moments_rng, E_)))))
+                obs, rew, done, info = env.step(data)
                 obs = E_.flatten(obs)
                 t_st = time.perf_counter()
                 tw_["step"] += t_st - t_got
@@ -259,7 +217,6 @@ def worker(remote, map_name, matches, seed):
                 shm_slot["rew"][:] = rew
                 shm_slot["done"][:] = done
                 shm_slot["aux"][:] = aux_arr
-                shm_slot["truth"][:] = critic_truth(env)        # (3.0g G3: the critic's truth, read only)
                 f30_ = f30_arrays(env)                          # (3.0f, stage S5: the side tables, the perceived shots)
                 if f30_ is not None and "sit" in shm_slot.arrays:
                     for k_, v_ in f30_.items():
@@ -279,9 +236,6 @@ def worker(remote, map_name, matches, seed):
                     keep_feat=env.keep_feat(),
                     f30_lost=f30_lost_now(env),                  # (3.0f, stage S5: a fight he lost closed on this step)
                     dice=env.seat_dice(),                        # (3.0g G1a: each seat's dice for the next frame's draws)
-                    shot=shot_of(env),                           # (3.0g H2: the weapon each seat's shot of this step left from, -1 none)
-                    trip_pick=np.asarray(env.trip_pick_seat, np.int8).copy(),   # (3.0g H3: a main weapon he lacked taken this step, -1 none)
-                    g30=landed or None,                          # (3.0g G3: the moments landed in this step, teacher/train/moments30g.py)
                 ))
                 tw_["send"] += time.perf_counter() - t_lp
             elif cmd == "brain_g":
@@ -295,19 +249,8 @@ def worker(remote, map_name, matches, seed):
             elif cmd == "curriculum":
                 env.close_p, env.round_len, env.dmg_reward = data
                 remote.send(True)
-            elif cmd == "trip_worth":                        # (3.0g H3) the gift copies' measure of each main weapon's worth (nan: none)
-                remote.send(env.set_trip_worth(data))
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))
-            elif cmd == "copy_slots":                        # (3.0g G1b) which matches are copy slots (game/match_copy.py)
-                remote.send(env.set_copy_slots(np.asarray(data, bool)).copy())
-            elif cmd == "copy":                              # (3.0g G1b) real match i copied whole into copy slot j, between frames
-                for i_, j_ in data:
-                    env.copy_into(int(i_), int(j_))
-                remote.send(dict(dice=env.seat_dice()))
-            elif cmd == "views":                             # (3.0g G1b) each asked match's own state, digested (the copy's proof)
-                import match_copy as MC_
-                remote.send(MC_.views_digest(env, data))
             elif cmd == "close":
                 break
             else:

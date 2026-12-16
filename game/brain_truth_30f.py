@@ -61,8 +61,7 @@ def _faces(env, who, at, deg):
 
 def enemy_weapons(env, out, C, rows, foe):
     """the columns of rows `rows` [k] (seats) that say their enemy's (foe [k]) weapons: en_has_<w>, en_ammo_<w> (and TRACK_TRUTH's
-    en_own_<w> where info["aux"] has them: the same has), from the game's has and ammo. (3.0g G3: also called where a copy's seat is given a
-    weapon before the frame's inputs are made, game/match_copy.py land: the enemy's row of the gifted seat)"""
+    en_own_<w> where info["aux"] has them: the same has), from the game's has and ammo"""
     rows, foe = np.asarray(rows, np.int64), np.asarray(foe, np.int64)
     has = np.asarray(env.has, bool)[foe]
     ammo = np.asarray(env.ammo, np.float64)[foe]

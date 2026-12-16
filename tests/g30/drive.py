@@ -1,7 +1,7 @@
 """(3.0g G1a, G1b) A game of the trainer's own set-up (teacher/train/game30.py new_game: every value from the settings file, rounds, pro
 starts, item runs, staggered first games, the league's seats as the trainer lays them) played by the checks' one player
 (checks/torch_seats.py TorchSeats: the network's step and the trainer's draw, teacher/train/draw30.py) on the CPU, each side's seats under
-its save's own block (rule 10), stepped frame by frame. The match's layout (tests/g30/match_layout_make.py) and the dice's tests use it.
+its save's own block (rule 10), stepped frame by frame. The dice's tests use it.
 
     G = CheckGame(map, matches, seed, he_save, opp_save)      his save on the even seats, the other on the odd ones
     G.step() -> (pay, info, actions)                          one frame: the draw, then the game's step"""

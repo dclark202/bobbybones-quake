@@ -88,8 +88,6 @@ def post_epoch_learners(ctx, u):
     pol.turn_mid_g = ctx.TURN_MID_G[0]
     u.WV_REC = None
     if u.WV_B is not None:
-        if getattr(ctx, "G30_REAL_S", None) is not None and u.WV_B.get("ing") is not None:   # (3.0g H1) the win value learns on real
-            u.WV_B["ing"] = u.WV_B["ing"] & ctx.G30_REAL_S.cpu()[None, :]                  # matches' seats only (its states' mask)
         t_wv = time.time()
         wvw_ = a.win_value_w * float(a.win_value) * min(1.0, max(0.0, u.mins - ctx.WV_T0) / a.win_value_warm)
         td_ = wv_.learn(ctx.WV, ctx.WV_OPT, ctx.WV_L, ctx.WV_PREV[0], u.WV_B, lr=a.win_value_lr * wvw_, dev=dev, gen=ctx.WV_GEN)

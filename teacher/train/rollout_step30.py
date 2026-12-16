@@ -22,7 +22,7 @@ from teacher.train import pre_rollout30 as PR_
 from teacher.train.setup_layout30 import bel_check
 
 
-# (3.0f) The seat's side of the side tables, the price, the stack he was short by and the item facts run in THE ONE SEAT
+# (3.0f) The seat's side of the side tables, the stack he was short by and the item facts run in THE ONE SEAT
 # RUNNER, teacher/seat30f.py SeatRunner (rule 9: the checks' player and the server call the same; stage S6 moved it there from here).
 
 
@@ -59,8 +59,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.obs, rs.aux, rs.legs_x, rs.scr, rs.h, rs.h_opp = (
         C[k_] for k_ in ("obs", "aux", "legs_x", "scr", "h", "h_opp")
     )
-    rs.wrows, rs.waim = C["wrows"], C["waim"]
-    rs.truth = C["truth"]                                    # (3.0g G3) every seat's truth the critic reads, this frame's (game/critic_truth.py)                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
+    rs.wrows, rs.waim = C["wrows"], C["waim"]                # (3.0e, card 18) every seat's nine weapon rows and aim points, this frame's
     rs.tabsent = C["tabsent"]                                # (3.0e, change 19) every seat's targets that lead nowhere this round, this frame's
     rs.rjl, rs.b_rj = C["rjl"], torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.b_obs = ctx.OBS_POOL[upd % 2]
@@ -247,8 +246,6 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.TMU_ = None
     rs.ALLN_ = torch.arange(N, device=dev)
     rs.ALLT_ = torch.ones(N, dtype=torch.bool, device=dev)
-    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) the copies' buffers of this rollout (teacher/train/copies30g.py)
-        ctx.G30.begin(ctx, rs, T)
     return rs
 
 
@@ -258,26 +255,23 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f30_arr = C["f30"]
     rs.FS = C.get("f30_seats")
     if rs.FS is None:
-        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N, C["f30_map_has"])
+        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N)
     cfg = net.side.cfg
     tb = cfg["tables"]
     rs.F30_NV = (len(tb["row"]), len(tb["erow"]), len(tb["sit"]))
     rs.F30_KB = (9 * rs.F30_NV[0] + 9 * rs.F30_NV[1] + rs.F30_NV[2] + 7) // 8
-    rs.F30_OWN, rs.F30_AMMO = seat30f_.owned_ammo_ix(tb)
     rs.F30_TOWN = tb.get("town") is not None
     rs.f_trow = torch.zeros(T, N, 9, rs.F30_NV[0], dtype=torch.float16)
     rs.f_terow = torch.zeros(T, N, 9, rs.F30_NV[1], dtype=torch.float16)
     rs.f_tsit = torch.zeros(T, N, rs.F30_NV[2], dtype=torch.float16)
     rs.f_known = torch.zeros(T, N, rs.F30_KB, dtype=torch.uint8)
-    rs.f_efp = torch.zeros(T, N, 9, 2, dtype=torch.float16)
+    rs.f_efp = torch.zeros(T, N, 9, 1, dtype=torch.float16)
     rs.f_shot = torch.zeros(T, N, 9, dtype=torch.int8)
     rs.f_ready = torch.zeros(T, N, dtype=torch.bool, device=dev)
     rs.f_kind = torch.zeros(T, N, dtype=torch.int8, device=dev)
     rs.f_mask = torch.ones(T, N, dtype=torch.bool, device=dev)
-    rs.f_price = torch.zeros(T, N, 3, dtype=torch.float16)
-    rs.f_pick = torch.full((T, N), -1, dtype=torch.int8)     # (3.0g H3) a main weapon he lacked taken on the frame's step (worker30: trip_pick)
     rs.FX30_ = torch.zeros(T // ctx.BK, rs.NM_F, fightnet_.x30f_width(ctx.FL), dtype=torch.float16) if fightnet_.x30f_width(ctx.FL) else None
-    rs.F30_GS = np.ones(N, bool)                             # (a game's start: the price's and the stack's reset; the carry's first frame counts)
+    rs.F30_GS = np.ones(N, bool)                             # (a game's start: the stack's reset; the carry's first frame counts)
     if C.get("f30_gs") is not None:
         rs.F30_GS = C["f30_gs"]
     rs.F30_SECS = dict(tables=0.0, seat=0.0)
@@ -324,15 +318,13 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     with torch.no_grad():
         logits, val, rs.h = net.step(x, rs.h, xl=xlu_, bt=bt_t, g2=ctx.H2S.adds(net.head2) if ctx.H2 else None, absent=tab_, side=side_)
         f30n_ = net.f30 if rs.F30 else None
-        if rs.F30:                                           # (3.0f) the every-frame part's answers as read; the price, the stack short
+        if rs.F30:                                           # (3.0f) the every-frame part's answers as read; the stack he was short by
             import time as time_
             t1_ = time_.perf_counter()
             efp_np = f30n_["efp_r"].float().cpu().numpy()
             rs.f_efp[t] = torch.from_numpy(efp_np).half()
             al_np = (rs.FG_["st"][:, 5] > 0).cpu().numpy()
-            rs.FS.after_step(efp_np, rs.F30_PK[0], rs.F30_OWN, rs.F30_AMMO, al_np, rs.aux[:, rs.AUXI_["en_in_view"]] > 0.5, rs.F30_GS,
-                             rs.F30_LOST)
-            rs.f_price[t] = torch.from_numpy(rs.FS.price_in).half()
+            rs.FS.after_step(al_np, rs.F30_GS, rs.F30_LOST)
             rs.F30_SECS["seat"] += time_.perf_counter() - t1_
         s_keep_ = s_keep_o_ = None
         if ctx.H2:
@@ -424,8 +416,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rs.FX_[j_f] = xn_f[rs.MI_F].half().cpu()
             rs.FV_[j_f] = V_f[rs.MI_F].float()
             pe_f = rs.MI_F[(torch.arange(rs.NM_F, device=dev) % max(1, int(a.fight_pass_every))) == (j_f % max(1, int(a.fight_pass_every)))]
-            if getattr(ctx, "G30_REAL_S", None) is not None:  # (3.0g H1) the pass odds' rows of real matches' seats only
-                pe_f = pe_f[ctx.G30_REAL_S[pe_f]]
             if len(pe_f):
                 rs.FPS_["t"].append(torch.full((len(pe_f),), t, dtype=torch.int16))
                 rs.FPS_["i"].append(pe_f.int().cpu())
@@ -498,12 +488,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             G30_.append(DRAW30_.Group(lo_s, onet.zl, onet.move_aim if (ctx.MA_ON and rs.OPP_PART_R) else None, SNAP_IDX,
                                       torch.ones(len(SNAP_IDX), dtype=torch.bool, device=dev), rs.DR_[1],
                                       f30=onet.f30 if (so_ is not None) else None))
-        cp_ = getattr(ctx, "G30", None)
         D30O_ = DRAW30_.frame(G30_, rs.FING_, np.asarray(rs.FING_.script) == 0, rs.DZ_, rs.DRES_, rs.DICE_, ctx.TURN_T, ctx.PITCH_T,
-                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None),
-                              given=(rs.G30_GIVEN if cp_ is not None else None), keep=(rs.G30_KEEP if cp_ is not None else None))
-        if cp_ is not None:                                  # (3.0g G2) the copies' options, gifts and marks of this frame
-            cp_.after_draw(ctx, rs, t, D30O_, G30_[0].logits)
+                              rows=rs.wrows, aims=rs.waim, trow=(rs.F30_PK[0] if rs.F30 else None))
         if rs.F30 and D30O_["ready"] is not None:           # (3.0f, card 3c) the trigger's facts as played
             rs.f_ready[t] = torch.from_numpy(np.asarray(D30O_["ready"], bool)).to(dev)
             rs.f_kind[t] = D30O_["fire_kind"].to(dev)
@@ -516,7 +502,6 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
             rs.b_wrow[t] = D30O_["row"].half().cpu()
             rs.b_waft[t] = D30O_["after"].half().cpu()
         logits, ds, lps = G30_[0].logits, G30_[0].ds, G30_[0].lps
-        rs.LG_PLAY = logits                                  # (3.0g G3: his final scores of the frame, read by the copies' step message)
         if has_snaps and len(SNAP_IDX) > 0:
             lo_s = G30_[1].logits
         if ctx.H2:
@@ -581,12 +566,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     if upd == 1:
         bel_check(ctx, rs.obs)
     rs.b_w[t] = ctx.learn * (1.0 - rs.scr)
-    if getattr(ctx, "G30", None) is not None:                # (3.0g G2) no copy slot's frame is learnt from (G2: copy frames neither)
-        rs.b_w[t] = rs.b_w[t] * ctx.G30.learn_mask(rs, t, dev)
     rs.b_rj[t] = torch.from_numpy(rs.rjl).to(dev)
     rs.b_aux[t] = torch.from_numpy(rs.aux)
-    if getattr(rs, "b_truth", None) is not None:
-        rs.b_truth[t] = torch.from_numpy(rs.truth).half()
     if rs.TS_ is not None and bt_:
         AT_.trk_frame(ctx, net, rs.aux, rs.b_w[t], rs.TS_, z=rs.BS_.s if rs.BS_ is not None else None)
     an = act.cpu().numpy()

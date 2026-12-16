@@ -4,7 +4,7 @@ file's [player] block: the senses' thin line; 3.0f S0: 3.0e's rocket inputs for 
 and plasma deleted, so every round the real game), through the checks' arena as it is
 (checks/arena.py play()), the game's step() wrapped only to add up the eleven inputs of every seat on every frame (the game makes every
 group whatever list a network reads). Feeds the decision: the declared averages and spreads list 30e's start is made with
-(teacher/train/inputs_30e.py, 3.0e's maker, now teacher/train/make_start_30g.py). The pattern of tests/d30/measure_new_inputs.py (3.0d's nine).
+(teacher/train/inputs_30e.py, 3.0e's maker, now teacher/train/make_start_30gnc.py). The pattern of tests/d30/measure_new_inputs.py (3.0d's nine).
 
     python -m tests.e30.measure_new_inputs_30e [--maps all] [--games 2] [--minutes 2] [--jobs 8] [--out <json>] [--write]
 

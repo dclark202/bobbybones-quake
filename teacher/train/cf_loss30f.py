@@ -24,8 +24,8 @@ THE BUDGET (the card, section 4; 3.0g H1): once turn or pitch has moved within a
 weights, the weighted mean over the update's last g30_aim_budget_window minibatches' measures) past g30_aim_budget_turn / _pitch (twice 3.0d's 90th-percentile
 move a update: docs/runs/3.0g/measure/numbers.md), the label stops on that output for the rest of the update (stop); the usual pay carries
 on (ppo_epoch30). The pull of the aim's layers toward their start runs only on the steps the label pushed on their output (ran).
-THE CAP ON HIS MEMORY (the card, section 4; 3.0g H1): the label's push on his memory at most g30_mem_cap (half) the usual pay's, measured
-and capped apart from the credit terms' (ppo_epoch30._memory_cap).
+THE CAP ON HIS MEMORY (the card, section 4; 3.0g H1): the label's push on his memory at most g30_mem_cap (half) the usual pay's
+(ppo_epoch30._memory_cap).
 
 THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
   1. the gate: on a frame where the output's own chance ratio of the played value against the played (proximal) odds is already past
@@ -42,8 +42,8 @@ THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
 
 THE EVERY-FRAME PART'S LESSON (3d): its hit answer of the held weapon against "a shot now would hit", taken from the aim label's grid at the
 cell he played (judged frames), binary cross entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part (his
-memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G3: its worth answer, the three main
-weapons' value less his best owned weapon's, is taught from the copies at the weapon moments: teacher/train/credit30g.py efp_lesson.)"""
+memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G3's worth answer, taught from the
+copies, deleted with them in 3.0g-nc: the hit answer is its one output.)"""
 import json
 import os
 
@@ -272,7 +272,7 @@ def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
 
 def efp_lesson(a, X):
     """3d: the every-frame part's own lesson (see the module's note): its hit answer -> (loss, readouts: the hit's summed BCE and frames)"""
-    efp = X["efp"]                                            # [T, n, 9, 2] with its gradient (inputs detached)
+    efp = X["efp"]                                            # [T, n, 9, 1] with its gradient (inputs detached)
     out = {}
     lh = efp.new_zeros(())
     rows = X["rows"]["aim"]
@@ -281,7 +281,7 @@ def efp_lesson(a, X):
         At, Ap = X["A"][t_, i_, TURN_J].long(), X["A"][t_, i_, PITCH_J].long()
         y = rows["hits"][torch.arange(len(t_), device=At.device), At, Ap]
         w_ = rows["weapon"].long().clamp(0, NW - 1)
-        o = efp[t_, i_, w_, 1]
+        o = efp[t_, i_, w_, 0]
         wr = (X["wgt"][t_, i_] > 0).float()
         bce = F.binary_cross_entropy_with_logits(o, y, reduction="none")
         lh = (bce * wr).sum() / wr.sum().clamp(min=1.0)

@@ -9,7 +9,7 @@ from teacher import legs_unify as LU_
 from teacher import win_value as win_value_
 
 from teacher.policy_shape import (ACTION_DIMS, BTOK_GATE, H, HOLD_OUT, LEGS_D, LEGS_SMOOTH_M, MOVE_AIM_PFX, PARTS,
-                                    RULE_FADE_G, TURN_MID_G)
+                                    RULE_FADE_G, TURN_MID_G, drop_retired)
 
 
 def _eq(a, b):
@@ -232,6 +232,7 @@ def load_net(net, sd):
     into a network with a version-2 part: the weapon-row weights zeroed, so it plays as its own version 1 to the bit; a file with a
     version-2 part into a network whose part is version 1 or none: refused (its row would be dropped). (3.0f) A version-3 file likewise
     refused by a network whose part is below version 3; a version-1 or -2 file into a version-3 network plays as its own version"""
+    sd = drop_retired(sd)                                    # (3.0g-nc: the item picker's weapon scores and their add, policy_shape.RETIRED_KEYS)
     part = getattr(net, "move_aim", None)
     v_file, v_net = move_aim_version(sd), (0 if part is None else int(getattr(part, "version", 1)))
     if v_file >= 2 and v_net < v_file:
@@ -277,7 +278,7 @@ def load(src, device="cpu"):
         raise ValueError("torch_policy: the save is outside 3.0c's configuration: {}".format("; ".join(bad)))
     net = net_of(ck)
     load_net(net, ck["model"])
-    net.load_state_dict(ck["model"], strict=True)
+    net.load_state_dict(drop_retired(ck["model"]), strict=True)
     net = net.to(device)
     wv = win_value_.make_module(ck["win_value"]["layout"])
     wv.load_state_dict(ck["win_value"]["model"], strict=True)

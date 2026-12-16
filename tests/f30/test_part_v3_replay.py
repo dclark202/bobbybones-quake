@@ -235,7 +235,7 @@ def main():
     if o.save:                                               # (S1b: e.g. a save made before his own facts, tests/f30/test_town.py)
         torch.save(torch.load(o.save, weights_only=False, map_location="cpu"), conv)
     else:
-        from teacher.train.make_start_30g import f30_shape   # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
+        from teacher.train.make_start_30gnc import f30_shape   # (S6: a 3.0f network holds the brain's new readouts its seat runner fills from)
         torch.save(f30_shape(ck), conv)
     print("converted {} -> {}".format(src, conv), flush=True)
     env_ = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1",

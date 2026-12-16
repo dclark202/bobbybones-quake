@@ -11,7 +11,7 @@ class GameSetupArenaPart:
         sound he last noted.
         Reads from the set-up's record: group, n_matches
         Hands on: group_size
-        Sets on the game: G, M, acq2, copy_slot, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
+        Sets on the game: G, M, acq2, dmg_on, fidx, foe, grp, known2, n, others, pain_src, seen2, shot_src, slot, vis2,
             vis_run2"""
         self.M = su.n_matches
         self.G = su.group_size = int(su.group)                         # players per group: all of a group fight each other
@@ -33,7 +33,6 @@ class GameSetupArenaPart:
         self.dmg_on = np.zeros((self.n, su.group_size), np.float32)  # damage dealt to each member during his current life
         self.shot_src = np.full(self.n, -1, np.int64)   # whose shot / pain sound a player last noted
         self.pain_src = np.full(self.n, -1, np.int64)
-        self.copy_slot = np.zeros(self.M, bool)         # (3.0g G1b) the matches that are copy slots (set_copy_slots, game/match_copy.py)
 
     def _setup_engine(self, su):
         """The engine's world of the map and its settings (masks, step height, jump timing, Quake Live's movement), the lava
@@ -407,7 +406,7 @@ class GameSetupArenaPart:
         self.key_tick = 0
         self.seat_phase = np.arange(su.seats2, dtype=np.int64)  # (each seat's place in the cycles read a seat at a time: the left hand's
         #                                                     reading, his legs' switch, the look at the blind-shot places; its own number
-        #                                                     at set-up; state of the match, a copy keeps its source's: 3.0g G1b)
+        #                                                     at set-up)
         self.key_dec = np.ones(su.seats2, bool)                   # this frame the left hand's outputs were read (see limit_keys)
         self.round_fac = (0.67 + 0.66 * self.dice_mu("set-up round length")).astype(np.float32)  # this round's length, as a share of the nominal one
         self.pain_t = np.full(su.seats2, 99.0, np.float32)    # seconds since this player last heard the enemy's pain sound

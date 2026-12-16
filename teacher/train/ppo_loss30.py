@@ -108,11 +108,8 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
     tm_ = ctx30.hsel(ctx, u.TRK_M, 1, chunk, ci_).float() * wgt.index_select(0, u.TRK_TFD)
     lay_ = TP.gru_layout(belief_.tick_resets(u.DN_H[:, ci_], ctx.BK)[1], dev)
     sh_ = (ctx30.hsel(ctx, u.F30R["shot"], 1, chunk, ci_).float() if (belief_.has_shots(pol.belief) and u.F30R is not None) else None)
-    rc_ = getattr(u, "RC_", [None])[0]                       # (3.0g G3) the copies' starts among these seats: the brain's stored state
-    rb_ = rc_["bs"] if rc_ is not None else None
     bs_ = belief_.seq(pol.belief, u.XS_[0], u.b_done[:, chunk], u.BS0[chunk], ctx.BK,
-                      gru_fn=(lambda c_, e_, h_, d_, restart=None: TP.gru_seq(c_, e_, h_, d_, lay=(lay_ if restart is None else None),
-                                                                          restart=restart)), shots=sh_, restart=rb_).float()
+                      gru_fn=(lambda c_, e_, h_, d_: TP.gru_seq(c_, e_, h_, d_, lay=lay_)), shots=sh_).float()
     tl_, tp_ = track_.loss(pol.track(bs_), ty_, ctx.TRK_PARTS, tm_)
     if u.ah_w > 0:
         ay_ = tuple(ctx30.hsel(ctx, y_, 1, chunk, ci_) for y_ in u.AH_Y)
@@ -205,8 +202,7 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
         u.IF_CNT += torch.einsum("tn,nm->m", mr_, oh_).detach()
     if ctx.H2:
         ho2_ = u.HO2_[0]
-        rl2_ = u.G30_REAL.index_select(1, chunk) if getattr(u, "G30_REAL", None) is not None else 1.0   # (3.0g H1: the item picker
-        m2_ = lv * wgt * rl2_                                # learns, its policy and its value, on real matches' frames only)
+        m2_ = lv * wgt
         ms2_ = m2_.sum().clamp(min=1.0)
         if u.H2ADD:
             lmx_ = (1.0 - ho2_["k"]) * ho2_["hands_g"] + (ho2_["k"] + ho2_["a"]) * ho2_["raw"] + ho2_["bias"]
@@ -238,9 +234,7 @@ def head2_and_teachers_loss(ctx, u, chunk, hs_all, ds, hm, lv, A, wgt, wsum, epo
                 u.h2_acc[20] += mv2_.sum()
                 u.h2_acc[21] += ((hc2_ + rc2_).norm(dim=-1) * m2_).sum()
         vh_ = head2_.value(pol.head2, ho2_["s_held"], hs_all.detach())
-        ho2_["vh"] = vh_                                     # (3.0g H1: read by the real-matches-only probe, ppo_epoch30._real_probe)
-        wv2_ = wgt * rl2_
-        vl2_ = (0.5 * (vh_ - u.RET_H[:, chunk]).pow(2) * wv2_).sum() / wv2_.sum().clamp(min=1.0)
+        vl2_ = (0.5 * (vh_ - u.RET_H[:, chunk]).pow(2) * wgt).sum() / wsum
         pg_coef = 0.0 if (ctx.UPD_DONE0 + u.update <= a.h2_choice_warm) else (
             min(1.0, max(0.0, ctx.H2_PG_[0] * a.h2_pg)) if u.H2ADD else ctx.H2_PG_[0] * a.h2_pg
         )

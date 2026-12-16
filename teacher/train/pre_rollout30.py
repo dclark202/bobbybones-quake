@@ -62,11 +62,6 @@ def pre_rollout(ctx, upd):
         p.send(("curriculum", (close_p, round_len, dmg_reward)))
     for p in ctx.pipes:
         p.recv()
-    T_ = getattr(ctx, "TRIP_W", None)                         # (3.0g H3) the gift copies' measure of each main weapon's worth (none before
-    if T_ is not None:                                       # the critic's mark: nan, the pickup pay by order): the game's set_trip_worth
-        for p in ctx.pipes:
-            p.send(("trip_worth", T_.measure()))
-        ctx.TRIP_SENT = [p.recv() for p in ctx.pipes][0]
     if time.time() - ctx.last_snap > a.snapshot_min * 60:
         ctx.last_snap = time.time()
         sd_new = export_sd(ctx, pol, to_cpu=False)

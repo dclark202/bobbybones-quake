@@ -6,7 +6,7 @@ THE TABLES (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TAB
 pack() and rounded to half precision (the precision the trainer stores them in, so the learner reads what the player read):
     trow  [n, 9, 72]  his nine weapon rows: the 36 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS), then their 36 known flags
     terow [n, 9, 46]  the enemy's nine weapon rows: the 23 columns (enemy_rows.COLUMNS), then their 23 known flags
-    tsit  [n, 126]    the situation block: the 63 columns (situation.COLUMNS), then their 63 known flags. No item timer is in it (ANSWERS 17)
+    tsit  [n, 108]    the situation block: the 54 columns (situation.COLUMNS), then their 54 known flags. No item timer is in it (ANSWERS 17)
     town  [n, 152]    (stage S1b; card section 1, F-13, G-09) his own facts: the 76 columns of TOWN taken by name from the flat input vector
                       the network is given on the frame (normalised, as it reads them), then their 76 known flags (1: his own senses). No
                       item timer and no belief about items is in it (ANSWERS 17). A network made before S1b has no "town" in its tables
@@ -17,13 +17,12 @@ given (the save's input_names), and a name not in it is refused.
 
 THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "side", policy_shape.PARTS, policy_check.FILL):
   - the every-frame part (card 3d, 128 wide): for each of the nine weapons, from his memory before the frame (detached), the brain's
-    token of its last tick (detached), the weapon's row, the enemy's row of the same weapon and the situation block: [what it would deal
-    from here over 1.5 s, in units of 100 damage points; "a shot now would hit", as a log-odds]. Its gradient reaches no other part (its
-    inputs are detached; what reads its answers reads them detached). It is a readout taught by its own lesson (teacher/train/cf_loss30f.py
-    efp_lesson: the hit answer on the aim label's played cell; 3.0g G0 deleted the weapon label, the worth answer's lesson, which stage G3
-    gives again from the copies); its last layer starts at zero. Its answers, rounded to half precision, fill the block's 18 places held for them
-    (situation.COLUMNS "the brain: the worth of <weapon>" as the damage in units of 100, "the brain: a shot now would hit with <weapon>"
-    as a chance), known 1.
+    token of its last tick (detached), the weapon's row, the enemy's row of the same weapon and the situation block: "a shot now would
+    hit", as a log-odds. Its gradient reaches no other part (its inputs are detached; what reads its answers reads them detached). It is a
+    readout taught by its own lesson (teacher/train/cf_loss30f.py efp_lesson: the hit answer on the aim label's played cell); its last
+    layer starts at zero. Its answers, rounded to half precision, fill the block's 9 places held for them (situation.COLUMNS "the brain:
+    a shot now would hit with <weapon>" as a chance), known 1. (3.0g-nc deleted its worth answer, "what that weapon would deal from
+    here", with the copies that taught it, and the block's 9 places of it.)
   - the reading layers (ANSWERS 13: one layer of 64 per kind of row, pooled): his rows through one shared layer (72 -> 64, tanh), mean
     over the nine; the enemy's rows likewise (46 -> 64); the block through a layer of its own (126 -> 64); (S1b) his own facts through a
     layer of their own (152 -> 64, from its own seeded stream SEED_TOWN). Together the side features, sf [n, 256] (sf [n, 192] in a
@@ -41,7 +40,7 @@ THE VERSION-3 BLOCK OF THE MOVEMENT-AND-AIM PART (part.v3, its weights "move_aim
     the aim, the hold trigger, the click trigger, each reading rd = [sf, the row (72) of the weapon that will be in his hand] (328 wide;
     264 before S1b) into its hidden layer's sum.
   - the chooser (card 3a; hidden 64, ANSWERS 13): one network shared over the nine weapons, reading his memory z, that weapon's row, the
-    enemy's row of that weapon, the every-frame part's two answers for it (detached) and sf through a reading layer at zero; one score a
+    enemy's row of that weapon, the every-frame part's answer for it (detached) and sf through a reading layer at zero; one score a
     weapon; its last layer zero. Its score for the weapon in his hand goes onto "press nothing" and onto that weapon's key (one action:
     game/game_keys.py), each other weapon's onto its key; then the weapon keys' mask as before.
   - the click trigger (card 3c; F-05, G-07): for the click weapons (CLICK: rockets, rail, shotgun, grenades) its own two fire scores
@@ -62,7 +61,6 @@ N_WEAPONS = 9
 WEAPONS = ("rocket launcher", "railgun", "lightning gun", "machine gun", "shotgun", "grenade launcher", "plasma gun", "heavy machine gun",
            "gauntlet")                                       # (the game's order, game/game_base1_const.py WEAPONS: RL RG LG MG SG GL PG HMG G)
 CLICK = (0, 1, 4, 5)                                         # (card 3c) the click weapons: rockets, rail, shotgun, grenades
-WORTH_W = (0, 1, 2)                                          # (3.0g G3) the weapons with a worth answer: rockets, rail, lightning
 HOLD = (2, 3, 6, 7, 8)                                       # the hold weapons: lightning, machine gun, plasma, heavy machine gun, gauntlet
 FIRE_OUT = -1e4                                              # a forced-off frame's score of "fire" ("never": exp(-1e4) is 0 in float32)
 HAND_O, HAND_D = 107, 10                                     # the weapon key's scores in the hands' 145 (torch_policy.HAND_O, HAND_D)
@@ -71,8 +69,7 @@ SIDE_PFX = "side."
 SEED_SIDE, SEED_V3, SEED_TOWN = 3010, 3011, 3012             # (the new hidden layers' own streams: made without a draw from the caller's)
 WIDTHS = dict(read=64, mem=256, efp=128, chooser=64)        # (ANSWERS 13: the builder's numbers)
 IN_HAND = "in hand"                                          # (the row's column that says the weapon in his hand, by name)
-EFP_WORTH = "the brain: the worth of the "                   # (the block's places the every-frame part fills, by name: + the weapon)
-EFP_HIT = "the brain: a shot now would hit with the "
+EFP_HIT = "the brain: a shot now would hit with the "         # (the block's places the every-frame part fills, by name: + the weapon)
 # (stage S1b; card section 1 "his own block", F-13, G-09) HIS OWN FACTS, the table "town": columns of his flat inputs by name, in the
 # words of the network's input list (list 30e's: a save's input_names). What each holds: SPEC.md, the group named (game/inputs_groups*.py)
 _DEG16 = ("0.0", "22.5", "45.0", "67.5", "90.0", "112.5", "135.0", "157.5", "180.0", "202.5", "225.0", "247.5", "270.0", "292.5", "315.0",
@@ -112,7 +109,7 @@ TOWN = (
 
 # -------------------------------------------------------------------- the tables, by name
 def game_names():
-    """the tables' columns by name, as the game makes them now: {"row": 36 names, "erow": 23, "sit": 63}"""
+    """the tables' columns by name, as the game makes them now: {"row": 36 names, "erow": 23, "sit": 54}"""
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
@@ -171,7 +168,7 @@ def town_table(x, x_names, names):
 def pack(src, tables, seats=None, x=None, x_names=None):
     """the frame's tables as the network reads them, from the game (or any object holding the game's arrays wrows, wrows_add,
     wrows_known, erows, erows_known, sit, sit_known: the trainer's gathered copy), their names checked against `tables` (the network's
-    config "tables") -> (trow [n, 9, 72], terow [n, 9, 46], tsit [n, 126]) float32 numpy, each rounded to half precision.
+    config "tables") -> (trow [n, 9, 72], terow [n, 9, 46], tsit [n, 108]) float32 numpy, each rounded to half precision.
     (S1b) Where the tables hold "town" (a network made with his own facts) and x is given: (trow, terow, tsit, town [n, 152]), town made
     by town_table from x, the flat input vector of the same n seats as the network is given it (normalised), its columns found by name in
     x_names (the save's input_names). Without x, the three tables alone (what the draw reads of every seat's rows); a network that reads
@@ -211,9 +208,8 @@ def config(btok, memory=512, input_names=None):
     town_cols(input_names, TOWN)
     names["town"] = [list(x) for x in TOWN]
     sit = names["sit"]
-    worth = [sit.index(EFP_WORTH + w) for w in WEAPONS]
     hit = [sit.index(EFP_HIT + w) for w in WEAPONS]
-    return dict(tables=names, widths=dict(WIDTHS), btok=int(btok), memory=int(memory), efp_cols=dict(worth=worth, hit=hit),
+    return dict(tables=names, widths=dict(WIDTHS), btok=int(btok), memory=int(memory), efp_cols=dict(hit=hit),
                 in_hand=names["row"].index(IN_HAND))
 
 
@@ -253,9 +249,8 @@ class SidePart(nn.Module):
             with torch.random.fork_rng(devices=[]):
                 torch.manual_seed(SEED_TOWN)
                 self.town = nn.Linear(self.n_town, int(W["read"]))
-        self.efp_out = _lin0(int(W["efp"]), 2)
+        self.efp_out = _lin0(int(W["efp"]), 1)
         self.mem = _lin0(self.n_feat, int(W["mem"]))
-        self.worth = list(c["efp_cols"]["worth"])
         self.hit = list(c["efp_cols"]["hit"])
         self.n_val = len(c["tables"]["sit"])
 
@@ -263,25 +258,19 @@ class SidePart(nn.Module):
         return dict(self.cfg)
 
     def efp(self, hprev, bt, trow, terow, tsit):
-        """the every-frame part's answers [n, 9, 2] (damage in units of 100, "a shot now would hit" as a log-odds) from his memory before
-        the frame and the brain's token (both read detached), the rows and the block"""
+        """the every-frame part's answers [n, 9, 1] ("a shot now would hit", as a log-odds) from his memory before the frame and the brain's
+        token (both read detached), the rows and the block"""
         zc = self.efp_z(torch.cat([hprev.detach(), bt.detach().to(hprev.dtype), tsit.to(hprev.dtype)], -1))
         pre = zc[..., None, :] + self.efp_w(torch.cat([trow, terow], -1).to(hprev.dtype))
         return self.efp_out(torch.tanh(pre))
 
     def fill(self, tsit, efp_r):
-        """the block with the every-frame part's answers (efp_r [n, 9, 2], as read: detached, rounded to half precision) in their places:
-        (3.0g G3) the worth of the three main weapons (its value less his best owned weapon's, in pay units: the copies' lesson), known 1;
-        the other six weapons' worth not known (0, known 0); the hit as a chance, known 1"""
-        dmg, p = efp_r[..., 0], torch.sigmoid(efp_r[..., 1])
+        """the block with the every-frame part's answers (efp_r [n, 9, 1], as read: detached, rounded to half precision) in their places:
+        the hit as a chance, known 1"""
+        p = torch.sigmoid(efp_r[..., 0])
         out = tsit.clone()
-        ix_w = torch.as_tensor(self.worth, device=tsit.device)
         ix_h = torch.as_tensor(self.hit, device=tsit.device)
-        kw = torch.zeros(N_WEAPONS, dtype=out.dtype, device=tsit.device)
-        kw[list(WORTH_W)] = 1.0
-        out[..., ix_w] = dmg.to(out.dtype) * kw
         out[..., ix_h] = p.to(out.dtype)
-        out[..., ix_w + self.n_val] = kw
         out[..., ix_h + self.n_val] = 1.0
         return out
 
@@ -317,7 +306,7 @@ class V3Block(nn.Module):
         with torch.random.fork_rng(devices=[]):
             torch.manual_seed(SEED_V3)
             self.ch_z = nn.Linear(memory, ch)                 # the chooser: his memory
-            self.ch_w = nn.Linear(rw + ew + 2, ch, bias=False)   # ... each weapon's rows and its every-frame answers
+            self.ch_w = nn.Linear(rw + ew + 1, ch, bias=False)   # ... each weapon's rows and its every-frame answer
         self.ch_read = _lin0(sw, ch)                          # ... the side features, through a layer at zero
         self.ch_out = _lin0(ch, 1)
         self.click = nn.Module()                              # the click trigger: its two base scores and its fire add
@@ -416,12 +405,8 @@ def side_inputs(net, trow, terow, tsit, efp_r, town=None):
 
 
 def efp_read(efp):
-    """what the network reads of the every-frame part's answers: detached, rounded to half precision (as stored); (3.0g G3) the worth answer
-    of the six weapons other than the main three is not known: read as 0"""
-    r = efp.detach().half().to(efp.dtype)
-    kw = torch.zeros(N_WEAPONS, dtype=r.dtype, device=r.device)
-    kw[list(WORTH_W)] = 1.0
-    return torch.stack([r[..., 0] * kw, r[..., 1]], -1)
+    """what the network reads of the every-frame part's answers: detached, rounded to half precision (as stored)"""
+    return efp.detach().half().to(efp.dtype)
 
 
 def reader_input(sf, row_full):

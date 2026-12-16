@@ -114,9 +114,6 @@ class GameWeaponReadoutsPart:
         W[seats[chg], WS_TCHG] += 1
         self._ws_int0, self._ws_alive0 = tgt.copy(), alive.copy()
         his = (self.script[:n] == 0) & self._counted(seats)  # (the trainer's record: the seats the counters count, his)
-        cs_ = getattr(self, "copy_slot", None)               # (3.0g G3: not a copy slot's seats: a copy's landing jumps their counters)
-        if cs_ is not None:
-            his = his & ~np.asarray(cs_, bool)[seats // self.G]
         if "wsplit" not in self.stats:
             self.stats["wsplit"] = np.zeros(WS_N)
         self.stats["wsplit"] += W[his].sum(0) - self._wsplit_his

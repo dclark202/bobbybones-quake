@@ -1,6 +1,6 @@
 """(3.0f S2) A check game for the labels' tests: one match on one map, both seats played by a save through the checks' own player
 (checks/torch_seats.py, as checks/arena.py play() sets a game up), both seats under the save's
-own block with COUNTERFACTUALS laid on (or off), stepped frame by frame with a hook after each step. Runs in the tree it is imported from
+own block with AIM_LABEL laid on (or off), stepped frame by frame with a hook after each step. Runs in the tree it is imported from
 (the tree's game, checks and settings file).
 
     G = CFGame(save, map, seed, labels=True)
@@ -52,7 +52,7 @@ class CFGame:
         for side_, seats_ in (("he", he_s), ("opp", op_s)):
             env.set_seat_block(seats_, job["blocks"][side_])
         if labels is not None:                                  # (None: a tree without the name, the reference)
-            env.set_seat_values(np.arange(env.n), {"COUNTERFACTUALS": bool(labels)})
+            env.set_seat_values(np.arange(env.n), {"AIM_LABEL": bool(labels)})
         env.seat_wc = np.zeros((env.n, len(E.WEAPONS), 2))
         env.seat_keys = np.zeros((env.n, 2))
         env.arena_stack = False

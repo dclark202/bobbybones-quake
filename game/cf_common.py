@@ -1,5 +1,5 @@
 """(3.0f, S2; 3.0g, stage G0) The aim label of the instant weapons and the fight's close, worked out from the game's own truth after the fact.
-Methods of the game (DuelEnv), mixed in as GameCounterfactualsPart; the per-player name COUNTERFACTUALS (game/game_seats.py) switches them:
+Methods of the game (DuelEnv), mixed in as GameCounterfactualsPart; the per-player name AIM_LABEL (game/game_seats.py) switches them:
 off for every seat (a save made before 3.0f), nothing here runs and nothing is kept.
 
 Nothing here changes the game: no projectile, no damage, no count in stats, no number drawn from any random stream (the aim's hand copy
@@ -41,7 +41,7 @@ class CFState:
         self.alive0, self.en_alive0 = z((R, n), b), z((R, n), b)
         self.real_e = z((R, n), np.float32)                  # the damage he dealt the enemy this frame
         self.en_died, self.me_died, self.done = z((R, n), b), z((R, n), b), z((R, n), b)
-        self.on = z((R, n), b)                               # the seat's COUNTERFACTUALS
+        self.on = z((R, n), b)                               # the seat's AIM_LABEL
         # ---- finished labels, LABEL_RING frames (ring index t % LABEL_RING)
         self.lab_t = np.full(L, -1, np.int64)
         self.cfa_due, self.cfa_ok = z((L, n), b), z((L, n), b)
@@ -54,9 +54,9 @@ class GameCFCommonPart:
     """the hooks and the frame-start facts (see the module's note)"""
 
     def cf_live(self):
-        """True when some seat's COUNTERFACTUALS is on (then the label and the fight's close are made; else nothing runs)"""
+        """True when some seat's AIM_LABEL is on (then the label and the fight's close are made; else nothing runs)"""
         ss = getattr(self, "seat_settings", None)
-        return ss is not None and "COUNTERFACTUALS" in ss and bool(np.asarray(self.seat("COUNTERFACTUALS")).any())
+        return ss is not None and "AIM_LABEL" in ss and bool(np.asarray(self.seat("AIM_LABEL")).any())
 
     def _cf_keep(self, name, value):
         """(the marked line in game_hand.py) a value the game drew this frame, kept for the aim label; the value is handed back
@@ -86,7 +86,7 @@ class GameCFCommonPart:
         alive = (self.hp[:n] > 0) & (np.asarray(self.rsp_wait[:n]) <= 0)
         C.held0[r], C.cool0[r] = self.weapon[:n], self.cool[:n]
         C.alive0[r], C.en_alive0[r] = alive, alive[enemy]
-        C.on[r] = np.asarray(self.seat("COUNTERFACTUALS"), bool)[:n]
+        C.on[r] = np.asarray(self.seat("AIM_LABEL"), bool)[:n]
         self._cf_s0 = dict(yaw=np.asarray(self.yaw[:n]).copy(), pitch=np.asarray(self.pitch[:n]).copy(),
                            seen_t=np.asarray(self.seen_t[:n]).copy(), hand=HandState(self))
 

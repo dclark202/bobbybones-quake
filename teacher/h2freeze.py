@@ -9,11 +9,11 @@ forecast's loss: nothing held its outputs, its weapon scores grew (3.1 -> 5.5) a
                      (FORECAST: `v.`): no gradient (set to None before the clip and the step, so Adam
                      neither steps it nor moves its moments), no decoupled decay (the trainer's decays are gated on `frozen()`), no lesson
                      of the parts with their own Adam inside it (the slow plan `plan.`, the tracker `trk.`: the trainer skips their steps).
-  --h2-wsc-freeze 1  the same for the weapon scores (`wsc.`, `winp.`) for the whole run.
+  --h2-wsc-freeze 1  the same for the weapon part's input layer (`winp.`) for the whole run (3.0g-nc: its weapon scores `wsc.` deleted).
 
 The proof, every update (`record()`, into metrics.jsonl as "h2_freeze"): the largest absolute difference of every held parameter against
 its value at this process's start, by name (exactly 0 is the pass), the forecast's last layer's movement, and the item picker's outputs
-on a fixed batch of inputs (its goal scores `target`, its weapon scores `wsc`, the plan it hands down `plan_out`) against the start's,
+on a fixed batch of inputs (its goal scores `target`, the plan it hands down `plan_out`) against the start's,
 bit for bit. A held parameter found moved is put back (`restored`) and the ramp writes a MAJOR line.
 Carried whole for the trainer of 3.0c (W-045, qlbot2 teacher/) from the first repository's sim/h2freeze.py at 47f2017: every function runs in
 the trainer for 3.0c's network. The changes: its import of head2 is teacher's; the instruction's forecast (ins_vv., in no save 3.0d plays) left
@@ -21,7 +21,7 @@ out of FORECAST (W-073)."""
 import torch
 
 FORECAST = ("v.",)
-WEAPON = ("wsc.", "winp.")
+WEAPON = ("winp.",)
 OWN_ADAM = ("plan.", "trk.")
 
 
@@ -74,8 +74,6 @@ class Freeze:
         with torch.no_grad():
             s_ = m_.gru(head2_.pre(m_, self.u), self.s0)
             o_ = dict(target=m_.target(s_), plan_out=m_.plan_out(s_))
-            if hasattr(m_, "wsc"):
-                o_["wsc"] = m_.wsc(s_)
         return {k_: v_.detach().clone() for k_, v_ in o_.items()}
 
     def record(self, restore=True):

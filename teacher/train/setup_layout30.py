@@ -77,7 +77,8 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
     else:                                                    # (3.0g G1b: one thread on the CPU: torch's elementwise kernels split a batch
         torch.set_num_threads(1)                             # among threads, and a row's sigmoid in a chunk's tail is worked out apart, its
         #                                                      last bit by its place in the batch (measured 2026-12-13, W-190: the GRU's
-        #                                                      gates on 6 threads); a copy of a match would not play as its source)
+        #                                                      gates on 6 threads); a match would not play the same in games of
+        #                                                      different sizes, and the CPU replays compare such games)
     out = os.path.normpath(os.path.join(ctx.ROOT, a.runs_dir, RUN["run"]["name"]))
     ctx.out = out
     cj_ = os.path.join(out, "checks.json")
@@ -126,7 +127,6 @@ def _setup_workers(ctx, a, S, RUN, RUN_UPDATES):
             ShmArraySpec("rew", (n_w,), np.float32),
             ShmArraySpec("done", (n_w,), np.float32),
             ShmArraySpec("aux", f["aux"].shape, f["aux"].dtype),
-            ShmArraySpec("truth", f["truth"].shape, f["truth"].dtype),   # (3.0g G3: the critic's truth, game/critic_truth.py)
         ] + [ShmArraySpec(k_, v_.shape, v_.dtype) for k_, v_ in (f.get("f30") or {}).items()])   # (3.0f, stage S5: worker30.F30_SHM)
     f30_ = [f.get("f30") is not None for f in first]
     if any(f30_) and not all(f30_):
@@ -336,10 +336,8 @@ def setup_layout(ctx, run_path, settings_path=None):
     ctx.waim = np.concatenate([f["waim"] for f in first])    # and the aim points' raw numbers)
     ctx.tabsent = np.concatenate([f["tabsent"] for f in first])   # (3.0e, change 19: the targets that lead nowhere for each seat this round)
     ctx.f30 = ({k_: np.concatenate([f["f30"][k_] for f in first]) for k_ in ctx.SHM_F30} if ctx.SHM_F30 else None)   # (3.0f, stage S5)
-    ctx.f30_map_has = np.concatenate([np.tile(f["f30_map_has"][None], (len(f["obs"]), 1)) for f in first])
     ctx.rjl = np.zeros(len(ctx.obs), np.int8)
     ctx.legs_x = np.concatenate([f["legs_x"] for f in first]).astype(np.float32)
-    ctx.truth = np.concatenate([f["truth"] for f in first]).astype(np.float32)   # (3.0g G3: the critic's truth of the first frame)
     ctx.N, ctx.H = len(ctx.obs), a.hidden
     ctx.IF_MAPS = sorted(set(ctx.w_map))
     ctx.IF_PM = np.concatenate([np.full(len(f["obs"]), ctx.IF_MAPS.index(ctx.w_map[w]), np.int64) for w, f in enumerate(first)])

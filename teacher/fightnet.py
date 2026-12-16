@@ -83,12 +83,13 @@ def norm_in(L, x, xp=np):
 
 # ---- (3.0f S4b; BUILD.md ANSWERS 17, the card's 3e and section 1, G-05) THE FIGHT FACTS: the lever's new inputs, read by a layer of their
 # own (xin: Linear(x30f width -> hid), at zero) added to l1's output. Its columns (lever_x30f): the travel times to his seven route targets
-# (his own normalised inputs by name, as head2's X30F_OBS), then the seat's numbers (X30F_SEAT, made by teacher/fill30f.py): the three
-# fading prices and the stack he was short by; the situation block's enemy part (game/situation.py's first 15 columns, values then their
+# (his own normalised inputs by name, as head2's X30F_OBS), then the seat's numbers (X30F_SEAT, made by teacher/fill30f.py; 3.0g-nc deleted
+# the three fading prices before it): the
+# stack he was short by; the situation block's enemy part (game/situation.py's first 15 columns, values then their
 # known flags); the brain's fight's margin and damage each way in 5 s (who dies first it reads already, in "trk"). Rounded to half
 # precision. A layout holds them by its entry "x30f" (layout30f); a save without it has none
 X30F_ENEMY = 15                                               # (game/situation.py: the enemy's columns, 0 .. 14)
-X30F_SEAT = ("price: rocket launcher", "price: railgun", "price: lightning gun", "the stack he was short by") + tuple(
+X30F_SEAT = ("the stack he was short by",) + tuple(
     "the enemy block {}".format(i_) for i_ in range(X30F_ENEMY)) + tuple("the enemy block {} known".format(i_) for i_ in range(X30F_ENEMY)) + (
     "the brain: the fight's margin", "the brain: damage I deal in 5 s", "the brain: damage he deals in 5 s")
 
@@ -102,7 +103,7 @@ def layout30f(L, input_names, enemy_names=None):
     seat = list(X30F_SEAT)
     if enemy_names is not None:
         en = list(enemy_names)[:X30F_ENEMY]
-        seat = seat[:4] + en + [nm_ + ": known" for nm_ in en] + seat[4 + 2 * X30F_ENEMY:]
+        seat = seat[:1] + en + [nm_ + ": known" for nm_ in en] + seat[1 + 2 * X30F_ENEMY:]
     return dict(L, x30f=dict(obs_cols=cols, obs_names=[list(x) for x in X30F_OBS], seat=seat, width=len(cols) + len(seat)))
 
 

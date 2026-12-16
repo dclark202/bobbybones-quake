@@ -30,7 +30,7 @@ PAY_TERMS = ("jerk", "hop", "blind_fire", "move_round", "course", "shot_price", 
              "dmg_dealt", "dmg_taken", "high", "rail", "style", "item_MH", "item_RA", "item_YA", "item_flat_other", "big_order",
              "items_other", "item_seek", "way_claw", "speed", "speed_run", "intent_switch",
              "runs", "stack_diff", "stack_keep", "drops", "know", "frag", "death", "deaths_other", "win_pay", "watch", "preaim",
-             "lg_quiet", "win_part", "item_decay", "edge", "cover", "big_trip")
+             "lg_quiet", "win_part", "item_decay", "edge", "cover")
 if NEAR_MISS:                                               # (2.2b) the near miss's own term, with the switch only (the list as before without it)
     PAY_TERMS = PAY_TERMS + ("near_miss",)
 if CONTEST:                                                 # (2.2c) the contest pay's terms, with the switch only

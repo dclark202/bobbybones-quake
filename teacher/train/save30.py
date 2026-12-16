@@ -18,7 +18,7 @@ from teacher.train import inputs_30d, inputs_30e
 
 STATEMENTS = {"30d": inputs_30d, "30e": inputs_30e,         # (3.0e: list 30e, 30d's with the ten "weapon choice" inputs; a 30d save plays
               "30f": inputs_30e}                             # in the checks and on the server as it is, and in 3.0e's run converted to 30e by
-#                                                              3.0e's maker, now teacher/train/make_start_30g.py; a 3.0c-era save is converted to 30d first,
+#                                                              3.0e's maker, now teacher/train/make_start_30gnc.py; a 3.0c-era save is converted to 30d first,
 #                                                              teacher/train/make_start_30d.py). (3.0f, F-04) list 30f: for now list 30e's
 #                                                              names and widths exactly; stage S6 gives it its own module and content
 
@@ -43,11 +43,11 @@ PLAYER_NAMES = dict(
     targets=("ENEMY_WAY", "HOLD_TARGETS",                                     # (3.0d) where his targets lead
              "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
     weapons=("WEAPON_KEY_MASK",                                               # (3.0e) the weapon keys he may draw
-             "COUNTERFACTUALS"))                                              # (3.0f S2) the counterfactual labels worked out for his seats
+             "AIM_LABEL"))                                                    # (3.0f S2) the aim label worked out for his seats
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
-              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "COUNTERFACTUALS")
+              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL")
 
 
 def _settings_30c():
@@ -107,7 +107,8 @@ def check_config(ck):
          and not h2.get("cmb") and not h2.get("ins") and not h2.get("keep") and not h2.get("slowhalf") and not h2.get("outlook")
          and not (h2.get("trk22") and h2.get("desc22")) and not int(h2["widths"].get("wv", 0)) and not int(h2["widths"].get("fight", 0))
          and not int(h2["widths"].get("slowback", 0)) and str(h2.get("ctrl_src", "none") or "none") != "none"),
-        ("the head acts by its add (add above 0, mix 0, wadd 0, no pointer, no fire push)", float(h2W.get("add", 0.0)) > 0 and float(h2W.get("mix", 0.0)) == 0.0
+        ("the head acts by its add (add above 0, mix 0, wadd 0: the weapon scores it would add, deleted in 3.0g-nc, are dropped on load, "
+         "policy_shape.RETIRED_KEYS; no pointer, no fire push)", float(h2W.get("add", 0.0)) > 0 and float(h2W.get("mix", 0.0)) == 0.0
          and float(h2W.get("wadd", 0.0)) == 0.0 and "op_v.weight" not in h2W and "fsc.weight" not in h2W
          and float(np.abs(h2W["target.weight"]).sum() + np.abs(h2W["target.bias"]).sum()) > 0),
         ("the held draw at 1 and the pull above 0", float(h2W.get("held_g", 0.0)) > 0 and float(h2W.get("pull_g", 0.0)) > 0),

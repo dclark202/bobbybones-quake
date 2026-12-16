@@ -57,8 +57,6 @@ def o22_tracker_rows(ctx, g0, b_aux_, b_done_, T_, IX):
         m_[:, tracker_.ENH] = (me_al_ & en_al_)[:, None]
         m_[:, tracker_.ENA] = (me_al_ & en_al_)[:, None]
         k_ = m_.any(1)
-        if getattr(ctx, "G30_REAL_S", None) is not None:      # (3.0g H1) the tracker's rows of real matches' seats only
-            k_ = k_ & ctx.G30_REAL_S.cpu()
         if not bool(k_.any()):
             continue
         X_.append(row_[k_, :W_].half())

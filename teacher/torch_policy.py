@@ -31,13 +31,13 @@ THE API
         xl  [n, 66] the movement network's inputs (the game's legs_prep())
         bt  [n, 69] the brain's token (btoken.Token.features, as the rollout makes it)
         g2  head2.State.adds(net.head2): the item picker's adds
-      logits: every add in (the item picker's mix and add, the weapon key's add, the legs' gate and motor layer, the turn's opening, the
+      logits: every add in (the item picker's mix and add, the legs' gate and motor layer, the turn's opening, the
       zoom mask); not in: the pull and the lever (the rollout adds them after, head2.add_bias)
     net.v2(h), head2.value(net.head2, s, h), net.track(sb), net.trackz(sb), net.ahead(sb), net.control["belief"](sb), net.belief
       (belief.State / belief.seq), net.head2 (head2.State / head2.seq / head2.feats), net.legs
     dists(logits) -> 13 distributions (JumpCat for the vertical key, KeyCat for the key outputs, Categorical else); d.log_prob(v),
       d.entropy(); jump_only(act_v, code); ks_lp, KS_CODE; legs_fwd(net, xl) -> [n, 17]; legs_lp(lg, raw, dc, lo);
-      wkey_add(lg, w); mid30_off(g, dev, dtype); gru_seq(cell, e, h0, done, lay=None); gru_layout(done_h, dev); load_net(net, sd)
+      mid30_off(g, dev, dtype); gru_seq(cell, e, h0, done, lay=None); gru_layout(done_h, dev); load_net(net, sd)
     On the graphics card the numbers are not the CPU's, as in the first repository: the attention part runs in bfloat16 there
     (teacher/attn.py make_module, ATTN_AMP, on unless ATTN_AMP=0) and cuDNN's GRU (gru_seq, belief.seq with gru_fn) may use TF32
     (proof 6a: on 512 seat-frames the logits differ by up to 0.11, the memory after a 48-frame sequence by up to 0.24, 15 seat-frames
@@ -172,22 +172,10 @@ def gru_layout(done_h, dev):
 
     def up(x):
         return (x.pin_memory() if pin else x).to(dev, non_blocking=pin)
-    return dict(reset=True, S=S, L=L, flat=up(flat), nz=up(nz), h0rows=up(h0rows), sid=sid, first=first)
+    return dict(reset=True, S=S, L=L, flat=up(flat), nz=up(nz), h0rows=up(h0rows))
 
 
-def restart_rows(sid, first, T, restart):
-    """(3.0g G3) the stretches that start from a stored memory: restart = (t [k], b [k], h [k, H]) a memory each stretch starting at
-    frame t of player b begins from (a copy's start: the memory its source held there) -> (the stretches' numbers [k], h). Refuses a
-    (t, b) that does not start a stretch (a copy's start always follows a reset, or is the rollout's first frame)"""
-    t, b, h = restart
-    fl = b.long().cpu() * T + t.long().cpu()
-    s = sid.cpu()[fl]
-    if not bool((first.cpu()[s] == fl).all()):
-        raise ValueError("a stored memory's restart at a frame that does not start a stretch (no reset on the frame before)")
-    return s, h
-
-
-def gru_seq(cell, e, h0, done, lay=None, restart=None):
+def gru_seq(cell, e, h0, done, lay=None):
     """(--fast-gru, B-237) his memory over whole sequences by the library's GRU (cuDNN on the card), the same numbers as
     stepping the GRUCell frame by frame with the memory reset after every frame whose done flag is set:
         h_t = cell(e_t, h_{t-1} * (1 - done_{t-1})),  h_{-1} = h0
@@ -200,33 +188,20 @@ def gru_seq(cell, e, h0, done, lay=None, restart=None):
     Each player's frames are cut into stretches at his resets; a stretch starts from h0 (the rollout's first) or from
     zeros (after a reset), so the cut is exact. The stretches are laid side by side, padded at their ends to the
     longest; a GRU only looks back, so the padding changes nothing that is read out (and gets no gradient).
-      lay   (--learn-nosync) gru_layout()'s cut of these players, made on the host: the same integers, no waits for the card
-      restart  (3.0g G3) None, or (t [k], b [k], h [k, H]): the stretch of player b starting at frame t begins from h (a copy's start:
-            the memory its source held there, as the rollout restarted it) in place of zeros or h0"""
+      lay   (--learn-nosync) gru_layout()'s cut of these players, made on the host: the same integers, no waits for the card"""
     T, B = done.shape
-    if restart is not None and len(restart[0]) == 0:
-        restart = None
     if h0.dtype != e.dtype:
         h0 = h0.to(e.dtype)
     w = [cell.weight_ih, cell.weight_hh, cell.bias_ih, cell.bias_hh]
     if e.dtype != w[0].dtype:
         w = [p.to(e.dtype) for p in w]
-    if restart is not None and lay is None:
-        lay = gru_layout(done.detach().cpu(), e.device)
     if lay is not None:
         if not lay["reset"]:
-            if restart is not None:                                # (no reset inside: only restarts on the first frame)
-                if bool((restart[0] != 0).any()):
-                    raise ValueError("a stored memory's restart at a frame that does not start a stretch (no reset inside)")
-                h0 = h0.index_copy(0, restart[1].long().to(h0.device), restart[2].to(h0.device, h0.dtype))
             return torch._VF.gru(e, h0[None].contiguous(), w, True, 1, 0.0, cell.training, False, False)[0]
         S, L, flat = lay["S"], lay["L"], lay["flat"]
         ef = e.transpose(0, 1).reshape(B * T, e.shape[-1])
         P = ef.new_zeros(L * S, e.shape[-1]).index_copy(0, flat, ef).view(L, S, e.shape[-1])
         hi = h0.new_zeros(S, h0.shape[-1]).index_copy(0, lay["nz"], h0[lay["h0rows"]])
-        if restart is not None:
-            rs_, rh_ = restart_rows(lay["sid"], lay["first"], T, restart)
-            hi = hi.index_copy(0, rs_.to(hi.device), rh_.to(hi.device, hi.dtype))
         out = torch._VF.gru(P, hi[None], w, True, 1, 0.0, cell.training, False, False)[0]
         return out.reshape(L * S, -1).index_select(0, flat).view(B, T, -1).transpose(0, 1).contiguous()
     dn = done.detach() > 0.5
@@ -248,11 +223,6 @@ def gru_seq(cell, e, h0, done, lay=None, restart=None):
     hi = h0.new_zeros(S, h0.shape[-1]).index_copy(0, torch.nonzero(from0).squeeze(1), h0[first[from0] // T])
     out = torch._VF.gru(P, hi[None], w, True, 1, 0.0, cell.training, False, False)[0]
     return out.reshape(L * S, -1).index_select(0, flat).view(B, T, -1).transpose(0, 1).contiguous()
-
-
-def wkey_add(lg, w):                                         # [2446-2448]
-    """(1.5a) his logits with w [..., HAND_D] added to the weapon key's"""
-    return torch.cat([lg[..., :HAND_O], lg[..., HAND_O:HAND_O + HAND_D] + w, lg[..., HAND_O + HAND_D:]], -1)
 
 
 # (3.0e, card 4) the weapon key's values 1 to 9 are the game's weapons in its order (game/game_base1_const.py WEAPONS: rl rg lg mg sg gl pg
@@ -506,7 +476,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         frame's seats [n, 17] (bool), read where the network's ABSENT_TARGET_MASK is on (absent_of). side: (3.0f) the frame's tables
         (trow, terow, tsit, and (S1b) town where the network reads his own facts: teacher/side30f.py pack), read where the side part plays
         (plays_f30); it then leaves self.f30 (dict: sf the side
-        features, click_base, efp the every-frame part's answers [n, 9, 2] with their gradient, efp_r as read, chooser [n, 9], held [n, 9])"""
+        features, click_base, efp the every-frame part's answers [n, 9, 1] ("a shot now would hit", a log-odds) with their gradient, efp_r as read, chooser [n, 9], held [n, 9])"""
         f30 = self.plays_f30()
         if f30 and (side is None or bt is None):
             raise ValueError("a 3.0f network reads the frame's side tables and the brain's token: not given")
@@ -534,8 +504,6 @@ class Policy(nn.Module):                                     # [3246-3562]
             lg_, cb = side30f_.pi_scores(self, lg_, h)
         if g2 is not None:                                   # (--head2) ... and its bias on his intention's logits
             lg_ = head2_.mix_in(lg_, g2, HD_I0)              # (b1.4a: and the mix)
-            if len(g2) > 5 and g2[5] is not None:            # (1.5a) ... and its weapon scores on the weapon key's
-                lg_ = wkey_add(lg_, g2[5])
         if f30:                                              # (3.0f, card 3a; 3.0g G3) the weapon key: the old scores + the chooser's
             lg_, cs, held = side30f_.weapon_key(self, lg_, h, trow, terow, efp_r, sf)
             self.f30 = dict(sf=sf, click_base=cb, efp=efp, efp_r=efp_r, chooser=cs, held=held, h_prev=h_prev)

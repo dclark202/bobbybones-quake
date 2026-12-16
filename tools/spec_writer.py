@@ -326,20 +326,19 @@ def f30_parts(G, S, T, val):
              len(SF.TOWN), ", ".join(ER.COLUMNS), ", ".join(SI.COLUMNS)), "",
          "### 3.0f: the network's new parts (teacher/side30f.py; the card's sections 3a to 3d)", "",
          "The side part (one layer of {} over each kind of row, pooled; its add to his memory's input {} wide, at zero), the every-frame "
-         "part ({} wide, on his memory before the frame and the tables, its gradient cut from the brain: each weapon's worth over the "
-         "next 1.5 s and 'a shot now would hit'), the weapon chooser ({} wide, one network over the nine weapons: his memory, the "
+         "part ({} wide, on his memory before the frame and the tables, its gradient cut from the brain: 'a shot now would hit' with "
+         "each weapon; 3.0g-nc deleted its worth answer), the weapon chooser ({} wide, one network over the nine weapons: his memory, the "
          "weapon's row, the enemy's row of it, the every-frame answers, the side features; its score for the weapon in hand on 'press "
          "nothing' too), the movement-and-aim part version 3 (four reading layers at zero: the keys, the aim, the hold trigger, the "
          "click trigger), the click trigger for the weapons {} (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot "
          "fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is "
-         "known. The weapon key's scores are the old ones (pi rows {}:{}, frozen since 3.0g's H1: no term moves them) plus the chooser's, whose "
-         "last layer is pulled toward zero (g30_chooser_pull {}).".format(
+         "known. The weapon key's scores are the old ones (pi rows {}:{}, learnt by the usual pay: 3.0g-nc took back 3.0g's H1 freeze) plus the "
+         "chooser's, whose last layer is pulled toward zero (g30_chooser_pull {}).".format(
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
              ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("g30_chooser_pull")), "",
          "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
-         "the one seat runner (teacher/seat30f.py: the price of a missing weapon, a fading average of a minute of fighting (fed and faded "
-         "only on his frames with the enemy in view) of the every-frame part's answers, never the truth; the stack he was short by; the "
-         "brain's answers; the big three's pads from his own item belief, the game's pad_belief, never the truth).".format(
+         "the one seat runner (teacher/seat30f.py: the stack he was short by; the brain's answers; the big three's pads from his own item "
+         "belief, the game's pad_belief, never the truth; 3.0g-nc deleted the price of a missing weapon).".format(
              ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS) + "; " + ", ".join(H2N.X30F_SEAT), len(FN.X30F_SEAT)), "",
          "### 3.0f: the brain's new readouts and its shot count (the card's section 4)", "",
          "The tracker's new outputs ({}), the readout ahead's ({}: his place in half a second; where he next appears and its chance "
@@ -347,10 +346,10 @@ def f30_parts(G, S, T, val):
          "perceived by weapon over each tick (game/fair_records.py fr_shot; belief.shots at zero).".format(", ".join(TR.OUTS30F),
                                                                                                         ", ".join(AH.X30F_PARTS)), "",
          "### 3.0f: the aim signal and its bounding rule (3.0f's card, sections 2c and 2i; settings/train30.toml [f30] and [g30])", "",
-         "Worked out by the game for every seat whose COUNTERFACTUALS is on (the block above: {}), after the fact, drawing no random "
+         "Worked out by the game for every seat whose AIM_LABEL is on (the block above: {}), after the fact, drawing no random "
          "number (game/cf_aim.py: the aim label of the instant weapons; game/ledger.py: the fight's close from his own delayed senses, "
          "which the stack he was short by reads); the aim label a learning signal for turn and pitch, never pay "
-         "(teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels.".format(S.COUNTERFACTUALS),
+         "(teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels.".format(S.AIM_LABEL),
          "", "| Name | Value | Description |", "|---|---|---|"]
     for nm, (v, d) in sorted(notes.items()):
         L.append("| {} | {} | {} |".format(nm, cell(v), cell(d)))
