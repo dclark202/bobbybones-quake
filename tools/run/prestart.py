@@ -219,9 +219,16 @@ def worktrees():
     for ln in out.splitlines():
         if ln.startswith("worktree "):
             path = ln[9:].strip()
-        elif ln.startswith("HEAD ") and path and os.path.isdir(path):
+        elif ln.startswith("HEAD ") and path and os.path.isdir(path) and _clean(path):
             res.setdefault(ln[5:].strip(), os.path.normpath(path))
     return res
+
+
+def _clean(path):
+    """a worktree with no change to a tracked file (a reference must be its commit's bytes: a worker's working copy at the same commit is not)"""
+    r = subprocess.run(["git", "-C", path, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True,
+                       creationflags=NO_WINDOW)
+    return r.returncode == 0 and not r.stdout.strip()
 
 
 def tree_for(commit, dry, say):
