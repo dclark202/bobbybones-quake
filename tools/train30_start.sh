@@ -48,6 +48,9 @@ TLOG="$(echo "$OUT" | sed -n 's/^LOG //p' | tail -1)"
 LINE="setsid taskset $MASK $CMD >> $TLOG 2>&1"
 if [ $DRY = 1 ]; then say "DRY RUN: every check passed; a start would run: $LINE"; exit 0; fi
 read -ra C <<< "$CMD"
+# (the graphics card's allocator grows segments instead of keeping fixed blocks: 3.0d-rr died 12-16 05:33 at update 33 asking for 1.64 GiB
+#  with 5.20 GiB reserved but free in pieces; W-218. It changes where tensors sit, not what is computed)
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 setsid taskset "$MASK" "${C[@]}" >> "$TLOG" 2>&1 < /dev/null &
 TP=$!                                                         # (setsid and taskset become the trainer: the same process id)
 sleep 2
