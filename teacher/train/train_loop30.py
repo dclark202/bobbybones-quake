@@ -37,6 +37,8 @@ def train(run_path, settings_path=None):
     setup_heads(ctx)
     PEND, R, t_prev = None, None, None
     upd0_ = ctx.update
+    if ctx.RUN.get("checks", {}).get("baseline") and ctx.RU0 == 0 and upd0_ == 0:   # (3.0d-rr) the start save itself, before any learning:
+        run_check(ctx, 0)                                    # the check of run-update 0 (a restart has learnt: never again)
     try:
         while (
             time.time() - ctx.t_start < ctx.RUN_MINUTES * 60

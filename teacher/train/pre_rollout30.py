@@ -81,8 +81,9 @@ def pre_rollout(ctx, upd):
         snap_name = "snap_{:04d}.pt".format(int(mins))
         save_checkpoint(ctx, os.path.join(ctx.out, "snapshots", snap_name), mins)
         ctx.LG_NAME[k_new] = ctx.RUN["run"]["name"] + "/" + snap_name
-    if ctx.snaps:
-        ctx.vs_anchor = bool(ctx.anchors) and np.random.random() < a.anchor_p
+    drawn_, vs_ = league_draw(len(ctx.snaps), len(ctx.anchors), a.anchor_p, np.random.random)
+    if drawn_:
+        ctx.vs_anchor = vs_
         pool_ = ctx.anchors if ctx.vs_anchor else ctx.snaps
         sd_o_ = pool_[np.random.randint(len(pool_))]
         k_ = id(sd_o_)
@@ -122,14 +123,24 @@ def pre_rollout(ctx, upd):
             ctx.FN_OPP_D[0] = 0.0
         if not float(_opp_t.attn.door.weight.abs().sum()) > 0:
             raise SystemExit("the league's {}: attention door is shut".format(ctx.OPP_NAME[0]))
-    gs_ = np.where(ctx.league & ctx.is_odd, ctx.RF_OPP[0] if ctx.snaps else ctx.RF_G[0], ctx.RF_G[0]).astype(np.float32)
+    gs_ = np.where(ctx.league & ctx.is_odd, ctx.RF_OPP[0] if drawn_ else ctx.RF_G[0], ctx.RF_G[0]).astype(np.float32)
     for w_, p in enumerate(ctx.pipes):
         p.send(("brain_g", gs_[ctx.w_off[w_]:ctx.w_off[w_ + 1]]))
     for p in ctx.pipes:
         p.recv()
     return dict(mins=mins, live_rec=LIVE_REC, close_p=close_p, vs_anchor=ctx.vs_anchor,
-                has_snaps=bool(ctx.snaps), n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),
+                has_snaps=drawn_, n_snaps=len(ctx.snaps), opp_ns=bool(ctx.OPP_NS[0]),     # (has_snaps: an opponent was drawn)
                 opp_name=ctx.OPP_NAME[0], opp_net=ctx.OPP_CUR[0], lg_shares=None)
+
+
+def league_draw(n_snaps, n_anchors, anchor_p, rand):
+    """(3.0d-rr) whether the league's opponent is drawn this rollout, and whether from the anchors -> (drawn, vs_anchor): drawn when the
+    league holds an opponent, a snapshot or an anchor (before 3.0d-rr only once a snapshot existed: until then his league seats played
+    him); from the anchors with chance anchor_p when both exist, always when only anchors do, never when none does. rand() -> [0, 1): one
+    draw when both exist, none otherwise (as before)"""
+    if not (n_snaps or n_anchors):
+        return False, False
+    return True, bool(n_anchors) and (not n_snaps or rand() < anchor_p)
 
 
 def launch(ctx, upd):

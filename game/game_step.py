@@ -1,6 +1,7 @@
 """One frame of the game (step): methods of the game (DuelEnv)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import pitch_after  # noqa: E402
+import fight_readouts as FR_  # noqa: E402  (3.0d-rr: the fight readouts' columns)
 
 
 class StepRecord:
@@ -216,18 +217,28 @@ class GameStepPart:
                 if JUMP_PAST_PICK and self.jrun[seat] and not self.jrun_past[seat] and item == self.jrun_it[seat]:
                     continue                                  # (JUMP_PAST_PICK) a jump run's own target: only once he is past the jump
                 points_gained = 0.0
-                if item_kind == "hp" and self.hp[seat] < cap:
+                denied = item_kind == "wp" and int(amount) == LG and self.lg_banned(seat)   # (3.0d-rr, NO_LG) the pad taken, nothing his
+                if denied:
+                    took = True
+                    self.fr_take(seat, FR_.FR_LG_PAD_BANNED)
+                elif item_kind == "hp" and self.hp[seat] < cap:
                     points_gained = min(cap, self.hp[seat] + amount) - self.hp[seat]
                     self.hp[seat] += points_gained
                     took = True
                     self.stats["pick_mega" if label == "MH" else "pick_hp"] += 1
+                    if label == "MH":
+                        self.fr_take(seat, FR_.FR_MEGA)      # (3.0d-rr's readouts)
                 elif item_kind == "ar" and self.armor[seat] < cap:
                     points_gained = min(cap, self.armor[seat] + amount) - self.armor[seat]
                     self.armor[seat] += points_gained
                     took = True
                     self.stats["pick_ra" if label == "RA" else "pick_ar"] += 1
+                    if label == "RA":
+                        self.fr_take(seat, FR_.FR_RED)       # (3.0d-rr's readouts)
                 elif item_kind == "wp":
                     had_weapon = bool(self.has[seat, amount])
+                    if int(amount) == LG:                    # (3.0d-rr's readout: the lightning gun's pad taken by a seat it can be his)
+                        self.fr_take(seat, FR_.FR_LG_PAD)
                     self.has[seat, amount] = True
                     self.ammo[seat, amount] = min(AMMO_MAX[amount], self.ammo[seat, amount] + cap)
                     took = True
@@ -261,8 +272,8 @@ class GameStepPart:
                     self.note_pickup(int(seat), big)
                     self.stats["big_wait"][big] += float(self.item_up_t[group, item])
                     self.stats["big_taken"][big] += 1
-                new_weapon = took and item_kind == "wp" and not had_weapon
-                if took and item_kind == "wp" and not self.first_wp[seat]:
+                new_weapon = took and item_kind == "wp" and not denied and not had_weapon
+                if took and item_kind == "wp" and not denied and not self.first_wp[seat]:
                     self.first_wp[seat] = True
                     self.stats["first_wp"] += np.array([float(self.life_t[seat]), 1.0])
                 if took:
@@ -273,7 +284,9 @@ class GameStepPart:
                     if (item_kind, amount) in PICK_BY:
                         self.stats["pick_by"][PICK_BY[(item_kind, amount)]] += 1
                         self.stats["pick_by"][8 + PICK_BY[(item_kind, amount)]] += float(points)
-                    if BIG_PICK_SEQ and item_kind == "wp" and not own_target:     # the big three a life by order
+                    if denied:
+                        pass                                 # (3.0d-rr, NO_LG) no pickup pay, not among the big three of his life
+                    elif BIG_PICK_SEQ and item_kind == "wp" and not own_target:     # the big three a life by order
                         big_weapon = (RL, LG, RG).index(int(amount)) if int(amount) in (RL, LG, RG) else -1
                         pay = self._big_seq(seat, big_weapon, had_weapon) if big_weapon >= 0 else 0.0
                         if SMALL_ZERO and pay:              # (SMALL_ZERO) the other loses as much

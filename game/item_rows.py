@@ -64,7 +64,8 @@ COLUMNS = (
     ("point", "the row's standing point: the route field's point nearest its place (Ways.nearest_point); -1 none"),
     ("mask", "1: the row exists (an item row always; a dropped-weapon row while he knows of one in it)"),
     ("worth", "what taking it would add to him now, capped as the game caps it: health or armor points (a group: by the members he "
-              "believes up), rounds of ammunition (a weapon pad, an ammo box, a dropped weapon)"),
+              "believes up), rounds of ammunition (a weapon pad, an ammo box, a dropped weapon); 0 on the lightning gun's pad and a dropped "
+              "one for a seat under NO_LG (3.0d-rr: taking it gives him nothing)"),
     ("lacks", "1: a weapon (pad or dropped) he does not have"),
     ("fwd", "its place from his feet along his facing, units"),
     ("left", "the same, to his left, units"),
@@ -433,6 +434,7 @@ class ItemRows:
         hp, ar = np.asarray(g.hp, np.float64)[seats], np.asarray(g.armor, np.float64)[seats]
         ammo, has = np.asarray(g.ammo, np.float64)[seats], np.asarray(g.has, bool)[seats]
         amax = np.asarray(B.AMMO_MAX, np.float64)
+        no_lg = np.asarray(g.seat("NO_LG"), bool)[seats]    # (3.0d-rr) the lightning gun is never his: its pad and a dropped one are worth 0
         # ---- the item rows
         since = np.minimum(now[:, None] - self.taken_at[seats], CAP_S)              # [S, nI]
         b_up = since >= self.respawn[None, :] - EPS_S
@@ -464,6 +466,8 @@ class ItemRows:
             elif kind in ("wp", "am"):
                 w = int(val)
                 o[:, COL["worth"]] = np.clip(amax[w] - ammo[:, w], 0.0, float(give))
+                if kind == "wp" and w == B.LG:
+                    o[no_lg, COL["worth"]] = 0.0
                 if kind == "wp":
                     o[:, COL["lacks"]] = ~has[:, w]
         if self.R:
@@ -492,7 +496,8 @@ class ItemRows:
             ws = np.maximum(w, 0)
             o[:, COL["kind"]] = np.where(ok, KIND["dropped " + B.WEAPONS[0]] + ws, 0)
             o[:, COL["mask"]] = ok
-            o[:, COL["worth"]] = np.where(ok, np.clip(amax[ws] - ammo[a, ws], 0.0, np.asarray(B.DROP_AMMO, np.float64)[ws]), 0.0)
+            o[:, COL["worth"]] = np.where(ok & ~(no_lg & (ws == B.LG)),
+                                          np.clip(amax[ws] - ammo[a, ws], 0.0, np.asarray(B.DROP_AMMO, np.float64)[ws]), 0.0)
             o[:, COL["lacks"]] = ok & ~has[a, ws]
             o[:, COL["drop_left"]] = np.where(ok, left[a, j], 0.0)
             o[:, COL["drop_time_known"]] = ok & self.dk_time[seats][a, j]

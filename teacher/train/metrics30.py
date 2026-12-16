@@ -15,6 +15,7 @@ from teacher.train import aux_track30 as AT_
 from teacher.train.metrics_build30 import add_aux_and_track_rec, add_head2_pull_rec, build_base_rec
 from teacher.train import metrics_30f as M30F_
 from teacher.train import metrics_30g as M30G_
+from teacher.train import metrics_rr30 as MRR_
 from teacher.train.metrics_tail30 import add_unify_and_tail_rec
 from teacher.train.pre_rollout30 import run_check
 from teacher.train.setup_league30 import save_checkpoint
@@ -109,6 +110,7 @@ def emit_metrics(ctx, u):
     add_unify_and_tail_rec(ctx, u, rec, t_end)
     M30F_.record(ctx, u, rec)                                # (3.0f, stage S5) the 3.0f network's readouts, rec["d30f"]
     M30G_.record(ctx, u, rec)                                # (3.0g, stage G0) 3.0g's own bounds' readouts, rec["d30g"]
+    MRR_.record(ctx, u, rec)                                 # (3.0d-rr) the fight readouts by side, rec["d30rr"]
     ctx.log.write(json.dumps(rec) + "\n")
     ctx.log.flush()
     print("update {} done: run-update {}{}".format(

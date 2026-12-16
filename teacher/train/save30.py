@@ -43,11 +43,12 @@ PLAYER_NAMES = dict(
     targets=("ENEMY_WAY", "HOLD_TARGETS",                                     # (3.0d) where his targets lead
              "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
     weapons=("WEAPON_KEY_MASK",                                               # (3.0e) the weapon keys he may draw
-             "AIM_LABEL"))                                                    # (3.0f S2) the aim label worked out for his seats
+             "AIM_LABEL",                                                     # (3.0f S2) the aim label worked out for his seats
+             "NO_LG"))                                                        # (3.0d-rr) the lightning gun never his
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
-              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL")
+              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL", "NO_LG")
 
 
 def _settings_30c():

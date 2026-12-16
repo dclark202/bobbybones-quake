@@ -230,6 +230,8 @@ class GameWeaponsProjPart:
                     self.seat_wc[i, wpn, 1] += 1
                 if is_direct and wpn == RL:
                     self.stats["direct"] += 1
+                if is_direct:                                 # (3.0d-rr's readouts: a direct hit on the enemy, game/fight_readouts.py)
+                    st.setdefault("direct", []).append((int(i), int(wpn)))
             else:
                 self.stats["self_dmg"] += dmg_taken
                 st["dmg_self"][seat] += took                  # (3.0e) his own splash: priced as the enemy's damage (game_pay)
@@ -301,6 +303,7 @@ class GameWeaponsProjPart:
                     self.seat_wc[i, wpn, 1] += 1
                 if is_direct:
                     self.stats["direct"] += 1
+                    st.setdefault("direct", []).append((int(i), int(wpn)))   # (3.0d-rr's readouts, game/fight_readouts.py)
             else:
                 self.stats["self_dmg"] += dmg_taken
                 st["dmg_self"][seat] += took                  # (3.0e) his own splash: priced as the enemy's damage (game_pay)

@@ -47,6 +47,9 @@ SEAT_OWN = {
     "SIDE_TABLES": (np.bool_, S.SIDE_TABLES, "the side tables: his rows for unowned weapons too, the enemy's rows, the situation block"),
     # (3.0f S2; 3.0g G0) the aim label and the fight's close (game/cf_common.py): worked out for his seats; off: nothing of them is computed or kept
     "AIM_LABEL": (np.bool_, S.AIM_LABEL, "the aim label of the instant weapons and the fight's close are worked out for this seat (game/cf_common.py)"),
+    # (3.0d-rr) the lightning gun banned for this seat: never owned (a life's start, a recorded start, a pad, a dropped one); its pad or a
+    # dropped one he touches is taken as for anyone and gives him nothing (game_setup._fresh_weapons, game_rounds_end, game_step, game_weapons)
+    "NO_LG": (np.bool_, S.NO_LG, "the lightning gun is never his; its pad or a dropped one he touches is taken and gives him nothing"),
 }
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added
@@ -118,6 +121,22 @@ class GameSeatsPart:
             return np.asarray(sa[name]).astype(dt)[:self.n]
         return self.seat_settings[name]
 
+    def lg_banned(self, seat):
+        """(3.0d-rr) seat's NO_LG: the lightning gun is never his (one reader for every place that gives a weapon)"""
+        return bool(self.seat("NO_LG")[int(seat)])
+
+    def _lg_strip(self, seats):
+        """(3.0d-rr) the seats `seats`, just given NO_LG (a network's block laid over seats whose lives began under the file's value: the
+        trainer's learner seats, a check's), lose the lightning gun at once: not owned, no rounds; one in hand is put away for the first
+        usable weapon of the empty gun's own order (game_weapons._step_trigger: AUTO_ORDER)"""
+        for s in np.asarray(seats, np.int64):
+            self.has[s, LG] = False
+            self.ammo[s, LG] = 0.0
+            if int(self.weapon[s]) == LG:
+                usable = self.has[s] & (self.ammo[s] > 0)
+                usable[G] = True
+                self.weapon[s] = AUTO_ORDER[usable[AUTO_ORDER].argmax()]
+
     def set_seat_block(self, seats, block):
         """the seats `seats` play under a network's own saved per-player block (CLAUDE.md rule 10): block is the save's [player]
         block, nested by part ({"eyes": {...}, "hand": {...}, "keys": {...}, ...}) or flat ({name: value}), the save's whole block. Every
@@ -164,4 +183,6 @@ class GameSeatsPart:
             self.seat_aim = sa
         if "KEY_BURST" in values:
             self.key_tok[seats] = np.asarray(self.seat("KEY_BURST"), np.float32)[seats]
+        if "NO_LG" in values and getattr(self, "has", None) is not None:
+            self._lg_strip(seats[np.asarray(self.seat("NO_LG"), bool)[seats]])
         return {k: v for k, v in values.items() if k not in SEAT_OWN and k not in type(self).SEAT_AIM}

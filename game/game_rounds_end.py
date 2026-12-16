@@ -96,6 +96,8 @@ class GameRoundsEndPart:
             self.armor[seat] = float(_clip(moments["armor"][k, pro], 0.0, 200.0))
             pro_has = moments["has"][k, pro].astype(bool) & map_weapon_ok
             pro_has[MG] = pro_has[G] = True
+            if self.lg_banned(seat):                          # (3.0d-rr, NO_LG) the pro's lightning gun is not his (nor its rounds)
+                pro_has[LG] = False
             self.has[seat] = pro_has
             self.ammo[seat] = np.where(pro_has, np.minimum(moments["ammo"][k, pro].astype(np.float32), AMMO_MAX), 0.0)
             self.ammo[seat, G] = 0.0

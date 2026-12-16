@@ -254,6 +254,8 @@ def worker(remote, map_name, matches, seed):
                 remote.send(True)
             elif cmd == "seat_block":
                 remote.send(env.set_seat_block(np.asarray(data[0], np.int64), data[1]))
+            elif cmd == "seat_values":                       # (3.0d-rr: his seats' NO_LG, the run's no_lg, laid over at the start)
+                remote.send(env.set_seat_values(np.asarray(data[0], np.int64), data[1]))
             elif cmd == "close":
                 break
             else:

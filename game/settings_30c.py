@@ -35,6 +35,13 @@ BEFORE_30F = dict(
 )
 
 
+# (3.0d-rr) the per-player name 3.0d-rr added, at the value it had in every game before: what a save made before 3.0d-rr plays (3.0d's end,
+# the control and the league's opponent among them: the lightning gun is theirs as for anyone)
+BEFORE_30DRR = dict(
+    NO_LG=False,              # the lightning gun could be his, as any weapon (game/game_seats.py SEAT_OWN NO_LG)
+)
+
+
 def after_30d():
     """{name: value} of the per-player names added after 3.0d up to 3.0e, at the value each had in 3.0d's game (BEFORE_31 and BEFORE_30E):
     the names a save made by teacher/train/save30.py records beside 3.0c's (its PLAYER_NAMES; its before_30d() checks the two agree)"""
@@ -46,7 +53,7 @@ def added_after_30d():
     save whose block lacks the name plays (game/game_seats.py set_seat_block, settings/__init__.py read, block_30c). (3.0f S1) SIDE_TABLES
     is not yet among the names teacher/train/save30.py knows (PLAYER_NAMES, BOOL_NAMES; S3's file): until it is, a save made before 3.0f
     plays it false, and save30.player_block refuses a block that names it (a save written with the settings file's whole block)"""
-    return dict(after_30d(), **BEFORE_30F)
+    return dict(after_30d(), **BEFORE_30F, **BEFORE_30DRR)
 
 
 # (W-073) the per-player names the game no longer has, read by nothing when they were deleted (3.0d): a save made before holds them in

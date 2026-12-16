@@ -267,7 +267,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
             for tr_ in r["delta"].get("way_trips", ()):
                 rs.trips.append((ctx.w_map[w_], int(tr_[0]), int(tr_[1]), tr_[2:]))
             for mk, ek in zip(r["delta"]["match_of_kill"], r["delta"]["even_kill"]):
-                if mk >= ctx.w_match[w_] // 2:
+                if mk >= ctx.LEAGUE_M0[w_]:                  # (a league match: setup_league30.league_layout)
                     rs.lk[0 if ek else 1] += 1
         rs.RP_["gather"] += time.perf_counter() - tp4_
     for p in pipes:

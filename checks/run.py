@@ -149,6 +149,8 @@ def aggregate(mp, res, minutes):
             row[who]["wsplit_raw"] = np.sum([np.array(r["wsplit"][s_]) for r in res], 0).tolist()
             if res[0].get("wsplit_f"):                       # (3.0f S6) the second set (game/weapon_readouts.py WF_*)
                 row[who]["wsplit_f_raw"] = np.sum([np.array(r["wsplit_f"][s_]) for r in res], 0).tolist()
+            if res[0].get("wsplit_rr"):                      # (3.0d-rr) the fight readouts (game/fight_readouts.py FR_*)
+                row[who]["wsplit_rr_raw"] = np.sum([np.array(r["wsplit_rr"][s_]) for r in res], 0).tolist()
         if res[0].get("d30"):                                # (3.0d, the torch check) the card's readouts (checks/d30_readouts.py)
             from checks import d30_readouts as D30_
             row[who]["d30_raw"] = D30_.merge([r["d30"][who] for r in res])
@@ -262,6 +264,13 @@ def summary(res):
                 d_["weapons"].update(LP_.weapon_split_f_record(           # enemy's weapon as seen
                     np.sum([np.array(v[w_]["wsplit_raw"]) for v in ok.values()], 0),
                     np.sum([np.array(v[w_]["wsplit_f_raw"]) for v in ok.values()], 0), ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")))
+            o_ = "opponent" if w_ == "he" else "he"
+            if all(v[w_].get("wsplit_rr_raw") and v[o_].get("wsplit_rr_raw") for v in ok.values()):   # (3.0d-rr) how he loses: the fight
+                import fight_readouts as FRD_                 # readouts, the maps pooled, beside the other side's (game/fight_readouts.py)
+                d_["fights"] = FRD_.fight_record(np.sum([np.array(v[w_]["wsplit_rr_raw"]) for v in ok.values()], 0),
+                                                 np.sum([np.array(v[o_]["wsplit_rr_raw"]) for v in ok.values()], 0),
+                                                 np.sum([np.array(v[w_]["wsplit_raw"]) for v in ok.values()], 0),
+                                                 ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g"))
         if all(v[w_].get("d30_raw") for v in ok.values()):    # (3.0d) the card's readouts, the maps pooled
             from checks import d30_readouts as D30_
             d_["d30"] = D30_.finish(D30_.merge([v[w_]["d30_raw"] for v in ok.values()]))

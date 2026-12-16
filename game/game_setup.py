@@ -156,15 +156,18 @@ class GameSetupPart(GameSetupArenaPart):
         Reads: drill_mix, hold_ahead, load_sets, loadout, map_weapons, run_k, sc_persona, script, sg_spawn
         Changes on the game: ammo, armor, has, hold_ahead, weapon. Draws from the match's dice (the mixed drill's hand, the weapon in hand)."""
         r_ = self.dice_view("life weapons", seat=i)
+        banned = self.lg_banned(i)                           # (3.0d-rr, NO_LG) the lightning gun never his: not given, never in his hand
         self.has[i] = False
         self.ammo[i] = 0.0
         if (round_kind == MOVE and self.run_k[i] < 0) or self.script[i] == 1:   # movement round / strafing target: unarmed
             self.weapon[i] = G
         elif only_weapon >= 0:                                 # one weapon (finite ammo) + gauntlet
-            self.has[i, only_weapon] = True
             self.has[i, G] = True
-            self.ammo[i, only_weapon] = DRILL_AMMO[only_weapon]
-            self.weapon[i] = only_weapon
+            self.weapon[i] = G
+            if not (banned and only_weapon == LG):
+                self.has[i, only_weapon] = True
+                self.ammo[i, only_weapon] = DRILL_AMMO[only_weapon]
+                self.weapon[i] = only_weapon
             if self.drill_mix[self._match_of(i)]:
                 self.has[i, MG] = True                      # a mixed drill: the machine gun too, and half the time it is the
                 self.ammo[i, MG] = LOADOUTS["all"][1][MG]   # one in his hand, so that taking the other is his to decide
@@ -179,6 +182,9 @@ class GameSetupPart(GameSetupArenaPart):
                 owned = self.load_sets[i]
                 start_ammo = {gun: LOADOUTS["all"][1][gun] for gun in owned}
                 start_ammo[MG] = LOADOUTS["all"][1][MG]
+            if banned:
+                owned = tuple(gun for gun in owned if gun != LG)
+                start_ammo = {gun: rounds for gun, rounds in start_ammo.items() if gun != LG}
             self.has[i, ALWAYS] = True
             for gun in owned:
                 self.has[i, gun] = True
@@ -192,7 +198,7 @@ class GameSetupPart(GameSetupArenaPart):
         if self.script[i] == 3 and self.sc_persona[i] == HOLDER and self.hold_ahead[i]:   # ahead from the first second, once
             self.hold_ahead[i] = False
             self.armor[i] = 100.0
-            for weapon in (RL, LG, RG):
+            for weapon in ((RL, RG) if banned else (RL, LG, RG)):
                 self.has[i, weapon] = True
                 self.ammo[i, weapon] = max(self.ammo[i, weapon], AMMO_MAX[weapon] * 0.4)
         if self.script[i] == 3 and self.sc_persona[i] in (LOBBER, WATCHER):   # their tools, every life

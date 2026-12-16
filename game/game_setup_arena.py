@@ -262,6 +262,7 @@ class GameSetupArenaPart:
         self.pads = np.array([at for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self.pad_dest = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self._weapon_readouts_setup(su)                      # (3.0e) the weapon readouts' counters (game/weapon_readouts.py)
+        self._fight_readouts_setup(su)                       # (3.0d-rr) the fight readouts' counters (game/fight_readouts.py)
 
     def _setup_routes(self, su):
         """The ways to the big items and the weapons (the route field), from the nav file: the route goals and their items, the

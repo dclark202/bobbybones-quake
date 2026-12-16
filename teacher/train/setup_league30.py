@@ -31,6 +31,7 @@ def learner_block(ctx):
         {k_: getattr(S, k_) for p_, ns_ in S.parts.items() if p_ == "player" or p_.startswith("player.") for k_ in ns_},
         AIM_DICE_MEMORY_MS=float(ctx.DICE_IN_FORCE[0]),
         HOLD_TARGETS=bool(ctx.HOLD_T),
+        NO_LG=bool(ctx.a.no_lg),                           # (3.0d-rr) his seats' ban, the run's no_lg (laid over his seats: setup_league)
     )
 
 
@@ -116,17 +117,49 @@ def _record_snap_meta(ctx, sd_, ck_, name, path_):
     ctx.SNAP_NS[k_] = str((ck_.get("env_vars") or {}).get("NO_SWITCH", "0")) not in ("0", "", "0.0")
 
 
+def league_layout(w_group, w_match, share):
+    """(3.0d-rr) which seats are league seats: the last round(matches x share) matches of each worker (share 0.5: the second half, the
+    layout before 3.0d-rr) -> (w_off: each worker's first seat, is_odd [seats], league [seats], m0: each worker's first league match)"""
+    if not 0.0 <= float(share) <= 1.0:
+        raise SystemExit("NOT STARTED: league_share {} is not a share (0 to 1)".format(share))
+    w_n = [g_ * m_ for g_, m_ in zip(w_group, w_match)]
+    w_off = np.concatenate([[0], np.cumsum(w_n)]).astype(int)
+    is_odd = np.concatenate([np.arange(n_) % g_ % 2 == 1 for n_, g_ in zip(w_n, w_group)])
+    league = np.zeros(int(w_off[-1]), bool)
+    m0 = []
+    for w, (g_, m_) in enumerate(zip(w_group, w_match)):
+        m0.append(int(m_) - int(round(int(m_) * float(share))))
+        league[w_off[w] + m0[-1] * g_:w_off[w + 1]] = True
+    return w_off, is_odd, league, m0
+
+
+def his_seats_no_lg(ctx):
+    """(3.0d-rr) the run's no_lg laid over every seat of every worker (the league's odd seats then take their opponent's own block, which
+    lays its own NO_LG over them, at the first draw: pre_rollout); the start save's own NO_LG must be the run's (a save keeps its ban:
+    CLAUDE.md rule 10), else the trainer refuses to start"""
+    from teacher.train import save30 as save30_
+    ck_ = torch.load(os.path.join(ctx.out, "policy.pt"), weights_only=False, map_location="cpu")
+    _, lst_ = save30_.statement_of(ck_, "policy.pt")
+    own_ = bool(save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])["NO_LG"])
+    if own_ != bool(ctx.a.no_lg):
+        raise SystemExit("NOT STARTED: the start save's NO_LG is {} and the run's no_lg {}: a save plays its own ban (rule 10); the run file's "
+                         "[settings] no_lg names the save's".format(own_, bool(ctx.a.no_lg)))
+    for w_, p in enumerate(ctx.pipes):
+        p.send(("seat_values", (np.arange(ctx.w_off[w_ + 1] - ctx.w_off[w_]), dict(NO_LG=bool(ctx.a.no_lg)))))
+    for p in ctx.pipes:
+        p.recv()
+
+
 def setup_league(ctx):
     """Initialize league seats, load snapshots & anchors, validate dials, and create `opp`."""
     a, dev, out = ctx.a, ctx.dev, ctx.out
-    w_n = [g_ * m_ for g_, m_ in zip(ctx.w_group, ctx.w_match)]
-    w_off = np.concatenate([[0], np.cumsum(w_n)]).astype(int)
+    w_off, is_odd, league, ctx.LEAGUE_M0 = league_layout(ctx.w_group[:a.workers], ctx.w_match[:a.workers], a.league_share)
     assert w_off[-1] == ctx.N, (w_off[-1], ctx.N)
-    is_odd = np.concatenate([np.arange(n_) % g_ % 2 == 1 for n_, g_ in zip(w_n, ctx.w_group)])
-    league = np.zeros(ctx.N, bool)
-    for w in range(a.workers):
-        league[w_off[w] + w_n[w] // 2:w_off[w + 1]] = True
     ctx.w_off, ctx.is_odd, ctx.league = w_off, is_odd, league
+    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}".format(
+        int((league & is_odd).sum()), int(len(league) // 2), float((league & is_odd).sum()) / max(1, len(league) // 2), a.league_share,
+        bool(a.no_lg)), flush=True)
+    his_seats_no_lg(ctx)
     ctx.n_groups, ctx.NP = int(sum(ctx.w_match[:a.workers])), int(w_off[a.workers])
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)
     ctx.SNAP_IDX = torch.nonzero(ctx.snap_players, as_tuple=True)[0]

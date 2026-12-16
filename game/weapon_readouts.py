@@ -122,6 +122,7 @@ class GameWeaponReadoutsPart:
             self.stats["wsplit_f"] = np.zeros(WF_N)
         self.stats["wsplit_f"] += self.wsplit_f[his].sum(0) - self._wsplit_f_his
         self._wsplit_f_his = self.wsplit_f[his].sum(0)
+        self._fight_split(rec, seats, alive)                # (3.0d-rr) the fight readouts (game/fight_readouts.py), after this frame's own
 
     def _weapon_split_f(self, seats, a, alive, enemy, own_rg, own_rl, d=None, rec=None):
         """(3.0f S6) a frame of the second set (wsplit_f, see WF_*): the main three owned and loaded; with the enemy noticed in view his

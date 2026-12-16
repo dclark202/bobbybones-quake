@@ -1,0 +1,172 @@
+# 3.0d-rr's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-15 with the build (stage C of
+# WORKLOG.csv W-217); the run reads nothing here. The card: CARD.md beside this file.
+
+# rule 20's "off = identical" replays and the pre-start's tests (tools/run/prestart.py a.; "{tree:<commit>}" is a checkout of that commit
+# apart). Each is run as `<pinned python> -m <module> <args>` from the repository's root; passed = exit 0.
+
+# ---- stage C (3.0d-rr's own changes: NO_LG, the league's share and draw, the fight readouts)
+[[prestart.replay]]
+module = "tests.rr.test_identical_rr"               # NO_LG false: the game the reference tree's to the bit (inputs, actions, pay, done, info, every
+args = ["{tree:REFERENCE}"]                         # attribute but the fight readouts' own); NO_LG true on one side: that side never owns the gun.
+#                                                     REFERENCE: a commit with stage B's game and none of stage C's. Stage B's commit 63657ab
+#                                                     is that commit but its game/game_weapons.py does not parse (line 323: the damage book's
+#                                                     by_w line inside the teleport's if): passed 12-15 against a copy of 63657ab with that file
+#                                                     as stage B's working copy held it. The design session writes the commit in once the shared
+#                                                     files are committed
+
+[[prestart.replay]]
+module = "tests.rr.test_no_lg"                      # the ban on every path that gives a weapon (a life's start, a recorded start, the pad, a dropped
+args = []                                           # one), every reader of ownership, a random-play game, the save's block in any seat
+
+[[prestart.replay]]
+module = "tests.rr.test_league_rr"                  # league_share's layout, the draw (anchors alone drawn from the first rollout; anchor_p 1 never
+args = []                                           # draws a snapshot), the run's file and the start folder's league
+
+[[prestart.replay]]
+module = "tests.rr.test_start_30drr"                # the start folder: 3.0g-nc's start to the bit but NO_LG true in its block; the league one file,
+args = []                                           # 3.0d's end
+
+[[prestart.replay]]
+module = "tests.rr.test_seats_alike"                # the two seats play alike: 3.0d's end against itself, him always even, 20 games a map on the ten
+args = ["--games", "20", "--procs", "20"]           # maps; the even seat's frag share has 0.5 in its 95% range (the card's "Before the start" 2)
+
+# ---- stage B (the click label, 3.0g-nc): its replays go here
+# (stage B's [[prestart.replay]] entries: the click label's off = identical and its tests; written by stage B's worker)
+
+
+[readout]
+# one line an update (metrics.jsonl): d30rr = 3.0d-rr's fight readouts (teacher/train/metrics_rr30.py; game/fight_readouts.py fight_record),
+# his seats (even) and the league's (odd: 3.0d's end); d30g and d30 the kept ones
+update = [
+  "d30rr.league_opponent",
+  "d30rr.his_owns_lg_frames",
+  "d30rr.{his,odd}.deaths_by_weapon_share",
+  "d30rr.{his,odd}.damage_dealt_a_minute.{under_500,500_768,over_768}",
+  "d30rr.{his,odd}.damage_taken_a_minute.{under_500,500_768,over_768}",
+  "d30rr.odd.dealt_inside_768_share.lg",
+  "d30rr.odd.weapons.lg.{in_hand,hit_rate}",
+  "d30rr.his.weapons.{rl,rg,pg}.{in_hand,shots_a_minute,hit_rate}",
+  "d30rr.his.weapons.rl.{direct_hits,splash_hits}",
+  "d30rr.{his,odd}.{mega_share,red_share}",
+  "d30rr.{his,odd}.lg_taken.{pad,pad_banned,dropped,dropped_banned}",
+  "d30rr.his.{contacts,ahead_per_behind,deaths_in_contact,stack_at_death_contact_start}",
+  "d30rr.his.stack_at_death_bands",
+  "d30rr.{his,odd}.{fights_begun_share,first_damage_distance}",
+  "d30rr.his.first_damage_bands",
+  "vs_anchor_kill_share",
+  "d30g.alarm_count",
+  "d30g.aim.{scale,stop_turn,stop_pitch}",
+  "d30g.mem.aim.{before,after,capped_share}",
+  "d30g.weapons.hit_rate.{rl,mg}",
+  "intent.share.{MH,RA,RL,RG,LG,EN}",
+  "big_seq.pickups_per_player_min",
+  "kl",
+  "sps",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "vs_anchor_kill_share",
+  "d30rr.his.weapons.{rl,rg}.in_hand",
+  "d30rr.his_owns_lg_frames",
+]
+# each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end): the card's section 4 "how he loses"
+check = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg,mg,pg}",
+  "summary.seats.{he,opponent}.fights.deaths_by_weapon_share",
+  "summary.seats.{he,opponent}.fights.damage_dealt_a_minute.{under_500,500_768,over_768}",
+  "summary.seats.{he,opponent}.fights.damage_taken_a_minute.{under_500,500_768,over_768}",
+  "summary.seats.opponent.fights.weapons.lg.{in_hand,hit_rate}",
+  "summary.seats.opponent.fights.dealt_inside_768_share.lg",
+  "summary.seats.he.fights.weapons.{rl,rg,pg}.{in_hand,shots_a_minute,hit_rate}",
+  "summary.seats.he.fights.weapons.rl.{direct_hits,splash_hits}",
+  "summary.seats.{he,opponent}.{mega_share,red_share}",
+  "summary.seats.{he,opponent}.fights.lg_taken.{pad,pad_banned,dropped,dropped_banned,pad_a_minute}",
+  "summary.seats.{he,opponent}.fights.{ahead_per_behind,deaths_in_contact,stack_at_death_contact_start}",
+  "summary.seats.he.fights.stack_at_death_bands",
+  "summary.seats.{he,opponent}.fights.{fights_begun_share,first_damage_distance}",
+  "summary.seats.{he,opponent}.fights.first_damage_bands",
+  "summary.seats.he.fights.owns_lightning_frames",
+  "summary.by_map",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.he.weapons.frag_share.{rl,rg,mg,pg}",
+  "summary.seats.he.fights.weapons.{rl,rg}.in_hand",
+  "summary.seats.he.fights.weapons.{rl,rg}.hit_rate",
+  "summary.seats.he.{mega_share,red_share}",
+  "summary.seats.he.fights.ahead_per_behind",
+  "summary.seats.he.fights.fights_begun_share",
+  "summary.seats.he.fights.first_damage_distance",
+]
+
+
+[monitor]
+hourly_minutes = 60                   # the hourly line's period
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "nothing scheduled: every value fixed for the run's 80 updates or until its stop time (set at the start from the pre-start's measured update time), whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning), 20, 40, 60, 80 (and at the end if it stops between), of 100 at updates 5 and 10"
+expect = "a measurement, no wanted numbers (the card's 'What it should show'): the record's trend from the update-0 baseline and the readouts of how he loses are the result. He never owns the lightning gun (d30rr.his_owns_lg_frames 0 every update; summary.seats.he.fights.owns_lightning_frames 0 every check); the league's opponent is anchor_30d_end.pt on every update (d30rr.league_opponent)"
+# the marks with no machine test (a trend or a compound): read by the session at each check
+wrong_if = [
+  "the card: 'Learner frames a update: 3.0d's; shown wrong if kl far above 3.0d's 0.026 to 0.038 from update 1' (the alarm below at 0.05 is the level 3.0g's unsteady updates began at, 0.05 to 0.09)",
+  "the card: 'The aim label's bounds: 3.0g-nc's; shown wrong if rail hit rate falls from update 30 while the budget stops the label early' (summary.seats.he.fights.weapons.rg.hit_rate across the checks beside d30g.aim.{stop_turn,stop_pitch})",
+  "the card: 'Every match against 3.0d: shown wrong if his saves beat 3.0d by an exploit no person would use (one spot, one trick)': summary.by_map, one map far above the others",
+  "the card: 'Plasma allowed: shown wrong if he turns to plasma in LG's place' (summary.seats.he.weapons.frag_share.pg and fights.weapons.pg.in_hand rising across the checks)",
+  "the card: 'The baseline: 200 games at update 0; shown wrong if the record at 0 differs much between dice: then 400'",
+]
+# Alarms: rule 18's record, a crash (the watcher's own TRAINER_GONE and TRACEBACK events, nothing to write here), kl, the ban, the league's
+# opponent, and the two labels' caps. A check's number ("summary. ...") is read on the check at that update (his seat against 3.0d's end in
+# the opponent's); an update's number on that update's metrics.jsonl record; "any" on every check, or every update record.
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "a check under 40% against 3.0d's end (rule 18: flagged at once; the baseline at update 0 is expected low: 3.0d's end without its lightning gun)"
+
+[[monitor.alarm]]
+at = "any"
+path = "kl"
+op = ">"
+value = 0.05
+text = "kl over 0.05 (the card: 3.0d's 0.026 to 0.038; 3.0g's unsteady updates 0.05 to 0.09)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30rr.his_owns_lg_frames"
+op = ">"
+value = 0
+text = "his seats owned the lightning gun on some frame of the rollout (NO_LG broken)"
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.seats.he.fights.owns_lightning_frames"
+op = ">"
+value = 0
+text = "he owned the lightning gun on some frame of a check (NO_LG broken)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.alarm_count"
+op = ">"
+value = 0
+text = "a 3.0g-nc alarm is on (d30g.alarms names it: mem.aim, mem.click, click.fired_check, aim.budget and the rest)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.mem.aim.capped_share"
+op = ">"
+value = 0.5
+text = "the aim label's push on his memory capped on over half the minibatches (g30_mem_cap binds)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.click.mem.capped_share"
+op = ">"
+value = 0.5
+text = "the click label's push on his memory capped on over half the minibatches (stage B's path, teacher/train/metrics_30g.py click_record)"

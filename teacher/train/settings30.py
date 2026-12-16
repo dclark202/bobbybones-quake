@@ -164,9 +164,10 @@ def load(path=DEFAULT, names=None):
 SCHED_KEYS = ("name", "from_value", "to_value", "from_update", "to_update")
 RUN_KEYS = ("name", "start", "updates", "until")
 CHECK_KEYS = ("control", "label")                           # [checks]: the control the run is checked against, its name in the log
-CHECK_OPTS = ("games", "minutes", "procs", "maps", "early", "early_games")   # ... and what checks/trainer_entry.py's defaults are otherwise (20, 10, 8,
-#                                                             the ten); (3.0g G4) early: the run-updates checked before the first check_every one, each with
-#                                                             early_games a map (none: no early check)
+CHECK_OPTS = ("games", "minutes", "procs", "maps", "early", "early_games", "baseline")   # ... and what checks/trainer_entry.py's defaults are
+#                                                             otherwise (20, 10, 8, the ten); (3.0g G4) early: the run-updates checked before the first check_every
+#                                                             one, each with early_games a map (none: no early check); (3.0d-rr) baseline true: the start save
+#                                                             itself checked at run-update 0, before any learning, with the run's games (train_loop30)
 
 
 def run_file(path, T):
@@ -200,6 +201,8 @@ def run_file(path, T):
                              and isinstance(c.get("early_games"), int) and c["early_games"] > 0):
         raise ValueError("run file {}: [checks] early must be a list of run-updates (whole, above 0) with early_games (games a map, "
                          "above 0) beside it".format(path))
+    if "baseline" in c and not isinstance(c["baseline"], bool):
+        raise ValueError("run file {}: [checks] baseline must be true or false".format(path))
     if "early_games" in c and "early" not in c:
         raise ValueError("run file {}: [checks] early_games without early".format(path))
     r = doc["run"]

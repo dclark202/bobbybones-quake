@@ -331,6 +331,7 @@ def play(job):
             kills_reg, vr_keys = kills.copy(), np.asarray(env.seat_keys, np.float64).copy()
             ws_reg = np.asarray(env.wsplit, np.float64).copy()   # (3.0e) the weapon readouts (game/weapon_readouts.py), by seat
             wf_reg = np.asarray(env.wsplit_f, np.float64).copy()   # (3.0f S6) and their second set (wsplit_f), by seat
+            rr_reg = np.asarray(env.wsplit_rr, np.float64).copy()  # (3.0d-rr) the fight readouts (game/fight_readouts.py), by seat
             reg_ = (_cp.deepcopy(c), _cp.deepcopy(sty), [list(x) for x in first], {k: np.array(env.stats[k], np.float64).copy() for k in SK})
     if not (game_frames >= REG).all():
         raise RuntimeError("games shorter than the regulation: {}".format(game_frames.tolist()))
@@ -344,6 +345,7 @@ def play(job):
                 swc=[swc_final[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 wsplit=[ws_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 wsplit_f=[wf_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
+                wsplit_rr=[rr_reg[side == s_].sum(0).tolist() for s_ in (0, 1)],
                 view=VR_.result(side, vr_keys),
                 device=DEV_[1], d30=drv.watch.result(), blocks_alike=alike_)
 
