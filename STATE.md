@@ -65,4 +65,5 @@ it. Last updated: 2026-12-16 (3.0d-rr ended, W-218).
 | Runs' data | `data/` (not in git) |
 | Backups | `T:\BobbyBones_backup` (the first repository's; none yet for this one) |
 | Hosting | **Public:** `github.com/dclark202/bobbybones-quake` `main` is this repository (since 2026-12-10, `WORKLOG.csv` W-112, W-113; remote `origin`): every push is public (rule 29). The first generation on branch `legacy` and tag `legacy-final`, its six releases unchanged; release `3.0d` (latest) carries `bobbybones-3.0d.zip` and `bobbybones-game-data.zip` (built by `tools/release/pack.py`). A newcomer serves and trains by `README.md` and `docs/guide/`. The private `qlbot2` repository stays as remote `qlbot2-private`. Review files (`*GEMINI_REVIEW*`, `*CLAUDE_REVIEW*`, `docs/runs/*/REVIEW.md`) are untracked and ignored |
+| Exploiters | `docs/exploiters/` (W-219): what they are for, one card each (`ex_N.N_ver.md`); the networks in `data/exploiters/ex_N.N_ver/` (outside git). ex_3.0_1 = run 3.0d-rr; ex_3.0_2 proposed |
 | Runs' docs and scripts | `docs/runs/<run>/` in this repository (owner 12-06), also while a run executes in the first repository's code |
