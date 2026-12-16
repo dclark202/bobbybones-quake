@@ -126,7 +126,8 @@ No wanted numbers: a measurement. What each outcome would mean:
 |---|---|---|
 | Plasma allowed | The owner's word | He turns to plasma in LG's place: a finding, and another rr can follow |
 | Every match against 3.0d | League share 1 | His saves beat 3.0d by an exploit no person would use (one spot, one trick): the readouts by map and place show it |
-| Learner frames a update | 3.0d's | kl far above 3.0d's 0.026 to 0.038 from update 1 |
+| Learner frames an update | 0.83 of 3.0d's (480 steps; 576 ran the graphics card out of memory: `DEVIATIONS.md` 33) | kl far above 3.0d's 0.026 to 0.038 from update 1 |
+| The click label's level on few frames (`f30_click_level_min_frames`) | 1 frame (the aim label's floor is 50; about 4 click frames a minibatch) | Its minibatch scale swings by more than its own size, or its capped share is high |
 | The aim label's bounds | 3.0g-nc's | Rail hit rate falls from update 30 while the budget stops the label early |
 | The baseline | 200 games at update 0 | The record at 0 differs much between dice: then 400 |
 
