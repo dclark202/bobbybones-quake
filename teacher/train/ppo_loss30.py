@@ -157,7 +157,7 @@ def belief_track_loss(ctx, u, chunk, wgt, loss, epoch):
 
 def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
     """(3.0f, card 3f; PRINCIPLES 6.3) the version-3 part's size costs, his memory read detached (they move the part's weights only):
-    move_aim_cost x (the mean square of the keys' add + of the shared fire's add), as before; the shared aim's add CENTRED (turn and pitch
+    move_aim_cost x (the mean square of the keys' add + of the hold trigger's whole fire add, its per-weapon layers with it); the shared aim's add CENTRED (turn and pitch
     each less its own mean: a shift of every bin changes no odds) at f30_aim_cost x the sum of its 96 squares, a frame's mean (in place of
     0.01 x the mean over 96); the click trigger's pull toward where it started: f30_click_pull x the mean square of its two scores less
     their starting values, on his click weapons' frames that can fire. The reading layers enter the adds as played (rd)"""
@@ -169,8 +169,11 @@ def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
     den = m.sum().clamp(min=1.0)
     ka = part.keys_add(zd, rd)
     aa = part.aim_add(zd, p11.detach(), None if row is None else row.detach(), f3["wpn"], rd)   # (3.0g G3: the whole aim add)
-    fa = part.fire_shared(zd, p11.detach(), td.detach(), pd.detach(), None if row is None else row.detach(),
-                          None if after is None else after.detach(), rd)
+    fa = part.fire_add(zd, p11.detach(), td.detach(), pd.detach(), None if row is None else row.detach(), f3["wpn"],
+                       None if after is None else after.detach(), rd)   # (12-16, W-219: the whole hold-fire add, its per-weapon layers
+    #                                                                     wrow.fire_w / fire_b with it, as the aim's; the shared layer
+    #                                                                     alone left them uncosted: in ex_3.0_1 the add's size in contact
+    #                                                                     rose 0.005 to 0.114 while the shared layer stayed 0.015 to 0.011)
     nt = part.dims[3]
     ac = torch.cat([aa[..., :nt] - aa[..., :nt].mean(-1, keepdim=True), aa[..., nt:] - aa[..., nt:].mean(-1, keepdim=True)], -1)
     cost = float(a.move_aim_cost) * (((ka * ka).mean(-1) * m).sum() / den + ((fa * fa).mean(-1) * m).sum() / den)
