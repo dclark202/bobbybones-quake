@@ -1,0 +1,210 @@
+# ex_3.0_2's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-16 with the build (WORKLOG.csv
+# W-221); the run reads nothing here. The card: docs/exploiters/ex_3.0_2.md.
+
+# rule 20's "off = identical" replays and the pre-start's tests (tools/run/prestart.py a.; "{tree:<commit>}" is a checkout of that commit
+# apart). Each is run as `<pinned python> -m <module> <args>` from the repository's root; passed = exit 0. The reference commit 7681deb:
+# the card's commit, the last before ex_3.0_2's build (none of its code).
+
+# ---- the start and the saves made before ex_3.0_2
+[[prestart.replay]]
+module = "tests.ex302.test_start_ex302"           # the start folder: the seven readers of the weapon row widened by name (old columns in their
+args = []                                         # places, the new at zero), the block's three changes only, the files' bytes; the widened
+#                                                   start plays 3.0d's end to the bit (tests.f30.test_part_v3_replay --save, 2,000 frames on
+#                                                   bloodrun and campgrounds)
+
+[[prestart.replay]]
+module = "tests.ex302.test_replay_ex301"          # a save made before ex_3.0_2 (ex_3.0_1's end, 36 row columns) plays to the bit as in the
+args = ["{tree:7681deb}"]                         # tree before (side30f.pack by name): actions, inputs, pay, scores and memory, 1,500 frames
+
+[[prestart.replay]]
+module = "tests.f30.test_cf_identical"            # 3.0d's end playing itself: the game the tree before's to the bit with the labels off (the
+args = ["{tree:7681deb}"]                         # widened tables on the reference's columns), and the labels on change nothing in the game
+
+# ---- ex_3.0_2's own parts (rule 8: every name tested)
+[[prestart.replay]]
+module = "tests.ex302.test_columns_ex302"         # the 17 new columns in scripted scenes (the crossing, the rail ready, out of sight) and 0
+args = []                                         # and unknown on every other row
+
+[[prestart.replay]]
+module = "tests.ex302.test_bfill_ex302"           # the B columns filled alike by the checks' player and the trainer (the seat runner's answer
+args = ["docs/runs/ex_3.0_2/replay_small.toml"]   # handed after the step); its tiny run folder data/runs/duel_gru_ex_3_0_2_tiny, made once by
+#                                                   `python teacher/train/start30.py docs/runs/ex_3.0_2/replay_small.toml`
+
+[[prestart.replay]]
+module = "tests.ex302.test_lessons_ex302"         # the flick, the pre-aim, the smooth curve, the every-frame part's lesson only on shots that
+args = []                                         # leave now, the lightning gun out (scores, pushes and real frames)
+
+[[prestart.replay]]
+module = "tests.ex302.test_pay_ex302"             # DMG_W pays each point by its weapon's weight; UNOWNED_IN_PAY lg: no order pay, not counted,
+args = []                                         # the judge counts the gun never his
+
+[[prestart.replay]]
+module = "tests.ex302.test_runfile_ex302"         # the run file, the trainer's defaults, the start's league, the trainer's refusal of a save
+args = []                                         # whose pay values are not the run's, the block written into his saves
+
+[[prestart.replay]]
+module = "tests.g30.test_click_label"             # the click label: in pay units (DMG_W, the damage taken while he waits), the near zone, the
+args = ["--frames", "3000"]                       # windows, the weights his seat's, real frames of the rail and the shotgun
+
+[[prestart.replay]]
+module = "tests.f30.test_cf_labels"               # the aim label: the hand's copy, the judged frames by their definition (the rail by its
+args = []                                         # flick), the label's hits against the game's (a rail-only pass), the fight's close
+
+[[prestart.replay]]
+module = "tests.f30.test_side_tables"             # the side tables' columns (the rows' own and the enemy's) as before
+args = []
+
+[[prestart.replay]]
+module = "tests.f30.test_network_names"           # the network's inputs by name; tables not the network's by name refused
+args = []
+
+[[prestart.replay]]
+module = "tests.rr.test_no_lg"                    # the ban still on every path for a save that holds it (ex_3.0_1 on the play-test server)
+args = []
+
+
+[readout]
+# one line an update (metrics.jsonl): ex302 = ex_3.0_2's own parts (teacher/train/metrics_ex302.py); d30rr = the fight readouts by side
+# (his seats even, 3.0d's end odd); d30g, d30f, preaim and d30 the kept ones
+update = [
+  "vs_anchor_kill_share",
+  "d30g.click.weapons.rg.{fired_share_ready_hit,fire_better,hold_better,frames}",
+  "d30rr.his.weapons.{rg,rl,pg,lg}.{in_hand,shots_a_minute,hit_rate}",
+  "d30rr.his.dealt_inside_768_share.rg",
+  "d30f.aim_err_before_ready.rg",
+  "preaim.err_mean.{rg,rl}",
+  "preaim.within15.{rg,rl}",
+  "d30rr.his.rl_blind.{shots_a_minute,hit_share}",
+  "d30rr.his.sight_damage.per_sighting",
+  "d30rr.his.sightings",
+  "ex302.new_cols.{all,side_rows,efp_w,read_keys,read_aim,read_hold,read_click,ch_w}",
+  "ex302.aim_rows.{usual,flick,pre,pre_rg,pre_rl,per_minibatch_pre}",
+  "ex302.cols.{fine_clipped_max,a7_none_share}",
+  "ex302.triggers.{click_add_rms,hold_add_rms,click_over_hold}",
+  "d30rr.{his,odd}.damage_dealt_a_minute.{under_500,500_768,over_768}",
+  "d30rr.{his,odd}.{mega_share,red_share}",
+  "d30rr.his.{contacts,fights_begun_share,ahead_per_behind}",
+  "d30.move_aim_rms.{fire,fire_weapon}",
+  "d30g.rows.fire_add",
+  "d30g.alarm_count",
+  "d30g.mem.aim.{before,after,capped_share}",
+  "d30g.click.mem.capped_share",
+  "kl",
+  "sps",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "vs_anchor_kill_share",
+  "d30rr.his.weapons.{rg,rl,lg}.in_hand",
+  "d30g.click.weapons.rg.fired_share_ready_hit",
+  "ex302.new_cols.all",
+]
+# each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
+check = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg,mg,pg}",
+  "summary.seats.{he,opponent}.fights.deaths_by_weapon_share",
+  "summary.seats.{he,opponent}.fights.damage_dealt_a_minute.{under_500,500_768,over_768}",
+  "summary.seats.he.fights.weapons.{rl,rg,pg,lg}.{in_hand,shots_a_minute,hit_rate}",
+  "summary.seats.he.fights.dealt_inside_768_share.rg",
+  "summary.seats.he.fights.rl_blind.{shots_a_minute,hit_share}",
+  "summary.seats.he.fights.sight_damage.per_sighting",
+  "summary.seats.{he,opponent}.{mega_share,red_share}",
+  "summary.seats.{he,opponent}.fights.{contacts,ahead_per_behind,fights_begun_share,first_damage_distance}",
+  "summary.by_map",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.he.weapons.frag_share.{rl,rg,lg,pg}",
+  "summary.seats.he.fights.weapons.{rl,rg,lg}.in_hand",
+  "summary.seats.he.fights.weapons.rg.{shots_a_minute,hit_rate}",
+  "summary.seats.he.fights.dealt_inside_768_share.rg",
+  "summary.seats.he.{mega_share,red_share}",
+  "summary.seats.he.fights.fights_begun_share",
+]
+
+
+[monitor]
+hourly_minutes = 60                   # the hourly line's period
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "nothing scheduled: every value fixed for the run's 100 updates or until its stop time (set at the start from the pre-start's measured update time), whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning), 20, 40, 60, 80, 100 (and at the end if it stops between), of 100 at updates 5 and 10"
+expect = "the card's section 6 ('Working'): fired on ready-hit rail frames rises (ex_3.0_1 35% -> 31%); rail in hand and rail shots a minute rise; rail damage beyond 768 rises; the flick error before ready falls; the pre-aim error at sightings falls (33 degrees, rail); rockets out of sight and their hit share, and the damage in the half second after a sighting, rise; the weights on the new columns grow from 0; the lightning gun in hand and its share of his frags fall; rockets and rail both carry, plasma not in the lightning gun's place; contacts, fights begun, mega and red hold or rise; his frag share above ex_3.0_1's (10.5% -> 24.5%); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"
+# the marks with no machine test (a trend or a compound): read by the session at each check
+wrong_if = [
+  "the card: 'The pre-aim window (the last 1 s before a sighting beyond 500 units): shown wrong if ... his view pinned to doorways while moving' (a play test or the replays: no number reads it)",
+  "the card: 'The click label's near zone (4 degrees): shown wrong if hold_better still far above fire_better in the zone' (d30g.click.weapons.rg.{hold_better,fire_better}; ex_3.0_1's run had wait winning 4 to 1)",
+  "the card: 'The flick lesson's start (0.5 s before the rail can fire, and the raise): shown wrong if the flick error at the ready moment does not fall' (d30f.aim_err_before_ready.rg across the updates)",
+  "the card: 'Damage weights (lightning gun 0, rockets 1.25, rail 1.75): shown wrong if rail damage rises while his frag share does not (chip damage farmed), or rockets crowd the rail out' (summary.seats.he.fights.damage_dealt_a_minute beside summary.frag_share; summary.seats.he.weapons.frag_share.{rl,rg})",
+  "the card: 'Every match against 3.0d: shown wrong if his saves beat 3.0d by an exploit no person would use (one spot, one trick)': summary.by_map, one map far above the others",
+  "the card's section 6: 'plasma not in the lightning gun's place' (summary.seats.he.weapons.frag_share.pg and fights.weapons.pg.in_hand rising across the checks)",
+]
+# Alarms: rule 18's record, a crash (the watcher's own TRAINER_GONE and TRACEBACK events, nothing to write here), kl, the labels' caps, and
+# the card's "hand-set or assumed" marks that a number reads. A check's number ("summary. ...") is read on the check at that update; an
+# update's number on that update's metrics.jsonl record; "any" on every check, or every update record.
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "a check under 40% against 3.0d's end (rule 18: flagged at once; the baseline at update 0 is expected low, as ex_3.0_1's 0-200)"
+
+[[monitor.alarm]]
+at = "any"
+path = "kl"
+op = ">"
+value = 0.05
+text = "kl over 0.05 (the card: under 0.05; ex_3.0_1 0.040 to 0.048, once 0.059)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.alarm_count"
+op = ">"
+value = 0
+text = "a 3.0g-nc alarm is on (d30g.alarms names it: mem.aim, mem.click, click.fired_check, aim.budget and the rest)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.mem.aim.capped_share"
+op = ">"
+value = 0.5
+text = "the card: 'The smooth curve's scale (5 degrees): shown wrong if the aim label's push on his memory capped on most minibatches'"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.click.mem.capped_share"
+op = ">"
+value = 0.5
+text = "the click label's push on his memory capped on over half the minibatches"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex302.cols.a7_none_share"
+op = ">"
+value = 0.5
+text = "the card: 'The crossing horizon (A7, 1 s): shown wrong if A7 sits at none on most rail frames in contact' (its known frames: the enemy noticed in his view)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex302.cols.fine_clipped_max"
+op = ">"
+value = 0.5
+text = "the card: 'The new columns' scales (/30, /2, /15, /2): shown wrong if the fine columns clipped on most known frames' (the largest of the fine columns' shares at the clip)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex302.aim_rows.pre"
+op = "<"
+value = 1
+text = "the card: 'The pre-aim window: shown wrong if too few frames judged a minibatch' (no pre-aim row in the update)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex302.triggers.click_over_hold"
+op = ">"
+value = 1.0
+text = "the card: 'The click trigger's pull (0.001): shown wrong if the trigger's add grows past the hold trigger's in contact' (their root mean squares on his click weapons' frames that can fire)"
