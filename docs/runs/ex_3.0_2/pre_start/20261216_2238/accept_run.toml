@@ -1,0 +1,50 @@
+# (tools/run/prestart.py, 20261216_2238) the pre-start test's copy of docs/runs/ex_3.0_2/run.toml: its name, 2 updates and its stop time differ
+# ex_3.0_2's own file (docs/exploiters/ex_3.0_2.md, the card; WORKLOG.csv W-219, W-221): 3.0d's end made 3.0g-nc-shaped, its weapon rows
+# widened for the rail's flick inputs and the out-of-sight inputs (their readers at zero), the lightning gun unpaid in his pay (DMG_W,
+# UNOWNED_IN_PAY in his player block), sparring against 3.0d's end frozen in every match. How to start and stop it: START.md beside this
+# file. Built 12-16 (W-221); not started. The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md
+# rule 6: no game setting here; DMG_W and UNOWNED_IN_PAY are his network's own per-player values, written into his saves as no_lg is).
+
+[run]
+name = "duel_gru_ex_3_0_2_accept_20261216_2238"                # the run folder: data/runs/duel_gru_ex_3_0_2 (outside git)
+start = "data/runs/start_ex302_from_30d"  # teacher/train/make_start_ex302.py: 3.0g-nc's start (3.0d's end made 3.0g-nc-shaped), its weapon-row
+#                                           readers widened to 53 columns (ex_3.0_2's 17 and their known flags at zero), its player block's DMG_W
+#                                           "rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1", UNOWNED_IN_PAY "lg", NO_LG false; opt.pt,
+#                                           metrics.jsonl (3.0d's record), control_30d_end.pt; snapshots/ holds one file, anchor_30d_end.pt (the
+#                                           control's bytes): the league's one opponent
+updates = 2                             # the card: 100 updates ...
+until = "2026-12-17 01:38"                # ... or this local time. A placeholder in the past: set at the start from the pre-start's measured update
+#                                           time ("YYYY-MM-DD HH:MM", local); the start script refuses a stop time less than an hour away, so the run
+#                                           cannot start with this one
+
+[checks]                                  # (the card "What it is"; rule 21) 200 games (20 a map) every check_every (20) updates and at the end
+control = "data/runs/start_ex302_from_30d/control_30d_end.pt"   # 3.0d's end (list 30e), under its own saved block (its lightning gun its own,
+#                                           its pay's weights 1), playing as itself: the one control
+label = "control_30d_end"
+procs = 12                                # the cores beside the trainer's eight (trainer_cpu_mask FF): the checks run there (checks/trainer_entry.py)
+baseline = true                           # (the card: 200 games at run-update 0) the start save itself, before any learning: the check of run-update 0
+early = [5, 10]                           # (the card: 100 games at 5 and 10) the run-updates checked before the first every-20 one ...
+early_games = 10                          # ... with this many games a map (10 a map on the ten maps: 100 games)
+
+[settings]                                # ex_3.0_2's own values of trainer settings: 3.0d-rr's (docs/runs/3.0d-rr/run.toml) but its no_lg, and the card's
+move_aim = true                           # (3.0d's B) the movement-and-aim part beside the hands (version 3 in his save)
+move_aim_cost = 0.01                      # (3.0d's B) its size cost (W-219: the hold trigger's per-weapon fire layers counted in it)
+aim_dice_memory_ms = 127.0                # (3.0d's D) the aim's dice memory 3.0d ended at; written into his saves
+h2_cpay = 1.0                             # (3.0d's F) the item picker's pay is his whole pay, as 3.0d ended
+h2_choice_warm = 0                        # the item picker is not held still at the start
+lr_warm_start = 28635.88381752173         # the learning rate warms up again from the start, as 3.0d's to 3.0d-rr's did: 0.1 x lr at the start save's
+#                                           minute (3.0d's end's 'minutes') to the full lr 60 training minutes later (lr_warm)
+pull_floor = 0.05                         # (3.0g H3) the slow plan's floor, as 3.0g's and 3.0d-rr's
+dmg_w = "rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"   # (the card, section 4) his seats' DMG_W: the weight of each weapon's damage
+#                                           in his pay; laid over his seats at the start and written into his saves; the start save's own must
+#                                           equal it or the trainer refuses
+unowned_in_pay = "lg"                     # (the card, section 4) his seats' UNOWNED_IN_PAY: the lightning gun's pickup pays no order pay and is not
+#                                           counted in the big three's order; the win judge counts it never his. He owns, holds and fires it as any
+#                                           weapon (no ban). The start save's own must equal it or the trainer refuses
+f30_click_pull = 0.001                    # (the card, section 3, the click) the click trigger's pull toward its start (settings/train30.toml: 0.01)
+league_share = 1.0                        # every match a league match: his even seat against the league's opponent in the odd seat
+anchor_p = 1.0                            # the league's opponent always an anchor: the league holds one, 3.0d's end; his own snapshots are still
+#                                           saved every snapshot_min (20) minutes and never drawn
+steps = 480                               # (DEVIATIONS.md 33, as 3.0d-rr) one learner seat a match against 3.0d's 1.5: 576 ran the graphics card out
+#                                           of memory (3.0d-rr's stage C, W-217); 480 ran 3.0d-rr's two updates at 15.76 of 16.38 GB. ex_3.0_2's rows
+#                                           are wider (53 columns, 36 before): its own peak is the pre-start's two updates'

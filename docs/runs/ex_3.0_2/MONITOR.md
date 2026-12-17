@@ -60,4 +60,40 @@ the lightning gun's place.
 
 ## Known before the start
 
-(Filled from the build's tests and the pre-start, W-221.)
+From the build's tests and the pre-start of 12-16 (`pre_start/20261216_2238`, W-221).
+
+- The pre-start: every replay passed (13: the start; ex_3.0_1's end to the bit in the tree before, 1,500 frames; off = identical on
+  bloodrun and toxicity, 2,000 frames each; the columns; the B columns' fill; the lessons; the pay; the run file; the click label; the
+  aim label; the side tables; the network's names; the ban); the start script's dry run passed; two updates at full size; the save after
+  them against 3.0d's end 117-83 (58.5%, frag share 51.5%; the 3.0g-nc-shaped starts' pre-starts before it 112-88 and 109-91). His
+  frags 89% lightning gun, 7% rockets, 0.2% rail, as 3.0d's end's.
+- **The out-of-sight columns (B1-B9) are unknown on every frame of the first two rollouts.** They read the brain's "where he next comes
+  into a clear line" readout (teacher/ahead.py x30f), which 3.0d's end never learnt: 3.0g-nc's start made it a zero layer, so its
+  direction is 0 and the columns are not known. The brain's truth loss teaches it from the first update (its loss 0.70 then 0.52 in the
+  two updates; 3.0d-rr's 0.70, 0.48, 0.44 by its third); a rollout runs one update behind the learning, so the columns are first known in
+  update 3's rollout. `ex302.cols.known` shows them. With ex_3.0_1's learnt readout in place (tests/ex302/test_bfill_ex302.py) they are
+  known on 4,314 of the 4,318 seat-frames whose rule asks for them.
+- The new columns' weights after two updates: `ex302.new_cols.all` 0.0095 then 0.047 (from 0).
+- The rail's flick columns' clip at the start (`ex302.cols.clipped_share`): the fine left-right error 0.93, the fine up-down 0.66 to 0.71,
+  the target's half width 0.65 to 0.68 and half height 0.89 (the card's / 2 degrees: a box nearer than about 600 to 800 units reads 1).
+  So `ex302.cols.fine_clipped_max` is above its alarm's 0.5 from the first update: the alarm is on before any learning.
+- A7 at "none" (no crossing within 1 s): 0.514 then 0.486 of its known frames (every frame the enemy's aim point is known, not only the
+  rail in hand): the alarm's 0.5 is at the start's own level.
+- The triggers (`ex302.triggers`, his click weapons' frames that can fire): the click trigger's add 0.0060 then 0.0076, the hold
+  trigger's 0.0041 then 0.0024; their ratio 1.48 then 3.11, so the card's "click trigger past the hold trigger" alarm is on from the
+  first update.
+- The hold trigger's whole fire add under its size cost (W-219's fix): `d30.move_aim_rms.fire` 0.0052, 0.0052 (3.0d-rr's first two
+  0.0051, 0.0053), `fire_weapon` 0.0013, 0.0026 (3.0d-rr 0.0009, 0.0024), `d30g.rows.fire_add` 0.011, 0.023 (3.0d-rr 0.010, 0.017).
+- The aim label's rows a update: usual 150,131 then 45,563, flick 1,009 and 1,003, pre-aim 26,072 and 20,554 (rail 700 and 810, rockets
+  25,372 and 19,744; 24.1 and 19.0 a minibatch). Its push on his memory never capped (`d30g.mem.aim.capped_share` 0).
+- The click label on the rail: fired on 25% then 24% of the frames a ready shot would hit (`fired_share_ready_hit`); fire_better 0.55
+  then 0.23, hold_better 0.08 then 0.20 (65 and 99 frames).
+- Readouts at the start: the flick error before ready 21.6 then 17.2 degrees; the pre-aim error at a sighting, rail 24.2 then 27.8,
+  rockets 42.9 then 38.5; rockets out of sight 0.31 and 0.29 a minute, 9% and 7% of them hit; damage in the half second after a
+  sighting 6.0 then 8.4 points; the lightning gun in hand 0.42 then 0.69 of his time, rockets 0.19 and 0.16, the rail 0.006 and 0.004.
+- kl 0.0005 then 0.0055. `d30g.alarms` "en_contact" (the enemy his target in contact under 0.1) at update 1 (0.080), off at update 2
+  (0.126); 3.0d-rr ran at 0.01 to 0.02 there.
+- Speed and memory (30 workers of 168 matches, 480 steps): 6,050 then 8,009 steps a second (3.0d-rr 6,676 and 8,956): update 2 took
+  rollout 504 s and learning 251 s, overlapping, about 604 s an update; 100 updates about 17 hours. The graphics card: 14.70 of 16.38 GB
+  at its peak (nvidia-smi every 5 s; 3.0d-rr 15.76), torch's own peak 12.45 GB allocated, 14.16 held. The host's memory full (63.0 GB
+  used, up to 48.9 GB of swap; 18.9 GB of it in use before the trainer started).
