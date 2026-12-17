@@ -129,7 +129,7 @@ check_trend = [
 
 
 [monitor]
-hourly_minutes = 60                   # the hourly line's period
+hourly_minutes = 0                    # no hourly line: the owner's standing plan (W-222), nothing between events
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
 clock = "nothing scheduled: every value fixed for the run's 100 updates or until its stop time (set at the start from the pre-start's measured update time), whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning), 20, 40, 60, 80, 100 (and at the end if it stops between), of 100 at updates 5 and 10"
 expect = "the card's section 6 ('Working'): fired on ready-hit rail frames rises (ex_3.0_1 35% -> 31%); rail in hand and rail shots a minute rise; rail damage beyond 768 rises; the flick error before ready falls; the pre-aim error at sightings falls (33 degrees, rail); rockets out of sight and their hit share, and the damage in the half second after a sighting, rise; the weights on the new columns grow from 0; the lightning gun in hand and its share of his frags fall; rockets and rail both carry, plasma not in the lightning gun's place; contacts, fights begun, mega and red hold or rise; his frag share above ex_3.0_1's (10.5% -> 24.5%); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"
@@ -157,15 +157,22 @@ text = "a check under 40% against 3.0d's end (rule 18: flagged at once; the base
 at = "any"
 path = "kl"
 op = ">"
-value = 0.05
+value = 0.08  # (W-222) 0.08: the run sat at 0.042-0.048 from update 10 with no harm; the card's 0.05 stays its mark, read at the end
 text = "kl over 0.05 (the card: under 0.05; ex_3.0_1 0.040 to 0.048, once 0.059)"
 
 [[monitor.alarm]]
 at = "any"
-path = "d30g.alarm_count"
+path = "d30g.aim_pull.rel"
 op = ">"
-value = 0
-text = "a 3.0g-nc alarm is on (d30g.alarms names it: mem.aim, mem.click, click.fired_check, aim.budget and the rest)"
+value = 2.0  # (W-222) in place of d30g.alarm_count, which held two known alarms on every update: the aim's pull (1.61 at update 59, rising ~0.015 an update) and en_contact (0.08-0.10; ex_3.0_1 ran at 0.01-0.03)
+text = "the aim's shared layers moved more than twice their start's size from the start (3.0g's aim-pull alarm, raised from 1.0: W-222)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.en_contact"
+op = "<"
+value = 0.04
+text = "the enemy as his target in contact under 0.04 (3.0g's en_contact alarm, lowered from 0.1: ex_3.0_1 ran at 0.01-0.03 and still fought; this run at 0.08-0.10; W-222). The other 3.0g-nc alarms (mem.aim, mem.click, click.fired_check, aim.budget) have their own marks here or read at the checks"
 
 [[monitor.alarm]]
 at = "any"
@@ -192,7 +199,7 @@ text = "the card: 'The crossing horizon (A7, 1 s): shown wrong if A7 sits at non
 at = "any"
 path = "ex302.cols.fine_clipped_max"
 op = ">"
-value = 0.97
+value = 0.99  # (W-222) 0.99: at 0.9715 by update 48 (known, harmless)
 text = "the card: 'The new columns' scales (/30, /2, /15, /2): shown wrong if the fine columns clipped on most known frames' (the largest of the fine columns' shares at the clip). Set at 0.97 by the design session at the start (W-221): the two-update test read 0.93 (left-right) before any learning: a fine column (/2 degrees, today's aim columns' scale) is clipped whenever the error is above 2 degrees, so the card's mark 'most' was always true; the alarm is for the fine columns going dead"
 
 [[monitor.alarm]]

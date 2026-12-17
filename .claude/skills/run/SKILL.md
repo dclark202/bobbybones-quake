@@ -9,18 +9,25 @@ The design (the card) and every verdict are the owner's and the design session's
 rules are in `CLAUDE.md`; the numbers below point to them. `<run>` is the run's folder under `docs/runs/` (e.g. `3.0e`); its run
 folder is `data/runs/<its name>` (`run.toml` `[run] name`). Commands from the repository's root, on `main`.
 
-## The owner's standing plan for a run (2026-12-16, W-221)
+## The owner's standing plan for a run (2026-12-16, W-221; the monitoring 2026-12-17, W-222)
 
 Unless he says otherwise for a run:
 
 - **Start when ready.** A run he decided and told the session to build starts as soon as its pre-start passes, without a second ask.
   A test that fails, a check under 40% that the card does not expect, or a design question found on the way: stop and report it.
-- **A Sonnet 5.5 subagent at low effort monitors it**, started by the session that started the run (the Agent tool, `model: sonnet`,
-  `effort: low`, in the background; brief: the run folder, the card's "shown wrong by" lines, report only major problems: a crash,
-  a check under 40% or a stated flag, kl over its card's limit, a trainer that stopped). The session does not monitor the run itself.
+- **Monitoring wakes the session only on an event.** A watcher script runs in the background (the Bash tool's
+  `run_in_background`: `python tools/run/watch.py --run <run>`) and costs nothing while the run is quiet: it looks at the run's files
+  every 15 seconds and exits only when something happens (the trainer gone, a traceback, an alarm of `tools.toml`, a new check, a stall,
+  the run's end; `[monitor] hourly_minutes = 0`, so no hourly line). The session is woken by its exit, has a Sonnet 5.5 subagent at low
+  effort (the Agent tool, `model: sonnet`, `effort: low`) read the event when it needs reading, tells the owner if it matters, and starts
+  the watcher again. Nothing reaches the chat between events: no recurring job, no "no problems" line. Each alarm fires once; an alarm
+  the session judged known (on from the start, or explained by the run's design) gets its mark in `tools.toml` set at the level where it
+  matters again, with the reason beside it, before the watcher starts.
+- **What the owner hears:** a major problem, at once, with the numbers; a new check's result in one line (record, frag share, and the
+  card's main number); the 7am report; the end report. Nothing else.
 - **A 7am report** from the session itself, in its chat, if the run is still going then: how it is going against its card (checks,
   the card's readouts), from the run's numbers.
-- **When the run ends:** the full report from the session, the monitoring subagent shut down, and every run helper stopped (the
+- **When the run ends:** the full report from the session, the watcher stopped, and every run helper stopped (the
   reaper, watchers, a check left running), then the Close steps below.
 
 ## Start
@@ -52,7 +59,8 @@ Unless he says otherwise for a run:
 9. One commit (rules 17, 30): a `WORKLOG.csv` row (columns `id,date,kind,title,question,what was done,result,produced,decided / next,status`;
    kind `run`, title `<run>: started`, status `running`; appended with Python's csv writer, `lineterminator='\r\n'`), `STATE.md`'s
    "Running" line, `run.toml`, and the pre-start files (`git add -f` for their `.log` files: `*.log` is ignored).
-10. Start the monitoring subagent (the standing plan above); set the 7am report (a one-time wake-up in this session).
+10. Set the alarms' marks, drain the watcher's backlog (`python tools/run/watch.py --run <run> --once` until `NOTHING DUE`), start it in
+    the background and set the 7am report (a one-time wake-up in this session), as the standing plan above says.
 11. Tell the owner the start time and the monitor. Do not wait for the first update (rule 24).
 
 ## Stop or resume
@@ -66,7 +74,7 @@ Only on the owner's word for this run (rule 18).
 
 ## Close (rule 22, unasked, when the run has ended)
 
-1. Stop the monitoring subagent and the 7am wake-up if still set. Confirm the trainer and its helpers are gone: list the processes
+1. Stop the watcher if it still runs and delete the 7am wake-up if still set. Confirm the trainer and its helpers are gone: list the processes
    whose command lines name the run folder or `docs/runs/<run>/run.toml`, and `data/runs/<name>/watch/reaper.log`'s last line. Stop
    this run's own helpers that are left (the standing plan); never stop another session's process.
 2. The end check's result: `python tools/run/readout.py --run <run> --checks` (every check, the FLAG lines, the last check in full).

@@ -19,7 +19,7 @@ The events, the first in this order when several are due (each is reported once)
                 for, up to the reaper's grace, 150 minutes by default), or it ended short and its reaper has finished
   MORNING       the local time passed [monitor] morning (default 07:00) for the first time since the watch began or since the last
                 morning report, and the run started before it
-  HOUR          [monitor] hourly_minutes (default 60) since the last HOUR or since the watch began
+  HOUR          [monitor] hourly_minutes (default 60) since the last HOUR or since the watch began; never when it is 0
   START         the first look for this run (report.py --event START also counts as it)
 
 What was already said is kept in a small file outside the run folder and outside git: <runs_dir>/_watch/<run>.json (data/runs/_watch/
@@ -415,7 +415,8 @@ def look(run, st, now, finder=find_trainer):
         cand["MORNING"] = dict(text="the morning report ({})".format(mo), lines=[], commit=dict(morning_last=last_morning(mo, now)))
 
     # the hourly line
-    if now - st["hour_last"] >= float(run.mon.get("hourly_minutes", 60)) * 60:
+    hm = float(run.mon.get("hourly_minutes", 60))             # 0: no hourly line (the owner's standing plan, W-222: nothing between events)
+    if hm > 0 and now - st["hour_last"] >= hm * 60:
         cand["HOUR"] = dict(text="the hourly line", lines=[], commit=dict(hour_last=now))
 
     if not st.get("start_done"):
