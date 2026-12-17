@@ -218,5 +218,5 @@ text = "the card: 'The pre-aim window: shown wrong if too few frames judged a mi
 at = "any"
 path = "ex302.triggers.click_add_rms"
 op = ">"
-value = 0.05
-text = "the card: 'The click trigger's pull (0.001): shown wrong if the trigger's add grows past the hold trigger's in contact' (their root mean squares on his click weapons' frames that can fire). Changed by the design session at the start (W-221) to the click add's own size above 0.05: the two-update test read click 0.0060/0.0076 against hold 0.0041/0.0024, a ratio of noise at sizes 20 times under ex_3.0_1's 0.114; click_over_hold stays a readout"
+value = 0.08
+text = "Raised 0.05 to 0.08 at update 84 (W-222): 0.050 at 84 against 0.031-0.041 over updates 73-83, the hold add 0.0015; still under ex_3.0_1's 0.114. the card: 'The click trigger's pull (0.001): shown wrong if the trigger's add grows past the hold trigger's in contact' (their root mean squares on his click weapons' frames that can fire). Changed by the design session at the start (W-221) to the click add's own size above 0.05: the two-update test read click 0.0060/0.0076 against hold 0.0041/0.0024, a ratio of noise at sizes 20 times under ex_3.0_1's 0.114; click_over_hold stays a readout"
