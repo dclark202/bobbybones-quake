@@ -84,7 +84,8 @@ def f30_lost_now(env):
 
 def f30_labels(env, T):
     """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
-    and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; 3.0g G2:
+    and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; ex_3.0_2:
+    each row's kind, cf_aim.KIND_USUAL / KIND_FLICK / KIND_PRE, and its shot frame's lag; 3.0g G2:
     hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order); (3.0g-nc) click_rows: the click label's frames
     (game/cf_click.py ClickWindows.take: frame index in the rollout, seat, weapon, fire, fired, real, hold, k, ok). None while no label is
     made"""
@@ -96,7 +97,7 @@ def f30_labels(env, T):
     import cf_aim as CA_
     L = env.cf_take(t0, t1)
     out = dict(cfa_ok=L["cfa_ok"])
-    fr, se, cols = [], [], {k_: [] for k_ in ("hits", "err_turn", "err_pitch", "weapon")}
+    fr, se, cols = [], [], {k_: [] for k_ in ("hits", "err_turn", "err_pitch", "weapon", "kind", "lag")}   # (ex_3.0_2: kind, lag)
     hp = []                                                  # (3.0g G2: the spread weapons' rows' share that hits, those rows only, in order)
     ok = L["cfa_ok"]
     for t_, e_ in sorted(L["cfa"].items()):
@@ -192,11 +193,13 @@ def worker(remote, map_name, matches, seed):
                 shm_slot = ShmPool.attach(data)
                 remote.send(True)
             elif cmd == "step":
-                acts, legs_logits, brain_rows, want_, lever = data   # (rollout30: his actions, the movement net's scores, the
-                if lever is not None:                                 # brain's answers, a tick's frame, the lever's add on a tick)
-                    env.fg_score = np.asarray(lever, np.float32)
+                acts, legs_logits, brain_rows, want_, lever, next_rows = data   # (rollout30: his actions, the movement net's scores,
+                if lever is not None:                                 # the brain's answers, a tick's frame, the lever's add on a tick;
+                    env.fg_score = np.asarray(lever, np.float32)      # ex_3.0_2: the brain's next-appearance answer, the seat runner's)
                 if brain_rows is not None:
                     env.brain_in(brain_rows)
+                if next_rows is not None:
+                    env.brain_next_in(next_rows)
                 env.legs_lg = legs_logits
                 data = acts
                 wv_pre = ((env.game.copy(), env.g_tick.copy()) if getattr(env, "ws_tab", None) is not None else None)

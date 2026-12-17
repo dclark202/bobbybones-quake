@@ -189,6 +189,13 @@ def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
         ad_st = part.click_add(zd, p11.detach(), td.detach(), pd.detach(), row.detach(), wpn, aft.detach(), rd, start=True)
         d_ = torch.cat([c_now[..., :1] - c_st[..., :1], (c_now[..., 1:2] + ad_now) - (c_st[..., 1:2] + ad_st).detach()], -1)
         cost = cost + float(a.f30_click_pull) * ((d_ * d_).mean(-1) * mc).sum() / mc.sum().clamp(min=1.0)
+        with torch.no_grad():                                # (ex_3.0_2's readout ex302.triggers: the click trigger's fire add against the
+            tr_ = getattr(u, "EX302_TRIG", None)             # hold trigger's on the same frames, his click weapons' frames that can fire)
+            if tr_ is None:
+                tr_ = u.EX302_TRIG = [0.0, 0.0, 0.0]
+            tr_[0] += float(mc.sum())
+            tr_[1] += float(((ad_now[..., 0] ** 2) * mc).sum())
+            tr_[2] += float(((fa * fa).mean(-1) * mc).sum())
     u.F30_SIZE = dict(aim_centred=ac.detach(), mask=m)
     return cost
 

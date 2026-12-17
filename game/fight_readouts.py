@@ -16,7 +16,9 @@ The columns a seat (FR_*):
     199, 200 or more);
   fights he began: the first damage between the two after FIGHT_QUIET_S seconds without any (or since either died), dealt by him; summed
     distance and counted by FR_BANDS (both seats count one when both deal first on the same frame);
-  frames alive, of them owning the lightning gun and holding it (3.0d-rr: a seat under NO_LG reads 0 on both).
+  frames alive, of them owning the lightning gun and holding it (3.0d-rr: a seat under NO_LG reads 0 on both);
+  (ex_3.0_2) the rockets he fired with the enemy out of his sight, and of them those that ended on a frame his rockets damaged the enemy;
+    his fresh sightings of the enemy and the damage he dealt the enemy, by weapon, in the SIGHT_S (0.5 s) after each.
 The trainer's record (stats): "wsplit_rr" [2, FR_N] and, beside it, the weapon readouts by side "wsplit_side" [2, weapon_readouts.WS_N]
 (stats["wsplit"] sums every seat), each summed over the seats a network plays (script 0) of each side: even seats [0], odd seats [1]."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names: np, NW, LG, DT, ...)
@@ -43,7 +45,13 @@ FR_FIRST_DIST = FR_FIRST + 1                                 # ... the distance 
 FR_FIRST_BAND = FR_FIRST + 2                                 # + band (3)
 FR_ALIVE, FR_OWN_LG, FR_HAND_LG = FR_FIRST_BAND + 3, FR_FIRST_BAND + 4, FR_FIRST_BAND + 5   # frames alive (in a normal match, not waiting to
 #                                                              respawn: the weapon readouts' own), of them owning the lightning gun, holding it
-FR_N = FR_FIRST_BAND + 6
+# (ex_3.0_2, docs/exploiters/ex_3.0_2.md section 6) the rockets he fires with the enemy out of his sight and the fresh sightings
+FR_RL_BLIND = FR_FIRST_BAND + 6                              # rockets he fired with the enemy not noticed in his view (his senses: visible)
+FR_RL_BLIND_HIT = FR_RL_BLIND + 1                            # ... of them, those that ended on a frame his rockets damaged the enemy
+FR_SIGHTS = FR_RL_BLIND + 2                                  # fresh sightings: the enemy noticed in his view, not on the frame before, both alive
+FR_SIGHT_DMG = FR_RL_BLIND + 3                               # + weapon: the damage he dealt the enemy in the SIGHT_S after a sighting
+FR_N = FR_SIGHT_DMG + NW
+SIGHT_S = 0.5                                                # (ex_3.0_2) "the first half second after a sighting"
 
 
 class GameFightReadoutsPart:
@@ -58,6 +66,10 @@ class GameFightReadoutsPart:
         self._fr_quiet = np.full(self.M, 10 ** 9, np.int64)  # frames since the last damage between the two of a match (or a death)
         self._fr_his = np.zeros((2, FR_N))                   # (the trainer's record: what stats["wsplit_rr"] holds so far, by side)
         self._fr_his_w = None                                # (... and stats["wsplit_side"])
+        self._fr_ra = None                                   # (ex_3.0_2) the projectile slots active on the frame before
+        self._fr_blind = None                                # (ex_3.0_2) the rockets in flight fired with the enemy out of his sight
+        self._fr_vis = np.zeros(self.n, bool)                # (ex_3.0_2) the enemy noticed in his view on the frame before
+        self._fr_since = np.full(self.n, 10 ** 9, np.int64)  # (ex_3.0_2) frames since his last fresh sighting
 
     def fr_take(self, seat, col):
         """one more of a pickup column (FR_LG_PAD .. FR_RED) for seat (the pickups' own code calls it: game_step, game_weapons)"""
@@ -112,6 +124,7 @@ class GameFightReadoutsPart:
         F[d_, FR_DEATH_STACK] += self._fr_c_stack[d_]
         np.add.at(F, (d_, FR_DEATH_STACK_BAND + np.digitize(self._fr_c_stack[d_], STACK_BANDS)), 1)
         self._fr_contact = both & ~died
+        self._ex302_split(rec, seats, alive, en, died)
         a = seats[alive]
         F[a, FR_ALIVE] += 1
         F[a, FR_OWN_LG] += self.has[a, LG]
@@ -127,6 +140,38 @@ class GameFightReadoutsPart:
         now_w = np.stack([self.wsplit[his & (par == s)].sum(0) for s in (0, 1)])
         self.stats["wsplit_side"] += now_w - (self._fr_his_w if self._fr_his_w is not None else 0.0)
         self._fr_his_w = now_w
+
+
+    def _ex302_split(self, rec, seats, alive, en, died):
+        """(ex_3.0_2) the rockets fired out of sight and their hits; the fresh sightings and the damage of the half second after each.
+        A rocket is his launch on this frame (a projectile slot active now, not on the frame before, its weapon the rocket launcher) with
+        the enemy not noticed in his view (visible, his senses at the frame's start); it is a hit when it ends (its slot no longer
+        active) on a frame his rockets damaged the enemy (the damage book by weapon). Read only"""
+        n = self.n
+        F = self.wsplit_rr
+        ra = np.asarray(self.ra[:n], bool)
+        if self._fr_ra is None or self._fr_ra.shape != ra.shape:
+            self._fr_ra = np.zeros_like(ra)
+            self._fr_blind = np.zeros_like(ra)
+        vis = np.asarray(self.visible[:n], bool)
+        launched = ra & ~self._fr_ra & (np.asarray(self.rw[:n]) == RL)
+        blind = launched & ~vis[:, None]
+        F[:n, FR_RL_BLIND] += blind.sum(1)
+        ended = self._fr_ra & ~ra & self._fr_blind
+        bw = (getattr(rec, "damage_book", None) or {}).get("by_w") or {}
+        for i in np.nonzero(ended.any(1))[0]:
+            if bw.get((int(i), int(en[i]), int(RL)), 0.0) > 0:
+                F[i, FR_RL_BLIND_HIT] += int(ended[i].sum())
+        self._fr_blind = (self._fr_blind | blind) & ra
+        self._fr_ra = ra.copy()
+        new = vis & ~self._fr_vis & alive & alive[en]
+        F[seats[new], FR_SIGHTS] += 1
+        self._fr_since = np.where(new, 0, self._fr_since + 1)
+        win = self._fr_since < int(round(SIGHT_S / DT))
+        for (i, v, w), dmg in bw.items():
+            if 0 <= i < n and i != v and v == en[i] and win[i]:
+                F[i, FR_SIGHT_DMG + int(w)] += dmg
+        self._fr_vis = vis & ~died
 
 
 def fight_record(F, Fo, W, weapons, dt=DT):
@@ -182,4 +227,13 @@ def fight_record(F, Fo, W, weapons, dt=DT):
         first_damage_bands={b: int(f[FR_FIRST_BAND + k]) for k, b in enumerate(BAND_NAMES)},
         owns_lightning=round(float(f[FR_OWN_LG] / f[FR_ALIVE]), 4) if f[FR_ALIVE] > 0 else None,
         owns_lightning_frames=int(f[FR_OWN_LG]), holds_lightning_frames=int(f[FR_HAND_LG]), alive_frames=int(f[FR_ALIVE]),
+        **(dict(rl_blind=dict(shots=int(f[FR_RL_BLIND]), shots_a_minute=round(float(f[FR_RL_BLIND] / mins), 3) if mins > 0 else None,
+                              hits=int(f[FR_RL_BLIND_HIT]),
+                              hit_share=round(float(f[FR_RL_BLIND_HIT] / f[FR_RL_BLIND]), 4) if f[FR_RL_BLIND] > 0 else None),
+                sightings=int(f[FR_SIGHTS]),
+                sight_damage=dict(per_sighting=(round(float(f[FR_SIGHT_DMG:FR_SIGHT_DMG + NW].sum() / f[FR_SIGHTS]), 2)
+                                                if f[FR_SIGHTS] > 0 else None),
+                                  by_weapon={wn: round(float(f[FR_SIGHT_DMG + j] / f[FR_SIGHTS]), 2) for j, wn in enumerate(weapons)
+                                             if f[FR_SIGHT_DMG + j] > 0 and f[FR_SIGHTS] > 0}))
+           if len(f) >= FR_N else {}),
     )

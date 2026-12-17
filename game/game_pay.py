@@ -127,6 +127,20 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
         self._ps("move_round", rec.reward)
         self.stats["jerk"] += float(rec.jerk.sum())
 
+    def _dealt_paid(self, rec, dealt):
+        """(ex_3.0_2, DMG_W) [seats] the damage each dealt this frame as his pay weighs it: each point by the weight of the weapon that
+        dealt it, his own seat's (DMG_W), from the damage book's per-weapon record (by_w: the points the book's "by" sums); `dealt` itself
+        (its numbers to the bit) where every dealer's weight of every weapon he dealt with is 1"""
+        W = np.asarray(self.seat("DMG_W"), np.float64)
+        by_w = rec.damage_book.get("by_w") or {}
+        extra = np.zeros(len(dealt), np.float64)
+        for (i, v, w), d in by_w.items():
+            if i != v and i < len(extra) and W[i, w] != 1.0:
+                extra[i] += (W[i, w] - 1.0) * float(d)
+        if not extra.any():
+            return dealt
+        return np.asarray(dealt, np.float64) + extra
+
     def _step_damage_pay(self, rec):
         """Damage dealt and taken this frame: the dodge's fire marks, pain sounds heard, the damage per member of the group, the
         damage pay, near misses, the contest, the rail and high-hit pays, flinch, the hit feedback, the keep choice's clocks.
@@ -156,6 +170,7 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
             dealt_to[dealer, self.slot[victim]] += dmg
         dealt = dealt_to.sum(1)
         self.dmg_on += dealt_to
+        dealt_paid = self._dealt_paid(rec, dealt)                   # (ex_3.0_2) the damage he dealt as his pay weighs it (DMG_W)
         # a hit is felt from the attacker's side
         hit_from = np.where((rec.attacker >= 0) & (rec.attacker != rec.seat_ids), rec.attacker, self.foe)
         for (dealer, victim), dmg in rec.damage_book["by"].items():
@@ -170,17 +185,17 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
             taken_cost = (np.asarray(taken, np.float64)      # hazards at full cost)
                           - (1.0 - self.dmg_taken_w) * (np.asarray(rec.damage_book["dmg_enemy"], np.float64)
                                                         + np.asarray(rec.damage_book["dmg_self"], np.float64)))
-            rec.reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)).astype(np.float32)
-            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)
+            rec.reward += (self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)).astype(np.float32)
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt_paid)
                 self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * taken_cost)
         else:
             taken_cost = self.dmg_taken_w * np.asarray(taken, np.float64)
-            rec.reward += (self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)).astype(np.float32)   # taken against dealt
-            self.wb_cb += self.dmg_reward * (np.asarray(dealt, np.float64) - taken_cost)   # (WIN_W: combat)
+            rec.reward += (self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)).astype(np.float32)   # taken against dealt
+            self.wb_cb += self.dmg_reward * (np.asarray(dealt_paid, np.float64) - taken_cost)   # (WIN_W: combat)
             if PAY_SPLIT:
-                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt)
+                self._pt("dmg_dealt", rec.seat_ids, self.dmg_reward * dealt_paid)
                 self._pt("dmg_taken", rec.seat_ids, -self.dmg_reward * taken_cost)
         if NEAR_MISS:                                        # the near misses of this frame: paid to the shooter, charged to the enemy (never in dealt)
             rec.reward += self.nm_pay[:len(rec.reward)].astype(rec.reward.dtype)

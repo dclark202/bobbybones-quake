@@ -13,6 +13,8 @@ the same methods in the same order:
     R.h2_seat(pad, names), R.lever_seat()            the item picker's seat numbers by its layout's names (pad: the game's pad_belief,
                                                      pad_belief() below; 3.0g H3) and the lever's (fill30f)
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
+    R.next_answer()                                  (ex_3.0_2) after the network's step: the brain's next-appearance answer, handed to
+                                                     the game (its brain_next_in) for the next frame's weapon rows
 
 What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, died_of, pad_belief),
 so a
@@ -71,6 +73,16 @@ class SeatRunner:
         self.ans = ans
         self.yaw_tick = np.asarray(yaw, np.float64).copy()
         self.known[:] = True
+
+    def next_answer(self):
+        """(ex_3.0_2) the brain's answer of where the enemy next appears, as held from its last tick, for the game (its brain_next_in: the
+        weapon rows' "where he appears" columns): d [n, 3] the readout's direction (fill30f's ax[:, 5:8], his facing at the tick), yaw_tick
+        [n], dist [n] its distance in half a second (thousands of units: |ax[:, 0:3]|, as the block's "his distance in half a second"),
+        known [n] (answered in this life). Every driver hands it to the game after the network's step (rule 9)"""
+        if self.ans is None:
+            return dict(d=np.zeros((self.n, 3)), yaw_tick=np.zeros(self.n), dist=np.zeros(self.n), known=np.zeros(self.n, bool))
+        ax = np.asarray(self.ans["ahead_x"], np.float64)[:self.n]
+        return dict(d=ax[:, 5:8].copy(), yaw_tick=self.yaw_tick.copy(), dist=np.linalg.norm(ax[:, 0:3], axis=1), known=self.known.copy())
 
     def after_step(self, alive, game_start, lost_now):
         """after the network's step: the stack he was short by (fill30f.short_step)"""

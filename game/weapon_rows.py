@@ -196,7 +196,55 @@ ADD = (
      "the floor point (FLOOR_SQUARE 30: a rocket landing there splashes a player standing at the point for at least 63), its angular "
      "half width atan(30 / the flat distance), its half height half the difference of the depression angles to its near and far "
      "edges; 0 when the floor point is not known"),
+    # (ex_3.0_2, docs/exploiters/ex_3.0_2.md section 1) the rail's flick inputs: the railgun's row only
+    ("rail ready: aim error left-right, coarse",
+     "the railgun's only: degrees from his view to where the enemy will be when the rail can fire (his seen place as his aim reads it, "
+     "carried by the enemy's velocity as he reads it over how old the place is this frame and the seconds until the rail could fire: "
+     "the reload left, or a switch to it, inputs_weapon_choice.ready_seconds as if he owned it; the group 'enemy''s lead code, _seen_now), "
+     "left-right (left +), / 30, clipped; 0 when the aim point is not known"),
+    ("rail ready: aim error left-right, fine", "the same / 2, clipped"),
+    ("rail ready: aim error up-down, coarse", "the same, up-down (Quake's sign: + = down), / 15, clipped"),
+    ("rail ready: aim error up-down, fine", "the same / 2, clipped"),
+    ("rail ready: the target's half width",
+     "the railgun's only: the enemy's box's half width seen from his eye at that place (its 30 x 30 square seen from his bearing to it), "
+     "degrees / 2, clipped at 1"),
+    ("rail ready: the target's half height", "the same, its half height (28, 20 crouched, about its middle), degrees / 2, clipped at 1"),
+    ("rail ready: seconds until the enemy crosses the crosshair",
+     "the railgun's only: with his view held still and the enemy at his velocity as he reads it from where he would be now (the instant "
+     "aim point), the first time within CROSS_S (1 s), in frames of 25 ms, that his view falls inside the enemy's box's apparent half "
+     "width and half height; seconds / 1; 1 when it does not within 1 s; 0 when he is on him now"),
+    ("rail ready: how long that crossing lasts",
+     "the railgun's only: how long his held view stays inside the box on that crossing (frames x 25 ms, within the 1 s), seconds / 0.25, "
+     "clipped at 1 (one frame: a click; longer: a track); 0 when there is none"),
+    # (ex_3.0_2, section 2) the out-of-sight inputs from the brain's prediction of where the enemy next appears (teacher/fill30f.py's
+    # readout "next", handed to the game by the seat runner: brain_next_in), the railgun's and the rocket launcher's rows
+    ("where he appears: aim error left-right, coarse",
+     "the railgun's and the rocket launcher's: degrees from his view to the brain's predicted direction of where the enemy next comes "
+     "into a clear line (the direction from his eye, in his facing at the brain's tick, turned to his view now: brain_next_errors, the "
+     "same function the situation block's 'where he next appears' is made by), left-right, / 30, clipped; known while the enemy is out of "
+     "his sight and the brain gives a direction"),
+    ("where he appears: aim error left-right, fine", "the same / 2, clipped"),
+    ("where he appears: aim error up-down, coarse", "the same, up-down, / 15, clipped"),
+    ("where he appears: aim error up-down, fine", "the same / 2, clipped"),
+    ("where he appears: floor point error left-right, coarse",
+     "the rocket launcher's only: degrees from his view to the floor under the predicted entry point (the point at the brain's distance "
+     "'his distance in half a second' along that direction from his eye; the floor straight under it, the rocket's believed floor point's "
+     "one computation, rocket_floor_believed), left-right, / 30, clipped; known where that direction is known and the line from his eye "
+     "to the floor point is clear"),
+    ("where he appears: floor point error left-right, fine", "the same / 2, clipped"),
+    ("where he appears: floor point error up-down, coarse", "the same, up-down, / 15, clipped"),
+    ("where he appears: floor point error up-down, fine", "the same / 2, clipped"),
+    ("where he appears: rocket flight time to the floor point",
+     "the rocket launcher's only: the seconds a rocket fired now takes to that floor point (its distance / the rocket's speed), / 2, "
+     "clipped at 1"),
 )
+RAIL_READY_COLS = tuple(x[0] for x in ADD if x[0].startswith("rail ready: "))
+APPEAR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: aim error"))
+APPEAR_FLOOR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: floor point") or x[0].endswith("to the floor point"))
+EX302_COLS = RAIL_READY_COLS + APPEAR_COLS + APPEAR_FLOOR_COLS   # (ex_3.0_2) the 17 new columns, in ADD's order
+CROSS_S = 1.0           # (ex_3.0_2) the crossing's horizon, seconds (the card's hand-set table)
+CROSS_LEN_S = 0.25      # the crossing's length's scale, seconds
+NEXT_FLIGHT_S = 2.0     # the rocket's flight time's scale to the predicted floor point, seconds
 ADD_COLUMNS = tuple(x[0] for x in ADD)
 ADD_IX = {nm: j for j, nm in enumerate(ADD_COLUMNS)}
 TABLE_COLUMNS = COLUMNS + ADD_COLUMNS                        # the full row: wrows then wrows_add
@@ -223,6 +271,19 @@ KNOWN_RULE = {
     "the enemy's distance in half a second against the reach": "the enemy's place known",
     "inside the reach in half a second": "the enemy's place known",
     "crosshair on the floor point's square": "the floor point is known (rocket only)",
+    **{nm: "the aim point is known (railgun only)" for nm in ("rail ready: aim error left-right, coarse", "rail ready: aim error left-right, fine",
+                                                         "rail ready: aim error up-down, coarse", "rail ready: aim error up-down, fine",
+                                                         "rail ready: the target's half width", "rail ready: the target's half height",
+                                                         "rail ready: seconds until the enemy crosses the crosshair",
+                                                         "rail ready: how long that crossing lasts")},
+    **{nm: "the enemy out of his sight (not noticed in view), he alive and not alone, and the brain's next-appearance direction given "
+           "(railgun and rocket launcher only)" for nm in ("where he appears: aim error left-right, coarse",
+                                                         "where he appears: aim error left-right, fine",
+                                                         "where he appears: aim error up-down, coarse", "where he appears: aim error up-down, fine")},
+    **{nm: "the direction known and the line from his eye to the floor point clear (rocket launcher only)"
+       for nm in ("where he appears: floor point error left-right, coarse", "where he appears: floor point error left-right, fine",
+                  "where he appears: floor point error up-down, coarse", "where he appears: floor point error up-down, fine",
+                  "where he appears: rocket flight time to the floor point")},
 }
 
 
@@ -240,6 +301,18 @@ LIVE_UNITS = {
     "a hit would kill": ("flag", "memory"), "own splash risk": ("share", "own sight"),
     "the enemy's distance in half a second against the reach": ("share of the reach", "sight or belief"),
     "inside the reach in half a second": ("flag", "sight or belief"), "crosshair on the floor point's square": ("flag", "sight or belief"),
+    "rail ready: aim error left-right, coarse": ("degrees / 30", "sight"), "rail ready: aim error left-right, fine": ("degrees / 2", "sight"),
+    "rail ready: aim error up-down, coarse": ("degrees / 15", "sight"), "rail ready: aim error up-down, fine": ("degrees / 2", "sight"),
+    "rail ready: the target's half width": ("degrees / 2", "sight"), "rail ready: the target's half height": ("degrees / 2", "sight"),
+    "rail ready: seconds until the enemy crosses the crosshair": ("seconds / 1", "sight"),
+    "rail ready: how long that crossing lasts": ("seconds / 0.25", "sight"),
+    "where he appears: aim error left-right, coarse": ("degrees / 30", "the brain"), "where he appears: aim error left-right, fine": ("degrees / 2", "the brain"),
+    "where he appears: aim error up-down, coarse": ("degrees / 15", "the brain"), "where he appears: aim error up-down, fine": ("degrees / 2", "the brain"),
+    "where he appears: floor point error left-right, coarse": ("degrees / 30", "the brain"),
+    "where he appears: floor point error left-right, fine": ("degrees / 2", "the brain"),
+    "where he appears: floor point error up-down, coarse": ("degrees / 15", "the brain"),
+    "where he appears: floor point error up-down, fine": ("degrees / 2", "the brain"),
+    "where he appears: rocket flight time to the floor point": ("seconds / 2", "the brain"),
 }
 ARRAYS = (("wrows", "[seats, 9, WIDTH] float32: his nine weapon rows (COLUMNS)"),
           ("wrows_add", "[seats, 9, len(ADD)] float32: the columns added for a seat whose SIDE_TABLES is on (ADD_COLUMNS); None while no "
@@ -258,9 +331,12 @@ def describe():
     return out
 
 
-def _known_flags(R, A, has, alive, on, fl_known=None, alone=None):
-    """[seats, 9, WIDTH + len(ADD)] float32: the known flags of every column of the full row (KNOWN_RULE; every other column: 1)"""
+def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, next_floor_ok=None):
+    """[seats, 9, WIDTH + len(ADD)] float32: the known flags of every column of the full row (KNOWN_RULE; every other column: 1).
+    (ex_3.0_2) next_ok, next_floor_ok [seats] bool: the brain's next-appearance direction known, its floor point known (brain_next_rows)"""
     n = R.shape[0]
+    nx = np.zeros(n, bool) if next_ok is None else np.asarray(next_ok, bool)
+    nf = np.zeros(n, bool) if next_floor_ok is None else np.asarray(next_floor_ok, bool)
     K = np.ones((n, NW, WIDTH + len(ADD)), np.float32)
     place = R[:, :, IX["the enemy's place known"]] > 0.5
     aim = R[:, :, IX["the aim point is known"]] > 0.5
@@ -290,6 +366,15 @@ def _known_flags(R, A, has, alive, on, fl_known=None, alone=None):
             K[:, :, j] = 0.0
             for w in SPLASH_W:
                 K[:, w, j] = alive
+        elif nm in RAIL_READY_COLS:                          # (ex_3.0_2) the rail's flick inputs: its row, where its aim point is known
+            K[:, :, j] = 0.0
+            K[:, RG, j] = aim[:, RG]
+        elif nm in APPEAR_COLS:                              # (ex_3.0_2) the brain's direction: the rail's and the rockets' rows
+            K[:, :, j] = 0.0
+            K[:, RG, j] = K[:, RL, j] = nx
+        elif nm in APPEAR_FLOOR_COLS:                        # (ex_3.0_2) its floor point: the rockets' row
+            K[:, :, j] = 0.0
+            K[:, RL, j] = nf
     return K
 
 
@@ -547,10 +632,181 @@ class GameWeaponRowsPart:
         W[:, 0], W[:, 1] = fl_deg[:, 0] * fl_known, fl_deg[:, 1] * fl_known
         W[:, 2], W[:, 3], W[:, 4] = half_w * fl_known, half_h * fl_known, fl_known
         A[:, RL, ADD_IX["crosshair on the floor point's square"]] = fl_known & (np.abs(fl_deg[:, 0]) <= half_w) & (np.abs(fl_deg[:, 1]) <= half_h)
-        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone)
+        self._wr_rail_ready(F, A, on & (R[:, RG, AIM_KNOWN] > 0.5), eye)               # (ex_3.0_2) the rail's flick inputs
+        next_ok, next_floor_ok = self._wr_next(F, A, on & alive & ~alone & ~vis, eye)  # (ex_3.0_2) the out-of-sight inputs
+        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok)
+        self._ex302_col_stats(A, on & alive)
         off = ~on
         self.wrows_add[off] = 0.0
         self.wrows_known[off] = 0.0
         self.waim_floor[off] = 0.0
         T.update(place=place, known=known, dist=dist, alone=alone, place_half=place_half, eye_half=eye_half, dist_half=dist_half,
                  seen=vis & alive & ~alone)
+
+    # ---- (ex_3.0_2, docs/exploiters/ex_3.0_2.md sections 1 and 2) the rail's flick inputs and the out-of-sight inputs
+
+    def _wr_rail_ready(self, F, A, who, eye):
+        """the railgun row's "rail ready: ..." columns (A1 to A8) for the seats `who` (side tables on, the rail's aim point known: the
+        enemy noticed in view, he alive), written into A (wrows_add) in place"""
+        n = self.n
+        s_ = np.nonzero(np.asarray(who, bool)[:n])[0]
+        if not len(s_):
+            return
+        yes = np.ones((n, NW), bool)
+        ready = ready_seconds(self.weapon, np.asarray(self.cool[:n], np.float64), self.fire_cd, yes, np.ones((n, NW)), (RG,),
+                              float(SWITCH))[:, 0]           # (the seconds until the rail could fire, as if he owned it with ammo)
+        delay = np.asarray(self.sight_delay_frames, np.float64)[:n] + ready / DT
+        point = np.asarray(self._seen_now(F, np.float64(1.0), delay)[:n], np.float64)   # (the group "enemy"'s lead code, over the delay
+        #                                                     and the seconds until ready: where he will be when the rail can fire)
+        yaw_rad, pitch_rad = self._aim_rad(F, point.astype(np.float32))
+        yaw_deg = np.degrees((np.asarray(yaw_rad, np.float64)[:n] + np.pi) % (2 * np.pi) - np.pi)
+        pitch_deg = np.degrees(np.asarray(pitch_rad, np.float64)[:n])
+        j0 = ADD_IX["rail ready: aim error left-right, coarse"]
+        A[s_, RG, j0:j0 + 4] = _err_cols(yaw_deg[s_], pitch_deg[s_])
+        duck = np.asarray(self._enemy_as_seen["duck"][:n], bool)
+        hh_units = np.where(duck, 20.0, 28.0)
+        yaw_view = np.asarray(F.yaw, np.float64)[:n]
+        half_w, half_h = _box_half_deg(yaw_view + np.radians(yaw_deg), point + np.array([0.0, 0.0, 4.0]) - np.asarray(eye, np.float64)[:n],
+                                       hh_units)
+        A[s_, RG, ADD_IX["rail ready: the target's half width"]] = np.minimum(half_w[s_] / 2.0, 1.0)
+        A[s_, RG, ADD_IX["rail ready: the target's half height"]] = np.minimum(half_h[s_] / 2.0, 1.0)
+        # the crossing: his view held still, the enemy from where he would be now (wr_now) at his velocity as he reads it
+        first, length = crossing(np.asarray(self.wr_now, np.float64)[s_], np.asarray(F.enemy_vel, np.float64)[:n][s_],
+                                 np.asarray(self._enemy_as_seen["air"], bool)[:n][s_], np.asarray(eye, np.float64)[:n][s_],
+                                 yaw_view[s_], np.asarray(F.pitch, np.float64)[:n][s_], hh_units[s_])
+        A[s_, RG, ADD_IX["rail ready: seconds until the enemy crosses the crosshair"]] = first / CROSS_S
+        A[s_, RG, ADD_IX["rail ready: how long that crossing lasts"]] = np.minimum(length / CROSS_LEN_S, 1.0)
+
+    def _ex302_col_stats(self, A, who):
+        """(ex_3.0_2, the card's "shown wrong if": the new columns' scales and the crossing's horizon) stats["ex302_cols"] [3, 17], the
+        seats a network plays (script 0) with side tables, alive: by new column (EX302_COLS), the known seat-rows, of them those at the
+        clip (|value| >= 1), and of them (A7 only) those at "none" (1). Read only"""
+        n = self.n
+        w_ = np.asarray(who, bool)[:n] & (np.asarray(self.script[:n]) == 0)
+        if not w_.any():
+            return
+        st = self.stats.get("ex302_cols")
+        if st is None:
+            st = self.stats["ex302_cols"] = np.zeros((3, len(EX302_COLS)))
+        K = self.wrows_known[w_][:, :, WIDTH:]
+        V = A[w_]
+        a7 = EX302_COLS.index("rail ready: seconds until the enemy crosses the crosshair")
+        for j, nm in enumerate(EX302_COLS):
+            c = ADD_IX[nm]
+            k_ = K[:, :, c] > 0.5
+            st[0, j] += float(k_.sum())
+            st[1, j] += float((k_ & (np.abs(V[:, :, c]) >= 1.0)).sum())
+            if j == a7:
+                st[2, j] += float((k_ & (V[:, :, c] >= 1.0)).sum())
+
+    def brain_next_in(self, ans):
+        """(ex_3.0_2) the brain's answer of where the enemy next appears, as the seat runner holds it from the brain's last tick
+        (teacher/seat30f.py SeatRunner.next_answer), handed to the game by the driver after the network's step (the trainer's worker with
+        the actions, the checks' and the server's player, checks/torch_seats.py): d [n, 3] the readout's direction (forward, left, up in his
+        facing at the tick; any length), yaw_tick [n] his yaw then (degrees), dist [n] the brain's distance in half a second (thousands of
+        units), known [n]. None: nothing known. Read by the next observe() (the weapon rows' "where he appears" columns); a life's start
+        (_fresh) forgets it"""
+        n = self.n
+        if ans is None:
+            self.bn_known = np.zeros(n, bool)
+            return
+        self.bn_d = np.asarray(ans["d"], np.float64)[:n].copy()
+        self.bn_yaw = np.asarray(ans["yaw_tick"], np.float64)[:n].copy()
+        self.bn_dist = np.asarray(ans["dist"], np.float64)[:n].copy()
+        self.bn_known = np.asarray(ans["known"], bool)[:n].copy()
+
+    def brain_next_forget(self, i):
+        """(ex_3.0_2) seat i begins a life (_fresh): the brain's answer of where the enemy next appears is not known in it"""
+        k = getattr(self, "bn_known", None)
+        if k is not None:
+            k[i] = False
+
+    def _wr_next(self, F, A, who, eye):
+        """the "where he appears: ..." columns (B1 to B9) for the seats `who` (side tables on, he alive, not alone, the enemy not noticed
+        in view) whose brain gives a direction (brain_next_in), written into A in place -> (next_ok, next_floor_ok) [n] bool"""
+        n = self.n
+        ok = np.zeros(n, bool)
+        fok = np.zeros(n, bool)
+        kn = getattr(self, "bn_known", None)
+        if kn is None:
+            return ok, fok
+        yaw_now = ((np.asarray(self.yaw[:n], np.float64) + 180.0) % 360.0 - 180.0).astype(np.float32)   # (his view as the truth row and
+        pitch_now = np.asarray(self.pitch[:n]).astype(np.float32)                                          # the seat runner read it)
+        d_ok, turn, pit, u_world = brain_next_errors(self.bn_d, self.bn_yaw, yaw_now, pitch_now)
+        ok = np.asarray(who, bool)[:n] & np.asarray(kn, bool)[:n] & d_ok
+        s_ = np.nonzero(ok)[0]
+        if not len(s_):
+            return ok, fok
+        for w in (RG, RL):
+            j0 = ADD_IX["where he appears: aim error left-right, coarse"]
+            A[s_, w, j0:j0 + 4] = _err_cols(turn[s_], pit[s_])
+        e_ = np.asarray(eye, np.float64)[:n][s_]
+        entry = (e_ + u_world[s_] * (self.bn_dist[s_] * 1000.0)[:, None]).astype(np.float32)
+        P = self.rocket_floor_believed(F, s_, e_.astype(np.float32), entry)   # (the rocket's believed floor point's one computation)
+        cl = np.asarray(P["clear"], np.float64) > 0.5
+        if cl.any():
+            k_ = s_[cl]
+            j0 = ADD_IX["where he appears: floor point error left-right, coarse"]
+            A[k_, RL, j0:j0 + 4] = _err_cols(np.asarray(P["yaw_off_deg"], np.float64), np.asarray(P["pitch_off_deg"], np.float64))
+            fl_s = np.linalg.norm(np.asarray(P["floor_point"], np.float64)[cl] - e_[cl], axis=1) / float(P_SPEED[RL])
+            A[k_, RL, ADD_IX["where he appears: rocket flight time to the floor point"]] = np.minimum(fl_s / NEXT_FLIGHT_S, 1.0)
+            fok[k_] = True
+        return ok, fok
+
+
+def brain_next_errors(d, yaw_tick, yaw_now, pitch_now):
+    """(ex_3.0_2) the brain's next-appearance direction d [n, 3] (forward, left, up in his facing at the tick yaw_tick [n], degrees; any
+    length) as an error from his view now (yaw_now, pitch_now [n] degrees) -> (ok [n]: a direction given (length above 1e-6), turn [n]
+    degrees (left +, wrapped to -180..180), pitch [n] degrees (Quake's sign: + = down), u_world [n, 3] the unit direction in the map's
+    axes). The one computation of it: teacher/fill30f.py fills the situation block's "where he next appears" from it (/ 180, / 90), the
+    weapon rows' "where he appears" columns read it at the aim's scales"""
+    d = np.asarray(d, np.float64)
+    nd = np.linalg.norm(d, axis=1)
+    ok = nd > 1e-6
+    u = d / np.maximum(nd, 1e-6)[:, None]
+    yaw_w = np.asarray(yaw_tick, np.float64) + np.degrees(np.arctan2(u[:, 1], u[:, 0]))
+    turn = ((yaw_w - np.asarray(yaw_now, np.float64) + 180.0) % 360.0) - 180.0
+    pit = -np.degrees(np.arctan2(u[:, 2], np.hypot(u[:, 0], u[:, 1]))) - np.asarray(pitch_now, np.float64)
+    h = np.hypot(u[:, 0], u[:, 1])
+    yr = np.radians(yaw_w)
+    u_world = np.stack([h * np.cos(yr), h * np.sin(yr), u[:, 2]], 1)
+    return ok, turn, pit, u_world
+
+
+def _box_half_deg(bearing_rad, to_mid, half_h_units):
+    """the enemy's box's apparent half width and half height, degrees: its 30 x 30 square seen from the bearing (radians) to it (15 x
+    (|cos| + |sin|) units), its half height in units, at the distance of to_mid [n, 3] (from his eye to its middle): keep_raw's rule"""
+    dist = np.linalg.norm(np.asarray(to_mid, np.float64), axis=1) + 1e-6
+    hw = 15.0 * (np.abs(np.cos(bearing_rad)) + np.abs(np.sin(bearing_rad)))
+    return np.degrees(np.arctan2(hw, dist)), np.degrees(np.arctan2(np.asarray(half_h_units, np.float64), dist))
+
+
+def crossing(p0, vel, air, eye, yaw_view_rad, pitch_view_rad, half_h_units):
+    """(ex_3.0_2, A7 and A8) for k seats: the enemy from p0 [k, 3] (his origin) at vel [k, 3] (gravity while in the air; never below his
+    start on the ground), his view held still (yaw, pitch radians, from eye [k, 3]): at each frame of 25 ms from 0 to CROSS_S, whether the
+    view is inside the box's apparent half width and half height about its middle (4 above the origin; half height half_h_units) ->
+    (first [k] seconds until the first frame inside, CROSS_S when none; length [k] seconds the view stays inside from there, 0 when none)"""
+    k = len(p0)
+    if not k:
+        return np.zeros(0), np.zeros(0)
+    nf = int(round(CROSS_S / DT))
+    t = np.arange(nf + 1) * DT                                  # [F]
+    pos = np.asarray(p0, np.float64)[:, None, :] + np.asarray(vel, np.float64)[:, None, :] * t[None, :, None]
+    air = np.asarray(air, bool)
+    pos[:, :, 2] = np.where(air[:, None], pos[:, :, 2] - 400.0 * t[None, :] ** 2, np.asarray(p0, np.float64)[:, None, 2])
+    to = pos + np.array([0.0, 0.0, 4.0]) - np.asarray(eye, np.float64)[:, None, :]
+    bear = np.arctan2(to[..., 1], to[..., 0])
+    flat = np.hypot(to[..., 0], to[..., 1]) + 1e-6
+    yaw_err = np.degrees((bear - np.asarray(yaw_view_rad, np.float64)[:, None] + np.pi) % (2 * np.pi) - np.pi)
+    pit_err = np.degrees(-np.arctan2(to[..., 2], flat) - np.asarray(pitch_view_rad, np.float64)[:, None])
+    dist = np.linalg.norm(to, axis=-1) + 1e-6
+    hw = np.degrees(np.arctan2(15.0 * (np.abs(np.cos(bear)) + np.abs(np.sin(bear))), dist))
+    hh = np.degrees(np.arctan2(np.asarray(half_h_units, np.float64)[:, None], dist))
+    inside = (np.abs(yaw_err) <= hw) & (np.abs(pit_err) <= hh)  # [k, F]
+    any_ = inside.any(1)
+    f0 = np.where(any_, inside.argmax(1), nf)
+    after = np.where(np.arange(nf + 1)[None, :] >= f0[:, None], inside, True)
+    out_at = np.where(any_, np.where((~after).any(1), (~after).argmax(1), nf + 1), f0)
+    first = np.where(any_, f0 * DT, CROSS_S)
+    length = np.where(any_, (out_at - f0) * DT, 0.0)
+    return first, length

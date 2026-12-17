@@ -13,8 +13,10 @@ BUILD.md ANSWERS 3's stop at the memory): the movement-and-aim part's aim head a
 his memory, and through his memory its GRU, encoder and attention. The bounding below is measured on the scores, so his memory receives the
 signal already levelled and capped.
 
-  aim      (2c) the judged frames (cfa rows: the instant weapons); turn and pitch: each bin's chance its settled shot hits under his own
-           odds of the other axis (held fixed), or "closer is better" where nothing hits (cf_aim.cf_aim_scores, here in torch: aim_scores)
+  aim      (2c) the judged frames (cfa rows: the instant weapons; ex_3.0_2: not the lightning gun; the rail's flick to its ready frame;
+           the pre-aim of the rail and the rockets out of sight); turn and pitch: each bin's chance its settled shot hits under his own
+           odds of the other axis (held fixed), or "closer is better" where nothing hits (cf_aim.cf_aim_scores, here in torch: aim_scores;
+           ex_3.0_2: the flick's and the pre-aim's rows on the smooth curve - CLOSER x log(1 + error / CURVE_DEG))
 
 THE LEVEL (3.0g G3; the card, section 4): the multiplier is measured over a whole update after one warm update and may only fall (Level):
 level with the usual pay's push on turn and pitch (f30_level x U / S, U and S the update's sums of the two pushes); s carries no gradient.
@@ -42,9 +44,10 @@ THE BOUNDING RULE (card 2i; ANSWERS 1, 2, 4), after the level:
 
 THE CLICK LABEL (3.0g-nc; docs/runs/3.0g-nc/CARD.md "The click label"; the owner 2026-12-15, W-216) on the click trigger's fire output, the
 same all-action form: on a labelled frame (click_rows: a frame of a rail or a shotgun in his hand his click trigger was asked on, his fire
-choice live, and he did not fire; game/cf_click.py) fire is worth v_fire (the damage the shot would have dealt / 100) and hold v_hold (the
-damage his own next shot of that weapon within one reload really dealt / 100 x gamma ** the frames until it left, gamma the trainer's
-discount per frame; 0 where none came); E = p_hold v_hold + p_fire v_fire under his odds of the two values, dE/dz_k = p_k (v_k - E) on the
+choice live, and he did not fire; ex_3.0_2: a shot now would hit, or his view within 4 degrees of the enemy; game/cf_click.py) fire is
+worth v_fire (his pay's weight on the weapon's damage DMG_W x the damage the shot would have dealt / 100) and hold v_hold (DMG_W x the
+damage his own next shot of that weapon within one reload really dealt, 0 where none came, less his pay's weight on damage taken (0.9) x
+the damage the enemy dealt him while he waited, / 100; ex_3.0_2 in place of 3.0g-nc's discount gamma ** the frames until it left); E = p_hold v_hold + p_fire v_fire under his odds of the two values, dE/dz_k = p_k (v_k - E) on the
 click trigger's two scores (written as the surrogate with g held fixed; the scores recomputed under the gradient: the click trigger's base
 and add, its reading layer and his memory). Its own level (Level, "click": its push matched to the usual pay's on the fire output's scores
 on its frames, f30_level, only falling; its own minibatch floor f30_click_level_min_frames), the gate and the cap (f30_cap) as the aim's, no budget; its push on his memory capped at
@@ -95,6 +98,13 @@ def _cf_aim_consts():
     return float(cf_aim.CLOSER), float(cf_aim.CLOSER_DEG), int(cf_aim.NT), int(cf_aim.NP)
 
 
+def _curve_consts():
+    """(ex_3.0_2) the smooth curve's scale and the kinds: cf_aim.CURVE_DEG, KIND_USUAL, KIND_PRE"""
+    import cf_common  # noqa: F401
+    import cf_aim
+    return float(cf_aim.CURVE_DEG), int(cf_aim.KIND_USUAL), int(cf_aim.KIND_PRE)
+
+
 # ---------------------------------------------------------------------------------------------------------------- the pieces
 def unpack_bits(p, n):
     """numpy's packbits (big-endian) undone in torch: p uint8 [..., B] -> float32 [..., n]"""
@@ -109,10 +119,12 @@ def ev_grad(P, v):
     return P * (v - E), E.squeeze(-1)
 
 
-def aim_scores(hits, et, ep, qt, qp):
+def aim_scores(hits, et, ep, qt, qp, kind=None):
     """game/cf_aim.py cf_aim_scores in torch: hits [k, 61, 35] (0/1), et [k, 61], ep [k, 35] the settled errors (degrees), qt [k, 61], qp
-    [k, 35] his odds -> (turn [k, 61], pitch [k, 35]): a bin's hit chance under the other axis's odds; where no cell hits, - CLOSER x
-    min(the error with the other axis's best / CLOSER_DEG, 1)"""
+    [k, 35] his odds, (ex_3.0_2) kind [k] the rows' kinds (None: today's rule on every row) -> (turn [k, 61], pitch [k, 35]): a bin's hit
+    chance under the other axis's odds; where no cell hits, - CLOSER x min(the error with the other axis's best / CLOSER_DEG, 1); a row of
+    the rail's flick or the pre-aim where no cell hits: each cell - CLOSER x log(1 + its error / CURVE_DEG), a bin its cells under the other
+    axis's odds"""
     closer, cdeg, _, _ = _cf_aim_consts()
     st = torch.einsum("kij,kj->ki", hits, qp)
     sp = torch.einsum("kij,ki->kj", hits, qt)
@@ -120,6 +132,13 @@ def aim_scores(hits, et, ep, qt, qp):
     none = hits.flatten(1).amax(1) == 0
     ct = -closer * (torch.hypot(et, ep.min(1, keepdim=True).values) / cdeg).clamp(max=1.0)
     cp = -closer * (torch.hypot(ep, et.min(1, keepdim=True).values) / cdeg).clamp(max=1.0)
+    if kind is not None:
+        curve_deg, k_usual, _ = _curve_consts()
+        cv = kind != k_usual
+        if bool(cv.any()):
+            cell = -closer * torch.log1p(torch.hypot(et[:, :, None], ep[:, None, :]) / curve_deg)
+            ct = torch.where(cv[:, None], torch.einsum("kij,kj->ki", cell, qp.to(cell.dtype)).to(ct.dtype), ct)
+            cp = torch.where(cv[:, None], torch.einsum("kij,ki->kj", cell, qt.to(cell.dtype)).to(cp.dtype), cp)
     return torch.where(none[:, None], ct, st), torch.where(none[:, None], cp, sp)
 
 
@@ -267,7 +286,7 @@ def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
     t_, i_ = rows["t"], rows["i"]
     Pt, Pp = X["P"][TURN_J][t_, i_], X["P"][PITCH_J][t_, i_]
     qt, qp = Pt.detach(), Pp.detach()
-    st, sp = aim_scores(rows["hits"], rows["et"], rows["ep"], qt, qp)
+    st, sp = aim_scores(rows["hits"], rows["et"], rows["ep"], qt, qp, rows.get("kind"))
     wr = wn[t_, i_]
     gt, _ = ev_grad(Pt, st)
     gp, _ = ev_grad(Pp, sp)
@@ -302,6 +321,10 @@ def efp_lesson(a, X):
     out = {}
     lh = efp.new_zeros(())
     rows = X["rows"]["aim"]
+    if rows is not None and "kind" in rows:                  # (ex_3.0_2) "a shot now would hit": the rows whose shot leaves at t + 2, not the
+        _, _, k_pre = _curve_consts()                        # pre-aim's (no shot) nor a flick's later shot
+        now_ = (rows["kind"] != k_pre) & (rows["lag"] == 2)
+        rows = {k_: (v_[now_] if torch.is_tensor(v_) and v_.shape[:1] == now_.shape else v_) for k_, v_ in rows.items()}
     if rows is not None and len(rows["t"]):
         t_, i_ = rows["t"], rows["i"]
         At, Ap = X["A"][t_, i_, TURN_J].long(), X["A"][t_, i_, PITCH_J].long()
@@ -327,8 +350,9 @@ def click_rows(ctx, u):
     trigger was asked on it (the stored fire kind 1 and ready, the click trigger's own test as played) with the weapon the game labels in his
     hand (the stored weapon that played); his fire choice live and "do not fire" (the stored fire value plain 0: a locked fire finger's
     frame, stored as a key set, is no choice and is left out); he did not fire (the game's own record); its window finished (ok: the shot
-    came, or the window closed; a frame whose window the rollout's end cut is not labelled). rows: t, seat, vf (v_fire), vh (v_hold, after
-    gamma ** k), weapon (cpu tensors, None where none); readouts: dict of sums (click_readouts reads them)"""
+    came, or the window closed; a frame whose window the rollout's end cut is not labelled). rows: t, seat, vf (v_fire: dw x fire / 100),
+    vh (v_hold: (dw x hold - tw x taken) / 100; ex_3.0_2, in place of 3.0g-nc's hold x gamma ** k), weapon (cpu tensors, None where none);
+    readouts: dict of sums (click_readouts reads them)"""
     from teacher import torch_policy as TP
     _click_checked()
     R = (u.F30L or {}).get("click_rows")
@@ -347,11 +371,11 @@ def click_rows(ctx, u):
     asked = ready & kind & (wpn == w_)
     live = act < TP.KS_CODE
     lab = mine & asked & live & (act == HOLD_V) & ~fired & ok
-    gam = float(ctx.gamma)
     k_ = R["k"].long()
-    vf = R["fire"].double() / 100.0
-    vh = torch.where(k_ >= 0, R["hold"].double() / 100.0 * gam ** k_.clamp(min=0).double(), torch.zeros_like(vf))
-    rd = dict(n_cand=int(len(t_)), gamma=gam, not_asked=int((mine & ~fired & ~asked).sum()), locked=int((mine & asked & ~live & ~fired).sum()),
+    dw, tw = R["dw"].double(), R["tw"].double()               # (ex_3.0_2: his pay's units, game/cf_click.py's note)
+    vf = dw * R["fire"].double() / 100.0
+    vh = (torch.where(k_ >= 0, dw * R["hold"].double(), torch.zeros_like(vf)) - tw * R["taken"].double()) / 100.0
+    rd = dict(n_cand=int(len(t_)), not_asked=int((mine & ~fired & ~asked).sum()), locked=int((mine & asked & ~live & ~fired).sum()),
               cut=int((mine & asked & live & (act == HOLD_V) & ~fired & ~ok).sum()),
               fired_n=int(fired.sum()), fired_max_err=(float((R["fire"][fired] - R["real"][fired]).abs().max()) if bool(fired.any()) else None),
               fired_hits=int((fired & (R["real"] > 0)).sum()), p_fire=0.0, p_n=0.0, w={})
@@ -367,6 +391,7 @@ def click_rows(ctx, u):
         nf = int(rf.sum())
         e["ready_hit_frames"] = nf
         e["shots_a_minute_ready_hit"] = (float((rf & fired).sum()) / (nf * DT_S / 60.0)) if nf else None
+        e["fired_share_ready_hit"] = (float((rf & fired).sum()) / nf) if nf else None   # (ex_3.0_2) the share of those frames he fired on
         rd["w"][nm] = e
     if not bool(lab.any()):
         return None, rd

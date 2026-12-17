@@ -20,21 +20,29 @@ never seen) and where his click trigger was asked with his fire choice live (tea
         d30g.click.fired_check)
   hold  what his own next shot of the same weapon within one reload of it (WINDOW: W_REFIRE / DT frames, rail 60, shotgun 40, from the
         frame after) really dealt: the damage the game booked on his enemy by that weapon on that shot's frame (damage_book by_w), and the
-        frames until it left (k; the learner discounts by its gamma ** k). 0 where no such shot came: he died, the round ended (a shot on
-        the frame he dies or the round ends still counts: it left before), or the window passed (he held, switched away, or fired something
-        else). A window never crosses into a new round.
+        frames until it left (k). 0 where no such shot came: he died, the round ended (a shot on the frame he dies or the round ends still
+        counts: it left before), or the window passed (he held, switched away, or fired something else). A window never crosses into a
+        new round. (ex_3.0_2) taken: the damage the enemy dealt him on the frames after it up to the shot's frame, or to the window's close
+        where none came (the closing frame's own included).
+
+(ex_3.0_2, docs/exploiters/ex_3.0_2.md section 3) A candidate also needs a shot now to hit (fire > 0) or his view after the frame's turn
+within NEAR_DEG (4) degrees of the enemy's middle (the run-up frames, where waiting is plainly right, are not judged). The values are in
+his pay's own units (the learner, cf_loss30f.click_rows): fire dw x fire / 100, hold (dw x hold - tw x taken) / 100, dw his DMG_W of the
+weapon, tw his pay's weight on the damage he takes (dmg_taken_w, 0.9); no discount by the frames waited.
 
 A frame's label is finished (ok) when its window closes: the shot came, he died, the round ended, or WINDOW frames passed. A frame whose
 window is still open when the learner takes the rollout's labels (its last frames) is left unfinished (ok False): the learner leaves it
 unlabelled (it does not count it as 0); one whose shot already came is finished and labelled.
 
 Kept per frame and seat (ClickWindows, a ring of cf_common.LABEL_RING frames): cand, weapon, fire (points), fired, real (on a fired frame:
-the damage his shot of it booked), hold (points), k (frames; -1 none), ok."""
+the damage his shot of it booked), hold (points), k (frames; -1 none), ok, (ex_3.0_2) taken (points), dw, tw."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from cf_common import SHOT_RING, LABEL_RING  # noqa: E402
 from game_weapons import fire_leaves  # noqa: E402
 
 CLICK_LABEL_W = (RG, SG)                                     # the click label's weapons (the card: the rail and the shotgun)
+NEAR_DEG = 4.0                                               # (ex_3.0_2) judged only where a shot now would hit, or his view after the frame's
+#                                                              turn is within this many degrees of the enemy's middle
 WINDOW = np.zeros(len(W_REFIRE), np.int64)                   # one reload of each, in frames: rail 1.5 s = 60, shotgun 1.0 s = 40
 for _w in CLICK_LABEL_W:
     WINDOW[_w] = int(round(float(W_REFIRE[_w]) / DT))
@@ -53,11 +61,16 @@ class ClickWindows:
         self.w = z(np.int8, -1)
         self.fire, self.real, self.hold = z(np.float32), z(np.float32), z(np.float32)
         self.k = z(np.int16, -1)
+        self.taken = z(np.float32)                           # (ex_3.0_2) the damage the enemy dealt him on the frames after it, to its close
+        self.dw = z(np.float32, 1.0)                         # (ex_3.0_2) his pay's weight on its weapon's damage (DMG_W)
+        self.tw = z(np.float32)                              # (ex_3.0_2) his pay's weight on the damage he takes (dmg_taken_w)
 
-    def frame(self, f, cand, weapon, fire, fired, sh_w, sh_dmg, close):
+    def frame(self, f, cand, weapon, fire, fired, sh_w, sh_dmg, close, taken=None, dw=None, tw=0.0):
         """frame f (counted in order): first the open windows of the frames before it closed by what happened on f (sh_w [n] the weapon
         of his shot that left on f, -1 none; sh_dmg [n] the damage it booked on his enemy; close [n] he died on f, the round ended on f,
-        or he was not alive at its start), then frame f's own candidates (cand, weapon, fire, fired [n]) written, their windows open"""
+        or he was not alive at its start; ex_3.0_2: taken [n] the damage the enemy dealt him on f, added to every open window), then frame
+        f's own candidates (cand, weapon, fire, fired [n]; ex_3.0_2: dw [n] his pay's weight on the weapon's damage, tw his pay's weight on
+        the damage he takes) written, their windows open"""
         R = self.R
         ts = np.arange(max(f - WMAX, 0), f)
         if len(ts):
@@ -66,6 +79,8 @@ class ClickWindows:
             if op.any():
                 d = (f - ts)[:, None]
                 W = WINDOW[np.clip(self.w[ii], 0, None)]
+                if taken is not None:                        # (the frames after it up to its close, the closing frame's own included)
+                    self.taken[ii] = self.taken[ii] + np.where(op & (d <= W), np.asarray(taken, np.float32)[None, :], np.float32(0.0))
                 shot = op & (d <= W) & (np.asarray(sh_w)[None, :] == self.w[ii])
                 self.hold[ii] = np.where(shot, np.asarray(sh_dmg, np.float32)[None, :], self.hold[ii])
                 self.k[ii] = np.where(shot, d, self.k[ii]).astype(np.int16)
@@ -80,17 +95,21 @@ class ClickWindows:
         self.hold[i] = 0.0
         self.k[i] = -1
         self.ok[i] = False
+        self.taken[i] = 0.0
+        self.dw[i] = 1.0 if dw is None else np.where(cand, dw, 1.0)
+        self.tw[i] = float(tw)
 
     def take(self, t0, t1):
         """the candidates of frames t0 .. t1 - 1 as rows, frame by frame, seat by seat: t (the frame's place, 0 .. t1 - t0 - 1), seat,
-        weapon, fire, fired, real, hold, k, ok (a frame no longer kept: none)"""
+        weapon, fire, fired, real, hold, k, ok, (ex_3.0_2) taken, dw, tw (a frame no longer kept: none)"""
         ts = np.arange(t0, t1)
         ii = ts % self.R
         kept = self.lab_t[ii] == ts
         fr, se = np.nonzero(self.cand[ii] & kept[:, None])
         g = (ii[fr], se)
         return dict(t=fr.astype(np.int16), seat=se.astype(np.int16), weapon=self.w[g].astype(np.int8), fire=self.fire[g],
-                    fired=self.fired[g], real=self.real[g], hold=self.hold[g], k=self.k[g], ok=self.ok[g])
+                    fired=self.fired[g], real=self.real[g], hold=self.hold[g], k=self.k[g], ok=self.ok[g], taken=self.taken[g],
+                    dw=self.dw[g], tw=self.tw[g])
 
 
 class GameCFClickPart:
@@ -108,6 +127,7 @@ class GameCFClickPart:
         ready = shot | (could & ~(np.asarray(self.rsp_wait[:n]) > 0))
         pre = C.on[r] & C.alive0[r] & C.en_alive0[r] & ready & np.isin(held, CLICK_LABEL_W)
         fire = np.zeros(n, np.float32)
+        near = np.zeros(n, bool)
         seats = np.nonzero(pre)[0]
         if len(seats):
             first = np.zeros(len(np.asarray(self.yaw)), bool)
@@ -120,14 +140,22 @@ class GameCFClickPart:
                 fire[rs] = float(W_DMG[RG]) * self._shot_meets(rec, eye[rs], end, enemy[rs]).astype(np.float32)
             for s in seats[held[seats] == SG]:
                 fire[s] = float(W_DMG[SG]) * self._pellets_on(rec, eye[s], yaw_rad[s], pitch_rad[s], int(enemy[s]))
-        self._ck_pre = dict(pre=pre, held=held, fire=fire, shot=shot)
+            # (ex_3.0_2) his view after the frame's turn (the shot's own) against the line to the enemy's middle (the box an instant shot
+            # tests: the frame's start), degrees
+            mid = np.asarray(rec.target_state, np.float64)[enemy[seats], :3] + np.array([0.0, 0.0, 4.0])
+            to = mid - np.asarray(eye, np.float64)[seats]
+            to = to / (np.linalg.norm(to, axis=1, keepdims=True) + 1e-9)
+            ad = np.asarray(aim_dir, np.float64)[seats]
+            ad = ad / (np.linalg.norm(ad, axis=1, keepdims=True) + 1e-9)
+            near[seats] = np.degrees(np.arccos(np.clip((to * ad).sum(1), -1.0, 1.0))) <= NEAR_DEG
+        self._ck_pre = dict(pre=pre, held=held, fire=fire, shot=shot, near=near)
 
     def _cf_click_end(self, rec):
         """(after the round's end) the frame's candidates kept, the open windows closed by this frame's shots, deaths and round ends"""
         C, n = self.cf, self.n
         r = C.t % SHOT_RING
         P = self._ck_pre
-        cand = P["pre"] & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r] & self._cf_clear_now
+        cand = P["pre"] & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r] & self._cf_clear_now & ((P["fire"] > 0) | P["near"])
         tw = np.asarray(self.trig_weapon[:n], np.int64)
         shoots = np.asarray(self.trig_shoots[:n], bool) & np.isin(tw, CLICK_LABEL_W)
         sh_w = np.where(shoots, tw, -1)
@@ -137,4 +165,7 @@ class GameCFClickPart:
         for s in np.nonzero(shoots)[0]:
             sh_dmg[s] = by_w.get((int(s), int(enemy[s]), int(tw[s])), 0.0)
         close = C.me_died[r] | C.done[r] | ~C.alive0[r]
-        C.ck.frame(C.t, cand, P["held"], P["fire"], P["shot"], sh_w, sh_dmg, close)
+        dw_all = np.asarray(self.seat("DMG_W"), np.float64)[:n]                       # (ex_3.0_2: his pay's weights, by weapon)
+        dw = dw_all[np.arange(n), np.clip(P["held"], 0, dw_all.shape[1] - 1)].astype(np.float32)
+        C.ck.frame(C.t, cand, P["held"], P["fire"], P["shot"], sh_w, sh_dmg, close, taken=C.taken_e[r], dw=dw,
+                   tw=float(self.dmg_taken_w))

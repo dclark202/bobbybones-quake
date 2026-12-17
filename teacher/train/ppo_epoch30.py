@@ -78,7 +78,8 @@ def _clip_and_step(ctx, u):
 
 # ---- (3.0f, stage S5; 3.0g G0) the aim signal's pieces, the decays after the step
 def _rows(ctx, u, chunk):
-    """the aim label's judged rows (cfa) for the seats of `chunk`: t, i (their place in the chunk), their grids, errors and weapons"""
+    """the aim label's judged rows (cfa) for the seats of `chunk`: t, i (their place in the chunk), their grids, errors, weapons, (ex_3.0_2)
+    kinds and lags"""
     R_ = u.F30L.get("cfa_rows")
     if R_ is None:
         return None
@@ -93,6 +94,8 @@ def _rows(ctx, u, chunk):
     nt_, np_ = out["et"].shape[-1], out["ep"].shape[-1]
     out["hits"] = CF_.unpack_bits(R_["hits"][k_].to(dev), nt_ * np_).reshape(-1, nt_, np_)
     out["weapon"] = R_["weapon"][k_].to(dev)
+    out["kind"] = R_["kind"][k_].to(dev).long()             # (ex_3.0_2) the row's kind (cf_aim: today's rule, the rail's flick, the pre-aim)
+    out["lag"] = R_["lag"][k_].to(dev).long()               # ... and its shot frame's lag (2: a shot now, the every-frame part's lesson)
     sp_all = torch.isin(R_["weapon"].long(), torch.as_tensor(CF_.SPREAD_W))   # (3.0g G2) the spread weapons' rows: the share that hits
     if bool(sp_all.any()):
         at_ = torch.cumsum(sp_all.long(), 0) - 1             # (each spread row's place among R_["hitp"]'s rows)

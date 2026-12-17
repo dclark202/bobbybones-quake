@@ -22,11 +22,12 @@ critic's, the trip's and the frozen rows' readouts deleted with their parts.)
   d30g.mem.aim.{cap,before,after,capped_share,minibatches}   (H1) the aim label's push on his memory over the usual pay's (means over the
                            minibatches' sums), before its cap and after it, its cap (g30_mem_cap), the share of minibatches the cap bound.
                            Alarm: the cap bound on over half of them
-  d30g.click.{gamma,candidates,weapons.{rg,sg}.{frames,v_fire,v_hold,fire_better,hold_better,equal,ready_hit_frames,
+  d30g.click.{candidates,weapons.{rg,sg}.{frames,v_fire,v_hold,fire_better,hold_better,equal,ready_hit_frames,
              shots_a_minute_ready_hit},p_fire,not_asked,locked,cut,fired_check.{n,hits,max_err},level.{scale,measured,warm,
              minibatch_scale,ratio,capped_share,unscaled_share},mem.{cap,before,after,capped_share,minibatches}}   (3.0g-nc) the click
-                           label (cf_loss30f.click_rows, click_loss): the trainer's gamma it discounts by; the rollout's click frames of
-                           the game (every seat); by weapon, his frames labelled, the mean v_fire and v_hold (damage / 100), the shares of
+                           label (cf_loss30f.click_rows, click_loss): the rollout's click frames of the game (every seat; ex_3.0_2: the
+                           near ones only, and no discount: v_hold less the damage taken while waiting); by weapon, his frames labelled, the
+                           mean v_fire and v_hold (his pay's units / 100), the shares of
                            those with v_fire over, under and equal to v_hold, his frames ready with v_fire > 0 and his shots a minute on
                            them; his mean chance of "fire" on the labelled frames; his frames left out: the game's candidate not asked by
                            his click trigger as played (should be 0), the fire finger locked, the window cut by the rollout's end; on the
@@ -115,7 +116,7 @@ def click_record(ctx, u, lev):
     n = max(pu["n"], 1)
     m_ = u.G30_MEM_CLICK
     ws = {k: {kk: (_r(vv, 5) if isinstance(vv, float) else vv) for kk, vv in v.items()} for k, v in rd.get("w", {}).items()}
-    return dict(gamma=rd.get("gamma"), candidates=rd["n_cand"], weapons=ws,
+    return dict(candidates=rd["n_cand"], weapons=ws,
                 p_fire=(_r(rd["p_fire"] / rd["p_n"], 5) if rd.get("p_n") else None),
                 not_asked=rd.get("not_asked"), locked=rd.get("locked"), cut=rd.get("cut"),
                 fired_check=dict(n=rd.get("fired_n"), hits=rd.get("fired_hits"), max_err=rd.get("fired_max_err")),

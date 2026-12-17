@@ -32,6 +32,8 @@ def learner_block(ctx):
         AIM_DICE_MEMORY_MS=float(ctx.DICE_IN_FORCE[0]),
         HOLD_TARGETS=bool(ctx.HOLD_T),
         NO_LG=bool(ctx.a.no_lg),                           # (3.0d-rr) his seats' ban, the run's no_lg (laid over his seats: setup_league)
+        DMG_W=str(ctx.a.dmg_w),                            # (ex_3.0_2) his pay by weapon, the run's dmg_w and unowned_in_pay (the same)
+        UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay),
     )
 
 
@@ -133,19 +135,27 @@ def league_layout(w_group, w_match, share):
     return w_off, is_odd, league, m0
 
 
+def his_values(ctx):
+    """(3.0d-rr; ex_3.0_2) his seats' own per-player values the run names: NO_LG (no_lg), DMG_W (dmg_w), UNOWNED_IN_PAY (unowned_in_pay)"""
+    return dict(NO_LG=bool(ctx.a.no_lg), DMG_W=str(ctx.a.dmg_w), UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay))
+
+
 def his_seats_no_lg(ctx):
-    """(3.0d-rr) the run's no_lg laid over every seat of every worker (the league's odd seats then take their opponent's own block, which
-    lays its own NO_LG over them, at the first draw: pre_rollout); the start save's own NO_LG must be the run's (a save keeps its ban:
-    CLAUDE.md rule 10), else the trainer refuses to start"""
+    """(3.0d-rr; ex_3.0_2) the run's no_lg, dmg_w and unowned_in_pay (his_values) laid over every seat of every worker (the league's odd
+    seats then take their opponent's own block, which lays its own values over them, at the first draw: pre_rollout); the start save's own
+    values must be the run's (a save keeps its own: CLAUDE.md rule 10), else the trainer refuses to start"""
     from teacher.train import save30 as save30_
+    import weapon_tables as WT_
     ck_ = torch.load(os.path.join(ctx.out, "policy.pt"), weights_only=False, map_location="cpu")
     _, lst_ = save30_.statement_of(ck_, "policy.pt")
-    own_ = bool(save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])["NO_LG"])
-    if own_ != bool(ctx.a.no_lg):
-        raise SystemExit("NOT STARTED: the start save's NO_LG is {} and the run's no_lg {}: a save plays its own ban (rule 10); the run file's "
-                         "[settings] no_lg names the save's".format(own_, bool(ctx.a.no_lg)))
+    own_ = save30_.player_flat(save30_.player_block(save30_.record_of(ck_), lst_)[0])
+    want_ = his_values(ctx)
+    for k_, v_ in want_.items():
+        if not WT_.same_value(k_, own_[k_], v_) if k_ in WT_.READERS else bool(own_[k_]) != bool(v_):
+            raise SystemExit("NOT STARTED: the start save's {} is {!r} and the run's {} {!r}: a save plays its own values (rule 10); the run "
+                             "file's [settings] {} names the save's".format(k_, own_[k_], k_.lower(), v_, k_.lower()))
     for w_, p in enumerate(ctx.pipes):
-        p.send(("seat_values", (np.arange(ctx.w_off[w_ + 1] - ctx.w_off[w_]), dict(NO_LG=bool(ctx.a.no_lg)))))
+        p.send(("seat_values", (np.arange(ctx.w_off[w_ + 1] - ctx.w_off[w_]), want_)))
     for p in ctx.pipes:
         p.recv()
 
@@ -156,9 +166,9 @@ def setup_league(ctx):
     w_off, is_odd, league, ctx.LEAGUE_M0 = league_layout(ctx.w_group[:a.workers], ctx.w_match[:a.workers], a.league_share)
     assert w_off[-1] == ctx.N, (w_off[-1], ctx.N)
     ctx.w_off, ctx.is_odd, ctx.league = w_off, is_odd, league
-    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}".format(
+    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}, DMG_W {!r}, UNOWNED_IN_PAY {!r}".format(
         int((league & is_odd).sum()), int(len(league) // 2), float((league & is_odd).sum()) / max(1, len(league) // 2), a.league_share,
-        bool(a.no_lg)), flush=True)
+        bool(a.no_lg), str(a.dmg_w), str(a.unowned_in_pay)), flush=True)
     his_seats_no_lg(ctx)
     ctx.n_groups, ctx.NP = int(sum(ctx.w_match[:a.workers])), int(w_off[a.workers])
     ctx.snap_players = torch.from_numpy(league & is_odd).to(dev)

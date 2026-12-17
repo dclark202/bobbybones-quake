@@ -399,11 +399,15 @@ class GamePayItemsPart:
     def _big_seq(self, i, b_, had):
         """(BIG_PICK_SEQ) player i picks up the big weapon b_ (0 rocket launcher, 1 lightning gun, 2 railgun; had: he held
         it before the pickup): the pay, and the weapon marked as got this life. The pay is BIG_PICK_SEQ by the count of the big three he
-        had before (0 past its end), paid at the pickup"""
+        had before (0 past its end), paid at the pickup. (ex_3.0_2) A big one in his UNOWNED_IN_PAY pays 0, is not marked and is not counted
+        among the ones he had"""
         st = self.stats.get("big_seq")
         if st is None:                                       # (also when turned on by live.json in a running simulator)
             st = self.stats["big_seq"] = np.zeros(6)
-        own_ = self.big_got[i] | self.has[i, [RL, LG, RG]]
+        unowned = np.asarray(self.seat("UNOWNED_IN_PAY"), bool)[i, [RL, LG, RG]]   # (ex_3.0_2) the big ones his pay counts never his: no
+        if unowned[b_]:                                      # order pay at their pickup, not counted in the order
+            return 0.0
+        own_ = (self.big_got[i] | self.has[i, [RL, LG, RG]]) & ~unowned
         own_[b_] = self.big_got[i, b_] or had
         self.big_got[i, b_] = True
         if own_[b_]:

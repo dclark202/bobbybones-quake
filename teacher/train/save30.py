@@ -44,11 +44,13 @@ PLAYER_NAMES = dict(
              "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
     weapons=("WEAPON_KEY_MASK",                                               # (3.0e) the weapon keys he may draw
              "AIM_LABEL",                                                     # (3.0f S2) the aim label worked out for his seats
-             "NO_LG"))                                                        # (3.0d-rr) the lightning gun never his
+             "NO_LG",                                                         # (3.0d-rr) the lightning gun never his
+             "DMG_W", "UNOWNED_IN_PAY"))                                      # (ex_3.0_2) his pay by weapon (text: game/weapon_tables.py)
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
               "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL", "NO_LG")
+TEXT_NAMES = ("DMG_W", "UNOWNED_IN_PAY")                       # (ex_3.0_2) a row of the nine weapons written as text (game/weapon_tables.py)
 
 
 def _settings_30c():
@@ -146,6 +148,8 @@ def record_of(ck):
 
 
 def _typed(k, v):
+    if k in TEXT_NAMES:
+        return str(v)
     if k in BOOL_NAMES:
         return v if isinstance(v, bool) else str(v) not in ("0", "", "0.0", "False", "false")
     return int(float(v)) if k in INT_NAMES else float(v)

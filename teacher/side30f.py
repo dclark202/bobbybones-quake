@@ -4,15 +4,17 @@ holding them plays as 3.0d's end to the bit (the click trigger's forced-off fram
 
 THE TABLES (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TABLES_BUILT.md), as the network reads them, packed by
 pack() and rounded to half precision (the precision the trainer stores them in, so the learner reads what the player read):
-    trow  [n, 9, 72]  his nine weapon rows: the 36 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS), then their 36 known flags
+    trow  [n, 9, 106] his nine weapon rows: the 53 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS; ex_3.0_2 added 17), then their
+                      53 known flags
     terow [n, 9, 46]  the enemy's nine weapon rows: the 23 columns (enemy_rows.COLUMNS), then their 23 known flags
     tsit  [n, 108]    the situation block: the 54 columns (situation.COLUMNS), then their 54 known flags. No item timer is in it (ANSWERS 17)
     town  [n, 152]    (stage S1b; card section 1, F-13, G-09) his own facts: the 76 columns of TOWN taken by name from the flat input vector
                       the network is given on the frame (normalised, as it reads them), then their 76 known flags (1: his own senses). No
                       item timer and no belief about items is in it (ANSWERS 17). A network made before S1b has no "town" in its tables
                       and pack() gives it the three tables above
-Every column by name: a network holds the names it was made on (its "side" config, cfg["tables"]) and pack() refuses tables whose names
-are not those (CLAUDE.md: a network that plays maps its inputs by name); its own facts are found by name in the input list of the vector
+Every column by name: a network holds the names it was made on (its "side" config, cfg["tables"]) and pack() takes those columns, in that
+order, by name from the game's (ex_3.0_2; a name the game does not make is refused; CLAUDE.md: a network that plays maps its inputs by name):
+a network made before ex_3.0_2's 17 weapon-row columns reads its 36 as it was made on; its own facts are found by name in the input list of the vector
 given (the save's input_names), and a name not in it is refused.
 
 THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "side", policy_shape.PARTS, policy_check.FILL):
@@ -109,7 +111,7 @@ TOWN = (
 
 # -------------------------------------------------------------------- the tables, by name
 def game_names():
-    """the tables' columns by name, as the game makes them now: {"row": 36 names, "erow": 23, "sit": 54}"""
+    """the tables' columns by name, as the game makes them now: {"row": 53 names, "erow": 23, "sit": 54}"""
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
@@ -120,17 +122,35 @@ _CHECKED = {}
 
 
 def check_names(tables):
-    """refuse tables whose columns are not, by name and in order, the ones the network was made on (its config's "tables")"""
+    """(ex_3.0_2) the columns of each table the network reads, found by name among the game's (its config's "tables", in its order) ->
+    {"row": [cols], "erow": [cols], "sit": [cols]} int64; a name the game does not make is refused. A network made on fewer columns (one
+    made before ex_3.0_2's weapon-row columns: ex_3.0_1, 3.0g) reads exactly the columns, in the order, it was made on"""
     key = id(tables)
-    if _CHECKED.get(key) is tables:
-        return
+    hit = _CHECKED.get(key)
+    if hit is not None and hit[0] is tables:
+        return hit[1]
     g = game_names()
+    out = {}
     for k in ("row", "erow", "sit"):
-        if list(tables[k]) != g[k]:
-            first = next(((i, a, b) for i, (a, b) in enumerate(zip(tables[k], g[k])) if a != b), (min(len(tables[k]), len(g[k])),))
-            raise ValueError("the network's side table {} is not the game's: {} columns against {}; first different {}".format(
-                k, len(tables[k]), len(g[k]), first))
-    _CHECKED[key] = tables
+        ix = {nm: j for j, nm in enumerate(g[k])}
+        miss = [nm for nm in tables[k] if nm not in ix]
+        if miss:
+            raise ValueError("the network's side table {} names columns the game does not make: {}".format(k, miss))
+        if len(set(tables[k])) != len(tables[k]):
+            raise ValueError("the network's side table {} names a column twice".format(k))
+        out[k] = np.array([ix[nm] for nm in tables[k]], np.int64)
+    if len(_CHECKED) > 64:
+        _CHECKED.clear()
+    _CHECKED[key] = (tables, out)
+    return out
+
+
+def _take(v, cols, width):
+    """a table's values and known flags ([..., 2 x width]: the game's columns, then their flags) at the network's columns -> [..., 2 x
+    len(cols)]"""
+    if len(cols) == width and bool((cols == np.arange(width)).all()):
+        return v
+    return np.concatenate([v[..., cols], v[..., width + cols]], -1)
 
 
 _TOWN_COLS = {}
@@ -173,7 +193,7 @@ def pack(src, tables, seats=None, x=None, x_names=None):
     by town_table from x, the flat input vector of the same n seats as the network is given it (normalised), its columns found by name in
     x_names (the save's input_names). Without x, the three tables alone (what the draw reads of every seat's rows); a network that reads
     his own facts refuses to step on those (torch_policy step)"""
-    check_names(tables)
+    cols = check_names(tables)
     need = ("wrows", "wrows_add", "wrows_known", "erows", "erows_known", "sit", "sit_known")
     miss = [k for k in need if getattr(src, k, None) is None]
     if miss:
@@ -184,9 +204,9 @@ def pack(src, tables, seats=None, x=None, x_names=None):
     else:
         n = len(a["sit"])
         a = {k: v[:n] for k, v in a.items()}
-    trow = np.concatenate([a["wrows"], a["wrows_add"], a["wrows_known"]], -1)
-    terow = np.concatenate([a["erows"], a["erows_known"]], -1)
-    tsit = np.concatenate([a["sit"], a["sit_known"]], -1)
+    trow = _take(np.concatenate([a["wrows"], a["wrows_add"], a["wrows_known"]], -1), cols["row"], a["wrows"].shape[-1] + a["wrows_add"].shape[-1])
+    terow = _take(np.concatenate([a["erows"], a["erows_known"]], -1), cols["erow"], a["erows"].shape[-1])
+    tsit = _take(np.concatenate([a["sit"], a["sit_known"]], -1), cols["sit"], a["sit"].shape[-1])
     h = lambda v: np.ascontiguousarray(v.astype(np.float16).astype(np.float32))   # noqa: E731
     out = (h(trow), h(terow), h(tsit))
     if tables.get("town") is None or x is None:

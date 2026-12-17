@@ -571,6 +571,14 @@ class TorchSeats:
                     ans_[k_][seats] = an_[k_]
         env.fg_score = fs_
         env.brain_in(ans_)
+        if any(getattr(pol, "f30", False) for _, pol in self.sides):   # (ex_3.0_2) the brain's next-appearance answer, the seat runner's,
+            nx_ = dict(d=np.zeros((n, 3)), yaw_tick=np.zeros(n), dist=np.zeros(n), known=np.zeros(n, bool))   # for the game's weapon rows
+            for seats, pol in self.sides:                    # (the rollout's, rule 9: handed after the network's step)
+                if getattr(pol, "f30", False):
+                    a_ = pol.runner.next_answer()
+                    for k_ in nx_:
+                        nx_[k_][seats] = a_[k_]
+            env.brain_next_in(nx_)
         if clock is not None:
             clock()
         if LEGS_IN:

@@ -81,6 +81,13 @@ class GamePayWinPart:
         walk = np.where(dead_[:, None], np.minimum(np.asarray(self.rsp_wait[idx], np.float64)[:, None] + dw_, far_), walk)
         return dict(present=pres, tsp=tsp, walk=walk, took=np.asarray(self.race_n[idx]).copy())
 
+    def _judge_owns(self, idx):
+        """[k, 3] float64: the big three (rocket launcher, lightning gun, railgun) the judge counts players idx as owning: those they own,
+        less (ex_3.0_2) the ones each one's pay counts never his (UNOWNED_IN_PAY)"""
+        has_ = np.asarray(self.has[idx])[:, [RL, LG, RG]]
+        un_ = np.asarray(self.seat("UNOWNED_IN_PAY"), bool)[idx][:, [RL, LG, RG]]
+        return (has_ & ~un_).astype(np.float64)
+
     def _wb_items_off(self, m, left):
         """(1.9a, JUDGE_ITEMS) the items' part of the head's chance for the first seat of matches m: the judge with the items' race
         less the judge without it (the same stacks, weapons, lead and time as _wb_chance)"""
@@ -90,7 +97,7 @@ class GamePayWinPart:
         d_ = (self.frags_r[a_] - self.frags_r[b_]).astype(np.float64)
         left = np.maximum(np.broadcast_to(np.asarray(left, np.float64), m.shape), 0.0)
         dead_ = (self.hp <= 0) | (self.rsp_wait > 0)
-        w_ = lambda i_: np.where(dead_[i_][:, None], 0.0, self.has[i_][:, [RL, LG, RG]].astype(np.float64))     # noqa: E731
+        w_ = lambda i_: np.where(dead_[i_][:, None], 0.0, self._judge_owns(i_))     # noqa: E731
         hp_, ar_ = np.asarray(self.hp, np.float64), np.asarray(self.armor, np.float64)
         p1_ = wj_.chance_items(self.wb_judge, self.ji_P, d_, left, hp_[a_], ar_[a_], dead_[a_], w_(a_), hp_[b_], ar_[b_], dead_[b_], w_(b_),
                                self.item_race(a_), self.item_race(b_))
@@ -109,7 +116,7 @@ class GamePayWinPart:
             import win_judge as wj_
             dead_ = (self.hp <= 0) | (self.rsp_wait > 0)
             st_ = lambda i_: (wj_.parts(self.hp[i_], self.armor[i_], dead_[i_]),                             # noqa: E731
-                              np.where(dead_[i_][:, None], 0.0, self.has[i_][:, [RL, LG, RG]].astype(np.float64)))
+                              np.where(dead_[i_][:, None], 0.0, self._judge_owns(i_)))
             (ea_, wa_), (eb_, wb_) = st_(a_), st_(b_)
             return wj_.chance(self.wb_judge, d_, np.maximum(left, 0.0), ea_, wa_, eb_, wb_)
         W_ = self._win_p(d_, left, tab=self.wb_tab)

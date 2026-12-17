@@ -60,6 +60,8 @@ def _aim_before_ready(u, F3, L):
     w_ = R_["weapon"].long()
     nxt = (t_ + 1).clamp(max=T - 1)
     k = (w_ == RG) & (t_ + 1 < T) & ~rd[t_, s_] & rd[nxt, s_] & (u.b_w.cpu()[t_, s_] > 0)
+    if "kind" in R_:                                         # (ex_3.0_2: the pre-aim's rows are not shots at the box: left out)
+        k = k & (R_["kind"].long() != 2)
     if not bool(k.any()):
         return None
     A = u.b_act.cpu()

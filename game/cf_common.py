@@ -25,7 +25,9 @@ now).
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import HandState  # noqa: E402
 
-SHOT_RING = 256                # frames of frame facts kept (the aim's three frames and his senses' delay, with room)
+SHOT_RING = 256                # frames of frame facts kept (the aim's three frames and his senses' delay, with room; ex_3.0_2: the rail's
+#                                flick's frames to its ready frame, the pre-aim's second)
+FAST_SPEED = 330.0             # (ex_3.0_2) strafe jumping: in the air with a ground speed over this (the rollout's readout air_fast's rule)
 LABEL_RING = 512               # frames of finished labels kept (a rollout is 384)
 
 
@@ -47,6 +49,15 @@ class CFState:
         self.real_e = z((R, n), np.float32)                  # the damage he dealt the enemy this frame
         self.en_died, self.me_died, self.done = z((R, n), b), z((R, n), b), z((R, n), b)
         self.on = z((R, n), b)                               # the seat's AIM_LABEL
+        # (ex_3.0_2) what the rail's flick, the pre-aim and the click label read besides
+        self.fcd0 = z((R, n), np.float32)                    # the last shot's lock at the frame's start (fire_cd: a switch waits it out)
+        self.vis0 = z((R, n), b)                             # the enemy noticed in his view at the frame's start (his senses: visible)
+        self.fast0 = z((R, n), b)                            # strafe jumping at the frame's start: in the air, ground speed over 330
+        self.clear = z((R, n), b)                            # the line from his eye to the enemy's middle clear at the frame's end
+        self.taken_e = z((R, n), np.float32)                 # the damage the enemy dealt him this frame
+        self.rg_raise = np.zeros(n, b)                       # the rail being raised: switched to since it last could fire
+        self.settle = {}                                     # frame -> the judged frames whose shot frame it is (cf_aim.py)
+        self.pre = {}                                        # frame -> the pre-aim's candidate seats and his hand's copy (cf_aim.py)
         # ---- finished labels, LABEL_RING frames (ring index t % LABEL_RING)
         self.lab_t = np.full(L, -1, np.int64)
         self.cfa_due, self.cfa_ok = z((L, n), b), z((L, n), b)
@@ -91,6 +102,10 @@ class GameCFCommonPart:
         self._cf_enemy = enemy
         alive = (self.hp[:n] > 0) & (np.asarray(self.rsp_wait[:n]) <= 0)
         C.held0[r], C.cool0[r] = self.weapon[:n], self.cool[:n]
+        C.fcd0[r] = np.asarray(self.fire_cd[:n], np.float32)
+        C.vis0[r] = np.asarray(self.visible[:n], bool)
+        st_ = self.state[:n]
+        C.fast0[r] = (np.hypot(st_[:, 3], st_[:, 4]) > FAST_SPEED) & (st_[:, 6] < 0.5)   # (the rollout's air_fast: worker30._build_delta)
         C.alive0[r], C.en_alive0[r] = alive, alive[enemy]
         C.on[r] = np.asarray(self.seat("AIM_LABEL"), bool)[:n]
         self._cf_s0 = dict(yaw=np.asarray(self.yaw[:n]).copy(), pitch=np.asarray(self.pitch[:n]).copy(),
@@ -113,10 +128,14 @@ class GameCFCommonPart:
         enemy = self._cf_enemy
         by = rec.damage_book["by"]
         real_e = np.zeros(n, np.float32)
+        taken_e = np.zeros(n, np.float32)
         for (i, v), d in by.items():
             if i < n and v == enemy[i]:
                 real_e[i] += d
+            if v < n and i == enemy[v]:                      # (ex_3.0_2) the damage the enemy dealt him (the click label's wait)
+                taken_e[v] += d
         C.real_e[r] = real_e
+        C.taken_e[r] = taken_e
         died = np.asarray(rec.died, bool)[:n] if rec.died is not None else np.zeros(n, bool)
         C.me_died[r], C.en_died[r] = died, died[enemy]
         C.done[r] = np.asarray(rec.done, bool)[:n]
@@ -125,6 +144,7 @@ class GameCFCommonPart:
         C.cfa_ok[li] = False
         C.cfa.pop(t - LABEL_RING, None)
         self._cf_clear_now = self._cf_clear_line(rec)
+        C.clear[r] = self._cf_clear_now
         self._cf_aim_end(rec)
         self._cf_click_end(rec)
         self._cf_ledger_end(rec)

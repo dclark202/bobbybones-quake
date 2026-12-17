@@ -192,10 +192,12 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         lgn_ = lgl_.float().cpu().numpy()
         tp2_ = time.perf_counter()
         rs.RP_["legs_net"] += tp2_ - tp1_
+        nxa_ = rs.FS.next_answer() if rs.F30 else None      # (ex_3.0_2) the brain's next-appearance answer, for the game's weapon rows
         for w_, p in enumerate(pipes):
             w0, w1 = ctx.w_off[w_], ctx.w_off[w_ + 1]
             p.send(("step", (an[w0:w1], lgn_[w0:w1], rs.TOK_.answer_rows(w0, w1), (t + 1) % BK == 0,
-                             fsn_[w0:w1] if fsn_ is not None else None)))
+                             fsn_[w0:w1] if fsn_ is not None else None,
+                             None if nxa_ is None else {k_: v_[w0:w1] for k_, v_ in nxa_.items()})))
         tp3_ = time.perf_counter()
         rs.RP_["send"] += tp3_ - tp2_
         res = [p.recv() for p in pipes]

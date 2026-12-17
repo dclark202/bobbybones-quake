@@ -90,14 +90,11 @@ def fill(sit, sit_known, erows, erows_known, ans, known, seen, yaw_now, pitch_no
         sit_known[:n, j] = k.astype(sit_known.dtype)
     # he has me in view while I cannot see him: the tracker's chance, 0 (a fact, known) while I see him
     put(SIT_FILLED[0], np.where(seen, 0.0, tx[:, tracker_.X_AIMS]))
-    # where he next appears: the readout's direction (his facing at the tick) turned to his view now
-    d = ax[:, 5:8]
-    nd = np.linalg.norm(d, axis=1)
-    ok = nd > 1e-6
-    u = d / np.maximum(nd, 1e-6)[:, None]
-    yaw_w = np.asarray(yaw_tick, np.float64)[:n] + np.degrees(np.arctan2(u[:, 1], u[:, 0]))
-    turn = ((yaw_w - np.asarray(yaw_now, np.float64)[:n] + 180.0) % 360.0) - 180.0
-    pit = -np.degrees(np.arctan2(u[:, 2], np.hypot(u[:, 0], u[:, 1]))) - np.asarray(pitch_now, np.float64)[:n]
+    # where he next appears: the readout's direction (his facing at the tick) turned to his view now (the game's one computation of it,
+    # game/weapon_rows.py brain_next_errors: its weapon rows' "where he appears" columns read it too)
+    import weapon_rows as WR_
+    ok, turn, pit, _ = WR_.brain_next_errors(ax[:, 5:8], np.asarray(yaw_tick, np.float64)[:n], np.asarray(yaw_now, np.float64)[:n],
+                                             np.asarray(pitch_now, np.float64)[:n])
     put(SIT_FILLED[1], np.where(ok, turn / 180.0, 0.0))
     put(SIT_FILLED[2], np.where(ok, np.clip(pit / 90.0, -1.0, 1.0), 0.0))
     put(SIT_FILLED[3], 1.0 / (1.0 + np.exp(-ax[:, 8])))

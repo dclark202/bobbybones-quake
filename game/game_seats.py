@@ -12,6 +12,7 @@ float32: the reader casts the per-seat float64 to float32 at that place).
 The eyes' per-seat names (SEAT_AIM's others, read through `_sa`) are kept as they were: one number unless a check sets env.seat_aim.
 A name given in env.seat_aim (checks/arena.py's way) wins over the table here."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names: np, S)
+from weapon_tables import WEAPON_ORDER, weapon_set, weapon_weights  # noqa: E402  (ex_3.0_2: the per-weapon settings' text)
 
 # name: (the type its value is kept in, the settings file's value, what it is). Every name here is in the settings file's per-player
 # block and in DuelEnv.SEAT_AIM (so the checks' per-seat path, checks/run.py, carries it too).
@@ -50,11 +51,30 @@ SEAT_OWN = {
     # (3.0d-rr) the lightning gun banned for this seat: never owned (a life's start, a recorded start, a pad, a dropped one); its pad or a
     # dropped one he touches is taken as for anyone and gives him nothing (game_setup._fresh_weapons, game_rounds_end, game_step, game_weapons)
     "NO_LG": (np.bool_, S.NO_LG, "the lightning gun is never his; its pad or a dropped one he touches is taken and gives him nothing"),
+    # (ex_3.0_2) his pay by weapon (game/game_pay.py: the damage he deals; game/game_pay_items.py: the order pay; game/game_pay_win.py: the
+    # judge): each a row of the nine weapons a seat ([seats, 9]), written in the file and in a save's block as text (WEAPON_TABLES)
+    "DMG_W": (np.float64, S.DMG_W, "the weight of each weapon's damage in his pay (a point dealt with it pays DMG_REWARD x the weight)"),
+    "UNOWNED_IN_PAY": (np.bool_, S.UNOWNED_IN_PAY, "the weapons his pay counts as never his (no order pay at their pickup, not counted in the "
+                       "order; the win judge counts them never his)"),
 }
+
+
+# (ex_3.0_2) the names whose value is a row of the nine weapons, kept [seats, 9]: written as text, read by these
+WEAPON_TABLES = {"DMG_W": weapon_weights, "UNOWNED_IN_PAY": weapon_set}   # (game/weapon_tables.py)
+assert WEAPON_ORDER == tuple(WEAPONS), "game/weapon_tables.py's weapon order is the game's"
+
+
+def _seat_value(name, value):
+    """a per-seat name's value as the table keeps it: a weapon table's text read into its row of nine; any other as given"""
+    if name in WEAPON_TABLES and isinstance(value, str):
+        return WEAPON_TABLES[name](value)
+    return value
 
 # the value each 3.0d name had in 3.0c's game (what a save made before 3.0d plays, its block lacking the name), and each name added
 # after 3.0d at the value it had in 3.0d's game (what a save made before it plays: 3.0d's end, the teacher)
 from settings_30c import BEFORE_30D, RETIRED, added_after_30d  # noqa: E402
+from weapon_tables import WEAPON_ORDER, weapon_set, weapon_weights  # noqa: E402
+assert tuple(WEAPON_ORDER) == tuple(WEAPONS), "game/weapon_tables.py WEAPON_ORDER is not the game's WEAPONS"
 
 
 def check_values(v):
@@ -71,6 +91,8 @@ def check_values(v):
         bad.append("KEY_SETS needs KEY_EVERY 1 (a reading of the left hand every frame)")
     if "AIM_DICE_MEMORY_MS" in v and not (np.asarray(v["AIM_DICE_MEMORY_MS"], np.float64) >= 0.0).all():
         bad.append("AIM_DICE_MEMORY_MS must be 0 or more")
+    if "DMG_W" in v and not (np.isfinite(np.asarray(v["DMG_W"], np.float64)).all() and (np.asarray(v["DMG_W"], np.float64) >= 0.0).all()):
+        bad.append("DMG_W: every weight a number of 0 or more")
     return bad
 
 
@@ -89,7 +111,8 @@ class GameSeatsPart:
         """Makes every per-seat setting's array from the settings file (each seat at the file's value).
         Reads from the set-up's record: nothing (the seats' count is self.n, set by _setup_seats)
         Sets on the game: seat_settings"""
-        self.seat_settings = {k: np.full(self.n, val, dt) for k, (dt, val, _) in SEAT_OWN.items()}
+        self.seat_settings = {k: (np.tile(np.asarray(_seat_value(k, val), dt), (self.n, 1)) if k in WEAPON_TABLES else np.full(self.n, val, dt))
+                              for k, (dt, val, _) in SEAT_OWN.items()}
         bad = check_values(self.seat_settings)
         if bad:
             raise ValueError("the settings file's per-player block: " + "; ".join(bad))
@@ -167,7 +190,7 @@ class GameSeatsPart:
         new = {k: a.copy() for k, a in self.seat_settings.items()}
         for k, (dt, _, _) in SEAT_OWN.items():
             if k in values:
-                new[k][seats] = np.asarray(values[k]).astype(dt)
+                new[k][seats] = np.asarray(_seat_value(k, values[k])).astype(dt)
         bad = check_values(new)
         if bad:
             raise ValueError("the seats' per-player values: " + "; ".join(bad))

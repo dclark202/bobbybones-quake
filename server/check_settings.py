@@ -42,7 +42,11 @@ def main():
     flat = {k: v for part in want.values() for k, v in part.items()}
     diffs = []
 
-    def same(x, y):
+    from weapon_tables import READERS as WT_READERS, same_value as wt_same   # (ex_3.0_2: DMG_W, UNOWNED_IN_PAY: a row read from text)
+
+    def same(x, y, k=None):
+        if k in WT_READERS:
+            return wt_same(k, x, y)
         if isinstance(x, bool) or isinstance(y, bool):
             return bool(x) == bool(y)
         try:
@@ -51,12 +55,12 @@ def main():
             return x == y
     # 1. the settings as loaded
     for k, v in flat.items():
-        if k not in sv["settings"] or not same(sv["settings"][k], v):
+        if k not in sv["settings"] or not same(sv["settings"][k], v, k):
             diffs.append(("settings", k, sv["settings"].get(k), v))
     n1 = len(flat)
     # 2. seat 0's own values
     for k, vals in sv["seat_own"].items():
-        if k in flat and not same(vals[0], flat[k]):
+        if k in flat and not same(vals[0], flat[k], k):
             diffs.append(("seat()", k, vals[0], flat[k]))
     for k, vals in sv["seat_aim"].items():
         if k in flat and not same(vals[0], flat[k]):
