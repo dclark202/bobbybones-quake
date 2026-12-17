@@ -497,8 +497,9 @@ class ServerGame:
         env.state[i] = [*pos, *vel, ground, yaw]
         env.yaw[i], env.pitch[i] = yaw, pitch
         env.hp[i], env.armor[i] = float(p["health"]), float(p["armor"])
-        for k, nm in enumerate(self.weapons):
-            env.has[i, k] = bool(p["has"].get(nm, False))
+        banned = i == 0 and env.lg_banned(0)                 # (3.0d-rr, W-219: rule 9) his save bans the lightning gun: the real game hands
+        for k, nm in enumerate(self.weapons):               # it to him at its pad, his seat never counts it his (game_seats.lg_banned, as
+            env.has[i, k] = bool(p["has"].get(nm, False)) and not (banned and nm == "lg")   # the simulator's pickup); the person's seat as the game says
             env.ammo[i, k] = 0 if nm == "g" else max(0, int(p["ammo"].get(nm, 0)))
         real = self.idx_of_ql.get(int(p["weapon"]), self.weapons.index("mg"))
         env.weapon[i] = self.held(real) if i == 0 else real
