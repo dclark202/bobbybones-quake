@@ -185,15 +185,15 @@ text = "the click label's push on his memory capped on over half the minibatches
 at = "any"
 path = "ex302.cols.a7_none_share"
 op = ">"
-value = 0.5
-text = "the card: 'The crossing horizon (A7, 1 s): shown wrong if A7 sits at none on most rail frames in contact' (its known frames: the enemy noticed in his view)"
+value = 0.6
+text = "the card: 'The crossing horizon (A7, 1 s): shown wrong if A7 sits at none on most rail frames in contact' (its known frames: the enemy noticed in his view). Set at 0.6 by the design session at the start (W-221): the two-update test read 0.514 and 0.486 before any learning, on the card's line; the alarm is for a drift up from there"
 
 [[monitor.alarm]]
 at = "any"
 path = "ex302.cols.fine_clipped_max"
 op = ">"
-value = 0.5
-text = "the card: 'The new columns' scales (/30, /2, /15, /2): shown wrong if the fine columns clipped on most known frames' (the largest of the fine columns' shares at the clip)"
+value = 0.97
+text = "the card: 'The new columns' scales (/30, /2, /15, /2): shown wrong if the fine columns clipped on most known frames' (the largest of the fine columns' shares at the clip). Set at 0.97 by the design session at the start (W-221): the two-update test read 0.93 (left-right) before any learning: a fine column (/2 degrees, today's aim columns' scale) is clipped whenever the error is above 2 degrees, so the card's mark 'most' was always true; the alarm is for the fine columns going dead"
 
 [[monitor.alarm]]
 at = "any"
@@ -204,7 +204,7 @@ text = "the card: 'The pre-aim window: shown wrong if too few frames judged a mi
 
 [[monitor.alarm]]
 at = "any"
-path = "ex302.triggers.click_over_hold"
+path = "ex302.triggers.click_add_rms"
 op = ">"
-value = 1.0
-text = "the card: 'The click trigger's pull (0.001): shown wrong if the trigger's add grows past the hold trigger's in contact' (their root mean squares on his click weapons' frames that can fire)"
+value = 0.05
+text = "the card: 'The click trigger's pull (0.001): shown wrong if the trigger's add grows past the hold trigger's in contact' (their root mean squares on his click weapons' frames that can fire). Changed by the design session at the start (W-221) to the click add's own size above 0.05: the two-update test read click 0.0060/0.0076 against hold 0.0041/0.0024, a ratio of noise at sizes 20 times under ex_3.0_1's 0.114; click_over_hold stays a readout"

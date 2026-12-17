@@ -1,0 +1,58 @@
+12-16 23:12:23 3.0c's trainer, run ex_3.0_2: DRY RUN (python = "3.12.7")
+12-16 23:12:25 start30: the game's settings: /home/dac/gh/qlbot2/settings/game.toml (310 names)
+12-16 23:12:25 start30: the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (132 names)
+12-16 23:12:25 start30: the run's file: /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 100 updates, until 2026-12-17 01:38; 0 schedules
+12-16 23:12:25 start30:   the run's own setting: move_aim = True
+12-16 23:12:25 start30:   the run's own setting: move_aim_cost = 0.01
+12-16 23:12:25 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-16 23:12:25 start30:   the run's own setting: h2_cpay = 1.0
+12-16 23:12:25 start30:   the run's own setting: h2_choice_warm = 0
+12-16 23:12:25 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-16 23:12:25 start30:   the run's own setting: pull_floor = 0.05
+12-16 23:12:25 start30:   the run's own setting: dmg_w = 'rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1'
+12-16 23:12:25 start30:   the run's own setting: unowned_in_pay = 'lg'
+12-16 23:12:25 start30:   the run's own setting: f30_click_pull = 0.001
+12-16 23:12:25 start30:   the run's own setting: league_share = 1.0
+12-16 23:12:25 start30:   the run's own setting: anchor_p = 1.0
+12-16 23:12:25 start30:   the run's own setting: steps = 480
+12-16 23:12:25 start30: SPEC.md: what the code and the settings give
+12-16 23:12:25 start30: the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2
+12-16 23:12:25 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt)
+12-16 23:12:25 start30: the start's save: /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/policy.pt (3.0c's network)
+12-16 23:12:25 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-16 23:12:25 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-16 23:12:25 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-16 23:12:25 start30: (dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (1 files: the league) from /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-16 23:12:25 start30: LOG /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-16 23:12:25 start30: MASK FF
+12-16 23:12:25 start30: COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml
+12-16 23:12:25 DRY RUN: every check passed; a start would run: setsid taskset FF /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml >> /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log 2>&1
+12-17 00:00:16 3.0c's trainer, run ex_3.0_2: DRY RUN (python = "3.12.7")
+12-17 00:00:18 start30: the game's settings: /home/dac/gh/qlbot2/settings/game.toml (310 names)
+12-17 00:00:18 start30: the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (132 names)
+12-17 00:00:18 start30: the run's file: /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 100 updates, until 2026-12-18 02:00; 0 schedules
+12-17 00:00:18 start30:   the run's own setting: move_aim = True
+12-17 00:00:18 start30:   the run's own setting: move_aim_cost = 0.01
+12-17 00:00:18 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-17 00:00:18 start30:   the run's own setting: h2_cpay = 1.0
+12-17 00:00:18 start30:   the run's own setting: h2_choice_warm = 0
+12-17 00:00:18 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-17 00:00:18 start30:   the run's own setting: pull_floor = 0.05
+12-17 00:00:18 start30:   the run's own setting: dmg_w = 'rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1'
+12-17 00:00:18 start30:   the run's own setting: unowned_in_pay = 'lg'
+12-17 00:00:18 start30:   the run's own setting: f30_click_pull = 0.001
+12-17 00:00:18 start30:   the run's own setting: league_share = 1.0
+12-17 00:00:18 start30:   the run's own setting: anchor_p = 1.0
+12-17 00:00:18 start30:   the run's own setting: steps = 480
+12-17 00:00:18 start30: SPEC.md: what the code and the settings give
+12-17 00:00:18 start30: the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2
+12-17 00:00:18 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt)
+12-17 00:00:18 start30: the start's save: /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/policy.pt (3.0c's network)
+12-17 00:00:18 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-17 00:00:18 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-17 00:00:18 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-17 00:00:18 start30: (dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (1 files: the league) from /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-17 00:00:18 start30: LOG /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-17 00:00:18 start30: MASK FF
+12-17 00:00:18 start30: COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml
+12-17 00:00:18 DRY RUN: every check passed; a start would run: setsid taskset FF /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml >> /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log 2>&1
