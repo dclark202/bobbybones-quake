@@ -35,7 +35,7 @@ def main():
     G = T.E()
     env = T.build("aerowalk", 1, 3)
     T.alive(env)
-    file_block = {k: env.seat(k)[0].item() for k in env.seat_settings}
+    file_block = {k: np.asarray(env.seat(k)[0]).tolist() for k in env.seat_settings}   # (ex_3.0_2: DMG_W and UNOWNED_IN_PAY a row a seat)
 
     # the file's values in every seat: every name is a value a seat, equal to the settings file's
     C.check(all(np.all(env.seat(k) == env.seat(k)[0]) for k in env.seat_settings) and env.seat("FIRE_HOLD")[0] == G.S.FIRE_HOLD

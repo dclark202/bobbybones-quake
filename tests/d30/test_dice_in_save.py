@@ -35,7 +35,9 @@ def main():
     S = settings.game()
     file_block = {k: getattr(S, k) for p in S.parts if p.startswith("player.") for k in S.parts[p]}
     for v in (0.0, 40.64, 127.0):
-        blk = learner_block(SimpleNamespace(S=S, DICE_IN_FORCE=[v], HOLD_T=False))
+        blk = learner_block(SimpleNamespace(S=S, DICE_IN_FORCE=[v], HOLD_T=False,     # (3.0d-rr, ex_3.0_2: the run's no_lg, dmg_w and
+                                            a=SimpleNamespace(no_lg=S.NO_LG, dmg_w=S.DMG_W,   # unowned_in_pay, here the file's own)
+                                                              unowned_in_pay=S.UNOWNED_IN_PAY)))
         others = {k: x for k, x in blk.items() if k not in ("AIM_DICE_MEMORY_MS", "HOLD_TARGETS")}
         C.check(blk["AIM_DICE_MEMORY_MS"] == v and blk["HOLD_TARGETS"] is False and set(blk) == set(file_block)
                 and all(others[k] == file_block[k] for k in others),

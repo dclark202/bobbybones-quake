@@ -10,7 +10,10 @@ tree with the name false; this tree with it true. Every frame: every input group
 each hashed; every attribute of the game hashed every tenth frame and on the last (tests/replay/common.py state_digest; its random
 streams with it).
   off: everything equal; the attributes, per-seat names and stats only this tree has listed, not compared (3.0d-rr's stage C adds NO_LG,
-       wsplit_rr, wsplit_side and the fight readouts' attributes after 58aae55; tests/rr/test_identical_rr.py proves those).
+       wsplit_rr, wsplit_side and the fight readouts' attributes after 58aae55; tests/rr/test_identical_rr.py proves those; ex_3.0_2 adds
+       DMG_W, UNOWNED_IN_PAY, the brain's next-appearance answer (bn_*), the fight readouts' blind rockets and sightings (_fr_*), the
+       stats ex302_cols, and widens the weapon rows' added columns (wrows_add, wrows_known) and the fight readouts (wsplit_rr, _fr_his):
+       those are compared on the reference's own columns, the new ones tested by tests/ex302).
   on:  everything equal but the labels' own attributes (LABEL_ATTRS), which must be there (else nothing was worked out)."""
 import argparse
 import json
@@ -33,6 +36,25 @@ BY_ID = {                                                    # (caches keyed by 
     "_en_row_cache": lambda d: [(k[1], v) for k, v in d.items()],
     "_en_way": lambda d: dict(slot=d["slot"], place=d["place"], seat=d["seat"], ext=list(d["ext"].values())),
 }
+
+
+def old_cols(name, v, where):
+    """(ex_3.0_2) a table ex_3.0_2 widened, cut to the columns the tree before it has (its new columns come after them): the weapon rows'
+    added columns (3 before) and their known flags (WIDTH + 3), the fight readouts' columns (up to FR_RL_BLIND); any other as it is. The
+    new columns themselves are listed by tests/ex302 (their scenes), not here"""
+    import numpy as np
+    try:
+        import weapon_rows as WR
+        import fight_readouts as FR
+    except ImportError:
+        return v
+    if not hasattr(WR, "EX302_COLS"):
+        return v
+    cut = {("attr", "wrows_add"): 3, ("attr", "wrows_known"): WR.WIDTH + 3, ("attr", "wsplit_rr"): FR.FR_RL_BLIND,
+           ("attr", "_fr_his"): FR.FR_RL_BLIND, ("stats", "wsplit_rr"): FR.FR_RL_BLIND}.get((where, name))
+    if cut is None or not isinstance(v, np.ndarray):
+        return v
+    return np.ascontiguousarray(v[..., :cut])
 
 
 def child(tree, map_name, seed, frames, out_path, mode):
@@ -66,7 +88,11 @@ def child(tree, map_name, seed, frames, out_path, mode):
         if st and isinstance(getattr(env, "stats", None), dict):          # (the stats by name: a later stage's own, as the fight readouts'
             st.pop("stats", None)                                         # wsplit_rr and wsplit_side, listed, not compared)
             for sk, sv in env.stats.items():
-                st["stats: " + sk] = Dg.digest(sv)
+                st["stats: " + sk] = Dg.digest(old_cols(sk, sv, "stats"))
+        if st:                                                            # (ex_3.0_2: the widened tables by the reference's own columns)
+            for x in ("wrows_add", "wrows_known", "wsplit_rr", "_fr_his"):
+                if x in st and st[x] != Dg.SKIPPED and getattr(env, x, None) is not None:
+                    st[x] = Dg.digest(old_cols(x, getattr(env, x), "attr"))
         rows.append(dict(groups=groups, act=Dg.digest(a), pay=Dg.digest(r), done=Dg.digest(G.prev_done), info=Dg.digest(info), state=st))
     with open(out_path, "w") as fh:
         json.dump(rows, fh)

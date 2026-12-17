@@ -7,7 +7,10 @@ teacher/train/cf_loss30f.py click_rows, click_loss). Feeds the decision: may 3.0
 
 Scripted frames (seconds):
   1. a frame a rail shot would hit (80), held, his next rail shot 10 frames later misses: v_fire 0.8, v_hold 0: the push is toward fire
-  2. a frame a rail shot would miss, held, his next rail shot 20 frames later hits: v_hold 0.8 x gamma ** 20: the push is toward hold
+  2. a frame a rail shot would miss, held, his next rail shot 20 frames later hits: v_hold 0.8: the push is toward hold
+ 2b. (ex_3.0_2) in pay units: v_fire = DMG_W x the shot's damage / 100, v_hold = (DMG_W x the later shot's damage - his pay's weight on
+     damage taken x the damage the enemy dealt him from the frame after to the window's close) / 100: the rail's DMG_W 1.75, 30 taken
+     inside the window and 40 after it: v_fire 1.4 (a hit), v_hold (1.75 x 80 - 2 x 30) / 100 = 0.8
   3. fired frames, frames his click trigger was not asked on, frames his fire finger was locked, the enemy's seats: never labelled
   4. the window: a rail shot 60 frames later counts, 61 does not (the frame then labelled 0); the shotgun's 40 and 41
   5. a round's end (or his death) closes the window: a shot on that frame counts, one after it does not
@@ -20,8 +23,13 @@ Real frames (minutes; 3.0d's end playing itself, tests/f30/cf_drive.py), one pas
   9. on every frame he fired with the rail or the shotgun, v_fire equals the damage the game booked for his shot (damage_book by_w) and
      the game's own count of his hits (seat_wc: hits x 80, pellets x 5): the would-have-fired shot is the game's
  10. the candidates are exactly those of the definition worked out apart (the click trigger's own test fire_ready on the state before the
-     frame, the weapon after the weapon key, both alive, no death, the round not over, the line clear)
- 11. every finished held frame's v_hold and k equal the window worked out apart from the game's records of his shots and hits
+     frame, the weapon after the weapon key, both alive, no death, the round not over, the line clear; ex_3.0_2: and the shot would hit or
+     his shot's view is within 4 degrees of the enemy's middle, worked out apart from the step's record: the rail's line against the
+     enemy's box; the shotgun's would-hit taken from the label, its pellets checked in 9)
+ 10b. (ex_3.0_2) every candidate's DMG_W is his seat's for the weapon (the even seats under ex_3.0_2's: the rail 1.75; the odd 1) and
+     its weight on damage taken the game's
+ 11. every finished held frame's v_hold and k equal the window worked out apart from the game's records of his shots and hits (ex_3.0_2:
+     and the damage the enemy dealt him from the frame after to the window's close, from the step's damage book)
  12. no candidate on a weapon that is not the rail or the shotgun (the plain game: lightning, rockets, machine gun, plasma frames)"""
 import argparse
 import os
@@ -46,8 +54,9 @@ def scripted():
     n = 2
     gam = 0.999
 
-    def run(frames, n_frames):
-        """frames: {f: dict(cand=, w=, fire=, fired=, sh_w=, sh_dmg=, close=)} per seat 0 (seat 1 nothing) -> ClickWindows"""
+    def run(frames, n_frames, dw=None, tw=0.0):
+        """frames: {f: dict(cand=, w=, fire=, fired=, sh_w=, sh_dmg=, close=, taken=)} per seat 0 (seat 1 nothing) -> ClickWindows;
+        dw his pay's weight on the weapon's damage (None: 1), tw on the damage he takes"""
         W = CK.ClickWindows(n, 512)
         for f in range(n_frames):
             d = frames.get(f, {})
@@ -56,7 +65,9 @@ def scripted():
             w, fire, sh_w, sh_dmg = np.full(n, -1), np.zeros(n, np.float32), np.full(n, -1), np.zeros(n, np.float32)
             cand[0], fired[0], close[0] = d.get("cand", False), d.get("fired", False), d.get("close", False)
             w[0], fire[0], sh_w[0], sh_dmg[0] = d.get("w", -1), d.get("fire", 0.0), d.get("sh_w", -1), d.get("sh_dmg", 0.0)
-            W.frame(f, cand, w, fire, fired, sh_w, sh_dmg, close)
+            tk = np.zeros(n, np.float32)
+            tk[0] = d.get("taken", 0.0)
+            W.frame(f, cand, w, fire, fired, sh_w, sh_dmg, close, taken=tk, dw=None if dw is None else np.full(n, dw, np.float32), tw=tw)
         return W
 
     def one(W, t, n_frames):
@@ -96,11 +107,20 @@ def scripted():
 
     ctx = SimpleNamespace(gamma=gam, clip=0.2, N=3, dev=torch.device("cpu"), CHK_=[None, None])
     rows, rd = CF.click_rows(ctx, fake_u([W1, W2], 80))
-    want_vh = 0.8 * gam ** 20
+    want_vh = 0.8
     C.check(rows is not None and len(rows["t"]) == 2 and abs(float(rows["vf"][0]) - 0.8) < 1e-6 and float(rows["vh"][0]) == 0.0
             and float(rows["vf"][1]) == 0.0 and abs(float(rows["vh"][1]) - want_vh) < 1e-6 and rd["w"]["rg"]["frames"] == 2,
-            "1-2. click_rows: v_fire {:.3f}, v_hold {:.3f} (the miss); v_fire {:.3f}, v_hold {:.6f} = 0.8 x {} ** 20 = {:.6f}".format(
-                float(rows["vf"][0]), float(rows["vh"][0]), float(rows["vf"][1]), float(rows["vh"][1]), gam, want_vh))
+            "1-2. click_rows: v_fire {:.3f}, v_hold {:.3f} (the miss); v_fire {:.3f}, v_hold {:.6f} (the later hit: 80 / 100, no discount)".format(
+                float(rows["vf"][0]), float(rows["vh"][0]), float(rows["vf"][1]), float(rows["vh"][1])))
+    # 2b. (ex_3.0_2) the pay's units: DMG_W on the weapon's damage, the damage taken while he waits
+    W2b = run({0: dict(cand=True, w=RG, fire=80.0), 5: dict(taken=30.0), 20: dict(sh_w=RG, sh_dmg=80.0), 25: dict(taken=40.0)}, 80,
+              dw=1.75, tw=2.0)
+    r2b = one(W2b, 0, 80)
+    rows2b, _ = CF.click_rows(ctx, fake_u([W2b], 80))
+    vf2b, vh2b = float(rows2b["vf"][0]), float(rows2b["vh"][0])
+    C.check(abs(float(r2b["taken"]) - 30.0) < 1e-6 and abs(vf2b - 1.4) < 1e-6 and abs(vh2b - 0.8) < 1e-6,
+            "2b. in pay units (DMG_W 1.75, taken weighs 2): the window kept {} taken (30 inside it, 40 after its shot); v_fire {:.4f} "
+            "(1.75 x 80 / 100 = 1.4), v_hold {:.4f} ((1.75 x 80 - 2 x 30) / 100 = 0.8)".format(float(r2b["taken"]), vf2b, vh2b))
 
     def grads(rows, T, N, logits, scale=1.0, A5=None):
         z = torch.tensor(logits, dtype=torch.float32).reshape(1, 1, 2).expand(T, N, 2).clone().requires_grad_(True)
@@ -225,6 +245,55 @@ def real(mp, frames, seed, only):
     wonly = {"rg": E.RG, "sg": E.SG}.get(only)
     res = dict(frames=0, cand=0, cand_eq=0, cand_frames_eq=0, fired=0, fired_eq=0, fired_wc_eq=0, hits=0, win_n=0, win_eq=0, bad=[],
                cand_w=set(), held_other=0)
+    from game_base1_const import TOP, TOP_DUCK, W_RANGE, VIEW_H, VIEW_H_DUCK
+    cap = {}
+    pre0 = env._cf_click_pre
+
+    def pre_(rec):                                           # (the step's record as the label reads it: his shot's eye and view, the box)
+        cap.update(s1=np.array(rec.state_sub1, np.float64), y1=np.array(rec.yaw_sub1, np.float64), ts=np.array(rec.target_state, np.float64),
+                   td=np.array(rec.target_duck, bool), pitch=np.array(env.pitch, np.float64))
+        return pre0(rec)
+    env._cf_click_pre = pre_
+
+    def near_hit(s, e):
+        """(apart from the game) his shot's view (the first substep's eye and yaw, the frame's pitch) against the enemy's middle: the angle,
+        degrees, and whether the rail's line meets the enemy's box (slab test)"""
+        eye = cap["s1"][s, :3] + np.array([0.0, 0.0, float(VIEW_H_DUCK if env.duck[s] else VIEW_H)])
+        yr, pr = np.radians(cap["y1"][s]), np.radians(cap["pitch"][s])
+        ad = np.array([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)])
+        mid = cap["ts"][e, :3] + np.array([0.0, 0.0, 4.0])
+        to = (mid - eye) / np.linalg.norm(mid - eye)
+        ang = float(np.degrees(np.arccos(np.clip(to @ ad, -1.0, 1.0))))
+        lo = cap["ts"][e, :3] + np.array([-15.0, -15.0, -24.0])
+        hi = cap["ts"][e, :3] + np.array([15.0, 15.0, TOP_DUCK if cap["td"][e] else TOP])
+        seg = ad * float(W_RANGE[E.RG])
+        t0, t1 = 0.0, 1.0
+        for k in range(3):
+            if abs(seg[k]) < 1e-12:
+                if eye[k] < lo[k] or eye[k] > hi[k]:
+                    return ang, False
+                continue
+            a_, b_ = (lo[k] - eye[k]) / seg[k], (hi[k] - eye[k]) / seg[k]
+            t0, t1 = max(t0, min(a_, b_)), min(t1, max(a_, b_))
+        return ang, t0 <= t1
+    res.update(near_cut=0, near_edge=0, dw_n=0, dw_eq=0, taken_n=0)
+    # (ex_3.0_2) his pay's weights: the even seats under ex_3.0_2's DMG_W (the rail 1.75), the odd ones the save's (1); the damage the
+    # enemy dealt each seat on each frame, read from the step's damage book
+    dw_txt = "rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"
+    env.set_seat_values(np.arange(0, n, 2), {"DMG_W": dw_txt})
+    dw_want = {(s % 2, w): (1.75 if (s % 2 == 0 and w == E.RG) else 1.0) for s in range(2) for w in (E.RG, E.SG)}
+    tk_now = {}
+    end0 = env._cf_end
+
+    def end_(rec):
+        en = env._others_arr()[:n, 0]
+        tk = np.zeros(n)
+        for (i, v), d in rec.damage_book["by"].items():
+            if v < n and i == en[v]:
+                tk[v] += d
+        tk_now["v"] = tk
+        return end0(rec)
+    env._cf_end = end_
     recs = []                                                # per frame: (his shot's weapon, its damage by the game's counts, close)
     took = {}
     seen = set()
@@ -240,21 +309,23 @@ def real(mp, frames, seed, only):
             seen.add((f, s))
             i0 = took[(f, s)]
             w = int(R["weapon"][j])
-            hold, k = 0.0, -1
+            hold, k, taken = 0.0, -1, 0.0
             for d in range(1, int(CK.WINDOW[w]) + 1):
                 if i0 + d >= len(recs):
                     break
-                sw, sd, cl = recs[i0 + d]
+                sw, sd, cl, tk = recs[i0 + d]
+                taken += float(tk[s])                        # (ex_3.0_2: the damage he took while he waited, the closing frame's own)
                 if sw[s] == w:
                     hold, k = float(sd[s]), d
                     break
                 if cl[s]:
                     break
             res["win_n"] += 1
-            good = (hold == float(R["hold"][j]) and k == int(R["k"][j]))
+            res["taken_n"] += int(taken > 0)
+            good = (hold == float(R["hold"][j]) and k == int(R["k"][j]) and abs(taken - float(R["taken"][j])) < 1e-3)
             res["win_eq"] += int(good)
             if not good and len(res["bad"]) < 5:
-                res["bad"].append(("window", f, s, w, hold, k, float(R["hold"][j]), int(R["k"][j])))
+                res["bad"].append(("window", f, s, w, hold, k, float(R["hold"][j]), int(R["k"][j]), taken, float(R["taken"][j])))
     for t in range(frames):
         if wonly is not None:
             env.has[:] = False
@@ -276,6 +347,15 @@ def real(mp, frames, seed, only):
         want = (cf.on[r] & cf.alive0[r] & cf.en_alive0[r] & ~cf.me_died[r] & ~cf.en_died[r] & ~cf.done[r] & clear & ready
                 & np.isin(held, (E.RG, E.SG)))
         got = cf.ck.cand[f % 512]
+        for s in np.nonzero(want)[0]:                        # (ex_3.0_2) the shot would hit, or his view within 4 degrees of the middle
+            ang, hit_rg = near_hit(s, int(en_[s]))
+            if abs(ang - 4.0) < 0.01:                        # (at the edge: float32 against float64; the game's own answer taken)
+                res["near_edge"] += 1
+                want[s] = got[s]
+                continue
+            hit = hit_rg if held[s] == E.RG else (bool(got[s]) and float(cf.ck.fire[f % 512, s]) > 0)
+            want[s] = (ang <= 4.0) or hit
+            res["near_cut"] += int(not want[s])
         res["frames"] += 1
         res["cand_frames_eq"] += int(np.array_equal(want, got))
         res["cand"] += int(got.sum())
@@ -290,7 +370,11 @@ def real(mp, frames, seed, only):
             for w, per in ((E.RG, 80.0), (E.SG, 5.0)):
                 if dwc[s, w, 0] > 0:
                     sh_w[s], sh_d[s] = w, per * dwc[s, w, 1]
-        recs.append((sh_w, sh_d, (cf.me_died[r] | cf.done[r] | ~cf.alive0[r]).copy()))
+        recs.append((sh_w, sh_d, (cf.me_died[r] | cf.done[r] | ~cf.alive0[r]).copy(), tk_now["v"].copy()))
+        for s in np.nonzero(got)[0]:                         # (ex_3.0_2) the candidate's weights: his seat's DMG_W, the pay's weight on taken
+            res["dw_n"] += 1
+            res["dw_eq"] += int(float(cf.ck.dw[f % 512, s]) == dw_want[(int(s) % 2, int(cf.ck.w[f % 512, s]))]
+                                and float(cf.ck.tw[f % 512, s]) == float(env.dmg_taken_w))
         for s in np.nonzero(got & cf.ck.fired[f % 512])[0]:  # 9. the fired frames: the label's shot against the game's
             res["fired"] += 1
             fv, rv = float(cf.ck.fire[f % 512, s]), float(cf.ck.real[f % 512, s])
@@ -335,6 +419,8 @@ def main():
     print("== {} {}: {}".format(a.map, name, {k: v for k, v in res.items() if k != "bad"}))
     if res["bad"]:
         print("   bad", res["bad"])
+    C.check(res["dw_eq"] == res["dw_n"], "10b. {}: every candidate's weights are his seat's (ex_3.0_2's DMG_W on the even seats: the rail 1.75; "
+            "the odd 1) and the pay's weight on damage taken on {} of {}".format(name, res["dw_eq"], res["dw_n"]))
     C.check(res["cand_frames_eq"] == res["frames"], "10. {}: the candidates are those of the definition worked out apart on {} of {} frames "
             "({} candidates)".format(name, res["cand_frames_eq"], res["frames"], res["cand"]))
     C.check(res["cand_w"] <= {1, 4}, "12. {}: every candidate's weapon is the rail or the shotgun ({}); frames of another weapon in hand, "
@@ -343,7 +429,7 @@ def main():
         C.check(res["fired"] > 0 and res["fired_eq"] == res["fired"] and res["fired_wc_eq"] == res["fired"],
                 "9. {}: on {} of {} frames he fired ({} hit), v_fire is the damage the game booked for his shot, and on {} the game's own "
                 "count of his hits x the damage".format(name, res["fired_eq"], res["fired"], res["hits"], res["fired_wc_eq"]))
-        C.check(res["win_n"] > 0 and res["win_eq"] == res["win_n"], "11. {}: v_hold and k equal the window worked out apart from the "
+        C.check(res["win_n"] > 0 and res["win_eq"] == res["win_n"], "11. {}: v_hold, k and the damage taken equal the window worked out apart from the "
                 "game's records on {} of {} finished held frames".format(name, res["win_eq"], res["win_n"]))
     else:
         C.check(res["held_other"] > 0, "12. the plain game: {} frames of another weapon in hand with the enemy in clear line, none a "
