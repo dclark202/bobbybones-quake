@@ -11,8 +11,8 @@ start = "data/runs/start_ex302_from_30d"  # teacher/train/make_start_ex302.py: 3
 #                                           "rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1", UNOWNED_IN_PAY "lg", NO_LG false; opt.pt,
 #                                           metrics.jsonl (3.0d's record), control_30d_end.pt; snapshots/ holds one file, anchor_30d_end.pt (the
 #                                           control's bytes): the league's one opponent
-updates = 100                             # the card: 100 updates ...
-until = "2026-12-18 02:00"                # ... or this local time. A placeholder in the past: set at the start from the pre-start's measured update
+updates = 200                             # the card: 100 updates; 200 since the owner's word 12-17 after the end ("can you let it run for longer", W-223) ...
+until = "2026-12-18 10:00"                # ... or this local time (the resume of 12-17, W-223). A placeholder in the past: set at the start from the pre-start's measured update
 #                                           time ("YYYY-MM-DD HH:MM", local); the start script refuses a stop time less than an hour away, so the run
 #                                           cannot start with this one
 
