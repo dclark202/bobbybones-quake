@@ -130,6 +130,11 @@ check_trend = [
 
 [monitor]
 hourly_minutes = 0                    # no hourly line: the owner's standing plan (W-222), nothing between events
+known_flags = [                       # (W-222) the trainer's FLAG lines judged known; each has its own mark among the alarms below
+  "the aim's pull",                   # d30g.aim_pull.rel, marked at 2.0
+  "en_contact",                       # d30g.en_contact, marked under 0.04
+  "the enemy as his target in contact",
+]
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
 clock = "nothing scheduled: every value fixed for the run's 100 updates or until its stop time (set at the start from the pre-start's measured update time), whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning), 20, 40, 60, 80, 100 (and at the end if it stops between), of 100 at updates 5 and 10"
 expect = "the card's section 6 ('Working'): fired on ready-hit rail frames rises (ex_3.0_1 35% -> 31%); rail in hand and rail shots a minute rise; rail damage beyond 768 rises; the flick error before ready falls; the pre-aim error at sightings falls (33 degrees, rail); rockets out of sight and their hit share, and the damage in the half second after a sighting, rise; the weights on the new columns grow from 0; the lightning gun in hand and its share of his frags fall; rockets and rail both carry, plasma not in the lightning gun's place; contacts, fights begun, mega and red hold or rise; his frag share above ex_3.0_1's (10.5% -> 24.5%); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"

@@ -12,7 +12,9 @@ The events, the first in this order when several are due (each is reported once)
                 d30.played_vs_learner_logp.mean_err over 1e-3 (the learner's log-probabilities against the played ones)
   ALARM         a "shown wrong by" alarm on an update's number ([[monitor.alarm]] with a metrics.jsonl path and an op) tripped by a
                 new update record at an update it names (or any update)
-  FLAG          a new FLAG or MAJOR line in checks/watch.log, or a new "MAJOR PROBLEM" or "FLAG" line in trainer.log (quoted)
+  FLAG          a new FLAG or MAJOR line in checks/watch.log, or a new "MAJOR PROBLEM" or "FLAG" line in trainer.log (quoted); a FLAG
+                line holding one of [monitor] known_flags (substrings the session judged known, each with its mark in an alarm) is
+                skipped, never a MAJOR one
   CHECK         a check's result newly in checks/u<n>/check.json
   STALL         no new update for 20 minutes while the trainer runs; said again every 20 minutes the stall lasts
   RUN_END       the trainer has exited and the run is over: it reached its updates or its stop time (the end check's result is waited
@@ -363,6 +365,8 @@ def look(run, st, now, finder=find_trainer):
     tl, toff = RF.tail(run.p("trainer.log"), st["tl_flag"])
     hits = ["checks/watch.log: " + ln for ln in wl if "FLAG" in ln or "MAJOR" in ln]
     hits += ["trainer.log: " + ln for ln in tl if ("MAJOR PROBLEM" in ln or ln.startswith("FLAG")) and not ln.startswith("update=")]
+    known = [str(k) for k in run.mon.get("known_flags", [])]  # (W-222) FLAG lines the session judged known: their text, as substrings
+    hits = [h for h in hits if "MAJOR" in h or not any(k in h for k in known)]
     if hits:
         cand["FLAG"] = dict(text="{} new FLAG or MAJOR line(s)".format(len(hits)), lines=hits, commit=dict(wl=woff, tl_flag=toff))
     else:

@@ -18,7 +18,8 @@ Unless he says otherwise for a run:
 - **Monitoring wakes the session only on an event.** A watcher script runs in the background (the Bash tool's
   `run_in_background`: `python tools/run/watch.py --run <run>`) and costs nothing while the run is quiet: it looks at the run's files
   every 15 seconds and exits only when something happens (the trainer gone, a traceback, an alarm of `tools.toml`, a new check, a stall,
-  the run's end; `[monitor] hourly_minutes = 0`, so no hourly line). The session is woken by its exit, has a Sonnet 5.5 subagent at low
+  the run's end; `[monitor] hourly_minutes = 0`, so no hourly line; `[monitor] known_flags` skips the trainer's FLAG lines judged
+  known). The session is woken by its exit, has a Sonnet 5.5 subagent at low
   effort (the Agent tool, `model: sonnet`, `effort: low`) read the event when it needs reading, tells the owner if it matters, and starts
   the watcher again. Nothing reaches the chat between events: no recurring job, no "no problems" line. Each alarm fires once; an alarm
   the session judged known (on from the start, or explained by the run's design) gets its mark in `tools.toml` set at the level where it
