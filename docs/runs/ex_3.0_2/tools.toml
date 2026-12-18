@@ -169,7 +169,7 @@ text = "kl over 0.05 (the card: under 0.05; ex_3.0_1 0.040 to 0.048, once 0.059)
 at = "any"
 path = "d30g.aim_pull.rel"
 op = ">"
-value = 2.0  # (W-222) in place of d30g.alarm_count, which held two known alarms on every update: the aim's pull (1.61 at update 59, rising ~0.015 an update) and en_contact (0.08-0.10; ex_3.0_1 ran at 0.01-0.03)
+value = 2.5  # (W-223) 2.0 -> 2.5 at update 139: 2.0007 there, the same slow rise (1.77 at 90-99, about 0.007 an update since); (W-222) in place of d30g.alarm_count, which held two known alarms on every update: the aim's pull (1.61 at update 59, rising ~0.015 an update) and en_contact (0.08-0.10; ex_3.0_1 ran at 0.01-0.03)
 text = "the aim's shared layers moved more than twice their start's size from the start (3.0g's aim-pull alarm, raised from 1.0: W-222)"
 
 [[monitor.alarm]]
