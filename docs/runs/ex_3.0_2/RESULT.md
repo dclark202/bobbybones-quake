@@ -144,3 +144,75 @@ up and won part of it back, to 39.5%.
 `tools/run/watch.py` remembered a fired alarm by its number alone. A mark the session raised (the click add's 0.05 -> 0.08 at update 84)
 therefore never fired again: the click add passed 0.08 at about update 140 and reached 0.51 without an event. Fixed: the mark is part of
 the fired key; `tests/run_tools/test_watch.py::test_a_raised_mark_fires_again_once` (it fails on the old code).
+
+# The third stretch, updates 200 to 260 (W-224)
+
+The owner, 12-18 after the second report: "I think we should give him 100 more updates. Make sure this checkpoint 200 is saved". Resumed
+2026-12-18 07:28 from the save at run-update 200 with nothing changed (`updates` 300). At update 258 the owner said "end this when it
+hits u250"; update 250 had passed and no save of it was kept, so on his choice it ran to update 260, its check took its copy of the
+save, and the trainer was stopped at 16:07 (`tools/train30_stop.sh`). The check finished at 16:51; nothing of the run is left running
+(`reaper.log`: "nothing of the run is left"). The end save: `data/exploiters/ex_3.0_2/policy_u260.pt`, read-only, sha256 equal to the
+run folder's `policy.pt` and the check's `he.pt` (89e5df7e...).
+
+## Checks against 3.0d's end (200 games)
+
+| Run-update | Record | Win | Frag share | LG / rockets / rail in hand | LG / rockets / rail share of his frags | Rail shots a minute, hit rate | Fights begun by him |
+|---|---|---|---|---|---|---|---|
+| 200 | 79-121 | 39.5% | 42.0% | 13.2 / 26.3 / 42.0% | 9.9 / 9.8 / 73.5% | 4.35, 76% | 47.3% |
+| 220 | 110-90 | 55.0% | 49.4% | 4.2 / 13.7 / 63.8% | 0.8 / 3.4 / 91.5% | 6.07, 78% | 53.9% |
+| 240 | 114-86 | 57.0% | 50.7% | 2.3 / 13.4 / 66.9% | 0.5 / 3.3 / 92.3% | 6.29, 80% | 54.0% |
+| 260 (end) | 117-83 | 58.5% | 50.0% | 1.1 / 11.2 / 70.8% | 0.1 / 2.8 / 93.8% | 6.65, 77% | 57.0% |
+
+At update 260 his rail damage a minute: 244 inside 500, 124 from 500 to 768, 43 beyond 768 (10% from beyond 768). The lightning gun
+deals 0.5 a minute.
+
+## By map at update 260: he wins where he holds the rail
+
+| Map | Record | Frag share | Rail held, his time alive | The enemy's | Rail's share of his frags | Record at update 0 |
+|---|---|---|---|---|---|---|
+| bloodrun | 20-0 | 77% | 92% | 15% | 97% | 10-10 |
+| aerowalk | 20-0 | 69% | 88% | 30% | 96% | 7-13 |
+| hektik | 19-1 | 66% | 90% | 29% | 97% | 11-9 |
+| furiousheights | 18-2 | 63% | 84% | 26% | 95% | 9-11 |
+| sinister | 15-5 | 60% | 88% | 36% | 98% | 14-6 |
+| toxicity | 12-8 | 56% | 80% | 24% | 92% | 14-6 |
+| battleforged | 6-14 | 40% | 83% | 44% | 97% | 13-7 |
+| cure | 5-15 | 34% | 64% | 57% | 95% | 8-12 |
+| campgrounds | 2-18 | 14% | 47% | 40% | 94% | 5-15 |
+| lostworld | 0-20 | 23% | no rail on the map | - | 0% (rockets 85%) | 10-10 |
+
+Lostworld has no railgun (`server/plugin/duel_items.json`): there he has only rockets left and holds the lightning gun 17% of his time,
+and loses every game (10-10 at the start). Campgrounds and cure are the rail maps where he holds the rail least and the enemy as often.
+
+## The card's readouts, updates 190 to 260 (means of ten updates: 190-199, 200-209, 220-229, 240-249, 250-259)
+
+| Readout | Numbers |
+|---|---|
+| Fired on frames where a ready rail shot would hit | 38.3, 36.6, 33.3, 29.9, 33.6% |
+| Flick error when the rail can fire | 17.9, 18.2, 17.1, 14.9, 13.8 degrees |
+| Crosshair error at a fresh sighting, rail; within 15 degrees | 28.6, 31.0, 33.4, 32.7, 32.5 degrees; 43, 40, 37, 37, 38% |
+| The same, rockets | 42.6, 42.5, 42.7, 40.7, 42.9 degrees |
+| LG / rockets / rail in hand | 15 / 32 / 33 -> 13 / 23 / 41 -> 5 / 13 / 63 -> 2 / 13 / 69 -> 2 / 14 / 69% |
+| The new columns' weights | 7.47, 7.91, 8.69, 9.57, 9.94 |
+| Flick rows an update | 63,955, 76,692, 104,650, 111,531, 110,694 |
+| A7 at "none" on rail frames in contact | 58, 56, 56, 56, 57% |
+| The click trigger's add | 0.51, 0.60, 0.74, 0.75, 0.77 |
+| Frames keeping the weapon in hand | 0.969, 0.977, 0.981, 0.984, 0.985 |
+| The chooser's spread (its largest less smallest score, the three main weapons) | 3.48, 4.06, 4.85, 5.56, 5.94 (alarm over 5.0 from update 232) |
+| The aim's pull | 2.00, 2.06, 2.06, 2.11, 2.12 |
+| kl | 0.050 to 0.052 |
+| Training's win part a player-minute | -0.11, -0.13, 0.08, 0.12, 0.12 |
+
+## The chooser's regularization did not hold its output
+
+`g30_chooser_pull` (0.2) pulls the chooser's last layer's weights (`move_aim.v3.ch_out.*`) toward zero after every step
+(`teacher/train/ppo_epoch30.py:256`). Those weights' distance from zero stayed at 1.13 to 1.15 from about update 120, while the chooser's
+spread rose from 2.9 to 6.05 (rail about 400 times another main weapon's odds from the chooser alone, his frames' mean): the layers below
+it are not pulled. To decide with the owner: a cost on the chooser's output, not its weights, and the spread read by range and by
+whether he holds the rail before its size is set.
+
+## What it leaves
+
+A rail player: 58.5% against 3.0d's end, 93.8% of his frags with the rail, the lightning gun given up (1% in hand). He beats 3.0d on
+the maps where he holds the rail and loses where he cannot. Kept as an exploiter at update 260; promotion: none (owner). A rail hit rate
+of 77% is to be checked against human limits (rule 12) before people play this save.
