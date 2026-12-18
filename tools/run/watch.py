@@ -347,6 +347,7 @@ def look(run, st, now, finder=find_trainer):
             if a["of"] != "update" or a["op"] is None or u is None:
                 continue
             key = "{}".format(a["id"]) if a["at"] == "any" else "{}@{}".format(a["id"], u)
+            key += " {} {!r}".format(a["op"], a["value"])           # (W-223) the mark is part of the key: a mark the session raises fires again once
             if (a["at"] != "any" and u not in a["at"]) or key in st["alarms_fired"] or key in fired:
                 continue
             j = RF.judge(a, rec)

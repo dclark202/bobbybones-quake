@@ -84,3 +84,63 @@ Rockets took most of that time and the rail a little. His rail aim did not impro
 - The rail's pre-aim got worse.
 
 He began fewer fights (51 → 44%). In the last 20 updates the wins fell, in training's own games and in the check.
+
+# The second 100 updates (W-223)
+
+The owner, 12-17 after the end report: "Yeah no promotion obviously, but I'm curious if we give him another 100 updates what happens,
+can you let it run for longer". Resumed 2026-12-17 14:47 from the save at run-update 100 with nothing changed. `updates` was raised to
+200. Ended 2026-12-18 05:44, all 200 updates, no crash; nothing of the run left running. The end save:
+`data/exploiters/ex_3.0_2/policy_u200.pt` (`policy.pt` there stays update 100's).
+
+## Checks against 3.0d's end (200 games)
+
+| Run-update | Record | Win | Frag share | LG / rockets / rail in hand | LG / rockets / rail share of his frags | Rail shots a minute, hit rate | Fights begun by him |
+|---|---|---|---|---|---|---|---|
+| 100 | 92-108 | 46.0% | 48.8% | 48.1 / 31.8 / 3.1% | 79.5 / 12.7 / 1.2% | 0.20, 54% | 43.9% |
+| 120 | 87-113 | 43.5% | 46.7% | 50.1 / 29.5 / 1.9% | 78.4 / 12.5 / 1.1% | 0.16, 53% | 43.8% |
+| 140 | 61-139 | 30.5% | 41.5% | 37.2 / 41.4 / 4.3% | 73.1 / 18.2 / 2.0% | 0.32, 59% | 36.4% |
+| 160 | 35-165 | 17.5% | 32.5% | 25.3 / 46.2 / 10.4% | 55.4 / 25.2 / 11.5% | 0.98, 64% | 32.9% |
+| 180 | 52-148 | 26.0% | 37.2% | 20.3 / 39.4 / 19.2% | 25.9 / 21.3 / 44.1% | 2.38, 72% | 38.2% |
+| 200 (end) | 79-121 | 39.5% | 42.0% | 13.2 / 26.3 / 42.0% | 9.9 / 9.8 / 73.5% | 4.35, 76% | 47.3% |
+
+At update 200 his damage a minute by range is mostly the rail:
+
+| Range | Rail | Rockets | LG |
+|---|---|---|---|
+| Inside 500 | 174 | 56 | 19 |
+| 500 to 768 | 70 | 6 | 2 |
+| Beyond 768 | 21 | 1 | 0 |
+
+So 8% of his rail damage comes from beyond 768, against 3% at update 100.
+
+By map at the end: aerowalk 20-0 (64% frag share), bloodrun 16-4, hektik 16-4. The worst: campgrounds 0-20 (12%), battleforged 1-19,
+cure 2-18. From update 100 to 160 he left the lightning gun mostly for rockets and lost more, to 17.5%. From 160 to 200 he took the rail
+up and won part of it back, to 39.5%.
+
+## The card's readouts, updates 100 to 200 (means of ten updates: 90-99, 100-109, 120-129, 140-149, 160-169, 180-189, 190-199)
+
+| Readout | Numbers |
+|---|---|
+| Fired on frames where a ready rail shot would hit | 26.6, 26.0, 26.8, 24.6, 28.0, 33.1, 38.3% |
+| Flick error when the rail can fire | 17.9, 22.3, 18.0, 14.6, 13.2, 15.7, 17.9 degrees |
+| Crosshair error at a fresh sighting, rail; within 15 degrees | 37.1, 36.2, 34.4, 33.5, 30.1, 26.7, 28.6 degrees; 30, 34, 33, 37, 42, 45, 43% |
+| The same, rockets | 35.4, 35.3, 35.0, 35.1, 37.0, 41.0, 42.6 degrees |
+| LG / rockets / rail in hand | 56 / 27 / 1.8% -> 52 / 26 / 1.7 -> 51 / 29 / 2.4 -> 39 / 39 / 4.5 -> 25 / 45 / 12 -> 20 / 39 / 21 -> 15 / 32 / 33% |
+| Rail shots a minute; rail damage a minute beyond 768 | 0.13, 0.14, 0.21, 0.39, 1.28, 2.58, 3.71; 0.40, 0.41, 0.53, 1.19, 4.08, 10.8, 17.3 |
+| Rockets out of sight a minute, hit share | 0.42, 0.48, 0.45, 0.44, 0.40, 0.32, 0.25; 11, 11, 11, 14, 15, 16, 15% |
+| Fights begun; mega; red | 46 / 54 / 50% -> 45 / 54 / 54 -> 44 / 47 / 50 -> 37 / 38 / 42 -> 32 / 30 / 32 -> 38 / 32 / 39 -> 43 / 31 / 40% |
+| The new columns' weights | 4.26, 4.61, 5.16, 5.67, 6.35, 7.05, 7.47 |
+| Flick rows an update | 2,811, 2,876, 4,456, 8,486, 25,240, 44,890, 63,960 |
+| Fine columns clipped (max) | 0.97 throughout |
+| A7 at "none" on rail frames in contact | 49, 49, 51, 54, 57, 58, 58% (over half from about update 130: the card's A7 line now shown wrong) |
+| The click trigger's add | 0.051, 0.049, 0.059, 0.088, 0.24, 0.43, 0.51 (ex_3.0_1's 0.114; its alarm at 0.08 did not wake the session: see below) |
+| Frames keeping the weapon in hand | 0.986 -> 0.969 (a switch every 33 frames; alarm under 0.97 from update 164) |
+| The aim's pull | 1.77 -> 2.00 |
+| kl | 0.045 to 0.054 |
+| Training's win part a player-minute | 0.05, 0.08, -0.07, -0.21, -0.32, -0.21, -0.11 |
+
+## A fault in the watcher, found and fixed
+
+`tools/run/watch.py` remembered a fired alarm by its number alone. A mark the session raised (the click add's 0.05 -> 0.08 at update 84)
+therefore never fired again: the click add passed 0.08 at about update 140 and reached 0.51 without an event. Fixed: the mark is part of
+the fired key; `tests/run_tools/test_watch.py::test_a_raised_mark_fires_again_once` (it fails on the old code).

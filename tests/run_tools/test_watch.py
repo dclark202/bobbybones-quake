@@ -73,6 +73,29 @@ def test_every_event_once_in_its_order():
     assert _looks(f, st)[0] == []
 
 
+
+def test_a_raised_mark_fires_again_once():
+    """(W-223) an alarm the session judged known and raised in tools.toml fires again when its new mark is crossed, once"""
+    f = Fake()
+    st = W.new_state(_run(f), f.now, f.finder)
+    st["start_done"] = True
+    f.rec(1, d30e={"x": {"a": 0.5, "b": 2.0}})                   # alarm 2 (a above 0) fires
+    kinds, st = _looks(f, st)
+    assert kinds == ["ALARM"]
+    tp = os.path.join(f.root, "docs", "runs", "9.9t", "tools.toml")
+    with open(tp, encoding="utf-8") as fh:
+        t = fh.read()
+    with open(tp, "w", encoding="utf-8") as fh:                  # the session raises its mark 0 -> 0.6
+        fh.write(t.replace('path = "d30e.x.a"\nop = ">"\nvalue = 0\n', 'path = "d30e.x.a"\nop = ">"\nvalue = 0.6\n'))
+    f.rec(2, d30e={"x": {"a": 0.55, "b": 2.0}})                  # under the new mark: quiet
+    kinds, st = _looks(f, st)
+    assert kinds == []
+    f.rec(3, d30e={"x": {"a": 0.7, "b": 2.0}})                   # over it: fires again
+    kinds, st = _looks(f, st)
+    assert kinds == ["ALARM"] and "update 3: alarm 2" in st["events"][-1]["lines"][0]
+    f.rec(4, d30e={"x": {"a": 0.8, "b": 2.0}})                   # and once
+    assert _looks(f, st)[0] == []
+
 def test_learner_error_over_1e3_is_nan_event():
     f = Fake()
     st = W.new_state(_run(f), f.now, f.finder)
