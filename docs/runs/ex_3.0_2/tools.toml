@@ -136,6 +136,7 @@ known_flags = [                       # (W-222) the trainer's FLAG lines judged 
   "the enemy as his target in contact",
   "the alarm keep_share is on",      # (W-223) d30g.keep_share under 0.97 from update 164 (0.994 at the start, falling all run); reported to the owner once
   "his speed with the enemy out of view",  # (W-223) 3.0f G-11 2: 294.7 at update 168 against its 295 mark; the same drift as the falling checks
+  "the alarm chooser_spread is on",   # (W-224) d30g.chooser_spread over 5.0 at update 232 (4.36 at 211, rising all run): the chooser alone gives rail ~150x the odds of another weapon; the rail turn reported at the u465 check (rail 91.5% of his frags)
 ]
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
 clock = "nothing scheduled: every value fixed for the run's 100 updates or until its stop time (set at the start from the pre-start's measured update time), whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning), 20, 40, 60, 80, 100 (and at the end if it stops between), of 100 at updates 5 and 10"
