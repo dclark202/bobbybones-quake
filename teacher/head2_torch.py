@@ -208,30 +208,58 @@ class State:
         self.raw = torch.zeros(n, int(L["n_target"]), device=dev)     # (b1.4a) its own target choice, held as the bias is
         if L.get("cmb") or L.get("fire"):                    # (the combat order and the fire push: cut W-073, in no save 3.0d plays)
             raise ValueError("the item picker's layout has the combat order or the fire push: 3.0c's network has neither")
+        self._adds = None                                    # (W-230) adds() kept between its inputs' changes: (key, adds)
 
     def refresh(self, mod):
         """before a rollout: the held outputs made again from the state with the weights and gate it is played at (the
         learning step makes the first segment's the same way)"""
         import torch
+        self._adds = None
         with torch.no_grad():
             p, b = outs(mod, self.s)
             self.plan, self.bias = p * self.valid[:, None], b * self.valid[:, None]
             self.raw = mod.target(self.s) * self.valid[:, None]
 
+    def _adds_key(self, mod):
+        """(W-230) what adds() reads besides the module object: its gate, plan_in, mix and add, and the held plan, bias, valid and raw,
+        each tensor kept by its object (an object's id is never reused while it is held here) and its in-place version (an optimiser's
+        step or a fill_ raises it; a tensor made under inference mode has none: its object alone, and nothing writes into the held
+        state's tensors in place: tick, reset and refresh make new ones and drop the kept adds anyway); and the grad and inference
+        modes"""
+        import torch
+        ts = (mod.gate, mod.plan_in.weight, mod.plan_in.bias, mod.mix, mod.add, self.plan, self.bias, self.valid, self.raw)
+        return (mod, ts, tuple(None if t.is_inference() else t._version for t in ts), torch.is_inference_mode_enabled())
+
+    def _same_key(self, k):
+        k0 = self._adds[0]
+        return k0[0] is k[0] and all(a is b for a, b in zip(k0[1], k[1])) and k0[2] == k[2] and k0[3] == k[3]
+
     def adds(self, mod):
         """(what the hands' fast GRU input gets, what the intention's logits get, the mix k [n, 1], the head's own choice, the
-        add [n, 1]) on this frame"""
+        add [n, 1]) on this frame. (W-230) Without grad: the same tensors as the last call while nothing they are made from has changed
+        (_adds_key; tick, reset and refresh drop them), equal to the bit to adds made afresh; with grad made afresh on every call"""
+        import torch
+        if torch.is_grad_enabled():
+            return self._adds_make(mod)
+        k = self._adds_key(mod)
+        if self._adds is None or not self._same_key(k):
+            self._adds = (k, self._adds_make(mod))
+        return self._adds[1]
+
+    def _adds_make(self, mod):
         return (mod.gate * mod.plan_in(self.plan) * self.valid[:, None], self.bias, mod.mix * self.valid[:, None], self.raw,
                 mod.add * self.valid[:, None])
 
     def tick(self, mod, u):
         import torch
+        self._adds = None
         self.s = mod.gru(pre(mod, u), self.s)
         self.valid = torch.ones_like(self.valid)
         self.plan, self.bias = outs(mod, self.s)
         self.raw = mod.target(self.s)
 
     def reset(self, d):
+        self._adds = None
         k = 1.0 - d
         self.s = self.s * k[:, None]
         self.valid = self.valid * k

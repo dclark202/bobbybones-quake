@@ -23,7 +23,13 @@ read every frame). Feeds the decision: may the image with these fixes go to the 
                  last frame) nothing of the map's item changes and nobody took an item; a map's item binds only to an item of its own
                  class (bind_item: a mega's class at a weapon's place binds to nothing)
   weapon want    chose() and held(): the game disagreeing with his choice is counted from the choice; a new choice starts the count
-                 again, and the game's own weapon is taken after 80 frames (2 s) of disagreement with that choice"""
+                 again, and the game's own weapon is taken after 80 frames (2 s) of disagreement with that choice
+  the person's   (W-230, the live server's W-S07 test carried onto the seats' dice) NullSide's group is not read (draws_read False) in a
+  draws          live ServerGame and draw30 does not draw it; over 300 frames of a recorded game (data/server_checks/20261219-134814, 3.0d
+                 on Aerowalk, recorded by this branch's server on 12-19: its snapshots have every field this snapshot reads), played
+                 forced (the recorded actions) and free (his own draws), the game with the person's draws left out and the game with
+                 them drawn: seat 0's actions, logits, memory, item picker's state, leans and every array of the game equal to the bit
+                 on every frame"""
 import argparse
 import os
 import sys
@@ -37,7 +43,12 @@ def main():
     root = C.setup()
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", default=os.path.join(root, "data", "runs", "duel_gru_3_0d", "policy.pt"))
+    ap.add_argument("--unread", default=None, help="(a child process: read and forced, as two digits)")
+    ap.add_argument("--out", default=None)
     a = ap.parse_args()
+    if a.unread:
+        unread_child(a.save, root, a.unread[0] == "1", a.unread[1] == "1", a.out)
+        return
     import numpy as np
     from server import seat as SE
     g = SE.ServerGame(a.save, "bloodrun", seed=7, run="duel_gru_3_0d")
@@ -175,7 +186,100 @@ def main():
     g.want_w = (MG, 5)
     g.chose(MG)
     C.check(g.want_w == (MG, 5), "the same choice again keeps the count ({})".format(g.want_w))
+    unread_draws(a.save, root)
     C.finish()
+
+
+RECORDED = ("server_checks", "20261219-134814", "record", "20261219-194833_aerowalk_*.pkl")   # (3.0d on Aerowalk, this branch's server)
+
+
+def recorded(root, frames):
+    """(snapshots and recorded actions, the game's seed, map and run): the first frames of RECORDED"""
+    import glob
+    import pickle
+    import numpy as np
+    files = sorted(glob.glob(os.path.join(root, "data", *RECORDED)))
+    out, head = [], None
+    for f in files:
+        d = pickle.load(open(f, "rb"))
+        head = head or (int(d["seed"]), d["map"], (d.get("desc") or {}).get("run"))
+        for r in d["rec"]:
+            out.append((r["snap"], np.asarray(r["a"], np.int64)))
+            if len(out) >= frames:
+                return out, head
+    return out, head
+
+
+def unread_child(save, root, read, forced, path, frames=300):
+    """(a child process: one ServerGame a process) the recorded frames played with the person's draws read or not, forced or free;
+    every frame's numbers of seat 0 (and every array of the game) and how many rows draw30 drew, pickled to path"""
+    import hashlib
+    import pickle
+    import numpy as np
+    import torch
+    from server import seat as SE
+    from teacher.train import draw30 as D
+    snaps, (seed, mp, run) = recorded(root, frames)
+    draw0, drawn = D.draw_outputs, []
+
+    def spy(logits, dice):
+        drawn[-1] += int(logits.shape[0])
+        return draw0(logits, dice)
+    D.draw_outputs = spy
+    g = SE.ServerGame(save, mp, seed=seed, run=run)
+    cls = SE.NullSide.draws_read
+    if read:
+        g.null.draws_read = True                             # (the person's draws made and thrown away, as before W-230)
+
+    def h(v):
+        v = np.ascontiguousarray(v)
+        return hashlib.blake2b(v.tobytes() + str(v.dtype).encode() + str(v.shape).encode(), digest_size=12).hexdigest()
+
+    def th(t):
+        return None if t is None else h(t.detach().cpu().numpy())
+    res = []
+    for s, a in snaps:
+        drawn.append(0)
+        with torch.inference_mode():
+            out = g.frame(s, forced=a if forced else None)
+        env_h = {k: h(v) for k, v in vars(g.env).items() if isinstance(v, np.ndarray) and v.dtype != object}
+        res.append(dict(a=out["a"][0].copy(), logits=None if out["logits"] is None else out["logits"].copy(), cmd=repr(out["cmd"]),
+                        h=th(g.side.h), h2s=th(g.side.H2S.s), lean=th(g.drv.lean[0]), env=env_h))
+    with open(path, "wb") as f:
+        pickle.dump(dict(res=res, drawn=drawn, seed=seed, map=mp, cls=cls), f)
+
+
+def unread_draws(save, root, frames=300):
+    import pickle
+    import subprocess
+    import tempfile
+    import numpy as np
+    tmp = tempfile.mkdtemp(prefix="qlbot2_unread_")
+
+    def play(read, forced):
+        path = os.path.join(tmp, "{}_{}.pkl".format(int(read), int(forced)))
+        r = subprocess.run([sys.executable, "-m", "tests.server.test_server_bugs", "--save", save, "--unread", "{}{}".format(int(read), int(forced)),
+                            "--out", path], cwd=C.ROOT, capture_output=True, text=True, creationflags=C.child_flags())
+        if r.returncode != 0:
+            print(r.stderr[-2000:])
+        return pickle.load(open(path, "rb"))
+
+    def eq(x, y):
+        if isinstance(x, dict):
+            return set(x) == set(y) and all(eq(x[k], y[k]) for k in x)
+        return (x is None and y is None) or (isinstance(x, np.ndarray) and isinstance(y, np.ndarray) and x.shape == y.shape and x.dtype == y.dtype
+                                             and bool((x.view(np.uint8) == y.view(np.uint8)).all())) or (not isinstance(x, np.ndarray) and x == y)
+    for forced in (True, False):
+        off, on = play(False, forced), play(True, forced)
+        nm = "forced" if forced else "free"
+        C.check(off["cls"] is False and len(off["drawn"]) == frames and all(d == 1 for d in off["drawn"]) and all(d == 2 for d in on["drawn"]),
+                "{}: in a live ServerGame NullSide's group is unread (draws_read False): draw30 drew his row alone on {} of {} frames; with "
+                "draws_read True both rows on {}".format(nm, sum(d == 1 for d in off["drawn"]), frames, sum(d == 2 for d in on["drawn"])))
+        same = [eq(u, v) for u, v in zip(off["res"], on["res"])]
+        C.check(len(same) == frames and all(same),
+                "{}: {} of {} frames of the recorded game ({}, seed {}) with the person's draws left out equal to the bit to the frames with "
+                "them drawn (seat 0's actions, logits, command, memory, item picker's state, lean, and every array of the game: {})".format(
+                    nm, sum(same), len(same), off["map"], off["seed"], len(off["res"][0]["env"]) if off["res"] else 0))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,8 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
   1. each network's part adds to the three keys' scores, read from its memory (move_aim.with_keys); every output of each network drawn
      from its scores: the option with the largest log-chance plus a Gumbel number of the seat's dice (3.0g G1a: keyed to the seat's
      match, its frame, the output and the option; an exact draw of the output's odds, and a small change of the odds rarely changes
-     it), each network in turn; each seat plays its own network's draws
+     it), each network in turn; each seat plays its own network's draws. (W-230) A network whose draws nobody reads (Group draws_read
+     False: the server's seat of the person) is not drawn: its outputs are 0; no other seat's number changes (each seat's own dice)
   2. the keys that will play (game/keys_will_play.py: the game's own finger rule on the fingers' state before the frame), asked only for
      the seats a network with the part plays (only those read them; a seat of a network without the part, e.g. a 3.0c-era league file
      or control with its own KEY_EVERY, is not asked); (3.0e, card 18) with a version-2 part in the frame, also the weapon that will be
@@ -97,12 +98,15 @@ def _row_names_checked(part):
 
 class Group:
     """one network's rows in the frame (see the module's note). rows: LongTensor [n] of the frame's seats; plays: BoolTensor [n], the rows
-    whose draws are played (every seat of the frame is played by exactly one group)"""
+    whose draws are played (every seat of the frame is played by exactly one group). draws_read False (W-230: the server's seat of the
+    person, server/seat.py NullSide, whose post() throws its outputs away): step 1's draws of this group are not made, its outputs 0
+    (and what steps 4 and 5 make of them on its rows); every other seat's numbers are the same, its dice being its own (no stream)"""
 
-    def __init__(self, logits, z, part, rows, plays, keep_share, f30=None):
+    def __init__(self, logits, z, part, rows, plays, keep_share, f30=None, draws_read=True):
         self.logits, self.z, self.part = logits, z, part
         self.rows, self.plays, self.r = rows, plays, float(keep_share)
         self.f30 = f30                                       # (3.0f) what the network's step left (Policy.f30) where its side part plays
+        self.draws_read = bool(draws_read)
         self.act = self.own = self.ds = self.lps = self.base = None
 
     @property
@@ -130,10 +134,10 @@ def draw_outputs(logits, dice):
     the seat's Gumbel number of site DRAW_SITES[i] and that option (dice: game/dice.py SeatDice of the rows). An exact draw of each
     output's odds (the Gumbel-max rule); an option with no odds is never drawn"""
     out = []
-    for i in range(len(ACTION_DIMS)):
+    gs = dice.gumbels(DRAW_SITES, ACTION_DIMS)                # (W-230: every output's Gumbel numbers from one hash, each equal to the bit
+    for i in range(len(ACTION_DIMS)):                        # to dice.gumbel(DRAW_SITES[i], its options))
         sl = logits[:, OFFS[i]:OFFS[i + 1]]
-        g = dice.gumbel(DRAW_SITES[i], sl.shape[1]).to(sl.device)
-        out.append((torch.log_softmax(sl.double(), -1) + g).argmax(-1))
+        out.append((torch.log_softmax(sl.double(), -1) + gs[i].to(sl.device)).argmax(-1))
     return torch.stack(out, -1)
 
 
@@ -182,7 +186,10 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         if g.part is not None:
             g.base = g.logits                                # (3.0f: the scores before the keys' add, re-scored in 3b)
             g.logits = g.part.with_keys(g.logits, g.z)
-        g.act = draw_outputs(g.logits, dice.rows(g.rows))
+        if g.draws_read:
+            g.act = draw_outputs(g.logits, dice.rows(g.rows))
+        else:                                                # (W-230: a group whose draws nobody reads: not drawn, its outputs 0)
+            g.act = torch.zeros((g.logits.shape[0], len(ACTION_DIMS)), dtype=torch.long, device=g.logits.device)
         g.own = g.act.clone()
     act = _place(N, groups, lambda g: g.act, None)
     any_part = any(g.part is not None for g in groups)

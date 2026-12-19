@@ -104,9 +104,11 @@ class NullSide:
     """The person's seat in the checks' one player (TorchSeats): draw30.frame needs every seat of the frame drawn by a group, and this
     seat is the real game's person, played by nobody here. Scores of zero (every value even odds), no memory, no part, no adds; its draws are
     thrown away (post() gives the row of no keys, no turn, no fire) and nothing of it reaches the game, which fills that seat from the real
-    game every frame."""
+    game every frame. Its group's draws are not read (draws_read False, W-230): draw30 does not draw them (its outputs 0); every number
+    of his is the same (tests/server/test_server_bugs.py: a recorded game played with and without)."""
 
     part, r, rfg, rf_read, fight_due, needs_xl, needs_pose, keep_on = None, 0.0, 0.0, False, False, True, True, True
+    draws_read = False                                       # (nothing reads its draws: draw30 leaves them out)
 
     def __init__(self, statement, dims, turn_mid, pitch_mid, device="cpu"):
         import torch

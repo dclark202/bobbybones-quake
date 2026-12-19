@@ -118,12 +118,15 @@ class GameDicePart:
             cnt = self._dice_cnt[sid] = np.zeros(self.n + self.M, np.int64)
         owners = np.asarray(owners, np.int64)
         occ = cnt[owners].copy()
-        if len(np.unique(owners)) != len(owners):            # (an owner twice: its second takes the next count)
+        ol = owners.tolist()
+        if len(set(ol)) != len(ol):                          # (an owner twice: its second takes the next count)
             seen = {}
-            for j, o in enumerate(owners.tolist()):
+            for j, o in enumerate(ol):
                 occ[j] += seen.get(o, 0)
                 seen[o] = seen.get(o, 0) + 1
-        np.add.at(cnt, owners, 1)
+            np.add.at(cnt, owners, 1)
+        else:                                                # (W-230: each owner once, the usual case: the same counts as np.add.at's)
+            cnt[owners] += 1
         return occ
 
     def _dice_arr(self, kind, site, seats=None, k=None, matches=None):

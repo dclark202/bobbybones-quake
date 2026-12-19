@@ -20,7 +20,10 @@ and of the trainer's rollout):
   ONE draw for every seat of both sides (draw30.frame: the part's adds where a save has one, the keys that will play by the game's finger
   rule, the turn and pitch through the dice at each save's own AIM_DICE_MEMORY_MS, fire); the held draw's target in place of the drawn
   one, the switch off (NO_SWITCH), the keep column. Then, as the numpy driver: the fight scores, the brain's answer, the clock, the movement
-  network's logits on a second legs_prep().
+  network's logits on a second legs_prep(), only on a frame whose step reads them (legs_read: some seat's switch to his legs on or
+  asked). (W-230) A side whose draws nothing reads (draws_read False: the server's person's seat) is not drawn (draw30's Group); each
+  statement is flattened once a frame (the server's two sides share his); the game's fight options (fight_feat()) are not asked: the
+  lever reads none of them, and the keep column (at most 7) never asks a fight option (FG_ASK).
 
 Per side, from its own save (rule 10): the network and its part (or none), HOLD_TARGETS, AIM_DICE_MEMORY_MS, the turn's opening g, the
 lever's LEV_G, the held draw's share and the pull's strength (the item picker's buffers). The game's per-player names are the arena's (its
@@ -50,7 +53,6 @@ import torch
 
 from teacher import belief as belief_
 from teacher import btoken
-from teacher import fight22
 from teacher import fightnet as fightnet_
 from teacher import head2 as head2_
 from teacher import seat30f
@@ -288,6 +290,8 @@ class TorchSide:
         self.f30 = self.net.plays_f30()                       # (3.0f) its side part plays: it reads the side tables (side30f.pack)
         self.n = 0
 
+    draws_read = True                                        # (W-230: his draws are played; draw30's Group draws them)
+
     # ---- the driver's calls
     @property
     def needs_xl(self):
@@ -458,6 +462,16 @@ class TorchSide:
             return TP.legs_fwd(self.net, x).cpu().numpy()
 
 
+def legs_read(env, a):
+    """(W-230; LEGS_IN) the coming step reads the movement network's logits (env.legs_lg): some seat's switch to his legs can be on after
+    its _legs_step (game/game_legs.py): asked on this frame (a's column LEGS_HEAD is 1) or on already (env.legs: it stays on while
+    legs_no < LEGS_OFF). Where neither, the step reads no row of them (no seat on his legs: legs_lg set to None unread), and the second
+    legs_prep() and the logits are not worked out. Never true for a save with NO_SWITCH (post() puts 0 in column 11 and his legs never
+    turn on) nor for the server's person's seat (NullSide.post gives 0)"""
+    import game_base3 as B
+    return bool((np.asarray(a)[:, B.LEGS_HEAD] == 1).any() or np.asarray(env.legs, bool).any())
+
+
 class TorchSeats:
     """the arena's driver for TorchSide sides (the draw one for all seats). sides: [(seats, side)] in the check's order (his side first);
     every random number from the seats' dice (the game's seat_dice: 3.0g G1a)"""
@@ -497,8 +511,6 @@ class TorchSeats:
         a = np.zeros((n, N_ACTIONS + 1), np.int64)
         a[:, -1] = -1
         kf_ = head2_.np_kf_end(env)
-        if hasattr(env, "fight_feat") and any(p.fight_due for _, p in self.sides):
-            fight22.reader_fx(env)                            # (as the numpy driver: the game's fight_feat() at a keep reading; the lever reads none of it)
         xlu_ = env.legs_prep()
         tab_ = np.asarray(env.tabsent, bool)                  # (3.0e, change 19: the targets that lead nowhere, made by the frame's observe())
         pz_, zz_ = btoken.pose_from_env(env, self.mp)
@@ -528,8 +540,13 @@ class TorchSeats:
                                       shots=None if shots_ is None else shots_[seats], alive=np.asarray(env.hp[:n])[seats] > 0,
                                       pad=seat30f.pad_belief(env, seats))   # (3.0g H3: the item picker's pads, his own item belief)
         grp = []
-        for i, (seats, pol) in enumerate(self.sides):
-            obs_ = pol.statement.flatten(groups)[seats]
+        flat = []                                             # (W-230: each statement's inputs flattened once a frame; the server's two
+        for i, (seats, pol) in enumerate(self.sides):        # sides share his)
+            full = next((f_ for st_, f_ in flat if st_ is pol.statement), None)
+            if full is None:
+                full = pol.statement.flatten(groups)
+                flat.append((pol.statement, full))
+            obs_ = full[seats]
             f30_ = getattr(pol, "f30", False)                 # (a side without a network, server/seat.py NullSide: no side tables)
             sk_ = {}                                          # (3.0f) his seats' tables; (S1b) with his own facts from his input vector, by name
             if f30_:                                          # (the one seat runner: the brain's placeholders filled, then packed)
@@ -539,7 +556,7 @@ class TorchSeats:
             lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats],
                              dice=dice.rows(torch.from_numpy(seats).to(self.dev)), **sk_)   # (his seats' dice: the held draw)
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r,
-                               f30=pol.net.f30 if f30_ else None))
+                               f30=pol.net.f30 if f30_ else None, draws_read=pol.draws_read))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():
             out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, dice, self.TT, self.PT,
@@ -581,7 +598,7 @@ class TorchSeats:
             env.brain_next_in(nx_)
         if clock is not None:
             clock()
-        if LEGS_IN:
+        if LEGS_IN and legs_read(env, a):                     # (W-230: the movement network's logits only where the step can read them)
             xl_ = env.legs_prep()
             lg_ = np.zeros((n, 17), np.float32)
             for i, (seats, pol) in enumerate(self.sides):
