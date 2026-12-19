@@ -4,13 +4,14 @@ the version named from the save's run, the public welcome, the frame-time file t
 
     python -m tests.server.test_plugins
 
-  the chat           no plugin file of server/plugin/ mentions "!aim", "!version" or "!weapons" (one aim, one version, no weapon dial)
+  the chat           no plugin file of server/plugin/ mentions "!aim" or "!weapons" (one aim, no weapon dial); "!version" only duelbot.py
+                     (the owner's word 2026-12-19, W-229: !version <default|rg>; its rules: tests/server/test_version.py)
   version name       duel_gru_3_0d is "3.0d" (ratings.version_of, the one rule duelbot and the brain's mind view read); duelbot's
                      bot_version() names the run of BOBBY_RUN before a brain is ready and the brain's run after
   bot_updated        BOBBY_UPDATED 2026-12-09 is said "9 Dec. 2026"; without it, the save's file date
   welcome and help   the welcome is the public server's: who he is, how to play (F3, maps), the leaderboard's lines, the project, the
                      Discord, "Current bot version: 3.0d (last updated ...)"; !help is HELP and the leaderboard's HELP; none names an aim
-                     level, a version switch or the weapon dial
+                     level, a version switch or the weapon dial on a server of one version (no BOBBY_SAVE_RG)
   timing.txt         2,400 frames make one line in the first repository's format (plugins/duelbot.py time_note at c4a9827), its numbers
                      the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms)
   ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
@@ -86,9 +87,11 @@ def main():
     tmp = tempfile.mkdtemp(prefix="qlbot2_test_plugins_")
     # ---- the chat
     files = sorted(f for f in os.listdir(PLUG) if f.endswith(".py"))
-    for word in ("!aim", "!version", "!weapons"):
+    for word in ("!aim", "!weapons"):
         hits = [f for f in files if word in open(os.path.join(PLUG, f), encoding="utf-8").read()]
         C.check(not hits, "no plugin file mentions {} ({} files read; in: {})".format(word, len(files), hits))
+    hits = [f for f in files if "!version" in open(os.path.join(PLUG, f), encoding="utf-8").read()]
+    C.check(hits == ["duelbot.py"], "!version is duelbot.py's only (W-229; in: {})".format(hits))
     eu = re.compile(r"both servers|both public servers|Both BobbyBones servers|\(US and EU\)|EU server is (up|live|open)")
     hits = [f for f in files if eu.search(open(os.path.join(PLUG, f), encoding="utf-8").read())]
     C.check(not hits, "no plugin file says a second (EU) server is live (in: {})".format(hits))
@@ -101,6 +104,7 @@ def main():
     os.utime(save, (1796819002.0, 1796819002.0))
     os.environ.update(BOBBY_RUN="duel_gru_3_0d", BOBBY_SAVE=save, LADDER_DIR=tmp)
     os.environ.pop("BOBBY_UPDATED", None)
+    os.environ.pop("BOBBY_SAVE_RG", None)                    # (a server of one version)
     import ratings
     import duelbot as DB
     import ladder as LD
@@ -113,7 +117,7 @@ def main():
     bot = DB.duelbot()
     C.check(not any(hasattr(bot, n) for n in ("cmd_aim", "set_aim", "aim_level", "aim_here", "aim", "aim_want")),
             "the plugin has no aim command, setting or answer")
-    C.check("aim" not in bot.commands and "version" not in bot.commands and "weapons" not in bot.commands,
+    C.check("aim" not in bot.commands and "weapons" not in bot.commands and "version" in bot.commands,
             "its chat commands: {}".format(bot.commands))
     C.check(bot.bot_version() == "3.0d", "bot_version() before a brain is ready: {} (BOBBY_RUN duel_gru_3_0d)".format(bot.bot_version()))
     bot.desc = dict(run="duel_gru_3_0d")

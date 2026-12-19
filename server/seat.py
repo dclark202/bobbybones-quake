@@ -13,13 +13,14 @@ One frame, in step()'s own order (game/game_step.py), with the real game in plac
   his respawn (the game's own _fresh) and every seat filled from the real game (place, speed, ground, view, health, armor, weapons, ammo,
   crouch); step's costs-and-sounds phase's clocks, jumps and teleports heard, the speed history; the trigger phase's shots (the real
   game's: a weapon's ammunition fell), the lightning gun's deafness, reloads, footsteps, hear(), note_noise(), note_shots(); the damage
-  phase from the game's counts of damage dealt (the dodge's marks, pain sounds, the damage per member, note_dealt, the flinch, the hit
-  feedback, the keep choice's clocks); the items (back: note_respawn; taken: the pickup sound, note_take, note_pickup, his target reached);
-  the dropped weapons and the projectiles in flight; the way's phase itself (_step_way_pay: the target given up, the hunt, the holding
-  places); deaths (note_death, the respawn wait) and the game's clock and score; the sight-and-hearing phase itself
-  (_step_sight_and_hearing); observe(). Then the network and the draw (TorchSeats.frame), and the action phases themselves
-  (_step_take_actions: his legs' switch, walk-and-jump, the fingers; _step_target: his target; _step_keys_mouse_and_weapon: his keys,
-  the mouse with its smoothing, the hand's limits and noise, the pad, the weapon key), whose result is the command sent to the game.
+  phase from the game's counters of damage dealt and taken (taken(): as the simulator books it) (the dodge's marks, pain sounds, the
+  damage per member, note_dealt, the flinch, the hit feedback, the keep choice's clocks); the items (back: note_respawn; taken: the
+  pickup sound, note_take, note_pickup, his target reached); the dropped weapons and the projectiles in flight; the way's phase
+  itself (_step_way_pay: the target given up, the hunt, the holding places); deaths (note_death, the respawn wait) and the game's
+  clock and score; the sight-and-hearing phase itself (_step_sight_and_hearing); observe(). Then the network and the draw
+  (TorchSeats.frame), and the action phases themselves (_step_take_actions: his legs' switch, walk-and-jump, the fingers; _step_target:
+  his target; _step_keys_mouse_and_weapon: his keys, the mouse with its smoothing, the hand's limits and noise, the pad, the weapon key),
+  whose result is the command sent to the game.
 
 What the real game does here and the simulator does differently is listed in docs/runs/3.0d/server/SERVER.md ("Differences from
 training") and DEVIATIONS.md."""
@@ -352,17 +353,20 @@ class ServerGame:
         env.hear(noisy | footstep, foot=footstep & ~noisy)
         env.note_noise(shot, hop, ground & (np.hypot(env.state[:, 3], env.state[:, 4]) > E.HF_STEP_SPEED) & ~env.duck)
         env.note_shots(shooters)
-        # ---- step's _step_damage_pay, from the game's counts of the damage each dealt (in a duel: to the other)
+        # ---- step's _step_damage_pay, from the game's counters of the damage each dealt (in a duel: to the other) and took (taken())
         dealt = np.zeros(n, np.float32)
-        taken = np.zeros(n, np.float32)
+        dmg_taken = np.zeros(n, np.float32)
         if prev is not None:
             for i in range(2):
                 dealt[i] = max(0.0, float(S[i]["dmg_dealt"]) - float(prev["dmg_dealt"][i]))
-                if alive[i] and not respawned[i] and self.alive[i]:
-                    taken[i] = max(0.0, float(prev["stack"][i]) - float(max(0, S[i]["health"]) + S[i]["armor"]))
+            arrived = np.linalg.norm(env.state[:, :3] - state_before[:, :3], axis=1) > 200     # (a teleport, as step's)
+            for i in range(2):
+                if self.alive[i]:                            # (alive on the last frame: the hit that kills him counts, a body's do not)
+                    dmg_taken[i], tele = self.taken(S[i], prev["seats"][i], float(dealt[i ^ 1]), bool(arrived[i ^ 1]) and not alive[i])
+                    if tele:                                 # (a telefrag: the arriver's hit of the victim's whole stack and one, as step's)
+                        dealt[i ^ 1] += dmg_taken[i]
         enemy_dmg = dealt[seats ^ 1]                          # what the other dealt him
         hit_by_enemy = enemy_dmg > 0
-        dmg_taken = np.maximum(taken, enemy_dmg)
         env.dg_fire = shot & ((shot_w == E.LG) | (shot_w == E.RG))
         env.dg_fire_lg = shot & (shot_w == E.LG)
         env.dg_lghit = np.zeros(n, np.float32)
@@ -463,15 +467,14 @@ class ServerGame:
         pitch = float(np.clip(float(env.pitch[0]) * level_pull + float(rec.pitch_turn[0]), -89.0, 89.0))   # (step's _step_move: the view)
         yaw = (float(env.yaw[0]) + float(rec.yaw_turn[0]) + 180.0) % 360.0 - 180.0
         weapon = int(env.weapon[0])
-        self.want_w = (weapon, self.want_w[1])
+        self.chose(weapon)
         dead = not alive[0]
         self.sent_up = 0 if dead else int(moves[2])
         if dead:                                             # (waiting to respawn: he presses nothing; the game wants a press of fire)
             cmd = (0, 0, 0, int(now * 4) % 2, 0, 0.0, 0.0)
         else:
             cmd = (int(moves[0]), int(moves[1]), int(moves[2]), 1 if fire else 0, int(QLNUM[self.weapons[weapon]]), pitch, yaw)
-        self.prev = dict(ammo=env.ammo.copy(), dmg_dealt=[float(p["dmg_dealt"]) for p in S], kills=[int(p["kills"]) for p in S],
-                         stack=[float(max(0, p["health"]) + p["armor"]) for p in S])
+        self.prev = dict(ammo=env.ammo.copy(), dmg_dealt=[float(p["dmg_dealt"]) for p in S], kills=[int(p["kills"]) for p in S], seats=S)
         self.alive = alive
         self.first = False
         return dict(cmd=cmd, a=a, logits=logits, groups=groups, events=events, visible=bool(np.asarray(env.visible)[0]),
@@ -487,12 +490,12 @@ class ServerGame:
         return rec
 
     def fill(self, i, p):
-        """seat i from the real game: place, speed, on the ground, view, health, armor, the weapon in hand (his: held()), weapons, ammo, crouch"""
+        """seat i from the real game: place, speed, on the ground (the game's own: groundEntityNum is not ENTITYNUM_NONE, as the
+        simulator's qsim_get), view, health, armor, the weapon in hand (his: held()), weapons, ammo, crouch"""
         env, E = self.env, self.E
         pos = np.asarray(p["pos"], np.float32)
         vel = np.asarray(p["vel"], np.float32)
-        floor = env.w.rays(pos[None], np.array([[0, 0, -1.0]], np.float32), 30.0)[0, 0] < 1
-        ground = 1.0 if (abs(float(vel[2])) < 1 and floor) else 0.0
+        ground = 1.0 if p["ground"] else 0.0
         pitch, yaw = float(p["view"][0]), float(p["view"][1])
         env.state[i] = [*pos, *vel, ground, yaw]
         env.yaw[i], env.pitch[i] = yaw, pitch
@@ -506,10 +509,48 @@ class ServerGame:
         if p.get("ducked") is not None:
             env.duck[i] = bool(p["ducked"])
 
+    def taken(self, p, q, enemy, telefrag):
+        """the damage a seat took this frame as the simulator books it (step's damage_book dmg_taken: every hit at its full value, the
+        armor's share in it, his own splash, lava and slime, a telefrag; never a fall nor the tick-down above 100), from the real game
+        (p: this frame's seat, q: the last frame's; enemy: the other's counter of damage dealt this frame; telefrag: he died as the
+        other arrived by a teleporter) -> (damage, a telefrag).
+        The game's counter of damage taken (the minqlx stats' damage_taken) counts every hit by the other, lava and slime, falls and a
+        telefrag, the armor's share in, and never his own splash nor the tick-down; on the hit that kills him it counts only the stack he
+        had, where the other's counter of damage dealt counts the hit's whole value (tests/server/test_server_bugs.py; the probe of
+        WORKLOG W-S07). So: the other's hit at its whole value; the rest of the counter is the world's, kept in lava or slime, a telefrag
+        (the stack and one, the other's hit), else a fall and not counted; his own splash is what his health and armor lost beyond the
+        counter and the tick-down (one a second from each of health and armor above 100; a pickup on the same frame hides as much).
+        A seat the game takes out of play without a death (its count of deaths not risen: the reset at a match's countdown, where
+        health, place and weapon go to 0) took nothing"""
+        if not p["alive"] and int(p["deaths"]) <= int(q["deaths"]):
+            return 0.0, False
+        c = max(0.0, float(p["dmg_taken"]) - float(q["dmg_taken"]))
+        h0, a0, h1, a1 = float(q["health"]), float(q["armor"]), float(p["health"]), float(p["armor"])
+        tick = float(h0 > 100 and h1 < h0) + float(a0 > 100 and a1 < a0)
+        own = max(0.0, (max(0.0, h0) + a0) - (max(0.0, h1) + a1) - c - tick)
+        world = max(0.0, c - enemy)
+        if world > 0 and not self.in_liquid(q["pos"], p["pos"]):
+            if telefrag and enemy <= 0:
+                return max(0.0, h0) + a0 + 1.0, True
+            world = 0.0                                      # (a fall: the simulator keeps falls out of the damage taken)
+        return enemy + world + own, False
+
+    def in_liquid(self, *places):
+        """any of these places (a player's origin) with his feet in lava or slime (the contents one unit above his box's bottom, as the
+        simulator's _step_telefrags_falls_lava)"""
+        E = self.E
+        pts = np.array([[x, y, z + float(E.MINS[2]) + 1.0] for x, y, z in places], np.float32)
+        return bool(((self.env.w.contents_n(pts) & (E.C_LAVA | E.C_SLIME)) != 0).any())
+
+    def chose(self, weapon):
+        """his weapon chosen this frame (the game's index): kept with the count of frames the game has disagreed with it (held()); a new
+        choice starts the count again"""
+        self.want_w = (int(weapon), self.want_w[1] if weapon == self.want_w[0] else 0)
+
     def held(self, real):
         """(first repository plugins/duelbot.py held(), as 3.0c's server) the weapon he has chosen, as the game shows it in the simulator
         (where a switch is at once, the reload apart); the game's own weapon when nothing was chosen, the chosen one is not owned, or the
-        game has disagreed for over a second (80 frames)"""
+        game has disagreed with this choice for over two seconds (80 frames at 40 a second; the count starts again with each new choice)"""
         want, since = self.want_w
         if want is None:
             want = real
@@ -521,23 +562,24 @@ class ServerGame:
 
     def sync_items(self, snap):
         """the items from the real game (step's _items_respawn: one that came back is heard; the clocks; the pickups by the nearer player)
-        and the dropped weapons (the game removes one 30 s after it fell) -> [(seat, item, class)] taken this frame"""
+        and the dropped weapons (the game's dropped flag, FL_DROPPED_ITEM: a weapon a dead player left, removed 30 s after it fell) ->
+        [(seat, item, class)] taken this frame. A dropped item is never one of the map's items; a map's item entity is bound once to his
+        game's item of the same class within 40 units, or to none (bind_item)"""
         env, E = self.env, self.E
         now_ms = int(snap["items_now_ms"])
         taken, drops = [], []
         dropped = {"weapon_rocketlauncher": E.RL, "weapon_railgun": E.RG, "weapon_lightning": E.LG, "weapon_shotgun": E.SG,
                    "weapon_grenadelauncher": E.GL, "weapon_plasmagun": E.PG, "weapon_hmg": E.HMG}
         if env.nI:
-            for num, cls, x, y, z, up, back_ms in snap["items"]:
+            for num, cls, x, y, z, up, back_ms, is_drop in snap["items"]:
                 up = bool(up)
-                if up and cls.startswith("weapon_") and 0 < back_ms - now_ms <= 30500:
-                    if cls in dropped:
-                        drops.append((dropped[cls], (x, y, z), (back_ms - now_ms) / 1000.0))
+                if is_drop:
+                    if up and cls in dropped:
+                        drops.append((dropped[cls], (x, y, z), max(0.0, (back_ms - now_ms) / 1000.0)))
                     continue
                 k = self.item_ent.get(num)
                 if k is None:
-                    d = np.linalg.norm(env.item_pos - np.array([x, y, z], np.float32), axis=1)
-                    k = self.item_ent[num] = int(d.argmin()) if d.min() < 40 else -1
+                    k = self.item_ent[num] = self.bind_item(cls, (x, y, z))
                 if k >= 0:
                     if up and not env.item_up[0, k] and self.item_was.get(num) is not None:
                         env.note_respawn(k, np.arange(env.n))
@@ -555,6 +597,18 @@ class ServerGame:
             env.drop_t[0, j] = t_
             env.drop_kn[:, j] = True                         # (in a duel each knows of the death that left it: his own, or his frag)
         return taken
+
+    def bind_item(self, cls, pos):
+        """the item of his game that a map's item entity of the real game is (class cls at pos): the nearest of the same class (its
+        ITEM_DEFS entry) within 40 units; -1 when there is none (a class his game does not have, or none of it there)"""
+        env = self.env
+        spec = self.E.ITEM_DEFS.get(cls)
+        same = np.array([tuple(d) == tuple(spec) for d in env.item_def], bool) if spec is not None else np.zeros(env.nI, bool)
+        if not same.any():
+            return -1
+        d = np.linalg.norm(env.item_pos - np.array(pos, np.float32), axis=1)
+        d[~same] = np.inf
+        return int(d.argmin()) if d.min() < 40 else -1
 
     def pickup(self, seat, item):
         """seat took item (step's _items_pickups, what it does for the inputs): the pickup's sound, note_take, the mega's or red armor's

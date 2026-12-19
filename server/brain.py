@@ -54,8 +54,16 @@ def read_msg(f):
 
 
 def write_msg(f, obj):
+    """one message (4 bytes of length, the pickle), written whole: a write that takes only part of it is followed by the rest (a raw
+    or non-blocking file may write less than it is given; a buffered one writes all of it in one call, as before)"""
     body = pickle.dumps(obj, protocol=4)
-    f.write(struct.pack(">I", len(body)) + body)
+    data = memoryview(struct.pack(">I", len(body)) + body)
+    while len(data):
+        n = f.write(data)
+        if n is None:                                        # (a non-blocking file that could take nothing now: the same bytes again)
+            time.sleep(0.001)
+            continue
+        data = data[n:]
     f.flush()
 
 

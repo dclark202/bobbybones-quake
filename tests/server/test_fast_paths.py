@@ -170,8 +170,8 @@ def server_frames(g):
         return dict(id=i, alive=True, pos=[float(v) for v in pos], vel=[0.0, 0.0, 0.0], view=[0.0, (90.0 * i + 3.0 * k) % 360.0 - 180.0],
                     health=125, armor=0, weapon=5, has={n: n in ("rl", "mg", "g") for n in names},
                     ammo={n: (10 if n == "rl" else 100 if n == "mg" else 0) for n in names}, ducked=False, buttons=0, up=0, score=0, kills=0,
-                    deaths=0, dmg_dealt=0)
-    items = [(100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0) for k in range(env.nI)]
+                    deaths=0, dmg_dealt=0, dmg_taken=0, ground=True)
+    items = [(100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0, False) for k in range(env.nI)]
     count = [0]
 
     def frame():

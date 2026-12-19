@@ -17,6 +17,10 @@
 #   DATA_ROOT  the data folder, absolute (default: the main checkout's data/, found by git: a worktree has none); it holds game/ (the
 #              walking maps and their tables, mounted read-only), the save and the server's data folder
 #   SAVE       the network, absolute (default $DATA_ROOT/runs/duel_gru_3_0d/policy.pt); BOBBY_RUN is its folder's name
+#   SAVE_RG    the second version, the rail specialist (!version rg, owner 2026-12-19, WORKLOG W-229), absolute (default
+#              $DATA_ROOT/exploiters/ex_3.0_2/policy_u260.pt: ex_3.0_2 at update 260); its run (BOBBY_RUN_RG, the version's name on the
+#              board) is its folder's name. SAVE_RG=none: one version only. The default missing: one version, said; a SAVE_RG given and
+#              missing: refused. Mounted at /save/rg.pt; BOBBY_UPDATED_RG as BOBBY_UPDATED (default its file date)
 #   DATA       the server's data folder, absolute (default $DATA_ROOT/duellive_<the run>): the game's and minqlx's logs, the plugins'
 #              files (the ladder, the bans, the brain's logs); mounted at /tmp/practice, where the ladder and the plugin read it
 #   NAME (qlduel), PORT (27970), HOSTNAME_QL (local default "BobbyBones playtest"; required with PUBLIC=1), QLX_OWNER (else read
@@ -39,6 +43,17 @@ fi
 DATA_ROOT="${DATA_ROOT:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/data}"
 SAVE="${SAVE:-$DATA_ROOT/runs/duel_gru_3_0d/policy.pt}"
 RUN="$(basename "$(dirname "$SAVE")")"
+RG_DEFAULT="$DATA_ROOT/exploiters/ex_3.0_2/policy_u260.pt"
+if [ "${SAVE_RG:-}" = "none" ]; then SAVE_RG=""
+elif [ -z "${SAVE_RG:-}" ]; then
+    if [ -f "$RG_DEFAULT" ]; then SAVE_RG="$RG_DEFAULT"; else echo "no rail specialist's save at $RG_DEFAULT: one version (SAVE_RG to give one)"; fi
+else
+    [ -f "$SAVE_RG" ] || { echo "REFUSED: no save at SAVE_RG=$SAVE_RG"; exit 1; }
+fi
+RUN_RG="$([ -n "$SAVE_RG" ] && basename "$(dirname "$SAVE_RG")" || true)"
+RG_ARGS=()
+[ -z "$SAVE_RG" ] || RG_ARGS=(-e BOBBY_SAVE_RG=/save/rg.pt -e BOBBY_RUN_RG="$RUN_RG" -e BOBBY_UPDATED_RG="${BOBBY_UPDATED_RG:-}"
+                              -v "$(winpath "$SAVE_RG"):/save/rg.pt:ro")
 DATA="${DATA:-$DATA_ROOT/duellive_$RUN}"
 NAME="${NAME:-qlduel}"; PORT="${PORT:-27970}"
 if [ "$PUBLIC" = "1" ]; then                                  # (an exact 1: Windows sets PUBLIC to a folder)
@@ -77,9 +92,9 @@ fi
 docker run -d --name "$NAME" --label qlbot2.start=server/start.sh "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_OWNER" -e DUEL_MIND=1 \
     -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" -e BOBBY_UPDATED="${BOBBY_UPDATED:-}" \
     -p "$PORT:$PORT/udp" -v "$(winpath "$DATA"):/tmp/practice" -v "$(winpath "$DATA_ROOT/game"):/qlbot2data:ro" \
-    -v "$(winpath "$SAVE"):/save/policy.pt:ro" \
+    -v "$(winpath "$SAVE"):/save/policy.pt:ro" "${RG_ARGS[@]}" \
     "$IMAGE" +set net_port "$PORT" +set sv_master "$LISTED" +set sv_hostname "$HOST_NAME" +set g_password "${PASSWORD:-}" >/dev/null
-echo "container $NAME from $IMAGE: port $PORT, map $MAP, $([ "$LISTED" = 1 ] && echo "listed as \"$HOST_NAME\"" || echo unlisted), $([ -n "$PASSWORD" ] && echo "a password" || echo "no password"); run $RUN; data $DATA"
+echo "container $NAME from $IMAGE: port $PORT, map $MAP, $([ "$LISTED" = 1 ] && echo "listed as \"$HOST_NAME\"" || echo unlisted), $([ -n "$PASSWORD" ] && echo "a password" || echo "no password"); run $RUN$([ -n "$SAVE_RG" ] && echo ", !version rg: $RUN_RG ($SAVE_RG)"); data $DATA"
 for i in $(seq 1 60); do                                     # (the lines this start wrote: the log is kept across starts)
     tail -n +"$((LOG0 + 1))" "$DATA/duelbot.log" 2>/dev/null | grep -q "brain ready\|brain failed" && break
     sleep 3

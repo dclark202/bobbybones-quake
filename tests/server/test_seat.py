@@ -64,9 +64,10 @@ def main():
         return dict(id=i, alive=True if i == 0 else alive1[0], pos=[float(v) for v in pos], vel=[0.0, 0.0, 0.0], view=[0.0, 90.0 * i],
                     health=125 if (i == 0 or alive1[0]) else -20, armor=0, weapon=5,
                     has={n: n in ("rl", "mg", "g") for n in names}, ammo={n: (10 if n == "rl" else 100 if n == "mg" else 0) for n in names},
-                    ducked=False, buttons=0, up=0, score=kills[i], kills=kills[i], deaths=0, dmg_dealt=0)
+                    ducked=False, buttons=0, up=0, score=kills[i], kills=kills[i], deaths=0, dmg_dealt=0, dmg_taken=0, ground=True)
     near = int(np.argmin(np.linalg.norm(env.item_pos - p0[None], axis=1)))
-    items = [[100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0] for k in range(env.nI)]
+    cls_of = {v: k for k, v in E.ITEM_DEFS.items()}              # (each map item as the game names its class)
+    items = [[100 + k, cls_of[tuple(env.item_def[k])], *[float(v) for v in env.item_pos[k]], True, 0, False] for k in range(env.nI)]
     t = [1000.0]
 
     def frame(forced=None, item_down=None):
@@ -99,7 +100,7 @@ def main():
     took = frame(forced=row, item_down=near)
     C.check(float(env.v02_took[0, near]) < 0.1 and took_before > 1.0,
             "an item taken next to him is his pickup: since he took it {:.2f} s (was {:.0f})".format(float(env.v02_took[0, near]), took_before))
-    C.check(before["pickups"] == [] and took["pickups"] == [(0, "item_armor_shard")],
+    C.check(before["pickups"] == [] and took["pickups"] == [(0, items[near][1])],
             "the frame's pickups: none before, his own of the item then ({} / {})".format(before["pickups"], took["pickups"]))
     alive1[0] = False
     kills[0] = 1
