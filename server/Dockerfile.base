@@ -1,0 +1,47 @@
+# (W-230) The game server's base image: everything of the image that does not change with this repository's code, built once and
+# kept until this file, the pinned libraries or minqlx's source change. server/start.sh tags it qlbot-base:<fingerprint> (the first 12
+# hex of sha256 over git ls-tree of this file, server/requirements.*.txt and server/minqlx at the commit) and builds the code image
+# (server/Dockerfile) on it; the target "build" (the compiler) is tagged qlbot-build:<fingerprint> and compiles the code image's engine.
+#   - the Quake Live dedicated server (Steam app 349090, anonymous login), fetched by steamcmd in a stage of its own (steamcmd itself
+#     stays out of the image);
+#   - minqlx built from the patched source in server/minqlx/ (carried from the first repository at c4a9827: upstream fbdd915 with
+#     the bot control, the item placing, the bot listed as a player and the 11-30 hang fixes), against the image's one Python;
+#   - one Python for minqlx's plugins and the brain: 3.12.7 of the official python:3.12.7-slim-bookworm image (settings/
+#     interpreter.toml), with the libraries of server/requirements.base.txt (numpy 2.0.2, scipy 1.13.1; redis, requests and pyzmq
+#     for minqlx and the ladder) and server/requirements.torch.txt (torch 2.7.1, the CPU build of the version the trainer ran), every
+#     one pinned and installed without dependencies of its own choosing (pip check after);
+#   - procps (the watchdog's pgrep).
+# Pinned: the two images by digest, the libraries by version. Not pinned: Debian's packages (procps; gcc, make, libc6-dev in the
+# compiler; curl and the 32-bit libraries for steamcmd: bookworm's current ones at the build) and the game's own files (Steam serves
+# the app's one public build).
+# The context is git archive of this file's inputs (server/start.sh):
+#   git archive HEAD server/Dockerfile.base server/requirements.base.txt server/requirements.torch.txt server/minqlx \
+#       | docker build -f server/Dockerfile.base -t qlbot-base:<fingerprint> -
+
+# The game server, by steamcmd (32-bit: its libraries)
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS ql
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl lib32gcc-s1 lib32stdc++6 \
+ && mkdir -p /opt/steamcmd && curl -sSL https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz | tar -xz -C /opt/steamcmd \
+ && { /opt/steamcmd/steamcmd.sh +force_install_dir /ql +login anonymous +app_update 349090 validate +quit \
+      || /opt/steamcmd/steamcmd.sh +force_install_dir /ql +login anonymous +app_update 349090 validate +quit; } \
+ && test -x /ql/qzeroded.x64 && test -f /ql/baseq3/pak00.pk3
+
+# The compiler (qlbot-build:<fingerprint>): minqlx here, the engine in the code image's first stage
+FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d AS build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc make libc6-dev
+COPY server/minqlx /src/minqlx
+RUN cd /src/minqlx && make && ls bin/minqlx.x64.so bin/minqlx.zip
+
+FROM python:3.12.7-slim-bookworm@sha256:60d9996b6a8a3689d36db740b49f4327be3be09a21122bd02fb8895abb38b50d AS base
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+COPY server/requirements.base.txt server/requirements.torch.txt /tmp/req/
+RUN apt-get update && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/* \
+ && python3 -c "import sys; assert sys.version.split()[0] == '3.12.7', sys.version" \
+ && pip install --no-cache-dir --no-deps -r /tmp/req/requirements.base.txt \
+ && pip install --no-cache-dir --no-deps -r /tmp/req/requirements.torch.txt --index-url https://download.pytorch.org/whl/cpu \
+ && pip check && rm -rf /tmp/req \
+ && python3 -c "import numpy, scipy, torch, redis, requests, zmq; print(numpy.__version__, scipy.__version__, torch.__version__, redis.__version__, requests.__version__, zmq.__version__)"
+COPY --from=ql /ql /ql
+COPY --from=build /src/minqlx/bin/minqlx.x64.so /src/minqlx/bin/minqlx.zip /ql/
+COPY --from=build --chmod=755 /src/minqlx/bin/run_server_x64_minqlx.sh /ql/
+ENV QLBOT2_QSIM=/opt/qlbot2/libqsim.so QLBOT2_DATA=/qlbot2data
