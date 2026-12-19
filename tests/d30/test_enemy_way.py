@@ -10,7 +10,8 @@ would give it):
 - his inputs 'chosen way: travel time' and 'next step' equal what the ways' table (game/ways_between.py, on the field his ways come
   from) gives for that pair: its seconds, its first step (the pad's plate or the teleporter's entrance where the step goes through one:
   a map where the first step does is looked for and tested);
-- the movement network's inputs (legs_prep, its own field) hold the seconds and the first step of its own ways' table;
+- the movement network's inputs (legs_prep, its own field) hold the seconds and the first step of its own ways' table (through a jump pad
+  the plate until the pad has thrown him, then the landing);
 - with ENEMY_WAY off for the seat: the travel time is the old one (the item or holding place nearest in seconds to the believed place);
 - sight: two seats hunt each other in view, one with ENEMY_WAY on and one off: the first arrives and hunts on, the second's hunt is done;
   then the enemy dies and the first's hunt ends."""
@@ -30,6 +31,7 @@ def one_map(name, out, seed=3):
     C.setup()
     import numpy as np
     from tests.names import game as T
+    import movement_nav as MN
     import ways_between as WB
     from enemy_way import _LinkTable
     G = T.E()
@@ -142,8 +144,11 @@ def one_map(name, out, seed=3):
                 d = np.asarray(Lf.nodes[sl], np.float64) - pos0
                 y = np.radians(float(env.yaw[0]))
                 want_wp = np.array([np.cos(y) * d[0] + np.sin(y) * d[1], -np.sin(y) * d[0] + np.cos(y) * d[1], d[2]]) / 512.0
-                via_l, _, _, _ = _LinkTable(Lf).look(np.array([al]), np.array([sl]))
-                if not np.isnan(via_l[0, 0]):
+                via_l, _, _, kind_l = _LinkTable(Lf).look(np.array([al]), np.array([sl]))
+                # (a pad that has thrown him: the waypoint is where the step takes him, movement_nav.pad_thrown: W-234)
+                thrown = not np.isnan(via_l[0, 0]) and int(kind_l[0]) == 1 and bool(MN.pad_thrown(
+                    env.state[0:1, :3], env.state[0:1, 5], env.state[0:1, 6], via_l, np.asarray(Lf.nodes[[sl]]))[0])
+                if not np.isnan(via_l[0, 0]) and not thrown:
                     d = via_l[0].astype(np.float64) - pos0
                     want_wp = np.array([np.cos(y) * d[0] + np.sin(y) * d[1], -np.sin(y) * d[0] + np.cos(y) * d[1], d[2]]) / 512.0
                 chk(abs(phi - want_phi) < 1e-3 * max(1.0, want_phi) and np.allclose(x[4:7], want_wp, atol=2e-3),

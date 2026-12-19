@@ -46,15 +46,13 @@ BIG = ("MH", "RA", "YA", "RL", "RG", "LG")
 def own_foot(F):
     """the test's own on-foot links: {point: set(points)} over live points"""
     import numpy as np
-    with open(F.nav_path, encoding="utf-8") as f:
-        tele = {(int(e[0]), int(e[1])) for e in json.load(f)["edges"] if e[3] == "tele"}
     jl = getattr(F, "_jl", None) or {}
     dead = np.asarray(F.dead, bool)
     nb = {}
     for u in range(len(F.nodes)):
         for e in F.radj[u]:
             v = int(e[0])
-            if v == u or dead[u] or dead[v] or (v, u) in tele or (v, u) in F._enter or (v, u) in jl:
+            if v == u or dead[u] or dead[v] or (v, u) in F._enter or (v, u) in jl:
                 continue
             nb.setdefault(u, set()).add(v)
             nb.setdefault(v, set()).add(u)

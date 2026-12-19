@@ -1,24 +1,8 @@
-"""Nav graph loading and RouteField (from game_base3)."""
+"""RouteField, the main route's ways over the map's walking graph (from game_base3)."""
 from game_base3_instr import *  # noqa: F401,F403
 
 def _phi(x):
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
-
-
-_NAV_JSON_CACHE = [None, None, None]
-
-
-def _load_nav_json(nav_path):
-    """1-entry cache for nav_<map>_sim.json so DuelEnv + RouteField parse it once per map load instead of 4-5x."""
-    try:
-        mt = os.stat(nav_path).st_mtime_ns
-    except OSError:
-        mt = None
-    if _NAV_JSON_CACHE[0] != nav_path or _NAV_JSON_CACHE[1] != mt:
-        with open(nav_path, encoding="utf-8") as f:
-            _NAV_JSON_CACHE[:] = [nav_path, mt, json.load(f)]
-    g = _NAV_JSON_CACHE[2]
-    return dict(g, edges=list(g["edges"])) if "edges" in g else dict(g)
 
 
 class RouteField:
@@ -26,102 +10,19 @@ class RouteField:
     Plain numpy (the Anaconda Python's scipy is broken): the nearest graph point comes from a table over a grid."""
     CELL = 32.0
 
-    def __init__(self, nav_path, goals, pads=(), teles=(), avoid=None, starts=None, drop=None, tele_far=None):
-        """avoid: a flag per point of the walking map; no way leads into or out of a flagged point (lava, see LAVA).
-        starts: the map's spawn points; the points none of them reaches are dead as well. drop: links to
-        leave out, as (from, to). tele_far: a teleporter link costs the walk to its entrance, and one that starts
-        further than this from the entrance is left out (the walking map has such links from 360 to 410
-        units away at 0.1 s; the way then "teleported" out of Cure's pool and the walker swam at its wall)."""
+    def __init__(self, nav_path, goals, graph):
+        """graph: the map's walking graph (map_graph.graph), whose links and dead points this field finds its ways on"""
         import heapq
-        nav = _load_nav_json(nav_path)
         self.nav_path = nav_path
-        self.nodes = np.array(nav["nodes"], np.float32)
+        self.nodes, self.dead = graph.nodes, graph.dead
         n_nodes = len(self.nodes)
-        self.dead = np.zeros(n_nodes, bool) if avoid is None else np.asarray(avoid, bool).copy()
-        if drop:
-            nav["edges"] = [link for link in nav["edges"] if (link[0], link[1]) not in drop]
-        tele_walk_s = {}
-        if tele_far is not None and len(teles):
-            entrances = np.array([tele_in for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
-            exits = np.array([tele_out for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
-            kept_links = []
-            for link in nav["edges"]:
-                if link[3] == "tele":
-                    tele = int(_norm(exits - self.nodes[link[1]], axis=1).argmin())
-                    if _norm(exits[tele] - self.nodes[link[1]]) < 150.0:
-                        entrance_units = float(_norm(entrances[tele] - self.nodes[link[0]]))
-                        if entrance_units > tele_far:
-                            continue
-                        tele_walk_s[(link[0], link[1])] = entrance_units / 320.0
-                kept_links.append(link)
-            nav["edges"] = kept_links
-        if starts is not None and len(starts):
-            live_links = [link for link in nav["edges"] if not (self.dead[link[0]] or self.dead[link[1]])]
-            forward = [[] for _ in range(n_nodes)]
-            for from_node, to_node, link_s, link_kind in live_links:
-                forward[from_node].append(to_node)
-                if link_kind == "walk" and abs(self.nodes[from_node][2] - self.nodes[to_node][2]) < 18:
-                    forward[to_node].append(from_node)
-            for pad_pos, pad_dest in pads:                               # (the pads' links, as they are added below)
-                flat_dist = np.hypot(self.nodes[:, 0] - pad_pos[0], self.nodes[:, 1] - pad_pos[1])
-                landing = int(_norm(self.nodes - np.asarray(pad_dest, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
-                for node in np.nonzero((flat_dist < 130) & (np.abs(self.nodes[:, 2] - pad_pos[2]) < 48))[0]:
-                    forward[int(node)].append(landing)
-            reached = np.zeros(n_nodes, bool)
-            live_nodes_pos = np.where(self.dead[:, None], 1e9, self.nodes)
-            to_visit = [int(_norm(live_nodes_pos - np.asarray(spawn_pos, np.float32), axis=1).argmin()) for spawn_pos in starts]
-            for start in to_visit:
-                reached[start] = True
-            while to_visit:
-                visiting = to_visit.pop()
-                for onward in forward[visiting]:
-                    if not reached[onward] and not self.dead[onward]:
-                        reached[onward] = True
-                        to_visit.append(onward)
-            self.dead |= ~reached
-        avoid = self.dead if self.dead.any() else None
-        links_in, linked_pairs = [[] for _ in range(n_nodes)], set()
-        enter = {}                                            # a link that is entered somewhere: (from, to) -> that place
+        links_in = [[] for _ in range(n_nodes)]
+        enter = graph.enter                                   # a link that is entered somewhere: (from, to) -> that place
         special = set()                                       # the links that are not plain walking (a jump, a drop, a teleporter, a pad)
-        tele_entrances = np.array([tele_in for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
-        tele_exits = np.array([tele_out for tele_in, tele_out in teles], np.float32).reshape(-1, 3)
-        if avoid is not None and np.any(avoid):
-            nav["edges"] = [link for link in nav["edges"] if not (avoid[link[0]] or avoid[link[1]])]
-        for from_node, to_node, link_s, link_kind in nav["edges"]:
-            link_units = float(_norm(self.nodes[from_node] - self.nodes[to_node]))
-            links_in[to_node].append(
-                (
-                    from_node,
-                    (
-                        0.1 + tele_walk_s.get((from_node, to_node), 0.0)
-                        if link_kind == "tele"
-                        else (link_units / 320.0 if link_kind == "walk" else max(link_s, link_units / 900.0))
-                    ),
-                )
-            )
-            linked_pairs.add((from_node, to_node))
+        for from_node, to_node, link_s, link_kind in graph.links:
+            links_in[to_node].append((from_node, link_s))
             if link_kind != "walk":
                 special.add((from_node, to_node))
-            if link_kind == "tele" and len(tele_entrances):   # a teleporter: the entrance of the one that comes out at the link's end
-                tele = int(_norm(tele_exits - self.nodes[to_node], axis=1).argmin())
-                if _norm(tele_exits[tele] - self.nodes[to_node]) < 150.0:
-                    enter[(from_node, to_node)] = tele_entrances[tele]
-        for from_node, to_node, link_s, link_kind in nav["edges"]:     # flat walking works both ways
-            if (
-                link_kind == "walk"
-                and (to_node, from_node) not in linked_pairs
-                and abs(self.nodes[from_node][2] - self.nodes[to_node][2]) < 18
-            ):
-                links_in[from_node].append((to_node, float(_norm(self.nodes[from_node] - self.nodes[to_node])) / 320.0))
-        for pad_pos, pad_dest in pads:              # jump pads: from the plate to where it throws him
-            # (the builder's walkers get thrown off the plate: link from the floor round it)
-            flat_dist = np.hypot(self.nodes[:, 0] - pad_pos[0], self.nodes[:, 1] - pad_pos[1])
-            on_plate = np.nonzero((flat_dist < 130) & (np.abs(self.nodes[:, 2] - pad_pos[2]) < 48))[0]
-            landing = int(_norm(self.nodes - np.asarray(pad_dest, np.float32) + np.array([0, 0, 100.0], np.float32), axis=1).argmin())
-            for node in on_plate:
-                links_in[landing].append((int(node), 1.2 + float(flat_dist[node]) / 320.0))
-                enter.setdefault((int(node), landing), np.asarray(pad_pos, np.float32))      # a jump pad: its plate
-                special.add((int(node), landing))
         self.radj = links_in
         axis_weight = np.array([1, 1, 2.0], np.float32)                 # vertical distance counts double
         self.lo = self.nodes.min(0) - 64.0

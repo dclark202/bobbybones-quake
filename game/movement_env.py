@@ -50,16 +50,7 @@ class MoveEnv(_MoveHelperMixin):
         self.n_plain = len(goals)                              # (the goals of the plain tries and of the jumps' tries end here)
         if self.arrive_p > 0:                                  # the places to stand at, as goals after them
             goals = goals + arrive_points(self.w, nav_path, os.path.splitext(os.path.basename(bsp))[0], self.v14)
-        self.field = NavField(
-            nav_path,
-            goals,
-            world=self.w,
-            hazard=self.v14,
-            starts=spawn_pts if self.v14 else None,
-            drop=shut_teleports(self.w, nav_path) if self.v14 else None,
-            tele=teleports(self.w) if self.v14 else None,
-            jumps=self.jumps,
-        )
+        self.field = NavField(goals, MG.graph(self.w, nav_path, spawn_pts), world=self.w, jumps=self.jumps)
         self.jump_p = float(jump_p) if self.jumps else 0.0
         self.try_by_k = {}                                     # jump -> [(goal, the points a try can begin at)]
         for goal in range(self.n_plain if self.jumps else 0):    # (not the arrive tries' goals: a jump's try is to an item or its landing)
@@ -212,8 +203,12 @@ class MoveEnv(_MoveHelperMixin):
             via = field.via[self.goal, cur_node] if getattr(field, "via", None) is not None else None
             cur_node = np.where(has_next, next_node, cur_node)
             waypoint = field.nodes[cur_node]
-            if via is not None:                               # a step through a teleporter is shown as its entrance, not
-                waypoint = np.where((has_next & ~np.isnan(via[:, 0]))[:, None], via, waypoint)       # as the far place it takes him to
+            if via is not None:                               # a step through a teleporter is shown as its entrance, not as the far
+                use_via = has_next & ~np.isnan(via[:, 0])     # place it takes him to; one through a jump pad as its plate, until the
+                pad = np.nonzero(use_via & (step_kinds[-1] == 1))[0]    # pad has thrown him: then as where it takes him
+                if len(pad):
+                    use_via[pad] = ~pad_thrown(pos[pad], vel[pad, 2], ground[pad], via[pad], waypoint[pad])
+                waypoint = np.where(use_via[:, None], via, waypoint)
             waypoints.append(rot(waypoint - pos) / 512.0)
         goal_rel = rot(self.goal_pos[self.goal] - pos) / 2000.0
         # wall rays turn with the view so the first one always points forward

@@ -11,7 +11,7 @@ the tables training made?
   ways_ready           game/enemy_way.py, in the brain's game (server/seat.py ServerGame, the save's block) on the map (default Lost
                        World, the map whose table was missing): it names the field his ways come from (route_o) and the movement
                        network's own field with the open jumps (t_field_o), each read from the data folder (made false), Lost World's
-                       legs table lostworld_legs_1272_305812e1.npz (the one training made); then the frame's own path for a seat
+                       legs table lostworld_legs_1272_38685422.npz (the one training made); then the frame's own path for a seat
                        hunting the enemy (_en_slot, then _ways_rows on both fields, as step() and the legs ask) builds no table (no
                        Ways made) and its rows are the tables' rows; with ENEMY_WAY off on every seat it names nothing
   the brain's game refuses a missing table when asked   ServerGame(ways_make=False) with the data folder pointed at an empty folder
@@ -89,7 +89,7 @@ def part_ready(save, mapname):
     C.check([f for f, _, _ in names] == ["route_o", "t_field_o"] and not any(m for _, _, m in names),
             "ways_ready names route_o and t_field_o, each read from the data folder: {}".format(names))
     if mapname == "lostworld":
-        C.check(names[1][1] == "lostworld_legs_1272_305812e1.npz", "Lost World's legs table is training's: {}".format(names[1][1]))
+        C.check(names[1][1] == "lostworld_legs_1272_38685422.npz", "Lost World's legs table is training's: {}".format(names[1][1]))
     made = []
     init_ = WB.Ways.__init__
 

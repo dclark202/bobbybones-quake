@@ -29,8 +29,8 @@ The rule, one for every map (draw()):
 The number of places follows from the rule's parameters; it is not set per map. Owner 12-09: the finer grain ("I think finer looks
 better honestly"; WAY_S 0.7 s against 0.9 s) and a floor of 4 points ("4"), so small ledges stand alone.
 
-The on-foot graph: the route field's links (`radj`) less the teleporters (the walking map's "tele" links), the jump pads' links (the
-route field's `_enter`) and the pros' jumps (`_jl`, the field with open jumps): his own walking, jumping and dropping. Taken both ways
+The on-foot graph: the route field's links (`radj`) less the teleporters' and the jump pads' links (the route field's
+`_enter`) and the pros' jumps (`_jl`, the field with open jumps): his own walking, jumping and dropping. Taken both ways
 (a drop off a ledge makes the ledge and the floor neighbours). On the ten maps it joins every live point into one part. "Neighbours"
 are the places with an on-foot link between their members.
 
@@ -44,7 +44,6 @@ File: `places/<map>_<graph key>_<spot facts' version key>_<this module's version
 through a temp file and os.replace, its bytes the same on every build (fixed zip times). The version key covers VERSION and every
 parameter's value: another parameter, another file."""
 import io
-import json
 import os
 import types
 import zipfile
@@ -86,9 +85,7 @@ def version_key():
 def foot_links(field):
     """the on-foot graph's links between live points -> (a [m], b [m]) int64, each pair once with a < b: the route field's links less
     the teleporters, the jump pads' links and the pros' jumps, taken both ways"""
-    with open(field.nav_path, encoding="utf-8") as f:
-        tele = set((int(e[0]), int(e[1])) for e in json.load(f)["edges"] if e[3] == "tele")
-    off = tele | set(field._enter.keys()) | set((getattr(field, "_jl", None) or {}).keys())
+    off = set(field._enter.keys()) | set((getattr(field, "_jl", None) or {}).keys())
     dead = np.asarray(field.dead, bool)
     pairs = set()
     for u, links in enumerate(field.radj):

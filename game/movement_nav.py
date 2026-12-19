@@ -84,8 +84,9 @@ class NearestPoint:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fastnp import norm as _norm, stack as _stack  # noqa: E402  (the frame budget, 2026-10-30)
-from qsim import World  # noqa: E402
+from qsim import QL_STEP, World  # noqa: E402
 import jump_links as JL  # noqa: E402
+import map_graph as MG  # noqa: E402
 
 RUN = 320.0
 DT = 0.025
@@ -96,7 +97,6 @@ GOAL_CLASSES = ("weapon_", "item_armor_body", "item_armor_combat", "item_armor_j
 FALL_COST = 0.05                                            # v14: seconds a point of fall damage costs (a far fall, 10 points: half a second)
 LAVA_COST = S.MOVE_LAVA_COST  # v15: what a try that ends in lava or slime costs (an arrival pays 1)
 HAZARD = 8 | 16                                             # lava, slime (the map's contents flags)
-TELE_FAR = 160.0                                            # v14: a teleporter link starts within this of its entrance
 N_WALL, N_FLOOR = 16, 8
 # v15 (hand): the left hand he plays with (duel_env.limit_keys; the same numbers): ring finger = strafe left, middle =
 # forward and back (no direct reversal), index = strafe right, thumb = jump
@@ -136,31 +136,19 @@ STAND_PAY, STAND_T, ARRIVE_MORE = 0.0125, (3.0, 6.0), 12
 OBS_DIM = 3 + 1 + 12 + 4 + 3 + 1 + N_WALL + N_FLOOR
 
 
-def shut_teleports(world, nav_path):
-    """the walking map's teleporter links that cannot be taken: the straight line from the link's start to the teleporter's
-    entrance is shut by one of the map's solid pieces (the map was walked without them; Battleforged, 2026-10-09: the
-    movement network stood before three such faces in 30% of its tries). The same rule as duel_env's WALK_FIX."""
-    if not getattr(world, "solids", None):
-        return None
-    g = json.load(open(nav_path))
-    nd = np.array(g["nodes"], np.float32)
-    sp = world.trigger_spots()
-    tin = np.array([c for k, c, d in sp if k == 1], np.float32).reshape(-1, 3)
-    tout = np.array([d for k, c, d in sp if k == 1], np.float32).reshape(-1, 3)
-    drop = set()
-    for a, b, t, kind in g["edges"]:
-        if kind == "tele" and len(tin):
-            j = int(_norm(tout - nd[b], axis=1).argmin())
-            if _norm(tout[j] - nd[b]) < 150.0 and world.trace(nd[a], tin[j])["fraction"] < 0.97:
-                drop.add((int(a), int(b)))
-    return drop
-
-
-def teleports(world):
-    """the map's teleporters: (entrances, exits)"""
-    sp = world.trigger_spots()
-    return (np.array([c for k, c, d in sp if k == 1], np.float32).reshape(-1, 3),
-            np.array([d for k, c, d in sp if k == 1], np.float32).reshape(-1, 3))
+def pad_thrown(pos, vz, ground, plate, landing):
+    """for players [k] whose step goes through a jump pad (plate [k, 3], landing [k, 3] the standing point it takes him to): he is in the
+    pad's flight, so the place to head for is the landing and no longer the plate. Read from where he is and how fast he rises alone: he is
+    in the air, within MG.PAD_NEAR units of the line from the plate over the landing to as far past it, and his flight still carries him up to
+    the landing: his height, and while he rises what is left of the rise under gravity, less a step's height. A hop toward the plate never
+    does (Quake Live's highest jump, a second one 0.1 s after the first, rises 82 units; every landing lies at least MG.LAND_UP above its plate). A
+    flight that has sunk below the landing needs the plate again."""
+    up = pos[:, 2] + np.maximum(vz, 0.0) ** 2 / (2.0 * MG.GRAVITY)
+    way, at = (landing - plate)[:, :2], (pos - plate)[:, :2]
+    length = np.maximum(np.hypot(way[:, 0], way[:, 1]), 1.0)
+    along = np.clip((at * way).sum(1) / length, 0.0, length + MG.PAD_NEAR)
+    off = at - (along / length)[:, None] * way
+    return (ground < 0.5) & (up >= landing[:, 2] - QL_STEP) & (np.hypot(off[:, 0], off[:, 1]) < MG.PAD_NEAR)
 
 
 def arrive_points(world, nav_path, mapname, hazard):
@@ -198,45 +186,19 @@ def arrive_points(world, nav_path, mapname, hazard):
 class NavField:
     """nav graph -> time-to-goal for every node and goal, next hops, fast position lookup"""
 
-    def __init__(self, nav_path, goals, world=None, hazard=False, starts=None, drop=None, tele=None, jumps=None):
-        graph = json.load(open(nav_path))
-        self.nodes = np.array(graph["nodes"], np.float32)
+    def __init__(self, goals, graph, world=None, jumps=None):
+        """graph: the map's walking graph (map_graph.graph), the main route's own; its dead points are never his. world: which points a
+        try can start on (those with floor under them)"""
+        self.nodes = graph.nodes
         n_nodes = len(self.nodes)
-        # recorded graphs contain junk (other map versions, glitches): with the real map, drop points outside
-        # the playable space and only spawn players on points that have floor under them
-        self.valid = np.ones(n_nodes, bool)
-        self.spawnable = np.ones(n_nodes, bool)
+        self.valid = ~graph.dead
+        self.spawnable = self.valid.copy()
         if world is not None:
-            self.valid = np.array([world.cluster(p) >= 0 for p in self.nodes])
-            has_floor = world.rays(self.nodes, np.array([[0, 0, -1.0]], np.float32), 64.0)[:, 0] < 1
-            self.spawnable = self.valid & has_floor
-            if hazard:                                        # no point with its feet in lava or slime
-                in_liquid = (world.contents_n(self.nodes + np.array([0, 0, -23.0], np.float32)) & HAZARD) != 0
-                self.valid &= ~in_liquid
-                self.spawnable &= ~in_liquid
+            self.spawnable &= world.rays(self.nodes, np.array([[0, 0, -1.0]], np.float32), 64.0)[:, 0] < 1
+        enter = graph.enter                                   # a link that is entered somewhere: the teleporter's entrance, the pad's plate
         links_into = [[] for _ in range(n_nodes)]
-        linked = set()
-        tele_entrance = {}                                    # a teleporter link -> its entrance
-        edges = [e for e in graph["edges"] if self.valid[e[0]] and self.valid[e[1]] and not (drop and (e[0], e[1]) in drop)]
-        for src, dst, time_s, kind in edges:
-            dist_units = float(_norm(self.nodes[src] - self.nodes[dst]))
-            cost = 0.1 if kind == "tele" else (dist_units / RUN if kind == "walk" else max(time_s, dist_units / 900.0))
-            if kind == "tele" and tele is not None and len(tele[0]):
-                # a teleporter link costs the walk to its entrance, and one that starts far from the entrance is left
-                # out (the walking map has links from 360 to 410 units away at 0.1 s: the way then "teleported" from
-                # there, and the network, shown the far exit as its next point, ran at a wall)
-                tele_idx = int(_norm(tele[1] - self.nodes[dst], axis=1).argmin())
-                if _norm(tele[1][tele_idx] - self.nodes[dst]) < 150.0:
-                    dist_in_units = float(_norm(tele[0][tele_idx] - self.nodes[src]))
-                    if dist_in_units > TELE_FAR:
-                        continue
-                    cost = 0.1 + dist_in_units / RUN
-                    tele_entrance[(src, dst)] = tele[0][tele_idx]
-            links_into[dst].append((src, cost, kind))
-            linked.add((src, dst))
-        for src, dst, time_s, kind in edges:                           # flat walking works both ways
-            if kind == "walk" and (dst, src) not in linked and abs(self.nodes[src][2] - self.nodes[dst][2]) < 18:
-                links_into[src].append((dst, float(_norm(self.nodes[src] - self.nodes[dst])) / RUN, "walk"))
+        for src, dst, time_s, kind in graph.links:
+            links_into[dst].append((src, time_s, kind))
         self.kd_idx = np.nonzero(self.valid)[0]
         self._kd = NearestPoint(self.nodes[self.kd_idx] * np.array([1, 1, 2.0], np.float32))   # vertical counts double
         self.jumps = list(jumps or [])                        # the pros' jumps as links (jump_links.py)
@@ -248,7 +210,7 @@ class NavField:
             jump_of_link[(src, dst)] = jump_idx
         self.radj, self._enter, self._jl = (
             links_into,
-            tele_entrance,
+            enter,
             jump_of_link,
         )  # (kept for sim/ways.py: the second and third sets of ways)
         self.goals = np.array(goals, np.float32)
@@ -257,8 +219,8 @@ class NavField:
         self.next = np.full((n_goals, n_nodes), -1, np.int32)
         self.next_kind = np.zeros((n_goals, n_nodes), np.int8)            # 0 walk, 1 air, 2 teleport, 3 one of the pros' jumps
         self.jlink = np.full((n_goals, n_nodes), -1, np.int32)            # the jump the step from a point is (-1: a plain step)
-        # where to step in, for a teleporter step
-        self.via = np.full((n_goals, n_nodes, 3), np.nan, np.float32) if tele_entrance else None
+        # where to step in, for a step through a teleporter (its entrance) or a jump pad (its plate)
+        self.via = np.full((n_goals, n_nodes, 3), np.nan, np.float32) if enter else None
         for goal_idx, goal_pos in enumerate(self.goals):
             goal_node, _ = self.locate(goal_pos[None])
             goal_node = int(goal_node[0])
@@ -276,7 +238,8 @@ class NavField:
                         self.next_kind[goal_idx, other] = {"walk": 0, "air": 1, "tele": 2, "jump": 3}[kind]
                         self.jlink[goal_idx, other] = jump_of_link.get((other, node), -1) if kind == "jump" else -1
                         if self.via is not None:
-                            self.via[goal_idx, other] = tele_entrance.get((other, node), np.nan)
+                            # (a jump's step: no place to head for, as the main route's)
+                            self.via[goal_idx, other] = np.nan if kind == "jump" else enter.get((other, node), np.nan)
                         heapq.heappush(queue, (new_cost, other))
             for other, cost_s in time_to_goal.items():
                 self.T[goal_idx, other] = cost_s
@@ -285,22 +248,6 @@ class NavField:
         if self.jumps:
             look_ahead = [JL.look_ahead(self.next[gi], self.jlink[gi], self.nodes) for gi in range(n_goals)]
             self.jd, self.ji = _stack([x[0] for x in look_ahead]), _stack([x[1] for x in look_ahead])
-        if starts is not None and len(starts):                # a try starts only where the spawn points lead
-            links_from = [[] for _ in range(n_nodes)]
-            for dst_node in range(n_nodes):
-                for src_node, link_cost, link_kind in links_into[dst_node]:
-                    links_from[src_node].append(dst_node)
-            reachable = np.zeros(n_nodes, bool)
-            todo = [int(x) for x in np.unique(self.locate(np.asarray(starts, np.float32))[0])]
-            reachable[todo] = True
-            while todo:
-                node = todo.pop()
-                for other in links_from[node]:
-                    if not reachable[other]:
-                        reachable[other] = True
-                        todo.append(other)
-            self.live = reachable
-            self.spawnable &= reachable
 
     def locate(self, pos):
         d, k = self._kd.query(pos * np.array([1, 1, 2.0], np.float32))

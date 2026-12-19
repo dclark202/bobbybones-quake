@@ -1,4 +1,5 @@
 """Movement/route teachers, trip goals, route inputs, and intent rules."""
+import map_graph
 from game_base3 import *  # noqa: F401,F403
 
 
@@ -78,9 +79,8 @@ class GameTargetsRoutePart:
             else:
                 import movement_env as M
                 if self.t_field_j is None:
-                    self.t_field_j = M.NavField(self.t_nav[0], list(self.t_nav[1]) + [j_["b"] for j_ in self.jumps],
-                                                world=self.w, hazard=True, starts=self.spawns,       # (the landings are goals too, as in its task)
-                                                drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w), jumps=self.jumps)
+                    self.t_field_j = M.NavField(list(self.t_nav[1]) + [j_["b"] for j_ in self.jumps],     # (the landings are goals too, as in
+                                                map_graph.graph(self.w, self.t_nav[0], self.spawns), jumps=self.jumps)     # its task)
                 jump_seats = ri[self.jrun[ri]]
                 # (not before the landing of a jump its pupil fails at)
                 jump_seats = jump_seats[self.jrun_past[jump_seats] | ~self.jump_lab_off[self.jrun_k[jump_seats]]]
@@ -112,8 +112,7 @@ class GameTargetsRoutePart:
         jumps (made once a game: here at its first use in a frame, or by ways_ready at a server's load)"""
         if getattr(self, "t_field_o", None) is None:
             import movement_env as M
-            self.t_field_o = M.NavField(self.t_nav[0], list(self.t_nav[1]) + self.hold_tg + self.nr_tg, world=self.w, hazard=True, starts=self.spawns,
-                                        drop=M.shut_teleports(self.w, self.t_nav[0]), tele=M.teleports(self.w),
+            self.t_field_o = M.NavField(list(self.t_nav[1]) + self.hold_tg + self.nr_tg, map_graph.graph(self.w, self.t_nav[0], self.spawns),
                                         jumps=[j_ for j_ in self.jumps if j_["id"] in self.jump_open])
         return self.t_field_o
 

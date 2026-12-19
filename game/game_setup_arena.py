@@ -1,4 +1,5 @@
 """Arena, engine, items, routes, fingers, and bodies set-up methods (from game_setup)."""
+import map_graph
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
 
@@ -181,7 +182,7 @@ class GameSetupArenaPart:
         self.clock_t = self.clock_game = self.clock_score = self.clock_len = None
         self.spots = None
         if su.nav and os.path.exists(su.nav):
-            self.spots = np.array(_load_nav_json(su.nav)["nodes"], np.float32)
+            self.spots = map_graph.nodes_of(su.nav)
         wall_angles_rad = np.linspace(0, 2 * np.pi, N_WALL, endpoint=False)
         self.wall_dirs = _stack([np.cos(wall_angles_rad), np.sin(wall_angles_rad)], 1).astype(np.float32)
         floor_angles_rad = np.linspace(0, 2 * np.pi, N_FLOOR, endpoint=False)
@@ -265,10 +266,10 @@ class GameSetupArenaPart:
         self._fight_readouts_setup(su)                       # (3.0d-rr) the fight readouts' counters (game/fight_readouts.py)
 
     def _setup_routes(self, su):
-        """The ways to the big items and the weapons (the route field), from the nav file: the route goals and their items, the
-        points to avoid (lava, slime), the teleporter links that are shut, the air links over a hazard, the trick points.
-        Reads from the set-up's record: map_name, nav, trigger_spots
-        Sets on the game: bel_t, intent_gi, intent_more, over_hazard, route, route_goal, route_item"""
+        """The ways to the big items and the weapons (the route field), on the map's walking graph (map_graph.py): the route goals and
+        their items, the trick points.
+        Reads from the set-up's record: map_name, nav
+        Sets on the game: bel_t, intent_gi, intent_more, route, route_goal, route_item"""
         self.intent_gi = [-1] * len(INTENTS)                # intention -> index into route_goal
         self.intent_more = {}                               # intention -> its route goals, where a kind has several items
         self.route, self.route_goal = None, []              # the ways to the big items (see N_ROUTE)
@@ -294,51 +295,8 @@ class GameSetupArenaPart:
             if len(self.route_goal) > self.bel_t.shape[1]:
                 self.bel_t = np.full((self.n, len(self.route_goal)), 99.0, np.float32)
             if self.route_goal:
-                # the nav points in lava or slime (their feet's height), to be avoided
-                nav_nodes = np.array(_load_nav_json(su.nav)["nodes"], np.float32)
-                in_hazard = (self.w.contents_n(nav_nodes + np.array([0, 0, MINS[2] + 1.0], np.float32)) & (C_LAVA | C_SLIME)) != 0
-                route_args = dict(avoid=in_hazard)
-                route_args["starts"] = self.spawns
-                route_args["tele_far"] = TELE_FAR
-                if getattr(self.w, "solids", None):      # teleporter links whose straight line to the entrance is shut
-                    nav_graph = _load_nav_json(su.nav)
-                    graph_nodes = np.array(nav_graph["nodes"], np.float32)
-                    tele_entrances = np.array([at for spot_kind, at, dest in su.trigger_spots if spot_kind == 1], np.float32).reshape(-1, 3)
-                    tele_exits = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 1], np.float32).reshape(-1, 3)
-                    shut_links = set()
-                    for from_node, to_node, edge_cost, link_kind in nav_graph["edges"]:
-                        if link_kind == "tele" and len(tele_entrances):
-                            exit_idx = int(_norm(tele_exits - graph_nodes[to_node], axis=1).argmin())
-                            if (
-                                _norm(tele_exits[exit_idx] - graph_nodes[to_node]) < 150.0
-                                and self.w.trace(graph_nodes[from_node], tele_entrances[exit_idx])["fraction"] < 0.97
-                            ):
-                                shut_links.add((int(from_node), int(to_node)))
-                    route_args["drop"] = shut_links
-                # the air links over lava or slime are dropped (a walker that takes one lands in it): each link is probed
-                # straight down at five points along it
-                nav_graph = _load_nav_json(su.nav)
-                graph_nodes = np.array(nav_graph["nodes"], np.float32)
-                air_links = [(from_node, to_node) for from_node, to_node, edge_cost, link_kind in nav_graph["edges"] if link_kind == "air"]
-                if air_links:
-                    link_from, link_to = graph_nodes[[link[0] for link in air_links]], graph_nodes[[link[1] for link in air_links]]
-                    over_hazard = np.zeros(len(air_links), bool)
-                    for share in (0.2, 0.35, 0.5, 0.65, 0.8):
-                        probe = (link_from + (link_to - link_from) * share).astype(np.float32)
-                        probe[:, 2] = np.maximum(link_from[:, 2], link_to[:, 2]) + 8.0
-                        down_fraction = self.w.rays(probe, np.array([[0, 0, -1.0]], np.float32), 600.0)[:, 0]
-                        floor_points = probe.copy()
-                        floor_points[:, 2] -= down_fraction * 600.0 - 4.0
-                        over_hazard |= (down_fraction < 1.0) & ((self.w.contents_n(floor_points) & (C_LAVA | C_SLIME)) != 0)
-                    self.over_hazard = int(over_hazard.sum())
-                    route_args["drop"] = set(route_args.get("drop", ())) | {link for link, over in zip(air_links, over_hazard) if over}
-                self.route = RouteField(
-                    su.nav,
-                    [self.item_pos[item] for item in self.route_item],
-                    pads=[(at, dest) for spot_kind, at, dest in su.trigger_spots if spot_kind == 0],
-                    teles=[(at, dest) for spot_kind, at, dest in su.trigger_spots if spot_kind == 1],
-                    **route_args
-                )
+                graph = map_graph.graph(self.w, su.nav, self.spawns)     # (the one walking graph: the movement network's fields read it too)
+                self.route = RouteField(su.nav, [self.item_pos[item] for item in self.route_item], graph)
                 self.intent_gi = [-1] + [self.route_goal.index(label) if label in self.route_goal else -1 for label in INTENTS[1:]]
                 self.intent_more = {
                     intent: np.array([goal for goal, goal_label in enumerate(self.route_goal) if goal_label == INTENTS[intent]], np.int64)
@@ -348,12 +306,7 @@ class GameSetupArenaPart:
                 self.route.walk = self.route.next            # the step to take: the shortest way's
                 self.route.T_walk = self.route.T             # the ways of the walking map alone (a scripted player's)
                 self.route.pro_step = np.zeros(self.route.T.shape, bool)   # points whose next step is the pros', not a walk: none
-                self._trick_points(
-                    su.nav,
-                    [(at, dest) for spot_kind, at, dest in su.trigger_spots if spot_kind == 0],
-                    [(at, dest) for spot_kind, at, dest in su.trigger_spots if spot_kind == 1],
-                    route_args,
-                )
+                self._trick_points(su.nav, graph)
 
     def _setup_ways_and_fingers(self, su):
         """The rocket jump labels' state; the sets of ways and their measure; the pros' share of time in the air; the shots'

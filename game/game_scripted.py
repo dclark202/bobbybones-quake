@@ -281,7 +281,7 @@ class GameScriptedPart:
                 self.stats["lob"][0 if weapon == PG else 1] += 1
                 self.stats["lob"][2] += int(at_exit)
 
-    def _trick_points(self, nav, pads, teles, more_):
+    def _trick_points(self, nav, graph):
         """TRICKS: the places a scripted opponent walks to that are not items, and the ways to them (a second route field):
         the map's spawn points (the holder comes for him after a frag), then for every item two posts to watch its
         approach from (the watcher): points 450 to 1400 units away that see the item and the most of the ground round
@@ -315,7 +315,7 @@ class GameScriptedPart:
             if posts:
                 self.x_watch[gi] = posts
         self.xpts = np.array(pts, np.float32)
-        self.route_x = RouteField(nav, self.xpts, pads=pads, teles=teles, **more_)
+        self.route_x = RouteField(nav, self.xpts, graph)
         self.route_x.walk, self.route_x.T_walk = self.route_x.next, self.route_x.T
 
     def _trick_goals(self, ri, rl, engaged, k):

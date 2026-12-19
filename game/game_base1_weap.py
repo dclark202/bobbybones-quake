@@ -199,7 +199,6 @@ SOLID_ONLY = 1                                             # CONTENTS_SOLID
 #                 lava was water (on Lost World 59 points of the walking map, 4.6%, stand in it; Battleforged 30). With
 #                 the switch the hazard inputs name lava under the spots round him, and no way leads through lava.
 LAVA = True
-TELE_FAR = 160.0                                       # (WALK_FIX) a teleporter link starts within this of its entrance
 #   QL_MOVE=1     two numbers of Quake Live's movement that the simulator had from Quake 3: with the feet in water he
 #                 moves at 0.933 of running speed (measured 298.7 units a second on Furious Heights and Hektik; the
 #                 simulator 267), and a step may be 22 units high (the game's pmove_StepHeight; Quake 3's 18).

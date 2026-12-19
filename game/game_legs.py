@@ -1,4 +1,5 @@
 """(carry stage 4) the old movement network ('his legs'): its inputs and labels: methods of the game (DuelEnv), moved here verbatim from the one module."""
+import map_graph
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 
 
@@ -103,7 +104,7 @@ class GameLegsPart:
             if legs_mode == "collect":                           # (LEGS_IN) legs_prep(): the inputs, no sums, no draws
                 if n_look_inputs:
                     teacher.look_on = teacher.stand = None
-                self.legs_x[ri] = inputs
+                self.legs_x[ri[has_way]] = inputs[has_way]   # (a seat without a way: zeros, whatever the other seats' ways)
                 self.legs_xok[ri] = has_way
                 return
             # the look inputs' part of the first layer apart: with them at zero, or at zero weight, the sum is bit for bit the
@@ -302,7 +303,8 @@ class GameLegsPart:
             goal_places = [self.item_pos[item] for item, item_def in enumerate(self.item_def) if item_def[4] in ("MH", "RA", "YA")]
             if goal_places:
                 from movement_env import NavField
-                self.field = NavField(su.nav, goal_places, world=self.w)
+                graph = map_graph.graph(self.w, su.nav, self.spawns)
+                self.field = NavField(goal_places, graph)
             if not teacher_file:                             # (his legs' network where no teacher is passed: checks, servers)
                 teacher_file = _paths.repo(S.LEGS_NET)
             if goal_places and teacher_file and os.path.exists(teacher_file):
@@ -322,19 +324,7 @@ class GameLegsPart:
                     and not (teacher.v14 and entity["classname"] == "item_quad")
                 ]
                 # its goals, then the holding places (TARGETS), then the nearby candidates' places (nr_tg, empty)
-                teacher.field = (
-                    movement.NavField(
-                        su.nav,
-                        teacher_goals + self.hold_tg + self.nr_tg,
-                        world=self.w,
-                        hazard=True,
-                        starts=self.spawns,
-                        drop=movement.shut_teleports(self.w, su.nav),
-                        tele=movement.teleports(self.w),
-                    )
-                    if teacher.v14
-                    else movement.NavField(su.nav, teacher_goals + self.hold_tg + self.nr_tg, world=self.w)
-                )
+                teacher.field = movement.NavField(teacher_goals + self.hold_tg + self.nr_tg, graph)
                 teacher.goal_pos = teacher.field.goals
                 # trained with the five inputs of a jump ahead; under his finger limits, with the five inputs of the hand; with his
                 # mouse, and its three inputs; with the inputs of a look direction and "stand at the goal" (their count)

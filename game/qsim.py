@@ -370,6 +370,20 @@ class World:
         """one player's move alone, as step() moves him"""
         self.lib.qsim_step_one(int(i), np.ascontiguousarray(move, np.int8), np.ascontiguousarray(angles, np.float32), int(msec))
 
+    def player_copy(self, i):
+        """player i's whole movement state (the library's own: every flag, timer and the command time), for player_put"""
+        f = self.lib.qsim_save_one
+        f.argtypes = [ctypes.c_int, ctypes.c_void_p]
+        buf = ctypes.create_string_buffer(f(int(i), None))
+        f(int(i), buf)
+        return buf
+
+    def player_put(self, i, kept):
+        """player i put back as player_copy kept him"""
+        f = self.lib.qsim_load_one
+        f.argtypes = [ctypes.c_int, ctypes.c_void_p]
+        f(int(i), kept)
+
     def knockback_t(self, i, kick, t):
         """(KNOCK_QL) the kick with a no-friction time of t ms as given (0: none; no 50 ms floor), at most 200"""
         self.lib.qsim_knockback_t(i, np.asarray(kick, np.float32), int(t))
