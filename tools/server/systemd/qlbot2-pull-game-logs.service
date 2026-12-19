@@ -1,0 +1,14 @@
+# qlbot2: the public server's finished game logs pulled to this PC, checked by sha256, then deleted on the server (W-231).
+# Installed as a copy in ~/.config/systemd/user/; started by qlbot2-pull-game-logs.timer. No window: a user service, output to
+# the journal and to data/public_server/pull.log.
+[Unit]
+Description=qlbot2: pull the public server's finished game logs, then delete them there
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/gh/qlbot2
+ExecStart=/usr/bin/python3 -I %h/gh/qlbot2/tools/server/pull_game_logs.py
+Nice=10
+IOSchedulingClass=idle

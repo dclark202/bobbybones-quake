@@ -1,0 +1,11 @@
+# qlbot2: weekly, Mondays at 11:00 local time (up to 30 minutes later); a run missed while the PC was off runs at the next start.
+[Unit]
+Description=qlbot2: weekly pull of the public server's game logs
+
+[Timer]
+OnCalendar=Mon *-*-* 11:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
