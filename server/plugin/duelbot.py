@@ -539,6 +539,8 @@ class duelbot(minqlx.Plugin):
         self.desc, self.ready, self.setup_map = None, False, None
         self.switched = self.name_of(key)
         self.next_check = 0.0
+        self.person_t = time.time()                          # (the idle clock counts from the switch: one made with nobody on, by the
+        #                                                      server's console, stays IDLE_DEFAULT_S like any other)
         self.log("version {} -> {} ({})".format(old, key, self.versions[key]["save"]))
 
     def idle_frame(self, now):

@@ -16,7 +16,8 @@ ex_3.0_2 at update 260 as rg?
                    events and the game's end table carry ex_3.0_2; the board's rating key of Bobby is the run's (bobby:ex_3.0_2 apart
                    from bobby:duel_gru_3_0d), and ratings.version_of keeps ex_3.0_2 as it is; a duel line of each version counts apart
   map and idle     a map change keeps the chosen version; no person connected (playing or spectating) for IDLE_DEFAULT_S: back to
-                   default; a spectator connected keeps it
+                   default; a spectator connected keeps it; a switch made with nobody on (the server's console) counts from
+                   the switch
   the welcome      the version line names the version playing (rg: "a rail specialist"), the next line offers !version rg and default
   the brains       (unless --no-brains) the plugin's own Brain (server/brain.py under this interpreter) started on Blood Run by a switch
                    to rg and back: each comes ready, its served_bloodrun.json names its run and holds its own save's per-player block
@@ -244,6 +245,21 @@ def rules_and_records(DB, mq, tmp, saves):
         bot.frame()
         C.check(mid == "rg" and bot.choice == "default", "nobody connected: rg at {:.0f} s, default after {:.0f} s ({} then {})".format(
             DB.IDLE_DEFAULT_S - 5.0, DB.IDLE_DEFAULT_S + 5.0, mid, bot.choice))
+        clock[0] += 3600.0                                   # (an hour with nobody on, then a switch by the console)
+        bot.idle_check = 0.0
+        bot.frame()
+        bot.switch("rg")
+        for dt in (1.0, DB.IDLE_DEFAULT_S - 5.0):
+            bot.idle_check = 0.0
+            bot.roster_t = 0.0
+            clock[0] += dt if dt == 1.0 else dt - 1.0
+            bot.frame()
+        mid = bot.choice
+        clock[0] += 10.0
+        bot.idle_check = 0.0
+        bot.frame()
+        C.check(mid == "rg" and bot.choice == "default", "a switch made with nobody on (the console's) stays {:.0f} s, then default "
+                "({} then {})".format(DB.IDLE_DEFAULT_S, mid, bot.choice))
     finally:
         DB.time.time = real
 
