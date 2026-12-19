@@ -208,23 +208,25 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         shown = F.visible & (shot_speed > 0) & (self.hp > 0)
         return self._lead_cols(self._lead(F, shot_speed, np.arange(self.n))) * shown[:, None]
 
-    def _lead(self, F, shot_speed, seats, place=None):
+    def _lead(self, F, shot_speed, seats, now=None):
         """the lead for the seats `seats` (indices), each at its own speed (shot_speed [seats of the game], units a second): where a shot
         fired now meets the enemy he sees (his place as he knows it, his velocity as he reads it, the floor under the meeting point) ->
         dict(yaw_off_deg, pitch_off_deg (from his view to the meeting point, with his aim's own sight error), floor_pitch_deg (to the floor
         under it), floor_frac (the floor ray's; 1: none within 1024), flight_s (capped at 3), meet [k, 3]), one row a seat of `seats`.
-        Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3) place [seats of the game, 3]: another
-        reading of the enemy's place to lead from (None: F.known); the rockets' inputs read meet and flight_s from F.known_for_aim"""
-        known = F.known if place is None else place
+        Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3) now: (the enemy's place now, his velocity
+        now) [seats of the game, 3] each, both carried over the age of his seen place already (his fall with them), to lead from in place of
+        F.known and F.enemy_vel with AIM3_LEAD's share of it, which leaves his fall over that age out; the rockets' inputs read meet and
+        flight_s so (rocket_row.py)"""
+        known = F.known if now is None else now[0]
         seats = np.asarray(seats, np.int64)
         speed_ups = np.maximum(np.asarray(shot_speed)[seats], 1.0)
         eye = F.eye[seats]
         to_enemy = known[seats] + np.array([0, 0, 4.0], np.float32) - eye
         in_air = self._enemy_as_seen["air"][seats]
-        enemy_vel = F.enemy_vel[seats]
+        enemy_vel = (F.enemy_vel if now is None else now[1])[seats]
         enemy_vel_led = enemy_vel
         aim3_lead_share = np.asarray(self._sa("AIM3_LEAD"), np.float64)
-        if np.any(aim3_lead_share > 0):
+        if now is None and np.any(aim3_lead_share > 0):
             aim3_lead_s = ((
                 aim3_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
             ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
@@ -233,7 +235,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
                 1,
             ).astype(np.float32)
         aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
-        if np.any(aim5_lead_share > 0):
+        if now is None and np.any(aim5_lead_share > 0):
             aim5_lead_s = ((
                 aim5_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
             ).astype(np.float32) * np.ones(self.n, np.float32))[seats]

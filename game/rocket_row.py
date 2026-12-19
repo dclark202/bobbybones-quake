@@ -11,7 +11,9 @@ reaction delay, with his sight error), his velocity as he reads it (Frame.enemy_
            "enemy"'s lead code: gravity and the floor while he is in the air), the game's own splash rule (rocket_flight.splash_on).
   R4 .. R8, R15, R16   _landing: the arc of an enemy seen in the air, from his seen place at his seen velocity under gravity, his box traced
            through the map in steps of ARC_STEP: a wall turns him along it, a ceiling stops his rise, a floor ends it.
-  R9 .. R12   the meeting point: the row's own lead computation (_lead) from the place his aim reads.
+  R9 .. R12   the meeting point: the row's own lead computation (_lead) from his seen place and velocity carried over their own age first
+           (_seen_now), his fall over that age with it: the row's older aim error columns leave that part of the fall out (AIM3_LEAD: their
+           meeting point lies 400 x (age x age + 2 x age x flight) units too high for an enemy in the air, about 40 at 0.5 s of flight).
   R13      _rocket_lift: from what the game and the server both know each frame (his rocket gone, or fired and burst at once, close to the
            enemy; damage he dealt on that frame, the hit feedback; the enemy on the ground then and in the air within LIFT_FRAMES).
   R14      _rocket_ready_clock: the trigger's own test each frame (game_weapons.fire_ready)."""
@@ -172,7 +174,11 @@ class GameRocketRowPart:
         along = self.rocket_along(s_, yaw[s_], pitch[s_])
         put("splash at the crosshair, distance", s_, along[:, 0])
         put("splash at the crosshair, damage", s_, along[:, 1])
-        L = self._lead(F, np.full(n, RF.RL_SPEED, np.float32), s_, place=F.known_for_aim)
+        old_s = np.asarray(self.sight_delay_frames, np.float64)[:n]
+        vel_now = np.array(F.enemy_vel, np.float32)          # (his seen place and velocity carried to now, his fall with them)
+        vel_now[:n, 2] -= np.where(np.asarray(self._enemy_as_seen["air"], bool)[:n], 800.0 * old_s * DT, 0.0).astype(np.float32)
+        place_now = np.asarray(self._seen_now(F, np.float64(1.0), old_s.copy()), np.float32)
+        L = self._lead(F, np.full(n, RF.RL_SPEED, np.float32), s_, now=(place_now, vel_now))
         meet = np.asarray(L["meet"], np.float64)
         put("a clear line to the meeting point", s_, self._v02_clear(eye[s_].astype(np.float32), meet.astype(np.float32)))
         in_air = air[s_]
