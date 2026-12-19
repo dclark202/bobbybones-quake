@@ -7,7 +7,7 @@ fight's close say what their names say, so the learner may teach from the one an
   2c  cfa: the hand's copy run with his real commands, pad keys and hand noise on the three frames reproduces his real shot view of the
       third frame to the bit (ex_3.0_2: the rail's flick's copy to its shot frame, t + 2 or later); every judged frame's weapon is in
       cf_aim.AIM_W (never the rocket launcher, the plasma gun or the grenade launcher; ex_3.0_2: nor the lightning gun; the pre-aim's rows
-      the rail's and the rocket launcher's, cf_aim.PRE_W, tested by tests/ex302/test_lessons_ex302.py), and every frame
+      the rail's and the rocket launcher's, cf_common.LESSON_W, tested by tests/ex302/test_lessons_ex302.py), and every frame
       with the machine guns, the shotgun or the gauntlet in hand, both alive, a clear line and the click weapons' reload rule is judged,
       and (ex_3.0_2) every frame with the rail in hand, both alive, a clear line, from FLICK_FRAMES before it can fire (counted here) or
       while it is being raised; (3.0g G2) the label's scoring of his real shot (his real view of the third frame, the real shot's box: the frame's start
@@ -41,6 +41,7 @@ def run(mp, frames, seed, save, sg_only=False, rg_only=False):
     env = G.env
     E = G.E
     import cf_common as CC
+    import cf_common as CC_
     import cf_aim as CA
     from cf_aim import NT, NP, T0, P0
     res = dict(c_copy=0, c_copy_eq=0, c_bad=[], judged=0, judged_bad_w=0, due_n=0, due_eq=0,
@@ -94,11 +95,11 @@ def run(mp, frames, seed, save, sg_only=False, rg_only=False):
     env._cf_aim_settle = settle
     write_orig = env._cf_write
 
-    def write(t0, seats, weapon, eye, target, cy, cp, hits, hitp, kind, lag):   # (every row written over the run: ex_3.0_2's labels judge
+    def write(t0, seats, weapon, eye, target, cy, cp, hits, hitp, kind, lag, rocket=None):   # (every row written over the run: ex_3.0_2's labels judge
         res["judged"] += len(weapon)                                            # the rail rarely)
         pre_ = np.asarray(kind) == CA.KIND_PRE               # (ex_3.0_2: the pre-aim's rows are the rail's and the rocket launcher's)
-        res["judged_bad_w"] += int((~pre_ & ~np.isin(weapon, CA.AIM_W)).sum() + (pre_ & ~np.isin(weapon, CA.PRE_W)).sum())
-        return write_orig(t0, seats, weapon, eye, target, cy, cp, hits, hitp, kind, lag)
+        res["judged_bad_w"] += int((~pre_ & ~np.isin(weapon, CA.AIM_W)).sum() + (pre_ & ~np.isin(weapon, CC_.LESSON_W["preaim"])).sum())
+        return write_orig(t0, seats, weapon, eye, target, cy, cp, hits, hitp, kind, lag, rocket=rocket)
     env._cf_write = write
     n = env.n
     seen_at = {}                                             # (the game's sight test and his sight delay as the step holds them when the

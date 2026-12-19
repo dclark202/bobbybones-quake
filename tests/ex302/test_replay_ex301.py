@@ -6,7 +6,10 @@ compared here (ex_3.0_2 widens the weapon rows' added columns: tests/f30/test_cf
 Feeds the decision: does teacher/side30f.py's pack by name give a network the columns it was trained on, so every save made before
 ex_3.0_2 (ex_3.0_1 on the play-test server) plays as before?
 
-    python -m tests.ex302.test_replay_ex301 <tree before ex_3.0_2> [--map bloodrun] [--frames 1500] [--seed 711]
+    python -m tests.ex302.test_replay_ex301 <tree before ex_3.0_2> [--map bloodrun] [--frames 1500] [--seed 711] [--save <policy.pt>]
+
+(ex_3.0_3) --save names another save, with the tree before a later build: data/exploiters/ex_3.0_2/policy.pt against the tree before ex_3.0_3's
+(53 row columns, 5 facts after the turn, no bound on its weapon chooser: docs/runs/ex_3.0_3/tools.toml).
 
 The games: tests/f30/test_layouts_replay.py's child (each tree's own checks build the job and play it), a process each, no window."""
 import argparse
@@ -32,6 +35,7 @@ def main():
     ap.add_argument("--map", default="bloodrun")
     ap.add_argument("--frames", type=int, default=1500)
     ap.add_argument("--seed", type=int, default=711)
+    ap.add_argument("--save", default=SAVE)
     o = ap.parse_args()
     main_root = C.setup()
     work = tempfile.mkdtemp(prefix="replay_ex301_")
@@ -41,7 +45,7 @@ def main():
     t0 = time.time()
     for k, tree in enumerate((os.path.abspath(o.tree), ROOT)):
         out = os.path.join(work, "ex301_{}.json".format(k))
-        runs.append((out, subprocess.Popen([sys.executable, LAYOUTS, "--child", tree, os.path.join(main_root, SAVE), o.map, str(o.seed),
+        runs.append((out, subprocess.Popen([sys.executable, LAYOUTS, "--child", tree, os.path.join(main_root, o.save), o.map, str(o.seed),
                                             str(o.frames), out], cwd=tree, creationflags=C.child_flags(), stdout=open(out + ".log", "w"),
                                            stderr=subprocess.STDOUT, env=env_)))
     for r in runs:
@@ -67,9 +71,9 @@ def main():
             counts["nets"] += 1
             if a["net"].get(k) != b["net"].get(k):
                 first.setdefault(k, [t, 0])[1] += 1
-    C.check(n >= o.frames and not first, "ex_3.0_1's end on {}: {} frames; every action, pay, done and info, {} input-group hashes, {} hashes of "
-            "the sides' final scores and memory equal to the tree before ex_3.0_2's; differences (by name: first frame, frames): {}".format(
-                o.map, n, counts["groups"], counts["nets"], first or "none"))
+    C.check(n >= o.frames and not first, "{} on {}: {} frames; every action, pay, done and info, {} input-group hashes, {} hashes of "
+            "the sides' final scores and memory equal to the tree before's; differences (by name: first frame, frames): {}".format(
+                o.save, o.map, n, counts["groups"], counts["nets"], first or "none"))
     C.finish()
 
 

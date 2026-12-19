@@ -13,8 +13,9 @@ streams with it).
        wsplit_rr, wsplit_side and the fight readouts' attributes after 58aae55; tests/rr/test_identical_rr.py proves those; ex_3.0_2 adds
        DMG_W, UNOWNED_IN_PAY, the brain's next-appearance answer (bn_*), the fight readouts' blind rockets and sightings (_fr_*), the
        stats ex302_cols, and widens the weapon rows' added columns (wrows_add, wrows_known) and the fight readouts (wsplit_rr, _fr_his):
-       those are compared on the reference's own columns, the new ones tested by tests/ex302).
-  on:  everything equal but the labels' own attributes (LABEL_ATTRS), which must be there (else nothing was worked out)."""
+       those are compared on the reference's own columns, the new ones tested by tests/ex302; ex_3.0_3 adds RAIL_FAR_PAY, the rockets'
+       clocks (rk_*), their bursts in the frame's damage book and the stats ex303_cols, and 13 more added columns: tests/ex303).
+  on:  every lesson judging every weapon it can, the rockets with them (LESSONS): everything equal but the labels' own attributes (LABEL_ATTRS), which must be there (else nothing was worked out)."""
 import argparse
 import json
 import os
@@ -28,7 +29,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 
-LABEL_ATTRS = ("cf", "_cf_on_now", "_cf_kept", "_cf_s0", "_cf_enemy", "_cf_clear_now", "_ck_pre")   # (3.0g-nc: the click label's two)
+LABEL_ATTRS = ("cf", "_cf_on_now", "_cf_kept", "_cf_s0", "_cf_enemy", "_cf_clear_now", "_ck_pre",   # (3.0g-nc: the click label's two)
+               "cf_lesson_w", "_rw_now", "stats: ex303_rl")   # (ex_3.0_3: which weapons each lesson judges; the rockets' rows; their readouts)
+LESSONS = (("rl", "rg", "mg", "sg", "hmg", "g"), ("rl", "rg", "sg"), ("rl", "rg"))   # (aim, fire now or wait, out of sight)
 LEAVE = ("events_kept", "item_rows", "_pvs_key")              # (held by identity, not by value: their hash differs between any two games, as
 #                                                             tests/e30/test_identical_30e.py leaves them)
 BY_ID = {                                                    # (caches keyed by an object's identity: hashed by their values, as 3.0e's test)
@@ -38,10 +41,20 @@ BY_ID = {                                                    # (caches keyed by 
 }
 
 
-def old_cols(name, v, where):
-    """(ex_3.0_2) a table ex_3.0_2 widened, cut to the columns the tree before it has (its new columns come after them): the weapon rows'
-    added columns (3 before) and their known flags (WIDTH + 3), the fight readouts' columns (up to FR_RL_BLIND); any other as it is. The
-    new columns themselves are listed by tests/ex302 (their scenes), not here"""
+def ref_added(ref):
+    """(ex_3.0_3) how many added weapon-row columns the reference tree's tables have: 3 before ex_3.0_2, 20 (its 17 with them) before
+    ex_3.0_3, None (all of this tree's) from ex_3.0_3 on; read from its game/weapon_rows.py"""
+    with open(os.path.join(ref, "game", "weapon_rows.py"), encoding="utf-8") as fh:
+        s = fh.read()
+    return None if "EX303_COLS" in s else (20 if "EX302_COLS" in s else 3)
+
+
+def old_cols(name, v, where, n_add):
+    """(ex_3.0_2, ex_3.0_3) a table widened since the reference tree, cut to that tree's columns (the new ones come after them): the weapon
+    rows' n_add added columns (ref_added) and their known flags (WIDTH + n_add), before ex_3.0_2 the fight readouts' columns up to
+    FR_RL_BLIND; any other as it is. The new columns themselves are tests/ex302's and tests/ex303's (their scenes), not here"""
+    if n_add is None:
+        return v
     import numpy as np
     try:
         import weapon_rows as WR
@@ -50,14 +63,16 @@ def old_cols(name, v, where):
         return v
     if not hasattr(WR, "EX302_COLS"):
         return v
-    cut = {("attr", "wrows_add"): 3, ("attr", "wrows_known"): WR.WIDTH + 3, ("attr", "wsplit_rr"): FR.FR_RL_BLIND,
-           ("attr", "_fr_his"): FR.FR_RL_BLIND, ("stats", "wsplit_rr"): FR.FR_RL_BLIND}.get((where, name))
+    cut = {("attr", "wrows_add"): n_add, ("attr", "wrows_known"): WR.WIDTH + n_add}
+    if n_add == 3:
+        cut.update({("attr", "wsplit_rr"): FR.FR_RL_BLIND, ("attr", "_fr_his"): FR.FR_RL_BLIND, ("stats", "wsplit_rr"): FR.FR_RL_BLIND})
+    cut = cut.get((where, name))
     if cut is None or not isinstance(v, np.ndarray):
         return v
     return np.ascontiguousarray(v[..., :cut])
 
 
-def child(tree, map_name, seed, frames, out_path, mode):
+def child(tree, map_name, seed, frames, out_path, mode, n_add):
     sys.path.insert(0, os.path.join(tree, "game"))
     sys.path.insert(0, os.path.join(tree, "tests", "f30"))
     sys.path.insert(0, tree)
@@ -69,6 +84,8 @@ def child(tree, map_name, seed, frames, out_path, mode):
     import cf_drive
     G = cf_drive.CFGame(cf_drive.main_data(), map_name, seed, labels={"ref": None, "off": False, "on": True}[mode])
     env = G.env
+    if mode == "on":                                         # (ex_3.0_3: every weapon each lesson can judge, the rockets' with them)
+        env.set_lessons(*LESSONS)
     slow = set()
     rows = []
     for t in range(frames):
@@ -88,11 +105,11 @@ def child(tree, map_name, seed, frames, out_path, mode):
         if st and isinstance(getattr(env, "stats", None), dict):          # (the stats by name: a later stage's own, as the fight readouts'
             st.pop("stats", None)                                         # wsplit_rr and wsplit_side, listed, not compared)
             for sk, sv in env.stats.items():
-                st["stats: " + sk] = Dg.digest(old_cols(sk, sv, "stats"))
+                st["stats: " + sk] = Dg.digest(old_cols(sk, sv, "stats", n_add))
         if st:                                                            # (ex_3.0_2: the widened tables by the reference's own columns)
             for x in ("wrows_add", "wrows_known", "wsplit_rr", "_fr_his"):
                 if x in st and st[x] != Dg.SKIPPED and getattr(env, x, None) is not None:
-                    st[x] = Dg.digest(old_cols(x, getattr(env, x), "attr"))
+                    st[x] = Dg.digest(old_cols(x, getattr(env, x), "attr", n_add))
         rows.append(dict(groups=groups, act=Dg.digest(a), pay=Dg.digest(r), done=Dg.digest(G.prev_done), info=Dg.digest(info), state=st))
     with open(out_path, "w") as fh:
         json.dump(rows, fh)
@@ -131,7 +148,7 @@ def main():
     C.setup()
     if a.child:
         tree, mp, mode, out = a.child
-        child(tree, mp, a.seed, a.frames, out, mode)
+        child(tree, mp, a.seed, a.frames, out, mode, ref_added(a.ref))
         return
     os.makedirs(os.path.join(a.ref, "tests", "f30"), exist_ok=True)
     shutil.copy(os.path.join(HERE, "cf_drive.py"), os.path.join(a.ref, "tests", "f30", "cf_drive.py"))
