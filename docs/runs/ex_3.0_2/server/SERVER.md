@@ -11,3 +11,5 @@
 | Checks | `server/checks.sh qlduel_ex302`: PASS (a) settings on the container; PASS (a) settings, (b) inputs (11,016,000 of 11,016,000 equal), (c) a game (5.5 minutes against Sarge, 17-4, rail in hand 94%, 0 error lines) on `qlcheck_20261219-120631`: 4 passed, 0 failed |
 
 Stop: `bash server/stop.sh qlduel_ex302`.
+
+Stopped 2026-12-19 on the owner's word (kept: `docker start qlduel_ex302` brings it back). The owner: "the exploiter WORKS and he's quite the sharpshooter"; campgrounds' weapon route still looks strange to him.
