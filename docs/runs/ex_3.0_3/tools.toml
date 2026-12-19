@@ -3,8 +3,9 @@
 # W-227); the run reads nothing here. The card: docs/exploiters/ex_3.0_3.md.
 
 # rule 20's "off = identical" replays and the pre-start's tests (tools/run/prestart.py a.; "{tree:<commit>}" is a checkout of that commit
-# apart). Each is run as `<pinned python> -m <module> <args>` from the repository's root; passed = exit 0. The reference commit 2835a32:
-# the last before ex_3.0_3's build (none of its code).
+# apart). Each is run as `<pinned python> -m <module> <args>` from the repository's root; passed = exit 0. The reference commit 8147bd1 (branch
+# ref/2835a32-maps): 2835a32, the last before ex_3.0_3's build (none of its code), with the maps of W-234 in it (game/ only). 2835a32 itself
+# leads the movement network over other ways, so no game since equals its games.
 
 # ---- the start, and what was there before ex_3.0_3
 [[prestart.replay]]
@@ -14,12 +15,12 @@ args = []                                         # name (old columns in their p
 
 [[prestart.replay]]
 module = "tests.f30.test_cf_identical"            # 3.0d's end playing itself: the game the tree before's to the bit with the lessons off (the
-args = ["{tree:2835a32}"]                         # widened tables on the reference's columns), and the lessons on, the rockets' among them,
+args = ["{tree:8147bd1}"]                         # widened tables on the reference's columns), and the lessons on, the rockets' among them,
 #                                                   change nothing in the game
 
 [[prestart.replay]]
 module = "tests.ex302.test_replay_ex301"          # a save made before ex_3.0_3 (ex_3.0_2's end: 53 row columns, 5 facts after the turn, no bound
-args = ["{tree:2835a32}", "--save", "data/exploiters/ex_3.0_2/policy.pt"]   # on its chooser) plays to the bit as in the tree before
+args = ["{tree:8147bd1}", "--save", "data/exploiters/ex_3.0_2/policy.pt"]   # on its chooser) plays to the bit as in the tree before
 
 # ---- ex_3.0_3's own parts (rule 8: every name tested)
 [[prestart.replay]]
@@ -74,6 +75,19 @@ args = []
 
 [[prestart.replay]]
 module = "tests.f30.test_network_names"           # the network's inputs by name; tables not the network's by name refused; the chooser on the key
+args = []
+
+# ---- the maps (W-234: BUGS.md 1 to 5)
+[[prestart.replay]]
+module = "tests.d30.test_legs_graph"              # ten maps: one walking graph for the main route and the movement network; every jump pad and
+args = []                                         # teleporter against the engine; no way over lava or slime; looked up at points in use only
+
+[[prestart.replay]]
+module = "tests.d30.test_legs_batch"              # the movement network's inputs are the same whichever seats it is asked for with; no way, zeros
+args = []
+
+[[prestart.replay]]
+module = "tests.d30.test_ways_walked"             # a plain runner in the engine from every spawn to every item along both graphs' ways, ten maps
 args = []
 
 

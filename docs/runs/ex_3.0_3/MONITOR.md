@@ -53,7 +53,8 @@ The trends and compounds are `tools.toml`'s `wrong_if` lines, read by the sessio
 
 ## Known before the start
 
-From the build's tests and the pre-start of 12-19 (`pre_start/20261219_1334`, W-227).
+From the build's tests and the pre-start of 12-19 (`pre_start/20261219_1334`, W-227). **That pre-start was played on the old maps (W-234 put the jump pads and the measured
+teleporters into the movement network's ways): the numbers below are to be taken again from the next pre-start.**
 
 - The pre-start: every test of `tools.toml` passed (16: the start plays 3.0d's end to the bit, 2,000 frames on two maps; off = identical on
   bloodrun and toxicity, 2,000 frames each; ex_3.0_2's end plays as in the tree before; the judged rocket, 531 real rockets with the same

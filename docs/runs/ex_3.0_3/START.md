@@ -43,7 +43,9 @@ and the shotgun; the out-of-sight aim lesson the rockets; the rail in none. The 
        .venv/bin/python tools/run/prestart.py --run ex_3.0_3            # a. the replays of tools.toml; b. the dry run; c. two updates at full
                                                                          # size; d. the 200-game check of the save after them against 3.0d's end
 
-   The replays and what each shows: `tools.toml`. The reference tree is 2835a32, the last commit before ex_3.0_3's code. Its results:
+   The replays and what each shows: `tools.toml`. The reference tree is 8147bd1 (branch `ref/2835a32-maps`): 2835a32, the last commit
+   before ex_3.0_3's code, with the corrected maps of W-234. **The pre-start of 12-19 13:34 was played on the old maps: run it again before the
+   start.** Its results:
    `pre_start/` beside this file and `MONITOR.md` "Known before the start".
 
 3. **The baseline check (the card: update 0).** Not a separate step: `run.toml` [checks] `baseline = true` makes the trainer start the
