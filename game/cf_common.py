@@ -18,9 +18,12 @@ shots leave (the weapon in his hand after the frame's weapon key; the click labe
 (what really happened this frame; the aim grids that can be settled now, the click label's windows that close now, the fights that close
 now).
 
-  cf_aim.py     cfa   every turn and pitch step he could have drawn, scored by a hit of the settled view (the instant weapons)
+  cf_aim.py     cfa   every turn and pitch step he could have drawn, scored by a hit of the settled view (the instant weapons; ex_3.0_3:
+                      the rocket launcher's by the rocket flown along it, cf_rocket.py)
   cf_click.py   ck    (3.0g-nc) the rail's and the shotgun's fire on a frame the trigger could fire: the damage the shot would have dealt,
                       and what his own next shot of that weapon within one reload really dealt
+  cf_rocket.py  rw    (ex_3.0_3) the judged rocket (a rocket he did not fire, flown on the recorded game), the rocket launcher's rows of the
+                      aim label, the fire-now-or-wait rows, his real rockets and what each dealt
   ledger.py           the fight's close: a fight he lost closing on this frame (lost_now), from his own delayed senses"""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from game_hand import HandState  # noqa: E402
@@ -56,6 +59,13 @@ class CFState:
         self.clear = z((R, n), b)                            # the line from his eye to the enemy's middle clear at the frame's end
         self.taken_e = z((R, n), np.float32)                 # the damage the enemy dealt him this frame
         self.rg_raise = np.zeros(n, b)                       # the rail being raised: switched to since it last could fire
+        # (ex_3.0_3, cf_rocket.py) what a judged rocket meets: both players' places at the frame's start, before its shots and after them (the
+        # flight's), crouched, a body that takes damage, on the ground; health and armor before the shots
+        self.rk_before, self.rk_shots, self.rk_fly = (z((R, n, 3), np.float32) for _ in range(3))
+        self.rk_duck, self.rk_body, self.rk_ground = z((R, n), b), z((R, n), b), z((R, n), b)
+        self.rk_hp, self.rk_armor = z((R, n), np.float32), z((R, n), np.float32)
+        self.rw = RocketWaits(n)                             # the wait lesson's frames and his real rockets
+        self.settle_rocket = {}                              # frame -> [(the choice's frame, the frame its rocket leaves, its seats ...)]
         self.settle = {}                                     # frame -> the judged frames whose shot frame it is (cf_aim.py)
         self.pre = {}                                        # frame -> the pre-aim's candidate seats and his hand's copy (cf_aim.py)
         # ---- finished labels, LABEL_RING frames (ring index t % LABEL_RING)
@@ -67,8 +77,29 @@ class CFState:
         self.view = {}                                       # frame -> the shot view of the frame (cf_aim.py)
 
 
+LESSON_W = dict(aim=(RG, RL, MG, SG, HMG, G), click=(RG, RL, SG), preaim=(RG, RL))   # (ex_3.0_3) the weapons each lesson can judge
+#                                (preaim: with one of them in his hand, or being raised)
+
+
 class GameCFCommonPart:
     """the hooks and the frame-start facts (see the module's note)"""
+
+    # (ex_3.0_3) the weapons each lesson judges: a setting of the run's file (lesson_aim_weapons, lesson_click_weapons,
+    # lesson_preaim_weapons), given by set_lessons; as it stands here, those of ex_3.0_2. With the rocket launcher in "aim" and "click" those
+    # lessons fly the judged rocket (cf_rocket.py); with the rail in "aim" its flick (cf_aim.py)
+    cf_lesson_w = dict(aim=(RG, MG, SG, HMG, G), click=(RG, SG), preaim=(RG, RL))
+
+    def set_lessons(self, aim, click, preaim):
+        """(ex_3.0_3) the weapons each lesson judges from now on, by their names (WEAPONS: "rl", "rg", ...); a name a lesson cannot judge is
+        refused -> the weapons as numbers"""
+        out = {}
+        for nm, given in (("aim", aim), ("click", click), ("preaim", preaim)):
+            w = tuple(WEAPONS.index(x) for x in given)
+            if len(set(w)) != len(w) or any(x not in LESSON_W[nm] for x in w):
+                raise ValueError("the lesson {!r} cannot judge {}: it judges some of {}".format(nm, given, [WEAPONS[x] for x in LESSON_W[nm]]))
+            out[nm] = w
+        self.cf_lesson_w = out
+        return out
 
     def cf_live(self):
         """True when some seat's AIM_LABEL is on (then the label and the fight's close are made; else nothing runs)"""
@@ -118,6 +149,12 @@ class GameCFCommonPart:
         C = self.cf
         C.held1[C.t % SHOT_RING] = np.asarray(self.weapon[:self.n], np.int64)
         self._cf_click_pre(rec)
+        self._cf_rocket_pre(rec)
+
+    def _cf_before_flight(self, rec):
+        """(ex_3.0_3: after the frame's shots, just before the projectiles fly) the places the projectiles meet"""
+        if self.__dict__.get("_cf_on_now"):
+            self._cf_rocket_fly(rec)
 
     def _cf_end(self, rec):
         """(after the round's end) what really happened this frame; the aim grids that can be settled now; the fights that close now"""
@@ -147,6 +184,7 @@ class GameCFCommonPart:
         C.clear[r] = self._cf_clear_now
         self._cf_aim_end(rec)
         self._cf_click_end(rec)
+        self._cf_rocket_end(rec)
         self._cf_ledger_end(rec)
 
     def _cf_clear_line(self, rec):
@@ -159,8 +197,9 @@ class GameCFCommonPart:
 
     def cf_take(self, t_from, t_to):
         """the finished aim labels of frames t_from .. t_to - 1 (the steps counted by self.cf.t), for the learner: dict(t, kept, cfa_due,
-        cfa_ok [seats, frames], cfa {frame: the judged seats' grids}, (3.0g-nc) click: the click label's frames as rows); a frame no
-        longer kept reads not ok"""
+        cfa_ok [seats, frames], cfa {frame: the judged seats' grids}, (3.0g-nc) click: the click label's frames as rows, (ex_3.0_3) waits
+        and rockets: the fire-now-or-wait lesson's rows and his real rockets, cf_rocket.RocketWaits.take); a frame no longer kept reads not
+        ok"""
         C = self.cf
         ts = np.arange(t_from, t_to)
         li = ts % LABEL_RING
@@ -170,14 +209,16 @@ class GameCFCommonPart:
             out[nm] = np.swapaxes(getattr(C, nm)[li] & kept[:, None], 0, 1)
         out["cfa"] = {int(x): C.cfa[int(x)] for x in ts if int(x) in C.cfa}
         out["click"] = C.ck.take(int(t_from), int(t_to))      # (3.0g-nc) the click label's frames (cf_click.ClickWindows.take)
+        out["waits"], out["rockets"] = C.rw.take(int(t_from), int(t_to))
         return out
 
 
 # the parts, mixed into the game as one (their modules import this one's names: imported last)
 from cf_aim import GameCFAimPart  # noqa: E402
 from cf_click import ClickWindows, GameCFClickPart  # noqa: E402
+from cf_rocket import RocketWaits, GameCFRocketPart  # noqa: E402
 from ledger import GameCFLedgerPart  # noqa: E402
 
 
-class GameCounterfactualsPart(GameCFCommonPart, GameCFAimPart, GameCFClickPart, GameCFLedgerPart):
-    """the aim label of the instant weapons, the click label and the fight's close (see the module's note)"""
+class GameCounterfactualsPart(GameCFCommonPart, GameCFAimPart, GameCFClickPart, GameCFRocketPart, GameCFLedgerPart):
+    """the aim label, the click label, the judged rocket and its lessons, and the fight's close (see the module's note)"""

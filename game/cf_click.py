@@ -115,6 +115,10 @@ class ClickWindows:
 class GameCFClickPart:
     """the click label (see the module's note)"""
 
+    def _click_w(self):
+        """(ex_3.0_3) the weapons judged here: of CLICK_LABEL_W those the run's setting names (cf_common.set_lessons)"""
+        return tuple(w for w in CLICK_LABEL_W if w in self.cf_lesson_w["click"])
+
     def _cf_click_pre(self, rec):
         """(just before the frame's shots leave) each seat's click-label weapon in hand, ready by the game's own test, with both alive at the
         frame's start: the damage its shot of this frame would deal (the fired ones: the shot that is leaving)"""
@@ -125,7 +129,7 @@ class GameCFClickPart:
         shot = np.asarray(self.trig_shoots[:n], bool) & (np.asarray(self.trig_weapon[:n], np.int64) == held)
         could = fire_leaves(np.asarray(self.cool[:n]), np.asarray(self.ammo)[ar, held], held, np.asarray(self.has)[ar, held])[0]
         ready = shot | (could & ~(np.asarray(self.rsp_wait[:n]) > 0))
-        pre = C.on[r] & C.alive0[r] & C.en_alive0[r] & ready & np.isin(held, CLICK_LABEL_W)
+        pre = C.on[r] & C.alive0[r] & C.en_alive0[r] & ready & np.isin(held, self._click_w())
         fire = np.zeros(n, np.float32)
         near = np.zeros(n, bool)
         seats = np.nonzero(pre)[0]
@@ -157,7 +161,7 @@ class GameCFClickPart:
         P = self._ck_pre
         cand = P["pre"] & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r] & self._cf_clear_now & ((P["fire"] > 0) | P["near"])
         tw = np.asarray(self.trig_weapon[:n], np.int64)
-        shoots = np.asarray(self.trig_shoots[:n], bool) & np.isin(tw, CLICK_LABEL_W)
+        shoots = np.asarray(self.trig_shoots[:n], bool) & np.isin(tw, self._click_w())
         sh_w = np.where(shoots, tw, -1)
         sh_dmg = np.zeros(n, np.float32)
         by_w = rec.damage_book["by_w"]

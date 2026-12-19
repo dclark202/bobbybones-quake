@@ -162,10 +162,11 @@ def zero_move_aim_v3(net):
         side30f.fill_v3(net)
 
 
-def _fill_move_aim(net, v_file):
+def _fill_move_aim(net, v_file, sd):
     """what a network's movement-and-aim part becomes where the file holds less of it: no part in the file, its adds zeroed (it plays as
     a network without the part); a version-1 part, its weapon-row weights zeroed (it plays as its own version 1 to the bit); a version-1
-    or -2 part into a version-3 network, its v3 block out of play (zero_move_aim_v3: it plays as its own version)"""
+    or -2 part into a version-3 network, its v3 block out of play (zero_move_aim_v3: it plays as its own version); (ex_3.0_3) a version-3
+    file's chooser plays under the file's own bound, none where it holds none (side30f.V3Block.load_bound)"""
     part = net.move_aim
     if v_file == 0:
         zero_move_aim(part)
@@ -177,13 +178,14 @@ def _fill_move_aim(net, v_file):
         zero_move_aim_v3(net)
     elif getattr(part, "v3", None) is not None:
         part.v3_on = True
+        part.v3.load_bound(sd)
 
 
 # (3.0f, F-04) what load_net does to a part the network holds (its entry in policy_shape.PARTS) where the file it loads may lack it,
 # given the file's state dict: the rail drill's vector stays as made (it plays nowhere); the movement-and-aim part by _fill_move_aim
 FILL = dict(
     rdr_emb=lambda net, sd: None,
-    move_aim=lambda net, sd: _fill_move_aim(net, move_aim_version(sd)),
+    move_aim=lambda net, sd: _fill_move_aim(net, move_aim_version(sd), sd),
     side=lambda net, sd: _fill_side(net, sd),
 )
 

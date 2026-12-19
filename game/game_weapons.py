@@ -191,13 +191,15 @@ class GameWeaponsPart(GameWeaponsProjPart):
         return out
 
     def _rail(self, s, st, do_fire, do_w, reward):
-        """(RAIL_FAR_PAY) the long-range rail: the zero-sum pay of this frame's rail hits (with the switch on) into reward,
+        """(RAIL_FAR_PAY) the long-range rail: the pay of this frame's rail hits (the shooter gets his own RAIL_FAR_PAY's, the one
+        hit loses his own's) into reward,
         and the counters (always): by range to the enemy (origin to origin), < RAIL_FAR_LO, up to RAIL_FAR_HI, beyond;
         shots and hits, frames with the rail in hand (the enemy alive; and of them in view), the pay got and lost.
         Counted: policy seats in games (not runs), as the awareness counters (_counted)."""
         n = self.n
         ar = np.arange(n)
         R = self.stats["rail"]
+        far_pay = self.seat("RAIL_FAR_PAY")                  # (ex_3.0_3) [seats] each player's own far-rail bonus
         opp = self._others_arr()[:, 0]
         cnt = (self.script[:n] == 0) & (self.run_k[:n] < 0) & self._counted(ar)
         d_en = _norm(s[opp, :3] - s[:n, :3], axis=1)
@@ -213,14 +215,15 @@ class GameWeaponsPart(GameWeaponsProjPart):
             d_ = float(_norm(s[i_, :3] - s[v_, :3]))
             if cnt[i_]:
                 R[4 + (0 if d_ < RAIL_FAR_LO else 1 if d_ <= RAIL_FAR_HI else 2)] += 1
-            if RAIL_FAR_PAY > 0:
-                b_ = RAIL_FAR_PAY * min(1.0, max(0.0, (d_ - RAIL_FAR_LO) / max(1e-6, RAIL_FAR_HI - RAIL_FAR_LO)))
-                reward[i_] += b_
-                reward[v_] -= b_
+            if far_pay.any():
+                share_ = min(1.0, max(0.0, (d_ - RAIL_FAR_LO) / max(1e-6, RAIL_FAR_HI - RAIL_FAR_LO)))
+                got_, lost_ = float(far_pay[i_]) * share_, float(far_pay[v_]) * share_   # (ex_3.0_3: each his own value)
+                reward[i_] += got_
+                reward[v_] -= lost_
                 if cnt[i_]:
-                    R[13] += b_
+                    R[13] += got_
                 if cnt[v_]:
-                    R[14] += b_
+                    R[14] += lost_
 
     def _damage(self, v, dmg):
         """armor absorbs 2/3 of the damage while it lasts; returns the total taken (health + armor)"""

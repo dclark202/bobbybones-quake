@@ -1,5 +1,6 @@
 """Projectiles, explosions, near misses, and blind rockets (from game_weapons)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+import rocket_flight as RF  # noqa: E402  (the rocket's own rules, shared with the judged rocket and the rockets' inputs: ex_3.0_3)
 
 
 class GameWeaponsProjPart:
@@ -47,6 +48,7 @@ class GameWeaponsProjPart:
             if body_hit is not None or (hit_wall[proj] and proj_weapon != GL):  # G_MissileImpact: the blast at the end, cut toward trBase
                 self.ra[shooter, proj_slot] = False
                 end_pos = self._snap_towards(end_pos, self.rbase[shooter, proj_slot])
+                st["burst_slot"] = int(proj_slot)
                 self._explode(shooter, proj_weapon, end_pos, body_hit, travel_dir if body_hit is not None else None, s, st, back=None)
                 continue
             if hit_wall[proj]:                                            # G_BounceMissile
@@ -73,19 +75,8 @@ class GameWeaponsProjPart:
 
     @staticmethod
     def _box_entry(p0, p1, c, top):
-        """where the segment p0 -> p1 enters the player box at c (its top `top` above the origin), backed off by
-        SURFACE_CLIP_EPSILON (0.125) as the game's trace ends; p0 itself when it starts inside"""
-        lo = c + MINS - 0.125
-        hi = (c + MAXS + 0.125).copy()
-        hi[2] = c[2] + top + 0.125
-        d = p1 - p0
-        tn = 0.0
-        for a_ in range(3):
-            if abs(float(d[a_])) < 1e-9:
-                continue
-            t0, t1 = (lo[a_] - p0[a_]) / d[a_], (hi[a_] - p0[a_]) / d[a_]
-            tn = max(tn, float(min(t0, t1)))
-        return (p0 + d * min(1.0, tn)).astype(np.float32)
+        """one segment's entry into a player box (rocket_flight.box_entry: one rule)"""
+        return RF.box_entry(p0[None], p1[None], c[None], np.array([top]))[0]
 
     def _fire_launch(self, i, k, wpn, eye, fd, s, st):
         """(FIRE_QL) player i's plasma ball or grenade into slot k on the frame of the command (self.rv[i, k] its velocity,
@@ -124,11 +115,7 @@ class GameWeaponsProjPart:
         self.rv[i, k] = v0 - np.array([0.0, 0.0, g_ * ta], np.float32)
         self.ra[i, k], self.rnew[i, k], self.rw[i, k] = True, False, wpn
 
-    @staticmethod
-    def _snap_towards(v, to):
-        """Quake 3's SnapVectorTowards: each axis cut to a whole unit ((int), toward zero), plus one where `to` lies above"""
-        t_ = np.trunc(np.asarray(v, np.float64))
-        return np.where(np.asarray(to, np.float64) <= np.asarray(v, np.float64), t_, t_ + 1.0).astype(np.float32)
+    _snap_towards = staticmethod(RF.snap_towards)            # (one rule: rocket_flight.py)
 
     def _near_miss(self, i, wpn, ep, victims, s):
         """(NEAR_MISS) player i's projectile (wpn) bursts at ep: for each enemy of his it deals nothing to (not in victims), alive
@@ -246,46 +233,36 @@ class GameWeaponsProjPart:
         wpn = RL
         ep = np.asarray(ep, np.float64).copy()
         if back is not None:                              # SnapVectorTowards(endpos, the start): whole units, toward it
-            whole_units = np.trunc(ep)                    # (int) v, or (int) v + 1 where the start lies above it
-            ep = np.where(np.asarray(back) >= 0, whole_units, whole_units + 1.0)
+            ep = RF.snap_back(ep, back)
         ep = ep.astype(np.float32)
         victims = []                                      # (player, damage points, push points, direction, direct)
         if direct_on is not None:                         # a direct hit: 100, pushed by 100 x 0.9 (W_KNOCK)
             victims.append((direct_on, float(W_DMG[wpn]), float(W_DMG[wpn] * W_KNOCK[wpn]), hit_dir, True))
-        radius = P_RADIUS[wpn]
-        box_pad = RL_BOX_PT
         for seat in [i] + [int(x) for x in self.others[i]]:  # splash on everybody in the group, the owner too
             if seat == direct_on:
                 continue
             body_pos = s[seat, :3]
-            box_max = body_pos + MAXS + box_pad
-            if self.duck[seat]:
-                box_max = box_max.copy()
-                box_max[2] = body_pos[2] + TOP_DUCK + box_pad
-            box_point = _clip(ep, body_pos + MINS - box_pad, box_max)
-            dist_units = float(_norm(ep - box_point))
-            if dist_units < radius and (
-                self.w.trace(ep, body_pos, mask=self.sight)["fraction"] >= 0.999
-                or any(
-                    self.w.trace(ep, body_pos + np.array([ox_, oy_, 0.0], np.float32), mask=self.sight)["fraction"] >= 0.999
-                    for ox_, oy_ in ((15.0, 15.0), (15.0, -15.0), (-15.0, 15.0), (-15.0, -15.0))
-                )
-            ):
-                falloff = 1.0 - dist_units / radius
+            dist_units, points, reached = RF.splash_on(self.w, self.sight, ep[None], body_pos[None], self.duck[seat : seat + 1])
+            if reached[0]:
+                falloff = 1.0 - float(dist_units[0]) / P_RADIUS[wpn]
                 push_dir = (body_pos - ep).astype(np.float32)
                 push_dir[2] += 24.0
                 push_len = float(_norm(push_dir))
                 push_dir = push_dir / push_len if push_len > 1e-3 else np.array([0, 0, 1.0], np.float32)
                 splash_push = int(RL_KNOCK_BASE * falloff * (RL_KNOCK_SELF if seat == i else RL_KNOCK_OTHER))
-                victims.append((seat, float(int(P_SPLASH[wpn] * falloff)), float(splash_push), push_dir, False))
+                victims.append((seat, float(points[0]), float(splash_push), push_dir, False))
         if NEAR_MISS:                                     # the same for a rocket
             self._near_miss(i, wpn, ep, victims, s)
         if CONTEST:                                       # the same for a rocket
             self._cb_burst(i, wpn, ep, victims, s)
+        burst = dict(seat=int(i), slot=st.pop("burst_slot", -1), at=ep, dealt=0.0, own=0.0, own_kill=False, direct=direct_on is not None)
+        st.setdefault("bursts", []).append(burst)         # (ex_3.0_3: this very rocket's burst and what it dealt, game/cf_rocket.py)
         for seat, dmg, push_pts, push_dir, is_direct in victims:
             if RESPAWN_QL and self.rsp_wait[seat] > 0:         # (RESPAWN_QL) a body waiting to respawn: the blast does nothing to it
                 continue
-            dmg_taken = float(max(1, int(dmg * SELF_FACTOR) if seat == i else int(dmg)))     # G_Damage: at least 1
+            dmg_taken = float(RF.taken_points(dmg, seat == i))     # G_Damage: at least 1
+            burst["own" if seat == i else "dealt"] += dmg_taken
+            alive_before = self.hp[seat] > 0
             if push_pts > 0:
                 self.w.knockback(int(seat), np.asarray(push_dir, np.float32) * (5.0 * push_pts), int(min(200, push_pts)))
             st["kicked"] = True
@@ -307,6 +284,7 @@ class GameWeaponsProjPart:
             else:
                 self.stats["self_dmg"] += dmg_taken
                 st["dmg_self"][seat] += took                  # (3.0e) his own splash: priced as the enemy's damage (game_pay)
+                burst["own_kill"] = bool(alive_before and self.hp[seat] <= 0)
                 if st["attacker"][seat] < 0:
                     st["attacker"][seat] = seat
                 if self.hp[seat] <= 0 and st["killer"][seat] < 0:
@@ -364,15 +342,11 @@ class GameWeaponsProjPart:
         self.rv[shooter, proj_slot] = aim_dir[shooter] * P_SPEED[wpn]
         self.rbase[shooter, proj_slot], self.rrest[shooter, proj_slot] = self.rp[shooter, proj_slot], False   # its trBase
         if wpn == RL:                                    # the velocity cut to whole units (SnapVector on trDelta)
-            self.rv[shooter, proj_slot] = np.trunc(self.rv[shooter, proj_slot])
+            self.rv[shooter, proj_slot] = RF.velocity_of(aim_dir[shooter : shooter + 1])[0]
             # the muzzle at the first of the frame's three moves
-            ahead_units, muzzle_height = (RL_AHEAD_PT, RL_EYE_PT)
-            origin_first_move = rec.state_before[shooter, :3] + (rec.state[shooter, :3] - rec.state_before[shooter, :3]) / 3.0
-            muzzle = np.trunc(
-                origin_first_move
-                + np.array([0.0, 0.0, muzzle_height - (VIEW_H - VIEW_H_DUCK) * float(self.duck[shooter])], np.float32)
-                + aim_dir[shooter] * 14.0
-            ).astype(np.float32)
+            ahead_units = RL_AHEAD_PT
+            one = slice(shooter, shooter + 1)
+            muzzle = RF.muzzle_of(rec.state_before[one, :3], rec.state[one, :3], self.duck[one], aim_dir[one])[0]
             stretch_end = muzzle + aim_dir[shooter] * (ahead_units + DT * P_SPEED[wpn])
             stretch_trace = self.w.trace(muzzle, stretch_end, mask=self.sight)
             stretch_units = ahead_units + DT * P_SPEED[wpn]
@@ -400,6 +374,7 @@ class GameWeaponsProjPart:
                     stop_pos = self._box_entry(
                         muzzle, stop_pos.astype(np.float32), rec.state[body_hit, :3], TOP_DUCK if self.duck[body_hit] else TOP
                     )
+                rec.damage_book["burst_slot"] = int(proj_slot)
                 self._explode(
                     shooter,
                     wpn,

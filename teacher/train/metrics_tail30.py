@@ -255,7 +255,7 @@ def add_unify_and_tail_rec(ctx, u, rec, t_end):
         RR_ = np.atleast_1d(agg["rail"]).astype(np.float64)
         lm_, bd_ = max(1e-9, float(RR_[0]) * DT_MIN), ("near", "mid", "far")
         rec["rail"] = dict(
-            pay=float(getattr(E_, "RAIL_FAR_PAY", 0.0)), band=[float(getattr(E_, "RAIL_FAR_LO", 600.0)), float(getattr(E_, "RAIL_FAR_HI", 900.0))],
+            pay=float(ctx.a.rail_far_pay), band=[float(getattr(E_, "RAIL_FAR_LO", 600.0)), float(getattr(E_, "RAIL_FAR_HI", 900.0))],
             minutes=round(float(RR_[0]) * DT_MIN, 1), shots={b_: int(RR_[1 + k_]) for k_, b_ in enumerate(bd_)},
             hits={b_: int(RR_[4 + k_]) for k_, b_ in enumerate(bd_)},
             hit_rate={b_: round(float(RR_[4 + k_] / max(1.0, RR_[1 + k_])), 3) for k_, b_ in enumerate(bd_)},

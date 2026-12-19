@@ -155,14 +155,23 @@ AFTER = (("aim error after the turn left-right, coarse", "the row's aim error le
          ("aim error after the turn up-down, coarse", "the same, up-down, / 15, clipped"),
          ("aim error after the turn up-down, fine", "the same / 2, clipped"),
          ("crosshair on the point after the turn", "1: after that move his view is inside the enemy's box's apparent half width (its "
-          "square seen from his bearing) and half height around the aim point, and the point is known and inside the reach"))
+          "square seen from his bearing) and half height around the aim point, and the point is known and inside the reach"),
+         # (ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2) the rocket launcher's only, 0 with another weapon: along the view after that move
+         # (game/rocket_row.py rocket_after: the row's own computation of "rocket: splash at the crosshair", from the same eyes and sight)
+         ("rocket after the turn: splash distance", "where a rocket fired along the view after that move meets the world, the distance from "
+          "there to the enemy's box when it gets there / 120, clipped at 2; 0 when the enemy is not noticed in view"),
+         ("rocket after the turn: splash damage", "the points that burst deals him / 100; 0 behind a wall or not noticed in view"),
+         ("rocket after the turn: own splash", "1 less the distance from his eye to that wall or floor / 120, clipped to 0..1"))
 AFTER_COLUMNS = tuple(x[0] for x in AFTER)
+AFTER_ROCKET = tuple(x for x in AFTER_COLUMNS if x.startswith("rocket after the turn: "))   # (the last three)
+N_AFTER_AIM = len(AFTER) - len(AFTER_ROCKET)
 
 
-def after_turn(raw, dyaw, dpitch):
+def after_turn(raw, dyaw, dpitch, rocket=None):
     """(W-128) the trigger's facts after the turn: raw [seats, len(AIM_RAW)] the aim point's raw numbers of the weapon that will be in his
     hand (waim's row; or [seats, 9, len(AIM_RAW)] every weapon's, dyaw and dpitch then [seats, 1]), dyaw, dpitch [seats] how far his view
-    will have moved (or has moved: game/weapon_readouts.py) when a shot leaves (game_hand.shot_view_change) -> [..., len(AFTER)] float32"""
+    will have moved (or has moved: game/weapon_readouts.py) when a shot leaves (game_hand.shot_view_change); (ex_3.0_3) rocket [seats, 3]
+    the rocket's own facts along that view (rocket_row.rocket_after; None: 0, another weapon) -> [..., len(AFTER)] float32"""
     raw = np.asarray(raw, np.float64)
     ok = raw[..., 4] > 0.5
     yaw = (raw[..., 0] - np.asarray(dyaw, np.float64) + 180.0) % 360.0 - 180.0     # (wrapped: an aim point behind him stays behind him)
@@ -171,6 +180,8 @@ def after_turn(raw, dyaw, dpitch):
     out[..., :4] = np.stack([_clip(yaw / 30.0, -1, 1), _clip(yaw / 2.0, -1, 1), _clip(pitch / 15.0, -1, 1), _clip(pitch / 2.0, -1, 1)],
                             -1) * ok[..., None]
     out[..., 4] = ok & (np.abs(yaw) <= raw[..., 2]) & (np.abs(pitch) <= raw[..., 3])
+    if rocket is not None:
+        out[..., N_AFTER_AIM:] = rocket
     return out
 
 
@@ -237,11 +248,45 @@ ADD = (
     ("where he appears: rocket flight time to the floor point",
      "the rocket launcher's only: the seconds a rocket fired now takes to that floor point (its distance / the rocket's speed), / 2, "
      "clipped at 1"),
+    # (ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2; game/rocket_row.py) the rocket launcher's row only: the enemy where his aim sees
+    # him (his seen place with its sight error and delay, his velocity as he reads it)
+    ("rocket: splash at the crosshair, distance",
+     "where the line along his view meets the world now, and the distance from that point to the enemy's box (1.5 units wider, as the "
+     "game's splash measures it) at the moment a rocket fired now would land there (his seen place carried by his seen velocity, with "
+     "his fall when he is in the air); / 120 (the splash radius), clipped at 2"),
+    ("rocket: splash at the crosshair, damage",
+     "the points of splash a burst at that point deals him then, by the game's rule (84 at no distance, falling to 0 at 120; 0 where a wall "
+     "shields him), / 100"),
+    ("rocket: aim error to the landing point left-right",
+     "degrees from his view to where an enemy seen in the air lands (his seen place and velocity under gravity, followed along his arc to "
+     "the floor or ledge it meets), left-right (left +), on a logarithmic scale: sign x log(1 + error / 2) / log(1 + 90 / 2), clipped at 1"),
+    ("rocket: aim error to the landing point up-down", "the same, up-down (Quake's sign: + = down)"),
+    ("rocket: seconds until he lands", "the seconds from now until that landing / 1, clipped at 1"),
+    ("rocket: the air shot's margin",
+     "the seconds until he lands less the flight of a rocket fired now to the meeting point, / 1, clipped to -1..1: above 0, the rocket "
+     "meets him in the air"),
+    ("rocket: his box at the meeting point, half width",
+     "his box's half width seen from his eye at the meeting point (its 30 x 30 square seen from his bearing to it), degrees / 15, clipped at 1"),
+    ("rocket: his box at the meeting point, half height", "the same, its half height (28, 20 when he is seen crouched), degrees / 15, clipped at 1"),
+    ("rocket: a clear line to the meeting point", "1: a rocket fired now flies to the meeting point without meeting a wall"),
+    ("rocket: launched by him",
+     "the seconds since his own rocket's splash or hit lifted the enemy off the ground, while the enemy is still seen in the air, as late "
+     "as his eyes see it, / 0.5, clipped at 1; 0: not launched by him"),
+    ("rocket: how long it has been ready",
+     "the seconds since the rocket launcher in his hand could first fire, / 0.8, clipped at 1; 0 while it reloads or is being raised"),
+    ("rocket: the landing shot's margin",
+     "the seconds until he lands less the flight of a rocket fired now to the landing point, / 1, clipped to -1..1: above 0, a rocket fired "
+     "now bursts there before he lands; at 0, now"),
+    ("rocket: a clear line to the landing point", "1: a rocket fired now flies to the landing point without meeting a wall"),
 )
 RAIL_READY_COLS = tuple(x[0] for x in ADD if x[0].startswith("rail ready: "))
 APPEAR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: aim error"))
 APPEAR_FLOOR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: floor point") or x[0].endswith("to the floor point"))
 EX302_COLS = RAIL_READY_COLS + APPEAR_COLS + APPEAR_FLOOR_COLS   # (ex_3.0_2) the 17 new columns, in ADD's order
+EX303_COLS = tuple(x[0] for x in ADD if x[0].startswith("rocket: "))   # (ex_3.0_3) the rockets' 13 new columns, in ADD's order
+ROCKET_SEEN = ("rocket: splash at the crosshair, distance", "rocket: splash at the crosshair, damage", "rocket: a clear line to the meeting point")
+ROCKET_HAND = ("rocket: how long it has been ready",)        # (the other nine: the enemy noticed in view and in the air)
+FLAG_COLS = ("rocket: a clear line to the meeting point", "rocket: a clear line to the landing point")
 CROSS_S = 1.0           # (ex_3.0_2) the crossing's horizon, seconds (the card's hand-set table)
 CROSS_LEN_S = 0.25      # the crossing's length's scale, seconds
 NEXT_FLIGHT_S = 2.0     # the rocket's flight time's scale to the predicted floor point, seconds
@@ -284,6 +329,9 @@ KNOWN_RULE = {
        for nm in ("where he appears: floor point error left-right, coarse", "where he appears: floor point error left-right, fine",
                   "where he appears: floor point error up-down, coarse", "where he appears: floor point error up-down, fine",
                   "where he appears: rocket flight time to the floor point")},
+    **{nm: ("the enemy noticed in view (rocket launcher only)" if nm in ROCKET_SEEN else
+            "the rocket launcher in his hand (rocket launcher only)" if nm in ROCKET_HAND else
+            "the enemy noticed in view and seen in the air (rocket launcher only)") for nm in EX303_COLS},
 }
 
 
@@ -313,6 +361,15 @@ LIVE_UNITS = {
     "where he appears: floor point error up-down, coarse": ("degrees / 15", "the brain"),
     "where he appears: floor point error up-down, fine": ("degrees / 2", "the brain"),
     "where he appears: rocket flight time to the floor point": ("seconds / 2", "the brain"),
+    "rocket: splash at the crosshair, distance": ("units / 120", "sight"), "rocket: splash at the crosshair, damage": ("damage / 100", "sight"),
+    "rocket: aim error to the landing point left-right": ("degrees, logarithmic", "sight"),
+    "rocket: aim error to the landing point up-down": ("degrees, logarithmic", "sight"),
+    "rocket: seconds until he lands": ("seconds / 1", "sight"), "rocket: the air shot's margin": ("seconds / 1", "sight"),
+    "rocket: his box at the meeting point, half width": ("degrees / 15", "sight"),
+    "rocket: his box at the meeting point, half height": ("degrees / 15", "sight"),
+    "rocket: a clear line to the meeting point": ("flag", "sight"), "rocket: launched by him": ("seconds / 0.5", "sight"),
+    "rocket: how long it has been ready": ("seconds / 0.8", "own state"), "rocket: the landing shot's margin": ("seconds / 1", "sight"),
+    "rocket: a clear line to the landing point": ("flag", "sight"),
 }
 ARRAYS = (("wrows", "[seats, 9, WIDTH] float32: his nine weapon rows (COLUMNS)"),
           ("wrows_add", "[seats, 9, len(ADD)] float32: the columns added for a seat whose SIDE_TABLES is on (ADD_COLUMNS); None while no "
@@ -331,9 +388,10 @@ def describe():
     return out
 
 
-def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, next_floor_ok=None):
+def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, next_floor_ok=None, rocket=None):
     """[seats, 9, WIDTH + len(ADD)] float32: the known flags of every column of the full row (KNOWN_RULE; every other column: 1).
-    (ex_3.0_2) next_ok, next_floor_ok [seats] bool: the brain's next-appearance direction known, its floor point known (brain_next_rows)"""
+    (ex_3.0_2) next_ok, next_floor_ok [seats] bool: the brain's next-appearance direction known, its floor point known (brain_next_rows).
+    (ex_3.0_3) rocket: the rockets' columns' known seats by rule, {"seen", "air", "hand": [seats] bool} (rocket_row._wr_rockets)"""
     n = R.shape[0]
     nx = np.zeros(n, bool) if next_ok is None else np.asarray(next_ok, bool)
     nf = np.zeros(n, bool) if next_floor_ok is None else np.asarray(next_floor_ok, bool)
@@ -375,6 +433,10 @@ def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, 
         elif nm in APPEAR_FLOOR_COLS:                        # (ex_3.0_2) its floor point: the rockets' row
             K[:, :, j] = 0.0
             K[:, RL, j] = nf
+        elif nm in EX303_COLS:                               # (ex_3.0_3) the rockets' own inputs: their row
+            K[:, :, j] = 0.0
+            if rocket is not None:
+                K[:, RL, j] = rocket["seen" if nm in ROCKET_SEEN else "hand" if nm in ROCKET_HAND else "air"]
     return K
 
 
@@ -634,8 +696,10 @@ class GameWeaponRowsPart:
         A[:, RL, ADD_IX["crosshair on the floor point's square"]] = fl_known & (np.abs(fl_deg[:, 0]) <= half_w) & (np.abs(fl_deg[:, 1]) <= half_h)
         self._wr_rail_ready(F, A, on & (R[:, RG, AIM_KNOWN] > 0.5), eye)               # (ex_3.0_2) the rail's flick inputs
         next_ok, next_floor_ok = self._wr_next(F, A, on & alive & ~alone & ~vis, eye)  # (ex_3.0_2) the out-of-sight inputs
-        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok)
-        self._ex302_col_stats(A, on & alive)
+        rocket = self._wr_rockets(F, A, on, vis & alive & ~alone)                      # (ex_3.0_3) the rockets' own inputs
+        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok, rocket)
+        self._col_stats("ex302_cols", EX302_COLS, A, on & alive)
+        self._col_stats("ex303_cols", EX303_COLS, A, on & alive)
         off = ~on
         self.wrows_add[off] = 0.0
         self.wrows_known[off] = 0.0
@@ -677,26 +741,26 @@ class GameWeaponRowsPart:
         A[s_, RG, ADD_IX["rail ready: seconds until the enemy crosses the crosshair"]] = first / CROSS_S
         A[s_, RG, ADD_IX["rail ready: how long that crossing lasts"]] = np.minimum(length / CROSS_LEN_S, 1.0)
 
-    def _ex302_col_stats(self, A, who):
-        """(ex_3.0_2, the card's "shown wrong if": the new columns' scales and the crossing's horizon) stats["ex302_cols"] [3, 17], the
-        seats a network plays (script 0) with side tables, alive: by new column (EX302_COLS), the known seat-rows, of them those at the
-        clip (|value| >= 1), and of them (A7 only) those at "none" (1). Read only"""
+    def _col_stats(self, key, names, A, who):
+        """(ex_3.0_2, the card's "shown wrong if": the new columns' scales and the crossing's horizon; ex_3.0_3) stats[key] [3, len(names)],
+        the seats a network plays (script 0) with side tables, alive: by column of `names`, the known seat-rows, of them those at the
+        clip (|value| >= 1; the splash distance's 2; a yes or no: never), and of them (A7 only) those at "none" (1). Read only"""
         n = self.n
         w_ = np.asarray(who, bool)[:n] & (np.asarray(self.script[:n]) == 0)
         if not w_.any():
             return
-        st = self.stats.get("ex302_cols")
+        st = self.stats.get(key)
         if st is None:
-            st = self.stats["ex302_cols"] = np.zeros((3, len(EX302_COLS)))
+            st = self.stats[key] = np.zeros((3, len(names)))
         K = self.wrows_known[w_][:, :, WIDTH:]
         V = A[w_]
-        a7 = EX302_COLS.index("rail ready: seconds until the enemy crosses the crosshair")
-        for j, nm in enumerate(EX302_COLS):
+        for j, nm in enumerate(names):
             c = ADD_IX[nm]
             k_ = K[:, :, c] > 0.5
             st[0, j] += float(k_.sum())
-            st[1, j] += float((k_ & (np.abs(V[:, :, c]) >= 1.0)).sum())
-            if j == a7:
+            if nm not in FLAG_COLS:
+                st[1, j] += float((k_ & (np.abs(V[:, :, c]) >= (2.0 if nm == ROCKET_SEEN[0] else 1.0))).sum())
+            if nm == "rail ready: seconds until the enemy crosses the crosshair":
                 st[2, j] += float((k_ & (V[:, :, c] >= 1.0)).sum())
 
     def brain_next_in(self, ans):

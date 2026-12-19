@@ -148,14 +148,14 @@ def f30_labels(ctx, T):
     """(3.0f, stage S5; 3.0g G0) the rollout's finished aim labels from every worker (worker30.f30_labels), joined in seat order as the
     learner keeps them: cfa_ok [T, N] and the judged rows (t, seat, the grid, the errors, the weapon). A frame whose label is not finished
     is not ok and teaches nothing (the last two frames of the rollout among them). (3.0g-nc) click_rows: the click label's frames from every
-    worker the same way (worker30.f30_labels; seats in the learner's order), None where none"""
+    worker the same way (worker30.f30_labels; seats in the learner's order), None where none; (ex_3.0_3) wait_rows, rocket_shots the same"""
     for p in ctx.pipes:
         p.send(("cf_labels", T))
     res = [p.recv() for p in ctx.pipes]
     if any(r_ is None for r_ in res):
         return None
     out = dict(cfa_ok=torch.from_numpy(np.ascontiguousarray(np.swapaxes(np.concatenate([r_["cfa_ok"] for r_ in res], 0), 0, 1))))
-    for nm_ in ("cfa_rows", "click_rows"):
+    for nm_ in ("cfa_rows", "click_rows", "wait_rows", "rocket_shots"):
         parts = [(w_, r_[nm_]) for w_, r_ in enumerate(res) if r_.get(nm_) is not None]
         if not parts:
             out[nm_] = None
@@ -223,7 +223,7 @@ def rollout(ctx, net, onet, C, upd, has_snaps, opp_ns, stop=None):
         rs.b_rl[t] = torch.from_numpy(g["r_long"]).to(dev)
         d = fd_
         rs.b_done[t] = d
-        rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res])
+        rs.FING_ = Fingers([r["delta"]["fingers"][0] for r in res], pipes, ctx.w_off)
         rs.DICE_ = SeatDice.of(g["dice"], device=dev)        # (3.0g G1a) the next frame's draws: each seat's match's dice
         rs.DRES_ = (d > 0) | (rs.FG_["st"][:, 5] <= 0)
         wp_ = torch.from_numpy(g["win_pack"])

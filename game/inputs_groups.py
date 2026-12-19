@@ -208,16 +208,18 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         shown = F.visible & (shot_speed > 0) & (self.hp > 0)
         return self._lead_cols(self._lead(F, shot_speed, np.arange(self.n))) * shown[:, None]
 
-    def _lead(self, F, shot_speed, seats):
+    def _lead(self, F, shot_speed, seats, place=None):
         """the lead for the seats `seats` (indices), each at its own speed (shot_speed [seats of the game], units a second): where a shot
         fired now meets the enemy he sees (his place as he knows it, his velocity as he reads it, the floor under the meeting point) ->
         dict(yaw_off_deg, pitch_off_deg (from his view to the meeting point, with his aim's own sight error), floor_pitch_deg (to the floor
         under it), floor_frac (the floor ray's; 1: none within 1024), flight_s (capped at 3), meet [k, 3]), one row a seat of `seats`.
-        Seat by seat: a seat's numbers do not depend on which other seats are asked"""
+        Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3) place [seats of the game, 3]: another
+        reading of the enemy's place to lead from (None: F.known); the rockets' inputs read meet and flight_s from F.known_for_aim"""
+        known = F.known if place is None else place
         seats = np.asarray(seats, np.int64)
         speed_ups = np.maximum(np.asarray(shot_speed)[seats], 1.0)
         eye = F.eye[seats]
-        to_enemy = F.known[seats] + np.array([0, 0, 4.0], np.float32) - eye
+        to_enemy = known[seats] + np.array([0, 0, 4.0], np.float32) - eye
         in_air = self._enemy_as_seen["air"][seats]
         enemy_vel = F.enemy_vel[seats]
         enemy_vel_led = enemy_vel
@@ -253,7 +255,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             flight_s = _norm(meet_rel, axis=1) / speed_ups
         flight_s = np.minimum(flight_s, 3.0)
         meet = eye + meet_rel
-        ray_top_z = np.maximum(meet[:, 2], F.known[seats, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
+        ray_top_z = np.maximum(meet[:, 2], known[seats, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
         ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
         floor_frac = self._sense_rays(seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0,
                                       mask=self.sight)[:, 0]                 # (each seat's own trace: SENSE_POINT)

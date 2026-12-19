@@ -505,7 +505,7 @@ class Policy(nn.Module):                                     # [3246-3562]
         if g2 is not None:                                   # (--head2) ... and its bias on his intention's logits
             lg_ = head2_.mix_in(lg_, g2, HD_I0)              # (b1.4a: and the mix)
         if f30:                                              # (3.0f, card 3a; 3.0g G3) the weapon key: the old scores + the chooser's
-            lg_, cs, held = side30f_.weapon_key(self, lg_, h, trow, terow, efp_r, sf)
+            lg_, cs, held = side30f_.weapon_key(self, lg_, h, trow, terow, efp_r, sf, x_in)
             self.f30 = dict(sf=sf, click_base=cb, efp=efp, efp_r=efp_r, chooser=cs, held=held, h_prev=h_prev)
         self.legs_add = gadd(h) if gadd is not None else None
         lg = self.out_(lg_, h, (lambda _: self.legs_add) if self.legs_add is not None else None)

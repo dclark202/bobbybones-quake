@@ -7,16 +7,16 @@ from game_base2_win import *  # noqa: F401,F403
 #                 below that. Own splash and falls are not changed. 0 = off.
 HIGH_PAY = S.HIGH_PAY
 HIGH_Z = S.HIGH_Z
-#   RAIL_FAR_PAY  (v0.3.6, the owner's go of 2026-10-18; a PLAY_VAR, 0 = off) the long-range rail: every railgun hit of a
-#                 player on another pays the shooter RAIL_FAR_PAY x clip((d - RAIL_FAR_LO) / (RAIL_FAR_HI - RAIL_FAR_LO), 0, 1)
-#                 and takes the same from the one hit (zero-sum); d = the 3D distance between the two players' origins (the
+#   RAIL_FAR_PAY  (v0.3.6, the owner's go of 2026-10-18; ex_3.0_3: a per-player value, game/game_seats.py SEAT_OWN, 0 = none for that
+#                 player) the long-range rail: every railgun hit of a player on another pays the shooter his own RAIL_FAR_PAY x
+#                 clip((d - RAIL_FAR_LO) / (RAIL_FAR_HI - RAIL_FAR_LO), 0, 1) and takes the one hit's own RAIL_FAR_PAY x the same share
+#                 from him (zero-sum where both have the same value); d = the 3D distance between the two players' origins (the
 #                 state's x, y, z, not the eyes) at the hit; once a hit, whatever its damage. Its own term of the pay: not
 #                 in `dealt` (his feedback inputs), not in the damage taken, not in r_long (combat pay, as HIGH_PAY).
 #                 Equilibrium in self-play: each side is paid for its long rail hits what it pays for the other's, so a far
 #                 rail fight is worth more to the one who wins it and long sight lines get more dangerous for both (goals 2
 #                 and 3: weapon use, positioning: keep out of long lines without the rail, hold them with it).
 #                 Counters always on (stats "rail", RAIL_COLS): the counted seats in games.
-RAIL_FAR_PAY = S.RAIL_FAR_PAY
 RAIL_FAR_LO = S.RAIL_FAR_LO
 RAIL_FAR_HI = S.RAIL_FAR_HI
 RAIL_STREAK_CAP = int(S.RAIL_STREAK_CAP)

@@ -195,7 +195,7 @@ def _setup_h2_gates_and_carry(ctx):
     ctx.CHECKED = set()
     ctx.CARRY = dict(obs=ctx.obs, wrows=ctx.wrows, waim=ctx.waim, tabsent=ctx.tabsent, aux=ctx.aux, legs_x=ctx.legs_x, scr=ctx.scr,
                      h=ctx.h, h_opp=ctx.h_opp, rjl=ctx.rjl,
-                     fing=Fingers([f_["fingers"] for f_ in ctx.first]),
+                     fing=Fingers([f_["fingers"] for f_ in ctx.first], ctx.pipes, ctx.w_off),
                      dice=SeatDice.of(np.concatenate([f_["dice"] for f_ in ctx.first]), device=dev),   # (3.0g G1a: the seats' dice)
                      dice_z=torch.zeros(ctx.N, 2, dtype=torch.float64, device=dev),
                      dice_reset=torch.ones(ctx.N, dtype=torch.bool, device=dev),

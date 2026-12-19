@@ -232,6 +232,7 @@ def init_rollout_state(ctx, net, onet, C, upd, has_snaps, opp_ns):
     rs.b_kp = torch.zeros(T, N, 4, dtype=torch.int8, device=dev) if ctx.MA_ON else None
     rs.MA_V2 = bool(ctx.MA_ON and net.move_aim.reads_row)   # (3.0f: the part reads the weapon row: version 2 or 3)
     rs.AFTER_W = len(net.move_aim.after_cols) if rs.MA_V2 else 0
+    rs.AFTER_IX = DRAW30_.after_index(net.move_aim) if rs.MA_V2 else None   # (ex_3.0_3: his own facts after the turn among the game's)
     rs.b_wpn = torch.zeros(T, N, dtype=torch.int8, device=dev) if rs.MA_V2 else None    # (3.0e, card 18) the weapon that played, and its
     rs.b_wrow = torch.zeros(T, N, rs.wrows.shape[-1], dtype=torch.float16) if rs.MA_V2 else None   # row as read (on the host, as b_lx),
     rs.b_waft = torch.zeros(T, N, rs.AFTER_W, dtype=torch.float16) if rs.MA_V2 else None    # and the trigger's facts after the turn (W-128)
@@ -500,7 +501,7 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
         if rs.MA_V2:
             rs.b_wpn[t] = torch.from_numpy(D30O_["wpn"]).to(device=dev, dtype=torch.int8)
             rs.b_wrow[t] = D30O_["row"].half().cpu()
-            rs.b_waft[t] = D30O_["after"].half().cpu()
+            rs.b_waft[t] = (D30O_["after"] if rs.AFTER_IX is None else D30O_["after"][:, rs.AFTER_IX]).half().cpu()
         logits, ds, lps = G30_[0].logits, G30_[0].ds, G30_[0].lps
         if has_snaps and len(SNAP_IDX) > 0:
             lo_s = G30_[1].logits

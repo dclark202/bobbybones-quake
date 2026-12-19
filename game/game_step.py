@@ -83,6 +83,7 @@ class GameStepPart:
         self._step_trigger(rec)
         self._cf_before_shots(rec)                      # (3.0f S2) the aim label: the weapon in his hand after the weapon key (reads only)
         self._step_shots(rec)
+        self._cf_before_flight(rec)                     # (ex_3.0_3) the judged rocket: the places the projectiles meet (reads only)
         self._step_projectiles(rec)
         self._step_damage_pay(rec)
         self._step_items(rec)

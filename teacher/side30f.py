@@ -4,8 +4,8 @@ holding them plays as 3.0d's end to the bit (the click trigger's forced-off fram
 
 THE TABLES (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TABLES_BUILT.md), as the network reads them, packed by
 pack() and rounded to half precision (the precision the trainer stores them in, so the learner reads what the player read):
-    trow  [n, 9, 106] his nine weapon rows: the 53 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS; ex_3.0_2 added 17), then their
-                      53 known flags
+    trow  [n, 9, 132] his nine weapon rows: the 66 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS; ex_3.0_2 added 17, ex_3.0_3
+                      13), then their 66 known flags
     terow [n, 9, 46]  the enemy's nine weapon rows: the 23 columns (enemy_rows.COLUMNS), then their 23 known flags
     tsit  [n, 108]    the situation block: the 54 columns (situation.COLUMNS), then their 54 known flags. No item timer is in it (ANSWERS 17)
     town  [n, 152]    (stage S1b; card section 1, F-13, G-09) his own facts: the 76 columns of TOWN taken by name from the flat input vector
@@ -14,7 +14,7 @@ pack() and rounded to half precision (the precision the trainer stores them in, 
                       and pack() gives it the three tables above
 Every column by name: a network holds the names it was made on (its "side" config, cfg["tables"]) and pack() takes those columns, in that
 order, by name from the game's (ex_3.0_2; a name the game does not make is refused; CLAUDE.md: a network that plays maps its inputs by name):
-a network made before ex_3.0_2's 17 weapon-row columns reads its 36 as it was made on; its own facts are found by name in the input list of the vector
+a network made before ex_3.0_2's 17 weapon-row columns or ex_3.0_3's 13 reads its 36 or 53 as it was made on; its own facts are found by name in the input list of the vector
 given (the save's input_names), and a name not in it is refused.
 
 THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "side", policy_shape.PARTS, policy_check.FILL):
@@ -34,16 +34,20 @@ THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "
   - the add to his memory's input (256 -> 256), its weights and bias zero at the start (the network's step: added after every add of
     3.0d's).
   - (3.0g G3; the owner, 12-13: "they stay separate and get added with regularization, that's standard") the weapon key's scores are the
-    old ones (pi's rows 107:117, with the item picker's add) plus the chooser's; the old ones learn as any of pi's rows; the chooser's add is
-    pulled toward zero (ppo_epoch30._f30_decays, g30_chooser_pull). 3.0f's fade of the old scores (wfade) is deleted.
+    old ones (pi's rows 107:117, with the item picker's add) plus the chooser's; the old ones learn as any of pi's rows. (ex_3.0_3, card
+    section 4) The chooser's scores are centred over the weapons he can pick this frame (torch_policy.wkey_usable: owned, with ammo) and
+    bounded smoothly, B x tanh(score / B), B the network's own (its v3 config's "chooser_bound", kept in its weights as v3.ch_bound): no two
+    weapons' adds are more than 2 B apart. A network made before it (ex_3.0_2's and 3.0g's saves) holds no bound and plays its scores as
+    they are. The centred scores cost chooser_cost x their mean square (ppo_loss30.f30_size_cost). 3.0g's pull of the last layer toward
+    zero and 3.0f's fade of the old scores (wfade) are deleted.
 
 THE VERSION-3 BLOCK OF THE MOVEMENT-AND-AIM PART (part.v3, its weights "move_aim.v3.*"; teacher/train/move_aim.py):
   - four reading layers at zero (weights and biases), one for each part of the aim-and-fire mechanism (card section 1): the body keys,
-    the aim, the hold trigger, the click trigger, each reading rd = [sf, the row (72) of the weapon that will be in his hand] (328 wide;
-    264 before S1b) into its hidden layer's sum.
+    the aim, the hold trigger, the click trigger, each reading rd = [sf, the row (72) of the weapon that will be in his hand] (388 wide:
+    256 and 132) into its hidden layer's sum.
   - the chooser (card 3a; hidden 64, ANSWERS 13): one network shared over the nine weapons, reading his memory z, that weapon's row, the
     enemy's row of that weapon, the every-frame part's answer for it (detached) and sf through a reading layer at zero; one score a
-    weapon; its last layer zero. Its score for the weapon in his hand goes onto "press nothing" and onto that weapon's key (one action:
+    weapon; its last layer zero; (ex_3.0_3) bounded as above. Its score for the weapon in his hand goes onto "press nothing" and onto that weapon's key (one action:
     game/game_keys.py), each other weapon's onto its key; then the weapon keys' mask as before.
   - the click trigger (card 3c; F-05, G-07): for the click weapons (CLICK: rockets, rail, shotgun, grenades) its own two fire scores
     (base_w, base_b: a copy of pi's fire rows 105:107) and its own fire add (a copy of version 2's fire head, its per-weapon layers and
@@ -70,6 +74,7 @@ FIRE_O = 105                                                 # the fire output's
 SIDE_PFX = "side."
 SEED_SIDE, SEED_V3, SEED_TOWN = 3010, 3011, 3012             # (the new hidden layers' own streams: made without a draw from the caller's)
 WIDTHS = dict(read=64, mem=256, efp=128, chooser=64)        # (ANSWERS 13: the builder's numbers)
+CHOOSER_BOUND = 1.5                                          # (ex_3.0_3, card section 4) a new network's bound on the chooser's scores, either way
 IN_HAND = "in hand"                                          # (the row's column that says the weapon in his hand, by name)
 EFP_HIT = "the brain: a shot now would hit with the "         # (the block's places the every-frame part fills, by name: + the weapon)
 # (stage S1b; card section 1 "his own block", F-13, G-09) HIS OWN FACTS, the table "town": columns of his flat inputs by name, in the
@@ -111,7 +116,7 @@ TOWN = (
 
 # -------------------------------------------------------------------- the tables, by name
 def game_names():
-    """the tables' columns by name, as the game makes them now: {"row": 53 names, "erow": 23, "sit": 54}"""
+    """the tables' columns by name, as the game makes them now: {"row": 66 names, "erow": 23, "sit": 54}"""
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
@@ -329,6 +334,11 @@ class V3Block(nn.Module):
             self.ch_w = nn.Linear(rw + ew + 1, ch, bias=False)   # ... each weapon's rows and its every-frame answer
         self.ch_read = _lin0(sw, ch)                          # ... the side features, through a layer at zero
         self.ch_out = _lin0(ch, 1)
+        self.bound = None if c.get("chooser_bound") is None else float(c["chooser_bound"])   # (ex_3.0_3) the chooser's bound as it plays
+        if self.bound is not None:                            # ... kept in the weights too, so a file played in another network's shape (a
+            if not self.bound > 0.0:                          # league opponent's) brings its own (load_bound)
+                raise ValueError("the chooser's bound is a number above 0, not {}".format(self.bound))
+            self.register_buffer("ch_bound", torch.tensor(self.bound, dtype=torch.float32))
         self.click = nn.Module()                              # the click trigger: its two base scores and its fire add
         k_fire = memory + n_played + n_step
         self.click.base_w = nn.Parameter(torch.zeros(2, memory))
@@ -345,6 +355,12 @@ class V3Block(nn.Module):
     def config(self):
         return dict(self.cfg)
 
+    def load_bound(self, sd):
+        """(ex_3.0_3; policy_check.FILL) the chooser's bound is the file's own: its "move_aim.v3.ch_bound", none where the file holds none (a
+        save made before it), whatever this network was made with"""
+        b = sd.get("move_aim." + "v3.ch_bound")
+        self.bound = None if b is None else float(b)
+
     def keep_start(self):
         """the click trigger's starting point made its weights as they are now (make_v3: after the copy)"""
         with torch.no_grad():
@@ -352,7 +368,7 @@ class V3Block(nn.Module):
                 getattr(self.click, "start_" + nm.replace(".", "_")).copy_(p_)
 
     def chooser(self, z, trow, terow, efp_r, sf):
-        """[n, 9]: the chooser's score of each weapon"""
+        """[n, 9]: the chooser's score of each weapon (before its bound: chooser_bounded)"""
         dt = self.ch_z.weight.dtype
         pre = self.ch_z(z)[..., None, :] + self.ch_w(torch.cat([trow, terow, efp_r.detach()], -1).to(dt)) + self.ch_read(sf)[..., None, :]
         return self.ch_out(torch.tanh(pre)).squeeze(-1)
@@ -360,9 +376,9 @@ class V3Block(nn.Module):
 
 def config_v3(side_cfg):
     """a version-3 block's config from the network's side config: the widths it reads (sf, the row, the enemy's row), the chooser's width,
-    the click weapons"""
+    the click weapons, (ex_3.0_3) the chooser's bound"""
     return dict(side=n_parts(side_cfg) * int(side_cfg["widths"]["read"]), row=2 * len(side_cfg["tables"]["row"]), erow=2 * len(side_cfg["tables"]["erow"]),
-                chooser=int(side_cfg["widths"]["chooser"]), click=list(CLICK))
+                chooser=int(side_cfg["widths"]["chooser"]), click=list(CLICK), chooser_bound=CHOOSER_BOUND)
 
 
 # -------------------------------------------------------------------- the network's step and the learner's: one computation each
@@ -389,6 +405,28 @@ def held_of(side, trow):
     return (trow[..., int(side.cfg["in_hand"])] > 0.5).to(trow.dtype)
 
 
+def pickable(net, x):
+    """(ex_3.0_3) [..., 9] bool: the weapons he can pick on a frame, by the weapon keys' own mask (torch_policy.wkey_usable on his inputs x as
+    given: owned, with ammo); every weapon for a network that plays without the mask"""
+    if net.wkey_rule is None:
+        return torch.ones(x.shape[:-1] + (N_WEAPONS,), dtype=torch.bool, device=x.device)
+    from teacher import torch_policy as TP
+    return TP.wkey_usable(x, net.wkey_rule)
+
+
+def chooser_centred(cs, usable):
+    """(ex_3.0_3, card section 4) the chooser's scores cs [..., 9] less their mean over the weapons he can pick this frame (usable [..., 9]
+    bool: pickable; none: as they are)"""
+    m = usable.to(cs.dtype)
+    return cs - (cs * m).sum(-1, keepdim=True) / m.sum(-1, keepdim=True).clamp(min=1.0)
+
+
+def chooser_bounded(cs, usable, bound):
+    """(ex_3.0_3, card section 4) the chooser's scores as they play: centred (chooser_centred), then bound x tanh(centred / bound): two
+    weapons' adds are at most 2 x bound apart"""
+    return bound * torch.tanh(chooser_centred(cs, usable) / bound)
+
+
 def chooser_add(cs, held):
     """(3.0g H1) the chooser's add on the weapon key's ten scores [..., 10]: its score for the weapon in his hand (held [..., 9]) on "press
     nothing", each weapon's on its key"""
@@ -409,11 +447,15 @@ def pi_scores(net, lg_, h):
     return lg_, click_base(net.move_aim, h, lg_, net.pi)
 
 
-def weapon_key(net, lg_, h, trow, terow, efp_r, sf):
+def weapon_key(net, lg_, h, trow, terow, efp_r, sf, x):
     """(the network's step and the learner, one computation) after the item picker's adds: the chooser's scores (its held weapon's on
-    "press nothing" too) added to the old scores on the weapon key -> (lg_, the chooser's scores [..., 9], held [..., 9])"""
+    "press nothing" too) added to the old scores on the weapon key. x: his normalised inputs as given (pickable reads them). -> (lg_, the chooser's scores as added [..., 9] (bounded, or as they are for a network made without
+    a bound), held [..., 9])"""
     cs = net.move_aim.v3.chooser(h, trow, terow, efp_r, sf)
     held = held_of(net.side, trow)
+    b = net.move_aim.v3.bound
+    if b is not None:
+        cs = chooser_bounded(cs, pickable(net, x), b)
     return weapon_scores(lg_, cs, held), cs, held
 
 
@@ -430,7 +472,7 @@ def efp_read(efp):
 
 
 def reader_input(sf, row_full):
-    """a reading layer's input: [the side features, the full row (72) of the weapon that will be in his hand]"""
+    """a reading layer's input: [the side features, the full row (132) of the weapon that will be in his hand]"""
     return torch.cat([sf, row_full.to(sf.dtype)], -1)
 
 

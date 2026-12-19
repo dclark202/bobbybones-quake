@@ -310,6 +310,8 @@ def f30_parts(G, S, T, val):
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
+    import cf_common  # noqa: F401  (it brings in its parts)
+    import cf_rocket as CR
     from teacher import ahead as AH
     from teacher import fightnet as FN
     from teacher import head2_np as H2N
@@ -333,9 +335,12 @@ def f30_parts(G, S, T, val):
          "click trigger), the click trigger for the weapons {} (a copy of 3.0d's fire scores, forced off on a frame the weapon cannot "
          "fire by the game's own test, that frame left out of the learner), the body keys redrawn by the coupling once the weapon is "
          "known. The weapon key's scores are the old ones (pi rows {}:{}, learnt by the usual pay: 3.0g-nc took back 3.0g's H1 freeze) plus the "
-         "chooser's, whose last layer is pulled toward zero (g30_chooser_pull {}).".format(
+         "chooser's. (ex_3.0_3) A network made since: the chooser's scores centred over the weapons he can pick that frame (owned, with "
+         "ammo), then bounded, {} x tanh(score / {}), so two weapons' adds are at most {} apart, the centred scores costing {} x their mean "
+         "square; a save made before it plays its own scores unbounded.".format(
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
-             ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, val("g30_chooser_pull")), "",
+             ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, SF.CHOOSER_BOUND, SF.CHOOSER_BOUND,
+             2 * SF.CHOOSER_BOUND, val("chooser_cost")), "",
          "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
          "the one seat runner (teacher/seat30f.py: the stack he was short by; the brain's answers; the big three's pads from his own item "
          "belief, the game's pad_belief, never the truth; 3.0g-nc deleted the price of a missing weapon).".format(
@@ -349,7 +354,11 @@ def f30_parts(G, S, T, val):
          "Worked out by the game for every seat whose AIM_LABEL is on (the block above: {}), after the fact, drawing no random "
          "number (game/cf_aim.py: the aim label of the instant weapons; game/ledger.py: the fight's close from his own delayed senses, "
          "which the stack he was short by reads); the aim label a learning signal for turn and pitch, never pay "
-         "(teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels.".format(S.AIM_LABEL),
+         "(teacher/train/cf_loss30f.py). 3.0g deleted 3.0f's weapon, fire, freelook, price and dodge labels. (ex_3.0_3) Which weapons the "
+         "aim lesson, the fire-now-or-wait lesson and the out-of-sight aim lesson judge are the run's settings (lesson_aim_weapons, "
+         "lesson_click_weapons, lesson_preaim_weapons); the rocket launcher, where named, by the rocket he did not fire flown on the recorded "
+         "game (game/cf_rocket.py: {:.1f} s at most, the enemy within {:.0f} units; fire now against his next real rocket within {} "
+         "frames).".format(S.AIM_LABEL, CR.FLIGHT_FRAMES * 0.025, CR.NEAR_UNITS, CR.WAIT_FRAMES),
          "", "| Name | Value | Description |", "|---|---|---|"]
     for nm, (v, d) in sorted(notes.items()):
         L.append("| {} | {} | {} |".format(nm, cell(v), cell(d)))

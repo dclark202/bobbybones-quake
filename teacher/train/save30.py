@@ -45,7 +45,8 @@ PLAYER_NAMES = dict(
     weapons=("WEAPON_KEY_MASK",                                               # (3.0e) the weapon keys he may draw
              "AIM_LABEL",                                                     # (3.0f S2) the aim label worked out for his seats
              "NO_LG",                                                         # (3.0d-rr) the lightning gun never his
-             "DMG_W", "UNOWNED_IN_PAY"))                                      # (ex_3.0_2) his pay by weapon (text: game/weapon_tables.py)
+             "DMG_W", "UNOWNED_IN_PAY",                                       # (ex_3.0_2) his pay by weapon (text: game/weapon_tables.py)
+             "RAIL_FAR_PAY"))                                                 # (ex_3.0_3) the far-rail bonus he gets and loses
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",

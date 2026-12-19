@@ -39,7 +39,7 @@ PATHS = ("d30f.alarms", "d30f.alarm_count", "d30f.speed_out_of_view", "d30f.en_s
     "d30f.secs." + k for k in ("tables", "seat", "labels", "signals")) + tuple(
     "d30f.memory.{}.{}".format(g, k) for g in ("usual", "signals", "ratio") for k in ("gru", "enc", "attn")) + (
     "d30f.memory.alarm", "d30f.clip.norm", "d30f.clip.bound_share") + ("d30f.brain.ahead30f", "d30f.brain.tracker30f")
-RG = 1
+RL, RG = 0, 1
 SPEED_ALARM = 295.0                                          # (card G-11 2) his speed out of view: alarm under this
 EN_ALARM = 0.10                                              # (card G-11 4) "the enemy" as his target in contact: alarm under this
 
@@ -48,9 +48,9 @@ def _r(x, d=4):
     return None if x is None else round(float(x), d)
 
 
-def _aim_before_ready(u, F3, L):
-    """the rail's settled error (the cell he played: the turn row's and the pitch row's errors as one length) on the judged frame before
-    it is ready"""
+def _aim_before_ready(u, F3, L, weapon):
+    """the weapon's settled error (the cell he played: the turn row's and the pitch row's errors as one length) on the judged frame before
+    it is ready: the rail's, (ex_3.0_3) the rockets' (within the aim lesson's reach, where a run judges them)"""
     R_ = L.get("cfa_rows")
     if R_ is None:
         return None
@@ -59,7 +59,7 @@ def _aim_before_ready(u, F3, L):
     t_, s_ = R_["t"], R_["seat"]
     w_ = R_["weapon"].long()
     nxt = (t_ + 1).clamp(max=T - 1)
-    k = (w_ == RG) & (t_ + 1 < T) & ~rd[t_, s_] & rd[nxt, s_] & (u.b_w.cpu()[t_, s_] > 0)
+    k = (w_ == weapon) & (t_ + 1 < T) & ~rd[t_, s_] & rd[nxt, s_] & (u.b_w.cpu()[t_, s_] > 0)
     if "kind" in R_:                                         # (ex_3.0_2: the pre-aim's rows are not shots at the box: left out)
         k = k & (R_["kind"].long() != 2)
     if not bool(k.any()):
@@ -100,7 +100,7 @@ def record(ctx, u, rec):
     out["shots_on_crossing"] = {w: (wr.get("shots_on_crossing") or {}).get(w) for w in ("rg", "rl", "sg")}
     out["trigger_off_the_point"] = {w: (wr.get("trigger_off_the_point") or {}).get(w) for w in ("rg", "rl", "sg")}
     out["weapons"] = wr
-    out["aim_err_before_ready"] = dict(rg=_aim_before_ready(u, F3, L))
+    out["aim_err_before_ready"] = dict(rg=_aim_before_ready(u, F3, L, RG), rl=_aim_before_ready(u, F3, L, RL))
     ec = ((rec.get("d30") or {}).get("en_share_contact"))
     out["en_share_contact"] = ec
     if ec is not None and ec < EN_ALARM:

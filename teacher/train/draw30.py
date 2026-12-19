@@ -19,7 +19,8 @@ rule 9). Specified by the rollout's own lines at 8c7fb26 (teacher/train/trainer3
      (version 2: and the weapon, its row, and the trigger's facts after the turn: how far his view will have moved when a shot leaves,
      by the game's own hand code without its noise on a copy of his hand's state (game_hand.shot_view_change on a HandState of the
      fingers' source: the game itself, or the trainer's copy of the workers'), taken off the weapon's aim point (game/weapon_rows.py
-     after_turn on the game's waim), rounded to half precision; W-128) (move_aim.with_fire); fire drawn from its final odds by the
+     after_turn on the game's waim), rounded to half precision; W-128; (ex_3.0_3) and, for a part that reads them, the rocket's own three
+     facts along that view, worked out by the game (fingers.rocket_after: the game itself, or the workers asked for it)) (move_aim.with_fire); fire drawn from its final odds by the
      exact coupling with the draw of step 1 (fire_couple)
   (3.0f, card 3b and 3c) with a network whose version-3 block plays (its part's v3_on, the side part's answers left by its step in
      Group.f30): after step 2's weapon, the three body keys re-scored with the keys' reading layer on [the side features, the full table
@@ -73,23 +74,48 @@ def _ready(fingers, wpn):
     return np.asarray(GW.fire_ready(fingers, wpn), bool)
 
 
-def after_turn_facts(fingers, aims, wpn, turn_i, pitch_i, pad_key):
+def after_turn_facts(fingers, aims, wpn, turn_i, pitch_i, pad_key, rocket=None):
     """(W-128) the trigger's facts after the turn [N, len(AFTER)] float32 (rounded to half precision, as stored): the game's own hand code
     without its noise on a copy of the hands' state (game_hand.HandState of `fingers`), the turn and pitch bins drawn, the lift key drawn;
-    then weapon_rows.after_turn on the aim point's raw numbers of the weapon that will be in his hand"""
+    then weapon_rows.after_turn on the aim point's raw numbers of the weapon that will be in his hand; (ex_3.0_3) rocket [N] bool: the seats
+    whose network reads the rocket's own facts along that view: those of them with the rockets in hand get them from the game
+    (fingers.rocket_after), every other seat 0"""
     import game_hand as GH
     import weapon_rows as WR
     dyaw, dpitch = GH.shot_view_change(GH.HandState(fingers), turn_i, pitch_i, np.asarray(pad_key) == 1)
     a = np.asarray(aims)[np.arange(len(wpn)), np.asarray(wpn, np.int64)]
-    return WR.after_turn(a, dyaw, dpitch).astype(np.float16).astype(np.float32)
+    along = None
+    if rocket is not None:
+        s_ = np.nonzero(np.asarray(rocket, bool) & (np.asarray(wpn) == 0))[0]   # (0: the rockets, the game's order)
+        along = np.zeros((len(wpn), len(WR.AFTER_ROCKET)), np.float32)
+        if len(s_):
+            along[s_] = fingers.rocket_after(s_, np.asarray(dyaw)[s_], np.asarray(dpitch)[s_])
+    return WR.after_turn(a, dyaw, dpitch, rocket=along).astype(np.float16).astype(np.float32)
+
+
+def after_index(part):
+    """(ex_3.0_3) where the part's facts after the turn are among the game's (weapon_rows.AFTER_COLUMNS), by name, in the part's order: a
+    part made before the rocket's three reads its five; None where they are the game's, all of them in its order"""
+    import weapon_rows as WR
+    at = {c: i for i, c in enumerate(WR.AFTER_COLUMNS)}
+    lost = [c for c in part.after_cols if c not in at]
+    if lost:
+        raise ValueError("the part's facts after the turn are not the game's: {}".format(lost))
+    ix = [at[c] for c in part.after_cols]
+    return None if ix == list(range(len(WR.AFTER_COLUMNS))) else ix
+
+
+def reads_rocket_after(part):
+    """(ex_3.0_3) the part reads the rocket's own facts after the turn (weapon_rows.AFTER_ROCKET), by name"""
+    import weapon_rows as WR
+    return bool(set(part.after_cols) & set(WR.AFTER_ROCKET))
 
 
 def _row_names_checked(part):
     """(3.0e) a version-2 part plays only on the weapon row it was made for: its columns by name are the game's (rule: a network that plays
-    maps its inputs by name)"""
+    maps its inputs by name); (ex_3.0_3) its facts after the turn each one of the game's (after_index)"""
     import weapon_rows as WR
-    if tuple(part.after_cols) != tuple(WR.AFTER_COLUMNS):
-        raise ValueError("the part's facts after the turn are not the game's: {} / {}".format(part.after_cols, WR.AFTER_COLUMNS))
+    after_index(part)
     if tuple(part.row) != tuple(WR.COLUMNS):
         raise ValueError("the part's weapon row is not the game's: the part's columns {} / the game's {}: first different {}".format(
             len(part.row), len(WR.COLUMNS), next(((a, b) for a, b in zip(part.row, WR.COLUMNS) if a != b), None)))
@@ -164,14 +190,15 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
     reads no log-probability, see the module's note). rows: (3.0e, card 18) every seat's nine weapon rows, numpy [N, 9, width] (the
     game's wrows; read only with a version-2 part in the frame, which needs them); aims: (W-128) every seat's aim points' raw numbers,
     numpy [N, 9, len(weapon_rows.AIM_RAW)] (the game's waim; with a version-2 part); fingers then also carries the hands' state
-    (game_hand.HandState reads it). trow: (3.0f) every seat's full table rows [N, 9, 72] (teacher/side30f.py pack, as the networks read
+    (game_hand.HandState reads it) and, with a part that reads them, answers the rocket's facts after the turn (rocket_after).
+    trow: (3.0f) every seat's full table rows [N, 9, 2 x its row columns] (teacher/side30f.py pack, as the networks read
     them), needed where a version-3 block plays; fingers
     then also carries cool, fire_cd and ammo (game_weapons.fire_ready reads them).
     -> dict(act [N, 13] the outputs as played, keys [N, 4] int64 numpy the keys that will play on the seats a network with the part plays (None without a part in the frame),
             wpn [N] int64 numpy the weapon that will be in each seat's hand, row [N, width] float32 tensor its row as read, after
-            [N, len(AFTER)] float32 tensor the trigger's facts after the turn as read (all None without a version-2 part in the frame),
+            [N, len(AFTER)] float32 tensor the trigger's facts after the turn (each part read its own of them, after_index) (all None without a version-2 part in the frame),
             lean [N, 2] after this frame, (3.0f, with a version-3 block in the frame; else None) keys0 [N, 3] the body keys as first drawn,
-            row_full [N, 72] the full table row of the weapon that will be in his hand as read, ready [N] bool numpy (fire_ready),
+            row_full [N, 2 x row columns] the full table row of the weapon that will be in his hand as read, ready [N] bool numpy (fire_ready),
             fire_kind [N] int8 (1 a click weapon on a seat a version-3 block plays, else 0), fire_mask [N] bool (False where the fire was
             forced off: the learner leaves that frame's fire out), groups (each with .logits its final scores, .ds their distributions, .own its draws with its
             played rows as played, .lps [13 x n] their log-probabilities; .ds and .lps None when log_probs is False))"""
@@ -255,8 +282,12 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         pf0 = torch.softmax(lga[:, FIRE_SL].double(), -1)[:, 1]
         td, pd = turn_table[t_i], pitch_table[p_i]
         if any_v2:                                           # (W-128) the trigger's facts after this frame's turn
+            rocket = np.zeros(N, bool)                       # (ex_3.0_3: the seats played by a part that reads the rocket's own)
+            for g in groups:
+                if g.part is not None and g.part.reads_row and reads_rocket_after(g.part):
+                    rocket[g.rows[g.plays].cpu().numpy()] = True
             after = torch.from_numpy(after_turn_facts(fingers, aims, wpn, t_i.cpu().numpy(), p_i.cpu().numpy(),
-                                                      act[:, 9].cpu().numpy())).to(dev)
+                                                      act[:, 9].cpu().numpy(), rocket=rocket if rocket.any() else None)).to(dev)
         if v3s:
             ready_t = torch.from_numpy(ready).to(dev)
             fire_kind = torch.zeros(N, dtype=torch.int8, device=dev)
@@ -264,14 +295,16 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
         for g in groups:
             if g.part is not None:
                 sel = (lambda v: v) if (g.rows.numel() == N and _all(g.rows)) else (lambda v, r_=g.rows: None if v is None else v[r_])
+                aix = after_index(g.part) if after is not None and g.part.reads_row else None
+                aft = after if aix is None else after[:, aix]
                 if id(g) in rd_of:                           # (3.0f, card 3c) the hold or the click trigger; forced off where it cannot fire
-                    g.logits, kd, fm = g.part.with_fire_v3(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after),
+                    g.logits, kd, fm = g.part.with_fire_v3(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(aft),
                                                            rd_of[id(g)], g.f30["click_base"], sel(ready_t))
                     pr = g.rows[g.plays]
                     fire_kind[pr] = kd[g.plays].to(torch.int8)
                     fire_mask[pr] = fm[g.plays]
                 else:
-                    g.logits = g.part.with_fire(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(after))
+                    g.logits = g.part.with_fire(g.logits, g.z, sel(p11), sel(td), sel(pd), sel(row), sel(wpn_t), sel(aft))
         lgf = _place(N, groups, lambda g: g.logits, None)
         pf1 = torch.softmax(lgf[:, FIRE_SL].double(), -1)[:, 1]
         act[:, 5] = fire_couple(act[:, 5], pf0, pf1, dice.uniform(FIRE_SITE).to(dev))

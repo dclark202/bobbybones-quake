@@ -8,6 +8,7 @@ import torch.nn as nn
 from teacher import ahead as ahead_
 from teacher import belief as belief_
 from teacher import head2 as head2_
+from teacher import side30f as side30f_
 from teacher import torch_policy as TP
 from teacher import track as track_
 from teacher import track_z as trz_
@@ -160,7 +161,8 @@ def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
     move_aim_cost x (the mean square of the keys' add + of the hold trigger's whole fire add, its per-weapon layers with it); the shared aim's add CENTRED (turn and pitch
     each less its own mean: a shift of every bin changes no odds) at f30_aim_cost x the sum of its 96 squares, a frame's mean (in place of
     0.01 x the mean over 96); the click trigger's pull toward where it started: f30_click_pull x the mean square of its two scores less
-    their starting values, on his click weapons' frames that can fire. The reading layers enter the adds as played (rd)"""
+    their starting values, on his click weapons' frames that can fire; (ex_3.0_3) the weapon chooser's scores, centred over the weapons he can
+    pick, at chooser_cost x their mean square over those weapons. The reading layers enter the adds as played (rd)"""
     a, pol = ctx.a, ctx.pol
     f3 = u.F3X[0]
     part = pol.move_aim
@@ -178,6 +180,11 @@ def f30_size_cost(ctx, u, z, p11, td, pd, mask, row, after):
     ac = torch.cat([aa[..., :nt] - aa[..., :nt].mean(-1, keepdim=True), aa[..., nt:] - aa[..., nt:].mean(-1, keepdim=True)], -1)
     cost = float(a.move_aim_cost) * (((ka * ka).mean(-1) * m).sum() / den + ((fa * fa).mean(-1) * m).sum() / den)
     cost = cost + float(a.f30_aim_cost) * (((ac * ac).sum(-1)) * m).sum() / den
+    us = side30f_.pickable(pol, f3["x_in"])                  # (ex_3.0_3, card section 4: the chooser's, before its bound)
+    cc = side30f_.chooser_centred(part.v3.chooser(zd, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"].detach()), us)
+    uw = us.to(cc.dtype)
+    c2 = (cc * cc * uw).sum(-1) / uw.sum(-1).clamp(min=1.0)
+    cost = cost + float(a.chooser_cost) * (c2 * m).sum() / den
     mc = m * (f3["click"].to(m.dtype) if f3.get("click") is not None else 0.0) * f3["fmask"].to(m.dtype)
     if float(mc.sum()) > 0:
         from torch.nn import functional as Fn_

@@ -85,10 +85,12 @@ def f30_lost_now(env):
 def f30_labels(env, T):
     """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
     and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; ex_3.0_2:
-    each row's kind, cf_aim.KIND_USUAL / KIND_FLICK / KIND_PRE, and its shot frame's lag; 3.0g G2:
-    hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order); (3.0g-nc) click_rows: the click label's frames
-    (game/cf_click.py ClickWindows.take: frame index in the rollout, seat, weapon, fire, fired, real, hold, k, ok). None while no label is
-    made"""
+    each row's kind, cf_aim.KIND_USUAL / KIND_FLICK / KIND_PRE / KIND_ROCKET, and its shot frame's lag; 3.0g G2:
+    hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order; ex_3.0_3: dealt, own, apart, rk_dw, rk_tw, the same for
+    the rocket's rows: the points each cell's rocket deals him and itself, his pay's weights on them); (3.0g-nc) click_rows: the click
+    label's frames (game/cf_click.py ClickWindows.take: frame index in the rollout, seat, weapon, fire, fired, real, hold, k, ok);
+    (ex_3.0_3) wait_rows, rocket_shots: the fire-now-or-wait lesson's frames and his real rockets (game/cf_rocket.py RocketWaits.take), with
+    dw, tw his pay's weights. None while no label is made"""
     C = getattr(env, "cf", None)
     if C is None:
         return None
@@ -99,6 +101,7 @@ def f30_labels(env, T):
     out = dict(cfa_ok=L["cfa_ok"])
     fr, se, cols = [], [], {k_: [] for k_ in ("hits", "err_turn", "err_pitch", "weapon", "kind", "lag")}   # (ex_3.0_2: kind, lag)
     hp = []                                                  # (3.0g G2: the spread weapons' rows' share that hits, those rows only, in order)
+    rk = {k_: [] for k_ in ("dealt", "own", "apart", "rk_dw", "rk_tw")}   # (ex_3.0_3: the rocket's rows' points and the pay's weights, the same)
     ok = L["cfa_ok"]
     for t_, e_ in sorted(L["cfa"].items()):
         i_ = int(t_) - t0
@@ -112,19 +115,41 @@ def f30_labels(env, T):
             cols[k_].append(np.asarray(e_[k_])[keep])
         sp_ = keep & np.isin(np.asarray(e_["weapon"]), CA_.SPREAD_W)
         hp.append(np.asarray(e_["hitp"])[sp_])
+        r_ = np.asarray(e_["kind"]) == CA_.KIND_ROCKET
+        for k_ in ("dealt", "own", "apart"):
+            rk[k_].append(np.asarray(e_[k_])[keep[r_]])
+        for k_ in ("dw", "tw"):
+            rk["rk_" + k_].append(np.asarray(e_[k_], np.float32)[keep & r_])
     out["cfa_rows"] = (dict(t=np.concatenate(fr), seat=np.concatenate(se), hitp=np.concatenate(hp),
-                            **{k_: np.concatenate(v_) for k_, v_ in cols.items()}) if fr else None)
+                            **{k_: np.concatenate(v_) for k_, v_ in {**cols, **rk}.items()}) if fr else None)
     out["click_rows"] = L["click"] if len(L["click"]["t"]) else None
+    dmg_w = np.asarray(env.seat("DMG_W"), np.float32)[:, 0]   # (the rockets' weight a seat)
+    for nm_, rows in (("wait_rows", L["waits"]), ("rocket_shots", L["rockets"])):
+        n_ = len(rows["t"])
+        out[nm_] = (dict(rows, dw=dmg_w[rows["seat"].astype(np.int64)], tw=np.full(n_, env.dmg_taken_w, np.float32)) if n_ else None)
     return out
 
 
 class Fingers:
-    """(3.0d, B2) concatenated per-worker finger states for keys_will_play; (W-128) and hand states for game_hand.HandState"""
+    """(3.0d, B2) concatenated per-worker finger states for keys_will_play; (W-128) and hand states for game_hand.HandState; (ex_3.0_3)
+    pipes, w_off (the workers' pipes and their first seats): the workers' games answer the rocket's facts after the turn (rocket_after)"""
 
-    def __init__(self, parts):
+    def __init__(self, parts, pipes=None, w_off=None):
         for nm_ in parts[0]:
             vs_ = [p_[nm_] for p_ in parts]
             setattr(self, nm_, None if any(v_ is None for v_ in vs_) else np.concatenate(vs_, 0))
+        self._pipes, self._w_off = pipes, w_off
+
+    def rocket_after(self, seats, dyaw_deg, dpitch_deg):
+        """game/rocket_row.py rocket_after of the trainer's seats `seats` (ascending), each worker's game asked for its own, between two
+        steps -> [k, 3]"""
+        seats, off = np.asarray(seats, np.int64), np.asarray(self._w_off, np.int64)
+        cut = np.searchsorted(seats, off)
+        ask = [w_ for w_ in range(len(self._pipes)) if cut[w_ + 1] > cut[w_]]
+        for w_ in ask:
+            sl = slice(cut[w_], cut[w_ + 1])
+            self._pipes[w_].send(("rocket_after", (seats[sl] - off[w_], np.asarray(dyaw_deg)[sl], np.asarray(dpitch_deg)[sl])))
+        return np.concatenate([self._pipes[w_].recv() for w_ in ask], 0)
 
 
 def _build_delta(env, E_, fight22_w, last, info, want_, G):
@@ -244,6 +269,11 @@ def worker(remote, map_name, matches, seed):
                     dice=env.seat_dice(),                        # (3.0g G1a: each seat's dice for the next frame's draws)
                 ))
                 tw_["send"] += time.perf_counter() - t_lp
+            elif cmd == "rocket_after":                      # (ex_3.0_3: the trigger's rocket facts along the view just drawn)
+                remote.send(env.rocket_after(*data))
+            elif cmd == "lessons":                           # (ex_3.0_3: which weapons each lesson judges, the run's settings)
+                env.set_lessons(*data)
+                remote.send(True)
             elif cmd == "brain_g":
                 env.set_brain_g(data)
                 remote.send(True)

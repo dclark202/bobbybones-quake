@@ -207,7 +207,7 @@ class GamePayPart(GamePayItemsPart, GamePayCombatPart, GamePayWinPart):
         if high_hits is not None:                            # (HIGH_PAY) a hit from above is worth more to both, one from below less
             rec.reward += self.dmg_reward * (high_hits[0] - self.dmg_taken_w * high_hits[1])
         self._ps("high", rec.reward)
-        # (RAIL_FAR_PAY) the long rail's pay (switch on) and its counters (always)
+        # (RAIL_FAR_PAY, a seat's own: ex_3.0_3) the long rail's pay and its counters (always)
         self._rail(rec.state, rec.damage_book, rec.shots_out, rec.shots_weapon, rec.reward)
         self._ps("rail", rec.reward)
         self._ps("style", rec.reward)

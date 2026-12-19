@@ -56,6 +56,9 @@ SEAT_OWN = {
     "DMG_W": (np.float64, S.DMG_W, "the weight of each weapon's damage in his pay (a point dealt with it pays DMG_REWARD x the weight)"),
     "UNOWNED_IN_PAY": (np.bool_, S.UNOWNED_IN_PAY, "the weapons his pay counts as never his (no order pay at their pickup, not counted in the "
                        "order; the win judge counts them never his)"),
+    # (ex_3.0_3) the far-rail bonus (game/game_weapons.py _rail): what he gets by his own far rail hits and what he loses by the enemy's
+    "RAIL_FAR_PAY": (np.float64, S.RAIL_FAR_PAY, "the far-rail bonus: pay for his rail hit at 800 units or more (0 up to 500), the same "
+                     "taken from him when he is hit"),
 }
 
 
@@ -93,6 +96,8 @@ def check_values(v):
         bad.append("AIM_DICE_MEMORY_MS must be 0 or more")
     if "DMG_W" in v and not (np.isfinite(np.asarray(v["DMG_W"], np.float64)).all() and (np.asarray(v["DMG_W"], np.float64) >= 0.0).all()):
         bad.append("DMG_W: every weight a number of 0 or more")
+    if "RAIL_FAR_PAY" in v and not (np.isfinite(np.asarray(v["RAIL_FAR_PAY"], np.float64)).all() and (np.asarray(v["RAIL_FAR_PAY"], np.float64) >= 0.0).all()):
+        bad.append("RAIL_FAR_PAY must be a number of 0 or more")
     return bad
 
 

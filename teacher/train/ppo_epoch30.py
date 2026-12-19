@@ -10,7 +10,7 @@ from teacher.train import cf_loss30f as CF_
 from teacher.train import ctx30
 from teacher.train.ppo_loss30 import aux_loss, belief_track_loss, head2_and_teachers_loss
 from teacher.train.ppo_prep30 import f30_masks, seq_pass
-from teacher.train.setup_net30 import G30_AIM_PULL_PFX, G30_CHOOSER_PFX, G30_FIRE_PULL_PFX, G30_PI_ANCHOR, PI_AIM_ROWS
+from teacher.train.setup_net30 import G30_AIM_PULL_PFX, G30_FIRE_PULL_PFX, G30_PI_ANCHOR, PI_AIM_ROWS
 from teacher.train.setup_layout30 import head_masks
 
 
@@ -103,6 +103,12 @@ def _rows(ctx, u, chunk):
         if bool(sk_.any()):
             hp_ = R_["hitp"][at_[k_][sk_]].to(dev).float().div(255.0).reshape(-1, nt_, np_)
             out["hits"][sk_.to(dev)] = hp_.to(out["hits"].dtype)
+    rk_all = R_["kind"] == CF_._rocket_consts()[0]           # (ex_3.0_3) the rocket launcher's rows: the points each cell's rocket deals
+    if bool(rk_all.any()):
+        at_ = (torch.cumsum(rk_all.long(), 0) - 1)[k_][rk_all[k_]]   # (each rocket row's place among R_["dealt"]'s rows)
+        if len(at_):
+            out["rocket"] = dict(dealt=R_["dealt"][at_].to(dev).reshape(-1, nt_, np_), own=R_["own"][at_].to(dev).reshape(-1, nt_, np_),
+                                 dw=R_["rk_dw"][at_].to(dev), tw=R_["rk_tw"][at_].to(dev))
     return out
 
 
@@ -238,8 +244,7 @@ def _aim_pull_rows(n_, p_, ran):
 
 
 def _f30_decays(ctx, u):
-    """(card 3f; PRINCIPLES 6.3) after the optimizer's step, decoupled, at each group's rate: the chooser's last layer pulled toward zero
-    (g30_chooser_pull); (3.0g G0, H1) the aim's layers pulled toward where they started (g30_aim_pull: setup_net30.G30_AIM_PULL_PFX) on the
+    """(card 3f; PRINCIPLES 6.3) after the optimizer's step, decoupled, at each group's rate: (3.0g G0, H1) the aim's layers pulled toward where they started (g30_aim_pull: setup_net30.G30_AIM_PULL_PFX) on the
     steps the aim label pushed on their output only (_aim_pull_rows, u.AIM_RAN); (H1) the hold trigger's fire add (g30_fire_pull:
     G30_FIRE_PULL_PFX) and the policy's turn and pitch rows (g30_pi_aim_pull: PI_AIM_ROWS) toward where they started, every step; the pull
     toward where each other part started (f30_read_pull: setup_net30.F30_PULL_PFX); the click trigger's per-weapon layers by
@@ -252,9 +257,7 @@ def _f30_decays(ctx, u):
             lr = lr_.get(id(p_))
             if lr is None:
                 continue
-            if n_.startswith(G30_CHOOSER_PFX):              # (3.0g G3) the chooser's add pulled toward zero (where it started)
-                p_.mul_(1.0 - lr * float(a.g30_chooser_pull))
-            elif n_.startswith(G30_AIM_PULL_PFX):           # (H1: only where the aim label ran this step, by output)
+            if n_.startswith(G30_AIM_PULL_PFX):           # (H1: only where the aim label ran this step, by output)
                 m_ = _aim_pull_rows(n_, p_, u.AIM_RAN)
                 if m_ is True:
                     p_.sub_(lr * float(a.g30_aim_pull) * (p_ - ctx.F30_ANCHOR[n_]))
@@ -277,6 +280,14 @@ def _f30_decays(ctx, u):
                 continue
             f_ = (1.0 - lr * float(a.f30_weapon_decay) * sh_).to(p_.dtype)
             p_.mul_(f_.reshape((-1,) + (1,) * (p_.dim() - 1)))
+
+
+def rocket_fire_entropy(u, chunk, ds, A, hme):
+    """(ex_3.0_3, card section 3: "his trigger is kept from becoming certain") [T, n] the entropy of the fire output on the frames his
+    rocket is ready (the rockets in his hand, the game's own test, the click trigger asked) and his fire choice is live; 0 on every other"""
+    rk_ = (u.B_WPN[:, chunk] == 0) & (u.F30R["kind"][:, chunk] == 1) & u.F30R["ready"][:, chunk].bool() & (A[..., CF_.FIRE_J] < TP.KS_CODE)
+    e_ = ds[CF_.FIRE_J].entropy()
+    return e_ * rk_.to(e_.dtype) * (1.0 if hme[CF_.FIRE_J] is None else hme[CF_.FIRE_J])
 
 
 def run_ppo_epochs(ctx, u):
@@ -328,6 +339,8 @@ def run_ppo_epochs(ctx, u):
                 lp = lp - c_ * (lt_ - lt_.detach())
             hme = head_masks(ctx, dc, lv, u.b_lo[:, chunk], A, ent=True)
             ent = sum(w_ * dd.entropy() * (1.0 if hme[j] is None else hme[j]) for j, (w_, dd) in enumerate(zip(ctx.ent_heads, ds)))
+            if F30 and float(a.rocket_fire_ent) > 0.0:       # (ex_3.0_3) the fire output's, on the frames the rocket in his hand can fire
+                ent = ent + float(a.rocket_fire_ent) * rocket_fire_entropy(u, chunk, ds, A, hme)
             wgt = u.b_w[:, chunk]
             lgl_ = TP.legs_fwd(pol, ctx30.legs_x_of(ctx, u.b_lx, chunk))
             lpl_, dsl_, msl_ = TP.legs_lp(lgl_, u.b_lr[:, chunk], dc, u.b_lo[:, chunk])

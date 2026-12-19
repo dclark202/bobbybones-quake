@@ -39,7 +39,7 @@ critic's, the trip's and the frozen rows' readouts deleted with their parts.)
                            on over half the minibatches), click.fired_check (a fired frame's shot off the game's by over 0.001)
   d30g.rows.{turn_pitch,fire_add,chooser}   (H1) the policy's turn and pitch rows' distance from where they started (pulled,
                            g30_pi_aim_pull), the hold trigger's fire add's (pulled, g30_fire_pull); (H2) the chooser's last layer's distance
-                           from zero (where it started; pulled, g30_chooser_pull)
+                           from zero (where it started)
   d30g.keep_share          the share of his learnt frames he keeps the weapon in hand from the frame before. Alarm: under KEEP_ALARM
   d30g.chooser_spread      the chooser's scores' spread: its largest less its smallest score among the three main weapons, his learnt
                            frames' mean. Alarm: over SPREAD_ALARM (a weapon e^5 = 150 times another's odds from the chooser alone)
@@ -92,7 +92,7 @@ def rows_from_start(ctx):
     """(3.0g H1) how far from where they started (the root of the summed squares of the move): the policy's turn and pitch rows (pulled at
     g30_pi_aim_pull) and the hold trigger's fire add (move_aim.fire, wrow.fire_*: pulled at g30_fire_pull); (H2) the chooser's last layer
     from zero; None where the network has no anchors"""
-    from teacher.train.setup_net30 import G30_CHOOSER_PFX, G30_FIRE_PULL_PFX, G30_PI_ANCHOR, PI_AIM_ROWS
+    from teacher.train.setup_net30 import G30_FIRE_PULL_PFX, G30_PI_ANCHOR, PI_AIM_ROWS
     anc = getattr(ctx, "F30_ANCHOR", None) or {}
     pol = ctx.pol
     if G30_PI_ANCHOR["pi.weight"] not in anc:
@@ -102,7 +102,7 @@ def rows_from_start(ctx):
             return float(((x.double() - y.double()) ** 2).sum())
         pa = sum(d2(getattr(pol.pi, n.split(".")[1])[PI_AIM_ROWS], anc[G30_PI_ANCHOR[n]]) for n in ("pi.weight", "pi.bias"))
         fi = sum(d2(p_, anc[n_]) for n_, p_ in pol.named_parameters() if n_.startswith(G30_FIRE_PULL_PFX) and n_ in anc)
-        ch = sum(float((p_.double() ** 2).sum()) for n_, p_ in pol.named_parameters() if n_.startswith(G30_CHOOSER_PFX))
+        ch = sum(float((p_.double() ** 2).sum()) for n_, p_ in pol.named_parameters() if n_.startswith("move_aim.v3.ch_out."))
     return dict(turn_pitch=_r(pa ** 0.5, 6), fire_add=_r(fi ** 0.5, 6), chooser=_r(ch ** 0.5, 6))
 
 

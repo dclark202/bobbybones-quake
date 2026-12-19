@@ -133,6 +133,7 @@ NO_LG = false                            # (3.0d-rr, docs/runs/3.0d-rr/CARD.md) 
 
 DMG_W = "rl 1, rg 1, lg 1, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"   # (ex_3.0_2, docs/exploiters/ex_3.0_2.md section 4) the weight of each weapon's damage in his pay: a point of damage he deals with it pays DMG_REWARD x its weight (the damage he takes is DMG_TAKEN_W's, whatever the weapon); written as each of the nine weapons' short name and its weight, every weapon named once. Every weapon 1 (every save made before ex_3.0_2, game/settings_30c.py BEFORE_EX302): the pay as before [text]
 UNOWNED_IN_PAY = ""                      # (ex_3.0_2) the weapons his pay counts as never his, by short name, comma-separated ("" none): picking one up pays no order pay (BIG_PICK_SEQ) and is not counted among the big three of his life, and the win judge counts it never his; he owns, holds and fires it as any weapon. "" (every save made before ex_3.0_2): the pay as before [text]
+RAIL_FAR_PAY = 0.2                       # (v0.3.6; ex_3.0_3, docs/exploiters/ex_3.0_3.md section 1: one value for the whole game until then, his own since) the far-rail bonus: a rail hit on another player pays the shooter his own RAIL_FAR_PAY x the share of the way from RAIL_FAR_LO (500 units) to RAIL_FAR_HI (800), and costs the one hit his own RAIL_FAR_PAY x the same share; 0: he neither gets nor loses anything by it. 0.2 (every save made before ex_3.0_3, game/settings_30c.py BEFORE_EX303): the pay as before [pay]
 
 [player.targets]
 # Where his targets lead (per player, 3.0d on; a save made before 3.0d plays 3.0c's value, game/settings_30c.py)
@@ -235,7 +236,6 @@ PREAIM_SHUT = 1.0                        # (code's note) (no note in the code) [
 RAIL_CHAIN = true                        # (code's note) about to come up (4 s), just taken (4 s)]: his bursts within CB_NEAR of an item) [on or off]
 RAIL_FAR_HI = 800.0                      # (code's note) (no note in the code) [game units]
 RAIL_FAR_LO = 500.0                      # (code's note) (no note in the code) [game units]
-RAIL_FAR_PAY = 0.2                       # (code's note) Equilibrium in self-play: each side is paid for its long rail hits what it pays for the other's, so a far rail fight is worth more to the one who wins ... [pay]; from 3.0c's live file at its end (live_checks.json)
 RAIL_LINE_PAY = 0.0                      # (code's note) ... the long line's; unset: 0.10 [pay]; from 3.0c's live file at its end (live_checks.json)
 RAIL_STREAK_CAP = 1.0                    # (code's note) (no note in the code) [number]
 RG_FAR_DIST = 700.0                      # (code's note) (no note in the code) [game units]

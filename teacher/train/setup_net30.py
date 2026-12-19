@@ -232,9 +232,6 @@ G30_FIRE_PULL_PFX = ("move_aim.fire.", "move_aim.wrow.fire_in", "move_aim.wrow.f
 # g30_pi_aim_pull, every step; their start kept in F30_ANCHOR under these names (not a parameter's name: no other rule reads them)
 PI_AIM_ROWS = slice(9, 105)
 G30_PI_ANCHOR = {"pi.weight": "g30.pi_aim.weight", "pi.bias": "g30.pi_aim.bias"}
-# (3.0g G3; BUILD.md, the owner's answers: "the chooser's add carries a pull toward zero") the chooser's last layer, the one that writes its
-# scores onto the weapon key (it starts at zero): p -= lr x g30_chooser_pull x p after each step
-G30_CHOOSER_PFX = ("move_aim.v3.ch_out.",)
 
 
 def setup_net(ctx):

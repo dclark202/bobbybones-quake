@@ -132,7 +132,9 @@ def seq_pass(ctx, u, chunk, hh, xs_over=None):
     hs_a = TP.gru_seq(pol.gru, eg_, hh, u.b_done[:, chunk], lay=TP.gru_layout(u.DN_H[:, ctx30.hchunk(ctx, chunk)], dev))
     lg_in_ = h2pi_(ctx, u, hs_a, f3)
     if f3 is not None:                                       # (3.0f, card 3a; 3.0g G3) the weapon key: the old scores + the chooser's
-        lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"])
+        lg_in_, f3["cs"], f3["held"] = side30f_.weapon_key(pol, lg_in_, hs_a, f3["trow"], f3["terow"], f3["efp_r"], f3["sf"], xs_in_)
+        f3["x_in"] = xs_in_                                  # (ex_3.0_3: the weapons he can pick are read from his inputs)
+        f3["wkey"] = lg_in_[..., side30f_.HAND_O + 1:side30f_.HAND_O + side30f_.HAND_D].detach()   # (a readout: the two scores summed)
     u.UG_[0] = gadd_(hs_a)
     lg_out_ = pol.out_(lg_in_, hs_a, lambda _: u.UG_[0])
     lg_out_ = TP.wkey_mask(lg_out_, xs_in_, pol.wkey_rule)  # (3.0e, card 4) the one mask of the draw: the same scores the rollout drew from
@@ -421,6 +423,17 @@ def _g30_weapon_readouts(ctx, u, chunk):
         cs = f3["cs"][..., list(MAIN_W)]
         u.G30_WR[2] += float(((cs.max(-1).values - cs.min(-1).values) * w_).sum())
         u.G30_WR[3] += float(w_.sum())
+        if getattr(u, "EX303_GAP", None) is None:            # (ex_3.0_3, readout ex303.chooser) the largest less the smallest among the
+            u.EX303_GAP = torch.zeros(4, dtype=torch.float64)   # main weapons he can pick (two or more): the chooser's adds', the summed
+        us = side30f_.pickable(ctx.pol, f3["x_in"])[..., list(MAIN_W)]   # weapon-key scores', [frames, gap, summed gap, frames at the bound]
+        two = w_ & (us.sum(-1) >= 2)
+
+        def gap(s):
+            s = s[..., list(MAIN_W)].double()
+            return s.masked_fill(~us, -1e9).max(-1).values - s.masked_fill(~us, 1e9).min(-1).values
+        g, b = gap(f3["cs"]), ctx.pol.move_aim.v3.bound
+        u.EX303_GAP += torch.stack([two.sum(), (g * two).sum(), (gap(f3["wkey"]) * two).sum(),
+                                    ((g > 0.9 * 2.0 * b) & two).sum() if b is not None else two.sum() * 0]).double().cpu()
 
 
 def _prepare_aux_and_track(ctx, u):
