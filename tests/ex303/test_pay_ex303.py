@@ -3,7 +3,7 @@ damage he deals by the weapon that dealt it (rockets 1.5, rail 1, the lightning 
 nothing from him, each player by his own value. (UNOWNED_IN_PAY "lg" is ex_3.0_2's unchanged: tests/ex302/test_pay_ex302.py.) Feeds the
 decision: may ex_3.0_3 train with this pay?
 
-    python -m tests.ex303.test_pay_ex303 [--map campgrounds] [--frames 2000] [--seed 7]
+    python -m tests.ex303.test_pay_ex303 [--map campgrounds] [--frames 4000] [--seed 10]
 
 1. DMG_W in real games (8 matches of the trainer's set-up through the checks' player, tests/g30/drive.py): ex_3.0_3's start on the even
    seats under its own block, 3.0d's end on the odd (every weapon 1). On every frame the damage pay booked to each seat (the pay split's
@@ -13,7 +13,8 @@ decision: may ex_3.0_3 train with this pay?
 2. The far-rail bonus in the same games: on every frame with a rail hit, what the rail step adds to each seat's pay equals, worked out here
    from the positions, +(the shooter's own value) x share and -(the one hit's own value) x share, share = (distance - 500) / 300 within 0 to
    1. The even seats' value is 0, the odd seats' 0.2: an even seat's is 0 on every one, as shooter and as the one hit; the odd seats' is
-   above 0 on their far hits and below 0 when hit from afar. Hits with a share above 0 must occur both ways.
+   above 0 on their far hits and below 0 when hit from afar. Hits with a share above 0 must occur both ways
+   (about one far hit in 2000 frames, so the seed is one whose games have them).
 3. The same in a made scene, the two 900 units apart: with the values (0, 0.2), (0.2, 0), (0.2, 0.2), (0, 0) the shooter gets his own
    value, the one hit loses his own.
 4. An own value below 0 or not a number is refused."""
@@ -146,8 +147,8 @@ def part3():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="campgrounds")
-    ap.add_argument("--frames", type=int, default=2000)
-    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--frames", type=int, default=4000)
+    ap.add_argument("--seed", type=int, default=10)
     a = ap.parse_args()
     C.setup()
     import torch

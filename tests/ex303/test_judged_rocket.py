@@ -1,7 +1,7 @@
 """(ex_3.0_3, docs/exploiters/ex_3.0_3.md section 3; CLAUDE.md rule 8) The judged rocket is the game's own rocket. Feeds the decision: may the
 rocket lessons score a rocket he did not fire by it?
 
-    python -m tests.ex303.test_judged_rocket [--map bloodrun] [--frames 3000] [--seed 5]
+    python -m tests.ex303.test_judged_rocket [--map bloodrun] [--frames 4500] [--seed 5]
 
 Real games: 3.0d's end plays itself on one map, eight matches, every seat owning only the rocket launcher and the gauntlet, the fire key
 held down with the enemy in view, every fourth seat looking steeply down and firing (his own splash), health and armor set to random numbers every second. Every rocket
@@ -170,7 +170,7 @@ def scripted():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="bloodrun")
-    ap.add_argument("--frames", type=int, default=3000)
+    ap.add_argument("--frames", type=int, default=4500)
     ap.add_argument("--seed", type=int, default=5)
     a = ap.parse_args()
     C.setup()

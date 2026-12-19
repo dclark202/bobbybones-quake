@@ -293,8 +293,8 @@ the round's or game's clock, the item timers' waves, his score and the best othe
 | 2 | clock: cos, 25 s cycle | cosine of 2 pi x the seconds since the round (or game) began / 25 | cosine | -1 to 1 | own state |  |
 | 3 | clock: sin, 35 s cycle | sine of 2 pi x the seconds since the round (or game) began / 35 | sine | -1 to 1 | own state |  |
 | 4 | clock: cos, 35 s cycle | cosine of 2 pi x the seconds since the round (or game) began / 35 | cosine | -1 to 1 | own state |  |
-| 5 | his frags this round | his frags this round / 10, capped at 2 | frags / 10 | 0 to 2 | own state |  |
-| 6 | enemy frags this round | the enemy's frags this round (the best of the others) / 10, capped at 2 | frags / 10 | 0 to 2 | own state |  |
+| 5 | his frags this round | his frags this round / 10, capped at 2 | frags / 10 | up to 2; below 0 after deaths by his own hand or the world, each a frag off | own state |  |
+| 6 | enemy frags this round | the enemy's frags this round (the best of the others) / 10, capped at 2 | frags / 10 | up to 2; below 0 after deaths by their own hand or the world, each a frag off | own state |  |
 | 7 | score difference | his frags less the enemy's, / 5, clipped | frags / 5 | -2 to 2 | own state |  |
 
 ### more items
