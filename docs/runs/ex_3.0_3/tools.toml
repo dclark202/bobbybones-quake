@@ -1,0 +1,152 @@
+# ex_3.0_3's settings for the run tools (tools/run/runfiles.py), never read by the trainer (teacher/train/settings30.py run_file refuses any
+# table in run.toml but [run], [checks], [settings] and [[schedule]], so these are not there). Written 12-19 with the build (WORKLOG.csv
+# W-227); the run reads nothing here. The card: docs/exploiters/ex_3.0_3.md.
+
+# rule 20's "off = identical" replays and the pre-start's tests (tools/run/prestart.py a.; "{tree:<commit>}" is a checkout of that commit
+# apart). Each is run as `<pinned python> -m <module> <args>` from the repository's root; passed = exit 0. The reference commit 2835a32:
+# the last before ex_3.0_3's build (none of its code).
+
+# ---- the start, and what was there before ex_3.0_3
+[[prestart.replay]]
+module = "tests.ex303.test_start_ex303"           # the start folder: the weapon rows' readers and the triggers' facts after the turn widened by
+args = []                                         # name (old columns in their places, the new at zero), the block's changes only; the widened
+#                                                   start plays 3.0d's end to the bit (2,000 frames on bloodrun and campgrounds)
+
+[[prestart.replay]]
+module = "tests.f30.test_cf_identical"            # 3.0d's end playing itself: the game the tree before's to the bit with the lessons off (the
+args = ["{tree:2835a32}"]                         # widened tables on the reference's columns), and the lessons on, the rockets' among them,
+#                                                   change nothing in the game
+
+[[prestart.replay]]
+module = "tests.ex302.test_replay_ex301"          # a save made before ex_3.0_3 (ex_3.0_2's end: 53 row columns, 5 facts after the turn, no bound
+args = ["{tree:2835a32}", "--save", "data/exploiters/ex_3.0_2/policy.pt"]   # on its chooser) plays to the bit as in the tree before
+
+# ---- ex_3.0_3's own parts (rule 8: every name tested)
+[[prestart.replay]]
+module = "tests.ex303.test_judged_rocket"         # the judged rocket against the game's own on replayed shots (burst, damage, his own splash, a
+args = []                                         # kill of himself); a rocket that kills him is worth less than a miss
+
+[[prestart.replay]]
+module = "tests.ex303.test_columns_ex303"         # the 13 new columns in scripted scenes, 0 and unknown on every other row; none moves with what
+args = []                                         # he cannot see; the sight error redrawn moves them
+
+[[prestart.replay]]
+module = "tests.ex303.test_network_ex303"         # the new columns reach the aim and the triggers; the facts after the turn (the game's own
+args = []                                         # splash rule along the turned view); the chooser's bound and cost; the brain's hit lesson 0 or
+#                                                   1; the trigger's entropy; the rocket time lost
+
+[[prestart.replay]]
+module = "tests.ex303.test_wait_ex303"            # the fire-now-or-wait lesson's rows: which frames, the next real rocket to its burst, a death
+args = []                                         # and a round's end in the window; the rail out of every lesson
+
+[[prestart.replay]]
+module = "tests.ex303.test_pay_ex303"             # DMG_W pays each point by its weapon's weight; no far-rail bonus for him, none lost
+args = []
+
+[[prestart.replay]]
+module = "tests.ex303.test_runfile_ex303"         # the run file, the trainer's defaults, the start's league, the trainer's refusal of a save
+args = []                                         # whose pay values are not the run's, the lessons' weapons sent to every worker
+
+[[prestart.replay]]
+module = "tests.ex302.test_columns_ex302"         # the rail's flick columns and the out-of-sight columns, kept (the card's section 5)
+args = []
+
+[[prestart.replay]]
+module = "tests.ex302.test_bfill_ex302"           # the out-of-sight columns filled alike by the checks' player and the trainer, on ex_3.0_3's own
+args = ["docs/runs/ex_3.0_3/replay_small.toml"]   # tiny run folder data/runs/duel_gru_ex_3_0_3_tiny, made once by
+#                                                   `python teacher/train/start30.py docs/runs/ex_3.0_3/replay_small.toml`
+
+[[prestart.replay]]
+module = "tests.ex302.test_lessons_ex302"         # the pre-aim lesson (the rockets' stays), the curve, the every-frame part's lesson
+args = []
+
+[[prestart.replay]]
+module = "tests.g30.test_click_label"             # the shotgun's fire-now-or-wait lesson (and the rail's, for a run that names it)
+args = ["--frames", "3000"]
+
+[[prestart.replay]]
+module = "tests.f30.test_cf_labels"               # the instant weapons' aim lesson
+args = []
+
+[[prestart.replay]]
+module = "tests.f30.test_side_tables"             # the side tables' columns (the rows' own and the enemy's)
+args = []
+
+[[prestart.replay]]
+module = "tests.f30.test_network_names"           # the network's inputs by name; tables not the network's by name refused; the chooser on the key
+args = []
+
+
+[readout]
+# one line an update (metrics.jsonl): ex303 = ex_3.0_3's own parts (teacher/train/metrics_ex303.py; his seats, his rockets); d30rr = the
+# fight readouts by side (his seats even, 3.0d's end odd); d30g, d30f the kept ones
+update = [
+  "vs_anchor_kill_share",
+  "d30rr.his.weapons.{rl,rg,lg,pg}.{in_hand,shots_a_minute,hit_rate}",
+  "d30f.weapons.frag_share.{rl,rg,lg,pg,sg}",
+  "d30f.weapons.in_hand.sg",
+  "ex303.shots.{n,damage,hit_rate,own_splash_a_minute,self_kills_ten_minutes}",
+  "d30rr.his.damage_dealt_a_minute.under_500.rl",
+  "d30rr.his.damage_taken_a_minute.under_500.lg",
+  "ex303.ready_to_shot.{median,p25,p75,spread,at_once}",
+  "ex303.wait.{rows,worth_now,worth_wait,wait_better,none_came,frames_waited,p_fire,p_fire_over_99}",
+  "ex303.wait.{not_fired,fired,cut,locked}",
+  "ex303.wait.time_lost.{worth,again,a_reload}",
+  "ex303.honest.{n,judged,real}",
+  "ex303.aim.{rows,per_minibatch,credited,real,credited_over_real}",
+  "ex303.crosshair_splash",
+  "ex303.ground.{feet_pitch,direct_share}",
+  "ex303.air.{n,hit_rate,direct_a_minute,own_lift_share,r9_above_0}",
+  "ex303.reload_used.{in_view,near}",
+  "ex303.chooser.{gap,gap_summed,at_bound}",
+  "ex303.pay.{rocket,rocket_net,rail}",
+  "ex303.new_cols.{all,side_rows,efp_w,read_keys,read_aim,read_hold,read_click,ch_w,after}",
+  "ex303.secs.{aim,wait}",
+  "d30f.aim_err_before_ready.rl",
+  "d30rr.his.rl_blind.{shots_a_minute,hit_share}",
+  "d30g.weapons.rail_shots_a_minute_owning_rail",
+  "d30f.weapons.target_rail_of_readings",
+  "d30rr.his.{contacts,fights_begun_share,mega_share,red_share}",
+  "d30g.mem.aim.{before,after,capped_share}",
+  "d30g.click.mem.capped_share",
+  "d30g.aim_pull.rel",
+  "d30g.en_contact",
+  "d30g.alarm_count",
+  "kl",
+  "sps",
+]
+# the hourly line's key numbers (the last update's record)
+key = [
+  "vs_anchor_kill_share",
+  "d30rr.his.weapons.{rl,rg,lg}.in_hand",
+  "d30f.weapons.frag_share.{rl,rg}",
+  "ex303.shots.damage",
+  "ex303.wait.{rows,wait_better,p_fire}",
+]
+# each check in full (checks/u<n>/check.json), both seats side by side (he | 3.0d's end)
+check = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.{he,opponent}.weapons.frag_share.{rl,rg,lg,mg,pg,sg}",
+  "summary.seats.{he,opponent}.fights.deaths_by_weapon_share",
+  "summary.seats.{he,opponent}.fights.damage_dealt_a_minute.{under_500,500_768,over_768}",
+  "summary.seats.{he,opponent}.fights.damage_taken_a_minute.under_500",
+  "summary.seats.he.fights.weapons.{rl,rg,pg,lg}.{in_hand,shots_a_minute,hit_rate}",
+  "summary.seats.he.fights.weapons.rl.{direct_hits,splash_hits}",
+  "summary.seats.he.weapons.{rail_shots_a_minute_owning_rail,target_rail_of_readings}",
+  "summary.seats.he.fights.rl_blind.{shots_a_minute,hit_share}",
+  "summary.seats.{he,opponent}.{mega_share,red_share}",
+  "summary.seats.{he,opponent}.fights.{contacts,ahead_per_behind,fights_begun_share,first_damage_distance}",
+  "summary.by_map",
+]
+# the checks' trend table (one row a check), his seat
+check_trend = [
+  "summary.win_rate",
+  "summary.frag_share",
+  "summary.seats.he.weapons.frag_share.{rl,rg,lg,pg}",
+  "summary.seats.he.fights.weapons.{rl,rg,lg}.in_hand",
+  "summary.seats.he.fights.weapons.rl.{shots_a_minute,hit_rate}",
+  "summary.seats.he.fights.damage_dealt_a_minute.under_500.rl",
+  "summary.seats.he.{mega_share,red_share}",
+  "summary.seats.he.fights.fights_begun_share",
+]

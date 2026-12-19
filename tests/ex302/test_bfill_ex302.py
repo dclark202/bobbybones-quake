@@ -12,7 +12,7 @@ end never learnt it: its direction is 0, so B1 to B9 are unknown on every frame 
 that the columns are filled here, both parts put ex_3.0_1's learnt layer (data/exploiters/ex_3.0_1/policy.pt ahead.x30f, the same shape: 3.0d-
 rr's 80 updates of it) into the start's network in memory; nothing is written.
 
-1. The checks' player: a game of ex_3.0_2's start (the even seats) against 3.0d's end (the odd ones) through TorchSeats, the save's own
+1. The checks' player: a game of the run's start (its run file's; the even seats) against 3.0d's end (the odd ones) through TorchSeats, the save's own
    blocks. On every frame: the answer handed to the game equals the even side's seat runner's next_answer() to the bit (the odd side's
    seats: none, unknown: 3.0d's end has no side tables); after the game's step, on every even seat-frame where the B columns are known,
    B1 to B4 on the rail's and the rockets' rows equal the error columns of the handed answer's direction from his view after the step
@@ -59,18 +59,20 @@ def learnt_next(net):
             p_.copy_(sd["ahead.x30f." + k].to(p_.device, p_.dtype))
 
 
-def part1(mp, frames):
+def part1(run, mp, frames):
     import numpy as np
     from tests.g30.drive import CheckGame
-    he = os.path.join(C.main_checkout(), "data", "runs", "start_ex302_from_30d", "policy.pt")
-    op = os.path.join(C.main_checkout(), "data", "runs", "start_ex302_from_30d", "control_30d_end.pt")
+    import tomllib
+    with open(run if os.path.isabs(run) else os.path.join(ROOT, run), "rb") as fh:
+        start = os.path.join(C.main_checkout(), *tomllib.load(fh)["run"]["start"].split("/"))   # (the run's own start folder)
+    he, op = os.path.join(start, "policy.pt"), os.path.join(start, "control_30d_end.pt")
     G = CheckGame(mp, 4, 13, he, op)
     env = G.env
     import weapon_rows as WR
     from game_base3 import RG, RL
     n = env.n
     he_side = [pol for seats, pol in G.drv.sides if getattr(pol, "f30", False)]
-    C.check(len(he_side) == 1, "1. one side of the game is ex_3.0_2's (the side tables' network)")
+    C.check(len(he_side) == 1, "1. one side of the game is the run's start (the side tables' network)")
     learnt_next(he_side[0].net)
     he_s = np.arange(0, n, 2)
     handed = {}
@@ -208,7 +210,7 @@ def main():
                                    "--part", p], cwd=ROOT, creationflags=C.child_flags()).returncode != 0
         sys.exit(1 if bad else 0)
     if a.part == "1":
-        part1(a.map, a.frames)
+        part1(a.run, a.map, a.frames)
     else:
         part2(a.run)
     C.finish()
