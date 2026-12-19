@@ -50,10 +50,10 @@ def part1(main_root, backup):
     cfg = ck["move_aim"]
     row_keys = [k for k in ck["model"] if k.startswith("move_aim." + MA.ROW_PFX)]
     same = [k for k in old["model"] if not torch.equal(old["model"][k], ck["model"][k])]
-    C.check(cfg.get("version") == 2 and tuple(cfg["row"]) == WR.COLUMNS and tuple(cfg["after"]) == WR.AFTER_COLUMNS
+    C.check(cfg.get("version") == 2 and tuple(cfg["row"]) == WR.COLUMNS and tuple(cfg["after"]) == WR.AFTER_COLUMNS[:WR.N_AFTER_AIM]
             and len(row_keys) == 6 and all(float(ck["model"][k].abs().max()) == 0.0 for k in row_keys) and not same
             and set(ck["model"]) - set(old["model"]) == set(row_keys),
-            "1a. his start save: part version {}, the row's {} and the after-turn's {} columns the game's, {} row weights all zero; the "
+            "1a. his start save: part version {}, the row's {} and the after-turn's {} columns the game's (but the rocket's own, ex_3.0_3's), {} row weights all zero; the "
             "weights that differ from before the change: {}".format(cfg.get("version"), len(cfg["row"]), len(cfg["after"]), len(row_keys), same))
     net2, _, _ = TP.load(ck)
     p2 = net2.move_aim
@@ -66,7 +66,7 @@ def part1(main_root, backup):
                                  torch.randint(0, 3, (N,), generator=g), torch.randint(0, 2, (N,), generator=g)], -1))
     td, pd = torch.randn(N, generator=g) * 5, torch.randn(N, generator=g) * 3
     row = torch.randn(N, WR.WIDTH, generator=g)
-    aft = torch.randn(N, len(WR.AFTER), generator=g)
+    aft = torch.randn(N, len(cfg["after"]), generator=g)
     wpn = torch.randint(0, 9, (N,), generator=g)
     with torch.no_grad():
         eq = (torch.equal(p2.keys_add(z), p1.keys_add(z)) and torch.equal(p2.aim_add(z, p11, row, wpn), p1.aim_add(z, p11))
@@ -179,7 +179,7 @@ def part4(part):
     z = torch.randn(N, 512, generator=g)
     p11 = MA.eleven(torch.stack([torch.randint(0, 3, (N,), generator=g)] * 3 + [torch.randint(0, 2, (N,), generator=g)], -1))
     td, pd = torch.randn(N, generator=g), torch.randn(N, generator=g)
-    row, aft = torch.randn(N, WR.WIDTH, generator=g), torch.randn(N, len(WR.AFTER), generator=g)
+    row, aft = torch.randn(N, WR.WIDTH, generator=g), torch.randn(N, len(part.after_cols), generator=g)
     part.zero_grad()
     cost = part.size_cost(z, p11, td, pd, row=row, after=aft)
     cost.backward()
@@ -235,7 +235,7 @@ def part5(E, main_root, frames):
         rec["kp"].append(torch.from_numpy(out["keys"][hs]).to(torch.int8))
         rec["wpn"].append(torch.from_numpy(out["wpn"][hs]).to(torch.int8))
         rec["row"].append(out["row"][torch.from_numpy(hs)].half())
-        rec["after"].append(out["after"][torch.from_numpy(hs)].half())
+        rec["after"].append(out["after"][torch.from_numpy(hs)][:, :len(he.part.after_cols)].half())   # (its own: the game's first five, as 1a)
         rec["fin"].append(g0.logits.clone())
         rec["lps"].append(torch.stack(g0.lps, -1))
         a = np.zeros((n, len(E.ACTION_DIMS) + 1), np.int64)

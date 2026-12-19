@@ -242,20 +242,20 @@ def name_checks(main_root, conv_path, mp):
             "themselves unchanged (largest change {:.1e})".format(float((r0 - r1)[~rail_held].abs().max())))
     with torch.no_grad():
         net.wkey_rule = TP.wkey_rule(ck3["statement"], ck3["obs_mean"], ck3["obs_var"])
-        net.move_aim.v3.ch_out.bias.fill_(2.0)
+        net.move_aim.v3.ch_out.weight.normal_(0.0, 2.0, generator=torch.Generator().manual_seed(3))   # (ex_3.0_3: centred, then bounded)
         lg_m, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
         usable = TP.wkey_usable(x, net.wkey_rule)
         masked = lg_m[:, 108:117][~usable]
         net.wkey_rule = None
         lg_01, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
         cs_now = net.f30["chooser"]
-        net.move_aim.v3.ch_out.bias.zero_()
+        net.move_aim.v3.ch_out.weight.zero_()
         lg_00, _, _ = net.step(x, h0, xl=xl, bt=bt, g2=g2, value=False, absent=ab, side=pk)
     C.check(int((~usable).sum()) > 0 and bool((masked == TP.WKEY_OUT).all()), "with the weapon keys' mask on and the chooser's scores in "
-            "(its bias 2.0), every key he cannot use is 'never' ({} such keys on this frame)".format(int((~usable).sum())))
+            "(its last layer random: adds from {:.2f} to {:.2f}), every key he cannot use is 'never' ({} such keys on this frame)".format(float(cs_now.min()), float(cs_now.max()), int((~usable).sum())))
     want = lg_00[:, 107:117] + torch.cat([(cs_now * held).sum(-1, keepdim=True), cs_now], -1)
     err7 = float((lg_01[:, 107:117] - want).abs().max())
-    C.check(err7 < 1e-5, "(3.0g G3) the weapon key's scores are the old ones plus the chooser's add (its held weapon's on 'press nothing'): "
+    C.check(err7 < 1e-5 and float(cs_now.max() - cs_now.min()) > 0.5, "(3.0g G3) the weapon key's scores are the old ones plus the chooser's add (its held weapon's on 'press nothing'): "
             "largest difference {:.1e}".format(err7))
     # 8. (3.0g G3) the old weapon scores learn
     net.zero_grad(set_to_none=True)

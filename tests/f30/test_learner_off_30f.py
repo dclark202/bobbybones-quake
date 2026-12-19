@@ -53,6 +53,7 @@ def main():
     trow[..., ih] = 0.0
     trow[torch.arange(T)[:, None], torch.arange(n)[None], wpn, ih] = 1.0
     part = on.move_aim
+    x_ = torch.zeros(T, n, on.obs_dim if hasattr(on, 'obs_dim') else 1)   # (his inputs: the weapon keys' mask reads them; none here: wkey_rule None)
     row = torch.rand(T, n, len(part.row))
     after = torch.rand(T, n, len(part.after_cols))
     kp = torch.randint(0, 2, (T, n, 4))
@@ -71,7 +72,7 @@ def main():
         if f30:
             lg, cb = SF.pi_scores(net, lg, zz)
             sf, _ = SF.side_inputs(net, trow, terow, tsit, efp_r, town)
-            lg, _, _ = SF.weapon_key(net, lg, zz, trow, terow, efp_r, sf)
+            lg, _, _ = SF.weapon_key(net, lg, zz, trow, terow, efp_r, sf, x_)
             rd = SF.reader_input(sf, trow.gather(2, wpn[..., None, None].expand(T, n, 1, R_)).squeeze(2))
             lg, click, fm = MA.learn_scores(net.move_aim, lg, zz, MA.eleven(kp), ti, pi_, TT, PT, row=row, wpn=wpn, after=after, rd=rd,
                                             click_base=cb, ready=ready)

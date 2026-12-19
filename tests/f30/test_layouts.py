@@ -173,7 +173,7 @@ def part5(ck_e):
     p11 = MA.eleven(torch.stack([torch.randint(0, 3, (N,), generator=g), torch.randint(0, 3, (N,), generator=g),
                                  torch.randint(0, 3, (N,), generator=g), torch.randint(0, 2, (N,), generator=g)], -1))
     td, pd = torch.randn(N, generator=g) * 5, torch.randn(N, generator=g) * 3
-    row, aft = torch.randn(N, WR.WIDTH, generator=g), torch.randn(N, len(WR.AFTER), generator=g)
+    row, aft = torch.randn(N, WR.WIDTH, generator=g), torch.randn(N, len(c2["after"]), generator=g)
     wpn = torch.randint(0, 9, (N,), generator=g)
     with torch.no_grad():
         eq = (torch.equal(p2.keys_add(z), p3.keys_add(z)) and torch.equal(p2.aim_add(z, p11, row, wpn), p3.aim_add(z, p11, row, wpn))

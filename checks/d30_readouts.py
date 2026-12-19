@@ -141,12 +141,15 @@ class Watch:
             a_ = al[seats]
             if pol.part is not None and a_.any():
                 from teacher.train import move_aim as MA
+                from teacher.train.draw30 import after_index
                 with torch.no_grad():
                     p11 = MA.eleven(torch.from_numpy(out["keys"][seats])).to(g.z.device)
                     act = out["act"][g.rows]
                     row = None if out.get("row") is None else out["row"][g.rows]         # (3.0e, card 18: a version-2 part's weapon and row;
                     wpn = None if out.get("wpn") is None else torch.from_numpy(np.asarray(out["wpn"])[seats]).to(g.z.device)   # v1: unread)
                     aft = None if out.get("after") is None else out["after"][g.rows]
+                    aix = after_index(pol.part) if aft is not None and pol.part.reads_row else None   # (ex_3.0_3: its own facts, by name)
+                    aft = aft if aix is None else aft[:, aix]
                     adds = (pol.part.keys_add(g.z), pol.part.aim_add(g.z, p11, row, wpn),
                             pol.part.fire_add(g.z, p11, drv.TT[act[:, 3]], drv.PT[act[:, 4]], row, wpn, aft))
                 if cs.any():

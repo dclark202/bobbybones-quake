@@ -449,8 +449,8 @@ def pi_scores(net, lg_, h):
 
 def weapon_key(net, lg_, h, trow, terow, efp_r, sf, x):
     """(the network's step and the learner, one computation) after the item picker's adds: the chooser's scores (its held weapon's on
-    "press nothing" too) added to the old scores on the weapon key. x: his normalised inputs as given (pickable reads them). -> (lg_, the chooser's scores as added [..., 9] (bounded, or as they are for a network made without
-    a bound), held [..., 9])"""
+    "press nothing" too) added to the old scores on the weapon key. x: his normalised inputs as given (pickable reads them). ->
+    (lg_, the chooser's scores as added [..., 9] (bounded, or as they are for a network made without a bound), held [..., 9])"""
     cs = net.move_aim.v3.chooser(h, trow, terow, efp_r, sf)
     held = held_of(net.side, trow)
     b = net.move_aim.v3.bound

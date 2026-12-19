@@ -10,8 +10,8 @@ Feeds the decision: may a run start with these two bounds?
    step limit); with a side gradient under the limit, nothing changes.
 2. The aim's pull (g30_aim_pull; ppo_epoch30._f30_decays, setup_net30.G30_AIM_PULL_PFX; corrected in G3): every layer that writes the
    aim's scores moved off its anchor is moved back by exactly lr x g30_aim_pull x (its distance) in one call, every other pulled or decayed
-   weight by its own rule (f30_read_pull, f30_weapon_decay on the click trigger's per-weapon layers, G3's g30_chooser_pull on the
-   chooser's last layer toward zero; H1: g30_fire_pull on the hold trigger's fire add, g30_pi_aim_pull on the policy's turn and pitch rows
+   weight by its own rule (f30_read_pull, f30_weapon_decay on the click trigger's per-weapon layers; the chooser's last layer is left alone, its bound
+   being on its output (ex_3.0_3: g30_chooser_pull deleted); H1: g30_fire_pull on the hold trigger's fire add, g30_pi_aim_pull on the policy's turn and pitch rows
    alone, with the aim label running on both outputs) and nothing else; the pulled set is the aim's hidden layer and shared final layer, the row's weight, the nine
    per-weapon final layers and the version-3 aim reading layer, nothing more.
 3. The aim pull's readout (teacher/train/metrics_30g.py aim_pull): its distance, start size and their ratio against a hand computation;
@@ -79,7 +79,7 @@ def part2(net):
     want = sorted(["move_aim.aim.0.weight", "move_aim.aim.0.bias", "move_aim.aim.2.weight", "move_aim.aim.2.bias", "move_aim.wrow.aim_in",
                    "move_aim.wrow.aim_w", "move_aim.wrow.aim_b", "move_aim.v3.read_aim.weight", "move_aim.v3.read_aim.bias"])
     C.check(sorted(names) == want, "2. the aim's pulled layers are every layer that writes its scores: {}".format(sorted(names)))
-    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, g30_chooser_pull=0.2, f30_readout_decay=0.01, f30_weapon_decay=0.01,
+    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, f30_readout_decay=0.01, f30_weapon_decay=0.01,
                               g30_fire_pull=0.3, g30_pi_aim_pull=0.4)
     lr = 1e-4
     opt = torch.optim.SGD(list(net.parameters()), lr=lr)
@@ -109,7 +109,7 @@ def part2(net):
             w_ = b_.clone()
             w_[SN.PI_AIM_ROWS] = b_[SN.PI_AIM_ROWS] - lr * 0.4 * (b_[SN.PI_AIM_ROWS] - pi_anc[n_])
         elif n_.startswith("move_aim.v3.ch_out."):
-            w_ = b_ * (1.0 - lr * 0.2)
+            w_ = b_                                          # (ex_3.0_3: no pull; tests/ex303/test_network_ex303.py tests its bound and cost)
         elif n_ in anchor:
             w_ = b_ - lr * 0.01 * (b_ - anchor[n_])
         elif n_.startswith(("ahead.x30f.", "belief.shots.")):   # (3.0g H3: head2.xinp no longer decayed)

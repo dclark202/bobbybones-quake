@@ -5,7 +5,7 @@ run file?
     python -m tests.ex302.test_runfile_ex302
 
 1. settings/train30.toml declares dmg_w (every weapon 1) and unowned_in_pay ("") at the values before ex_3.0_2, f30_click_pull 0.01.
-2. docs/runs/ex_3.0_2/run.toml: 100 updates from data/runs/start_ex302_from_30d; league_share 1, anchor_p 1, steps 480; dmg_w "rl 1.25,
+2. docs/runs/ex_3.0_2/run.toml: 300 updates (100, and 100 twice more at its resumes: W-223, W-224) from data/runs/start_ex302_from_30d; league_share 1, anchor_p 1, steps 480; dmg_w "rl 1.25,
    rg 1.75, lg 0, ...", unowned_in_pay "lg", f30_click_pull 0.001; no no_lg (default false); checks against the start folder's
    control_30d_end.pt with the baseline and early checks at 5 and 10 (10 games a map).
 3. The start folder's league: one file, anchor_30d_end.pt, the control's bytes; no snapshot.
@@ -64,7 +64,7 @@ def main():
     ck = rr["checks"]
     C.check(s_.get("league_share") == 1.0 and s_.get("anchor_p") == 1.0 and s_.get("steps") == 480 and "no_lg" not in s_
             and WT.same_value("DMG_W", s_.get("dmg_w"), EX302_DMG_W) and s_.get("unowned_in_pay") == "lg" and s_.get("f30_click_pull") == 0.001
-            and rr["run"]["updates"] == 100 and rr["run"]["start"] == START.replace(os.sep, "/"),
+            and rr["run"]["updates"] == 300 and rr["run"]["start"] == START.replace(os.sep, "/"),
             "2. docs/runs/ex_3.0_2/run.toml: league_share {}, anchor_p {}, steps {}, dmg_w {!r}, unowned_in_pay {!r}, f30_click_pull {}, no_lg "
             "not named: {}, updates {}, start {}".format(s_.get("league_share"), s_.get("anchor_p"), s_.get("steps"), s_.get("dmg_w"),
                                                          s_.get("unowned_in_pay"), s_.get("f30_click_pull"), "no_lg" not in s_,
@@ -89,13 +89,13 @@ def main():
             "4. the start save's block: DMG_W {!r}, UNOWNED_IN_PAY {!r}, NO_LG {}".format(own["DMG_W"], own["UNOWNED_IN_PAY"], own["NO_LG"]))
 
     def ctx_of(dmg_w, unowned, no_lg):
-        return SimpleNamespace(a=SimpleNamespace(dmg_w=dmg_w, unowned_in_pay=unowned, no_lg=no_lg), out=os.path.join(main_root, START),
+        return SimpleNamespace(a=SimpleNamespace(dmg_w=dmg_w, unowned_in_pay=unowned, no_lg=no_lg, rail_far_pay=flat["rail_far_pay"]), out=os.path.join(main_root, START),
                                pipes=[Pipe(), Pipe()], w_off=[0, 6, 10])
     good = ctx_of(EX302_DMG_W, "lg", False)
     SL.his_seats_no_lg(good)
     sent = [p.sent for p in good.pipes]
     ok_sent = all(len(m) == 1 and m[0][0] == "seat_values" and np.array_equal(m[0][1][0], np.arange(k)) and m[0][1][1] ==
-                  dict(NO_LG=False, DMG_W=EX302_DMG_W, UNOWNED_IN_PAY="lg") for m, k in zip(sent, (6, 4)))
+                  dict(NO_LG=False, DMG_W=EX302_DMG_W, UNOWNED_IN_PAY="lg", RAIL_FAR_PAY=0.2) for m, k in zip(sent, (6, 4)))
     C.check(ok_sent, "4. the run's values pass and are handed to every worker for every seat: {}".format([m[0][1][1] for m in sent]))
     refused = {}
     for name, c_ in (("dmg_w", ctx_of("rl 1, rg 1, lg 1, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1", "lg", False)),

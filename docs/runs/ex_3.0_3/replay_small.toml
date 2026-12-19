@@ -1,0 +1,38 @@
+# ex_3.0_3's small run file for its tests through the trainer's own rollout and learner (tools.toml [[prestart.replay]]): 2 workers x 8
+# matches, 96 steps, from the run's own start folder. Its run folder data/runs/duel_gru_ex_3_0_3_tiny is made once by
+# `python teacher/train/start30.py docs/runs/ex_3.0_3/replay_small.toml` (it holds checks.json and the start's saves).
+[run]
+name = "duel_gru_ex_3_0_3_tiny"
+start = "data/runs/start_ex303_from_30d"
+updates = 1
+until = "2027-12-31 00:00"
+
+[checks]
+control = "data/runs/start_ex303_from_30d/control_30d_end.pt"
+label = "control_30d_end"
+games = 1
+procs = 1
+maps = "campgrounds"
+
+[settings]                                # (run.toml's values, and a small rollout: tests/ex303/test_runfile_ex303.py checks they are the same)
+move_aim = true
+move_aim_cost = 0.01
+aim_dice_memory_ms = 127.0
+h2_cpay = 1.0
+h2_choice_warm = 0
+lr_warm_start = 28635.88381752173
+pull_floor = 0.05
+dmg_w = "rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"
+unowned_in_pay = "lg"
+rail_far_pay = 0.0
+lesson_aim_weapons = "rl, mg, sg, hmg, g"
+lesson_click_weapons = "rl, sg"
+lesson_preaim_weapons = "rl"
+rocket_fire_ent = 0.5
+f30_click_pull = 0.001
+league_share = 1.0
+anchor_p = 1.0
+workers = 2
+matches = 8
+steps = 96
+minibatches = 4

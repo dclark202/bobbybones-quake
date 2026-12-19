@@ -6,7 +6,7 @@ widened by zero columns, his block carrying the run's pay by weapon, and does he
 
 1. policy.pt: every entry but the model, the side config, the version-3 block's config and the player block equal to 3.0g-nc's start's to
    the bit; every model weight but the seven row readers equal to the bit; each row reader's old columns in their names' new places equal
-   to the bit, every new column zero; the side config's row names the game's 53 (weapon_rows.TABLE_COLUMNS), the old 36 among them; the
+   to the bit, every new column zero; the side config's row names the game's first 53 (weapon_rows.TABLE_COLUMNS; the rest are ex_3.0_3's), the old 36 among them; the
    version-3 row width 106; it loads strictly (policy_check.load) and through the checks' player (TorchSide) with its side part on.
 2. The block: 3.0g-nc's start's with DMG_W "rl 1.25, rg 1.75, lg 0, ...", UNOWNED_IN_PAY "lg" and NO_LG false, nothing else changed;
    the checks' reader reads them so.
@@ -61,8 +61,8 @@ def main():
     sa, sb = dict(a["side"]), dict(b["side"])
     ta, tb = dict(sa.pop("tables")), dict(sb.pop("tables"))
     old, new = ta.pop("row"), tb.pop("row")
-    C.check(same(sa, sb) and same(ta, tb) and list(new) == list(WR.TABLE_COLUMNS) and len(new) == 53 and list(new[:36]) == list(old),
-            "1. the side config: the row names the game's {} (the start's {} first, in order), nothing else changed".format(len(new), len(old)))
+    C.check(same(sa, sb) and same(ta, tb) and list(new) == list(WR.TABLE_COLUMNS[:53]) and len(new) == 53 and list(new[:36]) == list(old),
+            "1. the side config: the row names the game's first {} (the rest are ex_3.0_3's; the start's {} first, in order), nothing else changed".format(len(new), len(old)))
     ma, mb = a["model"], b["model"]
     other_bad = [k for k in ma if k not in MK.ROW_READERS and not same(ma[k], mb.get(k))]
     C.check(ma.keys() == mb.keys() and not other_bad, "1. every model weight but the seven row readers equal to the bit ({} weights; differing {})".format(

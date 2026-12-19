@@ -119,7 +119,7 @@ def main():
               if n_.startswith(SN.F30_PULL_PFX + SN.G30_AIM_PULL_PFX + SN.G30_FIRE_PULL_PFX)}
     for n_ in ("pi.weight", "pi.bias"):
         anchor[SN.G30_PI_ANCHOR[n_]] = getattr(net.pi, n_.split(".")[1]).detach()[SN.PI_AIM_ROWS].clone()
-    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, g30_chooser_pull=0.2, f30_readout_decay=0.01, f30_weapon_decay=0.01,
+    a = types.SimpleNamespace(g30_aim_pull=0.2, f30_read_pull=0.01, f30_readout_decay=0.01, f30_weapon_decay=0.01,
                               g30_fire_pull=0.2, g30_pi_aim_pull=0.2)
     ctx = types.SimpleNamespace(a=a, pol=net, opt=opt, F30_ANCHOR=anchor)
     names = [n_ for n_, _ in net.named_parameters() if n_.startswith(SN.G30_AIM_PULL_PFX)]
