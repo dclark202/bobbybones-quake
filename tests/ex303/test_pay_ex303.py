@@ -150,6 +150,8 @@ def main():
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args()
     C.setup()
+    import torch
+    torch.set_num_threads(2)                                 # (small networks: more threads only wait on each other)
     res, E = part1(a.map, a.frames, a.seed)
     names = list(E.WEAPONS)
     print("== {} {} frames: points dealt by the even seats by weapon {}".format(a.map, res["frames"], {names[w]: round(v, 1) for w, v in sorted(res["by_w"].items())}))

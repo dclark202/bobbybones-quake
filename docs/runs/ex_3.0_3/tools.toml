@@ -150,3 +150,138 @@ check_trend = [
   "summary.seats.he.{mega_share,red_share}",
   "summary.seats.he.fights.fights_begun_share",
 ]
+
+
+[monitor]
+hourly_minutes = 0                    # no hourly line: the owner's standing plan (W-222), nothing between events
+known_flags = [                       # the trainer's FLAG lines known before the start; each has its own mark among the alarms below
+  "the aim's pull",                   # d30g.aim_pull.rel, marked at 2.5 (ex_3.0_2: 2.0 at update 139)
+  "en_contact",                       # d30g.en_contact, marked under 0.04 (the start's own level 0.08 and 0.13)
+  "the enemy as his target in contact",
+]
+morning = "07:00"                     # the morning report's local time (or the run's end, if before)
+clock = "nothing scheduled: every value fixed for the run's 250 updates or until its stop time, whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning) and every 20 (and at the end if it stops between), of 100 at updates 5 and 10"
+expect = "the card's readouts table ('Working'): rockets past 50% of his frags, their damage a minute past 3.0d's lightning (260 to 290); damage a rocket and hit rate both rise (ex_3.0_2 28.1 and 52% at update 160; the start 22 and 41 to 43%); the time from ready to shot rises from near 0 and spreads out while damage a rocket rises (the start: median 0.05 s, 48% at once); the wait lesson's rows thousands an update and the share where waiting is worth more neither near 0 nor near 1 (the start 0.41); his chance to fire on ready frames near the enemy not at 1 (the start 0.21); rockets paid over the rail from the first 100 updates on; the rail's shots a minute while owning it and the rail pad's share of his targets flat; plasma and shotgun not in the rockets' place; the weights on the new columns grow from 0; his frag share and record past 50% by the end (ex_3.0_2 fell to 17.5% at update 160 before it rose); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"
+# the marks with no machine test (a trend or a compound): read by the session at each check
+wrong_if = [
+  "the card: 'Rockets' damage weight 1.5: shown wrong if rocket damage rises while his frag share falls (chip splash farmed)' (summary.seats.he.fights.damage_dealt_a_minute.under_500.rl beside summary.frag_share)",
+  "the card: 'Rail's weight 1, the far-rail bonus 0: shown wrong if the rail takes over again' (summary.seats.he.fights.weapons.rg.in_hand, summary.seats.he.weapons.frag_share.rg; the first sign: d30g.weapons.rail_shots_a_minute_owning_rail and d30f.weapons.target_rail_of_readings rising, 40 to 60 updates ahead in ex_3.0_2)",
+  "the card: 'Lightning's weight 0: shown wrong if he wins with it anyway' (summary.seats.he.weapons.frag_share.lg not falling from the start's 0.81 to 0.88 while summary.win_rate holds)",
+  "the card: 'Plasma's weight 1: shown wrong if plasma takes the rockets' place' (summary.seats.he.weapons.frag_share.pg, d30f.weapons.in_hand.{pg,sg})",
+  "the card: 'Flights judged up to 0.6 s: shown wrong if ... direct hits' share rises as the hit rate falls' (ex303.ground.direct_share beside ex303.shots.hit_rate)",
+  "the card: 'The aim lesson's start, 0.10 s before the rocket is ready: shown wrong if his aim error at the ready moment does not fall' (d30f.aim_err_before_ready.rl; the start 25 degrees)",
+  "the card: 'The trigger's entropy weight: shown wrong if ... he fires at random moments and damage a rocket falls' (ex303.ready_to_shot.spread rising while ex303.shots.damage falls)",
+  "the card: 'The rocket time lost: shown wrong if he stops firing with the enemy in view (rockets a minute in view under half of what the reload allows) and damage a minute falls' (ex303.reload_used.in_view beside d30rr.his.damage_dealt_a_minute.under_500.rl)",
+  "the card: 'The chooser's bound: shown wrong if the gap sits at the bound on most frames and he cannot settle on rockets' (ex303.chooser.at_bound beside d30rr.his.weapons.rl.in_hand)",
+  "the card: 'Length, 250 updates: shown wrong if still rising at 250' (summary.win_rate, summary.seats.he.weapons.frag_share.rl over the last checks)",
+  "the card: 'His own splash damage a minute; his self-kills a game: do not rise faster than his rockets' (ex303.shots.{own_splash_a_minute,self_kills_ten_minutes} beside d30rr.his.weapons.rl.shots_a_minute; the start 5.7 and 0.14 at 2.7 rockets a minute)",
+]
+# Alarms: rule 18's record, a crash (the watcher's own TRAINER_GONE and TRACEBACK events, nothing to write here), and the card's "hand-set or
+# assumed" marks that one number reads. A check's number ("summary. ...") is read on the check at that update; an update's number on that
+# update's metrics.jsonl record; "any" on every check, or every update record. The levels the card gives as words ("most", "nearly all",
+# "goes to 1") are set here by the build (W-227), each said so; none was on in the pre-start's two updates.
+
+[[monitor.alarm]]
+at = "any"
+path = "summary.win_rate"
+op = "<"
+value = 0.4
+text = "a check under 40% against 3.0d's end (rule 18: flagged at once; ex_3.0_2 went down to 17.5% at update 160 and came back)"
+
+[[monitor.alarm]]
+at = [100, 120, 140, 160, 180, 200, 220, 240]
+path = "ex303.pay.rail"
+op = ">="
+value = "ex303.pay.rocket"
+text = "the card: 'Rail pay against rocket pay a minute: rockets over the rail from the first 100 updates on'"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.aim.credited_over_real"
+op = ">"
+value = 1.5
+text = "the card: 'Flights judged: shown wrong if the damage the aim lesson credits is over 1.5 times what real rockets deal at the same range' (the start 0.35 and 0.39)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.mem.aim.capped_share"
+op = ">"
+value = 0.5
+text = "the card: 'The aim lesson's miss curve: shown wrong if the lesson's push on his memory capped on most minibatches' (the start 0)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.click.mem.capped_share"
+op = ">"
+value = 0.5
+text = "the fire-now-or-wait lesson's push on his memory capped on over half the minibatches (kept from ex_3.0_2; the start 0)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.wait.rows"
+op = "<"
+value = 500
+text = "the card: 'Wait lesson: rows enough from the first updates' (under 500 an update, a level set by the build; the start 3,870 and 3,103)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.wait.none_came"
+op = ">"
+value = 0.5
+text = "the card: 'The wait's window, one reload: shown wrong if most rows end with no rocket fired' (the start 0.08 and 0.06)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.wait.wait_better"
+op = ">"
+value = 0.9
+text = "the card: 'The wait's near zone, 15 degrees: shown wrong if waiting worth more on nearly all rows' (0.9, a level set by the build; the start 0.42 and 0.41)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.wait.wait_better"
+op = "<"
+value = 0.05
+text = "the card: 'the share where waiting is worth more neither near 0 nor near 1' (0.05, a level set by the build; the start 0.42 and 0.41)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.wait.p_fire"
+op = ">"
+value = 0.9
+text = "the card: 'The trigger's entropy weight: shown wrong if his chance to fire on ready frames near the enemy goes to 1' (0.9, a level set by the build; the start 0.21)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.reload_used.in_view"
+op = "<"
+value = 0.5
+text = "the card: 'The rocket time lost: shown wrong if rockets a minute in view under half of what the reload allows and damage a minute falls' (the first half; the start 0.87 and 0.91; read the damage beside it)"
+
+[[monitor.alarm]]
+at = "any"
+path = "ex303.chooser.at_bound"
+op = ">"
+value = 0.5
+text = "the card: 'The chooser's bound: shown wrong if the gap sits at the bound on most frames and he cannot settle on rockets' (the start 0)"
+
+[[monitor.alarm]]
+at = "any"
+path = "kl"
+op = ">"
+value = 0.08
+text = "kl over 0.08 (ex_3.0_2 sat at 0.042 to 0.048 from update 10 with no harm, its mark raised to 0.08: W-222)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.aim_pull.rel"
+op = ">"
+value = 2.5
+text = "the aim's shared layers moved more than 2.5 times their start's size from the start (ex_3.0_2's mark, W-223: 2.0 at update 139)"
+
+[[monitor.alarm]]
+at = "any"
+path = "d30g.en_contact"
+op = "<"
+value = 0.04
+text = "the enemy as his target in contact under 0.04 (ex_3.0_2's mark, W-222; the start 0.08 and 0.13)"
