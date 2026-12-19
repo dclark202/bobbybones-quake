@@ -262,6 +262,8 @@ class GameSetupArenaPart:
         self.pads = np.array([at for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self.pad_dest = np.array([dest for spot_kind, at, dest in su.trigger_spots if spot_kind == 0], np.float32).reshape(-1, 3)
         self._weapon_readouts_setup(su)                      # (3.0e) the weapon readouts' counters (game/weapon_readouts.py)
+        self.rows_read = True                                # (W-230) observe() makes the weapon side (game_inputs.ROWS_GROUP, the weapon rows,
+        #                                                      the side tables): something reads it (training, the checks); the server sets it
         self._fight_readouts_setup(su)                       # (3.0d-rr) the fight readouts' counters (game/fight_readouts.py)
 
     def _setup_routes(self, su):

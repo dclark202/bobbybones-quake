@@ -3,6 +3,7 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from inputs_declared import GROUPS  # noqa: E402  (the inputs, by group)
 
 BELIEF_FIRST = "game left and his noise"                     # the first group that reads his belief of the enemy (_v02_update)
+ROWS_GROUP = "weapon choice"                                 # (W-230) the group that keeps for the weapon rows (its place and stack, _wr)
 
 
 class Frame:
@@ -82,7 +83,11 @@ class GameInputsPart:
     def observe(self):
         """the inputs of every seat, by group: {group: [seats, its inputs]}, each group's columns in the order game/inputs_declared.py
         declares them; and (3.0e, card 18) the weapon rows, kept on the game as wrows [seats, 9, game/weapon_rows.py WIDTH]; (3.0e,
-        change 19) the targets that lead nowhere for him this round, kept as tabsent [seats, len(INTENTS)] bool (target_absent)"""
+        change 19) the targets that lead nowhere for him this round, kept as tabsent [seats, len(INTENTS)] bool (target_absent).
+        (W-230) The weapon side (the group ROWS_GROUP, the weapon rows and the side tables) is made only where something reads it
+        (rows_read: True but on a server whose save reads none of it, server/seat.py ServerGame); where it is not, the group is left out
+        of the answer and the rows, their aim points and the side tables are None: nothing else reads what they keep (the group's
+        place and stack and its delay line es_stack feed only the rows and the side tables), so every other number is the same"""
         state = self.state
         pos, vel, ground = state[:, :3], state[:, 3:6], state[:, 6]
         n_seats = self.n
@@ -214,12 +219,20 @@ class GameInputsPart:
         F.near_projectiles, self._projectiles_beyond_two = self._proj(F)
         self._wr = {}                                        # (3.0e, card 18: what the groups keep for the weapon rows, this frame)
         out = {}
+        rows_read = self.rows_read
         for group in GROUPS:                                     # each group's function, in the declarations' order
             if group.name == BELIEF_FIRST:  # his belief of the enemy brought up to this frame (_v02_update), before the
                 self._v02_update(F)                          # first group that reads it (as the inputs' old order had it)
+            if group.name == ROWS_GROUP and not rows_read:   # (W-230: read by nobody, nor the rows it keeps for)
+                continue
             out[group.name] = getattr(self, group.function)(F).astype(np.float32)
-        self.wrows = self._weapon_rows(F)                    # (3.0e, card 18) the nine weapon rows a seat (game/weapon_rows.py)
-        self._side_tables(F, out)                            # (3.0f S1) with a seat's SIDE_TABLES on: the fair records, erows, sit (game/situation.py)
+        if rows_read:
+            self.wrows = self._weapon_rows(F)                # (3.0e, card 18) the nine weapon rows a seat (game/weapon_rows.py)
+            self._side_tables(F, out)                        # (3.0f S1) with a seat's SIDE_TABLES on: the fair records, erows, sit (game/situation.py)
+        else:                                                # (W-230: what the rows and the side tables make, made by nobody here)
+            self.wrows = self.waim = self.wr_seen = self.wr_now = self.wr_pitch0 = None
+            self.waim_floor = self.wrows_add = self.wrows_known = None
+            self.erows = self.erows_known = self.sit = self.sit_known = None
         self.tabsent = self.target_absent()                  # (3.0e, change 19) the targets that lead nowhere for him this round, beside the
         return out                                           # inputs of the same frame (the network's target mask reads it)
 

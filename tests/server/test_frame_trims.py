@@ -2,7 +2,7 @@
 say and change no number he computes. Feeds the decision: may the server (and the checks, and training where it runs them) play through
 them? Every comparison is to the bit, against the code before the trims (its formulas and loops kept here as the reference).
 
-    python -m tests.server.test_frame_trims [--save data/runs/duel_gru_3_0d/policy.pt]
+    python -m tests.server.test_frame_trims [--save data/runs/duel_gru_3_0d/policy.pt] [--save-rg data/exploiters/ex_3.0_2/policy_u260.pt]
 
   the dice             game/dice.py: hash_np (its constants made once, an int64 array viewed as uint64) equal to the old hash_np on
                        int64 (negative too), uint64 and other integer inputs of broadcast shapes; normal_np (one hash for both lanes)
@@ -25,6 +25,12 @@ them? Every comparison is to the bit, against the code before the trims (its for
   the adds kept        teacher/head2_torch.py State.adds: without grad the same tensors while nothing they are made from changes, equal
                        to the bit to the adds made afresh; made again after tick, reset and refresh, after a weight or buffer changed in
                        place (gate.fill_, plan_in's weight), and every call with grad on
+  the weapon side      game/game_inputs.py observe(): with rows_read False the group "weapon choice", the weapon rows and the side tables
+                       are not made (left out, None); server/seat.py sets it from the save: False for 3.0d (its statement, part and
+                       seats read none of it), True for the rail exploiter (ex_3.0_2: the group, a version-2 part, the side tables);
+                       over 300 frames of a recorded 3.0d game (tests/server/test_server_bugs.py RECORDED), forced and free, his
+                       actions, logits, command, memory, item picker's state, lean and every other array of the game equal to the bit
+                       with the weapon side made and not
   the small items      game/game_senses_hunt.py _in_small_items (the places, the counter SM_PASS, the slots: every place and slot at once),
                        _sm_update's and _belief_items' looks at the items' places (every item at once, one call of the sight): on Blood
                        Run, Aerowalk and Campgrounds (a child process a map), six seats (the sight by the box ray on three of Blood Run's and all of Aerowalk's, by
@@ -358,6 +364,87 @@ def test_adds_kept(g):
     C.check(not bad, "the item picker's adds: " + ", ".join(nm for nm, _ in ok) + ("" if not bad else " (failed: {})".format(bad)))
 
 
+# ---------------------------------------------------------------------------------------------------------------- the weapon side
+ROWS_SKIPPED = ("wrows", "waim", "wr_seen", "wr_now", "wr_pitch0", "waim_floor", "wrows_add", "wrows_known", "erows", "erows_known", "sit",
+                "sit_known")
+
+
+def rows_child(save, root, made, forced, path, frames=300):
+    """(a child process: one ServerGame a process) the recorded frames played with the weapon side made (rows_read True) or as the
+    server sets it; every frame's numbers of seat 0 and every array of the game but the weapon side's, pickled to path"""
+    import hashlib
+    import pickle
+    import numpy as np
+    import torch
+    from server import seat as SE
+    from tests.server.test_server_bugs import recorded
+    snaps, (seed, mp, run) = recorded(root, frames)
+    g = SE.ServerGame(save, mp, seed=seed, run=run)
+    set_to = bool(g.env.rows_read)
+    if made:
+        g.env.rows_read = True
+
+    def h(v):
+        v = np.ascontiguousarray(v)
+        return hashlib.blake2b(v.tobytes() + str(v.dtype).encode() + str(v.shape).encode(), digest_size=12).hexdigest()
+
+    def th(t):
+        return None if t is None else h(t.detach().cpu().numpy())
+    res, wrows_none = [], True
+    for s, a in snaps:
+        with torch.inference_mode():
+            out = g.frame(s, forced=a if forced else None)
+        wrows_none = wrows_none and all(getattr(g.env, k, None) is None for k in ROWS_SKIPPED)
+        env_h = {k: h(v) for k, v in vars(g.env).items() if isinstance(v, np.ndarray) and v.dtype != object and k not in ROWS_SKIPPED}
+        res.append(dict(a=out["a"][0].copy(), logits=None if out["logits"] is None else out["logits"].copy(), cmd=repr(out["cmd"]),
+                        h=th(g.side.h), h2s=th(g.side.H2S.s), lean=th(g.drv.lean[0]), obs=h(g.drv.last[0]["obs"]), env=env_h))
+    with open(path, "wb") as f:
+        pickle.dump(dict(res=res, set_to=set_to, wrows_none=wrows_none, seed=seed, map=mp), f)
+
+
+def rows_flag_child(save, path):
+    """(a child process) what the server sets rows_read to for a save"""
+    import json
+    from server import seat as SE
+    g = SE.ServerGame(save, "aerowalk", seed=3, run="rows_test")
+    json.dump(dict(rows_read=bool(g.env.rows_read), group=bool("weapon choice" in g.side.statement.groups), f30=bool(g.side.f30),
+                   reads_row=bool(g.side.part is not None and g.side.part.reads_row)), open(path, "w"))
+
+
+def test_rows(save, save_rg, root, frames=300):
+    import json
+    import pickle
+    import tempfile
+    import numpy as np
+    tmp = tempfile.mkdtemp(prefix="qlbot2_rows_")
+
+    def child(args, path):
+        r = subprocess.run([sys.executable, "-m", "tests.server.test_frame_trims"] + args + ["--out", path], cwd=C.ROOT, capture_output=True,
+                           text=True, creationflags=C.child_flags())
+        if r.returncode != 0:
+            print(r.stderr[-2000:])
+        return path
+    flags = {}
+    for nm, sv in (("3.0d", save), ("ex_3.0_2", save_rg)):
+        flags[nm] = json.load(open(child(["--save", sv, "--rows-flag"], os.path.join(tmp, nm + ".json"))))
+    C.check(flags["3.0d"]["rows_read"] is False and flags["ex_3.0_2"]["rows_read"] is True,
+            "the server's rows_read: 3.0d {} ({}), the rail exploiter {} ({})".format(flags["3.0d"]["rows_read"], flags["3.0d"],
+                                                                                       flags["ex_3.0_2"]["rows_read"], flags["ex_3.0_2"]))
+    for forced in (True, False):
+        nm = "forced" if forced else "free"
+        res = [pickle.load(open(child(["--save", save, "--rows", "{}{}".format(int(made), int(forced))], os.path.join(tmp, "{}{}.pkl".format(
+            int(made), int(forced)))), "rb")) for made in (False, True)]
+        off, on = res
+        C.check(off["set_to"] is False and off["wrows_none"] and not on["wrows_none"],
+                "{}: 3.0d's server leaves the weapon side unmade (its rows and side tables None every frame); made, they are not".format(nm))
+        same = [all((u[k] is None and v[k] is None) or (isinstance(u[k], np.ndarray) and bits_equal(u[k], v[k]))
+                    or (not isinstance(u[k], np.ndarray) and u[k] == v[k]) for k in u) for u, v in zip(off["res"], on["res"])]
+        C.check(len(same) == frames and all(same),
+                "{}: {} of {} frames of the recorded game ({}, seed {}) without the weapon side equal to the bit to the frames with it (seat "
+                "0's actions, logits, command, inputs, memory, item picker's state, lean, and every other array of the game: {})".format(
+                    nm, sum(same), len(same), off["map"], off["seed"], len(off["res"][0]["env"]) if off["res"] else 0))
+
+
 # ---------------------------------------------------------------------------------------------------------------- the small items
 def ref_in_small_items(self, F):
     """game/game_senses_hunt.py _in_small_items before W-230 (ad8ef00): place by place and slot by slot, as the reference"""
@@ -606,11 +693,21 @@ def main():
     root = C.setup()
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", default=os.path.join(root, "data", "runs", "duel_gru_3_0d", "policy.pt"))
+    ap.add_argument("--save-rg", default=os.path.join(root, "data", "exploiters", "ex_3.0_2", "policy_u260.pt"))
     ap.add_argument("--small-map", default=None, help="(the child process of one map's small items)")
+    ap.add_argument("--rows", default=None, help="(a child process: the weapon side made and forced, as two digits)")
+    ap.add_argument("--rows-flag", action="store_true", help="(a child process: the server's rows_read for --save)")
+    ap.add_argument("--out", default=None)
     a = ap.parse_args()
     if a.small_map:
         small_child(a.small_map)
         C.finish()
+    if a.rows:
+        rows_child(a.save, root, a.rows[0] == "1", a.rows[1] == "1", a.out)
+        return
+    if a.rows_flag:
+        rows_flag_child(a.save, a.out)
+        return
     from server import seat as SE
     g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")   # (first: the game loads the settings under the save's block)
     test_dice()
@@ -618,6 +715,7 @@ def main():
     test_unread_group(g.env)
     test_adds_kept(g)
     test_legs_read(g)
+    test_rows(a.save, a.save_rg, root)
     for m in SMALL_MAPS:
         r = subprocess.run([sys.executable, "-m", "tests.server.test_frame_trims", "--small-map", m], cwd=C.ROOT, capture_output=True, text=True,
                            creationflags=C.child_flags())

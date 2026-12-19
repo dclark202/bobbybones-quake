@@ -100,6 +100,16 @@ def save_block(path):
     return block, ck
 
 
+def rows_read(side, env):
+    """(W-230) whether the server's save reads the weapon side of observe() (game/game_inputs.py observe: the group ROWS_GROUP, the
+    weapon rows, the side tables): its statement reads the group, its movement-and-aim part reads the weapon row (a version-2 part:
+    draw30's rows and aim points), it plays the side tables (3.0f), or a seat's SIDE_TABLES is on. Nothing else of the server reads
+    them (the person's seat flattens his statement; the checks' readouts, which read the rows' aim points, are not played here)"""
+    import game_inputs as GI
+    return bool(GI.ROWS_GROUP in side.statement.groups or (side.part is not None and side.part.reads_row) or side.f30
+                or np.asarray(env.seat("SIDE_TABLES"), bool).any())
+
+
 class NullSide:
     """The person's seat in the checks' one player (TorchSeats): draw30.frame needs every seat of the frame drawn by a group, and this
     seat is the real game's person, played by nobody here. Scores of zero (every value even odds), no memory, no part, no adds; its draws are
@@ -195,6 +205,7 @@ class ServerGame:
         self.null = NullSide(self.side.statement, self.side.dims, len(E.TURN) // 2, len(E.PITCH) // 2, device=self.device[0])
         self.drv = TorchSeats([(np.array([0]), self.side), (np.array([1]), self.null)], self.mapname,
                               device=self.device[0])
+        env.rows_read = rows_read(self.side, env)              # (W-230: the weapon side of observe() made only where his save reads it)
         self.drv.start(env)
         self.weapons = tuple(E.WEAPONS)
         self.ql_of = np.array([QLNUM[w] for w in self.weapons], np.int64)
