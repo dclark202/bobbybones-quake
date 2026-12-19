@@ -1,3 +1,4 @@
+# check=skip=InvalidDefaultArgInFrom
 # The game server's image, one for the local play test and the public server, built here from nothing of the first repository's
 # images (docs/runs/3.0d/server/SERVER.md). (W-230) Two images: the base (server/Dockerfile.base: the game server, minqlx, Python and
 # its pinned libraries; qlbot-base:<fingerprint>, built once) and this one, the code on it (qlbot:<commit>, a few MB of its own):
@@ -14,6 +15,8 @@
 #       | docker build -f server/Dockerfile --build-arg BASE=qlbot-base:<fp> --build-arg BUILD=qlbot-build:<fp> -t qlbot:<commit> -
 ARG BASE
 ARG BUILD
+# (BASE and BUILD have no default: start.sh gives both, from the base's fingerprint; the parser directive on the first line keeps
+# BuildKit from warning of it)
 
 # The game's engine, compiled by the base's compiler
 FROM ${BUILD} AS engine
