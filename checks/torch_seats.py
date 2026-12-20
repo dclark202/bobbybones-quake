@@ -286,6 +286,7 @@ class TorchSide:
         self.last_logits = self.last_target_logits = self.last_legs_add = self.last_side = None
         self.traced = TracedStep(self.net) if trace else None   # (trace: the server's; the checks play the eager step)
         self.f30 = self.net.plays_f30()                       # (3.0f) its side part plays: it reads the side tables (side30f.pack)
+        self.sees_right = bool(save30.player_flat(save30.player_block(save30.record_of(ck), self.list_name)[0])["SEES_ENEMY_RIGHT"])   # (rule 10)
         self.n = 0
 
     # ---- the driver's calls
@@ -331,7 +332,7 @@ class TorchSide:
 
     def start_f30(self):
         """(3.0f) a game's start: a fresh seat runner for its seats; the first frame is a game's start"""
-        self.runner = seat30f.SeatRunner(self.n)
+        self.runner = seat30f.SeatRunner(self.n, forgets=self.sees_right)
         self.gs = np.ones(self.n, bool)
 
     def norm(self, obs):

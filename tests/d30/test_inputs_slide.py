@@ -2,7 +2,7 @@
 slide against the frame-to-frame turn of the line to the enemy on a recorded game. Feeds the decision: may the seven inputs go into
 his input row (do they hold what their names say)?
 
-    python -m tests.d30.test_inputs_slide [--recording <npz>] [--frames N]
+    python -m tests.d30.test_inputs_slide [--recording <npz>] [--frames N] [--record <new npz>]
 
 Constructed (his eye at the origin, his view along +x, the enemy 500 units ahead at eye height unless said):
 - he strafes left at 320 u/s, the enemy still: input 2 = -0.458 (320/500 rad/s = 0.917 deg a frame, / 2), input 1 = 0, input 5 = +0.8;
@@ -14,7 +14,10 @@ Constructed (his eye at the origin, his view along +x, the enemy 500 units ahead
 - the time until he lands: on the ground 0; 100 units up at rest 0.5 s; on the floor's height rising at 270: 0.675 s; 1,000 up: 1
   (capped); no floor: 1;
 - the enemy not noticed: all seven 0.
-Recorded (default: the carry's n_bloodrun, 3.0c's start network, 3,000 frames): the group's function run on every frame's record
+Recorded (default: n_bloodrun_1219.npz, the carry's n_bloodrun of 12-06 (3.0c's start network, 3,000 frames; kept beside it) with the inputs recorded
+again on 2026-12-19 by --record: its actions played in the game as it is now. The old one's inputs differ from today's by five things and no other, shown by
+playing it in the trees before and after each (W-244): the Linux port (W-185: rounding, below 0.001 until frame 870), the point trace (W-105, 4f91e25), the old
+target lock deleted (W-175, 71c4521: 141 frames), the dice of the match (W-189, afceb25), the corrected ways (W-234, 115f30b)): the group's function run on every frame's record
 (the enemy group's values, captured by wrapping the game's _in_enemy, which runs unchanged); on frames where the enemy is noticed in
 view on this frame and the next, at 100 units or more, neither teleported: the whole slide (inputs 1 + 2, unscaled) against the turn
 of the line from his eye to the enemy's true place between the frames (times the cosine of its elevation: the turn across his view).
@@ -158,16 +161,39 @@ def recorded(path, frames):
     return a_in, a_tr
 
 
+def record(path, out, frames):
+    """the recording `path` with the inputs the game as it is gives for its actions, written to `out` (a new file)"""
+    import numpy as np
+    from tests.d30.drive import drive
+    from tests.replay import play as P
+    from teacher.train.inputs_30d import KEPT_30C
+    if os.path.exists(out):
+        raise SystemExit("{} exists: a recording is never written over".format(out))
+    z = dict(np.load(path))
+    obs = np.zeros_like(z["obs"])
+
+    def after(t, env, act, o):
+        obs[t][:, KEPT_30C] = P._row(o)
+    drive(path, None, after, frames=frames)
+    z["obs"] = obs
+    np.savez_compressed(out, **z)
+    print("recorded again: {}".format(out), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--recording", default=None)
     ap.add_argument("--frames", type=int, default=None)
+    ap.add_argument("--record", default=None)
     a = ap.parse_args()
     main_ = C.setup()
     from tests.d30.replay_30c import use_30c                 # (the recording is 3.0c's game: every seat at 3.0c's values)
     use_30c(C.ROOT)
+    rec = os.path.join(main_, "data", "carry", "rec")
+    if a.record:
+        return record(a.recording or os.path.join(rec, "n_bloodrun.npz"), a.record, a.frames)
     constructed()
-    recorded(a.recording or os.path.join(main_, "data", "carry", "rec", "n_bloodrun.npz"), a.frames)
+    recorded(a.recording or os.path.join(rec, "n_bloodrun_1219.npz"), a.frames)
     C.finish()
 
 

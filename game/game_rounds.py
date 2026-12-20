@@ -430,6 +430,9 @@ class GameRoundsPart(GameRoundsEndPart):
                 self._pt("death", seat, -1.0)
                 rec.died[seat] = True
                 self.stats["suicides"] += 1
+                told = [j for j in self._mates(int(seat)) if self.sees_right([j])[0]]
+                if told:                                       # (SEES_ENEMY_RIGHT: a fall is a death like any other: the frag message tells it)
+                    self.note_death(int(seat), -1, who=told)
                 _events.keeper(self).death(int(seat), -1, -1, fell=True)     # (W-101) a death out of the map
                 if self._wait_on(int(seat)):                   # (RESPAWN_QL) out of play for the game's respawn wait
                     continue

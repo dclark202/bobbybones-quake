@@ -41,15 +41,21 @@ ARC = ("the aim point is known", "inside the reach")          # (the grenade's: 
 INSTANT = ("rg", "lg", "mg", "sg", "hmg", "g")
 
 
+PLACE = ("the enemy's place known", "the enemy's distance against the reach", "inside the reach", "the aim point is known", "crosshair on the point",
+         "expected damage of a hit", "a hit would kill")
+ENEMY_GROUPS = ("enemy", "dodge", "lead", "grenade arc", "where the brain expects the enemy", "splash places", "what he knows of the enemy", "weapon choice")
+
+
 def may(k):
-    """a column that PREDICTS_ENEMY_RIGHT may change, the enemy in view (k: what differs, its weapon or group, its column)"""
+    """a column that the two values of his senses (PREDICTS_ENEMY_RIGHT, SEES_ENEMY_RIGHT) may change (k: what differs, its weapon or group, its
+    column): what tells of the enemy; and the clock of his goal, which read below 0 in its first 100 ms"""
     table, who, col = (tuple(k) + (None, None))[:3]
     if table == "group":
-        return who in ("lead", "grenade arc") or (who == "rocket aim" and (col.startswith(("floor point", "wall by him")) or col in (
-            "backstop: against the enemy", "backstop: splash on him")))
+        return who in ENEMY_GROUPS or (who == "rocket aim" and (col.startswith(("floor point", "wall by him")) or col in (
+            "backstop: against the enemy", "backstop: splash on him"))) or (who, col) == ("intention", "seconds since chosen")
     if table == "wrows":
-        return (who in INSTANT and col in AIM) or (who in ("rl", "pg") and col in AIM + FLY + ("the floor under the meeting point",)) or (
-            who == "gl" and col in AIM + FLY + ARC) or (who == "rl" and col in FLOOR)
+        return col in PLACE or (who in INSTANT and col in AIM) or (who in ("rl", "pg") and col in AIM + FLY + ("the floor under the meeting point",)) or (
+            who == "gl" and col in AIM + FLY + ARC) or (who == "rl" and col in FLOOR + ("the floor point is known",))
     if table == "waim":
         return True
     if table == "wrows_add":
@@ -88,7 +94,7 @@ def lead_child(main_root, dst, mp, mode, work):
     G = CheckGame(mp, 8, 9, os.path.join(dst, "policy.pt"), os.path.join(dst, "control_30d_end.pt"))
     env = G.env
     n, his = env.n, np.arange(0, env.n, 2)
-    env.set_seat_values(his, {"PREDICTS_ENEMY_RIGHT": mode == "on"})
+    env.set_seat_values(his, {"PREDICTS_ENEMY_RIGHT": mode == "on", "SEES_ENEMY_RIGHT": mode == "on"})
     tape_p = os.path.join(work, mp + "_tape.pkl")
     tape = [] if mode == "record" else pickle.load(open(tape_p, "rb"))
     names = ("brain_in", "brain_next_in")
@@ -282,20 +288,20 @@ def main():
 
     # ---- 2. the block
     diff = {k: (a["player"].get(k), b["player"].get(k)) for k in set(a["player"]) | set(b["player"]) if a["player"].get(k) != b["player"].get(k)}
-    C.check(diff == {"DMG_W": (a["player"]["DMG_W"], MK.DMG_W), "RAIL_FAR_PAY": (None, 0.0), "PREDICTS_ENEMY_RIGHT": (None, True)},
+    C.check(diff == {"DMG_W": (a["player"]["DMG_W"], MK.DMG_W), "RAIL_FAR_PAY": (None, 0.0), "PREDICTS_ENEMY_RIGHT": (None, True), "SEES_ENEMY_RIGHT": (None, True)},
             "2. the block's differences from ex_3.0_2's start's: {}".format(diff))
     _, lst = save30.statement_of(b, "policy.pt")
     blk = save30.player_flat(save30.player_block(save30.record_of(b), lst)[0])
     W = WT.weapon_weights(blk["DMG_W"])
     C.check(list(W) == [1.5, 1, 0, 1, 1, 1, 1, 1, 1] and float(blk["RAIL_FAR_PAY"]) == 0.0 and blk["NO_LG"] is False
-            and blk["PREDICTS_ENEMY_RIGHT"] is True
+            and blk["PREDICTS_ENEMY_RIGHT"] is True and blk["SEES_ENEMY_RIGHT"] is True
             and list(WT.weapon_set(blk["UNOWNED_IN_PAY"])) == [False, False, True] + [False] * 6,
-            "2. the checks' reader: DMG_W {} (the game's weapon order), RAIL_FAR_PAY {}, UNOWNED_IN_PAY {!r}, NO_LG {}, PREDICTS_ENEMY_RIGHT {}".format(
-                list(W), blk["RAIL_FAR_PAY"], blk["UNOWNED_IN_PAY"], blk["NO_LG"], blk["PREDICTS_ENEMY_RIGHT"]))
+            "2. the checks' reader: DMG_W {} (the game's weapon order), RAIL_FAR_PAY {}, UNOWNED_IN_PAY {!r}, NO_LG {}, PREDICTS_ENEMY_RIGHT {}, SEES_ENEMY_RIGHT {}".format(
+                list(W), blk["RAIL_FAR_PAY"], blk["UNOWNED_IN_PAY"], blk["NO_LG"], blk["PREDICTS_ENEMY_RIGHT"], blk["SEES_ENEMY_RIGHT"]))
     _, lst = save30.statement_of(a, "policy.pt")
     blk = save30.player_flat(save30.player_block(save30.record_of(a), lst)[0])
-    C.check(float(blk["RAIL_FAR_PAY"]) == 0.2 and blk["PREDICTS_ENEMY_RIGHT"] is False, "2. a save made before them (ex_3.0_2's start) is read with "
-            "RAIL_FAR_PAY 0.2 and PREDICTS_ENEMY_RIGHT false, the game it had")
+    C.check(float(blk["RAIL_FAR_PAY"]) == 0.2 and blk["PREDICTS_ENEMY_RIGHT"] is False and blk["SEES_ENEMY_RIGHT"] is False, "2. a save made before them (ex_3.0_2's start) is read with "
+            "RAIL_FAR_PAY 0.2, PREDICTS_ENEMY_RIGHT and SEES_ENEMY_RIGHT false, the game it had")
 
     # ---- 3. the files
     oa, ob = (torch.load(os.path.join(d, "opt.pt"), weights_only=False, map_location="cpu") for d in (src, dst))
@@ -316,12 +322,12 @@ def main():
         import tempfile
         ctl = torch.load(os.path.join(dst, "control_30d_end.pt"), weights_only=False, map_location="cpu")
         cp = os.path.join(tempfile.mkdtemp(prefix="startex303_"), "policy_3_0d_block.pt")
-        torch.save(dict(b, player=dict(ctl["player"], SIDE_TABLES=True, AIM_LABEL=True, PREDICTS_ENEMY_RIGHT=False)), cp)
+        torch.save(dict(b, player=dict(ctl["player"], SIDE_TABLES=True, AIM_LABEL=True, PREDICTS_ENEMY_RIGHT=False, SEES_ENEMY_RIGHT=False)), cp)
         r = subprocess.run([sys.executable, "-m", "tests.f30.test_part_v3_replay", "--save", cp, "--frames", str(o.frames),
                             "--maps", o.maps], cwd=ROOT, creationflags=C.child_flags(), capture_output=True, text=True)
         print(r.stdout[-6000:], r.stderr[-3000:], flush=True)
         C.check(r.returncode == 0, "4. tests/f30/test_part_v3_replay.py --save (the widened policy.pt, 3.0d's block, side tables and labels "
-                "on, PREDICTS_ENEMY_RIGHT off; {} frames, {}): exit {}".format(o.frames, o.maps, r.returncode))
+                "on, the two values of his senses off; {} frames, {}): exit {}".format(o.frames, o.maps, r.returncode))
         for mp in o.maps.split(","):
             lead_games(mp, o.dst)
     C.finish()

@@ -256,7 +256,7 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f30_arr = C["f30"]
     rs.FS = C.get("f30_seats")
     if rs.FS is None:
-        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N)
+        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N, forgets=bool(ctx.a.sees_enemy_right))
     cfg = net.side.cfg
     tb = cfg["tables"]
     rs.F30_NV = (len(tb["row"]), len(tb["erow"]), len(tb["sit"]))

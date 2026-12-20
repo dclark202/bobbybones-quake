@@ -35,6 +35,8 @@ SEAT_OWN = {
     "ENEMY_ITEM_SEEN": (np.bool_, S.ENEMY_ITEM_SEEN, "'enemy has the mega / red armor' is set when the pickup is seen or heard"),
     # (ex_3.0_3, DEVIATIONS.md 34) where his rockets and plasma are told to aim (game/inputs_groups.py _lead)
     "PREDICTS_ENEMY_RIGHT": (np.bool_, S.PREDICTS_ENEMY_RIGHT, "his inputs that tell where the enemy he sees will be read the enemy's path (game/enemy_ahead.py)"),
+    # (ex_3.0_3, DEVIATIONS.md 36) what he senses of the enemy now and remembers of him (game/game_senses*.py, inputs_groups*.py, weapon_rows.py)
+    "SEES_ENEMY_RIGHT": (np.bool_, S.SEES_ENEMY_RIGHT, "what he senses of the enemy and remembers of him: the old place forgotten at his death, the crouched enemy's height, the lightning noticed this frame"),
     # (3.0d) the network's own two: the frame's draw and the network read them from the save; the game keeps them a seat (the checks,
     # the draw's per-seat reader)
     "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),

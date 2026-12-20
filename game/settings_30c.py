@@ -55,6 +55,7 @@ BEFORE_EX302 = dict(
 BEFORE_EX303 = dict(
     RAIL_FAR_PAY=0.2,         # a far rail hit paid the shooter up to 0.2 and cost the one hit the same (game/game_seats.py SEAT_OWN RAIL_FAR_PAY)
     PREDICTS_ENEMY_RIGHT=False,   # the inputs that tell where the enemy will be were each a sum of their own, short of the truth (the same; DEVIATIONS.md 34, 35)
+    SEES_ENEMY_RIGHT=False,   # the enemy's old place and speed kept after his death, the standing height for a crouched one (the same; DEVIATIONS.md 36)
 )
 
 

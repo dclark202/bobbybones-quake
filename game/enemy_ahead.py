@@ -3,14 +3,19 @@ moment but the one he was seen at, for a seat whose PREDICTS_ENEMY_RIGHT is on (
 which have no other). One path a seat a frame, made when first asked for, kept for the frame:
 
   it starts at   the enemy's place as he sees it (Frame.known), which is sight_delay_frames old this frame, at the enemy's velocity as he reads it
-                 (Frame.enemy_vel), which is vel_frames old: the fall between the two ages is put back into it (800 units a second, a second);
+                 (Frame.enemy_vel), which is vel_age_frames old (vel_frames; never newer than the place for a seat whose PREDICTS_ENEMY_RIGHT is on:
+                 game_inputs.observe): the fall between the two ages is put back into it (800 units a second, a second);
   it runs        with no key pressed or let go: in the air his box falls along its arc, a wall turns him along it, a ceiling stops his rise,
                  a floor he can stand on ends the fall; on the ground his box runs on at that speed over slopes and up and down steps, along
                  walls, and off a ledge, where it falls again. Jump pads, teleporters and water are not followed;
   it ends        at no time of its own: it is followed as far as it is asked for, END_S at most, from there in a straight line.
 
 Everything of the enemy here is what he sees (CLAUDE.md rule 12): the seen place, the velocity as read, crouched and in the air as seen. His
-sight error (Frame.known_for_aim less Frame.known) is added to every place the path gives, so that his aim carries it as before.
+sight error (Frame.known_for_aim less Frame.known) is added to every place the path gives, so that his aim carries it as before; where a box is
+put at such a place (what a rocket along his view meets, the splash spot), the error is kept from pushing it into a wall or a floor (sight_shift).
+
+The floor under him is the one that holds his box (floor_below), 30 units square: over a ledge's edge that is the ledge, not the floor below his
+middle; a shot at it is aimed at the point of that surface nearest his middle.
 
 A shot meets him at the moment its own flight ends there: shot_meets looks for the seconds from now (the frame the inputs are read on) after which
 a shot fired now has flown as far as the enemy's place then. How far a shot has flown is the game's own (below).
@@ -24,6 +29,9 @@ STAND_Z = 0.7                                                # a surface whose n
 STEP_UP = 18.0                                               # units he steps up, or down without leaving the ground (Quake's STEPSIZE)
 AIR_S, RUN_S, FINE_S = 0.05, 0.1, 0.025                       # seconds: a step of the fall; of the run; of the run by a wall, a step or a ledge
 END_S = 3.0                                                  # seconds after the place was seen: the path's end (the longest flight the inputs tell)
+LEDGE = np.array(sorted(((x, y) for x in range(-15, 16, 3) for y in range(-15, 16, 3)), key=lambda q: (q[0] * q[0] + q[1] * q[1], q)), np.float64)
+#                                                            # units: the points of his box's square a ledge under it is looked for at, nearest his middle first
+BURSTS_BY = 30.0                                             # units: a rocket fired at a point has got there when it bursts this near it (84 x (1 - 30 / 120): 63 points)
 AGREE_S, ROUNDS = 0.0005, 40                                 # the flight's time and the path's agree: within half a thousandth of a second
 #
 # What a shot has flown, from his eye along his view, tau seconds from now. It leaves on the frame after now, and the game puts it at the frame's
@@ -39,9 +47,14 @@ def arrives(w, units):
     return np.maximum((units - MUZZLE[w]) / float(P_SPEED[w]) - PRESTEP_S[w], DT)
 
 
+def flown(w, secs):
+    """units from his eye a shot of weapon w fired now has flown `secs` from now (arrives, the other way round; a number or an array)"""
+    return MUZZLE[w] + (np.asarray(secs, np.float64) + PRESTEP_S[w]) * float(P_SPEED[w])
+
+
 class Path:
     """one enemy's path from where he was seen (seconds count from that moment). legs: (the second it begins, place, velocity, falling)"""
-    __slots__ = ("w", "top", "legs", "t", "p", "v", "falls", "land_s", "land_at")
+    __slots__ = ("w", "top", "legs", "t", "p", "v", "falls", "land_s", "land_at", "frames")
 
     def __init__(self, w, place, vel, falls, duck):
         self.w = w
@@ -54,6 +67,7 @@ class Path:
         self.t = 0.0
         self.legs = []
         self.land_s, self.land_at = None, None               # (the first landing of a fall)
+        self.frames = np.zeros((0, 3))                       # (on_frames: his places already worked out, a frame each)
 
     def _trace(self, a, b):
         T = self.w.trace(a, b, MINS, self.top)
@@ -159,6 +173,25 @@ class Path:
             out[2] -= 0.5 * GRAVITY * dt * dt
         return out
 
+    def on_frames(self, age_s, k):
+        """[k + 1, 3] his place age_s + 0, 1 .. k frames after he was seen (one age_s a path: the frame it is asked on): at() of them all"""
+        if len(self.frames) <= k:
+            secs = np.maximum(age_s + np.arange(k + 1) * DT, 0.0)
+            end = self.at(float(secs[-1]))                   # (the path followed as far as asked)
+            if not self.legs:
+                self.frames = np.tile(end, (k + 1, 1)) + np.array([self.v[0], self.v[1], 0.0]) * (secs - secs[-1])[:, None]
+                return self.frames
+            t0 = np.array([g[0] for g in self.legs])
+            j = np.maximum(np.searchsorted(t0, secs, side="right") - 1, 0)
+            dt = secs - t0[j]
+            p = np.array([g[1] for g in self.legs])[j] + np.array([g[2] for g in self.legs])[j] * dt[:, None]
+            p[:, 2] -= np.where(np.array([g[3] for g in self.legs])[j], 0.5 * GRAVITY * dt * dt, 0.0)
+            past = secs >= self.t
+            if past.any():
+                p[past] = self.p + np.array([self.v[0], self.v[1], 0.0]) * (secs[past] - self.t)[:, None]
+            self.frames = p
+        return self.frames[:k + 1]
+
     def lands(self):
         """(seconds after he was seen, his place) at the end of a fall; None: not falling, or no landing before the path's end"""
         while self.land_s is None and self.falls and self.t < END_S:
@@ -193,6 +226,10 @@ class GameEnemyAheadPart:
         """[k] bool: the seats whose PREDICTS_ENEMY_RIGHT is on"""
         return np.asarray(self.seat("PREDICTS_ENEMY_RIGHT"), bool)[np.asarray(seats, np.int64)]
 
+    def sees_right(self, seats):
+        """[k] bool: the seats whose SEES_ENEMY_RIGHT is on"""
+        return np.asarray(self.seat("SEES_ENEMY_RIGHT"), bool)[np.asarray(seats, np.int64)]
+
     def _ahead_kept(self, F):
         """this frame's paths and meetings, made as they are asked for: (the frame, {seat: path}, {(seat, weapon, what): meeting})"""
         kept = self.__dict__.get("_ahead")
@@ -204,14 +241,17 @@ class GameEnemyAheadPart:
         """(the path of the enemy seat i sees, from where he was seen; how old that place is, seconds; his sight error [3] to add to it)"""
         paths = self._ahead_kept(F)[1]
         if i not in paths:
-            age_s, vel_age_s = float(self.sight_delay_frames[i]) * DT, self.vel_frames * DT
-            as_seen, vel = self._enemy_as_seen, np.asarray(F.enemy_vel[i], np.float64).copy()
-            if as_seen["air"][i]:
-                vel[2] += GRAVITY * (age_s - vel_age_s)      # (the speed he had when he was seen: the reading is as old as vel_frames)
-            place = np.asarray(F.known[i], np.float64)
-            paths[i] = (Path(self.w, place, vel, as_seen["air"][i], as_seen["duck"][i]), age_s,
-                        np.asarray(F.known_for_aim[i], np.float64) - place)
+            start, age_s = self.seen_start(F, i)
+            paths[i] = (Path(self.w, *start), age_s, np.asarray(F.known_for_aim[i], np.float64) - start[0])
         return paths[i]
+
+    def seen_start(self, F, i):
+        """((where seat i saw the enemy, the speed he had then, in the air, crouched): what a Path starts from, how old that is, seconds)"""
+        age_s, vel_age_s = float(self.sight_delay_frames[i]) * DT, float(self.vel_age_frames[i]) * DT
+        as_seen, vel = self._enemy_as_seen, np.asarray(F.enemy_vel[i], np.float64).copy()
+        if as_seen["air"][i]:
+            vel[2] += GRAVITY * (age_s - vel_age_s)          # (the speed he had when he was seen)
+        return (np.asarray(F.known[i], np.float64).copy(), vel, bool(as_seen["air"][i]), bool(as_seen["duck"][i])), age_s
 
     def enemy_ahead(self, F, seats, secs, aim=True):
         """[k, 3] the place (origin) of the enemy each of `seats` sees, `secs` from now (a number, or one a seat); aim: with his sight error"""
@@ -233,6 +273,53 @@ class GameEnemyAheadPart:
             at[j], secs[j] = land[1], max(land[0] - age_s, 0.0)
         return at, errors, secs
 
+    def sight_shift(self, F, i):
+        """[3] his sight error as a box at the enemy's place carries it: the error (enemy_path's) as far as the box can be moved by it from his place at
+        a rocket's meeting without entering a wall or a floor (it slides along what it meets). One a seat a frame"""
+        kept = self._ahead_kept(F)[2]
+        key = (i, "shift")
+        if key not in kept:
+            path, age_s, error = self.enemy_path(F, i)
+            kept[key] = error if not np.any(error) else self._slid(path, path.at(age_s + float(self.shot_meets(F, [i], RL)["flight_s"][0])), error)
+        return kept[key]
+
+    def _slid(self, path, at, move):
+        """[3] how far the box of `path` standing at `at` moves when it is moved by `move`, along the walls and floors it meets"""
+        p, left = np.asarray(at, np.float64), np.asarray(move, np.float64).copy()
+        for _ in range(4):
+            T = self.w.trace(p, p + left, MINS, path.top)
+            if T["startsolid"]:
+                break
+            p = p + left * T["fraction"]
+            if T["fraction"] >= 1.0:
+                break
+            n = np.asarray(T["normal"], np.float64)
+            p = p + 0.03 * n                                 # (off the surface, as the engine's slide)
+            left = left * (1.0 - T["fraction"])
+            left = left - min(0.0, float(left @ n)) * n
+            if float(left @ left) < 1e-4:
+                break
+        return p - np.asarray(at, np.float64)
+
+    def floor_below(self, i, path, place):
+        """the floor that holds the box of `path` at `place` (1,024 units down at most) -> (its height, found, the point [2] of it nearest his middle).
+        Over a ledge: the ledge. Where the box finds none (it starts in a wall; a floor only players stand on): the one under his middle"""
+        place = np.asarray(place, np.float64)
+        mid_z, mid_found = self.floor_under([i], place[None])
+        T = self.w.trace(place + [0.0, 0.0, 0.25], place - [0.0, 0.0, 1024.0], MINS, path.top)
+        if T["startsolid"] or T["fraction"] >= 1.0:
+            return float(mid_z[0]), bool(mid_found[0]), place[:2]
+        n = np.asarray(T["normal"], np.float64)
+        z = float(T["endpos"][2]) + float(MINS[2])
+        # (the same surface under his middle: level, or lower by what a box's corner holds it up on a slope)
+        lower = MAXS[0] * (abs(n[0]) + abs(n[1])) / max(n[2], STAND_Z) + 1.5
+        if mid_found[0] and z - float(mid_z[0]) <= lower:
+            return float(mid_z[0]), True, place[:2]
+        at = np.concatenate([place[:2] + LEDGE, np.full((len(LEDGE), 1), place[2])], 1)
+        zs, found = self.floor_under(np.full(len(at), i), at)
+        on = np.nonzero(found & (np.abs(z - zs) <= lower))[0]
+        return (z, True, place[:2]) if not len(on) else (float(zs[on[0]]), True, at[on[0], :2])
+
     def floor_under(self, seats, places):
         """the floor straight under each place (a trace of the seat's own, 1,024 units down) -> (its height [k], found [k] bool)"""
         places = np.asarray(places, np.float32)
@@ -241,10 +328,10 @@ class GameEnemyAheadPart:
 
     def shot_meets(self, F, seats, w, floor=False):
         """where a shot of weapon w (rocket, plasma ball, grenade) fired now by each of `seats` meets the enemy he sees: the middle of his box
-        there, or (floor) the floor under him (PF_LIFT above it, for his splash) -> dict(place: his origin then [k, 3], point: the place to aim the shot
+        there, or (floor) the floor that holds him (PF_LIFT above the point of it nearest his middle, for his splash) -> dict(place: his origin then [k, 3], point: the place to aim the shot
         at [k, 3], error [k, 3]: his sight error, to add to both for his aim, flight_s [k]: seconds from now until it is there (3 at most), turn_up
         [k], reaches [k]: the grenade's up-down turn from his view to point + error, radians, and whether its arc gets there, floor_z, floor_found
-        [k]: the floor under him then)"""
+        [k]: the floor that holds him then)"""
         kept = self._ahead_kept(F)[2]
         rows = []
         for i in (int(i) for i in seats):
@@ -263,8 +350,8 @@ class GameEnemyAheadPart:
         for _ in range(ROUNDS):                              # the flight's end and the enemy's place then, each from the other, until they agree
             place = path.at(age_s + t)
             if floor:
-                z, found = self.floor_under([i], place[None])
-                point = np.array([place[0], place[1], (z[0] if found[0] else place[2] + MINS[2]) + PF_LIFT])
+                z, found, at = self.floor_below(i, path, place)
+                point = np.array([at[0], at[1], (z if found else place[2] + MINS[2]) + PF_LIFT])
             else:
                 point = place + middle
             if w == GL:
@@ -276,11 +363,56 @@ class GameEnemyAheadPart:
             if abs(t - was) <= AGREE_S:
                 break
         if not floor:
-            z, found = self.floor_under([i], place[None])
-        return place, point, error, t, turn_up, reach >= 0.0, float(z[0]), bool(found[0])
+            z, found, _ = self.floor_below(i, path, place)
+        return place, point, error, t, turn_up, reach >= 0.0, z, found
 
-    def turn_to(self, F, seats, point):
-        """degrees from the view of each of `seats` to point [k, 3] (yaw, pitch; + = left, down)"""
+    def rocket_meets_him(self, F, seats, ways, wall_dist):
+        """what a rocket fired now by each of `seats` (the enemy noticed in view) along ways [k, 3] from his eye does, its line meeting the world
+        wall_dist [k] units on: flown frame by frame as the game flies it, against the enemy's box at the end of each frame on his path, with his sight
+        error (sight_shift). It bursts on the box where it enters it before the wall, else at the wall -> dict(direct [k] bool, dist [k] units: from the
+        burst to his box then, 0 on him; points [k]: what it deals him, 100 on him, else the game's splash, 0 behind a wall; burst [k, 3])"""
+        seats, way, wall = np.asarray(seats, np.int64), np.asarray(ways, np.float64), np.asarray(wall_dist, np.float64)
+        n = len(seats)
+        eye = np.asarray(F.eye, np.float64)[seats]
+        first, stride = float(flown(RL, DT)), RF.RL_SPEED * DT
+        last = 1 + np.maximum(np.ceil((wall - first) / stride - 1e-9), 0.0).astype(np.int64)     # (the frame it is at the wall)
+        duck = np.asarray(self._enemy_as_seen["duck"], bool)[seats]
+        top = np.where(duck, TOP_DUCK, TOP)
+        K = int(last.max())
+        at = np.zeros((n, K + 1, 3))
+        for j, i in enumerate(seats):
+            path, age_s, _ = self.enemy_path(F, int(i))
+            k = int(last[j])
+            at[j, :k + 1] = path.on_frames(age_s, k) + self.sight_shift(F, int(i))
+            at[j, k + 1:] = at[j, k]
+        ends = first + stride * np.arange(K)                  # [K] how far it has flown at the end of frames 1 .. K
+        starts = np.concatenate([[MUZZLE[RL]], ends[:-1]])
+        a = eye[:, None, :] + way[:, None, :] * np.minimum(starts[None, :], wall[:, None])[:, :, None]
+        b = eye[:, None, :] + way[:, None, :] * np.minimum(ends[None, :], wall[:, None])[:, :, None]
+        on = self._seg_box(a, b, at[:, 1:], np.broadcast_to(top[:, None], (n, K))) & (np.arange(1, K + 1)[None, :] <= last[:, None])
+        direct, hit = on.any(1), on.argmax(1)
+        burst = (eye + way * wall[:, None]).astype(np.float32)
+        r = np.arange(n)
+        muzzle = (eye + way * MUZZLE[RL]).astype(np.float32)
+        if direct.any():
+            d_ = np.nonzero(direct)[0]
+            burst[d_] = RF.box_entry(a[d_, hit[d_]], b[d_, hit[d_]], at[d_, hit[d_] + 1], top[d_])
+        burst = RF.snap_towards(burst, muzzle)
+        dist, points, reached = RF.splash_on(self.w, self.sight, burst, at[r, last].astype(np.float32), duck)
+        return dict(direct=direct, dist=np.where(direct, 0.0, np.asarray(dist, np.float64)),
+                    points=np.where(direct, float(W_DMG[RL]), points * reached), burst=burst)
+
+    def rocket_gets_there(self, seats, eyes, points, within=BURSTS_BY):
+        """[k] bool: a rocket fired from eyes [k, 3] at points [k, 3] bursts within `within` units of the point (each seat's own trace, to whatever it
+        meets: short of the point, or beyond it)"""
+        eyes, to = np.asarray(eyes, np.float64), np.asarray(points, np.float64) - np.asarray(eyes, np.float64)
+        dist = np.linalg.norm(to, axis=1) + 1e-6
+        way = to / dist[:, None]
+        far = np.asarray(self._backstop_frac(np.asarray(seats, np.int64), eyes.astype(np.float32), way.astype(np.float32)), np.float64) * RAIM_FAR
+        return np.abs(far - dist) <= within
+
+    def turn_to(self, F, seats, point, eye=None):
+        """degrees from the view of each of `seats` to point [k, 3] (yaw, pitch; + = left, down), from his eye this frame (or eye [k, 3])"""
         seats = np.asarray(seats, np.int64)
-        return self._aim_at(np.asarray(F.eye, np.float64)[seats], np.asarray(point, np.float64), np.asarray(F.yaw, np.float64)[seats],
+        return self._aim_at(np.asarray(F.eye, np.float64)[seats] if eye is None else np.asarray(eye, np.float64), np.asarray(point, np.float64), np.asarray(F.yaw, np.float64)[seats],
                             np.asarray(F.pitch, np.float64)[seats])

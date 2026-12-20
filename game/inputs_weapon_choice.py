@@ -95,6 +95,14 @@ def ready_seconds(weapon_in_hand, cool, fire_cd, has, ammo, weapons, switch, alw
     return out
 
 
+def box_dist(eye, place, duck):
+    """[k] units from eye [k, 3] to the nearest point of the player's box at place [k, 3] (his origin), crouched `duck` [k]"""
+    from game_base3 import MAXS, MINS, TOP, TOP_DUCK
+    lo, hi = place + np.asarray(MINS, np.float64), place + np.asarray(MAXS, np.float64)
+    hi[:, 2] = place[:, 2] + np.where(duck, TOP_DUCK, TOP)
+    return np.linalg.norm(eye - np.clip(eye, lo, hi), axis=1)
+
+
 class GameWeaponChoicePart:
     """the group 'weapon choice' (see the module's note)"""
 
@@ -112,8 +120,16 @@ class GameWeaponChoicePart:
         place = np.where(visible[:, None], F.known[:n_seats], bel[:n_seats])
         known = (visible | bel_ok) & ~alone
         dist = np.linalg.norm(np.asarray(place, np.float64) - np.asarray(F.eye[:n_seats], np.float64), axis=1)
-        out[:, 0] = (known & (dist <= LG_REACH)).astype(np.float32)
+        # (SEES_ENEMY_RIGHT: a beam reaches him where it reaches his box, not his middle)
+        to_box = dist.copy()
+        right = np.nonzero(self.sees_right(seats))[0]
+        if len(right):
+            to_box[right] = box_dist(np.asarray(F.eye, np.float64)[right], np.asarray(place, np.float64)[right],
+                                     np.asarray(self._enemy_as_seen["duck"], bool)[right] & visible[right])
+        out[:, 0] = (known & (to_box <= LG_REACH)).astype(np.float32)
         self._wr_keep("place", dict(place=place, known=known, dist=dist, alone=alone))
+        if len(right):
+            self._wr_keep("to_box", to_box)
         # the believed stack, as old as his reaction time (the enemy stack group has brought the belief up to this frame)
         enemy_slot = self._slot(F.enemy)
         stack = np.stack([self.es_h[seats, enemy_slot], self.es_a[seats, enemy_slot]], 1).astype(np.float32)

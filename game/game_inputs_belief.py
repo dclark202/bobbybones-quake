@@ -1,6 +1,7 @@
 """the inputs made from his belief of the enemy: the rocket aim and the splash places it makes: methods of the game (DuelEnv). Every
 trace here is a sense: each seat's own (SENSE_POINT, game/game_sense_trace.py)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+import rocket_flight as RF  # noqa: E402
 from enemy_ahead import arrives  # noqa: E402
 
 
@@ -36,16 +37,16 @@ class GameInputsBeliefPart:
         own sight error (_aim_vs_world_deg). The group "rocket aim" (_rocket_aim_in_view) and the weapon rows (game/weapon_rows.py, a seat
         without the launcher in hand) call this one computation. seen_seats: the seats (indices); eyes: their eyes [k, 3] float32;
         enemy_place: the enemy's place as each knows it (F.known) [k, 3] float32 -> dict(meet, floor_z, floor_found, flight_s,
-        floor_point [k, 3], yaw_off_deg, pitch_off_deg). Seat by seat; reads only (traces: each seat's own, SENSE_POINT). (ex_3.0_3, DEVIATIONS.md
+        floor_point [k, 3], yaw_off_deg, pitch_off_deg, error [k, 3]: his sight error in the two, 0 where PREDICTS_ENEMY_RIGHT is off). Seat by seat; reads only (traces: each seat's own, SENSE_POINT). (ex_3.0_3, DEVIATIONS.md
         35) A seat whose PREDICTS_ENEMY_RIGHT is on: the floor under the enemy on his path when the game's own rocket gets to it
         (game/enemy_ahead.py shot_meets, floor); off: _rocket_floor_straight, the sum they trained with, which leaves the sight delay out"""
         seen_seats = np.asarray(seen_seats, np.int64)
         right = self.predicts(seen_seats)
         if not right.any():
-            return self._rocket_floor_straight(F, seen_seats, eyes, enemy_place)
+            return dict(self._rocket_floor_straight(F, seen_seats, eyes, enemy_place), error=np.zeros((len(seen_seats), 3)))
         k = len(seen_seats)                                  # (the kinds of number _rocket_floor_straight gives: a seat's do not depend on the others')
         out = dict(meet=np.zeros((k, 3), np.float32), floor_z=np.zeros(k, np.float32), floor_found=np.zeros(k, bool), flight_s=np.zeros(k, np.float32),
-                   floor_point=np.zeros((k, 3), np.float32), yaw_off_deg=np.zeros(k), pitch_off_deg=np.zeros(k))
+                   floor_point=np.zeros((k, 3), np.float32), yaw_off_deg=np.zeros(k), pitch_off_deg=np.zeros(k), error=np.zeros((k, 3)))
         off = np.nonzero(~right)[0]
         if len(off):
             for nm, v in self._rocket_floor_straight(F, seen_seats[off], eyes[off], enemy_place[off]).items():
@@ -54,6 +55,7 @@ class GameInputsBeliefPart:
         M = self.shot_meets(F, seen_seats[on], RL, floor=True)
         out["meet"][on] = M["place"] + np.array([0.0, 0.0, float(MINS[2])])        # (his feet)
         out["floor_found"][on], out["flight_s"][on], out["floor_point"][on] = M["floor_found"], M["flight_s"], M["point"]
+        out["error"][on] = M["error"]
         out["floor_z"][on] = np.where(M["floor_found"], M["floor_z"], out["meet"][on, 2])
         out["yaw_off_deg"][on], out["pitch_off_deg"][on] = self.turn_to(F, seen_seats[on], M["point"] + M["error"])
         return out
@@ -119,6 +121,10 @@ class GameInputsBeliefPart:
         floor_z = np.where(floor_found, ray_start[:, 2] - floor_frac * 1024.0, believed[:, 2] - 24.0)
         floor_point = _stack([believed[:, 0], believed[:, 1], floor_z + PF_LIFT], 1).astype(np.float32)
         floor_clear = self._v02_clear(eyes, floor_point)
+        right = np.nonzero(self.predicts(seats))[0]          # (ex_3.0_3, DEVIATIONS.md 36: a rocket fired at it bursts by it, not short of it nor beyond)
+        if len(right):
+            floor_clear = np.asarray(floor_clear, bool).copy()
+            floor_clear[right] = self.rocket_gets_there(np.asarray(seats)[right], eyes[right], floor_point[right])
         clear_rows = np.nonzero(floor_clear > 0.5)[0]
         yaw_off_deg, pitch_off_deg = np.zeros(len(seats)), np.zeros(len(seats))
         if len(clear_rows):
@@ -154,11 +160,13 @@ class GameInputsBeliefPart:
         at_burst = known_who
         right = np.nonzero(sees & self.predicts(who))[0]     # (ex_3.0_3, DEVIATIONS.md 35: the enemy where he will be when that rocket is there)
         if len(right):
-            at_burst, aim_known = known_who.copy(), aim_known.copy()
-            then = arrives(RL, np.asarray(backstop_dist, np.float64)[right])
-            at_burst[right], aim_known[right] = self.enemy_ahead(F, who[right], then, aim=False), self.enemy_ahead(F, who[right], then)
+            at_burst = known_who.copy()
+            at_burst[right] = self.enemy_ahead(F, who[right], arrives(RL, np.asarray(backstop_dist, np.float64)[right]), aim=False)
         out[who, 3] = _clip((backstop_dist - _norm(at_burst - own_eye, axis=1)) / 500.0, -1.0, 1.0) * sees
         out[who, 4] = _clip(1.0 - _norm(backstop - aim_known, axis=1) / P_RADIUS[RL], 0.0, 1.0) * sees * (backstop_frac < 1.0)
+        if len(right):                                       # (... by the game's own splash, measured to his box, 0 behind a wall; 1: on him)
+            L = self.rocket_meets_him(F, who[right], aim_dir[right], np.asarray(backstop_dist, np.float64)[right])
+            out[who[right], 4] = np.clip(1.0 - L["dist"] / P_RADIUS[RL], 0.0, 1.0) * (L["points"] > 0) * ((backstop_frac[right] < 1.0) | L["direct"])
         self._rocket_aim_believed(F, out, who, sees, own_eye, backstop, backstop_frac)
         self._rocket_aim_in_view(F, out, who, sees, own_eye, known_who)
         return out
@@ -185,6 +193,10 @@ class GameInputsBeliefPart:
             out[unseen_seats, 4] = (
                 _clip(1.0 - _norm(bursts - believed, axis=1) / P_RADIUS[RL], 0.0, 1.0) * (burst_frac < 1.0) * belief_weight
             )
+            by_rule = np.nonzero(self.predicts(unseen_seats))[0]   # (... by the game's own splash: to his box there, standing; 0 behind a wall)
+            if len(by_rule):
+                d, _points, reached = RF.splash_on(self.w, self.sight, bursts[by_rule].astype(np.float32), believed[by_rule], np.zeros(len(by_rule), bool))
+                out[unseen_seats[by_rule], 4] = np.clip(1.0 - d / P_RADIUS[RL], 0.0, 1.0) * reached * (burst_frac[by_rule] < 1.0) * belief_weight[by_rule]
             P = self.rocket_floor_believed(F, unseen_seats, eyes, believed)    # (3.0f S1: the floor point's one computation)
             floor_found, floor_z, floor_point, floor_clear = P["floor_found"], P["floor_z"], P["floor_point"], P["clear"]
             clear_rows = np.nonzero(floor_clear > 0.5)[0]
@@ -250,6 +262,11 @@ class GameInputsBeliefPart:
         out[seen_seats, col + 6] = _clip((meet[:, 2] - floor_z) / 200.0, 0.0, 2.0) * floor_found
         out[seen_seats, col + 7] = _clip(flight_s / 1.5, 0.0, 2.0)
         out[seen_seats, col + 8] = self._v02_clear(eyes, floor_point)
+        right = np.nonzero(self.predicts(seen_seats))[0]     # (ex_3.0_3, DEVIATIONS.md 36: at the point his aim is told, his sight error in it)
+        error = np.zeros((len(seen_seats), 3))
+        if len(right):
+            error[right] = P["error"][right]
+            out[seen_seats[right], col + 8] = self.rocket_gets_there(seen_seats[right], eyes[right], floor_point[right] + error[right])
         # ---- the nearest wall by that place, at the height of his middle
         col = 14
         middle = (floor_point + np.array([0, 0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
@@ -262,7 +279,7 @@ class GameInputsBeliefPart:
         wall_dist = nearest_frac * RAIM_WALL
         wall_point = middle + dirs[nearest] * wall_dist[:, None]
         wall_bearing = angles[nearest] - F.yaw[seen_seats]
-        wall_yaw_deg, wall_pitch_deg = self._aim_at(eyes, wall_point, F.yaw[seen_seats], F.pitch[seen_seats])
+        wall_yaw_deg, wall_pitch_deg = self._aim_at(eyes, wall_point + error.astype(np.float32) if len(right) else wall_point, F.yaw[seen_seats], F.pitch[seen_seats])
         out[seen_seats, col] = hit
         out[seen_seats, col + 1], out[seen_seats, col + 2] = np.sin(wall_bearing) * hit, np.cos(wall_bearing) * hit
         out[seen_seats, col + 3] = np.where(hit, wall_dist / RAIM_WALL, 1.0)

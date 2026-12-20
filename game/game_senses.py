@@ -114,6 +114,7 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
                 sees[candidates] = self._los(eye[candidates], rec.state[other[candidates], :3] + np.array([0, 0, 8.0], np.float32))
             sees &= seat_kind != MOVE                        # movement: no other player
             sees &= self.rsp_wait[other] <= 0
+            sees &= (self.hp[:rec.n_seats] > 0) | ~self.sees_right(rec.seat_ids)     # (SEES_ENEMY_RIGHT: dead, he notes no sight)
             heard = (~sees) & (dist < HEAR) & self.hf_ev[other] & (seat_kind != MOVE)
             heard &= self.rsp_wait[other] <= 0
             heard &= self._hear_ok(rec.seat_ids, other)

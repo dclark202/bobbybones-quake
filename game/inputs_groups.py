@@ -66,12 +66,17 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         enemy_rel = F.rot(F.known - F.pos) / 1000.0
         in_view = F.visible.astype(np.float32)
         enemy_vel_rel = F.rot(F.enemy_vel) / 400.0 * in_view[:, None]
-        yaw_off_rad, pitch_off_rad = self._aim_rad(F, F.known_for_aim)
+        # (SEES_ENEMY_RIGHT: the middle of a crouched enemy's box 4 below his origin, not 4 above it, for the aim and the size)
+        duck_low = self.sees_right(np.arange(F.seats)) & np.asarray(self._enemy_as_seen["duck"], bool)[:F.seats]
+        low = np.zeros((F.seats, 3), np.float32)
+        low[duck_low, 2] = -8.0
+        any_low = bool(duck_low.any())
+        yaw_off_rad, pitch_off_rad = self._aim_rad(F, F.known_for_aim + low if any_low else F.known_for_aim)
         hitscan_aim = F.known_for_aim
         lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
         if np.any(lead_share > 0):
             hitscan_aim = self._seen_now(F, lead_share)
-            yaw_off_rad, pitch_off_rad = self._aim_rad(F, hitscan_aim)
+            yaw_off_rad, pitch_off_rad = self._aim_rad(F, hitscan_aim + low if any_low else hitscan_aim)
         # reticle distance to the enemy, in degrees: coarse (+-15) and fine (+-2) readings, both axes
         yaw_off_deg = np.degrees((yaw_off_rad + np.pi) % (2 * np.pi) - np.pi)
         pitch_off_deg = np.degrees(pitch_off_rad)
@@ -79,7 +84,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             self._seg_box(F.eye, F.eye + F.view_dir.astype(np.float32) * 4000.0, hitscan_aim, np.where(self._enemy_as_seen["duck"], TOP_DUCK, TOP))
             & F.visible
         )
-        dist_units = _norm(F.known + np.array([0, 0, 4.0], np.float32) - F.eye, axis=1) + 1e-6
+        dist_units = _norm((F.known + low if any_low else F.known) + np.array([0, 0, 4.0], np.float32) - F.eye, axis=1) + 1e-6
         size = np.degrees(np.arctan2(20.0, dist_units)) / 10.0      # how big the target looks
         as_seen = (
             np.concatenate(
@@ -120,8 +125,20 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         body = _stack([self._enemy_as_seen["duck"].astype(np.float32) * F.visible, self._enemy_as_seen["air"].astype(np.float32) * F.visible], 1)
         # his velocity when last seen (within 5 s)
         self.last_vel = np.where(F.visible[:, None], F.enemy_vel, self.last_vel).astype(np.float32)
+        self._forget_the_dead(F)
         last_vel_rel = F.rot(self.last_vel) / 400.0 * (F.since_seen < 5.0)[:, None]
         return np.concatenate([as_seen, held.astype(np.float32), body, last_vel_rel], 1)
+
+    def _forget_the_dead(self, F):
+        """(SEES_ENEMY_RIGHT) the enemy's death, or his own, reaches what he remembers (note_death, _fresh: not seen or heard since, as late as his
+        other senses): the speed he last saw the enemy at is gone with the place. Every other reader of the place asks how long ago he was seen"""
+        since = np.asarray(F.since_seen, np.float32)
+        was = self.__dict__.get("_since_before")
+        if was is not None and len(was) == len(since):
+            gone = (since - was > 1.0) & ~np.asarray(F.visible, bool) & self.sees_right(np.arange(len(since)))
+            if gone.any():
+                self.last_vel[gone] = 0.0
+        self._since_before = since.copy()
 
     @staticmethod
     def _aim_rad(F, point):
@@ -233,7 +250,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
                 continue
             who = seats[k_]
             M = self.shot_meets(F, who, w)
-            out["meet"][k_], out["place"][k_], out["flight_s"][k_] = M["point"], M["place"], M["flight_s"]
+            out["meet"][k_], out["place"][k_], out["flight_s"][k_] = M["point"], M["place"] + M["error"], M["flight_s"]   # (place: as his aim sees it)
             out["yaw_off_deg"][k_], out["pitch_off_deg"][k_] = self.turn_to(F, who, M["point"] + M["error"])
             below = np.stack([M["point"][:, 0], M["point"][:, 1], M["floor_z"] + 2.0], 1)
             out["floor_pitch_deg"][k_] = self.turn_to(F, who, below + M["error"])[1]

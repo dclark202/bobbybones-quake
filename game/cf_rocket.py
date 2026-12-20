@@ -357,7 +357,7 @@ class GameCFRocketPart:
             N_[s, 9] = C.rk_ground[r][foe[s]]
             if A is not None:
                 from weapon_rows import ADD_IX, WIDTH
-                for col, nm in ((5, "rocket: splash at the crosshair, distance"), (6, "rocket: the air shot's margin"),
+                for col, nm in ((5, "rocket: along the crosshair, distance"), (6, "rocket: the air shot's margin"),
                                 (7, "rocket: launched by him")):
                     c_ = ADD_IX[nm]
                     N_[s, col] = np.where(K[s, RL, WIDTH + c_] > 0.5, A[s, RL, c_], np.nan)

@@ -25,8 +25,8 @@ THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "
     layer starts at zero. Its answers, rounded to half precision, fill the block's 9 places held for them (situation.COLUMNS "the brain:
     a shot now would hit with <weapon>" as a chance), known 1. (3.0g-nc deleted its worth answer, "what that weapon would deal from
     here", with the copies that taught it, and the block's 9 places of it.)
-  - the reading layers (ANSWERS 13: one layer of 64 per kind of row, pooled): his rows through one shared layer (72 -> 64, tanh), mean
-    over the nine; the enemy's rows likewise (46 -> 64); the block through a layer of its own (126 -> 64); (S1b) his own facts through a
+  - the reading layers (ANSWERS 13: one layer of 64 per kind of row, pooled): his rows through one shared layer (their columns and known flags -> 64, tanh), mean
+    over the nine; the enemy's rows likewise (46 -> 64); the block through a layer of its own (108 -> 64); (S1b) his own facts through a
     layer of their own (152 -> 64, from its own seeded stream SEED_TOWN). Together the side features, sf [n, 256] (sf [n, 192] in a
     network made before S1b). Every reader of sf (the add to his memory, the four reading layers, the chooser's reading layer) reads his
     own facts' 64 through weights that start at zero, so a network made with them plays as one without them to the bit; their layer is

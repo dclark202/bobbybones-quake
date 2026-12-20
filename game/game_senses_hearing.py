@@ -2,6 +2,7 @@
 from game_base3 import *  # noqa: F401,F403
 import events as _events  # noqa: E402  (W-101: the list of what he perceived)
 
+UNSEEN_S = 9.0                                               # seconds since seen or heard that a life starts with (game_setup._fresh), and an enemy's death gives
 
 class GameSensesHearingPart:
     """Sound propagation, pickup/death/shot hearing notes, and dodge inputs."""
@@ -202,16 +203,26 @@ class GameSensesHearingPart:
                 if sees:
                     self.e_got[j, self._slot(i), k] = 1.0
 
-    def note_death(self, v, killer):
-        """player v died: his killer knows, and those in earshot"""
-        s = self.state
-        self.trend_mem.forget(v, self._slot(v), self._mates(v))     # (HEAR_TREND: his sounds before death give no trend after)
-        for j in self._mates(v):
+    def note_death(self, v, killer, who=None):
+        """player v died: every other of his group knows (the frag message), or those of `who` alone. (SEES_ENEMY_RIGHT) such a seat forgets where and
+        how fast v was: not seen or heard since, as at a life's start, until he sees or hears him again (as late as his other senses: opp_hist)"""
+        mates = self._mates(v) if who is None else who
+        self.trend_mem.forget(v, self._slot(v), mates, his=who is None)     # (HEAR_TREND: his sounds before death give no trend after)
+        for j in mates:
             self.e_life[j, self._slot(v)] = 0.0
             self.e_got[j, self._slot(v)] = 0.0
             self._v02_void(j, v)
             self._es_set(j, self._slot(v), spawn=True)
             self.es_dmg[j, self._slot(v)] = 0.0
+            if self.sees_right([j])[0]:
+                col = self._other_col(j, v)
+                self.seen2[j, col], self.vis_run2[j, col], self.acq2[j, col] = UNSEEN_S, 0, False
+                if self.foe[j] == v:
+                    self.seen_t[j], self.vis_run[j], self.acquired[j] = UNSEEN_S, 0, False
+
+    def _other_col(self, j, v):
+        """player v's column among the others of player j (seen2, acq2, known2)"""
+        return int(np.nonzero(np.asarray(self.others[j]) == v)[0][0])
 
     def note_hit(self, v, dmg):
         """player v took dmg from an enemy: the flinch (used by the game-server plugin; step() does the same itself)"""
@@ -358,6 +369,8 @@ class GameSensesHearingPart:
         enemy_yaw_rad = np.radians(np.where(beam, enemy_hist[0][pick_idx, enemy], self._enemy_as_seen["yaw"]))
         enemy_pos = np.asarray(F.known, np.float32)[:n_seats]
         enemy_eye = enemy_pos + np.array([0, 0, VIEW_H], np.float32)
+        low = np.nonzero(self.sees_right(np.arange(n_seats)) & np.asarray(self._enemy_as_seen["duck"], bool)[:n_seats])[0]
+        enemy_eye[low, 2] = enemy_pos[low, 2] + np.float32(VIEW_H_DUCK)     # (crouched as seen)
         enemy_dir = np.stack(
             [np.cos(enemy_pitch_rad) * np.cos(enemy_yaw_rad), np.cos(enemy_pitch_rad) * np.sin(enemy_yaw_rad), -np.sin(enemy_pitch_rad)], 1
         )
@@ -391,7 +404,9 @@ class GameSensesHearingPart:
         dodge_state["hl"] = (dodge_state["hl"] * math.exp(-DT / DG_TAU_L) + took_dmg).astype(np.float32)
         lg_hits = np.asarray(getattr(self, "dg_lghit", np.zeros(n_seats)), np.float32)[:n_seats]
         enemy_lg_fire = np.asarray(getattr(self, "dg_fire_lg", np.zeros(n_seats, bool)), bool)[:n_seats][enemy]
-        lg_noticed = (enemy_lg_fire & np.asarray(F.visible, bool)[:n_seats]) | (lg_hits > 0)
+        # (noticed on this frame, then as late as the rest by the one delay below; off: the beam of now with the sight of his delay ago, delayed again)
+        notices = np.where(self.sees_right(np.arange(n_seats)), np.asarray(self.acquired, bool)[:n_seats], np.asarray(F.visible, bool)[:n_seats])
+        lg_noticed = (enemy_lg_fire & notices) | (lg_hits > 0)
         dodge_state["lgn"] = (
             dodge_state["lgn"] * math.exp(-DT / DG_TAU_LG) + np.maximum(lg_noticed.astype(np.float32), lg_hits)
         ).astype(np.float32)

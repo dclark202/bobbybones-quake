@@ -13,6 +13,7 @@ the same methods in the same order:
     R.h2_seat(pad, names), R.lever_seat()            the item picker's seat numbers by its layout's names (pad: the game's pad_belief,
                                                      pad_belief() below; 3.0g H3) and the lever's (fill30f)
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
+                                                     (SeatRunner(n, forgets=True), his SEES_ENEMY_RIGHT: nor read by the picker and the lever)
     R.next_answer()                                  (ex_3.0_2) after the network's step: the brain's next-appearance answer, handed to
                                                      the game (its brain_next_in) for the next frame's weapon rows
 
@@ -31,10 +32,12 @@ SHOT_ARRAY = "fr_shot"                                       # (game/fair_record
 
 class SeatRunner:
     """per seat: the brain's last answers (fill30f.answers / tracker_answers), whether they are known in this life, his yaw at that tick,
-    the stack he was short by [n]"""
+    the stack he was short by [n]. forgets: his SEES_ENEMY_RIGHT (DEVIATIONS.md 36): at a life's end the tracker's answers held for the item
+    picker and the lever are 0 until the brain's next tick; the margin of the life that ended is still read by the stack he was short by"""
 
-    def __init__(self, n):
-        self.n = int(n)
+    def __init__(self, n, forgets=False):
+        self.n, self.forgets = int(n), bool(forgets)
+        self.ended, self.margin = np.zeros(self.n, bool), np.zeros(self.n)   # (a life ended since the last step; the margin held then)
         self.short = np.zeros(self.n)
         self.known = np.zeros(self.n, bool)
         self.yaw_tick = np.zeros(self.n)
@@ -45,7 +48,12 @@ class SeatRunner:
 
     def end_life(self, gone):
         """a death or a round's end: the brain's answers are no longer known in this life"""
-        self.known &= ~np.asarray(gone, bool)
+        gone = np.asarray(gone, bool)
+        self.known &= ~gone
+        if self.forgets and gone.any():
+            self.margin = np.where(gone & ~self.ended, np.asarray(self.trk_x, np.float64)[:, tracker_.X_MARGIN], self.margin)
+            self.ended = self.ended | gone
+            self.trk, self.trk_x = (np.where(gone[:, None], 0.0, x) for x in (self.trk, self.trk_x))
 
     def tables(self, A, yaw_now, pitch_now, tables, x=None, x_names=None):
         """the frame's tables as the network reads them (side30f.pack), the brain's placeholders filled from its last answers
@@ -86,7 +94,9 @@ class SeatRunner:
 
     def after_step(self, alive, game_start, lost_now):
         """after the network's step: the stack he was short by (fill30f.short_step)"""
-        self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
+        margin = np.where(self.ended, self.margin, self.trk_x[:, tracker_.X_MARGIN])
+        self.ended = np.zeros(self.n, bool)
+        self.short = fill30f_.short_step(self.short, lost_now, margin * tracker_.STACK_U, alive, game_start)
 
     def h2_seat(self, pad, names):
         """the item picker's seat numbers by its layout's names (names: L["x30f_seat"]); pad [n, 6] the big three's pads from his own item

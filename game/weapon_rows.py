@@ -28,7 +28,7 @@ plasma ball): the rocket's and the plasma gun's reach is REACH_FAR, the longest 
 8,192); the grenade's is its arc's longest throw on level ground, P_SPEED[GL]^2 / 800 = 612.5 units (it lands no farther on its first
 touch; _grenade_aim's "the arc reaches" is the live fact)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
-from inputs_weapon_choice import READY_CAP, STACK_SCALE, ready_seconds, would_kill  # noqa: E402,F401
+from inputs_weapon_choice import READY_CAP, STACK_SCALE, box_dist, ready_seconds, would_kill  # noqa: E402,F401
 from game_weapons import sg_pellets_landing  # noqa: E402
 from enemy_ahead import Path, box_middle  # noqa: E402
 
@@ -115,14 +115,16 @@ LIVE = (
     ("the aim point is known", "1: the aim point above is made: the enemy noticed in view and he alive (the grenade: seen, or seen within 3 s, "
      "and the arc reaches); 0 otherwise, so no enemy never reads as dead on"),
     ("the floor under the meeting point", "the lead's sixth number (rocket, plasma): how far below the meeting point the floor under it "
-     "lies, degrees / 15, clipped to 0..1 (1: no floor within reach); 0 for the other weapons or when not known"),
+     "lies, degrees / 15, clipped to 0..1 (1: no floor within reach); 0 for the other weapons or when not known. PREDICTS_ENEMY_RIGHT on: from "
+     "his feet there down to the floor that holds him, so 0 on the ground at any distance"),
     ("floor point error left-right, coarse", "the rocket's only: degrees from his view to the floor point by him (the group 'rocket aim''s: "
      "under where he will be when the rocket gets there, or under the believed place of an unseen enemy), / 30, clipped"),
     ("floor point error left-right, fine", "the same / 2, clipped"),
     ("floor point error up-down, coarse", "the same, up-down, / 15, clipped"),
     ("floor point error up-down, fine", "the same / 2, clipped"),
     ("the floor point is known", "1: the rocket's floor point is made (he owns a loaded rocket launcher or holds it, or (3.0f S1) his "
-     "SIDE_TABLES is on, and he sees the enemy or believes him under 2.5 s ago with a clear line to the point); 0 otherwise and on every "
+     "SIDE_TABLES is on, and he sees the enemy, the line to the point clear or not, or believes him under 2.5 s ago with a clear line to the "
+     "point); 0 otherwise and on every "
      "other weapon's row"),
     ("crosshair on the point", "1: the line along his view crosses the enemy's box at the aim point (an instant weapon: where he would be now; "
      "rocket, plasma: at the lead point; grenade: his view within the box's own angular size around the arc's view), and the enemy is "
@@ -133,7 +135,7 @@ LIVE = (
     ("a hit would kill", "1: a hit of that expected damage would kill the enemy's believed stack by the game's armor rule (the group "
      "'weapon choice''s belief); 0 alone on the map"),
     ("own splash risk", "a splash weapon's only: 1 - the distance along his view to the wall or floor it meets / the splash's radius, "
-     "clipped to 0..1 (0 beyond the radius); 0 for a weapon without splash, or one he does not own while his SIDE_TABLES is off"),
+     "clipped to 0..1 (0 beyond the radius); 0 and not known while he is dead; 0 for a weapon without splash, or one he does not own while his SIDE_TABLES is off"),
 )
 COLUMNS = tuple(f[0] for f in FIXED) + tuple(x[0] for x in LIVE)
 IX = {nm: j for j, nm in enumerate(COLUMNS)}
@@ -160,11 +162,11 @@ AFTER = (("aim error after the turn left-right, coarse", "the row's aim error le
          ("crosshair on the point after the turn", "1: after that move his view is inside the enemy's box's apparent half width (its "
           "square seen from his bearing) and half height around the aim point, and the point is known and inside the reach"),
          # (ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2) the rocket launcher's only, 0 with another weapon: along the view after that move
-         # (game/rocket_row.py rocket_after: the row's own computation of "rocket: splash at the crosshair", from the same eyes and sight)
-         ("rocket after the turn: splash distance", "where a rocket fired along the view after that move meets the world, the distance from "
-          "there to the enemy's box when it gets there / 120, clipped at 2; 0 when the enemy is not noticed in view"),
-         ("rocket after the turn: splash damage", "the points that burst deals him / 100; 0 behind a wall or not noticed in view"),
-         ("rocket after the turn: own splash", "1 less the distance from his eye to that wall or floor / 120, clipped to 0..1"))
+         # (game/rocket_row.py rocket_after: the row's own computation of "rocket: along the crosshair", from the same eyes and sight)
+         ("rocket after the turn: distance", "what a rocket fired along the view after that move does (the row's 'rocket: along the crosshair'): the "
+          "distance from its burst to the enemy's box then / 120, clipped at 2, 0 on him; 0 when the enemy is not noticed in view"),
+         ("rocket after the turn: damage", "the damage that rocket deals him / 100 (1 on him, else its splash); 0 behind a wall or not noticed in view"),
+         ("rocket after the turn: own splash", "1 less the distance from his eye to that burst / 120, clipped to 0..1; 0 while he is dead"))
 AFTER_COLUMNS = tuple(x[0] for x in AFTER)
 AFTER_ROCKET = tuple(x for x in AFTER_COLUMNS if x.startswith("rocket after the turn: "))   # (the last three)
 N_AFTER_AIM = len(AFTER) - len(AFTER_ROCKET)
@@ -253,13 +255,14 @@ ADD = (
      "clipped at 1"),
     # (ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2; game/rocket_row.py) the rocket launcher's row only: the enemy where his aim sees
     # him (his seen place with its sight error and delay, his velocity as he reads it)
-    ("rocket: splash at the crosshair, distance",
-     "where the line along his view meets the world now, and the distance from that point to the enemy's box (1.5 units wider, as the "
-     "game's splash measures it) at the moment a rocket fired now would land there (his seen place carried by his seen velocity, with "
-     "his fall when he is in the air); / 120 (the splash radius), clipped at 2"),
-    ("rocket: splash at the crosshair, damage",
-     "the points of splash a burst at that point deals him then, by the game's rule (84 at no distance, falling to 0 at 120; 0 where a wall "
-     "shields him), / 100"),
+    ("rocket: along the crosshair, distance",
+     "what a rocket fired now along his view does: flown frame by frame against the enemy's box on his path (his seen place carried by his seen "
+     "velocity, falling when he is in the air, his sight error in it), it bursts on him where the two meet before the wall, else at the "
+     "wall or floor the line meets: the distance from its burst to the enemy's box then (1.5 units wider, as the game's splash measures it), "
+     "0 on him, / 120 (the splash radius), clipped at 2"),
+    ("rocket: along the crosshair, damage",
+     "the damage that rocket deals him, / 100: 1 on him; else the points of its splash by the game's rule (84 at no distance, falling to 0 at "
+     "120; 0 where a wall shields him)"),
     ("rocket: aim error to the landing point left-right",
      "degrees from his view to where an enemy seen in the air lands (his seen place and velocity under gravity, followed along his arc to "
      "the floor or ledge it meets), left-right (left +), on a logarithmic scale: sign x log(1 + error / 2) / log(1 + 90 / 2), clipped at 1"),
@@ -271,23 +274,26 @@ ADD = (
     ("rocket: his box at the meeting point, half width",
      "his box's half width seen from his eye at the meeting point (its 30 x 30 square seen from his bearing to it), degrees / 15, clipped at 1"),
     ("rocket: his box at the meeting point, half height", "the same, its half height (28, 20 when he is seen crouched), degrees / 15, clipped at 1"),
-    ("rocket: a clear line to the meeting point", "1: a rocket fired now flies to the meeting point without meeting a wall"),
+    ("rocket: a clear line to the meeting point", "1: a rocket fired now at the meeting point as his aim is told it (his sight error in it) gets there "
+     "without meeting a wall"),
     ("rocket: launched by him",
-     "the seconds since his own rocket's splash or hit lifted the enemy off the ground, while the enemy is still seen in the air, as late "
-     "as his eyes see it, / 0.5, clipped at 1; 0: not launched by him"),
+     "the seconds since his own rocket's splash or hit last threw the enemy up (off the ground, or higher while in the air: at least 100 units a "
+     "second above the upward speed he would have had), while the enemy is still seen in the air, as late as his eyes see it, / 0.5, clipped at "
+     "1; 0: not launched by him"),
     ("rocket: how long it has been ready",
      "the seconds since the rocket launcher in his hand could first fire, / 0.8, clipped at 1; 0 while it reloads or is being raised"),
     ("rocket: the landing shot's margin",
      "the seconds until he lands less the flight of a rocket fired now to the landing point, / 1, clipped to -1..1: above 0, a rocket fired "
      "now bursts there before he lands; at 0, now"),
-    ("rocket: a clear line to the landing point", "1: a rocket fired now flies to the landing point without meeting a wall"),
+    ("rocket: a clear line to the landing point", "1: a rocket fired now at the landing point as his aim is told it (his sight error in it) bursts "
+     "within 30 units of it: no wall before it, no flight over a ledge's edge"),
 )
 RAIL_READY_COLS = tuple(x[0] for x in ADD if x[0].startswith("rail ready: "))
 APPEAR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: aim error"))
 APPEAR_FLOOR_COLS = tuple(x[0] for x in ADD if x[0].startswith("where he appears: floor point") or x[0].endswith("to the floor point"))
 EX302_COLS = RAIL_READY_COLS + APPEAR_COLS + APPEAR_FLOOR_COLS   # (ex_3.0_2) the 17 new columns, in ADD's order
 EX303_COLS = tuple(x[0] for x in ADD if x[0].startswith("rocket: "))   # (ex_3.0_3) the rockets' 13 new columns, in ADD's order
-ROCKET_SEEN = ("rocket: splash at the crosshair, distance", "rocket: splash at the crosshair, damage", "rocket: a clear line to the meeting point")
+ROCKET_SEEN = ("rocket: along the crosshair, distance", "rocket: along the crosshair, damage", "rocket: a clear line to the meeting point")
 ROCKET_HAND = ("rocket: how long it has been ready",)        # (the other nine: the enemy noticed in view and in the air)
 FLAG_COLS = ("rocket: a clear line to the meeting point", "rocket: a clear line to the landing point")
 CROSS_S = 1.0           # (ex_3.0_2) the crossing's horizon, seconds (the card's hand-set table)
@@ -301,7 +307,7 @@ TABLE_COLUMNS = COLUMNS + ADD_COLUMNS                        # the full row: wro
 # weapon (the floor under the meeting point on the railgun) is never known on its row
 KNOWN_RULE = {
     "the enemy's distance against the reach": "the enemy's place known",
-    "inside the reach": "the enemy's place known",
+    "inside the reach": "the enemy's place known (the grenade, SEES_ENEMY_RIGHT on: or its arc reaches his place seen within 3 s)",
     "flight time to him now": "the aim point is known (rocket, plasma, grenade; never on an instant weapon)",
     "aim error left-right, coarse": "the aim point is known",
     "aim error left-right, fine": "the aim point is known",
@@ -364,7 +370,7 @@ LIVE_UNITS = {
     "where he appears: floor point error up-down, coarse": ("degrees / 15", "the brain"),
     "where he appears: floor point error up-down, fine": ("degrees / 2", "the brain"),
     "where he appears: rocket flight time to the floor point": ("seconds / 2", "the brain"),
-    "rocket: splash at the crosshair, distance": ("units / 120", "sight"), "rocket: splash at the crosshair, damage": ("damage / 100", "sight"),
+    "rocket: along the crosshair, distance": ("units / 120", "sight"), "rocket: along the crosshair, damage": ("damage / 100", "sight"),
     "rocket: aim error to the landing point left-right": ("degrees, logarithmic", "sight"),
     "rocket: aim error to the landing point up-down": ("degrees, logarithmic", "sight"),
     "rocket: seconds until he lands": ("seconds / 1", "sight"), "rocket: the air shot's margin": ("seconds / 1", "sight"),
@@ -391,10 +397,10 @@ def describe():
     return out
 
 
-def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, next_floor_ok=None, rocket=None):
+def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, next_floor_ok=None, rocket=None, sees=None):
     """[seats, 9, WIDTH + len(ADD)] float32: the known flags of every column of the full row (KNOWN_RULE; every other column: 1).
     (ex_3.0_2) next_ok, next_floor_ok [seats] bool: the brain's next-appearance direction known, its floor point known (brain_next_rows).
-    (ex_3.0_3) rocket: the rockets' columns' known seats by rule, {"seen", "air", "hand": [seats] bool} (rocket_row._wr_rockets)"""
+    (ex_3.0_3) rocket: the rockets' columns' known seats by rule, {"seen", "air", "hand": [seats] bool} (rocket_row._wr_rockets). sees [seats]: SEES_ENEMY_RIGHT: the grenade's "inside the reach" known wherever it reads 1"""
     n = R.shape[0]
     nx = np.zeros(n, bool) if next_ok is None else np.asarray(next_ok, bool)
     nf = np.zeros(n, bool) if next_floor_ok is None else np.asarray(next_floor_ok, bool)
@@ -408,6 +414,8 @@ def _known_flags(R, A, has, alive, on, fl_known=None, alone=None, next_ok=None, 
         if nm in ("the enemy's distance against the reach", "inside the reach", "the enemy's distance in half a second against the reach",
                   "inside the reach in half a second"):
             K[:, :, j] = place
+            if sees is not None and nm == "inside the reach":
+                K[:, GL, j] = place[:, GL] | (np.asarray(sees, bool) & (R[:, GL, IX[nm]] > 0.5))
         elif nm in ("aim error left-right, coarse", "aim error left-right, fine", "aim error up-down, coarse", "aim error up-down, fine",
                     "crosshair on the point"):
             K[:, :, j] = aim
@@ -500,6 +508,8 @@ class GameWeaponRowsPart:
         R[:, :, c("the enemy's place known")] = known[:, None]
         R[:, :, c("the enemy's distance against the reach")] = np.minimum(dist[:, None] / REACH[None, :], RATIO_CAP) * known[:, None]
         inside = known[:, None] & (dist[:, None] <= REACH[None, :])                 # [n, 9] (the grenade's: set below, by its arc)
+        to_box = np.asarray(wr.get("to_box", dist), np.float64)        # (SEES_ENEMY_RIGHT: a beam's, a blade's reach is to his box; off: dist itself)
+        inside[:, list(INSTANT_W)] = known[:, None] & (to_box[:, None] <= REACH[None, list(INSTANT_W)])
         eye = np.asarray(F.eye[:n], np.float32)
         view_dir = np.asarray(F.view_dir[:n], np.float32)
         far_end = (eye + view_dir * np.float32(REACH_FAR)).astype(np.float32)
@@ -534,13 +544,18 @@ class GameWeaponRowsPart:
             yaw_deg = np.degrees((np.asarray(yaw_rad)[:n] + np.pi) % (2 * np.pi) - np.pi)
             pitch_deg = np.degrees(np.asarray(pitch_rad)[:n])
             if len(right):                                   # (to the middle of the box he has: crouched, 4 below his origin)
-                yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, now[right] + self._middle_up(right))
+                yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, now[right] + self._middle_up(right), self._shot_eye(F, right))
             err = _err_cols(yaw_deg, pitch_deg) * seen[:, None] + 0.0   # (3.0g G1a: + 0, never -0 where not seen: a match's rows the
             #                                              same to the bit whatever the other matches see)
-            on_i = self._seg_box(eye, far_end, np.asarray(now, np.float32), top) & seen
+            eye_i, far_i = eye, far_end
+            if len(right):                                   # (from where his eye is when the shot leaves)
+                eye_i, far_i = eye.copy(), far_end.copy()
+                moved = (self._shot_eye(F, right) - eye[right]).astype(np.float32)
+                eye_i[right], far_i[right] = eye[right] + moved, far_end[right] + moved
+            on_i = self._seg_box(eye_i, far_i, np.asarray(now, np.float32), top) & seen
             mid_up = np.tile(np.array([0, 0, 4.0]), (n, 1))
             mid_up[right] = self._middle_up(right)
-            pd = np.linalg.norm(np.asarray(now, np.float64) + mid_up - eye, axis=1)
+            pd = np.linalg.norm(np.asarray(now, np.float64) + mid_up - eye_i, axis=1)
             all_ = np.arange(n)
             for w in INSTANT_W:
                 R[:, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = err
@@ -556,6 +571,9 @@ class GameWeaponRowsPart:
             R[who, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = cols[:, :4]
             R[who, w, c("flight time to him now")] = cols[:, 4]
             R[who, w, c("the floor under the meeting point")] = cols[:, 5]
+            right = np.nonzero(self.predicts(who))[0]
+            if len(right):                                   # (PREDICTS_ENEMY_RIGHT: from his feet, so 0 on the ground at every distance)
+                R[who[right], w, c("the floor under the meeting point")] = self._feet_above_floor(F, who[right], w)
             R[who, w, c("the aim point is known")] = 1.0
             on_pt[who, w] = self._seg_box(eye[who], far_end[who], L["place"], top[who])
             keep_raw(who, w, L["yaw_off_deg"], L["pitch_off_deg"], np.linalg.norm(np.asarray(L["meet"], np.float64) - eye[who], axis=1),
@@ -583,6 +601,8 @@ class GameWeaponRowsPart:
                 np.abs(A["pitch_off_deg"][:n]) <= np.degrees(np.arctan2(half_h, tdist)))
             g_ = np.nonzero(reach_gl)[0]
             keep_raw(g_, GL, np.asarray(A["yaw_off_deg"])[g_], np.asarray(A["pitch_off_deg"])[g_], tdist[g_], True)
+            g_ = g_[self.predicts(g_)]                       # (PREDICTS_ENEMY_RIGHT: by his box's own half width from there, as after the turn)
+            on_pt[g_, GL] = (np.abs(raw[g_, GL, 0]) <= raw[g_, GL, 2]) & (np.abs(raw[g_, GL, 1]) <= raw[g_, GL, 3])
         else:
             inside[:, GL] = False
         R[:, :, c("inside the reach")] = inside
@@ -608,10 +628,13 @@ class GameWeaponRowsPart:
         dmg[:, SG] = 0.0
         if len(sg):
             duck_v = np.asarray(self._enemy_as_seen["duck"][:n], bool) & np.asarray(F.visible, bool)[:n]
-            place = np.asarray(pl["place"], np.float64)
+            place, sg_eye = np.array(pl["place"], np.float64), np.array(eye, np.float64)
+            right = np.nonzero(seen & self.predicts(np.arange(n)))[0]
+            if len(right):                                   # (PREDICTS_ENEMY_RIGHT: where he is when the blast leaves, from where it leaves)
+                place[right], sg_eye[right] = self.wr_now[right], self._shot_eye(F, right)
             for s in sg:                                     # (the blast's own rule, seat by seat: game_weapons.sg_pellets_landing)
                 dz, hh = (-4.0, 20.0) if duck_v[s] else (4.0, 28.0)
-                d = float(np.linalg.norm(place[s] + np.array([0.0, 0.0, dz]) - np.asarray(eye[s], np.float64))) + 1e-6
+                d = float(np.linalg.norm(place[s] + np.array([0.0, 0.0, dz]) - sg_eye[s])) + 1e-6
                 dmg[s, SG] = W_DMG[SG] * sg_pellets_landing(d, hh, 0.0, 0.0)
         R[:, :, c("expected damage of a hit")] = dmg / 100.0
         st = wr.get("stack")
@@ -639,6 +662,22 @@ class GameWeaponRowsPart:
         if any_on:
             self._wr_tables(F, R, T, on, has, alive, known, dist, alone, pl, eye, view_dir, fl_point, made, fl_deg)
         return R
+
+    def _shot_eye(self, F, seats):
+        """[k, 3] where the eye of each of `seats` is when a shot fired now leaves: after the first of the frame's three moves (as rocket_flight.
+        muzzle_of), by his own speed"""
+        return np.asarray(F.eye, np.float64)[seats] + np.asarray(F.vel, np.float64)[seats] * (DT / 3.0)
+
+    def _feet_above_floor(self, F, seats, w):
+        """[k] how far the floor under the enemy lies below his feet where a shot of weapon w fired now meets him, as an angle from the eyes of each
+        of `seats`, degrees / 15, clipped to 0 .. 1: 0 on the ground, 1 no floor within 1,024 units"""
+        M = self.shot_meets(F, seats, w)
+        to = M["place"] - np.asarray(F.eye, np.float64)[seats]
+        flat, feet = np.hypot(to[:, 0], to[:, 1]) + 1e-6, to[:, 2] + float(MINS[2])
+        above = np.maximum(M["place"][:, 2] + float(MINS[2]) - M["floor_z"], 0.0)
+        above = np.where(above <= 1.0, 0.0, above)           # (the engine's hair above the ground; a slope's corner)
+        deg = np.degrees(np.arctan2(feet, flat) - np.arctan2(feet - above, flat))
+        return np.where(M["floor_found"], np.clip(deg / 15.0, 0.0, 1.0), 1.0)
 
     def _middle_up(self, seats):
         """[k, 3] from the origin of the enemy each of `seats` sees up to the middle of his box (crouched as seen: 4 below it)"""
@@ -702,7 +741,12 @@ class GameWeaponRowsPart:
         A = self.wrows_add
         A[:, :, ADD_IX["the enemy's distance in half a second against the reach"]] = np.minimum(
             dist_half[:, None] / REACH[None, :], RATIO_CAP) * known[:, None]
+        box_half = dist_half.copy()                          # (SEES_ENEMY_RIGHT: to his box, as "inside the reach")
+        low = np.nonzero(on & alive & known & self.sees_right(np.arange(n)))[0]
+        if len(low):
+            box_half[low] = box_dist(eye_half[low], place_half[low], np.asarray(self._enemy_as_seen["duck"], bool)[low] & vis[low])
         inside_half = known[:, None] & (dist_half[:, None] <= REACH[None, :])
+        inside_half[:, list(INSTANT_W)] = known[:, None] & (box_half[:, None] <= REACH[None, list(INSTANT_W)])
         inside_half[:, GL] = inside_half[:, GL] & (R[:, GL, IX["inside the reach"]] > 0.5)    # (the grenade: its arc reaches now)
         A[:, :, ADD_IX["inside the reach in half a second"]] = inside_half
         # the floor point's square (G-10): a 60 x 60 unit square on the floor around the floor point, seen from his eye
@@ -720,7 +764,7 @@ class GameWeaponRowsPart:
         self._wr_rail_ready(F, A, on & (R[:, RG, AIM_KNOWN] > 0.5), eye)               # (ex_3.0_2) the rail's flick inputs
         next_ok, next_floor_ok = self._wr_next(F, A, on & alive & ~alone & ~vis, eye)  # (ex_3.0_2) the out-of-sight inputs
         rocket = self._wr_rockets(F, A, on, vis & alive & ~alone)                      # (ex_3.0_3) the rockets' own inputs
-        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok, rocket)
+        self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok, rocket, self.sees_right(np.arange(n)))
         self._col_stats("ex302_cols", EX302_COLS, A, on & alive)
         self._col_stats("ex303_cols", EX303_COLS, A, on & alive)
         off = ~on
@@ -753,7 +797,7 @@ class GameWeaponRowsPart:
         yaw_deg = np.degrees((np.asarray(yaw_rad, np.float64)[:n] + np.pi) % (2 * np.pi) - np.pi)
         pitch_deg = np.degrees(np.asarray(pitch_rad, np.float64)[:n])
         if len(right):
-            yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, point[right] + mid_up[right])
+            yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, point[right] + mid_up[right], self._shot_eye(F, right))
         j0 = ADD_IX["rail ready: aim error left-right, coarse"]
         A[s_, RG, j0:j0 + 4] = _err_cols(yaw_deg[s_], pitch_deg[s_])
         duck = np.asarray(self._enemy_as_seen["duck"][:n], bool)
