@@ -8,12 +8,12 @@ run is, which alarms read which line, and what is known before the start. It nev
 
 ## The run in one paragraph
 
-3.0d's end in ex_3.0_2's shape, its rockets' row widened by 13 columns and its triggers by three facts after the turn (all read at zero: at
-update 0 he plays 3.0d's end but for the inputs that say where the enemy is now or will be, which are made right for him, `PREDICTS_ENEMY_RIGHT`, W-238;
+3.0d's end in ex_3.0_2's shape, its rockets' row widened by 18 columns and its triggers by four facts after the turn (all read at zero: at
+update 0 he plays 3.0d's end but for the inputs that say where the enemy is now or will be, which are made right for him, `PREDICTS_ENEMY_RIGHT` and `SEES_ENEMY_RIGHT`, W-238, W-244;
 3.0d's end keeps its own), the weapon chooser bounded, trains 250 updates (or until its stop time) against 3.0d's end, frozen, in every
 match: he is always the even seat. His pay: a rocket's damage weighs 1.5, the rail's 1, the lightning gun's 0 (its pickup pays nothing and
 the win judge counts it never his), no far-rail bonus. The rockets have two lessons of their own, both worked out by flying a rocket he did not
-fire on the recorded game (the enemy within 500 units, at most 0.6 s): where to aim, and whether to fire now or wait for the next real rocket.
+fire on the recorded game (the enemy within 500 units, at most 0.6 s): where to aim, and whether to fire now or wait for the next real rocket. Both judge an enemy he has no clear line to as well (believed under 2.5 s ago), apart from those in view.
 The rail's lessons are out. An entropy bonus keeps his trigger from becoming certain on frames his rocket is ready. Checks against 3.0d's
 end: 200 games at update 0 (the start, before any learning) and every 20; 100 at 5 and 10.
 
@@ -26,6 +26,15 @@ end: 200 games at update 0 (the start, before any learning) and every 20; 100 at
   the same kind he fired on. Its readouts `worth_now` and `worth_wait` are in his pay's units: a direct rocket on the enemy is 1.5, and the rocket time
   lost (`ex303.wait.time_lost`) is already taken off `worth_wait`.
 - `ex303.ready_to_shot` counts only rockets fired with a clear line to the enemy; "at once" is within 0.05 s of the rocket being ready.
+- `ex303.spot`: the splash spot he read against the line his rocket left on: `off` in degrees, `worth` what the spot was worth (points / 100), `shot` what his own line was by the
+  same average, `took` the share of shots within 10 degrees. At the start he does not read the spot (its weights are zero).
+- `ex303.hidden` is the two lessons and his real rockets with no clear line to an enemy believed under 2.5 s ago and within 500 units. `wait.fire_better` and
+  `wait.wait_better` do not add to 1: on many hidden frames neither rocket does anything. `wait.wasted` are the rows where a rocket now would deal nothing: firing must be worth less
+  than waiting there. On test play (random triggers, four maps) the hidden wait rows were 450 beside some 1,300 in view, firing now worth more on 26%, waiting on 40%, the wasted
+  rows -0.107 for firing and 0.003 for waiting. In the two small updates of the build (W-244) no rocket followed on 71 and 79% of the hidden wait rows: he seldom fires at
+  hidden enemies yet, so there waiting is worth 0 on most rows.
+- `ex303.hidden.wait.time_lost.a_reload` is 0 while his rockets at hidden enemies are worth less than nothing (never charged below 0).
+- `ex303.surface`: rockets that hurt him by splash, a minute, by what they burst on; `ledge` is a floor more than 24 units above or below his feet.
 - `ex303.reload_used` can pass 1: a rocket fired just after he comes into view was reloaded before it.
 
 ## The alarms (tools.toml)
@@ -50,13 +59,13 @@ The levels the card gives only in words ("most", "nearly all", "goes to 1", "row
 | The aim's shared layers far from their start | `d30g.aim_pull.rel` | over 2.5 (ex_3.0_2's) | 0.04, 0.07 |
 | The enemy as his target in contact | `d30g.en_contact` | under 0.04 (ex_3.0_2's) | 0.080, 0.126 |
 
-The trends and compounds are `tools.toml`'s `wrong_if` lines, read by the session at each check.
+The hidden lessons and the splash spot have no alarm: their marks are `wrong_if` lines, for no run has shown their usual size. The trends and compounds are `tools.toml`'s `wrong_if` lines, read by the session at each check.
 
 ## Known before the start
 
 From the build's tests and the pre-start of 12-19 (`pre_start/20261219_1334`, W-227). **That pre-start was played on the old maps (W-234 put the jump pads and the measured
-teleporters into the movement network's ways) and with the old predictions of the enemy (W-235, W-238): the numbers below are to be taken
-again from the next pre-start.**
+teleporters into the movement network's ways), with the old inputs about the enemy (W-235, W-238, W-244) and without the splash spot and the hidden lessons (W-244): every number
+below, speed and memory among them, is to be taken again from the next pre-start.**
 
 - The pre-start: every test of `tools.toml` passed (16: the start plays 3.0d's end to the bit, 2,000 frames on two maps; off = identical on
   bloodrun and toxicity, 2,000 frames each; ex_3.0_2's end plays as in the tree before; the judged rocket, 531 real rockets with the same

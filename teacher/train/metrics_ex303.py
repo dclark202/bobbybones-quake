@@ -102,7 +102,7 @@ def new_col_sizes(pol):
         n = len(WR.AFTER_ROCKET)
         af = sum(float((sd[k][..., -n:].float() ** 2).sum()) for k in AFTER_READERS)
         at = [names.index(nm) for nm in SPOT_COLS if nm in names]
-        at, last = at + [len(names) + j for j in at], WR.AFTER.index(SPOT_AFTER) - len(WR.AFTER)
+        at, last = at + [len(names) + j for j in at], WR.AFTER_COLUMNS.index(SPOT_AFTER) - len(WR.AFTER_COLUMNS)
         sp = sum(float((sd[key][:, [(SF.n_parts(side.cfg) * int(side.cfg["widths"]["read"]) if ".read_" in key else 0) + c for c in at]].float() ** 2).sum())
                  for _, key in READERS if key in sd) + sum(float((sd[k][..., last].float() ** 2).sum()) for k in AFTER_READERS)
     out["after"], out["all"], out["spot"] = round(af ** 0.5, 8), round((tot + af) ** 0.5, 8), round(sp ** 0.5, 8)

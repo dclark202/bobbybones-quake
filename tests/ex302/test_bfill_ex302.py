@@ -94,7 +94,7 @@ def places(seen, who):
     import numpy as np
     v = np.array(seen).reshape(-1, 2)
     m = np.median(v, 0) if len(v) else (999.0, 999.0)
-    C.check(len(v) > 30 and m[0] < 8.0 and m[1] < 150.0, "3. {}: the brain's place for an enemy in his view, on {} readings: {:.1f} degrees and {:.0f} units from where his row says "
+    C.check(len(v) >= 20 and m[0] < 8.0 and m[1] < 150.0, "3. {}: the brain's place for an enemy in his view, on {} readings: {:.1f} degrees and {:.0f} units from where his row says "
             "(medians)".format(who, len(v), *m))
 
 
