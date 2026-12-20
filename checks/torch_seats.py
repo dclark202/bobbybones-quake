@@ -144,7 +144,8 @@ class TracedStep:
 
     Before it plays: made on the first call's arguments; on the first check_frames calls the eager step plays and the trace runs on the
     same arguments beside it, its three outputs compared with eager's to the bit; one difference drops it for good (said on the standard
-    error). Then the trace plays. Where it cannot be made (an argument not given, the movement part's add none, a failure of the trace)
+    error). Then the trace plays. (2026-12-19) The server makes these first calls in its load, before the brain says it is ready
+    (server/seat.py ServerGame.warm_up, frames of a game of its own, thrown away): no played frame makes or checks the trace. Where it cannot be made (an argument not given, the movement part's add none, a failure of the trace)
     the eager step plays, said once."""
 
     def __init__(self, net, check_frames=TRACE_CHECK_FRAMES, say=_say):

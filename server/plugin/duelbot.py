@@ -34,8 +34,16 @@ id, given at the container's start; never in the repository).
 
 Every frame on which he played: the whole frame hook's time, his inputs' (observe) and the network's go to timing.txt in the data folder,
 a line every 2,400 such frames (a minute), in the first repository's format (its plugins/duelbot.py time_note), with the plugin's own
-garbage collections since. The plugin's live objects are moved out of the collector's sight once a brain is ready (gc.freeze, as the
-first repository's servers did with DUEL_GC_FREEZE=1); the brain does the same with its game (server/brain.py)."""
+garbage collections since, then (2026-12-19) the time between the hook's calls (a late server frame from any cause) and the brain's frame,
+its wall time against its CPU time (time_note). A played frame whose hook took, or came, over 50 ms after the last is said in duelbot.log
+(at most one line every 2 s). The plugin's live objects are moved out of the collector's sight where no frame of his is played: at the
+plugin's load, at a map's load and at a version switch (gc_settle; gc.freeze, as the first repository's servers did with DUEL_GC_FREEZE=1);
+the brain does the same with its game before it says ready (server/brain.py). Nothing of a brain's load is in a played frame: the brain
+makes and checks its network's trace and the map file check before it says ready, and the frame on which it becomes ready plays nothing
+(brain_frame); one brain at a time (a map's load and a version switch close the playing one at once).
+
+live.json in the data folder (live_note): the server's state for the box's maintenance jobs (idle, a person in warmup, a real game on),
+rewritten every 5 s and on each change (the owner, 2026-12-19: maintenance waits until a match is over)."""
 import gc
 import importlib
 import json
@@ -48,7 +56,6 @@ import subprocess
 import sys
 import threading
 import time
-import zipfile
 
 import minqlx
 
@@ -83,6 +90,8 @@ FRAME_COLS = ["t", "server_ms", "drill"] + ["b_" + c for c in _P] + ["o_" + c fo
 AFTER_GAME = 90.0
 MONTHS = ("Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec.")
 TIMING_EVERY = 2400                                          # frames a line of timing.txt (a minute)
+LATE_MS = 50.0                                               # (timing.txt, the frames' log) a frame hook called this long after the last: a late frame
+LIVE_EVERY = 5.0                                             # (live.json) seconds between its writes when nothing changes
 EVENTS_FLUSH = 20                                            # a session's events.jsonl is flushed every this many lines, and once a second
 
 
@@ -257,6 +266,9 @@ class duelbot(minqlx.Plugin):
         self.next_summary = time.time() + 60
         self.err_t, self.brain_errs, self.autohop_next = 0.0, 0, 0.0
         self.t_rows, self.t_frame = [], None                 # (timing.txt) the frames since the last line; this frame's (inputs, network) ms
+        self.frame_no, self.gs = 0, (-1, None)              # (game_state_now) the frames played through; the game's state read on which one
+        self.t_call, self.slow_t = None, 0.0                 # (timing.txt) when the frame hook was last called; (duelbot.log) the last slow frame's line
+        self.live = dict(state=None, since=0.0, ended=0.0, t=0.0, start=0.0)   # (live.json) the server's state for the maintenance jobs
         self.gc_n = [0.0, [0, 0, 0], 0.0, 0.0]               # (timing.txt) a collection's start, collections by generation, the longest, the total ms
         self.events_f, self.events_n = None, 0               # (the session's events.jsonl, kept open) its file, lines not flushed yet
         self.roster_l, self.roster_t = None, 0.0             # (roster()) the players, when they were read (None: read them again)
@@ -267,6 +279,7 @@ class duelbot(minqlx.Plugin):
             SAVE, RUN or "(the save's folder)", ", ".join("{} {} ({})".format(k, v["save"], run_of(v)) for k, v in self.versions.items())))
         if os.environ.get("BOBBY_SAVE_RG", "").strip() and "rg" not in self.versions:
             self.log("versions: BOBBY_SAVE_RG {} is not a file: one version only".format(os.environ.get("BOBBY_SAVE_RG")))
+        self.gc_settle("the plugin's load")
 
     # ------------------------------------------------------------------ what the other plugins read (ladder, banter, botmode)
     def run_name(self):
@@ -380,10 +393,13 @@ class duelbot(minqlx.Plugin):
         self.log("brain starting: map {}, version {} ({})".format(mapname, self.choice, v["save"]))
 
     def brain_frame(self):
-        """the brain's turn-over: a brain that has become ready takes the place of the one before"""
+        """the brain's turn-over: a brain that has become ready takes the place of the one before -> True on the frame it did (that frame
+        plays nothing: frame() returns, Bobby standing; his first frame is the next one). Everything of a load is the brain's, done before
+        it says ready (server/brain.py: the trace made and checked, the map file check); the plugin's collector settles where no frame is
+        played (gc_settle: the plugin's load, a map's load, a version switch)"""
         nb = self.next_brain
         if nb is None:
-            return
+            return False
         if nb.poll():
             old, self.brain, self.next_brain = self.brain, nb, None
             if old is not None:
@@ -394,27 +410,26 @@ class duelbot(minqlx.Plugin):
             self.ready = True
             self.new_session = True                          # (a new brain: a new memory, said to it with the first frame)
             self.log("brain ready in {:.1f} s: {}".format(time.time() - nb.t0, json.dumps({k: v for k, v in d.items() if k != "block_alike"})))
-            self.check_bsp(d)
-            self.gc_settle()
+            self.log(self.map_check_line(d))
             if self.switched:
                 self.msg("^2{}^7 is ready.".format(self.switched))
                 self.switched = None
-        elif nb.failed is not None:
+            return True
+        if nb.failed is not None:
             self.log("brain failed: {}".format(nb.failed))
             self.next_brain = None
             nb.close()
+        return False
 
-    def check_bsp(self, d):
-        """the real game's map file against the one his game is built from (sha256)"""
-        try:
-            mapname = d.get("map")
-            data = zipfile.ZipFile("/ql/baseq3/pak00.pk3").read("maps/{}.bsp".format(mapname))
-            import hashlib
-            h = hashlib.sha256(data).hexdigest()
-            self.log("map file check {}: the game's {} his game's {}: {}".format(mapname, h[:16], str(d.get("bsp_sha256"))[:16],
-                                                                               "same" if h == d.get("bsp_sha256") else "DIFFERENT"))
-        except Exception as e:                               # noqa: BLE001
-            self.log("map file check: {!r}".format(e))
+    @staticmethod
+    def map_check_line(d):
+        """the map file check's line: the real game's map file against the one his game is built from (sha256), as the brain found them
+        in its load (server/brain.py map_check)"""
+        mc = d.get("map_check") or {}
+        if "game" not in mc:
+            return "map file check: {}".format(mc.get("error", "not made"))
+        return "map file check {}: the game's {} his game's {}: {}".format(d.get("map"), str(mc["game"])[:16], str(mc.get("his"))[:16],
+                                                                          "same" if mc.get("same") else "DIFFERENT")
 
     # ------------------------------------------------------------------ commands
     HELP = ["^3What I can do:^7 I learned to play from scratch in a simulator, with human limits on my eyes and hands: movement, aim, "
@@ -537,6 +552,7 @@ class duelbot(minqlx.Plugin):
                 b.close()
         self.next_brain = self.brain = None
         self.desc, self.ready, self.setup_map = None, False, None
+        self.gc_settle("a version switch")                   # (Bobby stands from here until the new brain is ready: no frame of his)
         self.switched = self.name_of(key)
         self.next_check = 0.0
         self.person_t = time.time()                          # (the idle clock counts from the switch: one made with nobody on, by the
@@ -551,6 +567,43 @@ class duelbot(minqlx.Plugin):
             self.log("versions: nobody on for {:.0f} s: back to default".format(now - self.person_t))
             self.switch("default")
             self.switched = None
+
+    def game_state_now(self, fresh=False):
+        """the game's state (minqlx.Game, its configstring), read once a frame (the frame's own and live_note's), and again after this
+        frame's own command (fresh)"""
+        if fresh or self.gs[0] != self.frame_no:
+            g_ = self.game
+            self.gs = (self.frame_no, g_.state if g_ is not None else None)
+        return self.gs[1]
+
+    def live_note(self, now, mapname, force=False):
+        """(once a second, and at a real game's start and end) the server's state for the box's maintenance jobs (the owner, 2026-12-19:
+        "the actual match that people play needs to run as smoothly as possible"): live.json in the data folder, rewritten whole (a
+        new file renamed over it) on each change of state and every LIVE_EVERY seconds: {t: when written, state, since: when the state
+        began, ended: when a real game last ended (0: none since the plugin's load), map}. state: "game" while a real game counts down
+        or runs (or F3's start is under way; a game ended since it began is not on), "warmup" while a person plays outside one (in the
+        duel: free, red or blue), else "idle". The jobs read it through the box's live_gate.sh (a file older than 60 s is idle)"""
+        L = self.live
+        try:
+            st = self.game_state_now(fresh=force)            # (a game's start or end, its hook: read now)
+        except Exception:                                    # noqa: BLE001 - no game (a map loading): not a real game
+            st = None
+        game_on = bool(self.go_f3) or st == "countdown" or (st == "in_progress" and not L["ended"] > L["start"])
+        people = any(not is_bot(p) and p.team in ("free", "red", "blue") for p in self.roster())
+        state = "game" if game_on else "warmup" if people else "idle"
+        if state != L["state"]:
+            L["state"], L["since"] = state, now
+            force = True
+        if not force and now - L["t"] < LIVE_EVERY:
+            return
+        L["t"] = now
+        try:
+            path = os.path.join(D, "live.json")
+            with open(path + ".tmp", "w") as f:
+                json.dump(dict(t=round(now, 1), state=state, since=round(L["since"], 1), ended=round(L["ended"], 1), map=mapname), f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
 
     def cmd_mind(self, player, msg, channel):
         on = len(msg) < 2 or msg[1].lower() not in ("off", "0", "stop")
@@ -611,12 +664,16 @@ class duelbot(minqlx.Plugin):
         self.new_game = True
         self.game_t0 = time.time()
         self.game_over_t = 0.0
+        self.live["start"] = self.game_t0
+        self.live_note(self.game_t0, self.cvars()["mapname"], force=True)
 
     def on_game_end(self, data):
         if self.real_game and not (isinstance(data, dict) and data.get("ABORTED")):
             self.game_over_t = time.time()
             self.vote_map_ok = True
         self.real_game = False
+        self.live["ended"] = time.time()                     # (live.json: the match is over, the maintenance may run)
+        self.live_note(self.live["ended"], self.cvars()["mapname"], force=True)
 
     def on_stats(self, stats):
         try:
@@ -642,9 +699,11 @@ class duelbot(minqlx.Plugin):
         self.ready = False
         self.alive = {}
         self.game_over_t, self.go_f3 = 0.0, 0.0
-        if self.next_brain is not None:
-            self.next_brain.close()
-            self.next_brain = None
+        for b in (self.next_brain, self.brain):             # (one brain at a time, as a version switch: the playing one closed now, not
+            if b is not None:                                # when the next is ready; the box has one core and 2 GB)
+                b.close()
+        self.next_brain = self.brain = None
+        self.gc_settle("a map's load")                       # (inside the engine's own map load: no frame is played)
 
     def after_game(self, now):
         return now - self.game_over_t < AFTER_GAME
@@ -652,6 +711,8 @@ class duelbot(minqlx.Plugin):
     # ------------------------------------------------------------------ the frame
     def on_frame(self):
         t0_ = time.perf_counter()
+        gap = None if self.t_call is None else 1000.0 * (t0_ - self.t_call)   # (since the last call of the hook: the server's frame as it came)
+        self.t_call = t0_
         self.t_frame = None
         try:
             self.frame()
@@ -661,7 +722,13 @@ class duelbot(minqlx.Plugin):
                 import traceback
                 self.log("frame error: {!r} | {}".format(e, " | ".join(l_.strip() for l_ in traceback.format_exc().splitlines()[-6:-1])))
         if self.t_frame is not None:
-            self.time_note(1000.0 * (time.perf_counter() - t0_), *self.t_frame)
+            total = 1000.0 * (time.perf_counter() - t0_)
+            self.time_note(total, *self.t_frame[:4], gap if gap is not None else 0.0)
+            if (total > LATE_MS or (gap or 0.0) > LATE_MS) and t0_ - self.slow_t > 2.0:
+                self.slow_t = t0_                            # (at most one line every 2 s)
+                ins, net, wall, cpu, first = self.t_frame
+                self.log("slow frame: the hook {:.1f} ms, {:.1f} ms after the last call; the brain {:.1f} ms ({:.1f} ms of its CPU; inputs {:.1f}, "
+                         "network {:.1f}){}".format(total, gap or 0.0, wall, cpu, ins, net, first))
 
     # ------------------------------------------------------------------ the frame's time (timing.txt) and the garbage collector
     def gc_cb(self, phase, info):
@@ -673,14 +740,15 @@ class duelbot(minqlx.Plugin):
             c[1][info["generation"]] += 1
             c[2], c[3] = max(c[2], ms), c[3] + ms
 
-    def gc_settle(self):
-        """a brain is ready: the last map's objects let back (gc.unfreeze) and collected, then what is alive moved out of the collector's
-        sight (gc.freeze), so that a full collection inside a frame looks only at what was made since"""
+    def gc_settle(self, why):
+        """(the plugin's load, a map's load, a version switch: where no frame of his is played) the objects of before let back
+        (gc.unfreeze) and collected, then what is alive moved out of the collector's sight (gc.freeze), so that a full collection inside a
+        frame looks only at what was made since"""
         t_ = time.perf_counter()
         gc.unfreeze()
         gc.collect()
         gc.freeze()
-        self.log("gc: {} objects frozen after the load ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
+        self.log("gc: {} objects frozen at {} ({:.0f} ms)".format(gc.get_freeze_count(), why, (time.perf_counter() - t_) * 1000.0))
 
     def gc_note(self):
         """the collections since the last timing line: counts by generation, the longest and the total, in ms"""
@@ -689,24 +757,33 @@ class duelbot(minqlx.Plugin):
         c[1], c[2], c[3] = [0, 0, 0], 0.0, 0.0
         return s
 
-    def time_note(self, total, inputs, network):
-        """a frame on which he played: the whole frame hook's time, his inputs' (the brain's observe) and the network's, in ms. Every
-        TIMING_EVERY such frames a line to timing.txt in the first repository's format (plugins/duelbot.py time_note at c4a9827): the
-        median, 90th and 99th percentiles and the longest of the frame, its shares over 15 and 25 ms, the median and 99th percentile of the
-        inputs and of the network, then the plugin's garbage collections since"""
+    def time_note(self, total, inputs, network, wall, cpu, gap):
+        """a frame on which he played: the whole frame hook's time, his inputs' (the brain's observe) and the network's, the brain's frame
+        (its wall time and its thread's CPU time over it) and the time since the hook's last call (the server's frame as it came: 25 ms
+        on time; a late frame from any cause, the engine, another plugin, the box), in ms. Every TIMING_EVERY such frames a line to
+        timing.txt in the first repository's format (plugins/duelbot.py time_note at c4a9827): the median, 90th and 99th percentiles and
+        the longest of the frame, its shares over 15 and 25 ms, the median and 99th percentile of the inputs and of the network, then the
+        plugin's garbage collections since; then (2026-12-19, after the old fields) the time between calls: median, 99th percentile,
+        longest and the count over LATE_MS (50 ms); the brain's frame: its wall time's median, 99th percentile and longest, its CPU time's
+        median and 99th percentile, and its wall time beyond its CPU time (the brain off the processor: preempted, the box's other work,
+        the host's steal; not slow code), 99th percentile and longest"""
         T = self.t_rows
-        T.append((total, inputs, network))
+        T.append((total, inputs, network, wall, cpu, gap, wall - cpu))
         if len(T) < TIMING_EVERY:
             return
         self.t_rows = []
-        fr, ins, net = (sorted(r[k] for r in T) for k in range(3))
+        fr, ins, net, wl, cp, gp, off = (sorted(r[k] for r in T) for k in range(7))
         try:
             with open(os.path.join(D, "timing.txt"), "a") as f:
                 f.write("{} {} bobbys {} frames | frame median {:.2f} p90 {:.2f} p99 {:.2f} max {:.2f}, over 15 ms {:.1%}, over 25 ms {:.1%} | "
-                        "inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}{}\n".format(
+                        "inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}{} | between calls median {:.2f} p99 {:.2f} max "
+                        "{:.2f}, over {:.0f} ms {} | brain wall median {:.2f} p99 {:.2f} max {:.2f}, cpu median {:.2f} p99 {:.2f}, off the "
+                        "processor p99 {:.2f} max {:.2f}\n".format(
                             time.strftime("%H:%M:%S"), 1, len(fr), pct(fr, 50), pct(fr, 90), pct(fr, 99), fr[-1],
                             sum(1 for v in fr if v > 15.0) / len(fr), sum(1 for v in fr if v > 25.0) / len(fr),
-                            pct(ins, 50), pct(ins, 99), pct(net, 50), pct(net, 99), self.gc_note()))
+                            pct(ins, 50), pct(ins, 99), pct(net, 50), pct(net, 99), self.gc_note(),
+                            pct(gp, 50), pct(gp, 99), gp[-1], LATE_MS, sum(1 for v in gp if v > LATE_MS),
+                            pct(wl, 50), pct(wl, 99), wl[-1], pct(cp, 50), pct(cp, 99), pct(off, 99), off[-1]))
         except OSError:
             pass
 
@@ -740,15 +817,19 @@ class duelbot(minqlx.Plugin):
 
     def frame(self):
         now = time.time()
+        self.frame_no += 1                                   # (game_state_now: the game's state read anew this frame)
         mapname = self.cvars()["mapname"]
-        self.brain_frame()
+        turned = self.brain_frame()
         if now > self.idle_check:
             self.idle_check = now + 1.0
             self.idle_frame(now)
-        if not self.ready or getattr(self, "setup_map", None) != mapname:
+            self.live_note(now, mapname)
+        if turned or not self.ready or getattr(self, "setup_map", None) != mapname:
             for p in self.roster():
                 if is_bobby(p):
                     minqlx.set_bot_input(p.id, 0, 0, 0, 0, 0, 0.0, 0.0)
+            if turned:                                       # (the frame a brain became ready on: he stands, his first frame is the next)
+                return
             if now > self.next_check:
                 self.next_check = now + 2
                 if self.vote_map_ok and mapname in MAPS:
@@ -774,14 +855,7 @@ class duelbot(minqlx.Plugin):
             except Exception:                                # noqa: BLE001
                 pass
         bobby, human, filler = self.cast()
-        game = [None]
-
-        def game_state(fresh=False):
-            """the game's state (minqlx.Game, its configstring), read once a frame, and again after this frame's own command"""
-            if fresh or game[0] is None:
-                g_ = self.game
-                game[0] = (g_.state if g_ is not None else None,)
-            return game[0][0]
+        game_state = self.game_state_now
         real_human = human is not None and not is_bot(human)
         if real_human:
             self.human_t = now
@@ -858,6 +932,7 @@ class duelbot(minqlx.Plugin):
                 self.record(event="death", who=who, state=self.last, **self.score)
             self.alive[p.id] = up
         snap = self.snapshot(now, bobby, opp, bs, os_, game_state())
+        first = "".join(s_ for s_, on_ in (("; the first frame of a session", self.new_session), ("; the first frame of a game", self.new_game)) if on_)
         ans = self.brain.ask("frame", snap) if self.brain is not None else None
         if ans is None:
             minqlx.set_bot_input(bobby.id, 0, 0, 0, 0, 0, 0.0, 0.0)
@@ -877,7 +952,7 @@ class duelbot(minqlx.Plugin):
         fwd, side, upk, buttons, weapon, pitch, yaw = r["cmd"]
         minqlx.set_bot_input(bobby.id, int(fwd), int(side), int(upk), int(buttons), int(weapon), float(pitch), float(yaw))
         self.new_session = self.new_game = False
-        self.t_frame = (float(r["ms_inputs"]), float(r["ms_network"]))
+        self.t_frame = (float(r["ms_inputs"]), float(r["ms_network"]), float(r["ms"]), float(r.get("ms_cpu", r["ms"])), first)
         for seat_, cls_ in r["pickups"]:                     # (the items taken this frame, by the nearer player: the board's game reports read them)
             self.record(event="pickup", item=cls_, by=("bobby", "opp")[int(seat_)])
         self.log_frame(now, bobby, opp, bs, os_, [int(fwd), int(side), int(upk), int(buttons) & 1], r)

@@ -164,8 +164,7 @@ class ServerGame:
         settings.use(settings.DEFAULT, player=self.block)    # (rule 10: every name of his block, the ones the game takes for all seats too)
         self.S = settings.game()
         import duel_env_ffa as E
-        from checks import arena as arena_
-        from checks.torch_seats import TorchSeats, TorchSide, device as device_
+        from checks.torch_seats import device as device_
         self.E = E
         if abs(float(E.GAME_LEN) - GAME_SECS) > 1e-6:
             raise RuntimeError("the game's GAME_LEN {} is not the server's {}".format(E.GAME_LEN, GAME_SECS))
@@ -174,8 +173,26 @@ class ServerGame:
         self.round_secs = float(ck.get("round_secs") or 120.0)
         if self.round_secs < GAME_SECS:
             raise RuntimeError("a network of rounds ({} s): every save of 3.0c's line plays whole games".format(self.round_secs))
-        nav = settings.repo("data/maps/nav_{}_sim.json".format(self.mapname))
+        self.nav = settings.repo("data/maps/nav_{}_sim.json".format(self.mapname))
         self.bsp = settings.repo("data/maps/{}.bsp".format(self.mapname))
+        self.ck_ahead = dict(ck["ahead"])                    # (the mind view's readout ahead: its layout)
+        del ck
+        self.side = None
+        self.build(seed, ways_make)
+        self.warm = self.warm_up()                           # (the trace made and checked, every first call made: on a game of its own)
+        self.build(seed, ways_make)                          # (that game thrown away: the game he plays is built again from nothing)
+        self.reset_session()
+
+    def build(self, seed, ways_make):
+        """(start-up) his game, the person's seat and the driver, built from nothing (a game built before is let go first); the network
+        (self.side) loaded with the first build and kept: drv.start gives it a fresh memory, as every new game does"""
+        E = self.E
+        from checks import arena as arena_
+        from checks.torch_seats import TorchSeats, TorchSide
+        self.env = self.drv = self.null = None
+        import gc
+        gc.collect()                                         # (the game before gone before this one is made: one game's memory at a time)
+        nav = self.nav
         env = self.env = E.DuelEnv(self.bsp, n_matches=1, seed=int(seed), loadout="all", nav=nav if os.path.exists(nav) else None)
         eyes = self.block["eyes"]
         self.delays = arena_.set_delays(E, env, [(np.arange(2), eyes["REACT_MS"], eyes["ACQUIRE_MS"])])
@@ -200,8 +217,9 @@ class ServerGame:
         if not (env.game > 0).all():
             raise RuntimeError("the server's game did not begin a whole game")
         env.round_len = env.arena_len = 1e9
-        self.side = TorchSide(self.save, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
-        self.side.ahead_L = dict(ck["ahead"])                  # (the mind view's readout ahead: its layout)
+        if self.side is None:
+            self.side = TorchSide(self.save, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
+            self.side.ahead_L = dict(self.ck_ahead)
         self.null = NullSide(self.side.statement, self.side.dims, len(E.TURN) // 2, len(E.PITCH) // 2, device=self.device[0])
         self.drv = TorchSeats([(np.array([0]), self.side), (np.array([1]), self.null)], self.mapname,
                               device=self.device[0])
@@ -210,7 +228,64 @@ class ServerGame:
         self.weapons = tuple(E.WEAPONS)
         self.ql_of = np.array([QLNUM[w] for w in self.weapons], np.int64)
         self.idx_of_ql = {QLNUM[w]: k for k, w in enumerate(self.weapons)}
-        self.reset_session()
+
+    WARM_EXTRA = 8                                           # (frames the trace plays alone after its check, in the warm-up)
+
+    def warm_up(self):
+        """(start-up, before the brain says it is ready) frames of a game of its own played through this game's frame(): the person
+        walking up to him, firing the lightning gun now and then, a rocket of his in flight, the map's items up; his view his own command's.
+        What it does: the network's trace made and checked to the bit against the eager step on its first TRACE_CHECK_FRAMES calls
+        (checks/torch_seats.py TracedStep: one difference and the eager step plays, said in the log), then WARM_EXTRA frames on the trace
+        alone; every lazy first call of a frame made (imports, torch's first runs of each shape) and one mind view's line. Its game is
+        then thrown away and built again (build): nothing of it reaches the game he plays, whose state is a cold brain's
+        (tests/server/test_warm_up.py: a recorded game played by a warmed brain and by one that did no warm-up, equal to the bit from
+        its first frame). -> dict(frames, trace, ms)"""
+        import torch
+        from checks import torch_seats as TS
+        E, env = self.E, self.env
+        t0 = time.perf_counter()
+        cls_of = {}
+        for cls, spec in E.ITEM_DEFS.items():
+            cls_of.setdefault(tuple(spec), cls)
+        items = [(100 + k, cls_of[tuple(d)], *[float(v) for v in env.item_pos[k]], True, 0, False)
+                 for k, d in enumerate(env.item_def) if tuple(d) in cls_of]
+        p0, p1 = env.state[0, :3].astype(np.float64), env.state[1, :3].astype(np.float64)
+        n_ = TS.TRACE_CHECK_FRAMES + self.WARM_EXTRA
+        have = ("rl", "rg", "lg", "mg", "g")
+        view0, ammo_lg, cmd = [0.0, 0.0], 100, None
+
+        def seat(i, pos, vel, view, weapon, ammo_lg_, buttons):
+            return dict(id=i, alive=True, pos=[float(v) for v in pos], vel=[float(v) for v in vel], view=[float(view[0]), float(view[1])],
+                        ground=True, health=125 if i == 0 else 100, armor=0 if i == 0 else 50, weapon=weapon,
+                        has={w: w in have for w in self.weapons}, ammo={w: (ammo_lg_ if w == "lg" else 10 if w in ("rl", "rg") else
+                                                                        100 if w == "mg" else 0) for w in self.weapons if w != "g"},
+                        ducked=False, buttons=buttons, up=0, score=0, kills=0, deaths=0, dmg_dealt=0, dmg_taken=0)
+        with torch.inference_mode():
+            for k in range(n_):
+                t = 1000.0 + 0.025 * k
+                a_ = min(1.0, k / float(n_))
+                q1 = p1 + (p0 - p1) * a_                      # (the person walks up to him)
+                v1 = (p0 - p1) / float(n_) * 40.0
+                d = p0 - q1
+                yaw1 = math.degrees(math.atan2(d[1], d[0]))
+                fire = k % 10 < 3
+                ammo_lg -= int(fire)
+                if cmd is not None:
+                    view0 = [cmd[5], cmd[6]]
+                w0 = int(cmd[4]) if cmd is not None and int(cmd[4]) in (5, 7, 6, 2) else 5
+                ms = [(900 + k // 20, 1, 5, *(q1 + (d * (k % 20) / 20.0)).tolist(), *(d / max(1e-3, np.linalg.norm(d)) * 1000.0).tolist())] \
+                    if k % 20 < 10 else []
+                snap = dict(t=t, seats=[seat(0, p0, (0.0, 0.0, 0.0), view0, w0, 100, 0), seat(1, q1, v1, (0.0, yaw1), 6, ammo_lg, int(fire))],
+                            missiles=ms, items_now_ms=int(t * 1000), items=items,
+                            game=dict(state="warmup", t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False),
+                            new_session=k == 0, new_game=False)
+                out = self.frame(snap)
+                cmd = out["cmd"]
+                if k == n_ - 1:
+                    self.mind_line(t, out)                   # (its first call's imports)
+        ts = self.side.traced
+        return dict(frames=n_, trace=ts.state if ts is not None else "none", checked=ts.checked if ts is not None else 0,
+                    ms=round(1000.0 * (time.perf_counter() - t0), 1))
 
     # ------------------------------------------------------------------ what the plugin is told once
     def describe(self):

@@ -21,3 +21,29 @@ saves, then timed paired against the live image on one CPU.
 
 Measurements: the W-230 worker's per-function timing (`fn_old_low.txt`, `fn_new_low.txt`) and paired runs; the server's own
 `timing.txt` after the deploy is the number that counts (one core, the public box).
+
+## Stalls at a map change or a version switch, and the box's own work (WORKLOG W-243; SERVER_REVIEW.md)
+
+Done on branch `server-version` (2026-12-19), every played number equal to the bit (tests/server/test_warm_up.py, `server/checks.sh`):
+
+- The brain makes and checks its network trace in its load, on 88 frames of a game of its own that it then throws away
+  (`ServerGame.warm_up`; the game is built again from nothing after it), and writes its served file, its gc collect and freeze before
+  it says ready. The first frame a person plays runs the checked trace alone.
+- The plugin: a map change closes the playing brain at once (one brain process at a time); the frame a new brain is ready plays
+  nothing (Bobby stands one frame); the gc settle runs at the plugin's load, a map's load and after a version switch's close, never in a
+  played frame; the map file check is the brain's, made in its load and logged by the plugin.
+- timing.txt: the gap between the game's calls of the frame hook (median, p99, max, count over 50 ms) and the brain's own wall and CPU
+  time; a "slow frame" log line when a frame or a gap is over 50 ms.
+- Plugin churn: botctl adds no frame hook on a public server; ladder reloads its board only between games (load time logged:
+  3.3 ms at 300 rows, 18 ms at 3,000 rows on one PC core); duelbot reads the game's state once a frame.
+- The plugin writes `<data>/live.json` (idle, warmup with a person, a real game); the box's maintenance jobs wait on it through
+  `/root/board/live_gate.sh` (private board): nothing during a real game, at most 30 minutes in warmup. The jobs run as systemd timers
+  at idle CPU and I/O priority instead of cron, and do nothing when their inputs are unchanged.
+
+Still open:
+
+| Idea | What it does | Why open |
+|---|---|---|
+| The per-frame player reads | ladder's `players()` and `stats` read every frame for its frag pairs (one Player object a person a frame); could follow the game's own kill events | Not timed on the box; the new timing.txt gap figure shows whether the plugins' frame work matters |
+| The items pickled each frame | The static parts of the item list sent once a map instead of every frame | A change to the plugin-brain message; not plainly right without measuring it |
+| `docker run --cpu-shares` | The game container's weight against the box's other work | The box's jobs now run at idle weight; look again only if timing.txt's gaps show other work still takes the core |

@@ -10,8 +10,9 @@ bit to the code before them)?
                        stream: the draw makes no distribution, log_probs=True makes them once a network). Two cases:
                        60,000 seats of one network without the part; the server's shape (two seats, one row a network, the
                        movement-and-aim part with non-zero weights on one, the fingers of the built game)
-  the trace            checks/torch_seats.py TracedStep, the server's step (ServerGame, Blood Run, frames made here): the eager step
-                       plays its first 80 calls with the trace compared beside it, then the trace plays; every later call's logits,
+  the trace            checks/torch_seats.py TracedStep, the server's step (ServerGame, Blood Run, frames made here): made and checked
+                       in the game's load (ServerGame.warm_up, 2026-12-19: the eager step plays its first 80 calls with the trace
+                       compared beside it, on frames of a game of its own), so that every played frame's call is the trace's; every call's logits,
                        memory and the movement part's add equal to the bit to the eager step's on the same arguments; the trace reads
                        the network's own weights (a weight changed in place: the trace's answer is eager's); a difference while it is
                        checked drops it for good (the eager step answers); a condition it holds as fixed changed (the brain token's
@@ -191,7 +192,9 @@ def test_trace(g):
     side = g.side
     ts = side.traced
     net = side.net
-    C.check(isinstance(ts, TS.TracedStep) and ts.state == "new", "the server's side steps through TracedStep, not made before the first frame")
+    C.check(isinstance(ts, TS.TracedStep) and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES and (g.warm or {}).get("trace") == "on",
+            "the server's side steps through TracedStep, made and checked on {} calls in the game's load (state {}, checked {}; the "
+            "warm-up {})".format(TS.TRACE_CHECK_FRAMES, ts.state, ts.checked, g.warm))
     said = []
     ts.say = said.append
     seen = dict(checked_at=[], cmp=[], args=None)
@@ -216,13 +219,12 @@ def test_trace(g):
             frame()
     side.traced = ts
     n_check = sum(1 for s in seen["checked_at"] if s in ("new", "checking"))
-    C.check(n_check == TS.TRACE_CHECK_FRAMES and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES,
-            "the eager step played the first {} calls with the trace checked beside it, then the trace plays (state {}, checked {})".format(
+    C.check(n_check == 0 and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES,
+            "every played frame's call is the trace's: none made or checked in play (made or checked in play: {}; state {}, checked {})".format(
                 n_check, ts.state, ts.checked))
-    C.check(len(seen["cmp"]) == 200 - TS.TRACE_CHECK_FRAMES and all(seen["cmp"]),
+    C.check(len(seen["cmp"]) == 200 and all(seen["cmp"]),
             "the trace's {} answers (logits, memory, the movement part's add) each equal to the bit to the eager step's on the same "
             "arguments".format(len(seen["cmp"])))
-    C.check(any("trace on" in m for m in said), "its switch to the trace is said: {}".format(said[-1:] if said else said))
     x, h, xl, bt, g2, ab = seen["args"]
     with torch.no_grad():                                    # (the network's own weights: a weight changed in place, the trace answers as eager)
         t0 = ts.fn(x, h, xl, bt, *g2, ab)[0]

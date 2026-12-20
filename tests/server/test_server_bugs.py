@@ -51,6 +51,7 @@ def main():
         return
     import numpy as np
     from server import seat as SE
+    import torch
     g = SE.ServerGame(a.save, "bloodrun", seed=7, run="duel_gru_3_0d")
     env, E = g.env, g.E
     names = g.weapons
@@ -100,7 +101,8 @@ def main():
         snap = dict(t=t[0], seats=[seat(0), seat(1)], missiles=[], items_now_ms=int(t[0] * 1000),
                     items=[tuple(x) for x in items] + [tuple(x) for x in extra],
                     game=dict(t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False))
-        return g.frame(snap, forced=row)
+        with torch.inference_mode():                         # (as the brain plays a frame: server/brain.py; its load's trace is made so)
+            return g.frame(snap, forced=row)
     for _ in range(3):
         frame()
     st[0].update(h=150, a=150)
@@ -220,13 +222,14 @@ def unread_child(save, root, read, forced, path, frames=300):
     from server import seat as SE
     from teacher.train import draw30 as D
     snaps, (seed, mp, run) = recorded(root, frames)
-    draw0, drawn = D.draw_outputs, []
+    draw0, drawn = D.draw_outputs, [0]
 
     def spy(logits, dice):
         drawn[-1] += int(logits.shape[0])
         return draw0(logits, dice)
     D.draw_outputs = spy
     g = SE.ServerGame(save, mp, seed=seed, run=run)
+    drawn.pop()                                              # (the load's own warm-up game, ServerGame.warm_up: not a recorded frame)
     cls = SE.NullSide.draws_read
     if read:
         g.null.draws_read = True                             # (the person's draws made and thrown away, as before W-230)

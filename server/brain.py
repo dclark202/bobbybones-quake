@@ -4,11 +4,17 @@
 
     python server/brain.py --save <policy.pt> [--run <name>] --map <name> --data <folder> [--record] [--mind]
 
-A message is 4 bytes of length (big-endian) and a pickle of plain Python values. The brain writes ("ready", describe()) once its game is
-built; then for each ("frame", snapshot) it answers ("cmd", {cmd, ...}) or ("error", text); ("mind", on) turns the mind view's log
+A message is 4 bytes of length (big-endian) and a pickle of plain Python values. The brain writes ("ready", describe()) once everything of
+its load is done (2026-12-19: nothing of it is left to a played frame): its game built, its network's trace made and checked and every
+first call of a frame made (server/seat.py ServerGame.warm_up, on a game of its own, thrown away), the map file check (the real game's
+maps/<map>.bsp in /ql/baseq3/pak00.pk3 against his game's: describe()'s map_check, which the plugin logs), served_<map>.json written, the
+mind view's log opened and the collector's settle (below); then for each ("frame", snapshot) it answers ("cmd", {cmd, ...}) or ("error",
+text); ("mind", on) turns the mind view's log
 (mind.jsonl in the data folder) on or off; ("close", None) ends it. It ends by itself when its input closes (the plugin, or the server,
 is gone). Its own log: brain_<map>.log in the data folder (the plugin opens it as the process's standard error). A frame's answer carries
-the items taken that frame (pickups: [seat, item class]) and the time of his inputs (observe) and of the network, in ms (timing.txt).
+the items taken that frame (pickups: [seat, item class]), the time of his inputs (observe) and of the network, in ms, and the frame's
+wall time (ms) and this thread's CPU time over it (ms_cpu: time.thread_time; their difference is time the brain was off the processor,
+not slow code) (timing.txt).
 
 The mind view's log is written as the first repository's servers wrote it (plugins/mindlog.py Writer at c4a9827): a frame only queues its
 line; a thread writes it (a stuck disk drops lines, never a frame), and a file over 64 MB is renamed mind.<date-time>.jsonl and kept (the
@@ -164,6 +170,21 @@ def plain(o):
     return o
 
 
+GAME_PAK = "/ql/baseq3/pak00.pk3"                           # (the real game's maps, in the image)
+
+
+def map_check(pak, mapname, his):
+    """(the map file check, in the brain's load: nothing of it in a played frame) the real game's map file (maps/<map>.bsp in its pak)
+    against the one his game is built from (his: its sha256) -> dict(game, his, same) or dict(error)"""
+    import hashlib
+    import zipfile
+    try:
+        h = hashlib.sha256(zipfile.ZipFile(pak).read("maps/{}.bsp".format(mapname))).hexdigest()
+        return dict(game=h, his=his, same=h == his)
+    except Exception as e:                                   # noqa: BLE001 - said in the plugin's log
+        return dict(error=repr(e)[:200])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", required=True)
@@ -173,6 +194,7 @@ def main():
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--mind", action="store_true")
     ap.add_argument("--seed", type=int, default=int(time.time()) % 100000)
+    ap.add_argument("--pak", default=GAME_PAK, help="the real game's pak holding maps/<map>.bsp (the map file check)")
     a = ap.parse_args()
     fin, fout = sys.stdin.buffer, sys.stdout.buffer
     sys.stdout = sys.stderr                                  # (nothing but messages on the pipe)
@@ -189,8 +211,8 @@ def main():
         return
     desc["build_s"] = round(time.time() - t0, 2)
     desc["seed"] = a.seed
-    log("ready: {}".format(json.dumps(desc)))
-    write_msg(fout, ("ready", desc))
+    desc["warm"] = plain(g.warm)                             # (the warm-up: its frames, the trace's state and checked calls, its ms)
+    desc["map_check"] = map_check(a.pak, a.map, desc.get("bsp_sha256"))
     try:                                                     # (what this brain plays under, for server/check_settings.py)
         with open(os.path.join(a.data, "served_{}.json".format(a.map)), "w") as f:
             json.dump(plain(dict(g.served(), t=round(time.time(), 2), desc=desc)), f, indent=1)
@@ -223,6 +245,9 @@ def main():
     gc.collect()
     gc.freeze()
     log("gc: {} objects frozen after the build ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
+    desc["ready_s"] = round(time.time() - t0, 2)
+    log("ready: {}".format(json.dumps(desc)))
+    write_msg(fout, ("ready", desc))                         # (last: everything of the load done before, nothing of it in a played frame)
     times, nf, errs = [], 0, 0
     every = int(g.side.BEL_L["every"])
     while True:
@@ -241,7 +266,7 @@ def main():
         if kind != "frame":
             write_msg(fout, ("error", "unknown message {}".format(kind)))
             continue
-        ts = time.perf_counter()
+        ts, tc = time.perf_counter(), time.thread_time()
         try:
             with torch.inference_mode():                     # (no number changes: torch keeps no record for gradients)
                 out = g.frame(body)
@@ -252,8 +277,9 @@ def main():
                 log("frame error {}: {}".format(errs, tb))
             write_msg(fout, ("error", tb[-1500:]))
             continue
-        dt = time.perf_counter() - ts
+        dt, dc = time.perf_counter() - ts, time.thread_time() - tc
         reply = dict(cmd=list(out["cmd"]), visible=out["visible"], intent=out["intent"], events=plain(out["events"]), ms=round(1000 * dt, 2),
+                     ms_cpu=round(1000 * dc, 2),
                      pickups=plain(out["pickups"]), ms_inputs=round(float(out["ms_inputs"]), 3), ms_network=round(float(out["ms_network"]), 3))
         write_msg(fout, ("cmd", reply))
         nf += 1

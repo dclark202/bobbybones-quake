@@ -46,7 +46,8 @@ One board for the public servers (owner, 2026-10-23; plugins/ratings.py has the 
 (LADDER_SRV, or one word in srv.txt in the data folder, e.g. "us") tags its frag and duel lines with it ("srv") and plays
 on board.json, the shared board that tools/board_merge.py writes into its data folder every few minutes, plus its own
 lines after the board's "upto" mark for it. The plugin never writes board.json; it looks for a new one every 30 s and at
-a map change. Without a name, or without a board that names this server, it is the local board it always was
+a map change, never while a real game counts down or runs (2026-12-19, the owner: "the actual match that people play needs to run as
+smoothly as possible": a new board is read between games, its load's time said in the console). Without a name, or without a board that names this server, it is the local board it always was
 (ratings.json). ratings.json is still written: this server's view (the board and its own frags since).
 
 The game history (owner, 2026-10-25): the site of the shared board lists every finished game with a report of its own
@@ -311,6 +312,7 @@ class ladder(minqlx.Plugin):
         if mt == self.board_mt:
             return
         self.board_mt = mt
+        t0 = time.perf_counter()
         b = _ra.load_board(path)
         up = ((b or {}).get("upto") or {}).get(SRV)
         if b is None or not isinstance(up, dict):
@@ -332,6 +334,8 @@ class ladder(minqlx.Plugin):
         self.board_n["loads"] += 1
         self.board_n["tail"] = len(tail)
         self._rec = None
+        minqlx.console_print("[ladder] board loaded in {:.1f} ms ({} rows, {} frags of this server on top)\n".format(
+            1000.0 * (time.perf_counter() - t0), len(t.players), len(tail)))
 
     def board_state(self):
         if not SRV:
@@ -347,9 +351,14 @@ class ladder(minqlx.Plugin):
         if time.time() > self.next_board:
             self.next_board = time.time() + BOARD_EVERY
             try:
-                self.board_check()
-            except Exception as e:                           # noqa: BLE001 - the board is never worth a frame
-                minqlx.console_print("[ladder] board: {}\n".format(type(e).__name__))
+                state = self.game.state if self.game is not None else None
+            except Exception:                                # noqa: BLE001 - no game (a map loading)
+                state = None
+            if state not in ("countdown", "in_progress"):    # (a real game's frames are not spent on the board: read between games)
+                try:
+                    self.board_check()
+                except Exception as e:                       # noqa: BLE001 - the board is never worth a frame
+                    minqlx.console_print("[ladder] board: {}\n".format(type(e).__name__))
         pl = self.bot_plugin()
         if pl is None or getattr(pl, "room", None) is not None:      # no network playing, or a test room (Bobby's body is a scripted target there)
             self.prev = {}

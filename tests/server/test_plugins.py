@@ -13,7 +13,10 @@ the version named from the save's run, the public welcome, the frame-time file t
                      Discord, "Current bot version: 3.0d (last updated ...)"; !help is HELP and the leaderboard's HELP; none names an aim
                      level, a version switch or the weapon dial on a server of one version (no BOBBY_SAVE_RG)
   timing.txt         2,400 frames make one line in the first repository's format (plugins/duelbot.py time_note at c4a9827), its numbers
-                     the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms)
+                     the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms); after its old
+                     fields (2026-12-19) the time between the frame hook's calls (median, 99th percentile, longest, the count over 50 ms)
+                     and the brain's frame (its wall time's median, 99th percentile and longest, its CPU time's median and 99th
+                     percentile, its wall time beyond its CPU time: 99th percentile and longest), each the frames' own
   ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
   a side version     (owner 2026-12-19, W-234: "no elo change means no elo change for either bobby or the human") a duel against
                      3.0-rg (ex_3.0_2) is written to duels.jsonl with its version, and leaves the table as it was: every row's rating,
@@ -23,6 +26,10 @@ the version named from the save's run, the public welcome, the frame-time file t
                      the person of a game against it is named in the table's names-only record (Table.note_name, from the duel's
                      start), never in a rating row, and ratings.json keeps it across a save and a load
   EU                 no plugin's text says a second (EU) server is live
+  botctl's frame     (2026-12-19) on a public server (DUEL_PUBLIC=1) botctl registers none of its tools and no frame hook (its frame work,
+                     !range's history, !record and !drive, serves only those tools); on a private server both
+  the board's reload (2026-12-19) ladder's look for a new board.json (every 30 s) is not made while a real game counts down or runs; it is
+                     made in warmup
   mind log           the brain's mind log (server/brain.py MindLog): a file over its limit is kept as mind.<date-time>.jsonl, every
                      line written once and in order, every file opening with the meta line"""
 import json
@@ -41,7 +48,10 @@ from tests.d30 import common as C  # noqa: E402
 # the first repository's timing line (plugins/duelbot.py time_note at c4a9827), as a pattern
 LIVE_LINE = re.compile(r"^\d\d:\d\d:\d\d (\d+) bobbys (\d+) frames \| frame median (\S+) p90 (\S+) p99 (\S+) max (\S+), over 15 ms (\S+)%, "
                        r"over 25 ms (\S+)% \| inputs median (\S+) p99 (\S+) \| network median (\S+) p99 (\S+) \| gc (\d+)/(\d+)/(\d+) max (\S+) "
-                       r"total (\S+) ms frozen$")
+                       r"total (\S+) ms frozen")
+# (2026-12-19) what follows the first repository's fields: the time between the hook's calls and the brain's wall and CPU time
+MORE = re.compile(r" \| between calls median (\S+) p99 (\S+) max (\S+), over 50 ms (\d+) \| brain wall median (\S+) p99 (\S+) max (\S+), "
+                  r"cpu median (\S+) p99 (\S+), off the processor p99 (\S+) max (\S+)$")
 
 
 def stub_minqlx():
@@ -54,6 +64,7 @@ def stub_minqlx():
     m.console_command = lambda s: m.console.append("cmd " + s)
     m.get_cvar = lambda name: m.cvars.get(name)
     m.thread = m.next_frame = lambda f: f                    # (decorators: run in place here)
+    m.delay = lambda secs: (lambda f: f)
 
     class Plugin:
         _loaded_plugins = {}
@@ -165,13 +176,25 @@ def main():
     rng = np.random.default_rng(3)
     fr, ins, net = rng.gamma(4.0, 2.0, 2400), rng.gamma(4.0, 0.4, 2400), rng.gamma(4.0, 0.6, 2400)
     fr[:30] = 30.0                                           # (some frames over 25 ms)
+    wl, cp, gp = rng.gamma(4.0, 3.0, 2400), None, 25.0 + rng.gamma(1.0, 0.5, 2400)
+    cp = wl * rng.uniform(0.6, 1.0, 2400)
+    gp[100:107] = 60.0 + np.arange(7)                        # (seven late frames)
     for k in range(2399):
-        bot.time_note(float(fr[k]), float(ins[k]), float(net[k]))
+        bot.time_note(float(fr[k]), float(ins[k]), float(net[k]), float(wl[k]), float(cp[k]), float(gp[k]))
     C.check(not os.path.exists(os.path.join(tmp, "timing.txt")), "no line before 2,400 frames")
-    bot.time_note(float(fr[2399]), float(ins[2399]), float(net[2399]))
+    bot.time_note(float(fr[2399]), float(ins[2399]), float(net[2399]), float(wl[2399]), float(cp[2399]), float(gp[2399]))
     lines = open(os.path.join(tmp, "timing.txt"), encoding="utf-8").read().splitlines()
     print("      " + lines[-1])
     m = LIVE_LINE.match(lines[-1]) if len(lines) == 1 else None
+    m2 = MORE.search(lines[-1]) if m is not None else None
+    C.check(m2 is not None and m2.start() == m.end(), "the new fields follow the first repository's, at the line's end")
+    if m2 is not None:
+        g2 = [float(x) for x in m2.groups()]
+        off = wl - cp
+        want2 = [np.median(gp), np.percentile(gp, 99), gp.max(), (gp > 50).sum(), np.median(wl), np.percentile(wl, 99), wl.max(),
+                 np.median(cp), np.percentile(cp, 99), np.percentile(off, 99), off.max()]
+        bad2 = [(i, g2[i], round(float(v), 3)) for i, v in enumerate(want2) if abs(g2[i] - float(v)) > 0.005 + 1e-9]
+        C.check(not bad2 and g2[3] == 7, "the time between calls and the brain's wall and CPU times are the frames' own (differ: {})".format(bad2))
     C.check(m is not None, "2,400 frames make one line in the first repository's format")
     if m is not None:
         g = [float(x) for x in m.groups()]
@@ -227,6 +250,31 @@ def main():
             "ratings.json keeps the record across a save and a load, the rows as they were")
     lad.duel = None
     bot.P = dict(run="duel_gru_3_0d", minutes=0, version="3.0d")
+    # ---- botctl's frame hook: a private server's tools only
+    import importlib
+    for pub, want in (("1", False), ("", True)):
+        os.environ["DUEL_PUBLIC"] = pub
+        import botctl as BC
+        BC = importlib.reload(BC)
+        bc = BC.botctl()
+        hooks, cmds = getattr(bc, "hooks", []), getattr(bc, "commands", [])
+        C.check(("frame" in hooks) == want and ("range" in cmds) == want and ("player_loaded" in hooks),
+                "botctl, DUEL_PUBLIC={!r}: frame hook {}, its tools {} (hooks {}, commands {})".format(pub, "frame" in hooks, bool(cmds), hooks, cmds))
+    os.environ.pop("DUEL_PUBLIC", None)
+    # ---- the board's reload: between games only
+    looked = []
+    bc0 = lad.board_check
+    lad.board_check = lambda: looked.append(1)
+    try:
+        for st, want in (("in_progress", 0), ("countdown", 0), ("warmup", 1)):
+            lad.game = types.SimpleNamespace(state=st)
+            lad.next_board = 0.0
+            n0 = len(looked)
+            lad.on_frame()
+            C.check(len(looked) - n0 == want, "ladder looks for a new board in state {}: {}".format(st, "yes" if len(looked) > n0 else "no"))
+    finally:
+        lad.board_check = bc0
+        del lad.game
     # ---- the brain's mind log (server/brain.py MindLog)
     from server import brain as BR
     md = tempfile.mkdtemp(prefix="qlbot2_test_mind_")

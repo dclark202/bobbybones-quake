@@ -19,9 +19,18 @@ ex_3.0_2 at update 260 as rg?
                    default; a spectator connected keeps it; a switch made with nobody on (the server's console) counts from
                    the switch
   the welcome      the version line names the version playing (rg: "a rail specialist"), the next line offers !version rg and default
+  the turn-over    (the server's stalls, 2026-12-19) a map's load closes the playing brain at once (one brain at a time) and settles the
+                   collector there; the frame a new brain becomes ready on asks nothing of it (Bobby stands), the next one plays; the
+                   map file check is said from the brain's own (desc map_check)
+  live.json        the server's state for the box's maintenance jobs, written by the frame (once a second, at a game's start and end):
+                   "warmup" while a person plays outside a real game, "game" while a real game counts down or runs, "warmup" again
+                   with "ended" set once it ended (the game's state still in progress at its end), "idle" with nobody playing; a
+                   whole JSON file every time
   the brains       (unless --no-brains) the plugin's own Brain (server/brain.py under this interpreter) started on Blood Run by a switch
                    to rg and back: each comes ready, its served_bloodrun.json names its run and holds its own save's per-player block
-                   (the seven names where ex_3.0_2's block differs from 3.0d's: DMG_W, UNOWNED_IN_PAY, AIM_LABEL, ...), as the save says"""
+                   (the seven names where ex_3.0_2's block differs from 3.0d's: DMG_W, UNOWNED_IN_PAY, AIM_LABEL, ...), as the save says;
+                   each is ready only once its trace is made and checked (desc warm: trace on) and its map file check made (desc
+                   map_check: on this PC, no game pak: said)"""
 import argparse
 import json
 import os
@@ -35,6 +44,8 @@ PLUG = os.path.join(ROOT, "server", "plugin")
 sys.path.insert(0, ROOT)
 from tests.d30 import common as C  # noqa: E402
 from tests.server import test_server_bugs_plugin as TP  # noqa: E402
+
+DB_WARM_EXTRA = 8                                            # (server/seat.py ServerGame.WARM_EXTRA: the warm-up's frames after the check)
 
 
 class Person(TP.Player):
@@ -266,6 +277,81 @@ def rules_and_records(DB, mq, tmp, saves):
         DB.time.time = real
 
 
+def turnover_and_live(DB, mq, tmp):
+    """(2026-12-19) a map's load, the brain's turn-over frame, live.json"""
+    mq.cvars["mapname"] = "bloodrun"
+    mq.world["state"] = "warmup"
+    bot, bobby, person, spec = make(DB, mq, tmp)
+    frames(bot, mq, 0, 2)
+    old = bot.brain
+    asked = []
+    ask0 = FakeBrain.ask
+
+    def ask_count(self, kind, body, wait=1.0):
+        asked.append(self)
+        return ask0(self, kind, body, wait)
+    FakeBrain.ask = ask_count
+    log0 = len(open(os.path.join(tmp, "duelbot.log")).read().splitlines())
+    try:
+        bot.on_map("bloodrun", "duel")
+        C.check(old.closed and bot.brain is None and bot.next_brain is None and not bot.ready,
+                "a map's load closes the playing brain at once: none open, none ready")
+        bot.next_check = 0.0
+        frames(bot, mq, 2, 1)                                # (the frame starts the new brain)
+        nb = bot.next_brain
+        C.check(nb is not None and bot.brain is None and not asked, "the next frame starts a new brain and asks nothing")
+        nb.desc = None
+        poll0 = nb.poll
+
+        def poll_with_check():
+            ok = poll0()
+            nb.desc["map_check"] = dict(game="ab" * 32, his="ab" * 32, same=True)
+            return ok
+        nb.poll = poll_with_check
+        mq.console.clear()
+        frames(bot, mq, 3, 1)                                # (it becomes ready on this frame)
+        stood = [c for c in mq.console if isinstance(c, tuple) and c[0] == "input"]
+        C.check(bot.ready and bot.brain is nb and not asked and stood and all(c[2:7] == (0, 0, 0, 0, 0) for c in stood),
+                "the frame the brain becomes ready on asks nothing of it and Bobby stands ({} asks, inputs {})".format(len(asked), stood[:1]))
+        frames(bot, mq, 4, 1)
+        C.check(len(asked) == 1 and asked[0] is nb, "the next frame plays: one frame asked of the new brain ({})".format(len(asked)))
+        lines = open(os.path.join(tmp, "duelbot.log")).read().splitlines()[log0:]
+        C.check(any("gc:" in x and "a map's load" in x for x in lines) and any("map file check bloodrun: the game's abababab" in x and
+                                                                                   x.endswith("same") for x in lines),
+                "the collector settled at the map's load; the map file check said from the brain's: {}".format(
+                    [x for x in lines if "gc:" in x or "map file" in x]))
+    finally:
+        FakeBrain.ask = ask0
+    # ---- live.json
+    path = os.path.join(tmp, "live.json")
+
+    def live():
+        bot.idle_check = 0.0
+        frames(bot, mq, 5, 1)
+        return json.load(open(path))
+    mq.world["state"] = "warmup"
+    a = live()
+    C.check(a["state"] == "warmup" and a["map"] == "bloodrun" and abs(a["t"] - time.time()) < 5, "a person plays in warmup: {}".format(a))
+    mq.world["state"] = "countdown"
+    b = live()
+    C.check(b["state"] == "game" and b["since"] >= a["since"], "a real game counts down: {}".format(b))
+    mq.world["state"] = "in_progress"
+    bot.on_game_start({})
+    c = json.load(open(path))
+    C.check(c["state"] == "game", "the game's start writes it at once: {}".format(c))
+    bot.on_game_end({"ABORTED": False})
+    d = json.load(open(path))
+    C.check(d["state"] == "warmup" and d["ended"] > 0 and d["ended"] >= c["since"],
+            "its end (the game's state still in progress) writes it at once: warmup, ended set ({})".format(d))
+    mq.world["state"] = "warmup"
+    person.team = "spectator"
+    bot.on_roster_change()
+    e = live()
+    C.check(e["state"] == "idle" and e["ended"] == d["ended"], "nobody plays: idle, the last end kept ({})".format(e))
+    person.team = "free"
+    bot.on_roster_change()
+
+
 def one_version(DB, mq, tmp):
     os.environ.pop("BOBBY_SAVE_RG", None)
     bot, bobby, person, spec = make(DB, mq, tmp, rg=False)
@@ -301,6 +387,9 @@ def brains(DB, mq, tmp, saves, block_of):
             time.sleep(0.2)
         C.check(bot.ready and bot.desc.get("run") == run, "{}: the brain process came ready in {:.0f} s, its run {}".format(
             key, time.time() - t0, (bot.desc or {}).get("run")))
+        wm, mc = (bot.desc or {}).get("warm") or {}, (bot.desc or {}).get("map_check") or {}
+        C.check(wm.get("trace") == "on" and wm.get("checked") == wm.get("frames", 0) - DB_WARM_EXTRA and ("game" in mc or "error" in mc),
+                "{}: ready once its trace is made and checked ({}) and its map file check made ({})".format(key, wm, mc))
         for _ in range(50):
             if os.path.exists(served):
                 break
@@ -330,6 +419,7 @@ def main():
     import duelbot as DB
     DB._RealBrain = DB.Brain
     rules_and_records(DB, mq, tmp, saves)
+    turnover_and_live(DB, mq, tempfile.mkdtemp(prefix="qlbot2_test_version_turn_"))
     if not a.no_brains:
         from server.seat import save_block
 

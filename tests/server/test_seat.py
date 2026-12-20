@@ -44,6 +44,7 @@ def main():
     cf.score(7, 3)
     C.check(cf.score(7, 5) == 2.0, "outside a real game the score is counted from the clock's start")
     # ---- ServerGame
+    import torch
     g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")
     C.check(g.block == block, "the game's block is the save's own, whole ({} names)".format(sum(len(v) for v in block.values())))
     C.check("aim" not in g.describe() and "aim" not in g.served(), "describe() and served() name no aim level")
@@ -78,7 +79,8 @@ def main():
             its[item_down][6] = int(t[0] * 1000) + 25000
         snap = dict(t=t[0], seats=[seat(0, p0), seat(1, p1)], missiles=[], items_now_ms=int(t[0] * 1000), items=[tuple(x) for x in its],
                     game=dict(t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False))
-        return g.frame(snap, forced=forced)
+        with torch.inference_mode():                         # (as the brain plays a frame: server/brain.py; its load's trace is made so)
+            return g.frame(snap, forced=forced)
     out = frame()
     C.check(out["ms_inputs"] > 0.0 and out["ms_network"] > 0.0,
             "the frame's times: inputs {:.2f} ms, network {:.2f} ms".format(out["ms_inputs"], out["ms_network"]))
