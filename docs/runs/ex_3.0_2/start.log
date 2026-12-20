@@ -1,7 +1,7 @@
 12-17 00:00:21 3.0c's trainer, run ex_3.0_2: START (python = "3.12.7")
-12-17 00:00:22 start30: the game's settings: /home/dac/gh/qlbot2/settings/game.toml (310 names)
-12-17 00:00:22 start30: the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (132 names)
-12-17 00:00:22 start30: the run's file: /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 100 updates, until 2026-12-18 02:00; 0 schedules
+12-17 00:00:22 start30: the game's settings: <repo>/settings/game.toml (310 names)
+12-17 00:00:22 start30: the trainer's settings: <repo>/settings/train30.toml (132 names)
+12-17 00:00:22 start30: the run's file: <repo>/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 100 updates, until 2026-12-18 02:00; 0 schedules
 12-17 00:00:22 start30:   the run's own setting: move_aim = True
 12-17 00:00:22 start30:   the run's own setting: move_aim_cost = 0.01
 12-17 00:00:22 start30:   the run's own setting: aim_dice_memory_ms = 127.0
@@ -16,22 +16,22 @@
 12-17 00:00:22 start30:   the run's own setting: anchor_p = 1.0
 12-17 00:00:22 start30:   the run's own setting: steps = 480
 12-17 00:00:22 start30: SPEC.md: what the code and the settings give
-12-17 00:00:22 start30: the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2
-12-17 00:00:22 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt)
-12-17 00:00:22 start30: the start's save: /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/policy.pt (3.0c's network)
+12-17 00:00:22 start30: the run folder: <repo>/data/runs/duel_gru_ex_3_0_2
+12-17 00:00:22 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_ex302_from_30d/control_30d_end.pt)
+12-17 00:00:22 start30: the start's save: <repo>/data/runs/start_ex302_from_30d/policy.pt (3.0c's network)
 12-17 00:00:22 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
 12-17 00:00:22 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
 12-17 00:00:22 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
-12-17 00:00:22 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (1 files: the league) from /home/dac/gh/qlbot2/data/runs/start_ex302_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
-12-17 00:00:22 start30: LOG /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-17 00:00:22 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (1 files: the league) from <repo>/data/runs/start_ex302_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-17 00:00:22 start30: LOG <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
 12-17 00:00:22 start30: MASK FF
-12-17 00:00:22 start30: COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml
-12-17 00:00:24 trainer started: 1674785, cores FF, log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
-12-17 00:00:24 reaper started: 1675049, watching trainer 1674785; its log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/watch/reaper.log
+12-17 00:00:22 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/ex_3.0_2/run.toml
+12-17 00:00:24 trainer started: 1674785, cores FF, log <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-17 00:00:24 reaper started: 1675049, watching trainer 1674785; its log <repo>/data/runs/duel_gru_ex_3_0_2/watch/reaper.log
 12-17 14:47:39 3.0c's trainer, run ex_3.0_2: START (RESUME) (python = "3.12.7")
-12-17 14:47:41 start30: the game's settings: /home/dac/gh/qlbot2/settings/game.toml (310 names)
-12-17 14:47:41 start30: the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (132 names)
-12-17 14:47:41 start30: the run's file: /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 200 updates, until 2026-12-18 10:00; 0 schedules
+12-17 14:47:41 start30: the game's settings: <repo>/settings/game.toml (310 names)
+12-17 14:47:41 start30: the trainer's settings: <repo>/settings/train30.toml (132 names)
+12-17 14:47:41 start30: the run's file: <repo>/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 200 updates, until 2026-12-18 10:00; 0 schedules
 12-17 14:47:41 start30:   the run's own setting: move_aim = True
 12-17 14:47:41 start30:   the run's own setting: move_aim_cost = 0.01
 12-17 14:47:41 start30:   the run's own setting: aim_dice_memory_ms = 127.0
@@ -46,22 +46,22 @@
 12-17 14:47:41 start30:   the run's own setting: anchor_p = 1.0
 12-17 14:47:41 start30:   the run's own setting: steps = 480
 12-17 14:47:41 start30: SPEC.md: what the code and the settings give
-12-17 14:47:41 start30: the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2
-12-17 14:47:41 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt)
-12-17 14:47:41 start30: the run folder's save: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/policy.pt (3.0c's network)
+12-17 14:47:41 start30: the run folder: <repo>/data/runs/duel_gru_ex_3_0_2
+12-17 14:47:41 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_ex302_from_30d/control_30d_end.pt)
+12-17 14:47:41 start30: the run folder's save: <repo>/data/runs/duel_gru_ex_3_0_2/policy.pt (3.0c's network)
 12-17 14:47:41 start30: the learning rate at the save's minute 29466.44: 1.000 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
 12-17 14:47:41 start30: resume: the run folder's save has learnt 100 run-updates; the trainer continues at run-update 100
 12-17 14:47:41 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
 12-17 14:47:41 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
-12-17 14:47:41 start30: LOG /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-17 14:47:41 start30: LOG <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
 12-17 14:47:41 start30: MASK FF
-12-17 14:47:41 start30: COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml
-12-17 14:47:43 trainer started: 1692442, cores FF, log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
-12-17 14:47:43 reaper started: 1692702, watching trainer 1692442; its log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/watch/reaper.log
+12-17 14:47:41 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/ex_3.0_2/run.toml
+12-17 14:47:43 trainer started: 1692442, cores FF, log <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-17 14:47:43 reaper started: 1692702, watching trainer 1692442; its log <repo>/data/runs/duel_gru_ex_3_0_2/watch/reaper.log
 12-18 07:28:45 3.0c's trainer, run ex_3.0_2: START (RESUME) (python = "3.12.7")
-12-18 07:28:47 start30: the game's settings: /home/dac/gh/qlbot2/settings/game.toml (310 names)
-12-18 07:28:47 start30: the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (132 names)
-12-18 07:28:47 start30: the run's file: /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 300 updates, until 2026-12-19 04:00; 0 schedules
+12-18 07:28:47 start30: the game's settings: <repo>/settings/game.toml (310 names)
+12-18 07:28:47 start30: the trainer's settings: <repo>/settings/train30.toml (132 names)
+12-18 07:28:47 start30: the run's file: <repo>/docs/runs/ex_3.0_2/run.toml: run duel_gru_ex_3_0_2, start data/runs/start_ex302_from_30d, at most 300 updates, until 2026-12-19 04:00; 0 schedules
 12-18 07:28:47 start30:   the run's own setting: move_aim = True
 12-18 07:28:47 start30:   the run's own setting: move_aim_cost = 0.01
 12-18 07:28:47 start30:   the run's own setting: aim_dice_memory_ms = 127.0
@@ -76,15 +76,15 @@
 12-18 07:28:47 start30:   the run's own setting: anchor_p = 1.0
 12-18 07:28:47 start30:   the run's own setting: steps = 480
 12-18 07:28:47 start30: SPEC.md: what the code and the settings give
-12-18 07:28:47 start30: the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2
-12-18 07:28:47 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt)
-12-18 07:28:47 start30: the run folder's save: /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/policy.pt (3.0c's network)
+12-18 07:28:47 start30: the run folder: <repo>/data/runs/duel_gru_ex_3_0_2
+12-18 07:28:47 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_ex302_from_30d/control_30d_end.pt)
+12-18 07:28:47 start30: the run folder's save: <repo>/data/runs/duel_gru_ex_3_0_2/policy.pt (3.0c's network)
 12-18 07:28:47 start30: the learning rate at the save's minute 30319.07: 1.000 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
 12-18 07:28:47 start30: resume: the run folder's save has learnt 200 run-updates; the trainer continues at run-update 200
 12-18 07:28:47 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
 12-18 07:28:47 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
-12-18 07:28:47 start30: LOG /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-18 07:28:47 start30: LOG <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
 12-18 07:28:47 start30: MASK FF
-12-18 07:28:47 start30: COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/ex_3.0_2/run.toml
-12-18 07:28:49 trainer started: 1756596, cores FF, log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/trainer.log
-12-18 07:28:49 reaper started: 1756859, watching trainer 1756596; its log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2/watch/reaper.log
+12-18 07:28:47 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/ex_3.0_2/run.toml
+12-18 07:28:49 trainer started: 1756596, cores FF, log <repo>/data/runs/duel_gru_ex_3_0_2/trainer.log
+12-18 07:28:49 reaper started: 1756859, watching trainer 1756596; its log <repo>/data/runs/duel_gru_ex_3_0_2/watch/reaper.log

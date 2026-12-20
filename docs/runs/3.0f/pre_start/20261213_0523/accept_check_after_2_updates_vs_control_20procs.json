@@ -1,8 +1,8 @@
 {
- "he": "C:\\Users\\dacla\\Documents\\gh\\qlbot2\\data\\runs\\duel_gru_3_0f_accept_20261213_0523\\policy.pt",
- "opp": "C:\\Users\\dacla\\Documents\\gh\\qlbot2\\data\\runs\\start_30f_from_30d\\control_30d_end.pt",
+ "he": "<repo>\\data\\runs\\duel_gru_3_0f_accept_20261213_0523\\policy.pt",
+ "opp": "<repo>\\data\\runs\\start_30f_from_30d\\control_30d_end.pt",
  "played": {
-  "settings": "C:\\Users\\dacla\\Documents\\gh\\qlbot2\\settings\\game.toml",
+  "settings": "<repo>\\settings\\game.toml",
   "player": "his save's block",
   "seat_settings": {
    "he": {

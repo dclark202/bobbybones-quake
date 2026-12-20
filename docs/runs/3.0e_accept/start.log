@@ -1,0 +1,59 @@
+12-11 15:17:43 3.0c's trainer, run 3.0e_accept: START (python = "3.12.7")
+12-11 15:17:47 start30: the game's settings: <repo>\settings\game.toml (318 names)
+12-11 15:17:47 start30: the trainer's settings: <repo>\settings\train30.toml (111 names)
+12-11 15:17:47 start30: the run's file: <repo>\docs\runs\3.0e_accept\run.toml: run duel_gru_3_0e_accept, start data/runs/start_30e_from_30d, at most 2 updates, until 2026-12-11 18:17; 2 schedules
+12-11 15:17:47 start30:   the run's own setting: move_aim = True
+12-11 15:17:47 start30:   the run's own setting: move_aim_cost = 0.01
+12-11 15:17:47 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-11 15:17:47 start30:   the run's own setting: h2_cpay = 1.0
+12-11 15:17:47 start30:   the run's own setting: h2_choice_warm = 0
+12-11 15:17:47 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-11 15:17:47 start30:   the run's own setting: nolgpg_anchor_at = '20,40'
+12-11 15:17:47 start30:   the run's own setting: nolgpg_anchor_p = 0.4
+12-11 15:17:47 start30:   schedule: no_lgpg_p 0.5 -> 0.0 over updates 40 to 60
+12-11 15:17:47 start30:   schedule: lg_dmg_pay 0.25 -> 1.0 over updates 40 to 60
+12-11 15:17:47 start30: SPEC.md: what the code and the settings give
+12-11 15:17:47 start30: the run folder: <repo>\data\runs\duel_gru_3_0e_accept
+12-11 15:17:47 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>\data\runs\start_30e_from_30d\control_30d_end.pt)
+12-11 15:17:47 start30: the start's save: <repo>\data\runs\start_30e_from_30d\policy.pt (3.0c's network)
+12-11 15:17:47 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-11 15:17:47 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-11 15:17:47 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-11 15:17:47 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from <repo>\data\runs\start_30e_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-11 15:17:47 start30:   at run-update 0 (the first rollout): no_lgpg_p = 0.5
+12-11 15:17:47 start30:   at run-update 0 (the first rollout): lg_dmg_pay = 0.25
+12-11 15:17:47 start30: LOG <repo>\data\runs\duel_gru_3_0e_accept\trainer.log
+12-11 15:17:47 start30: MASK C03C3
+12-11 15:17:47 start30: COMMAND <home>\anaconda3\python.exe <repo>\teacher\train\trainer30.py <repo>\docs\runs\3.0e_accept\run.toml
+12-11 15:17:47 trainer started: cmd 32672 (hidden), cores C03C3, log <repo>\data\runs\duel_gru_3_0e_accept\trainer.log
+12-11 15:17:48 reaper started: 30732 (pythonw, hidden), watching trainer 36268; its log <repo>\data\runs\duel_gru_3_0e_accept\watch\reaper.log
+12-11 17:52:55 3.0c's trainer, run 3.0e_accept: START (python = "3.12.7")
+12-11 17:52:59 start30: the game's settings: <repo>\settings\game.toml (318 names)
+12-11 17:52:59 start30: the trainer's settings: <repo>\settings\train30.toml (111 names)
+12-11 17:52:59 start30: the run's file: <repo>\docs\runs\3.0e_accept\run.toml: run duel_gru_3_0e_accept2, start data/runs/start_30e_from_30d, at most 2 updates, until 2026-12-11 20:52; 2 schedules
+12-11 17:52:59 start30:   the run's own setting: move_aim = True
+12-11 17:52:59 start30:   the run's own setting: move_aim_cost = 0.01
+12-11 17:52:59 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-11 17:52:59 start30:   the run's own setting: h2_cpay = 1.0
+12-11 17:52:59 start30:   the run's own setting: h2_choice_warm = 0
+12-11 17:52:59 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-11 17:52:59 start30:   the run's own setting: nolgpg_anchor_at = '20,40'
+12-11 17:52:59 start30:   the run's own setting: nolgpg_anchor_p = 0.4
+12-11 17:52:59 start30:   the run's own setting: pull_floor = 0.1
+12-11 17:52:59 start30:   schedule: no_lgpg_p 0.5 -> 0.0 over updates 60 to 80
+12-11 17:52:59 start30:   schedule: lg_dmg_pay 0.25 -> 1.0 over updates 60 to 80
+12-11 17:52:59 start30: SPEC.md: what the code and the settings give
+12-11 17:52:59 start30: the run folder: <repo>\data\runs\duel_gru_3_0e_accept2
+12-11 17:52:59 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>\data\runs\start_30e_from_30d\control_30d_end.pt)
+12-11 17:52:59 start30: the start's save: <repo>\data\runs\start_30e_from_30d\policy.pt (3.0c's network)
+12-11 17:52:59 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-11 17:52:59 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-11 17:52:59 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-11 17:52:59 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from <repo>\data\runs\start_30e_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-11 17:52:59 start30:   at run-update 0 (the first rollout): no_lgpg_p = 0.5
+12-11 17:52:59 start30:   at run-update 0 (the first rollout): lg_dmg_pay = 0.25
+12-11 17:52:59 start30: LOG <repo>\data\runs\duel_gru_3_0e_accept2\trainer.log
+12-11 17:52:59 start30: MASK C03C3
+12-11 17:52:59 start30: COMMAND <home>\anaconda3\python.exe <repo>\teacher\train\trainer30.py <repo>\docs\runs\3.0e_accept\run.toml
+12-11 17:52:59 trainer started: cmd 36352 (hidden), cores C03C3, log <repo>\data\runs\duel_gru_3_0e_accept2\trainer.log
+12-11 17:53:00 reaper started: 34044 (pythonw, hidden), watching trainer 34060; its log <repo>\data\runs\duel_gru_3_0e_accept2\watch\reaper.log

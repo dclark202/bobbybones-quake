@@ -1,0 +1,35 @@
+settings: <repo>/settings/train30.toml; the run's file: docs/runs/3.0g/replay_small.toml (run duel_gru_3_0g_tiny_h4replay, 0 schedules)
+3.0d: movement-and-aim part ON (cost weight 0.01); holding places OUT; aim dice memory 127.0 ms at the start (scheduled: False); item picker's fight pay h2_cpay 1.0 at the start
+3.0e: the targets that lead nowhere for him this round (ABSENT_TARGET_MASK): OUT
+the run's own clock: run-update 0 at this process's first rollout (0 updates of the run completed before it; the run's length 1); in force there: no schedule
+attention: 918 inputs in 64 tokens (+ a summary): self 1x83, game 1x11, around 1x169, enemy 1x58, others 1x1, believed 1x41, drop 1x8, way 1x28, sound 1x24, ways 1x7, proj 8x12, item 13x7, place 8x9, hold 8x7, stack 1x1, rocket 1x24, emerge 1x1, prefire 3x1, drift 1x1, small 8x14, dodge 1x7, fight22 1x20
+optimizer: its state loaded from opt.pt (--learn-nosync: 0 step counts moved to the host)
+league anchors: 11 (in 24% of the rollouts)
+2.2b tracker: the near ring 51 slots x 144 x 349 (0.01 GB), the in-control ring's own columns 101 slots x 86 (0.00 GB), the history 816 frames (0.00 GB), on the host
+control: the ring of states, 101 slots of 144 x 768 (0.02 GB on the host)
+settings: <repo>/settings/train30.toml; the run's file: docs/runs/3.0g/replay_small.toml (run duel_gru_3_0g_tiny_h4replay, 0 schedules)
+3.0d: movement-and-aim part ON (cost weight 0.01); holding places OUT; aim dice memory 127.0 ms at the start (scheduled: False); item picker's fight pay h2_cpay 1.0 at the start
+3.0e: the targets that lead nowhere for him this round (ABSENT_TARGET_MASK): OUT
+the run's own clock: run-update 0 at this process's first rollout (0 updates of the run completed before it; the run's length 1); in force there: no schedule
+attention: 918 inputs in 64 tokens (+ a summary): self 1x83, game 1x11, around 1x169, enemy 1x58, others 1x1, believed 1x41, drop 1x8, way 1x28, sound 1x24, ways 1x7, proj 8x12, item 13x7, place 8x9, hold 8x7, stack 1x1, rocket 1x24, emerge 1x1, prefire 3x1, drift 1x1, small 8x14, dodge 1x7, fight22 1x20
+optimizer: its state loaded from opt.pt (--learn-nosync: 0 step counts moved to the host)
+league anchors: 11 (in 24% of the rollouts)
+3.0g copies: 24 copy slots of 72 matches (a share 0.3333 of each group of each worker); kinds on: ['weapon', 'fire']; lengths {'weapon': 120, 'fire': 60, 'strafe': 16}
+3.0g critic: new (281 inputs, zero outputs)
+2.2b tracker: the near ring 51 slots x 144 x 349 (0.01 GB), the in-control ring's own columns 101 slots x 86 (0.00 GB), the history 816 frames (0.00 GB), on the host
+control: the ring of states, 101 slots of 144 x 768 (0.02 GB on the host)
+settings: <repo>/settings/train30.toml; the run's file: docs/runs/3.0g/replay_small.toml (run duel_gru_3_0g_tiny_h4replay, 0 schedules)
+3.0d: movement-and-aim part ON (cost weight 0.01); holding places OUT; aim dice memory 127.0 ms at the start (scheduled: False); item picker's fight pay h2_cpay 1.0 at the start
+3.0e: the targets that lead nowhere for him this round (ABSENT_TARGET_MASK): OUT
+the run's own clock: run-update 0 at this process's first rollout (0 updates of the run completed before it; the run's length 1); in force there: no schedule
+attention: 918 inputs in 64 tokens (+ a summary): self 1x83, game 1x11, around 1x169, enemy 1x58, others 1x1, believed 1x41, drop 1x8, way 1x28, sound 1x24, ways 1x7, proj 8x12, item 13x7, place 8x9, hold 8x7, stack 1x1, rocket 1x24, emerge 1x1, prefire 3x1, drift 1x1, small 8x14, dodge 1x7, fight22 1x20
+optimizer: its state loaded from opt.pt (--learn-nosync: 0 step counts moved to the host)
+league anchors: 11 (in 24% of the rollouts)
+3.0g copies: 24 copy slots of 72 matches (a share 0.3333 of each group of each worker); kinds on: ['weapon', 'fire']; lengths {'weapon': 120, 'fire': 60, 'strafe': 16}
+3.0g critic: new (281 inputs, zero outputs)
+2.2b tracker: the near ring 51 slots x 144 x 349 (0.01 GB), the in-control ring's own columns 101 slots x 86 (0.00 GB), the history 816 frames (0.00 GB), on the host
+control: the ring of states, 101 slots of 144 x 768 (0.02 GB on the host)
+ok    real: 7 of 7 compares of the real matches' 96 seats equal to the bit, copies off and on
+ok    same: 84 copies given the real match's own option: 13274 of 13274 seat-frames equal to the bit (1938 kept frames among them; 6 compares ended where the real match left the kept weapon)
+ok    same: kept frames compared (1938)
+0 failure(s)

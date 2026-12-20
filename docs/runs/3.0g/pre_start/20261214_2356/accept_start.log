@@ -1,0 +1,24 @@
+12-14 23:59:34 3.0c's trainer, run 3.0g: START, run file <repo>/docs/runs/3.0g/pre_start/20261214_2356/accept_run.toml (python = "3.12.7")
+12-14 23:59:36 start30: the game's settings: <repo>/settings/game.toml (308 names)
+12-14 23:59:36 start30: the trainer's settings: <repo>/settings/train30.toml (153 names)
+12-14 23:59:36 start30: the run's file: <repo>/docs/runs/3.0g/pre_start/20261214_2356/accept_run.toml: run duel_gru_3_0g_b_accept_20261214_2356, start data/runs/start_30g_b_from_30d, at most 2 updates, until 2026-12-15 02:56; 0 schedules
+12-14 23:59:36 start30:   the run's own setting: move_aim = True
+12-14 23:59:36 start30:   the run's own setting: move_aim_cost = 0.01
+12-14 23:59:36 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-14 23:59:36 start30:   the run's own setting: h2_cpay = 1.0
+12-14 23:59:36 start30:   the run's own setting: h2_choice_warm = 0
+12-14 23:59:36 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-14 23:59:36 start30:   the run's own setting: pull_floor = 0.05
+12-14 23:59:36 start30: SPEC.md: what the code and the settings give
+12-14 23:59:36 start30: the run folder: <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2356
+12-14 23:59:36 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_30g_b_from_30d/control_30d_end.pt)
+12-14 23:59:36 start30: the start's save: <repo>/data/runs/start_30g_b_from_30d/policy.pt (3.0c's network)
+12-14 23:59:36 start30: the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-14 23:59:36 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-14 23:59:36 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-14 23:59:36 start30: copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from <repo>/data/runs/start_30g_b_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+12-14 23:59:36 start30: LOG <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2356/trainer.log
+12-14 23:59:36 start30: MASK FF
+12-14 23:59:36 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/3.0g/pre_start/20261214_2356/accept_run.toml
+12-14 23:59:38 trainer started: 1691386, cores FF, log <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2356/trainer.log
+12-14 23:59:38 reaper started: 1691647, watching trainer 1691386; its log <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2356/watch/reaper.log

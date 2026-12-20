@@ -1,0 +1,45 @@
+prestart of run 3.0g (duel_gru_3_0g_b), 2026-12-14 23:36: the three tests of rule 20 and the check
+results folder: <repo>/docs/runs/3.0g/pre_start/20261214_2336
+no training run is going on this machine
+the pinned interpreter: <repo>/.venv/bin/python
+
+a. the "off = identical" replay tests (<repo>/docs/runs/3.0g/tools.toml):
+   <repo>/.venv/bin/python -m tests.g30.test_copies_exact docs/runs/3.0g/replay_small.toml > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_copies_exact.log
+   tests.g30.test_copies_exact: exit 0 in 119 s (passed): 0 failure(s)
+   <repo>/.venv/bin/python -m tests.g30.test_start_30g --dst data/runs/start_30g_b_from_30d > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_start_30g.log
+   tests.g30.test_start_30g: exit 0 in 75 s (passed): 0 failure(s)
+   <repo>/.venv/bin/python -m tests.f30.test_learner_off_30f > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_learner_off_30f.log
+   tests.f30.test_learner_off_30f: exit 0 in 1 s (passed): 0 failure(s)
+   <repo>/.venv/bin/python -m tests.g30.test_restarts > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_restarts.log
+   tests.g30.test_restarts: exit 0 in 1 s (passed): all passed
+   <repo>/.venv/bin/python -m tests.g30.test_credit > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_credit.log
+   tests.g30.test_credit: exit 0 in 1 s (passed): all passed
+   <repo>/.venv/bin/python -m tests.g30.test_keep_reach > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_replay_test_keep_reach.log
+   tests.g30.test_keep_reach: exit 0 in 1 s (passed): 0 failure(s)
+
+b. the start script's dry run on <repo>/docs/runs/3.0g/run.toml with until = "2026-12-15 02:36" for the dry run, its bytes put back after
+   bash <repo>/tools/train30_start.sh -Run 3.0g -DryRun > <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_real_run_file_dryrun.log
+   exit 0: passed; the run file put back byte for byte: yes
+
+c. two updates at full size: <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_run.toml (run folder <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336)
+   write <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_run.toml: name = "duel_gru_3_0g_b_accept_20261214_2336", updates = 2, until = "2026-12-15 02:36"; every other byte the run file's
+   bash <repo>/tools/train30_start.sh -Run 3.0g -RunFile <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_run.toml -LogFile <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_start.log
+   wait (up to 90 min) for "update 2 done" in <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336/trainer.log, or a Traceback / Error / REFUSED there, or its trainer gone
+   then stop, by their process ids, the test's reaper, its end check and anything else naming duel_gru_3_0g_b_accept_20261214_2336 or <repo>/docs/runs/3.0g/pre_start/20261214_2336/accept_run.toml (the trainer too if it has not exited 15 min after its last update)
+   the start script: exit 0
+     12-14 23:39:34 trainer started: 1687396, cores FF, log <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336/trainer.log
+     12-14 23:39:34 reaper started: 1687658, watching trainer 1687396; its log <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336/watch/reaper.log
+   the test's trainer: fault: Traceback (most recent call last):
+   update 1 (run-update 0): kl 0.00299, played against learner log-probability mean 9.56e-06 largest 0.00361
+
+d. the check of the save after the two updates (<repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336/policy.pt) against the run's control (data/runs/start_30g_b_from_30d/control_30d_end.pt), 200 games as the run's checks play them, --procs 20 on every core
+   (the save after two updates, not the start folder's: the trainer writes the run's own settings into the saves it makes, so this save plays as the run will)
+   not played: the two updates did not pass, so there is no save after them
+
+SUMMARY of the prestart of run 3.0g (20261214_2336); the go is the owner's:
+  replay       passed
+  dry run      passed
+  two updates  FAILED
+  check        not played
+  files: <repo>/docs/runs/3.0g/pre_start/20261214_2336
+  left on disk outside git: the test's run folder <repo>/data/runs/duel_gru_3_0g_b_accept_20261214_2336 (and the checkouts apart named above)

@@ -1,8 +1,8 @@
 {
- "he": "/home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_2_accept_20261216_2238/policy.pt",
- "opp": "/home/dac/gh/qlbot2/data/runs/start_ex302_from_30d/control_30d_end.pt",
+ "he": "<repo>/data/runs/duel_gru_ex_3_0_2_accept_20261216_2238/policy.pt",
+ "opp": "<repo>/data/runs/start_ex302_from_30d/control_30d_end.pt",
  "played": {
-  "settings": "/home/dac/gh/qlbot2/settings/game.toml",
+  "settings": "<repo>/settings/game.toml",
   "player": "his save's block",
   "seat_settings": {
    "he": {

@@ -1,0 +1,9 @@
+ok    the same weights: one network plays the 3.0f parts, the other does not
+ok    the PPO term's value 0.41483065 against 0.41483065; the scores within 0.0e+00
+ok    his memory's gradient within 2.2e-16
+ok    every pi row but fire's and the weapon key's: equal (0.0e+00)
+ok    (a) (3.0g G3, the fade and the hold deleted) the old weapon rows learn: their gradient 2.7e-09 with 3.0f (2.7e-09 without)
+ok    (b) the fire rows: without 3.0f = with 3.0f + the click trigger's copy (1.4e-17)
+ok    (b) the fire head and its row weights: without 3.0f = with 3.0f + the click copy's (3.5e-18)
+ok    the keys' and the aim's heads and rows (11 tensors): equal (0.0e+00)
+0 failure(s)

@@ -1,4 +1,4 @@
-settings: C:\Users\dacla\Documents\gh\qlbot2\settings\train30.toml; the run's file: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (run duel_gru_3_0f_accept_20261213_0427, 1 schedules)
+settings: <repo>\settings\train30.toml; the run's file: <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (run duel_gru_3_0f_accept_20261213_0427, 1 schedules)
 3.0d: movement-and-aim part ON (cost weight 0.01); holding places OUT; aim dice memory 127.0 ms at the start (scheduled: False); item picker's fight pay h2_cpay 1.0 at the start
 3.0e: the targets that lead nowhere for him this round (ABSENT_TARGET_MASK): OUT
 the run's own clock: run-update 0 at this process's first rollout (0 updates of the run completed before it; the run's length 2); in force there: wfade = 1.0
@@ -9,71 +9,71 @@ league anchors: 11 (in 24% of the rollouts)
 control: the ring of states, 101 slots of 10080 x 768 (1.56 GB on the host)
 Process Process-13:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-5:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-16:
 Process Process-4:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-17:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
@@ -81,97 +81,97 @@ Process Process-24:
 Process Process-28:
 Process Process-8:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-14:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-18:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-22:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-9:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
@@ -181,42 +181,42 @@ Process Process-3:
 Process Process-21:
 Process Process-6:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-10:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
@@ -230,214 +230,214 @@ Process Process-26:
 Process Process-2:
 Process Process-30:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-19:
 Process Process-23:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Process Process-29:
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 314, in _bootstrap
     self.run()
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\process.py", line 108, in run
+  File "<home>\anaconda3\Lib\multiprocessing\process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\worker30.py", line 239, in worker
+  File "<repo>\teacher\train\worker30.py", line 239, in worker
     remote.send(dict(
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 206, in send
     self._send_bytes(_ForkingPickler.dumps(obj))
-  File "C:\Users\dacla\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
+  File "<home>\anaconda3\Lib\multiprocessing\connection.py", line 289, in _send_bytes
     ov, err = _winapi.WriteFile(self._handle, buf, overlapped=True)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [WinError 232] The pipe is being closed
 Traceback (most recent call last):
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\trainer30.py", line 25, in <module>
+  File "<repo>\teacher\train\trainer30.py", line 25, in <module>
     main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\trainer30.py", line 19, in main
+  File "<repo>\teacher\train\trainer30.py", line 19, in main
     train(run_path, settings_path)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\train_loop30.py", line 65, in train
+  File "<repo>\teacher\train\train_loop30.py", line 65, in train
     run_ppo_epochs(ctx, u)
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\ppo_epoch30.py", line 225, in run_ppo_epochs
+  File "<repo>\teacher\train\ppo_epoch30.py", line 225, in run_ppo_epochs
     for j_, s_ in f30_shares(ctx, u, chunk).items():   # the value of the joint ratio unchanged, its gradient there times the share
                   ^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\dacla\Documents\gh\qlbot2\teacher\train\ppo_epoch30.py", line 69, in f30_shares
+  File "<repo>\teacher\train\ppo_epoch30.py", line 69, in f30_shares
     cw = L["cfw"][:, chunk].to(ctx.dev)
          ~~~~~~~~^^^^^^^^^^
 RuntimeError: indices should be either on cpu or on the same device as the indexed tensor (cpu)

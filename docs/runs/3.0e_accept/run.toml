@@ -1,0 +1,45 @@
+# (the acceptance test's copy of docs/runs/3.0e/run.toml, untracked: its name and its two updates differ) 3.0e's own file (docs/runs/3.0e/CARD.md; WORKLOG.csv W-118 to W-120): 3.0c's network from 3.0d's end on the carried trainer
+# (teacher/train/trainer30.py). How to start and stop it: START.md beside this file. Built 12-11 (WORKLOG.csv W-119, W-123; card 18 and
+# the clock of 120 updates W-126); not started.
+# The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md rule 6).
+
+[run]
+name = "duel_gru_3_0e_accept2"           # the run folder: data/runs/duel_gru_3_0e_accept (outside git)
+start = "data/runs/start_30e_from_30d"  # 3.0d's end converted to list 30e (teacher/train/make_start_30e.py): policy.pt (3.0e's player block), opt.pt,
+#                                         metrics.jsonl (3.0d's record), snapshots/ (3.0d's league converted, each under its own block)
+updates = 2                             # (the acceptance test: two updates at full size; the run's own file holds 120) ...
+until = "2026-12-11 20:52"              # ... or this local time, whichever comes first: a placeholder in the past, set at the start (START.md);
+#                                         the start script refuses a stop time less than an hour away
+
+[checks]                                # 200 games every check_every (20) updates and at the end (checks/trainer_entry.py)
+control = "data/runs/start_30e_from_30d/control_30d_end.pt"   # 3.0d's end converted to list 30e, under its own saved block (3.0d's values:
+#                                         unmasked, the rocket inputs in hand only, the senses' box, the eleven new inputs unread): the one control
+label = "control_30d_end"
+
+[settings]                              # 3.0e's own values of trainer settings: every value 3.0d ended at, and card 3's
+move_aim = true                         # (3.0d's B) the movement-and-aim part beside the hands, as 3.0d ended
+move_aim_cost = 0.01                    # (3.0d's B) its size cost, as 3.0d ended
+aim_dice_memory_ms = 127.0              # (3.0d's D) the aim's dice memory 3.0d ended at (its schedule's end); written into his saves
+h2_cpay = 1.0                           # (3.0d's F) the item picker's pay is his whole pay, as 3.0d ended (its schedule's end)
+h2_choice_warm = 0                      # (3.0d's F) the item picker is not held still at the start
+lr_warm_start = 28635.88381752173       # the learning rate warms up again from 3.0e's start, as 3.0d's did: 0.1 x lr at the start save's minute (3.0d's
+#                                         end's 'minutes', the clock the trainer goes on from) to the full lr 60 training minutes later (lr_warm)
+nolgpg_anchor_at = "20,40"              # (card 3) his saves at run-updates 20 and 40 kept as fixed opponents that never take lightning or plasma
+nolgpg_anchor_p = 0.4                   # (card 3) the chance a rollout's league opponent is one of them, once one is kept (hand-set by the design session)
+pull_floor = 0.1                        # (card 15; owner 12-11) the slow plan's pull adds pull_g x log(max(plan odds, this)) to his target scores: a
+#                                         target he rarely picks is pushed down at most pull_g x log(0.1), not log(0.01); written into his saves; the
+#                                         control and every league file keep their own 0.01 (rule 10: each save plays its own floor in every seat)
+
+[[schedule]]                            # (card 1; owner W-118, the clock W-125) games without lightning and plasma: 50% held over updates 0 to 60 (the
+name = "no_lgpg_p"                      # from value before its from update), then 50% to none over updates 60 to 80, then none
+from_value = 0.5
+to_value = 0.0
+from_update = 60
+to_update = 80
+
+[[schedule]]                            # (card 2; owner W-118, 12-11: 0.25, dealt only; the clock W-125) lightning's damage pay on the points he deals:
+name = "lg_dmg_pay"                     # 0.25 held over updates 0 to 60, then 0.25 to 1 over updates 60 to 80, then 1
+from_value = 0.25
+to_value = 1.0
+from_update = 60
+to_update = 80

@@ -1,7 +1,7 @@
 12-13 04:47:44 3.0c's trainer, run 3.0f: DRY RUN (python = "3.12.7")
-the game's settings: C:\Users\dacla\Documents\gh\qlbot2\settings\game.toml (314 names)
-the trainer's settings: C:\Users\dacla\Documents\gh\qlbot2\settings\train30.toml (128 names)
-the run's file: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\run.toml: run duel_gru_3_0f, start data/runs/start_30f_from_30d, at most 100 updates, until 2026-12-13 07:27; 1 schedules
+the game's settings: <repo>\settings\game.toml (314 names)
+the trainer's settings: <repo>\settings\train30.toml (128 names)
+the run's file: <repo>\docs\runs\3.0f\run.toml: run duel_gru_3_0f, start data/runs/start_30f_from_30d, at most 100 updates, until 2026-12-13 07:27; 1 schedules
   the run's own setting: move_aim = True
   the run's own setting: move_aim_cost = 0.01
   the run's own setting: aim_dice_memory_ms = 127.0
@@ -11,15 +11,15 @@ the run's file: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\run.toml: run 
   the run's own setting: pull_floor = 0.01
   schedule: wfade 1.0 -> 0.0 over updates 0 to 24
 SPEC.md: what the code and the settings give
-the run folder: C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f
-the checks: every 20 updates and at the end, 20 games a map against control_30d_end (C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30f_from_30d\control_30d_end.pt)
-the start's save: C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30f_from_30d\policy.pt (3.0c's network)
+the run folder: <repo>\data\runs\duel_gru_3_0f
+the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>\data\runs\start_30f_from_30d\control_30d_end.pt)
+the start's save: <repo>\data\runs\start_30f_from_30d\policy.pt (3.0c's network)
 the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
 dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
 dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
-(dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30f_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+(dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from <repo>\data\runs\start_30f_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
   at run-update 0 (the first rollout): wfade = 1.0
-LOG C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f\trainer.log
+LOG <repo>\data\runs\duel_gru_3_0f\trainer.log
 MASK C03C3
-COMMAND C:\Users\dacla\anaconda3\python.exe C:\Users\dacla\Documents\gh\qlbot2\teacher\train\trainer30.py C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\run.toml
-12-13 04:47:48 DRY RUN: every check passed; a start would run, hidden: cmd.exe /c start "" /b /wait /affinity C03C3 C:\Users\dacla\anaconda3\python.exe C:\Users\dacla\Documents\gh\qlbot2\teacher\train\trainer30.py C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\run.toml >> "C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f\trainer.log" 2>&1
+COMMAND <home>\anaconda3\python.exe <repo>\teacher\train\trainer30.py <repo>\docs\runs\3.0f\run.toml
+12-13 04:47:48 DRY RUN: every check passed; a start would run, hidden: cmd.exe /c start "" /b /wait /affinity C03C3 <home>\anaconda3\python.exe <repo>\teacher\train\trainer30.py <repo>\docs\runs\3.0f\run.toml >> "<repo>\data\runs\duel_gru_3_0f\trainer.log" 2>&1

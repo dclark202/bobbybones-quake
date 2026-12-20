@@ -13,7 +13,7 @@ ok    3. his block: the settings file's whole (62 names), AIM_DICE_MEMORY_MS 127
 ok    3. the control's block: 3.0d's end's own, unchanged
 ok    4. opt.pt's groups by name, the trainer's order: ['trk', 'bel', 'trz', 'btok', 'ahead', 'h2', 'wpn', 'move_aim'] (3.0f's own groups are added by the trainer with zero moments)
 ok    4. the group move_aim: 18 weights, the part's outside its version-3 block in its order, every moment its weight's shape; the version-2 row weights at zero moments
-converted /home/dac/gh/qlbot2/data/runs/start_30e_from_30d/control_30d_end.pt -> /tmp/v3replay_j8l5mzc_/start_30f_test.pt
+converted <repo>/data/runs/start_30e_from_30d/control_30d_end.pt -> /tmp/v3replay_j8l5mzc_/start_30f_test.pt
 games played (73 s): exits [0, 0, 0, 0, 0, 0]; work folder /tmp/v3replay_j8l5mzc_
 ok    bloodrun: the converted save with the forcing off against 3.0d's end, 2000 frames of 4 matches: every action, input group, pay, done flag, both sides' final scores and memory to the bit; differences (name: first frame, frames): none
 ok    bloodrun: the lockstep's driving game (3.0d's end) against 3.0d's end alone, 2000 frames: equal on every frame (the converted save stepped beside it disturbs nothing); differences: none

@@ -1,7 +1,7 @@
 12-13 21:34:41 3.0c's trainer, run 3.0g: DRY RUN (python = "3.12.7")
-the game's settings: /home/dac/gh/qlbot2/settings/game.toml (314 names)
-the trainer's settings: /home/dac/gh/qlbot2/settings/train30.toml (141 names)
-the run's file: /home/dac/gh/qlbot2/docs/runs/3.0g/run.toml: run duel_gru_3_0g, start data/runs/start_30g_from_30d, at most 40 updates, until 2026-12-14 00:31; 0 schedules
+the game's settings: <repo>/settings/game.toml (314 names)
+the trainer's settings: <repo>/settings/train30.toml (141 names)
+the run's file: <repo>/docs/runs/3.0g/run.toml: run duel_gru_3_0g, start data/runs/start_30g_from_30d, at most 40 updates, until 2026-12-14 00:31; 0 schedules
   the run's own setting: move_aim = True
   the run's own setting: move_aim_cost = 0.01
   the run's own setting: aim_dice_memory_ms = 127.0
@@ -10,14 +10,14 @@ the run's file: /home/dac/gh/qlbot2/docs/runs/3.0g/run.toml: run duel_gru_3_0g, 
   the run's own setting: lr_warm_start = 28635.88381752173
   the run's own setting: pull_floor = 0.01
 SPEC.md: what the code and the settings give
-the run folder: /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g
-the checks: every 20 updates and at the end, 20 games a map against control_30d_end (/home/dac/gh/qlbot2/data/runs/start_30g_from_30d/control_30d_end.pt)
-the start's save: /home/dac/gh/qlbot2/data/runs/start_30g_from_30d/policy.pt (3.0c's network)
+the run folder: <repo>/data/runs/duel_gru_3_0g
+the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_30g_from_30d/control_30d_end.pt)
+the start's save: <repo>/data/runs/start_30g_from_30d/policy.pt (3.0c's network)
 the learning rate at the save's minute 28635.88: 0.100 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
 dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
 dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
-(dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from /home/dac/gh/qlbot2/data/runs/start_30g_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
-LOG /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g/trainer.log
+(dry run, not done) copy into the run folder: policy.pt, opt.pt, metrics.jsonl and snapshots/ (71 files: the league) from <repo>/data/runs/start_30g_from_30d; write checks.json there, and start.json (the start brings 245 update records: the run's own clock is at run-update 0 before its first rollout)
+LOG <repo>/data/runs/duel_gru_3_0g/trainer.log
 MASK FF
-COMMAND /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/3.0g/run.toml
-12-13 21:34:42 DRY RUN: every check passed; a start would run: setsid taskset FF /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/teacher/train/trainer30.py /home/dac/gh/qlbot2/docs/runs/3.0g/run.toml >> /home/dac/gh/qlbot2/data/runs/duel_gru_3_0g/trainer.log 2>&1
+COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/3.0g/run.toml
+12-13 21:34:42 DRY RUN: every check passed; a start would run: setsid taskset FF <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/3.0g/run.toml >> <repo>/data/runs/duel_gru_3_0g/trainer.log 2>&1

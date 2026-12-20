@@ -1,0 +1,12 @@
+ok    1. the draw's keep and given default to none; the keep is read only under 'if keep is not None and len(keep.rows)' (twice; lines reading it: ['if keep is not None and len(keep.rows):                  # (', 'keep.put(act, wpn_k, np.asarray(fingers.weapon))', 'if keep is not None and len(keep.rows):          # (3.0g H2)', 'keep.held = np.asarray(wpn)[keep.rows] == keep.w'])
+ok    1. an empty Keep changes no action
+ok    1. a Keep replaces his key only where it would leave the weapon (row 2: press nothing, the weapon in his hand), rows not kept untouched
+<repo>/server/minqlx/python/minqlx/__init__.py:6: SyntaxWarning: invalid escape sequence '\.'
+  temp = _re.search("([0-9]+)\.([0-9]+)\.([0-9]+)", __version__)
+ok    2. no module of the checks, the server, the seat runner, the game or tools names the kept weapon or passes a keep or a given choice to a call: none
+ok    3. the only call passing a keep is the trainer's rollout, from ctx.G30: [('teacher/train/rollout_step30.py', [(502, 'frame', 'given'), (502, 'frame', 'keep')])]
+ok    3. ctx.G30 is set by copies30g.setup alone, and none without copy slots
+ok    4. keep_rows keeps the copy slot's seat 2 on rail, marks that frame KEPT with the weapon key concerned, nothing else
+ok    4. keep_rows refuses a real match's seat (a kept weapon on a real match's seat 0)
+ok    5. a kept frame: the weapon key out of the learner's mask [[1.0, 1.0], [1.0, 0.0], [0.0, 1.0]] and of the played joint [[-1.0, -2.0], [-3.0, -3.5], [-4.75, -6.0]]; the value lesson kept there [[1.0, 1.0], [1.0, 1.0], [0.0, 1.0]]
+0 failure(s)

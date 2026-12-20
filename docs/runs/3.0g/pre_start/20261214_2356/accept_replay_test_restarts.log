@@ -1,0 +1,7 @@
+PASS 1. his memory restarted from a stored one at a copy's start (frame 21 after a reset, and frame 0): gru_seq against the frame-by-frame cell, largest difference 0.0e+00 (0.0e+00 by gru_layout)
+PASS 1. a restart on a frame that does not start a stretch is refused
+PASS 2. the brain restarted at a copy's start mid-tick from its source's state and part-gathered tick (shots too): belief.seq against State frame by frame, largest difference 1.8e-07
+PASS 2b. the brain with two copies started on one seat inside one window: the later one's part and state alone, against State frame by frame, largest difference 1.8e-07 (both orders)
+PASS 3b. the item picker with two copies started on one seat inside one segment: each frame's held state against State frame by frame, largest difference 0.0e+00 (both orders)
+PASS 3. the item picker restarted at a copy's start from its source's state: head2_torch.seq's held state each frame reads against State frame by frame, largest difference 0.0e+00
+all passed

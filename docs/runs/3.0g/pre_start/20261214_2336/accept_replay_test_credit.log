@@ -1,0 +1,21 @@
+PASS 1. the gift (rockets, not owned before the copy) is not live: [True, True, True, False]
+PASS 5. the options' values: pay + discount x the critic's value at the end, the long share added (long_c 0.5); the lightning copy's round ended inside: its value its pay alone (0.200)
+PASS 1. weapon moment: the push on each value against the hand computation, largest difference 4.1e-11; the live options' advantages sum to 0.0e+00; keep = keys 0 and 4 (push 2.25e-03, 2.25e-03); the rocket gift's key -0.0e+00; through the weapon key's scores other than the chooser's add 0.0e+00
+PASS 2. click fire moment: the push on each value against the hand computation, largest difference 2.3e-11; the live options' advantages sum to 6.9e-18
+PASS 2. strafe moment: the push on each value against the hand computation, largest difference 2.0e-10; the live options' advantages sum to 5.6e-17
+PASS 1c. g30_credit_form chance (G3's): each value's push p_i x A_k against the hand computation on the three kinds, largest difference 1.4e-11
+PASS 2b. a fire moment where the click trigger does not play: push 0.0e+00, unrouted 1
+PASS 3. the gate on each option's own ratio, both ways (advantages [-0.0032, 0.0044, -0.0012]): [(0, 0.5, 'pushes', 'ok'), (0, 2.0, 'gated', 'ok'), (1, 0.5, 'gated', 'ok'), (1, 2.0, 'pushes', 'ok'), (2, 0.5, 'pushes', 'ok'), (2, 2.0, 'gated', 'ok')]
+PASS 4. the cap: the strafe push 3.407e-04 (before the cap 5.596e-03) = 0.0001 x the usual pay's 3.407e+00 on the strafe output
+PASS 4b. the floor: the losing option (-0.0032) at 0.002 pushed 0.2 x its advantage: largest difference 2.0e-10; counted floored
+PASS 7. before the critic's mark: the term is zero
+PASS 6. the worth lesson: lightning, rail and the rocket gift each its value less the best owned option's (the machine gun's counted): {2: -0.3, 1: -0.16, 0: 1.06}
+PASS the readouts by kind: ['fire', 'strafe', 'weapon']
+PASS 8. the kept rows: the owned copies' kept frames after the given frame (lightning 2..4 on seat 1, rail 2..3 on seat 2), the gift's none: [(2, 1, 2), (3, 1, 2), (4, 1, 2), (2, 2, 1), (3, 2, 1)]
+PASS 8. kept frames: the lightning copy's 3 kept frames each 1.471e-03 on 'press nothing' and its key (A / K / spread / frames; their sum 4.412e-03 = one frame's 4.412e-03); rail (losing) 0.0e+00; the gift 0.0e+00; the moment frame as usual (largest difference 2.0e-10)
+PASS 8. the kept readout: {'rows': 5, 'pushed': 3, 'gated_share': 0.0, 'push': 0.00360219, 'applied': 0.00360219, 'by_weapon': {'rg': {'rows': 2, 'pushed': 0, 'gated': 0}, 'lg': {'rows': 3, 'pushed': 3, 'gated': 0}}}
+PASS 8. the gate on a kept frame's own ratio: frame 3 gated (0.0e+00), frames 2 and 4 unchanged
+PASS 8. chance form on the kept frames: each value's push times his chance of it (largest difference 2.3e-11)
+PASS 9. no main weapon owned: each gift's value less the real play's: {2: 0.3, 1: -0.3, 0: 0.8}
+PASS 9. the real option counted as his own play even if not marked owned
+all passed

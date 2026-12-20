@@ -1,37 +1,37 @@
 prestart of run 3.0f (duel_gru_3_0f), 2026-12-13 04:27: the three tests of rule 20 and the check
-results folder: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427
+results folder: <repo>\docs\runs\3.0f\pre_start\20261213_0427
 no training run is going on this machine
-the pinned interpreter: C:\Users\dacla\anaconda3\python.exe
+the pinned interpreter: <home>\anaconda3\python.exe
 
-a. the "off = identical" replay tests (C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\tools.toml):
-   the checkout of 47a3cf96: C:\Users\dacla\AppData\Local\Temp\claude\s\827362532266\scratchpad\mine_s0b (exists)
-   C:\Users\dacla\anaconda3\python.exe -m tests.f30.test_identical_s0 C:\Users\dacla\AppData\Local\Temp\claude\s\827362532266\scratchpad\mine_s0b > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_identical_s0.log
+a. the "off = identical" replay tests (<repo>\docs\runs\3.0f\tools.toml):
+   the checkout of 47a3cf96: <home>\AppData\Local\Temp\claude\s\827362532266\scratchpad\mine_s0b (exists)
+   <home>\anaconda3\python.exe -m tests.f30.test_identical_s0 <home>\AppData\Local\Temp\claude\s\827362532266\scratchpad\mine_s0b > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_identical_s0.log
    tests.f30.test_identical_s0: exit 1 in 520 s (FAILED): 4 failure(s)
-   C:\Users\dacla\anaconda3\python.exe -m tests.f30.test_cf_dodge_identical > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_cf_dodge_identical.log
+   <home>\anaconda3\python.exe -m tests.f30.test_cf_dodge_identical > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_cf_dodge_identical.log
    tests.f30.test_cf_dodge_identical: exit 0 in 533 s (passed): 0 failure(s)
-   C:\Users\dacla\anaconda3\python.exe -m tests.f30.test_brain30f_identical > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_brain30f_identical.log
+   <home>\anaconda3\python.exe -m tests.f30.test_brain30f_identical > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_brain30f_identical.log
    tests.f30.test_brain30f_identical: exit 0 in 58 s (passed): 0 failure(s)
-   C:\Users\dacla\anaconda3\python.exe -m tests.f30.test_start_30f > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_start_30f.log
+   <home>\anaconda3\python.exe -m tests.f30.test_start_30f > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_start_30f.log
    tests.f30.test_start_30f: exit 0 in 101 s (passed): 0 failure(s)
-   C:\Users\dacla\anaconda3\python.exe -m tests.f30.test_learner_off_30f > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_learner_off_30f.log
+   <home>\anaconda3\python.exe -m tests.f30.test_learner_off_30f > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_replay_test_learner_off_30f.log
    tests.f30.test_learner_off_30f: exit 0 in 2 s (passed): 0 failure(s)
 
-b. the start script's dry run on C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\run.toml with until = "2026-12-13 07:27" for the dry run, its bytes put back after
-   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Users\dacla\Documents\gh\qlbot2\tools\train30_start.ps1 -Run 3.0f -DryRun > C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_real_run_file_dryrun.log
+b. the start script's dry run on <repo>\docs\runs\3.0f\run.toml with until = "2026-12-13 07:27" for the dry run, its bytes put back after
+   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <repo>\tools\train30_start.ps1 -Run 3.0f -DryRun > <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_real_run_file_dryrun.log
    exit 0: passed; the run file put back byte for byte: yes
 
-c. two updates at full size: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (run folder C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427)
-   write C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml: name = "duel_gru_3_0f_accept_20261213_0427", updates = 2, until = "2026-12-13 07:27"; every other byte the run file's
-   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Users\dacla\Documents\gh\qlbot2\tools\train30_start.ps1 -Run 3.0f -RunFile C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml -LogFile C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_start.log
-   wait (up to 90 min) for "update 2 done" in C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427\trainer.log, or a Traceback / Error / REFUSED there, or its trainer gone
-   then stop, by their process ids, the test's reaper, its end check and anything else naming duel_gru_3_0f_accept_20261213_0427 or C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (the trainer too if it has not exited 15 min after its last update)
+c. two updates at full size: <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (run folder <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427)
+   write <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml: name = "duel_gru_3_0f_accept_20261213_0427", updates = 2, until = "2026-12-13 07:27"; every other byte the run file's
+   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <repo>\tools\train30_start.ps1 -Run 3.0f -RunFile <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml -LogFile <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_start.log
+   wait (up to 90 min) for "update 2 done" in <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427\trainer.log, or a Traceback / Error / REFUSED there, or its trainer gone
+   then stop, by their process ids, the test's reaper, its end check and anything else naming duel_gru_3_0f_accept_20261213_0427 or <repo>\docs\runs\3.0f\pre_start\20261213_0427\accept_run.toml (the trainer too if it has not exited 15 min after its last update)
    the start script: exit 0
-     12-13 04:47:53 trainer started: cmd 6760 (hidden), cores C03C3, log C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427\trainer.log
-     12-13 04:47:54 reaper started: 24260 (pythonw, hidden), watching trainer 11568; its log C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427\watch\reaper.log
+     12-13 04:47:53 trainer started: cmd 6760 (hidden), cores C03C3, log <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427\trainer.log
+     12-13 04:47:54 reaper started: 24260 (pythonw, hidden), watching trainer 11568; its log <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427\watch\reaper.log
    the test's trainer: fault: Traceback (most recent call last):
-   stopped 24260 (and 0 below it): C:\Users\dacla\anaconda3\pythonw.exe C:\Users\dacla\Documents\gh\qlbot2\tools\run\reaper.py C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427 --trainer-pid 11568
+   stopped 24260 (and 0 below it): <home>\anaconda3\pythonw.exe <repo>\tools\run\reaper.py <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427 --trainer-pid 11568
 
-d. the check of the save after the two updates (C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427\policy.pt) against the run's control (data/runs/start_30f_from_30d/control_30d_end.pt), 200 games as the run's checks play them, --procs 20 on every core
+d. the check of the save after the two updates (<repo>\data\runs\duel_gru_3_0f_accept_20261213_0427\policy.pt) against the run's control (data/runs/start_30f_from_30d/control_30d_end.pt), 200 games as the run's checks play them, --procs 20 on every core
    (the save after two updates, not the start folder's: the trainer writes the run's own settings into the saves it makes, so this save plays as the run will)
    not played: the two updates did not pass, so there is no save after them
 
@@ -40,5 +40,5 @@ SUMMARY of the prestart of run 3.0f (20261213_0427); the go is the owner's:
   dry run      passed
   two updates  FAILED
   check        not played
-  files: C:\Users\dacla\Documents\gh\qlbot2\docs\runs\3.0f\pre_start\20261213_0427
-  left on disk outside git: the test's run folder C:\Users\dacla\Documents\gh\qlbot2\data\runs\duel_gru_3_0f_accept_20261213_0427 (and the checkouts apart named above)
+  files: <repo>\docs\runs\3.0f\pre_start\20261213_0427
+  left on disk outside git: the test's run folder <repo>\data\runs\duel_gru_3_0f_accept_20261213_0427 (and the checkouts apart named above)

@@ -1,0 +1,263 @@
+{
+ "src": "<repo>/data/runs/duel_gru_3_0d",
+ "dst": "<repo>/data/runs/start_30g_b_from_30d",
+ "saves": {
+  "policy.pt": {
+   "block": "the settings file's (AIM_DICE_MEMORY_MS 127.0, SIDE_TABLES True, COUNTERFACTUALS True)",
+   "minutes": 28635.88381752173,
+   "weights_added": 10,
+   "added": [
+    "ahead.x30f.bias",
+    "ahead.x30f.weight",
+    "belief.shots.bias",
+    "belief.shots.weight",
+    "head2.trk.x30f.bias",
+    "head2.trk.x30f.weight",
+    "head2.xinp.bias",
+    "head2.xinp.weight",
+    "fight22.xin.bias",
+    "fight22.xin.weight"
+   ]
+  },
+  "opt.pt": {
+   "moved": [
+    "enc.0.weight (state 38): (256, 903) -> (256, 914)"
+   ],
+   "added": [
+    "move_aim.wrow.aim_in (state 122): (64, 33) at zero moments, step 0",
+    "move_aim.wrow.fire_in (state 123): (32, 38) at zero moments, step 0",
+    "move_aim.wrow.aim_w (state 124): (9, 96, 97) at zero moments, step 0",
+    "move_aim.wrow.aim_b (state 125): (9, 96) at zero moments, step 0",
+    "move_aim.wrow.fire_w (state 126): (9, 1, 70) at zero moments, step 0",
+    "move_aim.wrow.fire_b (state 127): (9, 1) at zero moments, step 0"
+   ],
+   "names": [
+    "trk",
+    "bel",
+    "trz",
+    "btok",
+    "ahead",
+    "h2",
+    "wpn",
+    "move_aim"
+   ]
+  },
+  "control_30d_end.pt": {
+   "block": "its own (3.0d's)"
+  },
+  "snapshots/anchor_13b.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_15a.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_16a.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_20e.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_21c.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_21d.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_22a90.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_22e.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_b11.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_b12d.pt": {
+   "block": "its own"
+  },
+  "snapshots/anchor_v060_end.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27109.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27134.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27159.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27185.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27210.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27237.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27263.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27288.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27313.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27339.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27365.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27392.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27418.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27444.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27465.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27485.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27512.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27538.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27564.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27589.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27614.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27641.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27667.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27693.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27719.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27745.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27772.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27797.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27823.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27848.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27874.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27900.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27926.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27952.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_27978.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28003.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28052.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28076.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28099.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28123.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28147.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28172.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28196.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28221.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28245.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28269.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28293.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28318.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28342.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28366.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28390.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28414.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28439.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28463.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28487.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28511.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28536.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28561.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28585.pt": {
+   "block": "its own"
+  },
+  "snapshots/snap_28609.pt": {
+   "block": "its own"
+  }
+ },
+ "metrics_lines": 245
+}

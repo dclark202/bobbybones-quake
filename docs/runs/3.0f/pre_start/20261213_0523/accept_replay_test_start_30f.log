@@ -12,8 +12,8 @@ ok    3. his block: the settings file's whole (62 names), AIM_DICE_MEMORY_MS 127
 ok    3. the control's block: 3.0d's end's own, unchanged
 ok    4. opt.pt's groups by name, the trainer's order: ['trk', 'bel', 'trz', 'btok', 'ahead', 'h2', 'wpn', 'move_aim'] (3.0f's own groups are added by the trainer with zero moments)
 ok    4. the group move_aim: 18 weights, the part's outside its version-3 block in its order, every moment its weight's shape; the version-2 row weights at zero moments
-converted C:\Users\dacla\Documents\gh\qlbot2\data\runs\start_30e_from_30d\control_30d_end.pt -> C:\Users\dacla\AppData\Local\Temp\v3replay_peq5b4pu\start_30f_test.pt
-games played (98 s): exits [0, 0, 0, 0, 0, 0]; work folder C:\Users\dacla\AppData\Local\Temp\v3replay_peq5b4pu
+converted <repo>\data\runs\start_30e_from_30d\control_30d_end.pt -> <home>\AppData\Local\Temp\v3replay_peq5b4pu\start_30f_test.pt
+games played (98 s): exits [0, 0, 0, 0, 0, 0]; work folder <home>\AppData\Local\Temp\v3replay_peq5b4pu
 ok    bloodrun: the converted save with the forcing off against 3.0d's end, 2000 frames of 4 matches: every action, input group, pay, done flag, both sides' final scores and memory to the bit; differences (name: first frame, frames): none
 ok    bloodrun: the lockstep's driving game (3.0d's end) against 3.0d's end alone, 2000 frames: equal on every frame (the converted save stepped beside it disturbs nothing); differences: none
 ok    bloodrun: lockstep, 16000 seat-frames: the converted save's memory equal to 3.0d's on every one (bad 0); its 145 scores equal on every seat-frame not forced off (bad 0), and on the 1336 forced-off ones every score but the fire output's two (bad 0); its actions equal but the fire on forced-off seat-frames (bad 0), the fire there never drawn (bad 0); click kind by weapon (bad 0)
