@@ -5,6 +5,19 @@ from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 class GameSetupArenaPart:
     """seat, engine, map, item, route, and body initialization helpers"""
 
+    def books_unread(self):
+        """(W-243) nothing reads the training's books of this game (the server: server/seat.py ServerGame): training_books False. The
+        game then does not make what only training reads: the trainer's labels (the item rule's lesson intent_teach and its silences,
+        the openings', the movement and weapon teachers' teach), the counterfactual key sets (key_set), the pay booked for the way
+        (_step_way_pay's tail: way_gained, the trip's pay and its giving back, the speed and pace pay), the counters only the
+        trainer's readouts read (stats: the brain's readers and its place error, the aim's, the pads' belief, ex_3.0_2's columns,
+        the way's and the targets', the small items' passes SM_PASS with its sm_open and sm_took), the lists of what he perceived
+        (game/events.py) and the item rows (game/item_rows.py): the student's, read by nothing here (both UNKEPT). Every number his
+        inputs, his network and his play read is the same (tests/server/test_frame_trims.py "the training's books")"""
+        import events as EV_
+        self.training_books = False
+        self.item_rows = EV_.UNKEPT
+
     def _setup_seats(self, su):
         """The seats: matches, players and groups (each player's group, the others in it, the enemy he attends to), and what each
         knows of the others (in view, noticed, last known place, seconds since seen), the damage dealt to each, whose shot and pain
@@ -264,6 +277,7 @@ class GameSetupArenaPart:
         self._weapon_readouts_setup(su)                      # (3.0e) the weapon readouts' counters (game/weapon_readouts.py)
         self.rows_read = True                                # (W-230) observe() makes the weapon side (game_inputs.ROWS_GROUP, the weapon rows,
         #                                                      the side tables): something reads it (training, the checks); the server sets it
+        self.training_books = True                           # (W-243) the game keeps what only training reads; the server sets it off: books_unread()
         self._fight_readouts_setup(su)                       # (3.0d-rr) the fight readouts' counters (game/fight_readouts.py)
 
     def _setup_routes(self, su):

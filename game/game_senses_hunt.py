@@ -115,7 +115,8 @@ class GameSensesHuntPart:
         own = np.where(is_hp, self.hp[None, :], self.armor[None, :])
         gives = (np.minimum(np.maximum(flat["cap"].astype(own.dtype)[:, None] - own, 0.0), flat["amount"][:, None] * n_up) / 50.0
                  ).astype(np.float32)
-        if SM_PASS:                                          # (SM_PASS, a counter) by the truth, not by what he knows
+        if SM_PASS and self.training_books:                  # (SM_PASS, a counter) by the truth, not by what he knows (W-243: a training
+            #                                                  book: sm_open and sm_took feed the counter alone)
             if self.sm_open is None or self.sm_open.shape != (len(places), n_seats):
                 self.sm_open, self.sm_took = np.zeros((len(places), n_seats), bool), np.zeros((n_seats, len(places)), bool)
             group_size = self._others_arr().shape[1] + 1
@@ -230,7 +231,8 @@ class GameSensesHuntPart:
         if not self.route_item:
             return
         self._belief_items()
-        self._pad_bel_count()                                # (3.0g H3: his belief of the big three's pads against the truth, counted)
+        if self.training_books:                              # (W-243: a counter of the trainer's readouts)
+            self._pad_bel_count()                            # (3.0g H3: his belief of the big three's pads against the truth, counted)
 
     def _belief_items(self):
         """ITEM_BELIEF: the route items' belief (bel_t) this frame: an item taken heard within earshot, the items' places looked at"""

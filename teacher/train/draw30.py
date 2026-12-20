@@ -58,6 +58,7 @@ ACTION_DIMS = TP.ACTION_DIMS
 DRAW_SITES = tuple("seat draw: output {}".format(i) for i in range(len(ACTION_DIMS)))   # (3.0g G1a: the seats' dice, by site)
 BODY_SITE, LEAN_SITE, FIRE_SITE = "seat draw: the body keys' coupling", "seat draw: the aim leans", "seat draw: fire's coupling"
 HELD_SITES = ("seat draw: the held target's Gumbel numbers", "seat draw: the held draw on")
+ZOOM_HEAD, ZOOM_SURE = 8, 100.0                              # (W-243) the zoom's output; how far below "off" its "on" makes "off" certain
 OFFS = tuple(int(x) for x in np.concatenate([[0], np.cumsum(ACTION_DIMS)]))
 TURN_SL, PITCH_SL, FIRE_SL = slice(OFFS[3], OFFS[4]), slice(OFFS[4], OFFS[5]), slice(OFFS[5], OFFS[6])
 
@@ -100,13 +101,17 @@ class Group:
     """one network's rows in the frame (see the module's note). rows: LongTensor [n] of the frame's seats; plays: BoolTensor [n], the rows
     whose draws are played (every seat of the frame is played by exactly one group). draws_read False (W-230: the server's seat of the
     person, server/seat.py NullSide, whose post() throws its outputs away): step 1's draws of this group are not made, its outputs 0
-    (and what steps 4 and 5 make of them on its rows); every other seat's numbers are the same, its dice being its own (no stream)"""
+    (and what steps 4 and 5 make of them on its rows); every other seat's numbers are the same, its dice being its own (no stream).
+    unread (W-243): the outputs of step 1 whose draw its caller puts its own value in on every row of the group (checks/torch_seats.py
+    TorchSide.post: the target where the held draw is on for every row, the legs' switch where NO_SWITCH), not drawn where no
+    log-probability is read (their columns 0 until the caller's value)"""
 
-    def __init__(self, logits, z, part, rows, plays, keep_share, f30=None, draws_read=True):
+    def __init__(self, logits, z, part, rows, plays, keep_share, f30=None, draws_read=True, unread=()):
         self.logits, self.z, self.part = logits, z, part
         self.rows, self.plays, self.r = rows, plays, float(keep_share)
         self.f30 = f30                                       # (3.0f) what the network's step left (Policy.f30) where its side part plays
         self.draws_read = bool(draws_read)
+        self.unread = tuple(int(i) for i in unread)          # (W-243) outputs whose draw the caller overwrites on every row (log_probs False only)
         self.act = self.own = self.ds = self.lps = self.base = None
 
     @property
@@ -129,16 +134,33 @@ def fire_couple(f0, p0, p1, u):
     return torch.where(up_, torch.ones_like(f0), torch.where(dn_, torch.zeros_like(f0), f0))
 
 
-def draw_outputs(logits, dice):
+def draw_outputs(logits, dice, skip=()):
     """(3.0g G1a) every output of rows' scores drawn [n, 13]: output i's option with the largest log-chance (its softmax, in float64) plus
     the seat's Gumbel number of site DRAW_SITES[i] and that option (dice: game/dice.py SeatDice of the rows). An exact draw of each
-    output's odds (the Gumbel-max rule); an option with no odds is never drawn"""
-    out = []
-    gs = dice.gumbels(DRAW_SITES, ACTION_DIMS)                # (W-230: every output's Gumbel numbers from one hash, each equal to the bit
-    for i in range(len(ACTION_DIMS)):                        # to dice.gumbel(DRAW_SITES[i], its options))
+    output's odds (the Gumbel-max rule); an option with no odds is never drawn. skip (W-243): outputs not drawn, their column 0 (each
+    other output's draw the same to the bit: its Gumbel numbers are its own site's, dice.gumbels of the drawn ones alone)"""
+    live = [i for i in range(len(ACTION_DIMS)) if i not in skip]
+    gs = dice.gumbels(tuple(DRAW_SITES[i] for i in live), tuple(ACTION_DIMS[i] for i in live))   # (W-230: every drawn output's Gumbel
+    out = {}                                                 # numbers from one hash, each equal to the bit to dice.gumbel(DRAW_SITES[i], its options))
+    for j, i in enumerate(live):
         sl = logits[:, OFFS[i]:OFFS[i + 1]]
-        out.append((torch.log_softmax(sl.double(), -1) + gs[i].to(sl.device)).argmax(-1))
-    return torch.stack(out, -1)
+        out[i] = (torch.log_softmax(sl.double(), -1) + gs[j].to(sl.device)).argmax(-1)
+    if len(live) == len(ACTION_DIMS):
+        return torch.stack([out[i] for i in live], -1)
+    zero = torch.zeros(logits.shape[0], dtype=torch.long, device=logits.device)
+    return torch.stack([out.get(i, zero) for i in range(len(ACTION_DIMS))], -1)
+
+
+def unread_outputs(g, log_probs):
+    """(W-243) the outputs of group g whose draw in step 1 nothing reads, where no log-probability is read: turn and pitch (step 4 puts
+    the aim dice's steps in their columns on every row), the zoom where its scores make "off" certain (its "on" at least ZOOM_SURE
+    below "off": the Gumbel numbers of the seats' dice differ by less than 42 (ln 2**54 + ln ln 2**54), so "off" is drawn whatever they
+    are: the network's zoom mask, teacher/torch_policy.py out_, puts it 10,000 below) and the group's own unread (its caller's)"""
+    if log_probs:
+        return ()
+    zl = g.logits[:, OFFS[ZOOM_HEAD]:OFFS[ZOOM_HEAD + 1]]
+    zoom = (ZOOM_HEAD,) if bool((zl[:, 1].double() - zl[:, 0].double() <= -ZOOM_SURE).all()) else ()
+    return (3, 4) + zoom + g.unread
 
 
 def held(dice, k):
@@ -187,7 +209,7 @@ def frame(groups, fingers, who, lean, reset, dice, turn_table, pitch_table, log_
             g.base = g.logits                                # (3.0f: the scores before the keys' add, re-scored in 3b)
             g.logits = g.part.with_keys(g.logits, g.z)
         if g.draws_read:
-            g.act = draw_outputs(g.logits, dice.rows(g.rows))
+            g.act = draw_outputs(g.logits, dice.rows(g.rows), skip=unread_outputs(g, log_probs))
         else:                                                # (W-230: a group whose draws nobody reads: not drawn, its outputs 0)
             g.act = torch.zeros((g.logits.shape[0], len(ACTION_DIMS)), dtype=torch.long, device=g.logits.device)
         g.own = g.act.clone()

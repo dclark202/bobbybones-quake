@@ -224,9 +224,9 @@ def unread_child(save, root, read, forced, path, frames=300):
     snaps, (seed, mp, run) = recorded(root, frames)
     draw0, drawn = D.draw_outputs, [0]
 
-    def spy(logits, dice):
+    def spy(logits, dice, skip=()):
         drawn[-1] += int(logits.shape[0])
-        return draw0(logits, dice)
+        return draw0(logits, dice, skip=skip)
     D.draw_outputs = spy
     g = SE.ServerGame(save, mp, seed=seed, run=run)
     drawn.pop()                                              # (the load's own warm-up game, ServerGame.warm_up: not a recorded frame)

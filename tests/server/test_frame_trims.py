@@ -31,6 +31,28 @@ them? Every comparison is to the bit, against the code before the trims (its for
                        over 300 frames of a recorded 3.0d game (tests/server/test_server_bugs.py RECORDED), forced and free, his
                        actions, logits, command, memory, item picker's state, lean and every other array of the game equal to the bit
                        with the weapon side made and not
+  the training's books (W-243) game/game_setup_arena.py books_unread (the server's: server/seat.py ServerGame): training_books False, the
+                       game makes none of what only training reads (the item rule's lesson and its silences, the openings', the
+                       teachers' labels, the counterfactual key sets, the way's pay, the trainer's counters, the lists and the item
+                       rows, game/events.py UNKEPT); teacher/train/draw30.py unread_outputs: where no log-probability is read, turn
+                       and pitch (step 4's), the zoom where "off" is certain, the target where the held draw is on and the legs'
+                       switch with NO_SWITCH (TorchSide.unread_outputs) are not drawn. Over 300 recorded frames of the server (3.0d
+                       and the rail exploiter, forced and free), every number he plays (actions, logits, command, inputs, memory,
+                       item picker's state, lean, and every array of the game but the books') equal to the bit to the frames played
+                       with the books kept and every output drawn; the books do differ (the trim does something), the lists are
+                       not kept, the outputs left out are; draw_outputs' drawn outputs equal to the bit with and without the others
+                       drawn, and the zoom drawn where its "off" is not certain; (checks/torch_seats.py ticks_next) the item picker's
+                       pads (a 3.0f side's f30_in pad) made only for the brain's tick, the one frame pre() reads them, and every
+                       number equal to the bit to the frames with them made every frame
+  the delay lines, the zero drift, the absent targets (W-243)   game/game_hand.py _evd: each row read from its frame of the line
+                       without stacking the line, equal to the bit to the old stack-and-pick (kept here) over 2,500 calls of lines
+                       of each dtype the game keeps (float32, float64, bool, int64, [n] and [n, k]), a line whose dtype or shape changed
+                       between frames, and a call of fewer rows than seats (those two by the old path); _drift (the speed and range
+                       errors' drift): at scale 0 the site not drawn (game_dice dice_skip: its counts raised as the draw would, the
+                       next draw of the site equal) and the value equal to the bit to the old formula's, with +0,
+                       -0 (drawn there: the old sum's sign follows the draw's) and other kept values; at a scale above 0 drawn and
+                       equal; game/game_targets_route.py target_absent: equal to the old formula on the server's game, made again
+                       when intent_gi or intent_more change, a new array every call
   the small items      game/game_senses_hunt.py _in_small_items (the places, the counter SM_PASS, the slots: every place and slot at once),
                        _sm_update's and _belief_items' looks at the items' places (every item at once, one call of the sight): on Blood
                        Run, Aerowalk and Campgrounds (a child process a map), six seats (the sight by the box ray on three of Blood Run's and all of Aerowalk's, by
@@ -238,7 +260,8 @@ def test_unread_group(env):
         same = (bits_equal(o1["act"][0], o0["act"][0]) and bits_equal(o1["lean"][0], o0["lean"][0]) and bits_equal(o1["keys"][0], o0["keys"][0])
                 and bits_equal(o1["groups"][0].logits, o0["groups"][0].logits) and bits_equal(o1["groups"][0].own, o0["groups"][0].own))
         zero_null = zero_null and bool((o0["groups"][1].act == 0).all())
-        drawn_null = drawn_null and bits_equal(o1["groups"][1].act[0], D.draw_outputs(o1["groups"][1].logits, dc.rows(torch.tensor([1])))[0])
+        g1 = o1["groups"][1]                                 # (W-243: its draws but for the outputs nothing reads, draw30.unread_outputs)
+        drawn_null = drawn_null and bits_equal(g1.act[0], D.draw_outputs(g1.logits, dc.rows(torch.tensor([1])), skip=D.unread_outputs(g1, False))[0])
         if not same:
             bad.append(k)
     C.check(not bad, "the server's shape, {} frames: his actions, keys that will play, leans, final scores and own draws equal to the bit with "
@@ -443,6 +466,264 @@ def test_rows(save, save_rg, root, frames=300):
                 "{}: {} of {} frames of the recorded game ({}, seed {}) without the weapon side equal to the bit to the frames with it (seat "
                 "0's actions, logits, command, inputs, memory, item picker's state, lean, and every other array of the game: {})".format(
                     nm, sum(same), len(same), off["map"], off["seed"], len(off["res"][0]["env"]) if off["res"] else 0))
+
+
+# ---------------------------------------------------------------------------------------------------------------- the training's books
+BOOKS = ("intent_teach", "intent_best", "intent_paid", "intent_fast", "pace_g", "_speed_run_pay_now", "key_set", "teach", "rule_tn",
+         "rule_big", "op_lab", "op_sp", "op_st", "op_lt", "op_av", "op_big", "brain_tick", "sm_open", "sm_took")   # (the arrays only training reads)
+
+
+def books_child(save, root, kept, forced, path, frames=300):
+    """(a child process: one ServerGame a process) the recorded frames played as the server plays them (kept False: no training books,
+    the unread outputs not drawn) or with the books kept and every output drawn (kept True: the code before W-243); every frame's numbers
+    of seat 0 and every array of the game, pickled to path"""
+    import hashlib
+    import pickle
+    import numpy as np
+    import torch
+    from server import seat as SE
+    from tests.server.test_server_bugs import recorded
+    snaps, (seed, mp, run) = recorded(root, frames)
+    g = SE.ServerGame(save, mp, seed=seed, run=run)          # (first: the game loads the settings under the save's block)
+    from item_rows import ItemRows
+    from teacher.train import draw30 as D
+    from checks import torch_seats as TS
+    skipped = {}
+    pads = dict(tick=0, on_tick=0, off_tick=0)               # (the brain's ticks; the frames the item picker's pads were made, at a tick
+    pre0 = TS.TorchSide.pre                                  # and not)
+
+    def pre(self_, *a_, **k_):
+        given = getattr(self_, "f30_in", None) is not None and self_.f30_in.get("pad") is not None
+        out_ = pre0(self_, *a_, **k_)
+        tick = self_.gv % int(self_.BEL_L["every"]) == 0
+        pads["tick"] += int(tick)
+        pads["on_tick" if tick else "off_tick"] += int(given)
+        return out_
+    TS.TorchSide.pre = pre
+    if kept:                                                 # (the books kept from the first played frame, as the code before W-243)
+        g.env.books_unread = lambda: None                    # (a new session's reset_session() does not turn them off again)
+        g.env.training_books = True
+        g.env.item_rows = ItemRows(g.env)
+        D.unread_outputs = lambda g_, log_probs: ()
+        TS.TorchSide.ticks_next = lambda self_: True         # (the pads made every frame)
+    else:
+        f0 = D.unread_outputs
+
+        def counted(g_, log_probs):
+            out = f0(g_, log_probs)
+            for i in out:
+                skipped[i] = skipped.get(i, 0) + 1
+            return out
+        D.unread_outputs = counted
+
+    def h(v):
+        v = np.ascontiguousarray(v)
+        return hashlib.blake2b(v.tobytes() + str(v.dtype).encode() + str(v.shape).encode(), digest_size=12).hexdigest()
+
+    def th(t):
+        return None if t is None else h(t.detach().cpu().numpy())
+    res = []
+    for s, a in snaps:
+        with torch.inference_mode():
+            out = g.frame(s, forced=a if forced else None)
+        env_h = {k: h(v) for k, v in vars(g.env).items() if isinstance(v, np.ndarray) and v.dtype != object and k not in ("legs_x", "legs_xok")}
+        res.append(dict(a=out["a"].copy(), logits=None if out["logits"] is None else out["logits"].copy(), cmd=repr(out["cmd"]),
+                        h=th(g.side.h), h2s=th(g.side.H2S.s), bs=th(g.side.BS.s), lean=th(g.drv.lean[0]), obs=h(g.drv.last[0]["obs"]),
+                        xl=h(g.drv.last[0]["xl"]), env=env_h))
+    with open(path, "wb") as f:
+        import events as EV
+        pickle.dump(dict(res=res, seed=seed, map=mp, books=bool(g.env.training_books), lists=EV.keeper(g.env) is not EV.UNKEPT,
+                         rows=type(g.env.item_rows).__name__, skipped=skipped, pads=pads, f30=bool(getattr(g.side, "f30", False))), f)
+
+
+def test_draw_outputs_skip():
+    """draw_outputs with outputs left out: the drawn ones equal to the bit to the full draw's, the left-out ones 0; unread_outputs leaves the
+    zoom out only where its "off" is certain"""
+    import torch
+    from dice import SeatDice
+    from teacher.train import draw30 as D
+    torch.manual_seed(5)
+    n = 64
+    lg = torch.randn(n, sum(D.ACTION_DIMS)) * 3.0
+    zo = D.OFFS[D.ZOOM_HEAD]
+    lg[:, zo], lg[:, zo + 1] = 0.0, -1e4                     # (the network's zoom mask)
+    dice = SeatDice.made(n, 11, frame=7)
+    full = D.draw_outputs(lg, dice)
+    skip = (3, 4, 8, 10, 11)
+    part = D.draw_outputs(lg, dice, skip=skip)
+    keep = [i for i in range(len(D.ACTION_DIMS)) if i not in skip]
+    g = D.Group(lg, torch.zeros(n, 512), None, torch.arange(n), torch.ones(n, dtype=torch.bool), 0.5, unread=(10, 11))
+    lg2 = lg.clone()
+    lg2[0, zo + 1] = -99.0                                  # ("on" 99 below "off": not certain)
+    g2 = D.Group(lg2, torch.zeros(n, 512), None, torch.arange(n), torch.ones(n, dtype=torch.bool), 0.5)
+    C.check(bool((part[:, keep] == full[:, keep]).all()) and bool((part[:, list(skip)] == 0).all()) and bool((full[:, 8] == 0).all())
+            and D.unread_outputs(g, False) == (3, 4, 8, 10, 11) and D.unread_outputs(g, True) == () and D.unread_outputs(g2, False) == (3, 4),
+            "draw_outputs: the drawn outputs equal to the bit with outputs {} left out ({} rows), those 0; unread_outputs: {} with the zoom mask, "
+            "{} with log-probabilities, {} where the zoom's 'on' is 99 below 'off'".format(skip, n, D.unread_outputs(g, False),
+                                                                                       D.unread_outputs(g, True), D.unread_outputs(g2, False)))
+
+
+def ref_evd(H_, rows, x):
+    """game/game_hand.py _evd's pick before W-243 (the line H_ as kept, its newest entry x)"""
+    import numpy as np
+    x_ = np.asarray(x)
+    return np.stack(H_, 0)[rows, np.arange(len(x_))].astype(x_.dtype)
+
+
+def test_evd_drift_absent(env):
+    import types
+    import numpy as np
+    import game_hand as GH
+    rng = np.random.default_rng(43)
+    me = types.SimpleNamespace(evd_hist={}, _delay_history_frames=7, _sight_delay_rows=np.array([6, 2], np.int64))
+    me._evd = types.MethodType(GH.GameHandPart._evd, me)
+    ref_hist, same, calls, slow = {}, 0, 0, 0
+
+    def make(kind, n):
+        if kind == "f32":
+            v = rng.normal(size=(n, 3)).astype(np.float32)
+            v[rng.random(v.shape) < 0.1] = -0.0
+            return v
+        if kind == "f64":
+            return rng.normal(size=n)
+        if kind == "bool":
+            return rng.random((n, 2)) < 0.5
+        return rng.integers(-5, 5, size=n)
+    for t in range(500):
+        me._sight_delay_rows = rng.integers(0, 7, size=2)
+        for kind in ("f32", "f64", "bool", "i64"):
+            x = make(kind, 2)
+            ref_hist.setdefault(kind, []).append(np.array(x, copy=True))
+            H_ = ref_hist[kind]
+            while len(H_) > 7:
+                H_.pop(0)
+            while len(H_) < 7:
+                H_.insert(0, H_[0])
+            want = ref_evd(H_, me._sight_delay_rows, x)
+            got = me._evd(kind, x)
+            same += int(bits_equal(got, want) and got.flags.c_contiguous)
+            calls += 1
+        x = make("f32", 2) if t % 3 else make("f64", 2)[:, None].repeat(3, 1)   # (a line whose dtype changes)
+        ref_hist.setdefault("mix", []).append(np.array(x, copy=True))
+        H_ = ref_hist["mix"]
+        while len(H_) > 7:
+            H_.pop(0)
+        while len(H_) < 7:
+            H_.insert(0, H_[0])
+        same += int(bits_equal(me._evd("mix", x), ref_evd(H_, me._sight_delay_rows, x)))
+        calls += 1
+        slow += int(any(h.dtype != x.dtype for h in H_))
+    me2 = types.SimpleNamespace(evd_hist={}, _delay_history_frames=3, _sight_delay_rows=np.array([0, 2], np.int64))
+    one_row = False
+    try:
+        GH.GameHandPart._evd(me2, "one", np.ones((1, 2), np.float32))   # (one row, two seats: the old pick broadcast it to two)
+        one_row = GH.GameHandPart._evd(me2, "one", np.ones((1, 2), np.float32)).shape == (2, 2)
+    except Exception:
+        one_row = False
+    C.check(same == calls and slow > 50 and one_row,
+            "_evd: {} of {} calls equal to the bit to the old stack-and-pick (C-contiguous), {} by the old path (a line whose dtype changed); "
+            "fewer rows than seats: the old path's broadcast ({})".format(same, calls, slow, one_row))
+    drawn, skipped = [], []
+
+    def draw():
+        d = rng.normal(size=4)
+        drawn.append(d)
+        return d
+    ok_ = True
+    for kept in (np.zeros(4, np.float32), np.array([0.5, -0.25, 1e-40, 3.0], np.float32), np.array([0.0, -0.0, 1.0, -0.0], np.float32)):
+        for sc in (0.0, 0.07):
+            n0, s0 = len(drawn), len(skipped)
+            got = GH._drift(kept, sc, draw, lambda: skipped.append(1))
+            d = drawn[-1] if len(drawn) > n0 else rng.normal(size=4)
+            want = (kept + sc * d).astype(np.float32)
+            neg0 = bool((np.signbit(kept) & (kept == 0)).any())
+            ok_ = ok_ and bits_equal(got, want) and (len(drawn) > n0) == (sc != 0.0 or neg0) and (len(skipped) > s0) == (len(drawn) == n0)
+            if sc == 0.0 and neg0:                           # (-0 kept: every sign of the draw gives the old formula's)
+                for sg in (1.0, -1.0):
+                    ok_ = ok_ and bits_equal(GH._drift(kept, 0.0, lambda: np.full(4, sg), None), (kept + 0.0 * np.full(4, sg)).astype(np.float32))
+    C.check(ok_, "_drift: at scale 0 not drawn (its counts raised instead) and equal to the bit to the old formula (kept 0, values, "
+                 "denormals); -0 kept: drawn and equal for either sign; at scale 0.07 drawn and equal")
+    import game_dice as GD
+    me = types.SimpleNamespace(n=4, M=2, G=2, dice_key=np.array([5, 9], np.uint64), dice_f=np.array([3, 3], np.int64), _dice_cnt={})
+    for nm_ in ("_dice_owner", "_dice_occ", "_dice_arr", "dice_n", "dice_skip"):
+        setattr(me, nm_, types.MethodType(getattr(GD.GameDicePart, nm_), me))
+    ref_ = types.SimpleNamespace(**{k: v for k, v in vars(me).items() if not callable(v)})
+    ref_._dice_cnt = {}
+    for nm_ in ("_dice_owner", "_dice_occ", "_dice_arr", "dice_n"):
+        setattr(ref_, nm_, types.MethodType(getattr(GD.GameDicePart, nm_), ref_))
+    me.dice_skip("speed error", np.arange(4))
+    me.dice_skip("speed error", np.array([1, 3]))
+    ref_.dice_n("speed error", np.arange(4))
+    ref_.dice_n("speed error", np.array([1, 3]))
+    after_ = bits_equal(me.dice_n("speed error", np.arange(4)), ref_.dice_n("speed error", np.arange(4)))
+    C.check(set(me._dice_cnt) == set(ref_._dice_cnt) and all(bits_equal(me._dice_cnt[k], ref_._dice_cnt[k]) for k in ref_._dice_cnt) and after_,
+            "dice_skip: the frame's counts raised as the draws would (twice, the second on two seats), and the next draw of the site "
+            "equal to the bit to the one after the draws made ({})".format(after_))
+    import game_targets_route as GT
+    gi = np.asarray(env.intent_gi, np.int64)
+
+    def old():
+        on_map = np.array([k not in (0, GT.EN_INTENT) and gi[k] < 0 and k not in env.intent_more for k in range(len(GT.INTENTS))], bool)
+        return np.repeat(on_map[None, :], env.n, 0)
+    a1, a2 = env.target_absent(), env.target_absent()
+    first = bits_equal(a1, old()) and a1 is not a2 and bits_equal(a1, a2)
+    gi0, more0 = list(env.intent_gi), dict(env.intent_more)
+    try:
+        k_ = next(k for k in range(1, len(GT.INTENTS)) if k != GT.EN_INTENT and gi[k] >= 0)
+        env.intent_gi = list(env.intent_gi)
+        env.intent_gi[k_] = -1
+        gi = np.asarray(env.intent_gi, np.int64)
+        second = bits_equal(env.target_absent(), old()) and bool(env.target_absent()[0, k_])
+        env.intent_more = dict(env.intent_more)
+        env.intent_more[k_] = [0]
+        third = bits_equal(env.target_absent(), old()) and not bool(env.target_absent()[0, k_])
+    finally:
+        env.intent_gi, env.intent_more = gi0, more0
+    gi = np.asarray(env.intent_gi, np.int64)
+    C.check(first and second and third and bits_equal(env.target_absent(), old()),
+            "target_absent: equal to the old formula ({} absent), a new array a call; made again when intent_gi changed ({}) and when "
+            "intent_more changed ({})".format(int(a1[0].sum()), second, third))
+
+
+def test_books(save, save_rg, root, frames=300):
+    import pickle
+    import tempfile
+    import numpy as np
+    tmp = tempfile.mkdtemp(prefix="qlbot2_books_")
+
+    def child(args, path):
+        r = subprocess.run([sys.executable, "-m", "tests.server.test_frame_trims"] + args + ["--out", path], cwd=C.ROOT, capture_output=True,
+                           text=True, creationflags=C.child_flags())
+        if r.returncode != 0:
+            print(r.stderr[-2000:])
+        return path
+    for nm, sv in (("3.0d", save), ("ex_3.0_2", save_rg)):
+        for forced in (True, False):
+            fn = "forced" if forced else "free"
+            res = [pickle.load(open(child(["--save", sv, "--books", "{}{}".format(int(kept), int(forced))], os.path.join(tmp, "{}_{}{}.pkl".format(
+                nm, int(kept), int(forced)))), "rb")) for kept in (False, True)]
+            srv, old = res
+            C.check(not srv["books"] and not srv["lists"] and srv["rows"] == "Unkept" and old["books"] and old["rows"] == "ItemRows"
+                    and srv["skipped"].get(3) == frames and srv["skipped"].get(8) == frames and srv["skipped"].get(11, 0) == frames,
+                    "{} {}: the server keeps no books (training_books {}, the lists kept {}, the item rows {}); the outputs left out of the draw "
+                    "on {} frames: {}".format(nm, fn, srv["books"], srv["lists"], srv["rows"], frames, srv["skipped"]))
+            ps, po = srv["pads"], old["pads"]
+            C.check((not srv["f30"] and ps["on_tick"] + ps["off_tick"] == 0) or
+                    (ps["tick"] > 0 and ps["on_tick"] == ps["tick"] and ps["off_tick"] == 0 and po["on_tick"] + po["off_tick"] == frames),
+                    "{} {}: the item picker's pads made at the brain's ticks alone ({} ticks: made on {}, on {} other frames; with them made "
+                    "every frame: {})".format(nm, fn, ps["tick"], ps["on_tick"], ps["off_tick"], po["on_tick"] + po["off_tick"]))
+            same, books_differ = [], set()
+            for u, v in zip(srv["res"], old["res"]):
+                ok = all(bits_equal(u[k], v[k]) if isinstance(u[k], np.ndarray) else u[k] == v[k] for k in u if k != "env")
+                ok = ok and all(u["env"].get(k) == v["env"].get(k) for k in set(u["env"]) | set(v["env"]) if k not in BOOKS)
+                same.append(ok)
+                books_differ |= {k for k in BOOKS if u["env"].get(k) != v["env"].get(k)}
+            C.check(len(same) == frames and all(same) and books_differ,
+                    "{} {}: {} of {} frames of the recorded game ({}, seed {}) without the books and the unread draws equal to the bit to the "
+                    "frames with them (his actions, logits, command, inputs, memory, brain, item picker's state, lean, the movement network's "
+                    "inputs, and the game's {} other arrays); the books that differ: {}".format(
+                        nm, fn, sum(same), len(same), srv["map"], srv["seed"], len([k for k in srv["res"][0]["env"] if k not in BOOKS]),
+                        sorted(books_differ)))
 
 
 # ---------------------------------------------------------------------------------------------------------------- the small items
@@ -697,6 +978,7 @@ def main():
     ap.add_argument("--small-map", default=None, help="(the child process of one map's small items)")
     ap.add_argument("--rows", default=None, help="(a child process: the weapon side made and forced, as two digits)")
     ap.add_argument("--rows-flag", action="store_true", help="(a child process: the server's rows_read for --save)")
+    ap.add_argument("--books", default=None, help="(a child process: the books kept and forced, as two digits)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     if a.small_map:
@@ -708,6 +990,9 @@ def main():
     if a.rows_flag:
         rows_flag_child(a.save, a.out)
         return
+    if a.books:
+        books_child(a.save, root, a.books[0] == "1", a.books[1] == "1", a.out)
+        return
     from server import seat as SE
     g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")   # (first: the game loads the settings under the save's block)
     test_dice()
@@ -716,6 +1001,9 @@ def main():
     test_adds_kept(g)
     test_legs_read(g)
     test_rows(a.save, a.save_rg, root)
+    test_draw_outputs_skip()
+    test_evd_drift_absent(g.env)
+    test_books(a.save, a.save_rg, root)
     for m in SMALL_MAPS:
         r = subprocess.run([sys.executable, "-m", "tests.server.test_frame_trims", "--small-map", m], cwd=C.ROOT, capture_output=True, text=True,
                            creationflags=C.child_flags())

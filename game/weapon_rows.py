@@ -635,7 +635,8 @@ class GameWeaponRowsPart:
         self._wr_rail_ready(F, A, on & (R[:, RG, AIM_KNOWN] > 0.5), eye)               # (ex_3.0_2) the rail's flick inputs
         next_ok, next_floor_ok = self._wr_next(F, A, on & alive & ~alone & ~vis, eye)  # (ex_3.0_2) the out-of-sight inputs
         self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok)
-        self._ex302_col_stats(A, on & alive)
+        if self.training_books:                              # (W-243: a counter of the trainer's readouts)
+            self._ex302_col_stats(A, on & alive)
         off = ~on
         self.wrows_add[off] = 0.0
         self.wrows_known[off] = 0.0

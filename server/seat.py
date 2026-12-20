@@ -135,6 +135,9 @@ class NullSide:
         n = len(obs)
         return torch.zeros(n, int(sum(self.dims)), device=self.dev), torch.zeros(n, 512, device=self.dev)
 
+    def unread_outputs(self):
+        return ()
+
     def post(self, act):
         n = int(act.shape[0])
         out = np.zeros((n, len(self.dims) + 1), np.int64)
@@ -332,6 +335,7 @@ class ServerGame:
     # ------------------------------------------------------------------ a session, a game
     def reset_session(self):
         """a new opponent or a new server session: a fresh memory, nothing believed (a new game for both seats)"""
+        self.env.books_unread()                              # (W-243: nothing here reads the training's books: the game keeps none)
         self.clock = None
         self.alive = [None, None]                            # each seat alive on the last frame (None: not seen yet)
         self.prev = None                                     # the last frame's per-seat numbers from the game
