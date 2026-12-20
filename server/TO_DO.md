@@ -21,3 +21,34 @@ saves, then timed paired against the live image on one CPU.
 
 Measurements: the W-230 worker's per-function timing (`fn_old_low.txt`, `fn_new_low.txt`) and paired runs; the server's own
 `timing.txt` after the deploy is the number that counts (one core, the public box).
+
+## W-243: the frame's cost after the review (SERVER_REVIEW.md ranks 3-8, 10, 11)
+
+Done on branch server-speed, every number he plays equal to the bit (six replays of 4,000 recorded frames, 3.0d and rg, Aerowalk free
+and forced, Blood Run free; the trainer's own set-up games equal; `tests/f30/test_identical_30f` against 5d69120: "off" identical on
+Blood Run and Lost World):
+
+| Trim | Where | Server only |
+|---|---|---|
+| The training's books not kept: labels, counters, key sets, the way's pay, event lists, item rows | `game_setup_arena.books_unread`, `training_books` read in game_targets, game_keys, game_senses*, weapon_rows, events (`UNKEPT`) | Yes (`ServerGame.reset_session`); training keeps them, its default |
+| Outputs nothing reads not drawn: turn, pitch, the zoom where "off" is certain, the held target, the NO_SWITCH legs' switch | `draw30.unread_outputs`, `draw_outputs(skip=)`, `TorchSide.unread_outputs` | Where no log-probability is read (server, checks) |
+| The delay lines read without stacking | `game_hand._evd` | Shared |
+| No draw at zero drift (VEL_WEBER, RANGE_WEBER 0), the site's counts raised as the draw would | `game_hand._drift`, `game_dice.dice_skip` | Shared |
+| The absent targets' map part made once a map | `game_targets_route.target_absent` | Shared |
+| The item picker's pads made only for the brain's tick | `TorchSide.ticks_next`, `TorchSeats.frame` | Server, checks |
+
+One-core timing on the PC (E-core, the machine loaded by another session; old and new played at the same time on two cores, then
+swapped): rg median 15.4 -> 13.6 ms, p99 18.9 -> 16.9 ms (about 12%); 3.0d median 10.7 -> 9.1 ms, p99 12.2 -> 10.5 ms (about 15%).
+Below the aim of W-243 (about 3 ms off a PC frame for rg's p99 to reach about 20 ms on the public box).
+
+What is left, measured (cProfile ms a frame on rg, inflated by the profiler; real time about 0.6 to 0.8 of it):
+
+| Idea | Cost now | Why not done |
+|---|---|---|
+| The seat dice's hash in C (libqsim) | hash_np 0.45 (profiled; about 0.25 real) | libqsim.so is read from the main checkout's data folder (data/game, mounted read-only into the image), which this work could not change; the real cost is small |
+| MoveAim's per-weapon layer on the played weapon only | `_per_weapon` 0.18 | `W[w] @ x` against `(W @ x)[w]`: equal on this PC by trial, not by construction; the public box's processor may pick another kernel |
+| The two side-table packs | `side30f.pack` 0.17 for two calls | they read different sources (the game, and the seat runner's tables with his inputs): not the same work |
+| mind_line's ahead and control forwards | every 8th frame, after the reply is sent | runs after the command is written, and only with the mind log on |
+| The second seat (the person) | the game is vectorised: one seat costs nearly what two do | seat 1 has no target (legs_prep does nothing for it) and its draw is already skipped (W-230) |
+| route.locate cached | 7.6 calls, 0.11 | already the C grid lookup; the review's `_fma32` path is NearestPoint, 1.2 calls, 0.03 |
+| draw30's small torch steps (`with_fire_v3`, `after_turn_facts`, `keys_will_play`, couple) | about 2.4 real together | each a few torch operations on one row; no exact trim found |
