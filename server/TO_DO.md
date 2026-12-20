@@ -32,8 +32,11 @@ Done on branch `server-version` (2026-12-19), every played number equal to the b
 - The plugin: a map change closes the playing brain at once (one brain process at a time); the frame a new brain is ready plays
   nothing (Bobby stands one frame); the gc settle runs at the plugin's load, a map's load and after a version switch's close, never in a
   played frame; the map file check is the brain's, made in its load and logged by the plugin.
+- The walking map's ways table (route, where the field his ways come from is route_o) is read in the load (game/enemy_way.py
+  ways_ready): a trip's goal read it at its first use in a frame, 60 to 100 ms once a brain, some seconds into his play.
 - timing.txt: the gap between the game's calls of the frame hook (median, p99, max, count over 50 ms) and the brain's own wall and CPU
-  time; a "slow frame" log line when a frame or a gap is over 50 ms.
+  time; a "slow frame" log line when a frame or a gap is over 50 ms. The gc figures (the plugin's and the brain's) count the played
+  frames' collections only, not the load's own.
 - Plugin churn: botctl adds no frame hook on a public server; ladder reloads its board only between games (load time logged:
   3.3 ms at 300 rows, 18 ms at 3,000 rows on one PC core); duelbot reads the game's state once a frame.
 - The plugin writes `<data>/live.json` (idle, warmup with a person, a real game); the box's maintenance jobs wait on it through

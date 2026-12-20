@@ -743,11 +743,15 @@ class duelbot(minqlx.Plugin):
     def gc_settle(self, why):
         """(the plugin's load, a map's load, a version switch: where no frame of his is played) the objects of before let back
         (gc.unfreeze) and collected, then what is alive moved out of the collector's sight (gc.freeze), so that a full collection inside a
-        frame looks only at what was made since"""
+        frame looks only at what was made since. Its own collections are not counted in timing.txt's gc figures (those are the played
+        frames')"""
+        c = self.gc_n
+        kept = (list(c[1]), c[2], c[3])
         t_ = time.perf_counter()
         gc.unfreeze()
         gc.collect()
         gc.freeze()
+        c[1], c[2], c[3] = kept
         self.log("gc: {} objects frozen at {} ({:.0f} ms)".format(gc.get_freeze_count(), why, (time.perf_counter() - t_) * 1000.0))
 
     def gc_note(self):

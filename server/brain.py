@@ -240,11 +240,11 @@ def main():
             ms = (time.perf_counter() - gcs[0]) * 1000.0
             gcs[1][info["generation"]] += 1
             gcs[2], gcs[3] = max(gcs[2], ms), gcs[3] + ms
-    gc.callbacks.append(gc_cb)
     t_ = time.perf_counter()
     gc.collect()
     gc.freeze()
     log("gc: {} objects frozen after the build ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
+    gc.callbacks.append(gc_cb)                               # (after the load's own collection: the log's gc figures are the played frames')
     desc["ready_s"] = round(time.time() - t0, 2)
     log("ready: {}".format(json.dumps(desc)))
     write_msg(fout, ("ready", desc))                         # (last: everything of the load done before, nothing of it in a played frame)

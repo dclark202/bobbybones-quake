@@ -16,7 +16,8 @@ the version named from the save's run, the public welcome, the frame-time file t
                      the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms); after its old
                      fields (2026-12-19) the time between the frame hook's calls (median, 99th percentile, longest, the count over 50 ms)
                      and the brain's frame (its wall time's median, 99th percentile and longest, its CPU time's median and 99th
-                     percentile, its wall time beyond its CPU time: 99th percentile and longest), each the frames' own
+                     percentile, its wall time beyond its CPU time: 99th percentile and longest), each the frames' own; the gc
+                     settle's own collections (a map's load) are not in its gc figures
   ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
   a side version     (owner 2026-12-19, W-234: "no elo change means no elo change for either bobby or the human") a duel against
                      3.0-rg (ex_3.0_2) is written to duels.jsonl with its version, and leaves the table as it was: every row's rating,
@@ -196,6 +197,15 @@ def main():
         bad2 = [(i, g2[i], round(float(v), 3)) for i, v in enumerate(want2) if abs(g2[i] - float(v)) > 0.005 + 1e-9]
         C.check(not bad2 and g2[3] == 7, "the time between calls and the brain's wall and CPU times are the frames' own (differ: {})".format(bad2))
     C.check(m is not None, "2,400 frames make one line in the first repository's format")
+    # ---- the gc settle's own collections stay out of timing.txt's gc figures (they are not a played frame's)
+    import gc as gc_
+    bot.gc_n[1], bot.gc_n[2], bot.gc_n[3] = [0, 0, 0], 0.0, 0.0
+    gc_.collect(0)                                           # (a collection as a played frame's: counted)
+    n_before = list(bot.gc_n[1])
+    bot.gc_settle("a test")
+    C.check(n_before[0] >= 1 and bot.gc_n[1] == n_before, "the gc settle's collections are not counted (before {}, after {})".format(
+        n_before, bot.gc_n[1]))
+    gc_.unfreeze()
     if m is not None:
         g = [float(x) for x in m.groups()]
         want = [1, 2400, np.median(fr), np.percentile(fr, 90), np.percentile(fr, 99), fr.max(), 100 * (fr > 15).mean(), 100 * (fr > 25).mean(),

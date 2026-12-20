@@ -100,9 +100,9 @@ class GameEnemyWayPart:
     def ways_ready(self, make=True):
         """(a server's load, before the game plays) the fields a seat whose ENEMY_WAY is on takes the way of "the enemy" from outside
         jump runs, and their ways' tables, made or read now so that no frame makes one: the field his ways come from (game_field:
-        route_o, else route); his legs' way (_move_teach): the route field it is read on and the movement network's own field (route_o
-        and t_field_o, the network's field with the open jumps, where the map opens jumps and the network was trained on them; else
-        route and t_field). Nothing when no seat has ENEMY_WAY on. make False: a table the data folder lacks is not made
+        route_o, else route); the walking map's (route, where it is not that field: a trip's goal is read on it, _trip_goal); his
+        legs' way (_move_teach): the route field it is read on and the movement network's own field (route_o and t_field_o, the
+        network's field with the open jumps, where the map opens jumps and the network was trained on them; else route and t_field). Nothing when no seat has ENEMY_WAY on. make False: a table the data folder lacks is not made
         (FileNotFoundError names it: server/check_ways.py).
         -> [(the field's name, the table's file, made here, why it was not saved or None)]"""
         import ways_between as WB
@@ -110,6 +110,9 @@ class GameEnemyWayPart:
             return []
         F = WB.game_field(self)
         fields = [("route_o" if F is getattr(self, "route_o", None) else "route", F)]
+        if F is not self.route:                              # (the walking map's own ways: a trip's goal with no jump run's ways given,
+            fields += [("route", self.route)]                # game_targets_route._trip_goal; read at its first use in a frame before
+                                                             # 2026-12-19: 60 to 100 ms, once a brain, W-243)
         teacher = getattr(self, "teacher", None)
         if teacher is not None:
             if self.route_o is not None and getattr(teacher, "jump_obs", False):
