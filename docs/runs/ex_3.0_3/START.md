@@ -48,8 +48,7 @@ and the shotgun; the out-of-sight aim lesson the rockets; the rail in none; and 
                                                                          # size; d. the 200-game check of the save after them against 3.0d's end
 
    The replays and what each shows: `tools.toml`. The reference tree is 8147bd1 (branch `ref/2835a32-maps`): 2835a32, the last commit
-   before ex_3.0_3's code, with the corrected maps of W-234. **The pre-start of 12-19 13:34 was played on the old maps, with the old inputs and without the splash spot and the hidden lessons: run it
-   again before the start.** Its results:
+   before ex_3.0_3's code, with the corrected maps of W-234. The pre-start on the final code: 12-20 03:17, everything passed (W-245). Its results:
    `pre_start/` beside this file and `MONITOR.md` "Known before the start".
 
 3. **The baseline check (the card: update 0).** Not a separate step: `run.toml` [checks] `baseline = true` makes the trainer start the
@@ -63,8 +62,8 @@ and the shotgun; the out-of-sight aim lesson the rockets; the rail in none; and 
        until = "2026-12-01 00:00"                # ... or this local time ...
 
    becomes `until = "YYYY-MM-DD HH:MM"` (local time, the quotes kept, the comment left). The length:
-   250 updates of about 530 s (the pre-start's second rollout 527 s, before the splash spot: take it again from the next pre-start; ex_3.0_2 ran at about 512 s) are about 37 hours, longer as his rockets
-   are in hand more; 44 hours leaves room, so a start at 18:00 on 2026-12-19 has `until = "2026-12-21 14:00"`. The placeholder is in the
+   250 updates of about 680 s (the pre-start's second rollout) are about 47 hours, up to about 54 if they grow as ex_3.0_2's did;
+   60 hours leaves room, so a start at 08:00 on 2026-12-20 has `until = "2026-12-22 20:00"`. The placeholder is in the
    past and the start script refuses a stop time less than an hour away, so the run cannot start without it. `updates = 250` stays: the run
    ends at whichever comes first.
 

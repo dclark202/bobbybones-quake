@@ -1,0 +1,88 @@
+prestart of run ex_3.0_3 (duel_gru_ex_3_0_3), 2026-12-20 03:17: the three tests of rule 20 and the check
+results folder: /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317
+no training run is going on this machine
+the pinned interpreter: /home/dac/gh/qlbot2/.venv/bin/python
+
+a. the "off = identical" replay tests (/home/dac/gh/qlbot2/docs/runs/ex_3.0_3/tools.toml):
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_start_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_start_ex303.log
+   tests.ex303.test_start_ex303: exit 0 in 261 s (passed): 0 failure(s)
+   the checkout of 8147bd1: /home/dac/gh/qlbot2_trees/ref_maps (exists)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.f30.test_cf_identical /home/dac/gh/qlbot2_trees/ref_maps > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_cf_identical.log
+   tests.f30.test_cf_identical: exit 0 in 387 s (passed): 0 failure(s)
+   the checkout of 8147bd1: /home/dac/gh/qlbot2_trees/ref_maps (exists)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex302.test_replay_ex301 /home/dac/gh/qlbot2_trees/ref_maps --save data/exploiters/ex_3.0_2/policy.pt > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_replay_ex301.log
+   tests.ex302.test_replay_ex301: exit 0 in 96 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_judged_rocket > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_judged_rocket.log
+   tests.ex303.test_judged_rocket: exit 0 in 109 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_columns_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_columns_ex303.log
+   tests.ex303.test_columns_ex303: exit 0 in 55 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_rocket_along > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_rocket_along.log
+   tests.ex303.test_rocket_along: exit 0 in 101 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_enemy_senses > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_enemy_senses.log
+   tests.ex303.test_enemy_senses: exit 0 in 134 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_splash_spot > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_splash_spot.log
+   tests.ex303.test_splash_spot: exit 0 in 79 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_hidden_lessons > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_hidden_lessons.log
+   tests.ex303.test_hidden_lessons: exit 0 in 231 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_predicts_enemy > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_predicts_enemy.log
+   tests.ex303.test_predicts_enemy: exit 0 in 124 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_network_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_network_ex303.log
+   tests.ex303.test_network_ex303: exit 0 in 19 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_wait_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_wait_ex303.log
+   tests.ex303.test_wait_ex303: exit 0 in 86 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_pay_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_pay_ex303.log
+   tests.ex303.test_pay_ex303: exit 0 in 149 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex303.test_runfile_ex303 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_runfile_ex303.log
+   tests.ex303.test_runfile_ex303: exit 0 in 2 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex302.test_columns_ex302 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_columns_ex302.log
+   tests.ex302.test_columns_ex302: exit 0 in 16 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex302.test_bfill_ex302 docs/runs/ex_3.0_3/replay_small.toml > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_bfill_ex302.log
+   tests.ex302.test_bfill_ex302: exit 0 in 335 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.ex302.test_lessons_ex302 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_lessons_ex302.log
+   tests.ex302.test_lessons_ex302: exit 0 in 70 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.g30.test_click_label --frames 3000 > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_click_label.log
+   tests.g30.test_click_label: exit 0 in 124 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.f30.test_cf_labels > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_cf_labels.log
+   tests.f30.test_cf_labels: exit 0 in 353 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.f30.test_side_tables > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_side_tables.log
+   tests.f30.test_side_tables: exit 0 in 70 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.f30.test_network_names > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_network_names.log
+   tests.f30.test_network_names: exit 0 in 64 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.d30.test_legs_graph > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_legs_graph.log
+   tests.d30.test_legs_graph: exit 0 in 5 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.d30.test_legs_batch > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_legs_batch.log
+   tests.d30.test_legs_batch: exit 0 in 17 s (passed): 0 failure(s)
+   /home/dac/gh/qlbot2/.venv/bin/python -m tests.d30.test_ways_walked > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_replay_test_ways_walked.log
+   tests.d30.test_ways_walked: exit 0 in 18 s (passed): 0 failure(s)
+
+b. the start script's dry run on /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/run.toml with until = "2026-12-20 06:17" for the dry run, its bytes put back after
+   bash /home/dac/gh/qlbot2/tools/train30_start.sh -Run ex_3.0_3 -DryRun > /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_real_run_file_dryrun.log
+   exit 0: passed; the run file put back byte for byte: yes
+
+c. two updates at full size: /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_run.toml (run folder /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317)
+   write /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_run.toml: name = "duel_gru_ex_3_0_3_accept_20261220_0317", updates = 2, until = "2026-12-20 06:17"; every other byte the run file's
+   bash /home/dac/gh/qlbot2/tools/train30_start.sh -Run ex_3.0_3 -RunFile /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_run.toml -LogFile /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_start.log
+   wait (up to 90 min) for "update 2 done" in /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/trainer.log, or a Traceback / Error / REFUSED there, or its trainer gone
+   then stop, by their process ids, the test's reaper, its end check and anything else naming duel_gru_ex_3_0_3_accept_20261220_0317 or /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317/accept_run.toml (the trainer too if it has not exited 15 min after its last update)
+   the start script: exit 0
+     12-20 04:05:49 trainer started: 335252, cores FF, log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/trainer.log
+     12-20 04:05:49 reaper started: 335512, watching trainer 335252; its log /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/watch/reaper.log
+   the test's trainer: done: update 2 done: run-update 1
+   stopped 335512 (and 0 below it): /home/dac/gh/qlbot2/.venv/bin/python /home/dac/gh/qlbot2/tools/run/reaper.py /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317 --trainer-pid 335252
+   stopped 335544 (and 12 below it): /home/dac/gh/qlbot2/.venv/bin/python -m checks.trainer_entry /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317 /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/c
+   stopped 337896 (and 0 below it): /home/dac/gh/qlbot2/.venv/bin/python -m checks.trainer_entry /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317 /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/c
+   update 1 (run-update 0): kl 0.00069, played against learner log-probability mean 8.43e-06 largest 0.00148
+   update 2 (run-update 1): kl 0.00563, played against learner log-probability mean 6.06e-06 largest 0.00128
+
+d. the check of the save after the two updates (/home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/policy.pt) against the run's control (data/runs/start_ex303_from_30d/control_30d_end.pt), 200 games as the run's checks play them, --procs 20 on every core
+   (the save after two updates, not the start folder's: the trainer writes the run's own settings into the saves it makes, so this save plays as the run will)
+   /home/dac/gh/qlbot2/.venv/bin/python -m checks.run --he /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/policy.pt --opp /home/dac/gh/qlbot2/data/runs/start_ex303_from_30d/control_30d_end.pt --out /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317/prestart_check --games 20 --minutes 10.0 --procs 20 --label control_30d_end
+   the check: exit 0 in 28 min
+
+SUMMARY of the prestart of run ex_3.0_3 (20261220_0317); the go is the owner's:
+  replay       passed
+  dry run      passed
+  two updates  passed
+  check        104-96 (drawn 0), win rate 52.0%, frag share 52.1%
+  files: /home/dac/gh/qlbot2/docs/runs/ex_3.0_3/pre_start/20261220_0317
+  left on disk outside git: the test's run folder /home/dac/gh/qlbot2/data/runs/duel_gru_ex_3_0_3_accept_20261220_0317 (and the checkouts apart named above)

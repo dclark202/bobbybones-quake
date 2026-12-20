@@ -43,59 +43,52 @@ The levels the card gives only in words ("most", "nearly all", "goes to 1", "row
 
 | Alarm | Path | Level | In the pre-start's two updates |
 |---|---|---|---|
-| A check under 40% (rule 18) | `summary.win_rate` | under 0.40 | 54.0% (108-92) |
+| A check under 40% (rule 18) | `summary.win_rate` | under 0.40 | 52.0% (104-96) |
 | A crash | the watcher's own events TRAINER_GONE and TRACEBACK (`trainer.log`) | any | none |
-| The rail paid as much as the rockets, from update 100 on | `ex303.pay.rail` against `ex303.pay.rocket`, at updates 100, 120 ... 240 | rail the larger | 0.02 against 0.88, 0.69 |
-| The aim lesson credits more than real rockets deal at the same range | `ex303.aim.credited_over_real` | over 1.5 | 0.35, 0.39 |
+| The rail paid as much as the rockets, from update 100 on | `ex303.pay.rail` against `ex303.pay.rocket`, at updates 100, 120 ... 240 | rail the larger | 0.01 against 0.88, 0.02 against 0.72 |
+| The aim lesson credits more than real rockets deal at the same range | `ex303.aim.credited_over_real` | over 1.5 | 0.27, 0.32 |
 | The aim lesson's push on his memory capped on most minibatches | `d30g.mem.aim.capped_share` | over 0.5 | 0, 0 |
 | The fire-now-or-wait lesson's push capped on most minibatches | `d30g.click.mem.capped_share` | over 0.5 | 0, 0 |
-| The wait lesson starved | `ex303.wait.rows` | under 500 (the build's) | 3,870, 3,103 |
-| Most wait rows end with no rocket | `ex303.wait.none_came` | over 0.5 | 0.08, 0.06 |
-| Waiting worth more on nearly all rows, or on nearly none | `ex303.wait.wait_better` | over 0.9, under 0.05 (the build's) | 0.42, 0.41 |
-| His trigger certain on ready frames near the enemy | `ex303.wait.p_fire` | over 0.9 (the build's) | 0.21, 0.21 |
-| He stops firing in view | `ex303.reload_used.in_view` | under 0.5 | 0.87, 0.91 |
+| The wait lesson starved | `ex303.wait.rows` | under 500 (the build's) | 3,475, 2,884 |
+| Most wait rows end with no rocket | `ex303.wait.none_came` | over 0.5 | 0.09, 0.04 |
+| Waiting worth more on nearly all rows, or on nearly none | `ex303.wait.wait_better` | over 0.9, under 0.05 (the build's) | 0.44, 0.49 |
+| His trigger certain on ready frames near the enemy | `ex303.wait.p_fire` | over 0.9 (the build's) | 0.22, 0.22 |
+| He stops firing in view | `ex303.reload_used.in_view` | under 0.5 | 0.88, 0.92 |
 | The chooser at its bound on most frames | `ex303.chooser.at_bound` | over 0.5 | 0, 0 |
-| kl | `kl` | over 0.08 (ex_3.0_2's) | 0.0007, 0.0061 |
+| kl | `kl` | over 0.08 (ex_3.0_2's) | 0.0007, 0.0056 |
 | The aim's shared layers far from their start | `d30g.aim_pull.rel` | over 2.5 (ex_3.0_2's) | 0.04, 0.07 |
-| The enemy as his target in contact | `d30g.en_contact` | under 0.04 (ex_3.0_2's) | 0.080, 0.126 |
+| The enemy as his target in contact | `d30g.en_contact` | under 0.04 (ex_3.0_2's) | 0.080, 0.137 |
 
 The hidden lessons and the splash spot have no alarm: their marks are `wrong_if` lines, for no run has shown their usual size. The trends and compounds are `tools.toml`'s `wrong_if` lines, read by the session at each check.
 
 ## Known before the start
 
-From the build's tests and the pre-start of 12-19 (`pre_start/20261219_1334`, W-227). **That pre-start was played on the old maps (W-234 put the jump pads and the measured
-teleporters into the movement network's ways), with the old inputs about the enemy (W-235, W-238, W-244) and without the splash spot and the hidden lessons (W-244): every number
-below, speed and memory among them, is to be taken again from the next pre-start.**
+From the pre-start on the final code, 12-20 (`pre_start/20261220_0317`, W-245). The one before it (`20261220_0120`) differs in one line of the wait lesson, and the
+two updates' play is the same; `20261219_1334` was played on the old maps and inputs: not to be compared.
 
-- The pre-start: every test of `tools.toml` passed (16: the start plays 3.0d's end to the bit, 2,000 frames on two maps; off = identical on
-  bloodrun and toxicity, 2,000 frames each; ex_3.0_2's end plays as in the tree before; the judged rocket, 531 real rockets with the same
-  burst, damage and own splash; the columns; the network's parts; the wait lesson's rows; the pay; the run file; the kept parts' own tests);
-  the start script's dry run passed; two updates at full size; the save after them against 3.0d's end 108-92 (54.0%, frag share 51.4%; maps
-  from 8-12 to 14-6). His frags there 89% lightning gun, 7% rockets, 0.1% rail, as 3.0d's end's.
-- Both rollouts are the start's own play (a rollout plays one update behind the learning), and ex_3.0_2's first two to the judged frame: the
-  numbers below are 3.0d's end's habits with rockets, not yet anything learnt.
-- **The wait lesson has rows from the first update**: 3,870 and 3,103 taught (of 4,398 and 3,388 frames his rocket could fire near the
-  enemy and he did not; he fired on 1,227 and 918 others; 528 and 285 were left out because their window was still open at the rollout's end).
-  Firing now is worth 0.400 and 0.427 on average, waiting 0.408 and 0.452 with the rocket time lost taken off; waiting is worth more on
-  42% and 41% of them. No rocket followed on 8% and 6%. A whole reload waited costs 0.22 and 0.18.
-- His chance to fire on those frames is 0.21 in the mean, and over 0.99 on 11% of them.
-- The judged rocket on the frames he did fire against what that very rocket dealt: worth 0.563 against 0.565 and 0.579 against 0.584.
-- The aim lesson's rocket rows: 16,615 and 11,405 (15.4 and 10.6 a minibatch). It credits the cell he played on ready frames without a rocket
-  0.35 and 0.39 of what his real rockets deal at the same ranges: he fires when it is good.
-- The start as a rocket player: in hand 18.5% then 15.7%, 2.7 and 2.2 rockets a minute, 22.2 and 21.5 damage a rocket, 43% and 41% of
-  them hit; from ready to the shot a median of 0.05 s, 48% at once, a quarter over 1.2 s; his aim error the frame before ready 25 degrees;
-  0.14 and 0.18 self-kills in ten minutes.
-- The new columns' known frames and clipped shares (`ex303.cols`): the splash distance at the crosshair at its limit (240 units or more) on
-  37% of known frames, how long the rocket has been ready at its limit (0.8 s or more) on 52% (the rocket in hand out of a fight), the air
-  shot's margin 13%, every other under 5%. No aim-error column is stuck, as ex_3.0_2's fine ones were.
-- The chooser's gap 0, then 0.004; the summed gap 8.8 and 8.6, all of it the older weapon-key scores: the bound does not touch it.
-- The size of the weights on the new columns after two updates: `ex303.new_cols.all` 0.064 then 0.344, most of it the every-frame part's.
-- `d30g.alarms` "en_contact" at update 1 (0.080), off at update 2 (0.126), as ex_3.0_2's.
-- Speed: the two rollouts 494 and 527 s (ex_3.0_2's, the same play: 443 and 504), the learning 379 and 257 s beside them (355 and 251): an
-  update is its rollout's length, so 5 to 11% longer. The rocket lessons' own share: 8.0 and 7.2 s of a worker's time in a rollout
-  (`ex303.secs`), 1.5%; at rockets 70% in hand about 30 s, 5 to 6%. The rest is the new columns and the facts after the turn.
-- The graphics card: 15,498 of 16,376 MiB at its peak (nvidia-smi, every 5 s; 1,421 of it the desktop's programs), torch's own peak 12.56 GB
-  allocated, 14.43 held (ex_3.0_2's pre-start 12.45 and 14.16; its run up to 15.06 held). With the aim lesson's rocket
-  rows made 200,000 an update (repeated; rockets 70% in hand would give 51,000 to 63,000 at these updates' rate), two updates at full size:
-  15,658 MiB, 12.84 GB allocated, 14.58 held.
-- The host's memory full (62.2 GB used, 32 GB of swap at its peak), as ex_3.0_2's.
+- **All of it passed:** every replay of `tools.toml`, the start script's dry run, two updates at full size, the save after them against 3.0d's end 104-96 (52.0%, frag
+  share 52.1%; maps from 8-12 to 13-7). `20261220_0120`'s save: 114-86 (57.0%, 53.1%). Two checks of nearly the same player: 5 points apart is what 200 games scatter by. His
+  frags there 89% lightning gun, 7% rockets, as 3.0d's end's.
+- Both rollouts are the start's own play (a rollout plays one update behind the learning): the numbers below are 3.0d's end's habits with rockets, not yet anything learnt.
+- **The wait lesson, in view:** 3,475 and 2,884 rows taught; he fired on 1,179 and 915 other frames. Firing now worth 0.360 and 0.398, waiting 0.433 and 0.499; waiting worth
+  more on 44 and 49%. No rocket followed on 9 and 4%. A whole reload waited costs 0.22 and 0.19. His chance to fire there 0.22; over 0.99 on 13 and 12%.
+- **The wait lesson, hidden:** 2,614 and 2,798 rows; firing worth more on 12 and 24%, waiting on 45 and 43%, the rest equal; no rocket followed on 52 and 55%; firing now would
+  deal nothing on 83 and 79%. A reload's wait costs 0 and 0.046. (Before W-245's last fix waiting was charged where no rocket followed too: firing worth more on 60% in update 2.)
+- The rows "cut" (`ex303.hidden.wait.cut` 1,665 and 936) are mostly the rollout's last 24 frames, not yet judged and so not yet sifted by "would hurt him or near the spot": a
+  count, not a fault; none is taught.
+- The judged rocket on the frames he did fire against what that very rocket dealt: worth 0.572 against 0.577, 0.609 against 0.609; hidden the same to the digit.
+- The aim lesson's rocket rows: in view 15,454 and 11,362 (14.3 and 10.5 a minibatch), hidden 2,299 and 2,598 (2.1 and 2.4). It credits the cell he played on ready frames
+  without a rocket 0.27 and 0.32 of what his real rockets deal at the same ranges.
+- The start as a rocket player: 2.8 and 2.2 rockets a minute, 22.1 and 22.2 damage a rocket, 44 and 43% of them hit; from ready to the shot a median of 0.025 and 0.05 s, half at
+  once; 0.08 and 0.13 self-kills in ten minutes. At a hidden enemy 110 and 99 rockets in the rollout, 2.5 and 8.2 damage each.
+- The splash spot against his own line: in view the spot worth 0.65 and 0.64, his line 0.36 and 0.38, 8.9 and 9.0 degrees apart; hidden 0.33 and 0.37 against 0.05 and 0.07.
+- What he pays and is paid: rockets 0.88 and 0.72, the rail 0.01 and 0.02. The chooser's gap 0 and 0.001, the summed gap 8.9 and 8.6 (the older scores). The size of the
+  weights on the new columns 0.079 and 0.473, of them the splash spot's 0.043 and 0.332.
+- `d30g.alarms` "en_contact" at update 1 (0.080), off at update 2 (0.137), as ex_3.0_2's.
+- **Speed:** the rollouts 581 and 679 s (654 and 686 in `20261220_0120`; ex_3.0_2's first two 442 and 504), the learning 406 and 275 s beside them. An update is its rollout's
+  length. The longer step (256 to 340 s of a worker's rollout against 187 to 232 in `20261219_1334`) has no one cause: the places of the enemy worked out right are read by many inputs.
+  The splash spot's search is 5% of a game step, about 2% of an update; both lessons of the rockets 18 and 19 s of a rollout. ex_3.0_2's rollouts grew from 446 to about 510 s
+  over its run: 250 updates here are 47 hours at the second rollout's pace, up to about 54 if they grow as its did.
+- **The graphics card:** 15,444 of 16,376 MiB at its peak (nvidia-smi, every 5 s, about 860 of it the desktop's); torch's own peak 12.60 GB allocated, 14.78 held. Not taken again with
+  the aim rows of a player with rockets 70% in hand (`20261219_1334`: 160 MiB more).
+- The host's memory full: 63.1 GB used, 65 GB of 126 GB of swap at its peak.
