@@ -1,6 +1,6 @@
 # 3.0x: the next main line, with the exploiters in his league (the card)
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Still open: the pay, the league's draw, avoid, and the recommendations in 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Still open: the pay, the league's draw, avoid (settled once ex_3.0_3 has results), plasma and grenades (1.3), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -98,6 +98,40 @@ usual pay's, each lesson on its own.
 **One difference to decide.** The rail's wait lesson charges the damage he takes while waiting; the rockets' does not (he takes it whether he fires or not, the owner's word of
 12-19). Recommended: leave the rail's as it was in ex_3.0_2, because it worked, and read both in the first checks.
 
+### 1.3 Plasma and grenades: the same method (to consider; the owner, 12-20, W-248)
+
+The owner: "We can also consider prefire and aim mechanisms for plasma and grenades for 3.0x." He had left them for after the rail's and rockets' inputs worked (W-219).
+
+**Today** (200 games of ex_3.0_3's start, after two updates, against 3.0d's end; pre-start 20261220_0317):
+
+| | Plasma | Grenades |
+|---|---|---|
+| In hand, his / 3.0d's end | 0.7% / 1.0% | 0.05% / 0.04% |
+| Frags, his / 3.0d's end | 0.3% / 0.6% | Almost none |
+| Shots that hit, his | 27% | 5 shots in 200 games: no number |
+| Shots fired with the crosshair off the aim point, his | 70% | No number |
+| Inputs | Aim error to the meeting point (corrected, 2.2), flight time, the floor there | Aim error of the arc (corrected), flight time |
+| Missing | Anything for a hidden enemy; a shot's worth along the crosshair; every lesson | The same; where a grenade lies when its 2.5 s fuse ends |
+
+Plasma can carry: without the lightning gun it rose from 5% to 13% of ex_3.0_1's frags, with no lesson at all.
+
+**The weak point of both:** a lesson only teaches on frames with that weapon in his hand. At 0.7% of frames plasma has little to learn from, and at 0.05% grenades have nothing. The aim
+lesson cannot make him pick them up; the pay and the weapon chooser must.
+
+| | Recommended | Why |
+|---|---|---|
+| **Plasma, aim** | In: the rockets' lesson with plasma's own flight (2,000 units a second, splash 20 units): each turn and pitch step scored by a ball flown on the recorded game, at most 0.4 s (about 800 units), on every frame it is in his hand | It must all but touch the enemy, and it fires ten times a second, so there is no reload to time |
+| **Plasma, pre-aim** | In: the weapon rows' "where he next appears" inputs (B1 to B4) on plasma's row, and plasma in the pre-aim lesson | The same code with one more weapon |
+| **Plasma, prefire** | In: fire or not while the enemy is hidden, judged by whether a ball fired now would have hit him as he came out (believed under 2.5 s ago) | A stream must be in the doorway before he is; strong players call it the best trap weapon (`docs/research/DUEL_STRATEGY.md`) |
+| **Plasma, fire now or wait** | Out | A reload is 0.1 s: nothing to wait for |
+| **Grenades, aim** | Later, and only for flights under 0.7 s; first the aim point for longer flights is fixed (2.6) | Five shots in 200 games teach nothing |
+| **Grenades, prefire** | Not by this method yet. First an input: where the grenade will lie when the fuse ends, against where and when the brain expects the enemy | The lesson replays a recorded game in which the enemy cannot react. That holds for 0.6 s (`docs/design/PRINCIPLES.md` 7), not for a 2.5 s fuse |
+
+**Shown wrong if:** plasma stays under 2% of his time in hand by update 60 (the lesson then has nothing to work on, and the chooser is the fault), or its hits do not rise above 27%. Plasma
+takes over from the big three: any of rockets, rail or lightning under 15% of his frags while plasma is above it.
+
+To build: plasma in `LESSON_W` (`game/cf_common.py`; both lessons refuse it today), the flown ball, the hidden version, the B columns on its row. The start save changes only by what reads them, at zero.
+
 ## 2. Every fix since 3.0d
 
 ### 2.1 The maps (W-234, commit 115f30b; `BUGS.md` 1 to 5)
@@ -187,25 +221,25 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 
 | What | The fault | Recommended |
 |---|---|---|
-| **The aim lesson's budget deleted** (`_aim_budget`; 3.0h H1) | Once the aim has moved far enough in an update it stops the lesson and its pulls, and the usual pay moves the aim alone for the rest. 3.0g collapsed with it on. In ex_3.0_2 it stopped the lesson in 1 of 260 updates | Delete it. Keep the lesson's level at 1.0, which held for ex_3.0_2's 260 updates (the draft's 0.5 was set for 3.0g, with its copies) |
-| **The hold trigger's reading layer in the hold trigger's pull** (3.0h H3) | It has only a pull 20 times weaker (0.01 against 0.2) and grew to 3.12 in 3.0g | Add `move_aim.v3.read_hold.` to `G30_FIRE_PULL_PFX` |
-| **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
+| **(Agreed)** **The aim lesson's budget deleted** (`_aim_budget`; 3.0h H1) | Once the aim has moved far enough in an update it stops the lesson and its pulls, and the usual pay moves the aim alone for the rest. 3.0g collapsed with it on. In ex_3.0_2 it stopped the lesson in 1 of 260 updates | Delete it. Keep the lesson's level at 1.0, which held for ex_3.0_2's 260 updates (the draft's 0.5 was set for 3.0g, with its copies) |
+| **(Agreed)** **The hold trigger's reading layer in the hold trigger's pull** (3.0h H3) | It has only a pull 20 times weaker (0.01 against 0.2) and grew to 3.12 in 3.0g | Add `move_aim.v3.read_hold.` to `G30_FIRE_PULL_PFX` |
+| **(Agreed)** **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
 | **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
 | **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them, unless avoid (section 5) uses them |
 | **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them |
 | **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_1 (36 columns) and ex_3.0_2 (53) must be widened to 71 with the new weights at zero | Convert each, and prove each plays in the league as in its own checks, under its own saved values |
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
-| **One test that every fix is on** | Section 2.8 | |
+| **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 
 ### 2.6 Known faults left open
 
 | What | Effect | Recommended |
 |---|---|---|
-| Falls into water, or onto surfaces that give no damage, hurt him in the simulator and not in the real game (B-16) | Five maps have such water (cure, furiousheights, hektik, sinister, toxicity), eight have such surfaces | Fix it in this build (rule 9) |
+| **(Agreed)** Falls into water, or onto surfaces that give no damage, hurt him in the simulator and not in the real game (B-16) | Five maps have such water (cure, furiousheights, hektik, sinister, toxicity), eight have such surfaces | Fix it in this build (rule 9) |
 | The movement network stops before a few steps and corners on sinister, cure and toxicity (28 and 34 stops over 1.5 s in 480 minutes) | He stands still there | Needs its own retraining; not in this build |
 | The movement network's "time to the goal" input says nothing (its scaling was set on broken values) | It follows the next points of the way only | With that retraining |
 | The predicted enemy does not ride jump pads or teleporters, nor swim | Rare: a pad is in the rocket's path on 0.8% of moments | Leave |
-| Grenades past 0.7 s of flight at an enemy on the ground deal less with the corrected point (19.6 to 12.7) | Grenades are rare | Fix it in this build: past 0.7 s aim by a share of the enemy's speed |
+| **(Agreed)** Grenades past 0.7 s of flight at an enemy on the ground deal less with the corrected point (19.6 to 12.7) | Grenades are rare | Fix it in this build: past 0.7 s aim by a share of the enemy's speed |
 | The splash spot's told worth is too high (told 58, dealt 46; hidden told 19, dealt 12) | The network learns to discount it | Leave; read in ex_3.0_3 |
 | "The stack he was short by" is always 0 on the server (`DEVIATIONS.md` 19) | Training and server differ | Build it on the server before he plays there |
 | A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 3.1's event list reads it | One line; fix it in this build |
@@ -243,7 +277,7 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 
 | What | State on 12-20 |
 |---|---|
-| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | Main and the server's branch must be merged before 3.0x goes live (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
+| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | **(Agreed)** Main and the server's branch are merged without waiting for 3.0x; its tests and timing run when no training run does, and it goes live only on the owner's word. Needed (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
 | **Main has none of the server's own fixes** (W-229 to W-243: the stalls removed, the frame made cheaper, `!version`) | The same merge |
 | The frame's time: the corrected inputs took a 16-seat game's input step from 8.3 to 9.8 ms; the splash spot costs 5 to 14% of a game step | Timed on one core, never beside the live server |
 

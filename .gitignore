@@ -20,3 +20,10 @@ private/
 *GEMINI_REVIEW*
 *CLAUDE_REVIEW*
 docs/runs/*/REVIEW.md
+# every page Gemini wrote or was asked with (owner 12-20, W-248)
+*GEMINI_*
+/BUGS.md
+/SERVER_REVIEW.md
+docs/design/UNHOLY_TRIO.md
+# an editor's file
+*.code-workspace
