@@ -199,8 +199,35 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
         Hands on: in_run, intent_before, intent_done_before, policy, seat_kind
         Changes on the game: aux_take, intent_live, intent_teach, stats, way_trips"""
         rec.policy = self.script == 0                            # policy-controlled players (for the statistics)
-        self._brain_err_count()
+        books = self.training_books                          # (W-243: the item rule's lesson, its silences, the openings' and the counters
+        if books:                                            # only where the training's books are kept; his target reads none of them)
+            self._brain_err_count()
         rec.intent_before, rec.intent_done_before = self.intent.copy(), self.intent_done.copy()
+        if books:
+            self._step_target_lesson(rec)
+        choice = (rec.act[:, 10] if rec.act.shape[1] > 10 else np.zeros(rec.n_seats, np.int64)).copy()
+        rec.in_run = self.run_k >= 0
+        choice[rec.in_run] = self.run_k[rec.in_run]                    # an item run: the target is given, not chosen
+        self.way_trips = []                                 # (this step's trips)
+        self.aux_take = []                                  # (--aux, "who gets there first") this step's takes of the mega and the red armor
+        self.intend(choice, rec.policy, None)
+        self._cmb_points()
+        # (CONTACT_FREE) the rule's lesson, the openings' too, is silent in a free contact, from its first reading
+        if books and self.ct_free is not None and len(self.ct_free) == rec.n_seats:
+            self.intent_teach = np.where(self.ct_free & rec.policy, -1, self.intent_teach)
+        self.intent_live = self.intent_live & ~rec.in_run       # (and the intention head is not trained on those frames)
+        if books:
+            if OPENINGS:                                     # ... how often his reading is the opening's label
+                opening_named = (self.op_lab > 0) & self.intent_live & self._counted(rec.seat_ids)
+                self.stats["open"][5:7] += (float(opening_named.sum()), float((opening_named & (self.intent == self.op_lab)).sum()))
+            self.stats["intent_trips"][0] += int((self.intent_changed & (self.intent > 0)).sum())
+            self.stats["intent_trips"][2] += int((self.intent_changed & (rec.intent_before > 0) & ~rec.intent_done_before).sum())
+            self.stats["intent_frames"] += np.bincount(self.intent[rec.policy], minlength=len(INTENTS))
+        rec.seat_kind = np.repeat(self.kind, self.G)
+
+    def _step_target_lesson(self, rec):
+        """(_step_target, before his reading) the item rule's lesson of the frame (intent_teach, the trainer's), its silences where the
+        enemy is believed nearer the item or hunting is reasonable, and the openings' label in its place; with their counters"""
         self.intent_teach = self.intent_rule()
         self.intent_teach = np.where((np.repeat(self.kind, len(self.hp) // len(self.kind)) != NORMAL) & (self.run_k < 0), 0,
                                      self.intent_teach)     # a drill or an aim round: nothing to fetch
@@ -232,24 +259,6 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             self.intent_teach = np.where(hunt_ok, -1, self.intent_teach)
         if OPENINGS:                                         # the first seconds of a life at a spawn point: the pros' opening
             self._open_step(rec.policy)
-        choice = (rec.act[:, 10] if rec.act.shape[1] > 10 else np.zeros(rec.n_seats, np.int64)).copy()
-        rec.in_run = self.run_k >= 0
-        choice[rec.in_run] = self.run_k[rec.in_run]                    # an item run: the target is given, not chosen
-        self.way_trips = []                                 # (this step's trips)
-        self.aux_take = []                                  # (--aux, "who gets there first") this step's takes of the mega and the red armor
-        self.intend(choice, rec.policy, None)
-        self._cmb_points()
-        # (CONTACT_FREE) the rule's lesson, the openings' too, is silent in a free contact, from its first reading
-        if self.ct_free is not None and len(self.ct_free) == rec.n_seats:
-            self.intent_teach = np.where(self.ct_free & rec.policy, -1, self.intent_teach)
-        self.intent_live = self.intent_live & ~rec.in_run       # (and the intention head is not trained on those frames)
-        if OPENINGS:                                         # ... how often his reading is the opening's label
-            opening_named = (self.op_lab > 0) & self.intent_live & self._counted(rec.seat_ids)
-            self.stats["open"][5:7] += (float(opening_named.sum()), float((opening_named & (self.intent == self.op_lab)).sum()))
-        self.stats["intent_trips"][0] += int((self.intent_changed & (self.intent > 0)).sum())
-        self.stats["intent_trips"][2] += int((self.intent_changed & (rec.intent_before > 0) & ~rec.intent_done_before).sum())
-        self.stats["intent_frames"] += np.bincount(self.intent[rec.policy], minlength=len(INTENTS))
-        rec.seat_kind = np.repeat(self.kind, self.G)
 
     def _step_way_pay(self, rec):
         """The way to his target: its seconds gained (while the item is up or coming up in time), a trip given up gives its pay
@@ -291,33 +300,38 @@ class GameTargetsPart(GameTargetsRoutePart, GameTargetsFightPart, GameTargetsInt
             hunting, sees_enemy = self.note_hunt(rec.has_target)           # nothing is known of him any more
             self._cmb_arrive()
             self._fg_note()
-            self.stats["en_frames"] += np.array(
-                [
-                    (hunting & (self.script == 0) & (self.hp > 0)).sum(),
-                    (hunting & self.legs_on).sum(),
-                    (hunting & sees_enemy & (self.script == 0)).sum(),
-                ],
-                np.float64,
-            )
+            books = self.training_books                      # (W-243: the way's counters and pay, only where the training's books are kept)
+            if books:
+                self.stats["en_frames"] += np.array(
+                    [
+                        (hunting & (self.script == 0) & (self.hp > 0)).sum(),
+                        (hunting & self.legs_on).sum(),
+                        (hunting & sees_enemy & (self.script == 0)).sum(),
+                    ],
+                    np.float64,
+                )
             if self.hold_n:                                  # a holding place as the target: reached where he stands at it,
                 to_hold = self.intent >= HOLD_INTENT             # given up where no way leads to it
                 at_hold, arrived = self.note_holds()
                 self.intent_gone = self.intent_gone | (to_hold & (~rec.has_target | (way_s >= 1e8)))
-                holding_live = to_hold & (self.script == 0) & (self.hp > 0)
-                arrived = arrived & holding_live
-                self.stats["intent_trips"][1] += int(arrived.sum())
-                self.stats["intent_reach"] += float(self.intent_t[arrived].sum())
-                self.stats["hold_frames"] += np.array(
-                    [
-                        holding_live.sum(),
-                        (holding_live & self.legs_on).sum(),
-                        (holding_live & at_hold).sum(),
-                        (holding_live & np.asarray(self.visible, bool)[: len(holding_live)]).sum(),
-                        arrived.sum(),
-                        np.hypot(rec.state[:, 3], rec.state[:, 4])[holding_live & ~at_hold].sum(),
-                    ],
-                    np.float64,
-                )
+                if books:
+                    holding_live = to_hold & (self.script == 0) & (self.hp > 0)
+                    arrived = arrived & holding_live
+                    self.stats["intent_trips"][1] += int(arrived.sum())
+                    self.stats["intent_reach"] += float(self.intent_t[arrived].sum())
+                    self.stats["hold_frames"] += np.array(
+                        [
+                            holding_live.sum(),
+                            (holding_live & self.legs_on).sum(),
+                            (holding_live & at_hold).sum(),
+                            (holding_live & np.asarray(self.visible, bool)[: len(holding_live)]).sum(),
+                            arrived.sum(),
+                            np.hypot(rec.state[:, 3], rec.state[:, 4])[holding_live & ~at_hold].sum(),
+                        ],
+                        np.float64,
+                    )
+            if not books:
+                return
             # Only ground never reached before on this trip pays (the least seconds-to-go so far): the walk back after a fall is
             # not paid again, and a trip pays at most its item and never less than 0.
             self.intent_best = np.where(self.intent_changed, rec.way_left, self.intent_best).astype(np.float32)

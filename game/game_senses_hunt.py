@@ -230,7 +230,8 @@ class GameSensesHuntPart:
         if not self.route_item:
             return
         self._belief_items()
-        self._pad_bel_count()                                # (3.0g H3: his belief of the big three's pads against the truth, counted)
+        if self.training_books:                              # (W-243: a counter of the trainer's readouts)
+            self._pad_bel_count()                            # (3.0g H3: his belief of the big three's pads against the truth, counted)
 
     def _belief_items(self):
         """ITEM_BELIEF: the route items' belief (bel_t) this frame: an item taken heard within earshot, the items' places looked at"""

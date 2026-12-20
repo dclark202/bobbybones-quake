@@ -85,8 +85,27 @@ NC = len(COLUMNS)
 _SOUND_ITEM = {0: ITEM_MEGA, 1: ITEM_RED, 2: ITEM_ARMOR, 3: ITEM_WEAPON}     # the pickup sound's kinds (_hear(0, .., kind))
 
 
+class Unkept:
+    """(W-243) the lists and the item rows where nothing reads them (the game's training_books False: the server): every call does
+    nothing and answers None; nothing of the game's play reads either (they are the student's rows, game/item_rows.py)"""
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return _nothing
+
+
+def _nothing(*a, **k):
+    return None
+
+
+UNKEPT = Unkept()
+
+
 def keeper(env):
-    """the game's list keeper, made at its first use"""
+    """the game's list keeper, made at its first use; none (UNKEPT) where the game keeps no training books (W-243)"""
+    if not env.__dict__.get("training_books", True):
+        return UNKEPT
     k = env.__dict__.get("events_kept")
     if k is None:
         k = env.__dict__["events_kept"] = Events(env)

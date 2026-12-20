@@ -437,6 +437,14 @@ class TorchSide:
             self.gs = np.zeros(self.n, bool)
         return lg, zl
 
+    def unread_outputs(self):
+        """(W-243) the outputs of the frame's draw post() puts its own value in on every one of his seats: the legs' switch with
+        NO_SWITCH, the target where the held draw is on for every seat (draw30.Group unread)"""
+        out = (11,) if self.no_switch else ()
+        if bool(self.held_pick[0].all()):
+            out = (10,) + out
+        return out
+
     def post(self, act):
         """his seats' outputs as played [n, 13] (the draw's) -> [n, 13 + 1]: the held draw's target, the switch off, the keep column"""
         out = act.clone()
@@ -556,7 +564,7 @@ class TorchSeats:
             lg, zl = pol.pre(obs_, xlu_[seats], pz_[seats], zz_[seats], kf_[seats], tab_[seats],
                              dice=dice.rows(torch.from_numpy(seats).to(self.dev)), **sk_)   # (his seats' dice: the held draw)
             grp.append(D.Group(lg, zl, pol.part, torch.from_numpy(seats).to(self.dev), torch.ones(len(seats), dtype=torch.bool, device=self.dev), pol.r,
-                               f30=pol.net.f30 if f30_ else None, draws_read=pol.draws_read))
+                               f30=pol.net.f30 if f30_ else None, draws_read=pol.draws_read, unread=getattr(pol, "unread_outputs", tuple)()))
             self.last[i] = dict(obs=obs_, xl=xlu_[seats], pose=pz_[seats], zmap=zz_[seats], kf=kf_[seats])
         with torch.no_grad():
             out = D.frame(grp, env, np.asarray(env.script)[:n] == 0, self.lean, reset, dice, self.TT, self.PT,
