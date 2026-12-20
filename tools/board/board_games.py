@@ -699,8 +699,9 @@ def player_pages(board, rows, lights, heats, maps):
         who = R.page_id(k)
         pp = people.get(k) or {}
         fr = pp.get("frags") or {}
-        srv = " + ".join(server_name(s) for s in sorted(fr) if sum(fr[s])) or ""
         rs = by_who.get(who, [])
+        srv = (" + ".join(server_name(s) for s in sorted(fr) if sum(fr[s]))      # (rated frags' servers; else, for a person with
+               or " + ".join(server_name(s) for s in sorted({r["srv"] for r in rs if r.get("srv")})))     # no row, their games')
         for r in rs:
             if r["id"] in lights:
                 r["_chance"] = lights[r["id"]]["chance"]

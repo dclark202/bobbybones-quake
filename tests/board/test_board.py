@@ -362,7 +362,7 @@ def test_side():
     for r in drows:
         if 'href="../games/{}.html"'.format(r["id"]) not in dpage or 'href="../players/{}.html"'.format(R.page_id("k_delta")) not in files["games/{}.html".format(r["id"])]:
             bad.append(("delta's page lists the game and the game links the page", r["id"]))
-    if "Not rated: games against 3.0-rg only" not in dpage or "Rating over time" in dpage or "against 3.0-rg, not rated" not in dpage:
+    if "Not rated: games against 3.0-rg only</span><span>US</span>" not in dpage or "Rating over time" in dpage or "against 3.0-rg, not rated" not in dpage:
         bad.append(("delta's page: not rated, no rating chart", re.findall(r'<div class="facts">.*?</div>', dpage)[:1]))
     again, _, _, _ = BM.merge([(s_, f_) for s_, f_ in servers if s_ == "eu"] + [("us", _no_names(dict(servers)["us"]))], "us", prev=board)
     if (again.get("names") or {}).get("k_delta", {}).get("name") != "delta":
