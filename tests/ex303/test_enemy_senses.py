@@ -20,7 +20,10 @@ check that finds none there would prove nothing, and fails).
 9. An enemy just lost from sight is believed on his path: nearer the truth than on a straight line, lost in the air.
 10. "Where the brain expects the enemy": the brain's places, turned to his view.
 11. Dead, the rocket after the turn has no splash of his own; "intention" 's time until the item is back is never more than its respawn time.
-12. (no game) The clock of "launched by him": a lift from the ground, one in mid-air, one on the frame he lands; none by a jump, and none carried over a round."""
+12. (no game) The clock of "launched by him": a lift from the ground, one in mid-air, one on the frame he lands; none by a jump, and none carried over a round.
+13. (Campgrounds, a scene) His sight 40 units aside of the enemy: "crosshair on the point" of the rocket and the plasma ball is 1 with his view on the place his aim
+   error is to, 0 with it on the true one; off, the other way round.
+14. "Backstop: splash on him" is above 0 only where the game's own rocket along his view hurts the enemy (no wall between)."""
 import argparse
 import os
 import pickle
@@ -131,6 +134,15 @@ def child(mp, frames, out_path, start):
         note("grenade's reach known", W[:, E.GL, ix["inside the reach"]] > 0.5, (K[:, E.GL, ix["inside the reach"]] < 0.5) & tables)
         g = aim[:, E.GL, 4] > 0.5
         note("grenade on the point", g, (W[:, E.GL, ix["crosshair on the point"]] > 0.5) != ((np.abs(aim[:, E.GL, 0]) <= aim[:, E.GL, 2]) & (np.abs(aim[:, E.GL, 1]) <= aim[:, E.GL, 3])))
+        # ---- 14.
+        s = np.nonzero(vis & up & (np.asarray(env.weapon)[:n] == E.RL))[0]
+        if len(s):
+            way = np.asarray(F.view_dir, np.float32)[s]
+            L = env.rocket_meets_him(F, s, way, np.asarray(env._backstop_frac(s, np.asarray(F.eye, np.float32)[s], way), np.float64) * E.RAIM_FAR)
+            q, bad = np.zeros(n, bool), np.zeros(n, bool)
+            q[s] = np.asarray(G.groups["rocket aim"])[s, 4] > 0.02
+            bad[s] = np.asarray(L["points"]) <= 0
+            note("backstop: splash on him", q, bad)
         # ---- 6.
         duck = np.asarray(env._enemy_as_seen["duck"], bool)[:n]
         near = box_dist(eye, np.asarray(F.known, np.float64)[:n], duck) <= 768.0
@@ -191,6 +203,33 @@ def crouched():
     d = np.degrees(np.arctan2(8.0, np.linalg.norm(B - A)))
     C.check(off[0][1] and abs(off[0][0]) < 0.1 and abs(off[1][0] + d) < 0.3, "7. his view on the middle of a crouched enemy: the group \"enemy\" reads {:.2f} degrees off it; with "
             "SEES_ENEMY_RIGHT off {:.2f} (8 units higher: {:.2f})".format(off[0][0], off[1][0], -d))
+
+
+def on_the_point():
+    """13."""
+    import numpy as np
+    import duel_env_ffa as E
+    import weapon_rows as WR
+    from tests.ex303.test_columns_ex303 import Scene, look
+    from tests.f30.test_side_tables import _line, null
+    g = E.new_game("campgrounds", 1, 81)
+    g.step(null(E, g.n))
+    A, B = next(ln for ln in (_line(E, g, d) for d in (300.0, 400.0, 480.0)) if ln is not None)
+    way = (B - A)[:2] / np.linalg.norm((B - A)[:2])
+    aside = np.array([-way[1], way[0], 0.0], np.float32) * 40.0
+    got = {}
+    for on in (True, False):
+        for place, at in (("told", B + aside), ("true", B)):
+            S = Scene(E, WR, error=(0, 0, 0))
+            S.g._sight_error = lambda known, eye, visible, n_seats, rf, fp: (S.seen(known, aside, None), np.array(known, np.float32))   # (the aim's place, the world's)
+            S.g.set_seat_values([0], {"PREDICTS_ENEMY_RIGHT": on})
+            for _ in range(16):
+                S.step(A, B, view=look(A, at))
+            S.g.observe()
+            got[on, place] = [int(S.g.wrows[0, w, WR.IX["crosshair on the point"]]) for w in (E.RL, E.PG)] + [int(min(S.g.waim[0, w, 4] for w in (E.RL, E.PG)))]
+    C.check(got[True, "told"] == [1, 1, 1] and got[True, "true"] == [0, 0, 1] and got[False, "told"] == [0, 0, 1] and got[False, "true"] == [1, 1, 1],
+            "13. his sight 40 units aside: \"crosshair on the point\" (rocket, plasma; the point known) with his view on the place he is told {}, on the true one {}; with "
+            "PREDICTS_ENEMY_RIGHT off {} and {}".format(got[True, "told"], got[True, "true"], got[False, "told"], got[False, "true"]))
 
 
 def lifts():
@@ -260,10 +299,10 @@ def main():
             both[k] = both.get(k, 0) + v
     # (rule, at least so many moments, the share that may break it, whether 3.0d's seats are asked too and must break it)
     for num, k, least, share, old in ((1, "speed", 2000, 0, True), (2, "forgets the dead", 50, 0, True), (2, "believes a dead man", 50, 0, True), (2, "sees while dead", 50, 0, True),
-                                      (3, "lightning", 50, 0, True), (4, "on the point", 2000, 0.005, True), (4, "grenade's reach known", 50, 0, False),
+                                      (3, "lightning", 50, 0, True), (4, "on the point", 2000, 0.005, False), (4, "grenade's reach known", 50, 0, False),
                                       (4, "grenade on the point", 50, 0, True), (5, "floor, on the ground", 1000, 0, False), (5, "floor, in the air", 200, 0, False),
                                       (6, "lightning's reach", 2000, 0, True), (10, "the brain's place", 500, 0, True),
-                                      (11, "own splash while dead", 50, 0, False), (11, "the item's clock", 5000, 0, False)):
+                                      (11, "own splash while dead", 50, 0, False), (11, "the item's clock", 5000, 0, False), (14, "backstop: splash on him", 200, 0, True)):
         v = both.get(k, np.zeros((2, 2)))
         C.check(v[0, 0] >= least and v[0, 1] <= share * v[0, 0] and (not old or v[1, 1] > 0), "{}. {}: {:.0f} moments of his seats, {:.0f} break it; 3.0d's seats: {:.0f} of {:.0f}".format(
             num, k, v[0, 0], v[0, 1], v[1, 1], v[1, 0]))
@@ -278,6 +317,7 @@ def main():
                 "({} frames; 3.0d's seats {:.0f})".format("in the air" if air else "on the ground", b[:, 2].mean(), b[:, 3].mean(), len(b), o[:, 2].mean() if len(o) else 0))
     crouched()
     lifts()
+    on_the_point()
     C.finish()
 
 
