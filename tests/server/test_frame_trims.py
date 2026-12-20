@@ -470,7 +470,7 @@ def test_rows(save, save_rg, root, frames=300):
 
 # ---------------------------------------------------------------------------------------------------------------- the training's books
 BOOKS = ("intent_teach", "intent_best", "intent_paid", "intent_fast", "pace_g", "_speed_run_pay_now", "key_set", "teach", "rule_tn",
-         "rule_big", "op_lab", "op_sp", "op_st", "op_lt", "op_av", "op_big", "brain_tick")   # (the arrays only training reads)
+         "rule_big", "op_lab", "op_sp", "op_st", "op_lt", "op_av", "op_big", "brain_tick", "sm_open", "sm_took")   # (the arrays only training reads)
 
 
 def books_child(save, root, kept, forced, path, frames=300):

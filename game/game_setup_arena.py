@@ -11,9 +11,9 @@ class GameSetupArenaPart:
         the openings', the movement and weapon teachers' teach), the counterfactual key sets (key_set), the pay booked for the way
         (_step_way_pay's tail: way_gained, the trip's pay and its giving back, the speed and pace pay), the counters only the
         trainer's readouts read (stats: the brain's readers and its place error, the aim's, the pads' belief, ex_3.0_2's columns,
-        the way's and the targets'), the lists of what he perceived (game/events.py) and the item rows (game/item_rows.py): the
-        student's, read by nothing here (both UNKEPT). Every number his inputs, his network and his play read is the same
-        (tests/server/test_frame_trims.py "the training's books")"""
+        the way's and the targets', the small items' passes SM_PASS with its sm_open and sm_took), the lists of what he perceived
+        (game/events.py) and the item rows (game/item_rows.py): the student's, read by nothing here (both UNKEPT). Every number his
+        inputs, his network and his play read is the same (tests/server/test_frame_trims.py "the training's books")"""
         import events as EV_
         self.training_books = False
         self.item_rows = EV_.UNKEPT

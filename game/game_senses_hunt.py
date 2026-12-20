@@ -115,7 +115,8 @@ class GameSensesHuntPart:
         own = np.where(is_hp, self.hp[None, :], self.armor[None, :])
         gives = (np.minimum(np.maximum(flat["cap"].astype(own.dtype)[:, None] - own, 0.0), flat["amount"][:, None] * n_up) / 50.0
                  ).astype(np.float32)
-        if SM_PASS:                                          # (SM_PASS, a counter) by the truth, not by what he knows
+        if SM_PASS and self.training_books:                  # (SM_PASS, a counter) by the truth, not by what he knows (W-243: a training
+            #                                                  book: sm_open and sm_took feed the counter alone)
             if self.sm_open is None or self.sm_open.shape != (len(places), n_seats):
                 self.sm_open, self.sm_took = np.zeros((len(places), n_seats), bool), np.zeros((n_seats, len(places)), bool)
             group_size = self._others_arr().shape[1] + 1
