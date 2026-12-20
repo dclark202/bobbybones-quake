@@ -81,4 +81,4 @@ folder: its checks start new processes from this checkout.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml
-Checked: 2026-12-20 12:13
+Checked: 2026-12-20 13:01

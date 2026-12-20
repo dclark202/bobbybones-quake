@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -260,6 +260,37 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
 | **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
+| **(Proposed, the owner 12-20, W-261)** **He sees through plasma and explosions** | Below | Below |
+
+**He sees through plasma and explosions (the owner, 12-20, W-261; proposed, the fix not decided).** The owner: "one problem with the
+current rail exploiter's aim is that there's no way to 'blind' him. For people, when you get a trail of plasma balls shot at you it
+makes for some amount of cover when you try to leave, because the opponent cannot see through them. Bobby is basically invincible to
+this."
+
+*Today, in the code.* Whether he sees the enemy is a point trace against the map alone (`_los`, `game/game_senses_sight.py:146`). His
+sight error (`_sight_error`, `game/game_inputs.py:233`) grows with the enemy's size and speed in his view and with the flinch from damage
+he takes (`FLINCH_PER_DMG`). Nothing between his eye and the enemy counts but walls: a plasma ball, a rocket or its explosion in the
+line costs him nothing, and a plasma ball that misses him costs nothing at all. So a player leaving behind a plasma trail has no cover
+from his rail. Fair senses (rule 4) say he should; it also gives him a reason to use plasma himself, which 3.1's second aim wants.
+
+*A possible fix: cover on the line of sight.* Each frame, for each seat, the share of the enemy's body, as seen from his eye, that is
+covered by what the game draws between them: the projectiles in flight (the simulator holds them, `rp`, `ra`, `rw`; the server's
+plugin already sends them as `missiles`) and each explosion for as long as the game draws it (a short list, not kept today). Each is
+a disc of the size the game draws it. The share feeds the sight error that is already there:
+- the error grows with the share covered (a factor on the share);
+- above a share he does not notice a new sighting: the enemy is not seen, his last known place is kept, and noticing starts again when
+  the line clears.
+One code path: the server computes it from the plugin's missiles. It acts on both players alike, so it also teaches him to leave
+behind his own plasma.
+
+*Measured before it is set:* the drawn size and life of a plasma ball, a rocket and each explosion from Quake Live's own game (not
+assumed from Quake 3's); how much people's aim suffers through plasma, where recordings of people can show it (rule 4: they measure the
+limit). Until then the factor and the share are hand-set (Hand-set table).
+
+*Shown wrong if:* his rail's hit rate on an enemy behind a plasma trail does not fall below his rate on the same shots without it; or
+fights with no projectile near change (the cover is computed where there is none).
+
+*Cost:* a few projectiles against one line a seat each frame; the explosions' short list; the same on the server.
 
 ### 2.6 Known faults left open
 
@@ -400,6 +431,7 @@ held-out games; or the health-and-armor estimates are no better than today's sin
 | The chooser's spread, by range and by whether he owns a loaded rail | Large only where one weapon is plainly right |
 | The league's draw weights and his win rate against each opponent | The exploiters drawn most while they win |
 | Avoid: chosen share, by his stack against the enemy's; his deaths in the 10 s after | Chosen when behind; fewer deaths after than when behind and not avoiding |
+| His rail and lightning hits with the enemy behind cover, against without; his plasma used while leaving a fight | Lower behind cover; plasma used to leave |
 | kl; the click add; the aim's layers against their start | Under the marks set at the go |
 
 ## Hand-set or assumed, and what shows each wrong
@@ -412,6 +444,7 @@ held-out games; or the health-and-armor estimates are no better than today's sin
 | The aim lesson's level, with no budget | 1.0 (as ex_3.0_2) | Turn and pitch move more than ex_3.0_2's per update (0.022) |
 | The draw's weight | `(1 - p)^2`, floor 0.05 | One opponent drawn more than half the league's games for 20 updates while his record against it does not move |
 | League share | 0.5 | His record against himself's snapshots falls (he forgets self-play) |
+| Cover from plasma and explosions (2.5): the drawn sizes, the error's factor, the share at which he does not notice | To be measured from Quake Live and from people | His rail hits through a plasma trail not below his hits without it |
 | Avoid's goal | The route goal farthest in seconds from the believed enemy | He is caught on the way (deaths while avoiding above his deaths when behind) |
 
 ## Weaknesses, unasked
