@@ -16,7 +16,8 @@ board.json (server/plugin/ratings.py BOARD_SCHEMA): {schema, saved, n_frags, n_d
 offset of the last complete line read in each server's files: a server plays on the board plus its own lines after it),
 players (as ratings.json), duels: {"all" | version: [Bobby won, lost, drawn]} (full games, no forfeits), people: {key:
 {frags: {server: [made, taken]}, duels: {server: [won, lost, drawn]}}} (the person's side), bobby: Bobby's current key (the main
-line's network that played last)}.
+line's network that played last), names: {key: {name, t}} (the names-only record, newest per key, of the servers' ratings.json and
+the last board: people seen against a side version, who may have no row; carried from board to board)}.
 A side version (server/plugin/ratings.py SIDE, owner 2026-12-19) rates nothing: its frags and games make and move no row of
 players (ratings.rated, apply_game), are out of the people's counts and of "all", and are kept under their own version in duels;
 its games are in the game history (--history-out) with the person's rating unchanged and no rating of Bobby's.
@@ -82,18 +83,25 @@ def gather(servers, name, ident, history):
 def merge(servers, history, prev=None):
     frags, up_f, dup_f = gather(servers, "frags.jsonl", lambda d: (round(float(d["t"]), 2), d["killer"], d["victim"]), history)
     duels, up_d, dup_d = gather(servers, "duels.jsonl", lambda d: (round(float(d["t"]), 2), d["key"], d.get("map")), history)
-    # names: the newest row per key among the servers' tables and the last board
-    best = {}
-    sources = [(prev or {}).get("players") or {}]
+    # names: the newest per key among the servers' tables and the last board, their rows and their names-only records (a person
+    # seen only against a side version has no row: ratings.Table.note_name)
+    best, kept = {}, {}
+    sources = [((prev or {}).get("players") or {}, False), ((prev or {}).get("names") or {}, True)]
     for srv, folder in servers:
         try:
-            sources.append(json.load(open(os.path.join(folder, "ratings.json"), encoding="utf-8"))["players"])
+            rt = json.load(open(os.path.join(folder, "ratings.json"), encoding="utf-8"))
         except Exception:                                    # noqa: BLE001 - no table there: the other sources name them
-            pass
-    for rows in sources:
+            continue
+        sources += [(rt.get("players") or {}, False), (rt.get("names") or {}, True)]
+    for rows, only_names in sources:
         for k, p in rows.items():
-            if isinstance(p, dict) and p.get("name") and (k not in best or float(p.get("t") or 0) >= best[k][0]):
-                best[k] = (float(p.get("t") or 0), p["name"])
+            if not (isinstance(p, dict) and p.get("name")) or (only_names and str(k).startswith(R.BOT)):
+                continue
+            t = float(p.get("t") or 0)
+            if k not in best or t >= best[k][0]:
+                best[k] = (t, p["name"])
+            if only_names and (k not in kept or t >= kept[k]["t"]):
+                kept[k] = dict(name=p["name"], t=t)
     names = {k: v[1] for k, v in best.items()}
     table = R.replay_all(R.Table(), [f for f in frags if rated(f)], duels, names)
     rec = {"all": [0, 0, 0]}
@@ -120,7 +128,7 @@ def merge(servers, history, prev=None):
     board = dict(schema=R.BOARD_SCHEMA, saved=round(time.time(), 1), n_frags=len(frags), n_duels=len(duels),
                  upto={srv: dict(frags=up_f[srv], duels=up_d[srv]) for srv, _ in servers},
                  servers=[srv for srv, _ in servers], bobby=(R.BOT + nets[-1]) if nets else None,
-                 players=table.players, duels=rec, people=dict(people), private=sorted(private_keys(servers)),
+                 players=table.players, names=kept, duels=rec, people=dict(people), private=sorted(private_keys(servers)),
                  dups=dict(frags=dup_f, duels=dup_d))
     return board, frags, duels, names
 

@@ -19,7 +19,9 @@ the version named from the save's run, the public welcome, the frame-time file t
                      3.0-rg (ex_3.0_2) is written to duels.jsonl with its version, and leaves the table as it was: every row's rating,
                      RD and counts equal, no row made for the bot or the person; its record counts under 3.0-rg and not in "all"; a
                      live frag against it is not rated (ratings.rated); with it playing, the board's Bobby (rated_key) is the main
-                     line's network, !bobby says 3.0-rg is not rated and gives the main line's rating, and the line after a game gives its own record, unrated
+                     line's network, !bobby says 3.0-rg is not rated and gives the main line's rating, and the line after a game gives its own record, unrated;
+                     the person of a game against it is named in the table's names-only record (Table.note_name, from the duel's
+                     start), never in a rating row, and ratings.json keeps it across a save and a load
   EU                 no plugin's text says a second (EU) server is live
   mind log           the brain's mind log (server/brain.py MindLog): a file over its limit is kept as mind.<date-time>.jsonl, every
                      line written once and in order, every file opening with the meta line"""
@@ -211,6 +213,19 @@ def main():
             "!bobby under 3.0-rg: {}".format([re.sub(r"\^\d", "", x) for x in who3.told]))
     el = lad.end_lines()
     C.check(len(el) == 1 and "3.0-rg" in el[0] and "1-1" in el[0] and "not rated" in el[0], "the line after a game under 3.0-rg: {}".format(el))
+    pp = types.SimpleNamespace(steam_id=76561190000000042, clean_name="rgonly", team="free")
+    bp = types.SimpleNamespace(steam_id=90071992547409920, clean_name="BobbyBones", team="free")
+    lad.duel = dict(t0=time.time(), score=[0, 0])
+    lad.duel_track(bot, [(pp, 0), (bp, 0)])
+    kp = lad.key(pp)
+    C.check(lad.duel.get("net") == "ex_3.0_2" and lad.table.names.get(kp, {}).get("name") == "rgonly" and kp not in lad.table.players,
+            "a game against 3.0-rg names its person in the names-only record ({}), no rating row".format(lad.table.names.get(kp)))
+    lad.table.dirty = True
+    lad.table.save()
+    t2 = ratings.Table(lad.table.path)
+    C.check(t2.names.get(kp, {}).get("name") == "rgonly" and t2.players == lad.table.players,
+            "ratings.json keeps the record across a save and a load, the rows as they were")
+    lad.duel = None
     bot.P = dict(run="duel_gru_3_0d", minutes=0, version="3.0d")
     # ---- the brain's mind log (server/brain.py MindLog)
     from server import brain as BR

@@ -543,7 +543,8 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
         elif o != "q":
             streak = 0
     rated_rows = [r for r in main if outcome(r) != "q"]
-    facts = ["Rating {} ±{:.0f}".format(num(rating), 2 * rd) if rated_rows else "No rating yet"]
+    facts = ["Rating {} ±{:.0f}".format(num(rating), 2 * rd) if rated_rows and rating is not None
+             else "Not rated: games against {} only".format(e(side_names())) if rating is None else "No rating yet"]
     if rated_rows:
         facts.append("Peak {}".format(num(max(r["r"][0] for r in main))))
     facts.append(servers or "–")
@@ -555,8 +556,9 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
     if tg:
         b.append('<div class="chips">{}</div>'.format("".join('<span class="chip">{}</span>'.format(e(x)) for x in tg)))
     b.append("</header>")
-    tiles = [("{}".format(wl(c)) if main else "–", "full games, won–lost" + (", and {} quit".format(c["q"]) if c["q"] else "")),
-             ("{}–{}".format(frags[0], frags[1]), "frags with BobbyBones ({:.0%})".format(frags[0] / max(1, sum(frags))))]
+    tiles = [("{}".format(wl(c)) if main else "–", "full games, won–lost" + (", and {} quit".format(c["q"]) if c["q"] else ""))]
+    if rating is not None:                                   # (no row: seen against a side version alone, people_named)
+        tiles.append(("{}–{}".format(frags[0], frags[1]), "frags with BobbyBones ({:.0%})".format(frags[0] / max(1, sum(frags)))))
     if rows:
         tiles.append(("{} h {} m".format(played // 3600, played % 3600 // 60), "played in {} game{}".format(len(rows), "" if len(rows) == 1 else "s")))
         tiles.append((str(best), "longest winning streak"))
@@ -661,10 +663,21 @@ def highlights(rows, lights_by):
     return out
 
 
+def people_named(board):
+    """{key: their table row} of everyone with a page: the people on the board with a name, and the people named only by the
+    names-only record (board.json "names": seen against a side version alone, no row: a stand-in row that rates nothing, rating
+    None), less those who said !anonymous"""
+    players, private = board.get("players") or {}, set(board.get("private") or [])
+    out = {k: p for k, p in players.items() if not k.startswith(R.BOT) and k not in private and p.get("name") and p["name"] != k}
+    for k, v in (board.get("names") or {}).items():
+        if k not in players and not k.startswith(R.BOT) and k not in private and isinstance(v, dict) and v.get("name") and v["name"] != k:
+            out[k] = dict(name=v["name"], r=None, rd=None, won=0, lost=0, games=0)
+    return out
+
+
 def player_pages(board, rows, lights, heats, maps):
-    """{page id: html} for everyone on the board with a name who has not said !anonymous"""
+    """{page id: html} for everyone with a name who has not said !anonymous (people_named)"""
     players, people = board.get("players") or {}, board.get("people") or {}
-    private = set(board.get("private") or [])
     bobby = board.get("bobby")
     table = R.Table()
     table.players = players
@@ -682,9 +695,7 @@ def player_pages(board, rows, lights, heats, maps):
     t = typical(field)
     now_ver = R.version_of(bobby[len(R.BOT):]) if bobby else ""
     out = {}
-    for k, p in players.items():
-        if k.startswith(R.BOT) or k in private or not p.get("name") or p["name"] == k:
-            continue
+    for k, p in people_named(board).items():
         who = R.page_id(k)
         pp = people.get(k) or {}
         fr = pp.get("frags") or {}
@@ -693,7 +704,7 @@ def player_pages(board, rows, lights, heats, maps):
         for r in rs:
             if r["id"] in lights:
                 r["_chance"] = lights[r["id"]]["chance"]
-        rank = "rank {} of {}".format(ranked[k], n_ranked) if k in ranked else "not ranked yet"
+        rank = "rank {} of {}".format(ranked[k], n_ranked) if k in ranked else "not ranked yet" if p["r"] is not None else "not rated"
         out[who] = player_page(p["name"], p["r"], p["rd"], rank, [p["won"], p["lost"]], srv, rs, [lights[r["id"]] for r in rs if r["id"] in lights],
                                {mp: h for (w, mp), h in heats.items() if w == who}, maps, t, now_ver)
     return out
@@ -947,9 +958,7 @@ def write_site(out_dir, rows, games_dir, maps_dir=None, items_path=None, board=N
         files["history/" + n] = t
     pages = set()
     if board:
-        private = set(board.get("private") or [])
-        pages = {R.page_id(k) for k, p in (board.get("players") or {}).items()
-                 if not k.startswith(R.BOT) and k not in private and p.get("name") and p["name"] != k}
+        pages = {R.page_id(k) for k in people_named(board)}
     lights, heats = {}, {}
     for r in rows:
         g = None

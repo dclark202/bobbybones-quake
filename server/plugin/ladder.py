@@ -18,8 +18,9 @@ network (rated_key); the line after a game gives its own record.
     !qlstats off|on (only with QLSTATS=1) stop or allow the lookup of your public QLStats rating
 
 Files in the server's data folder, outside the image and the repo: ratings.json (per player: an anonymous key, the name
-he was last seen with, rating, RD, frags made and taken against Bobby) and frags.jsonl (every counted frag, keys only).
-Bobby has one row per network (bobby:<run>); a new network starts at the last one's rating.
+he was last seen with, rating, RD, frags made and taken against Bobby; and "names", the names-only record of the people seen
+against a side version, who have no row: their key, name and when, for the board's site, W-234) and frags.jsonl (every counted
+frag, keys only). Bobby has one row per main-line network (bobby:<run>); a new network starts at the last one's rating.
 
 The owner (owner, 2026-10-12: "Mark me as the owner, I will likely have the most game time against him and may be running
 tests which could corrupt the data"): the person whose Steam id is the server's QLX_OWNER (as plugins/banlist.py knows
@@ -319,6 +320,10 @@ class ladder(minqlx.Plugin):
         t = _ra.Table()
         t.path = self.table.path
         t.players = copy.deepcopy(b["players"])
+        t.names = copy.deepcopy(b.get("names") or {})       # (the names-only record: the board's, and this server's newer ones)
+        for k, v in self.table.names.items():
+            if k not in t.names or float(v.get("t") or 0) > float(t.names[k].get("t") or 0):
+                t.names[k] = dict(v)
         tail, _ = _ra.read_tail(os.path.join(D, "frags.jsonl"), int(up.get("frags") or 0))
         tail_d, _ = _ra.read_tail(os.path.join(D, "duels.jsonl"), int(up.get("duels") or 0))
         _ra.replay_all(t, tail, tail_d, names)
@@ -398,6 +403,8 @@ class ladder(minqlx.Plugin):
             else:                                            # warmup (owner, 2026-10-26) or a side version (ratings.SIDE, owner
                 k_ = "warmup" if not _ra.rated(dict(state=state)) else "side"        # 2026-12-19): written down, rates nothing
                 self.seen[k_] = self.seen.get(k_, 0) + 1
+                if k_ == "side":                             # (the person's name kept apart: no row, W-234)
+                    self.table.note_name(*(b if a[0] == bobby else a), now)
                 ra = self.table.players.get(a[0]) or dict(r=_ra.R0)
                 rb = self.table.players.get(b[0]) or dict(r=_ra.R0)
             line = dict(t=round(now, 2), map=(minqlx.get_cvar("mapname") or "").lower(),
@@ -527,6 +534,8 @@ class ladder(minqlx.Plugin):
                 if len(people) == 1 and len(bots) == 1 and len(playing) == 2:
                     d.update(key=self.key(people[0][0]), owner=int(self.is_owner(people[0][0])), net=str(pl.P["run"]),
                              version=self.version_now(pl), left=False)     # (the version at the game's start)
+                    if _ra.is_side(d["net"]):                # (a side version's game: the person's name kept apart, W-234)
+                        self.table.note_name(d["key"], people[0][0].clean_name[:24])
                 return
             mine = [(p, sc) for p, sc in people if self.key(p) == d["key"]]
             d["left"] = not mine
@@ -697,7 +706,7 @@ class ladder(minqlx.Plugin):
             if kind == "ratings":
                 if not getattr(self.table, "dirty", True):
                     return
-                payload = json.dumps(dict(schema=1, saved=round(time.time(), 1), players=self.table.players), indent=1)
+                payload = json.dumps(self.table.payload(), indent=1)
                 self.table.dirty = False
                 q.put_nowait(("ratings", self.table.path, payload))
             elif kind == "qlstats":

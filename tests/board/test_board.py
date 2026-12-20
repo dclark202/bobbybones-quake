@@ -25,6 +25,11 @@ library its sync and publish run?
                    chart are 3.0d's, no 3.0-rg on the chart; every 3.0-rg game is in the history, linked to its own page, marked
                    not rated (no rating of Bobby's, the person's unchanged), and on the person's page; Bobby's page has none of
                    them; a stale bobby:ex_3.0_2 row in the last board (as the live server's table held it before) is gone
+  names apart      delta, seen only against 3.0-rg, is named by the server's names-only record (ratings.Table.note_name in its
+                   ratings.json, as the plugin writes it), never by a rating row: board.json carries the record ("names") and
+                   keeps it at the next merge without it in any ratings.json; delta's history rows carry the name and link the
+                   page; the page lists the 3.0-rg games, linked, "Not rated", with no rating chart; nothing rated changes; after
+                   !anonymous delta is Anonymous in the history and has no page
 """
 import json
 import os
@@ -268,10 +273,22 @@ def _add_side(servers, now):
         side.append(d)
     _write_jsonl(os.path.join(folder, "frags.jsonl"), sorted(frags, key=lambda d: d["t"]))
     _write_jsonl(os.path.join(folder, "duels.jsonl"), sorted(duels, key=lambda d: d["t"]))
-    rt = json.load(open(os.path.join(folder, "ratings.json"), encoding="utf-8"))
-    rt["players"]["k_delta"] = dict(name="delta", t=now)     # (a name known to the server, as the plugin's table had it before W-234)
-    json.dump(rt, open(os.path.join(folder, "ratings.json"), "w", encoding="utf-8"))
+    table = R.Table(os.path.join(folder, "ratings.json"))   # (the plugin's own table: delta seen against 3.0-rg, names-only)
+    table.note_name("k_delta", "delta", now - 0.2 * 86400.0)
+    table.save()
     return side
+
+
+def _no_names(folder):
+    """a copy of a server's folder whose ratings.json has no names-only record"""
+    out = tempfile.mkdtemp(prefix="board_nonames_")
+    for n in ("frags.jsonl", "duels.jsonl"):
+        with open(os.path.join(folder, n), encoding="utf-8") as a, open(os.path.join(out, n), "w", encoding="utf-8") as b:
+            b.write(a.read())
+    rt = json.load(open(os.path.join(folder, "ratings.json"), encoding="utf-8"))
+    rt.pop("names", None)
+    json.dump(rt, open(os.path.join(out, "ratings.json"), "w", encoding="utf-8"))
+    return out
 
 
 def test_side():
@@ -333,8 +350,30 @@ def test_side():
         bad.append(("alpha's won-lost tile: the rated games only", re.findall(r'<b>([^<]*)</b><span>full games, won', alpha)))
     if "3.0-rg" in files["players/bobby.html"]:
         bad.append(("Bobby's page names 3.0-rg", None))
-    if "players/{}.html".format(R.page_id("k_delta")) in files:
-        bad.append(("delta (3.0-rg only, no row) has a page", None))
+    # ---- names apart: delta (3.0-rg only) named by the record, never a row
+    if (board.get("names") or {}).get("k_delta", {}).get("name") != "delta" or "k_delta" in board["players"]:
+        bad.append(("board.json's names-only record names delta, no row", board.get("names")))
+    if json.load(open(os.path.join(dict(servers)["us"], "ratings.json"), encoding="utf-8"))["players"].get("k_delta") is not None:
+        bad.append(("the server's table has a row for delta", None))
+    drows = [r for r in srows if r.get("who") == R.page_id("k_delta")]
+    dpage = files.get("players/{}.html".format(R.page_id("k_delta")), "")
+    if len(drows) != 1 or drows[0]["name"] != "delta" or not dpage:
+        bad.append(("delta's history row named, and a page", [(r["name"], r["who"]) for r in srows]))
+    for r in drows:
+        if 'href="../games/{}.html"'.format(r["id"]) not in dpage or 'href="../players/{}.html"'.format(R.page_id("k_delta")) not in files["games/{}.html".format(r["id"])]:
+            bad.append(("delta's page lists the game and the game links the page", r["id"]))
+    if "Not rated: games against 3.0-rg only" not in dpage or "Rating over time" in dpage or "against 3.0-rg, not rated" not in dpage:
+        bad.append(("delta's page: not rated, no rating chart", re.findall(r'<div class="facts">.*?</div>', dpage)[:1]))
+    again, _, _, _ = BM.merge([(s_, f_) for s_, f_ in servers if s_ == "eu"] + [("us", _no_names(dict(servers)["us"]))], "us", prev=board)
+    if (again.get("names") or {}).get("k_delta", {}).get("name") != "delta":
+        bad.append(("the board carries the record to the next merge", again.get("names")))
+    with open(os.path.join(dict(servers)["us"], "private.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(keys={"k_delta": dict(on=1, t=now)}), f)
+    b2, fr2, du2, nm2 = BM.merge(servers, "us")
+    rows2 = BM.game_history(fr2, du2, nm2, set(b2["private"]), now=now)
+    files2 = _site(tempfile.mkdtemp(prefix="board_private_"), b2, rows2)
+    if "players/{}.html".format(R.page_id("k_delta")) in files2 or any(r["name"] == "delta" for r in rows2) or b2["players"] != board["players"]:
+        bad.append(("after !anonymous delta is Anonymous, no page, nothing rated changed", None))
     if R.BOT + "ex_3.0_2" in board["players"]:
         bad.append(("the stale bobby:ex_3.0_2 row stayed", None))
     assert not bad, bad

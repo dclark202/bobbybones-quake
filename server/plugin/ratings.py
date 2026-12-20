@@ -62,21 +62,39 @@ class Table:
     def __init__(self, path=None):
         self.path = path
         self.players = {}        # key -> dict(name, r, rd, won, lost (frags), games, gw, gl, gd, t, since, bot)
+        self.names = {}          # key -> dict(name, t): a person's last name seen against a side version (note_name); never a rating row
         self.dirty = False
         if path and os.path.exists(path):
             try:
-                self.players = json.load(open(path, encoding="utf-8"))["players"]
+                d = json.load(open(path, encoding="utf-8"))
+                self.players = d["players"]
+                self.names = d.get("names") or {}
             except Exception:                                # noqa: BLE001 - a broken file is set aside, not written over
                 os.replace(path, path + ".broken-{}".format(int(time.time())))
+
+    def payload(self):
+        """what ratings.json holds: the rating rows and the names-only record"""
+        return dict(schema=1, saved=round(time.time(), 1), players=self.players, names=self.names)
 
     def save(self):
         if not self.path or not self.dirty:
             return
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(schema=1, saved=round(time.time(), 1), players=self.players), f, indent=1, ensure_ascii=False)
+            json.dump(self.payload(), f, indent=1, ensure_ascii=False)
         os.replace(tmp, self.path)
         self.dirty = False
+
+    def note_name(self, key, name, now=None):
+        """a person seen playing a side version (SIDE), which makes no row: his name is kept apart, in `names`, so that the board
+        and its site can name him and give him a page (owner, 2026-12-19, W-234). Rates nothing; a bot's key is never kept."""
+        if not key or str(key).startswith(BOT) or not name:
+            return
+        now = time.time() if now is None else now
+        old = self.names.get(key)
+        if old is None or old.get("name") != name or now - float(old.get("t") or 0) > 3600.0:
+            self.names[key] = dict(name=name, t=round(now, 1))
+            self.dirty = True
 
     def entry(self, key, name, now=None):
         """a player's row, made at the first frag or game; a new network of Bobby takes over the last one's number"""
