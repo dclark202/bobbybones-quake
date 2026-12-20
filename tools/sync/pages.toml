@@ -1,0 +1,33 @@
+# What tools/sync/drift.py reads. Live pages say only what is true now; history is never rewritten.
+
+[pages]
+live = ["CLAUDE.md", "README.md", "STATE.md", "BACKLOG.md", "docs/HISTORY.md", "docs/design/*.md", "docs/guide/*.md", "docs/runs/README.md",
+        "docs/runs/_template30/CARD.md", "docs/exploiters/README.md", ".claude/skills/*/SKILL.md", ".claude/agents/*.md"]
+# outside the repository; looked at only where they exist (the private server skill)
+live_private = ["~/.claude/skills/public-server/SKILL.md"]
+# private/ is in no git; it lives in the server's worktree
+private_root = "~/gh/qlbot2-server-public"
+# pages kept as records although they sit among the live ones
+history = ["docs/design/CARRY_*.md", "docs/design/UNHOLY_TRIO.md"]
+
+# The most words a page may have before it is cut back to what is current
+[limits]
+"CLAUDE.md" = 1500
+"STATE.md" = 1200
+
+# A name no longer used, as a regular expression, and the name in force. Quoted words ("...") and code (`...`) are not looked at.
+[[renamed]]
+old = '\b3\.0x\b'
+new = "3.1a"
+
+[worklog]
+rules_from = 255            # rows from this number on keep the rules below; older ones are history
+most_characters = 1500      # a whole row: the story is on the card
+kinds = ["run", "decision", "build", "measurement", "research", "audit", "playtest", "discussion", "correction", "sync"]
+status = ["open", "running", "waiting", "decided", "done", "stopped", "dropped"]
+open_days = 10              # an open row older than this is named
+
+[memory]
+folder = "~/.claude/projects/-home-dac-gh-qlbot2/memory"
+# what a memory may be about; everything else belongs in a skill, a principle, a card or a test
+types = ["user"]

@@ -5,20 +5,24 @@ updates, stop time, its own settings and schedules; `_template30/run.toml` is th
 and the start script's logs (`start.log`, `start_dryrun.log`). The run's own folder, with its saves, records and checks, is
 `data/runs/<name>/`, outside git. `3.0c/` holds the records of 3.0c, which ran in the first repository; its scripts stayed there.
 
+The card is `CARD.md` in the run's folder, from `_template30/CARD.md`: the whole design, and the result when it ends (the first three
+exploiters' cards are in `docs/exploiters/`). What every run showed, in a line: `docs/HISTORY.md`.
+
 ## Start and stop
 
-    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> [-DryRun]
-    powershell -ExecutionPolicy Bypass -File tools\train30_stop.ps1 -Run <run> [-DryRun]
-    powershell -ExecutionPolicy Bypass -File tools\train30_start.ps1 -Run <run> -Resume     # a stopped run continues from its last save (3.0d/START.md)
+    bash tools/train30_start.sh -Run <run> [-DryRun]
+    bash tools/train30_stop.sh -Run <run> [-DryRun]
+    bash tools/train30_start.sh -Run <run> -Resume     # a stopped run continues from its last save
 
-Only on the owner's word (CLAUDE.md rules 17 and 18). The start script runs `teacher/train/start30.py`'s checks, then starts the
-trainer hidden on the settings' cores and the reaper beside it.
+Only on the owner's word; the steps around them are the skill `run` (`.claude/skills/run/SKILL.md`). The start script runs
+`teacher/train/start30.py`'s checks, then starts the trainer on the settings' cores and the reaper beside it. (On Windows:
+`tools/train30_start.ps1` and `tools/train30_stop.ps1` with the same switches.)
 
 ## A run's helpers end with it (owner 2026-12-07)
 
-The start script launches `tools/run/reaper.py` hidden (`pythonw`), right after the trainer:
+The start script launches `tools/run/reaper.py`, with no window, right after the trainer:
 
-    pythonw tools/run/reaper.py data/runs/<name> --trainer-pid <trainer>
+    python tools/run/reaper.py data/runs/<name> --trainer-pid <trainer>
 
 It takes `--helper <pid>` (stopped as soon as the trainer exits) and `--finishing <pid>` (given up to `--end-grace` minutes, 150 by
 default, to end on its own) for a run that has such helpers. When the trainer's process exits, it stops the helpers, treats every
@@ -38,12 +42,12 @@ guarantee, not the excuse.
 
 What each reads beside `run.toml`: `docs/runs/<run>/tools.toml` (`[[prestart.replay]]` the run's "off = identical" replays,
 `[readout]` the numbers it turns on, `[monitor]` what to expect, the card's "shown wrong by" lines as `[[monitor.alarm]]` entries the
-tools compare themselves (or plain `wrong_if` strings), the hourly line and the morning report's time; the format is in
+tools compare themselves (or plain `wrong_if` strings), the hourly line (off: `hourly_minutes = 0`) and the morning report's time; the format is in
 `tools/run/runfiles.py`'s head). The trainer never reads it (it refuses any other table in `run.toml`). `prestart.py` writes its
 results to `docs/runs/<run>/pre_start/<stamp>/` and never starts the run; its two-update test starts through the start script's
 `-RunFile` and `-LogFile`. `watch.py` keeps what it already said in `data/runs/_watch/<run>.json` (outside git, outside the run
-folder). The steps around a run, in order: the project skill `.claude/skills/run/SKILL.md`; the monitoring: a session told
-`monitor <run>` (the skill `.claude/skills/monitor-run/SKILL.md`).
+folder). `quiet_watch.sh <run>` runs it again after each check, so that a session wakes only for what cannot wait. The steps around a
+run, in order: `.claude/skills/run/SKILL.md`.
 
 ## The card's section for the monitoring session (W-141)
 
@@ -54,5 +58,4 @@ line: what to look at; the readout paths that hold it, each in backticks (in tha
 nothing else; a path starting "summary." is a check's, "{he,opponent}" reads his seat | the control's); and what the card expects,
 in its words, and by when. Where no readout holds it, the line says "no number: cannot be read". The paths are listed with
 `python tools/run/readout.py --run <run> --paths` (`--check u<n>` for a check's) and read with `--path <p> [<p> ...]`;
-`tests/run_tools/test_card_reads.py` checks 3.0e's. The monitoring session reads the card against the numbers through it
-(`.claude/skills/monitor-run/SKILL.md`); a card without it is read from its hand-set table and weaknesses, and the session says so.
+`tests/run_tools/test_card_reads.py` checks 3.0e's. The 7am and 7pm reports read the card against the numbers through it.

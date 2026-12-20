@@ -2,9 +2,9 @@
 
 Written 2026-12-05 from what the owner decided and said that day and from the first repository's records. Each line says whether
 it is **decided** (his word), **proposed** (put to him, not yet answered) or **open** (his to decide, no proposal accepted).
-Sources, all in the first repository (`../BobbyBones`, beside this repository): `docs/design/PROPOSAL_2026-12-05.md` Part 3 and
-its status block; `docs/PLAN.md`, "Generation 3: the order, and what 3.2a has to carry"; the other agent's plan it summarises
-(`docs/runs/2.6/BRIEF.md`, `docs/design/NO_SPAGHETTI_ROADMAP.md`); `docs/HISTORY.md`, entries of 2026-12-05; `docs/research/`.
+Sources, all in the first repository (`../BobbyBones`, beside this repository): `../BobbyBones/docs/design/PROPOSAL_2026-12-05.md` Part 3 and
+its status block; `../BobbyBones/docs/PLAN.md`, "Generation 3: the order, and what 3.2a has to carry"; the other agent's plan it summarises
+(`../BobbyBones/docs/runs/2.6/BRIEF.md`, `../BobbyBones/docs/design/NO_SPAGHETTI_ROADMAP.md`); `../BobbyBones/docs/HISTORY.md`, entries of 2026-12-05; `docs/research/`.
 
 ## Decided 2026-12-09: the shape strategy is built in, and the order after the meld (`WORKLOG.csv` W-082 to W-096). Where the text below differs, this wins.
 
