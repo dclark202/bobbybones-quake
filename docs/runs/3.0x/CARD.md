@@ -11,6 +11,29 @@ with the exploiters in his league so he meets a rail player and a rocket player 
 The owner, 12-18: "train a 3.0x model with the additional inputs and changes since 3.0d, with exploiters making up a 'decent' chunk of
 the league"; "select what aspects of _2 and _3 to keep in the main line (rail inputs seem good, etc.)".
 
+## The owner's plan after playing ex_3.0_2 (2026-12-19, `WORKLOG.csv` W-235)
+
+He played the rail specialist (ex_3.0_2 at update 260, `!version rg` on the public server): "he's pretty difficult to beat. the aim is
+really on point, the rail lessons definitely worked that time around." His goals for 3.0x, **before the meld**, in his words: "I believe
+now he can learn these things in his current form."
+
+1. **Rockets to the rail's level.** ex_3.0_3 (the rocket exploiter) is the step; what it shows works comes into 3.0x (section 1).
+2. **The three weapons kept in use.** "even 50% of the usage kept between the three weapons versions (calling 3.0d a LG specialist)":
+   3.0x should keep at least half of each specialist's use of its weapon. Measured against: 3.0d's end for the lightning gun, ex_3.0_2
+   at update 260 for the rail (70.8% in hand, 93.8% of his frags at its end check), ex_3.0_3's end for rockets. The readout is each
+   weapon's share in hand and of frags at every check, beside the three specialists' own numbers (Readouts).
+3. **Avoid: stay out of contact.** "an 'avoid' option (to stay out of contact with the enemy, meaning the enemy should not see him AT
+   ALL)". This sharpens section 5: the goal of avoid is that the enemy never has him in view, not only distance. Section 5's rule is
+   to be redrawn to this (open).
+
+"If we can get [these] we will have an incredible bot. This seems to be the plan to me, before the meld."
+
+**To keep in mind, not a change yet:** "I think the reaction time is maybe a bit too low, I was basically just getting completely
+denied the whole game because he shoots faster than I can react. Maybe that's not all bad, but it's definitely something to keep in
+mind for 3.0x." The rail specialist plays with the decided eyes (react 100 ms, acquire 175 ms, aim_1.0); what to look at before 3.0x
+is his time from the enemy entering his view to his rail shot, against the people's measured limits (rule 12), on the server's
+recorded games (`data/public_server/`).
+
 ## What it is
 
 | | |
@@ -81,6 +104,10 @@ then (AlphaStar's main exploiters are retrained against the current main agent).
 
 The owner: "as a choice 'avoid' in addition to 'chase' in the item list where he chooses to go to a place where he believes the enemy
 WON'T be. This would be the right decision to do when for instance he is low on stack and has no control of items."
+
+Sharpened 12-19 (W-235): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". The rule below (the goal
+farthest in seconds) is to be redrawn so that avoid's way keeps him out of the enemy's believed view; its readout is the share of
+frames on avoid in which the enemy sees him (the aim: zero).
 
 Today his places (`INTENTS`, `game/game_base1_aim.py`) are "none", the big items (mega, red armor, the rockets, rail and lightning gun,
 the yellow armors), "EN" (chase: his way leads to the route goal nearest, in seconds of way, to where he believes the enemy is), and the
