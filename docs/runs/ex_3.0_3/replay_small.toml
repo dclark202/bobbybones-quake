@@ -25,6 +25,7 @@ pull_floor = 0.05
 dmg_w = "rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"
 unowned_in_pay = "lg"
 rail_far_pay = 0.0
+lead_fall = true
 lesson_aim_weapons = "rl, mg, sg, hmg, g"
 lesson_click_weapons = "rl, sg"
 lesson_preaim_weapons = "rl"

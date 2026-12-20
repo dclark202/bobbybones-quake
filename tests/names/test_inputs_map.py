@@ -1,7 +1,8 @@
 """The map's, sight's and hearing's inputs hold what their descriptions say (groups: place, sight, sight rays close walls and cover,
 map reader, his place on the map, hearing, sounds, and 'made a noise near a believed enemy'), on Aerowalk. Distances are checked with
 the engine's box trace (another code path than the rays the inputs use; the engine's rays are +-1 unit boxes, measured in
-test_inputs_own.py); teleporters and jump pads by using them; sounds by making them. Feeds: whether these inputs can be trusted by
+test_inputs_own.py); his sight's rays are his senses' (SENSE_POINT, W-105: a thin line, as the settings file has it; a save made before it, as
+3.0d's end, a +-1 unit box), each checked as both, seat by seat; teleporters and jump pads by using them; sounds by making them. Feeds: whether these inputs can be trusted by
 their names (CARRY_PLAN stage 7)."""
 import json
 import math
@@ -21,10 +22,10 @@ def turn(env, i, v):
     return np.array([math.cos(y) * v[0] + math.sin(y) * v[1], -math.sin(y) * v[0] + math.cos(y) * v[1], v[2]])
 
 
-def dist(env, start, d, maxd, mask=None):
+def dist(env, start, d, maxd, mask=None, half=1.0):
     d = np.asarray(d, np.float64) / np.linalg.norm(d)
     end = np.asarray(start, np.float64) + d * maxd
-    kw = dict(mins=np.full(3, -1.0), maxs=np.full(3, 1.0))
+    kw = dict(mins=np.full(3, -half), maxs=np.full(3, half))
     if mask is not None:
         kw["mask"] = mask
     return float(env.w.trace(np.asarray(start, np.float32), np.asarray(end, np.float32), **kw)["fraction"]) * maxd
@@ -109,20 +110,30 @@ def test_place_jump_pad(env, here):
 
 
 # ---------------------------------------------------------------- sight
+@pytest.fixture(params=[0.0, 1.0], ids=["a thin line", "a box"])
+def sense(env, request):
+    """seat 0's sight rays by each trace his senses can use (SENSE_POINT on, off) -> the half width of the box they run"""
+    was = bool(env.seat("SENSE_POINT")[0])
+    assert was                                               # (the settings file's: the game every network here is trained in)
+    env.set_seat_values([0], {"SENSE_POINT": request.param == 0.0})
+    yield request.param
+    env.set_seat_values([0], {"SENSE_POINT": was})
+
+
 SIGHT = [(nm, (-1 if "right" in nm else 1) * float(nm.split(": ")[1].split(" deg")[0]),
           (-1 if "up" in nm else 1 if "down" in nm else 0) * float(nm.split(", ")[1].split(" deg")[0]))
          for nm in T.names("sight") if nm.startswith("view distance")]
 
 
 @pytest.mark.parametrize("nm,dy,dp", SIGHT)
-def test_sight_view_distance(env, here, nm, dy, dp):
+def test_sight_view_distance(env, here, sense, nm, dy, dp):
     """each 'view distance' ray: how far he sees along that line (left +, down +), traced from his eyes up to 2,000 units, / 2,000"""
     for yaw, pit in ((23.0, 0.0), (200.0, 10.0)):
         T.place(env, 0, here, yaw=yaw)
         env.pitch[0] = pit
         o = env.observe()
         eye = env._eye(env.state)[0]
-        want = dist(env, eye, view_dir(float(env.yaw[0]) + dy, pit + dp), 2000.0, mask=1)
+        want = dist(env, eye, view_dir(float(env.yaw[0]) + dy, pit + dp), 2000.0, mask=1, half=sense)
         assert T.v(o, "sight", nm) * 2000 == pytest.approx(want, abs=0.5), (yaw, pit)
 
 
@@ -166,11 +177,11 @@ RAYS = [(nm, (-1 if "right" in nm else 1) * float(nm.split(": ")[1].split(" deg"
 
 
 @pytest.mark.parametrize("nm,dy,dp", RAYS)
-def test_sight_rays(env, here, nm, dy, dp):
+def test_sight_rays(env, here, sense, nm, dy, dp):
     """each of the 30 sight rays: how far he sees along that line, from his eyes up to 3,000 units, / 3,000"""
     o = env.observe()
     eye = env._eye(env.state)[0]
-    want = dist(env, eye, view_dir(float(env.yaw[0]) + dy, float(env.pitch[0]) + dp), 3000.0, mask=1)
+    want = dist(env, eye, view_dir(float(env.yaw[0]) + dy, float(env.pitch[0]) + dp), 3000.0, mask=1, half=sense)
     assert T.v(o, "sight rays, close walls and cover", nm) * 3000 == pytest.approx(want, abs=0.5)
 
 

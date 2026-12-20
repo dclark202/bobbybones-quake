@@ -9,7 +9,8 @@ run is, which alarms read which line, and what is known before the start. It nev
 ## The run in one paragraph
 
 3.0d's end in ex_3.0_2's shape, its rockets' row widened by 13 columns and its triggers by three facts after the turn (all read at zero: at
-update 0 he plays 3.0d's end), the weapon chooser bounded, trains 250 updates (or until its stop time) against 3.0d's end, frozen, in every
+update 0 he plays 3.0d's end but for one input: his rocket's and plasma's aim point for an enemy in the air is corrected, `LEAD_FALL`, W-235;
+3.0d's end keeps the old one), the weapon chooser bounded, trains 250 updates (or until its stop time) against 3.0d's end, frozen, in every
 match: he is always the even seat. His pay: a rocket's damage weighs 1.5, the rail's 1, the lightning gun's 0 (its pickup pays nothing and
 the win judge counts it never his), no far-rail bonus. The rockets have two lessons of their own, both worked out by flying a rocket he did not
 fire on the recorded game (the enemy within 500 units, at most 0.6 s): where to aim, and whether to fire now or wait for the next real rocket.
@@ -54,7 +55,8 @@ The trends and compounds are `tools.toml`'s `wrong_if` lines, read by the sessio
 ## Known before the start
 
 From the build's tests and the pre-start of 12-19 (`pre_start/20261219_1334`, W-227). **That pre-start was played on the old maps (W-234 put the jump pads and the measured
-teleporters into the movement network's ways): the numbers below are to be taken again from the next pre-start.**
+teleporters into the movement network's ways) and with the old aim point for an enemy in the air (W-235): the numbers below are to be taken
+again from the next pre-start.**
 
 - The pre-start: every test of `tools.toml` passed (16: the start plays 3.0d's end to the bit, 2,000 frames on two maps; off = identical on
   bloodrun and toxicity, 2,000 frames each; ex_3.0_2's end plays as in the tree before; the judged rocket, 531 real rockets with the same

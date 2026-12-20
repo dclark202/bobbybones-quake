@@ -35,6 +35,7 @@ def learner_block(ctx):
         DMG_W=str(ctx.a.dmg_w),                            # (ex_3.0_2) his pay by weapon, the run's dmg_w and unowned_in_pay (the same)
         UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay),
         RAIL_FAR_PAY=float(ctx.a.rail_far_pay),            # (ex_3.0_3) his far-rail bonus, the run's rail_far_pay (the same)
+        LEAD_FALL=bool(ctx.a.lead_fall),                   # (ex_3.0_3) his meeting point with the enemy's fall, the run's lead_fall (the same)
     )
 
 
@@ -138,15 +139,16 @@ def league_layout(w_group, w_match, share):
 
 def his_values(ctx):
     """(3.0d-rr; ex_3.0_2) his seats' own per-player values the run names: NO_LG (no_lg), DMG_W (dmg_w), UNOWNED_IN_PAY (unowned_in_pay),
-    (ex_3.0_3) RAIL_FAR_PAY (rail_far_pay)"""
+    (ex_3.0_3) RAIL_FAR_PAY (rail_far_pay), LEAD_FALL (lead_fall)"""
     return dict(NO_LG=bool(ctx.a.no_lg), DMG_W=str(ctx.a.dmg_w), UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay),
-                RAIL_FAR_PAY=float(ctx.a.rail_far_pay))
+                RAIL_FAR_PAY=float(ctx.a.rail_far_pay), LEAD_FALL=bool(ctx.a.lead_fall))
 
 
 def his_seats_no_lg(ctx):
-    """(3.0d-rr; ex_3.0_2) the run's no_lg, dmg_w, unowned_in_pay and (ex_3.0_3) rail_far_pay (his_values) laid over every seat of every worker (the league's odd
-    seats then take their opponent's own block, which lays its own values over them, at the first draw: pre_rollout); the start save's own
-    values must be the run's (a save keeps its own: CLAUDE.md rule 10), else the trainer refuses to start"""
+    """(3.0d-rr; ex_3.0_2) the run's no_lg, dmg_w, unowned_in_pay and (ex_3.0_3) rail_far_pay and lead_fall (his_values) laid over every
+    seat of every worker (the league's odd seats then take their opponent's own block, which lays its own values over them,
+    at the first draw: pre_rollout); the start save's own values must be the run's (a save keeps its own: CLAUDE.md rule 10), else the
+    trainer refuses to start"""
     from teacher.train import save30 as save30_
     import weapon_tables as WT_
     ck_ = torch.load(os.path.join(ctx.out, "policy.pt"), weights_only=False, map_location="cpu")
@@ -187,9 +189,9 @@ def setup_league(ctx):
     w_off, is_odd, league, ctx.LEAGUE_M0 = league_layout(ctx.w_group[:a.workers], ctx.w_match[:a.workers], a.league_share)
     assert w_off[-1] == ctx.N, (w_off[-1], ctx.N)
     ctx.w_off, ctx.is_odd, ctx.league = w_off, is_odd, league
-    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}, DMG_W {!r}, UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}".format(
+    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}, DMG_W {!r}, UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, LEAD_FALL {}".format(
         int((league & is_odd).sum()), int(len(league) // 2), float((league & is_odd).sum()) / max(1, len(league) // 2), a.league_share,
-        bool(a.no_lg), str(a.dmg_w), str(a.unowned_in_pay), float(a.rail_far_pay)), flush=True)
+        bool(a.no_lg), str(a.dmg_w), str(a.unowned_in_pay), float(a.rail_far_pay), bool(a.lead_fall)), flush=True)
     his_seats_no_lg(ctx)
     send_lessons(ctx)
     ctx.n_groups, ctx.NP = int(sum(ctx.w_match[:a.workers])), int(w_off[a.workers])

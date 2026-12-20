@@ -50,10 +50,11 @@ BEFORE_EX302 = dict(
 )
 
 
-# (ex_3.0_3) the per-player name ex_3.0_3 added (until then one value of the whole game), at the value every game before had: what a save
-# made before ex_3.0_3 plays
+# (ex_3.0_3) the per-player names ex_3.0_3 added (RAIL_FAR_PAY until then one value of the whole game), at the value every game before had:
+# what a save made before ex_3.0_3 plays
 BEFORE_EX303 = dict(
     RAIL_FAR_PAY=0.2,         # a far rail hit paid the shooter up to 0.2 and cost the one hit the same (game/game_seats.py SEAT_OWN RAIL_FAR_PAY)
+    LEAD_FALL=False,          # the meeting point of a rocket or a plasma ball left out the enemy's fall over the reaction delay (the same, LEAD_FALL)
 )
 
 

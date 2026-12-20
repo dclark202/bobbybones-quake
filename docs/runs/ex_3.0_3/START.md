@@ -21,16 +21,18 @@ The start script exports `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` itse
 3.0d's end in ex_3.0_2's shape (`data/runs/start_ex302_from_30d`), the seven readers of its weapon rows widened to ex_3.0_3's 66 columns (the
 13 rocket columns and their known flags, read at zero), its triggers' facts after the turn to 8 (the rocket's three, read at zero), its
 weapon chooser bounded (1.5 either way), its player block's pay ex_3.0_3's: `DMG_W` "rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1,
-g 1", `UNOWNED_IN_PAY` "lg", `RAIL_FAR_PAY` 0 (`game/game_seats.py` SEAT_OWN). At update 0 he plays 3.0d's end exactly. He owns, holds and
+g 1", `UNOWNED_IN_PAY` "lg", `RAIL_FAR_PAY` 0, and `LEAD_FALL` true (`game/game_seats.py` SEAT_OWN): his rocket's and plasma's aim point carries an enemy seen in the air over
+his reaction delay with his fall (W-235, `DEVIATIONS.md` 34). At update 0 he plays 3.0d's end but for that one input. He owns, holds and
 fires every weapon as anyone. Every match is a league match (`league_share` 1): his seat the even one, the odd one 3.0d's end
-(`snapshots/anchor_30d_end.pt`, the control's bytes), frozen, under its own saved block (every weapon's damage 1, its own far-rail bonus),
+(`snapshots/anchor_30d_end.pt`, the control's bytes), frozen, under its own saved block (every weapon's damage 1, its own far-rail bonus, `LEAD_FALL` false: the point it trained with),
 drawn every rollout (`anchor_p` 1; his own snapshots saved every 20 minutes and never drawn). The lessons (the card's sections 3 and 5) are the
 run file's: the aim lesson judges the rockets, machine gun, shotgun, heavy machine gun and gauntlet; the fire-now-or-wait lesson the rockets
 and the shotgun; the out-of-sight aim lesson the rockets; the rail in none. The run's own trainer values: `run.toml` [settings].
 
 ## Before the start
 
-1. The start folder `data/runs/start_ex303_from_30d` (made 12-19; made again only into a new folder: the maker refuses one that exists):
+1. The start folder `data/runs/start_ex303_from_30d` (made 12-19, again for W-235 with `LEAD_FALL` true; the one before it is kept:
+   `data/runs/start_ex303_from_30d_before_W235`; made again only into a new folder: the maker refuses one that exists):
 
        .venv/bin/python -m teacher.train.make_start_ex303 --dst data/runs/start_ex303_from_30d
 
@@ -44,8 +46,8 @@ and the shotgun; the out-of-sight aim lesson the rockets; the rail in none. The 
                                                                          # size; d. the 200-game check of the save after them against 3.0d's end
 
    The replays and what each shows: `tools.toml`. The reference tree is 8147bd1 (branch `ref/2835a32-maps`): 2835a32, the last commit
-   before ex_3.0_3's code, with the corrected maps of W-234. **The pre-start of 12-19 13:34 was played on the old maps: run it again before the
-   start.** Its results:
+   before ex_3.0_3's code, with the corrected maps of W-234. **The pre-start of 12-19 13:34 was played on the old maps and with the old aim point: run it
+   again before the start.** Its results:
    `pre_start/` beside this file and `MONITOR.md` "Known before the start".
 
 3. **The baseline check (the card: update 0).** Not a separate step: `run.toml` [checks] `baseline = true` makes the trainer start the
@@ -77,9 +79,9 @@ and the shotgun; the out-of-sight aim lesson the rockets; the rail in none. The 
 What it does: `teacher/train/start30.py` checks again and copies the start folder (policy.pt, opt.pt, metrics.jsonl, snapshots/) into
 `data/runs/duel_gru_ex_3_0_3`, writes `checks.json` and `start.json` there; the trainer starts in a session of its own (setsid: no window) on
 the settings' cores (`trainer_cpu_mask` FF), its log `data/runs/duel_gru_ex_3_0_3/trainer.log`; then `tools/run/reaper.py` starts beside it.
-The trainer refuses to start when the start save's own `NO_LG`, `DMG_W`, `UNOWNED_IN_PAY` or `RAIL_FAR_PAY` differ from the run's
+The trainer refuses to start when the start save's own `NO_LG`, `DMG_W`, `UNOWNED_IN_PAY`, `RAIL_FAR_PAY` or `LEAD_FALL` differ from the run's
 (`teacher/train/setup_league30.py` his_seats_no_lg), and prints `league: 5040 of 5040 matches (100% ...); his seats' NO_LG False, DMG_W 'rl
-1.5, rg 1, lg 0, ...', UNOWNED_IN_PAY 'lg', RAIL_FAR_PAY 0.0`, `lessons: the aim lesson judges rl, mg, sg, hmg, g; the fire-now-or-wait
+1.5, rg 1, lg 0, ...', UNOWNED_IN_PAY 'lg', RAIL_FAR_PAY 0.0, LEAD_FALL True`, `lessons: the aim lesson judges rl, mg, sg, hmg, g; the fire-now-or-wait
 lesson rl, sg; the out-of-sight aim lesson rl` and `league anchors: 1`. The script's log: `docs/runs/ex_3.0_3/start.log`.
 
 **How it ends, with no session attending.** As every run of this trainer: at 250 updates or once `until` has passed it finishes the update

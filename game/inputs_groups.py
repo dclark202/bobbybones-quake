@@ -215,8 +215,11 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         under it), floor_frac (the floor ray's; 1: none within 1024), flight_s (capped at 3), meet [k, 3]), one row a seat of `seats`.
         Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3) now: (the enemy's place now, his velocity
         now) [seats of the game, 3] each, both carried over the age of his seen place already (his fall with them), to lead from in place of
-        F.known and F.enemy_vel with AIM3_LEAD's share of it, which leaves his fall over that age out; the rockets' inputs read meet and
-        flight_s so (rocket_row.py)"""
+        F.known and F.enemy_vel with AIM3_LEAD's share of it; the rockets' inputs read meet and flight_s so (rocket_row.py).
+        (ex_3.0_3, DEVIATIONS.md 34) AIM3_LEAD carries the seen place over the reaction delay d in a straight line; for a seat whose
+        LEAD_FALL is on, an enemy seen in the air is carried over the same d with his fall: his place 400 x d x d lower, and the velocity
+        he is led at from there 800 x d lower. Off (every save before it): that fall is left out, and the point lies about
+        400 x (d x d + 2 x d x flight) units too high. `now` holds the fall already: it is never added to it"""
         known = F.known if now is None else now[0]
         seats = np.asarray(seats, np.int64)
         speed_ups = np.maximum(np.asarray(shot_speed)[seats], 1.0)
@@ -224,21 +227,24 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         to_enemy = known[seats] + np.array([0, 0, 4.0], np.float32) - eye
         in_air = self._enemy_as_seen["air"][seats]
         enemy_vel = (F.enemy_vel if now is None else now[1])[seats]
-        enemy_vel_led = enemy_vel
+        enemy_vel_led, fall_s = enemy_vel, np.zeros(len(seats), np.float32)
         aim3_lead_share = np.asarray(self._sa("AIM3_LEAD"), np.float64)
         if now is None and np.any(aim3_lead_share > 0):
             aim3_lead_s = ((
                 aim3_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
             ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
+            fall_s = np.where(np.asarray(self._sa("LEAD_FALL"), bool)[seats] & in_air, aim3_lead_s, np.float32(0.0))   # (his fall's)
             to_enemy = to_enemy + np.stack(
-                [enemy_vel[:, 0] * aim3_lead_s, enemy_vel[:, 1] * aim3_lead_s, np.where(in_air, enemy_vel[:, 2] * aim3_lead_s, 0.0)],
+                [enemy_vel[:, 0] * aim3_lead_s, enemy_vel[:, 1] * aim3_lead_s,
+                 np.where(in_air, enemy_vel[:, 2] * aim3_lead_s - 400.0 * fall_s * fall_s, 0.0)],
                 1,
             ).astype(np.float32)
+            enemy_vel_led = _stack([enemy_vel[:, 0], enemy_vel[:, 1], enemy_vel[:, 2] - 800.0 * fall_s], 1).astype(np.float32)
         aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
         if now is None and np.any(aim5_lead_share > 0):
             aim5_lead_s = ((
                 aim5_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
-            ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
+            ).astype(np.float32) * np.ones(self.n, np.float32))[seats] * (fall_s == 0)   # (LEAD_FALL's seats have the fall already)
             to_enemy = (
                 to_enemy
                 - _stack(
@@ -247,7 +253,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
                 )
             ).astype(np.float32)
             enemy_vel_led = _stack(
-                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
+                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel_led[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
             ).astype(np.float32)
         flight_s = _norm(to_enemy, axis=1) / speed_ups
         for _ in range(3):                                   # the flight time and the enemy's place by then, each from the other

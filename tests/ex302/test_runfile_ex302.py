@@ -89,13 +89,13 @@ def main():
             "4. the start save's block: DMG_W {!r}, UNOWNED_IN_PAY {!r}, NO_LG {}".format(own["DMG_W"], own["UNOWNED_IN_PAY"], own["NO_LG"]))
 
     def ctx_of(dmg_w, unowned, no_lg):
-        return SimpleNamespace(a=SimpleNamespace(dmg_w=dmg_w, unowned_in_pay=unowned, no_lg=no_lg, rail_far_pay=flat["rail_far_pay"]), out=os.path.join(main_root, START),
+        return SimpleNamespace(a=SimpleNamespace(dmg_w=dmg_w, unowned_in_pay=unowned, no_lg=no_lg, rail_far_pay=flat["rail_far_pay"], lead_fall=flat["lead_fall"]), out=os.path.join(main_root, START),
                                pipes=[Pipe(), Pipe()], w_off=[0, 6, 10])
     good = ctx_of(EX302_DMG_W, "lg", False)
     SL.his_seats_no_lg(good)
     sent = [p.sent for p in good.pipes]
     ok_sent = all(len(m) == 1 and m[0][0] == "seat_values" and np.array_equal(m[0][1][0], np.arange(k)) and m[0][1][1] ==
-                  dict(NO_LG=False, DMG_W=EX302_DMG_W, UNOWNED_IN_PAY="lg", RAIL_FAR_PAY=0.2) for m, k in zip(sent, (6, 4)))
+                  dict(NO_LG=False, DMG_W=EX302_DMG_W, UNOWNED_IN_PAY="lg", RAIL_FAR_PAY=0.2, LEAD_FALL=False) for m, k in zip(sent, (6, 4)))
     C.check(ok_sent, "4. the run's values pass and are handed to every worker for every seat: {}".format([m[0][1][1] for m in sent]))
     refused = {}
     for name, c_ in (("dmg_w", ctx_of("rl 1, rg 1, lg 1, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1", "lg", False)),

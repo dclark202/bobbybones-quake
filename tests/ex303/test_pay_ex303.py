@@ -13,8 +13,9 @@ decision: may ex_3.0_3 train with this pay?
 2. The far-rail bonus in the same games: on every frame with a rail hit, what the rail step adds to each seat's pay equals, worked out here
    from the positions, +(the shooter's own value) x share and -(the one hit's own value) x share, share = (distance - 500) / 300 within 0 to
    1. The even seats' value is 0, the odd seats' 0.2: an even seat's is 0 on every one, as shooter and as the one hit; the odd seats' is
-   above 0 on their far hits and below 0 when hit from afar. Hits with a share above 0 must occur both ways
-   (about one far hit in 2000 frames, so the seed is one whose games have them).
+   above 0 on their far hits and below 0 when hit from afar. Nothing here waits for the games' luck: after the games the same eight
+   matches play a staged stretch, the two of each match put 600 to 900 units apart on an open line, one firing a real rail at the other (the
+   game's own shot, trace, damage and pay steps), the even seat and the odd in turn, then rockets from 300 units; at least 10 far hits each way.
 3. The same in a made scene, the two 900 units apart: with the values (0, 0.2), (0.2, 0), (0.2, 0.2), (0, 0) the shooter gets his own
    value, the one hit loses his own.
 4. An own value below 0 or not a number is refused."""
@@ -112,7 +113,44 @@ def part1(mp, frames, seed):
             env.ammo[:, E.RL] = E.AMMO_MAX[E.RL]
             env.weapon[:] = np.where(np.isin(env.weapon, [E.RG, E.RL]), env.weapon, E.RL if (t // 200) % 2 else E.RG)
         G.step()
+    res["staged"] = staged(env, E)
     return res, E
+
+
+def staged(env, E, shots=4):
+    """(1, 2) the hits the two checks need, made and not waited for: in every match one player fires at the other on an open line, through the
+    game's own step (part1's hooks on it), the two taking turns: the rail from afar, then the rockets from 300 units -> (the rail's distance,
+    rails fired, rockets fired)"""
+    import numpy as np
+    from tests.f30.test_side_tables import _line, null
+    n = env.n
+
+    def turn(wpn, line, k, after):
+        A, B = line
+        who = np.arange(0, n, 2) + (np.arange(n // 2) + k) % 2
+        foe = who ^ 1
+        for f in range(80 + after):                          # (the weapon up and reloaded, one shot, its flight)
+            for i, v in zip(who, foe):
+                env.w.reset(int(i), A, (0, 0, 0), 0.0)
+                env.w.reset(int(v), B, (0, 0, 0), 0.0)
+            env.state = env.w.state()
+            env.hp[:], env.armor[:] = 200.0, 0.0
+            env.has[:, [wpn, E.G]] = True
+            env.ammo[:, wpn] = E.AMMO_MAX[wpn]
+            env.weapon[who], env.weapon[foe] = wpn, E.G
+            d = env.state[foe, :3] + np.array([0.0, 0.0, 4.0]) - env._eye(env.state)[who]
+            env.yaw[who] = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+            env.pitch[who] = -np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])))
+            a = null(E, n)
+            a[who, 5] = int(f == 79)
+            env.step(a)
+        return len(who)
+    for dist in (900.0, 800.0, 700.0, 600.0):                # (the farthest open line this map has)
+        far = _line(E, env, dist)
+        if far is not None:
+            break
+    rails = sum(turn(E.RG, far, k, 0) for k in range(2 * shots))
+    return dist, rails, sum(turn(E.RL, _line(E, env, 300.0), k, 20) for k in range(2))
 
 
 def part3():
@@ -148,7 +186,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="campgrounds")
     ap.add_argument("--frames", type=int, default=4000)
-    ap.add_argument("--seed", type=int, default=10)
+    ap.add_argument("--seed", type=int, default=3)
     a = ap.parse_args()
     C.setup()
     import torch
@@ -163,7 +201,8 @@ def main():
             "{} of {}; the book's points by weapon sum to its points by pair (differ {}); weapons that dealt damage on the even seats: {}".format(
                 res["seat_frames"], res["worst"], res["odd_bit"], res["odd_n"], res["book_bad"], len(res["by_w"])))
     f = res["far"]
-    C.check(f["bad"] == 0 and f["even_moved"] == 0 and f["far_he"] > 0 and f["far_his"] > 0 and f["odd_got"] > 0 and f["odd_lost"] < 0,
+    print("      the staged stretch: {1} rails fired {0:.0f} units apart, {2} rockets 300 apart".format(*res["staged"]))
+    C.check(f["bad"] == 0 and f["even_moved"] == 0 and f["far_he"] >= 10 and f["far_his"] >= 10 and f["odd_got"] > 0 and f["odd_lost"] < 0,
             "2. the far-rail bonus on {hits} rail hits ({far_he} of his and {far_his} of the odd seats' beyond 500 units): as worked out here on "
             "every seat (largest difference {worst:.1e}); his seats' pay moved by it on {even_moved}; the odd seats got {odd_got:.2f}, lost "
             "{odd_lost:.2f}".format(**f))

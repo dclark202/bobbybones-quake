@@ -12,8 +12,9 @@ reaction delay, with his sight error), his velocity as he reads it (Frame.enemy_
   R4 .. R8, R15, R16   _landing: the arc of an enemy seen in the air, from his seen place at his seen velocity under gravity, his box traced
            through the map in steps of ARC_STEP: a wall turns him along it, a ceiling stops his rise, a floor ends it.
   R9 .. R12   the meeting point: the row's own lead computation (_lead) from his seen place and velocity carried over their own age first
-           (_seen_now), his fall over that age with it: the row's older aim error columns leave that part of the fall out (AIM3_LEAD: their
-           meeting point lies 400 x (age x age + 2 x age x flight) units too high for an enemy in the air, about 40 at 0.5 s of flight).
+           (_seen_now), his fall over that age with it. The row's older aim error columns carry that part of the fall for a seat whose
+           LEAD_FALL is on (ex_3.0_3's), and the two points agree; off (3.0d's), theirs lies 400 x (age x age + 2 x age x flight) units
+           too high for an enemy in the air, about 44 at 0.5 s of flight.
   R13      _rocket_lift: from what the game and the server both know each frame (his rocket gone, or fired and burst at once, close to the
            enemy; damage he dealt on that frame, the hit feedback; the enemy on the ground then and in the air within LIFT_FRAMES).
   R14      _rocket_ready_clock: the trigger's own test each frame (game_weapons.fire_ready)."""

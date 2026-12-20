@@ -11,7 +11,9 @@
 [[prestart.replay]]
 module = "tests.ex303.test_start_ex303"           # the start folder: the weapon rows' readers and the triggers' facts after the turn widened by
 args = []                                         # name (old columns in their places, the new at zero), the block's changes only; the widened
-#                                                   start plays 3.0d's end to the bit (2,000 frames on bloodrun and campgrounds)
+#                                                   start plays 3.0d's end to the bit with LEAD_FALL off (2,000 frames on bloodrun and
+#                                                   campgrounds); with it on only his rocket's and plasma's aim point differs, only while he
+#                                                   sees the enemy in the air
 
 [[prestart.replay]]
 module = "tests.f30.test_cf_identical"            # 3.0d's end playing itself: the game the tree before's to the bit with the lessons off (the
@@ -30,6 +32,11 @@ args = []                                         # kill of himself); a rocket t
 [[prestart.replay]]
 module = "tests.ex303.test_columns_ex303"         # the 13 new columns in scripted scenes, 0 and unknown on every other row; none moves with what
 args = []                                         # he cannot see; the sight error redrawn moves them
+
+[[prestart.replay]]
+module = "tests.ex303.test_lead_fall"             # LEAD_FALL (W-235, DEVIATIONS.md 34): the rocket's and plasma's aim point meets an enemy in the
+args = []                                         # air on the engine's own arcs; on the ground to the bit as before; each seat by its own value; the
+#                                                   same point as R9 to R12's; nothing from what he cannot see
 
 [[prestart.replay]]
 module = "tests.ex303.test_network_ex303"         # the new columns reach the aim and the triggers; the facts after the turn (the game's own

@@ -33,6 +33,8 @@ SEAT_OWN = {
     "HEAR_TREND": (np.bool_, S.HEAR_TREND, "hearing's 'coming or going' and 'trend known' are live"),
     "NOISE_DELAYED": (np.bool_, S.NOISE_DELAYED, "'made a noise near a believed enemy' tests the enemy's place as old as his reaction time"),
     "ENEMY_ITEM_SEEN": (np.bool_, S.ENEMY_ITEM_SEEN, "'enemy has the mega / red armor' is set when the pickup is seen or heard"),
+    # (ex_3.0_3, DEVIATIONS.md 34) where his rockets and plasma are told to aim (game/inputs_groups.py _lead)
+    "LEAD_FALL": (np.bool_, S.LEAD_FALL, "the meeting point of his rocket or plasma ball carries the enemy's fall over his reaction delay"),
     # (3.0d) the network's own two: the frame's draw and the network read them from the save; the game keeps them a seat (the checks,
     # the draw's per-seat reader)
     "AIM_DICE_MEMORY_MS": (np.float64, S.AIM_DICE_MEMORY_MS, "the aim's dice memory [ms]"),
