@@ -1,6 +1,8 @@
 # The meld (3.1)
 
-**Status: its seven forks decided by the owner on 2026-12-06 (section 7; `WORKLOG.csv` W-036); two points open (section 8). Nothing here is built.** First written 2026-12-05; rewritten 2026-12-06 evening
+**Status: its seven forks decided by the owner on 2026-12-06 (section 7; `WORKLOG.csv` W-036); two points open (section 8). Nothing here is built. Revised 12-10 for W-113 and the review (W-110); for the owner's
+approval** (the review `docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code
+claims tested in `GEMINI_REVIEW_pages_check.md`; where this page and a block below differ, the latest block wins). First written 2026-12-05; rewritten 2026-12-06 evening
 (`WORKLOG.csv` W-035) for what was decided since: the teacher is 3.0c's end (W-026, W-031); the head weighs the rows and no target
 is drawn (W-022); the game is 3.0c's, brought here by `CARRY_PLAN.md`; the new network's inputs are named and grouped (W-034).
 Each section says what is **decided** (his word) and what is **proposed** here; the page ends with the forks that are his.
@@ -62,11 +64,11 @@ inputs made from its own brain's answer are its own.
 
 | Output | Pulled |
 |---|---|
-| Forward, strafe, jump or crouch, walk | Yes, over what would play (3.11); but see the enemy row, 3.4 |
+| Forward, strafe, jump or crouch, walk (the student's body, one choice of 45, W-113) | Yes, over what would play (3.11); but see the enemy row, 3.4 |
 | Turn (61 steps), pitch (35 steps) | Yes, same steps (the hand is the same) |
 | Fire, weapon key | Yes, over what would play (3.11) |
 | Lift the mouse | Yes |
-| The head's shares over the rows | Yes, toward the teacher's target odds computed without its random numbers, and only among the rows the teacher can choose: the student's shares on those rows are rescaled to sum to one before the comparison, so the share he gives the other rows is free |
+| The head's shares over the rows | Yes, toward the teacher's target odds computed without its random numbers (decided W-113, replacing the rescaling first written here): the student's shares are summed into the teacher's classes, every row the teacher has no target for counted with "no destination", and the sums are compared (`HEAD.md` section 5). The hands' pull does not pass into the head |
 | The head's learnt signal to the hands | No: the teacher has none; pay alone |
 
 **3.4 The student's rows and the teacher's targets.**
@@ -74,9 +76,9 @@ inputs made from its own brain's answer are its own.
 | Student's row | Teacher's target | Pull on the shares | Pull on the hands when this row is on top |
 |---|---|---|---|
 | No destination | none | Yes | Yes |
-| A pad of mega, red, rocket, rail, lightning, yellow | That kind; where a map has several pads of a kind, the teacher's odds go to the pad it would walk to (the nearest) | Yes | Yes |
+| A pad of mega, red, rocket, rail, lightning, yellow | That kind; where a map has several pads of a kind, the student's shares on all of them are summed into it (W-113); the teacher itself walks to the one with the shorter way in seconds (`game/game_targets_route.py:159-162`) | Yes | Yes |
 | The enemy (route to the believed position) | "the enemy" | Yes | **Movement keys: no.** The teacher's hands walk to the item nearest him, not to him; that lesson is wrong for this row. Turn, pitch, fire and weapon key: yes while he sees the enemy |
-| Every other pad (plasma, grenades, shotgun, small health and armor) | none | No: free from update 0 | No pull; pay alone |
+| Every other pad (plasma, grenades, shotgun, heavy machine gun, small health and armor, ammo boxes, dropped weapons) | none | Counted with "no destination" (decided W-113) | No pull; pay alone |
 | - | A holding place (8) | Discarded; the rest rescaled (decided) | - |
 
 Every row carries its route in the same form (the seconds to it, the next step toward it). So following a route, taught on the
@@ -94,16 +96,18 @@ things follow, both for the head's page:
 **3.6 The student has no kept draw** (decided, W-022). The teacher, when it plays a seat of its own as an opponent, plays as
 itself, kept draw included.
 
-**3.7 The values.** The critic's page decides the critic's parts first, from the pay. A teacher value then teaches a critic part
-only where their pay and discount are the same; a part with no matching teacher value learns from pay alone. This pull fades
-faster than the pull on the actions. The teacher's values come from its training save.
+**3.7 The values.** No teacher value teaches the critic (decided W-113; the owner: "the critic shouldn't learn the teacher"):
+no teacher value has the same pay and discount as a critic part (`CRITIC.md` section 5), and a critic that sees truth learns
+the student's values from pay alone. The teacher's values are read only beside the critic's, as a mark.
 
 **3.8 The brain.** Trained only on the simulator's truth, never pulled to the teacher's brain. **Proposed:** it is trained on
 truth from games the teacher plays before update 0, so the meld starts with a brain that already knows the game. Otherwise the
-hands are pulled, in the first updates, to actions that rest on beliefs the student does not yet have.
+hands are pulled, in the first updates, to actions that rest on beliefs the student does not yet have. (Decided since: W-036
+point 6; a quarter of those games with noise on the teacher's actions, W-113, and games from recorded starts, `BRAIN.md`
+section 6.)
 
-**3.9 The loss.** The usual pay loss from update 0, plus the pull (its weight on the clock, to zero), plus the critic's losses and
-its pull.
+**3.9 The loss.** The usual pay loss from update 0, plus the pull (its weight on the clock, to zero), plus the critic's losses
+(no pull on the critic, W-113).
 
 **3.10 Who plays (decided).** The student acts on its own seats. Opponents: itself, its own earlier saves of this run, and the
 frozen teacher playing a seat of its own.
@@ -139,8 +143,9 @@ frozen teacher playing a seat of its own.
 ## 4. What is read at every check (proposed)
 
 - 200 games every 20 updates against the teacher, each seat under its own settings and hand (decided).
-- **A second record, against a network he never trains against** (proposed): a save from the middle of 3.0c's run, same game and
-  hand, beside the teacher's own record against that save, measured once. The teacher is one of his training opponents, so a
+- **A second record, against a network he never trains against** (decided W-036; 3.0d's run, not 3.0c's, decided W-114: "3.0d
+  yes"): a save from the middle of 3.0d's run, same game and hand, beside the teacher's own record against that save, measured
+  once. The teacher is one of his training opponents, so a
   record against it alone also measures how well he has learnt that one opponent (3.0a against 2.2e: each won only where it
   trained).
 - The shares: the top row's average share, how often the top row changes a minute, and the share by row kind. Flat shares are
@@ -186,7 +191,8 @@ peaked its target odds are without the random numbers; how far its hands' odds d
 4. **Every pad is a row from update 0**; the pads the teacher cannot choose take no pull.
 5. **"No destination" stays a row.**
 6. **The brain is trained on truth from teacher-played games before update 0.**
-7. **A second record** against a mid-run save of 3.0c he never trains against.
+7. **A second record** against a mid-run save of 3.0c he never trains against. **Changed 12-10 (W-114):** a mid-run save of
+   3.0d, not 3.0c ("3.0d yes").
 8. **The three measurements on 3.0c's end** (holding places, how peaked its odds are, how far its hands depend on the target):
    a go, once the end exists.
 
@@ -247,7 +253,8 @@ they differ, this block wins.
 2. **The weapon inputs are made for every weapon he owns with ammo,** a row a weapon, from update 0: the rocket's burst and
    floor point, the lead point, the grenade's arc. Today they are zero unless that weapon is in his hand
    (`game/game_inputs_belief.py` 16, `game/inputs_groups.py` 193, 264). The teacher keeps reading zeros inside `teacher/`; pay
-   alone teaches their use. Cost, stated: the record against the teacher cannot say how much came from them.
+   alone teaches their use. Cost, stated: the record against the teacher cannot say how much came from them. **Confirmed
+   12-10 (W-114):** all 24 of the rocket's extras are columns of the weapon rows, on the rocket's row (`TABLES.md` section 5).
 3. **The hand does not wait.** The meld runs under `aim_1.0`; the shake is fixed after it by a retrain on pay (W-043, said
    again 12-09).
 4. **On the enemy row, no pull on his movement while the enemy is in view** (W-083). The student always plays its own draw;
@@ -262,12 +269,14 @@ they differ, this block wins.
 7. **The brain answers per row:** the teacher's brain lessons, the enemy's seconds to each item, one fight forecast (not split
    by weapon), the enemy's health and armor as separate ranges. The student reads these in place of the "where the brain
    expects the enemy" inputs, whose yaw is converted twice (`tests/names/findings.py` 33).
-8. **Head and hands learn from one loss,** the critic's parts summed into the one number. The hands' chain: the body as one
-   choice of 54, then the weapon key, then aim, then fire (closes open points 3 and 5 of section 8 in outline; the hands' page
+8. **Head and hands learn from one loss,** the critic's parts summed into the one number. The hands' chain: the weapon key, then
+   the body as one choice of 54 (45 since W-113: jump with walk never plays), then aim, then fire (weapon first since W-160: the
+   body reads the row of the weapon that will be in his hand, since he moves differently by weapon; decided for 3.0f W-149) (closes open points 3 and 5 of section 8 in outline; the hands' page
    has the form). The head's signal also has a direct path to the hands' outputs. The head reads the rows with attention
    among them. Brain and head tick on a game's first frame. No key budget (closes open point 1).
 9. **The fade's order:** the values first, then the head's shares and turn and pitch, then the rest of the hands. Lengths when
-   the code is built. The two measurements on 3.0d's end are a go; `BACKLOG.md` B-11 is fixed before 3.1's first check.
+   the code is built. **Changed 12-10 (W-113):** there is no pull on the values; the order is the head's shares with turn and
+   pitch, then the rest of the hands. The two measurements on 3.0d's end are a go; `BACKLOG.md` B-11 is fixed before 3.1's first check.
 
 ### Measured on 3.0d's end, 12-09 (`WORKLOG.csv` W-088; `docs/runs/3.1/measure/teacher_targets.*`)
 
@@ -293,10 +302,13 @@ The two measurements of section 6, by a worker; its numbers, not re-derived here
    (`settings/game.toml` 179, 181 on `carry`) and the mark's amount is `min(CONTEST_W x the item's pay, ...)`
    (`game/game_pay.py` 472). Proposed: closed; the term is deleted with the carry's clean-up (rule 7) and the student's pay
    never reads a target.
-3. **The pull under the joint choice** (proposed): the student's body is one output over every key combination, walk included;
-   it is pulled to the teacher's 27 odds with walk summed out, and walk to the teacher's walk key. The teacher's aim and fire
-   odds are read with the student's played body and drawn steps. A locked finger: the pull is over the set of combinations
-   that would play the same.
+3. ~~The pull under the joint choice~~ **Closed 12-10 (W-113):** the student's body is one output over the 45 combinations
+   that can play (jump with walk never plays: `WALK_NO_JUMP`, `game/game_base2_keys.py:227, 239-246`). The teacher's three key
+   outputs and its walk output are multiplied out to 54 and each combination's chance moved to the body that plays it. Every
+   rolled choice (body, weapon key, fire) is scored, and pulled, as the sum over the choices that would play the same this
+   frame, by the game's own finger code (`game/keys_will_play.py` for the body; the game's locked-finger sets,
+   `game/game_keys.py:132-169`, for the weapon key and fire). Aim and fire read what will play. The teacher's aim odds are read
+   with the student's played keys, its fire odds with those and the student's drawn turn and pitch (`HANDS.md` sections 4, 5).
 4. ~~Movement keys on the enemy row~~ **Closed 12-09 (W-083, decided point 4 above):** no pull on his movement on the enemy
    row while the enemy is in view.
 5. **The hands' page**: the form of the joint choice in the new network (the owner continues that discussion here).
