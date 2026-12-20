@@ -17,6 +17,14 @@ library its sync and publish run?
   baked rows       a history and a board written by the old code (ver "duel_gru_2_2e", a record keyed by the run's name) show
                    2.2e and add the records under it
   no aim           a history row with no "aim" key at all renders every page
+  a side version   (owner 2026-12-19, W-234: "no elo change means no elo change for either bobby or the human") the same board
+                   with games and frags against 3.0-rg (ex_3.0_2, ratings.SIDE) added, played last, by a person of the board and by
+                   one who played nothing else: every row of the table (rating, RD, frags, games and counts) equal to the board
+                   without them, no row for bobby:ex_3.0_2 or the new person, the ranks equal, the people's counts and the record
+                   "all" equal, 3.0-rg's record apart; board["bobby"] is 3.0d's; the front page's Bobby section, his row and the
+                   chart are 3.0d's, no 3.0-rg on the chart; every 3.0-rg game is in the history, linked to its own page, marked
+                   not rated (no rating of Bobby's, the person's unchanged), and on the person's page; Bobby's page has none of
+                   them; a stale bobby:ex_3.0_2 row in the last board (as the live server's table held it before) is gone
 """
 import json
 import os
@@ -239,8 +247,104 @@ def test_no_aim():
     print("no aim: {} games, every page written, none names an aim level".format(len(rows)))
 
 
+def _add_side(servers, now):
+    """3.0-rg's games on the US server, after every other game: alpha (on the board) and delta (nothing else), frags written as the
+    plugin writes them (net ex_3.0_2, version 3.0-rg)"""
+    folder = dict(servers)["us"]
+    frags = [json.loads(x) for x in open(os.path.join(folder, "frags.jsonl"), encoding="utf-8")]
+    duels = [json.loads(x) for x in open(os.path.join(folder, "duels.jsonl"), encoding="utf-8")]
+    side = []
+    for ago, key, score, mp in ((0.3, "k_alpha", [13, 6], "aerowalk"), (0.2, "k_delta", [2, 15], "bloodrun"), (0.1, "k_alpha", [8, 8], "cure")):
+        t0 = now - ago * 86400.0
+        for i in range(score[0]):
+            frags.append(dict(t=round(t0 + 10 + i, 2), killer=key, victim=R.BOT + "ex_3.0_2", net="ex_3.0_2", version="3.0-rg", map=mp, srv="us",
+                              state="in_progress"))
+        for i in range(score[1]):
+            frags.append(dict(t=round(t0 + 100 + i, 2), killer=R.BOT + "ex_3.0_2", victim=key, net="ex_3.0_2", version="3.0-rg", map=mp, srv="us",
+                              state="in_progress"))
+        d = dict(t=round(t0 + 600, 2), t0=round(t0, 2), map=mp, net="ex_3.0_2", version="3.0-rg", key=key, owner=0, minutes=10.0, score=score,
+                 forfeit=0, kind="game", srv="us")
+        duels.append(d)
+        side.append(d)
+    _write_jsonl(os.path.join(folder, "frags.jsonl"), sorted(frags, key=lambda d: d["t"]))
+    _write_jsonl(os.path.join(folder, "duels.jsonl"), sorted(duels, key=lambda d: d["t"]))
+    rt = json.load(open(os.path.join(folder, "ratings.json"), encoding="utf-8"))
+    rt["players"]["k_delta"] = dict(name="delta", t=now)     # (a name known to the server, as the plugin's table had it before W-234)
+    json.dump(rt, open(os.path.join(folder, "ratings.json"), "w", encoding="utf-8"))
+    return side
+
+
+def test_side():
+    now = time.time()
+    root0, root1 = tempfile.mkdtemp(prefix="board_main_"), tempfile.mkdtemp(prefix="board_side_")
+    base, _, _, _ = BM.merge(_servers(root0, now), "us")
+    servers = _servers(root1, now)
+    side = _add_side(servers, now)
+    stale = dict(base, players=dict(base["players"], **{R.BOT + "ex_3.0_2": dict(name="BobbyBones (ex_3.0_2)", r=1700.0, rd=150.0, won=5,
+                                                                                    lost=3, games=2, gw=1, gl=1, gd=0, t=now, since=now, bot=True)}))
+    board, frags, duels, names = BM.merge(servers, "us", prev=stale)
+    bad = []
+    if board["players"] != base["players"]:
+        diff = sorted(set(board["players"]) ^ set(base["players"])) + [k for k in base["players"] if board["players"].get(k) != base["players"][k]]
+        bad.append(("the table differs from the one without 3.0-rg", diff[:6]))
+    t0, t1 = R.Table(), R.Table()
+    t0.players, t1.players = base["players"], board["players"]
+    if [k for k, _ in t1.board(board["bobby"])] != [k for k, _ in t0.board(base["bobby"])]:
+        bad.append(("the ranks", None))
+    if board["people"] != base["people"]:
+        bad.append(("the people's counts", board["people"], base["people"]))
+    rec = BG.records(board)
+    if rec["all"] != BG.records(base)["all"] or rec.get("3.0-rg") != [1, 1, 1] or rec.get("3.0d") != BG.records(base).get("3.0d"):
+        bad.append(("the records", rec))
+    if board["bobby"] != R.BOT + "duel_gru_3_0d" or base["bobby"] != board["bobby"]:
+        bad.append(("Bobby now", board["bobby"]))
+    rows = BM.game_history(frags, duels, names, set(board["private"]), now=now)
+    srows = [r for r in rows if r["ver"] == "3.0-rg"]
+    if len(srows) != 3 or any(r["r"][1] is not None or r["dr"] != [0, None] for r in srows):
+        bad.append(("3.0-rg's history rows", [(r["ver"], r["r"], r["dr"]) for r in srows]))
+    alpha_r = base["players"]["k_alpha"]["r"]
+    if any(r["r"][0] != int(round(alpha_r)) for r in srows if r["name"] == "alpha"):
+        bad.append(("alpha's rating on 3.0-rg's rows", [r["r"] for r in srows], alpha_r))
+    files = _site(root1, board, rows)
+    idx = files["index.html"]
+    chart = re.findall(r'<text class="ax(?: nowt)?" x="[^"]*" y="250" text-anchor="middle">([^<]*)</text>', idx)
+    if chart != ["1.6a", "2.2e", "3.0d"] or "3.0-rg " in re.sub(r"<p>The rating counts.*?</p>", "", idx):
+        bad.append(("the chart and the board name no 3.0-rg (but in the note)", chart))
+    if "BobbyBones</a> 3.0d</h2>" not in idx or idx.count('class="me"') != 1 or "BobbyBones</a> <small>3.0d</small>" not in idx:
+        bad.append(("Bobby's section and his one row: 3.0d", re.findall(r'<section class="bobby"><h2>.*?</h2>', idx)))
+    if "(3.0-rg)" not in idx:
+        bad.append(("the board's note names the side version", None))
+    hist = "".join(t for k, t in files.items() if k.startswith("history/"))
+    for r in srows:
+        gp = files.get("games/{}.html".format(r["id"]), "")
+        if 'href="../games/{}.html"'.format(r["id"]) not in hist or "Not rated: a game against 3.0-rg" not in gp or "Bobby 3.0-rg" not in gp \
+                or "Leaderboard after this game" in gp:
+            bad.append(("3.0-rg's game linked from the history, its page marked not rated", r["id"]))
+    if hist.count("not rated") < 2 * len(srows) or hist.count("<td>3.0-rg</td>") != len(srows):
+        bad.append(("the history's 3.0-rg rows: not rated, version 3.0-rg", hist.count("not rated"), hist.count("<td>3.0-rg</td>")))
+    alpha = files["players/{}.html".format(R.page_id("k_alpha"))]
+    for r in srows:
+        if r["name"] == "alpha" and 'href="../games/{}.html"'.format(r["id"]) not in alpha:
+            bad.append(("alpha's page links his 3.0-rg game", r["id"]))
+    if "against 3.0-rg, not rated" not in alpha or re.findall(r'<text class="ax vname"[^>]*>3\.0-rg</text>', alpha):
+        bad.append(("alpha's page: 3.0-rg apart, not on his rating chart", None))
+    a0 = _site(tempfile.mkdtemp(prefix="board_main_site_"), base, BM.game_history(*BM.merge(_servers(tempfile.mkdtemp(prefix="board_m2_"), now), "us")[1:], set(), now=now))
+    if re.findall(r'<b>([^<]*)</b><span>full games, won', alpha) != re.findall(r'<b>([^<]*)</b><span>full games, won', a0["players/{}.html".format(R.page_id("k_alpha"))]):
+        bad.append(("alpha's won-lost tile: the rated games only", re.findall(r'<b>([^<]*)</b><span>full games, won', alpha)))
+    if "3.0-rg" in files["players/bobby.html"]:
+        bad.append(("Bobby's page names 3.0-rg", None))
+    if "players/{}.html".format(R.page_id("k_delta")) in files:
+        bad.append(("delta (3.0-rg only, no row) has a page", None))
+    if R.BOT + "ex_3.0_2" in board["players"]:
+        bad.append(("the stale bobby:ex_3.0_2 row stayed", None))
+    assert not bad, bad
+    print("a side version: {} games and {} frags against 3.0-rg rate nothing ({} rows equal, ranks equal); Bobby 3.0d; chart {}; "
+          "3.0-rg's {} games in the history, linked, not rated".format(
+              len(side), sum(sum(d["score"]) for d in side), len(board["players"]), chart, len(srows)))
+
+
 def main():
-    for t in (test_version_of, test_line_version, test_site, test_baked_rows, test_no_aim):
+    for t in (test_version_of, test_line_version, test_site, test_baked_rows, test_no_aim, test_side):
         t()
     print("all passed")
 

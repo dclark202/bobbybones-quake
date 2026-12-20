@@ -7,6 +7,9 @@ warmup frags are still written to frags.jsonl with their state, and move nothing
 game's own counters each frame: the player whose deaths went up and the player whose kills went up in the same frame.
 That works in warmup too, where the game sends no kill events. A frame in which that does not pair up (two frags by
 different players at once) is left out.
+A side version of Bobby (ratings.SIDE: 3.0-rg, owner 2026-12-19) rates nothing, his row or the person's: its frags and games are
+written down with their version and move no row; while it plays, !bobby says so, and !bobby, !top and !elo rank by the main line's
+network (rated_key); the line after a game gives its own record.
 
     !bobby          BobbyBones' rating and rank
     !top            the board
@@ -247,6 +250,12 @@ class ladder(minqlx.Plugin):
         pl = self.bot_plugin()
         return None if pl is None else _ra.BOT + str(pl.P["run"])
 
+    def rated_key(self):
+        """Bobby's row on the board: the network playing now, or with a side version playing (ratings.SIDE: rated nothing, no
+        row) the main line's network on the table (Table.main_now), so that the ranks are the board's whoever plays"""
+        bobby = self.bobby_key()
+        return self.table.main_now() if bobby is None or _ra.is_side(bobby) else bobby
+
     def key(self, p):
         """an anonymous key for a person: the same on this server every time, no Steam ID kept (the salt is the one of the
         session logs' subject ids)"""
@@ -383,11 +392,12 @@ class ladder(minqlx.Plugin):
                 continue                                     # a frag between two people, or between two Bobbys
             now = time.time()
             state = self.game.state if self.game is not None else None
-            if _ra.rated(dict(state=state)):
+            if _ra.rated(dict(state=state, net=str(pl.P["run"]))):
                 self.seen["counted"] += 1
                 ra, rb = self.table.frag(a[0], a[1], b[0], b[1], now)
-            else:                                            # warmup: written down, rates nothing (owner, 2026-10-26)
-                self.seen["warmup"] = self.seen.get("warmup", 0) + 1
+            else:                                            # warmup (owner, 2026-10-26) or a side version (ratings.SIDE, owner
+                k_ = "warmup" if not _ra.rated(dict(state=state)) else "side"        # 2026-12-19): written down, rates nothing
+                self.seen[k_] = self.seen.get(k_, 0) + 1
                 ra = self.table.players.get(a[0]) or dict(r=_ra.R0)
                 rb = self.table.players.get(b[0]) or dict(r=_ra.R0)
             line = dict(t=round(now, 2), map=(minqlx.get_cvar("mapname") or "").lower(),
@@ -442,7 +452,8 @@ class ladder(minqlx.Plugin):
         """(owner, 2026-10-16) Bobby's record in full duel games against people: real games (kind "game"), the owner's games
         included (owner, 2026-10-16). A forfeit (the person left before the end) counts as Bobby's win when it came after more than
         FORFEIT_WIN_MIN minutes with Bobby ahead (owner, 2026-10-24); any other forfeit is left out (ratings.duel_result).
-        Returns {version: [won, lost, drawn]} with "all" for every version together.
+        Returns {version: [won, lost, drawn]} with "all" for every version of the main line together (a side version's games
+        have their own record and are out of "all": ratings.SIDE).
         With the shared board: the board's record of every server, and this server's own duels after its mark."""
         path = os.path.join(D, "duels.jsonl")
         try:
@@ -464,7 +475,7 @@ class ladder(minqlx.Plugin):
             k_ = _ra.duel_result(d)
             if k_ is None:
                 continue
-            for v_ in ("all", _ra.line_version(d)):
+            for v_ in ((_ra.line_version(d),) if _ra.line_side(d) else ("all", _ra.line_version(d))):
                 out.setdefault(v_, [0, 0, 0])[k_] += 1
         self._rec = ((mt, self.board_mt), out)
         return out
@@ -479,8 +490,8 @@ class ladder(minqlx.Plugin):
         rec = self.duel_record()
         pl = self.bot_plugin()
         ver = pl.bot_version() if pl is not None and hasattr(pl, "bot_version") else None
-        cur = "^2{}^7 ^5{}^7 | ".format(ver, self.wld(rec.get(ver, [0, 0, 0]))) if ver else ""
-        return "^3Duel record^7 (full games): {}all versions ^5{}^7".format(cur, self.wld(rec["all"]))
+        cur = "^2{}^7 ^5{}^7{} | ".format(ver, self.wld(rec.get(ver, [0, 0, 0])), " (not rated)" if _ra.is_side(ver) else "") if ver else ""
+        return "^3Duel record^7 (full games): {}{}all versions ^5{}^7".format(cur, "main bot, " if ver and _ra.is_side(ver) else "", self.wld(rec["all"]))
 
     def end_lines(self):
         """what Bobby says after a finished duel (owner, 2026-10-16: "he should also tell his elo and overall record at the
@@ -488,6 +499,9 @@ class ladder(minqlx.Plugin):
         the record, this game included"""
         rec = self.duel_record()
         bobby = self.bobby_key()
+        if bobby is not None and _ra.is_side(bobby):         # (a side version: rated nothing, its own record)
+            ver = _ra.version_of(bobby[len(_ra.BOT):])
+            return ["my duel record as {} ^5{}^7 (not rated: this version's games change no rating)".format(ver, self.wld(rec.get(ver, [0, 0, 0])))]
         p = self.table.players.get(bobby) if bobby else None
         out = []
         if p is not None:
@@ -840,7 +854,11 @@ class ladder(minqlx.Plugin):
 
     # (a percent sign must be followed by ")" in these lines: the game takes "% h" and the like for a printf format)
     def cmd_bobby(self, player, msg, channel):
-        bobby = self.bobby_key()
+        now = self.bobby_key()
+        if now is not None and _ra.is_side(now):             # (a side version plays: it has no rating; the main line's follows)
+            player.tell("^5BobbyBones {}^7 is not rated: its games are on the game history and change no rating, his or yours.".format(
+                _ra.version_of(now[len(_ra.BOT):])))
+        bobby = self.rated_key()
         p = self.table.players.get(bobby) if bobby else None
         if p is None:
             player.tell("^5BobbyBones^3 has no rating yet:^7 it starts with his first full game.")
@@ -855,7 +873,7 @@ class ladder(minqlx.Plugin):
         return minqlx.RET_STOP_ALL
 
     def cmd_top(self, player, msg, channel):
-        bobby = self.bobby_key()
+        bobby = self.rated_key()
         rows = self.table.board(bobby)
         if not rows:
             player.tell("^3The board is empty:^7 a person is ranked from their first full game with ^5BobbyBones^7.")
@@ -870,7 +888,7 @@ class ladder(minqlx.Plugin):
         return minqlx.RET_STOP_ALL
 
     def cmd_elo(self, player, msg, channel):
-        bobby = self.bobby_key()
+        bobby = self.rated_key()
         if len(msg) > 1:
             want = " ".join(msg[1:]).lower()
             hits = [(k, p) for k, p in self.table.players.items() if want in p["name"].lower()]

@@ -113,7 +113,9 @@ def render(b, stamp, linked=False):
     out.append("<p>The rating counts games won and lost against BobbyBones on " + e(BG.where(b.get("servers") or [])) + ": Glicko-1, one update per game; everyone starts "
                "at 1500. A quit counts as a loss if the player quitting is behind after more than 5 minutes; any other quit does not count. "
                "A difference of 100 points means the higher one wins about 64% of the games between the two. &plusmn; is twice the "
-               "rating's uncertainty, which is large after only a few games. Frags are shown beside the rating and do not move it.</p>")
+               "rating's uncertainty, which is large after only a few games. Frags are shown beside the rating and do not move it. "
+               "Games against a side version of the bot (" + e(BG.side_names()) + ") are in the game history and change no rating: "
+               "BobbyBones here, his record and his chart are the main bot's.</p>")
     out.append("<p>Names are the in-game name a player was last seen with; <b>!anonymous</b> in the game shows a player as "
                "Anonymous here and in the game history. Updated a few minutes after a game. {}</p>".format(e(stamp)))
     out.append('<p>About the bot: <a href="{0}">{0}</a></p></div>'.format(REPO))

@@ -13,8 +13,8 @@ ex_3.0_2 at update 260 as rg?
   the switch       closes the brain (one brain at a time), Bobby stands (no ready brain, his keys all zero) until the new one is ready;
                    the brain started has the named save and run; the chat says who switched and, once ready, that it is ready
   the records      the session under the old version ends with the old version's name on its end line; the next session's meta.json,
-                   events and the game's end table carry ex_3.0_2; the board's rating key of Bobby is the run's (bobby:ex_3.0_2 apart
-                   from bobby:duel_gru_3_0d), and ratings.version_of keeps ex_3.0_2 as it is; a duel line of each version counts apart
+                   events and the game's end table carry ex_3.0_2; the board rates 3.0d alone (bobby:duel_gru_3_0d; a game against ex_3.0_2
+                   rates nothing, W-234), and ratings.version_of shows ex_3.0_2 as 3.0-rg; a duel line of each version counts apart
   map and idle     a map change keeps the chosen version; no person connected (playing or spectating) for IDLE_DEFAULT_S: back to
                    default; a spectator connected keeps it; a switch made with nobody on (the server's console) counts from
                    the switch
@@ -193,7 +193,9 @@ def rules_and_records(DB, mq, tmp, saves):
             RA.apply_game(table, dict(t=time.time(), key="p:someone", net=net, version=RA.version_of(net), score=sc, forfeit=0, kind="game",
                                       minutes=10.0, owner=0))
         keys = sorted(k for k in table.players if k.startswith(RA.BOT))
-        C.check(keys == [RA.BOT + "duel_gru_3_0d", RA.BOT + "ex_3.0_2"], "the board rates each version under its own key: {}".format(keys))
+        C.check(keys == [RA.BOT + "duel_gru_3_0d"] and table.players["p:someone"]["games"] == 1,
+                "the board rates 3.0d only; 3.0-rg's game rates nothing, the person's row included (W-234): {}, games {}".format(
+                    keys, table.players["p:someone"]["games"]))
     recs = {}
     for d in (dict(version="3.0d", net="duel_gru_3_0d"), dict(version="ex_3.0_2", net="ex_3.0_2")):
         recs[RA.line_version(d)] = 1

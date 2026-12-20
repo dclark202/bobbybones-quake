@@ -11,6 +11,10 @@
     players/bobby.html                           Bobby's own page: his strengths and weaknesses now, his opponents
     assets/site.css, site.js, report.js          (tools/board/board_site/)
 
+A side version's games (server/plugin/ratings.py SIDE: 3.0-rg) are in the history, with their pages and on the person's page, as
+any game, marked "not rated" where a rating would be shown; they are out of the person's rating chart and rated record and out of
+Bobby's page, which is the main line's.
+
 Names: the history's (the board's last name for a person); a person who said !anonymous, or one with no name known, is
 "Anonymous". Nothing else about a person leaves: no key, no Steam id, no address.
 """
@@ -83,6 +87,19 @@ def ver(row):
     return R.version_of(row.get("ver") or row.get("net") or "")
 
 
+def side(row):
+    """is a row's game one of a side version's (ratings.SIDE: rated nothing)?"""
+    return R.is_side(row.get("ver") or row.get("net") or "")
+
+
+NOT_RATED = "not rated"
+
+
+def side_names():
+    """the side versions as they are shown, for the pages' notes: "3.0-rg" """
+    return ", ".join(sorted({R.version_of(x) for x in R.SIDE})) or "none now"
+
+
 def aim(row):
     """the aim level the person picked (!aim), or "" for a game without one (the levels were removed with 3.0d's server:
     a new game's line has no aim)"""
@@ -129,6 +146,8 @@ def result(row):
 
 
 def ratings(row, sep=" · "):
+    if side(row):
+        return '<span class="p">{} ({})</span>{}<span class="b">BobbyBones {} ({})</span>'.format(e(pname(row)), NOT_RATED, sep, e(ver(row)), NOT_RATED)
     return ('<span class="p">{} {} ({})</span>{}<span class="b">BobbyBones {} ({})</span>'.format(
         e(pname(row)), num(row["r"][0]), signed(row["dr"][0]), sep, num(row["r"][1]), signed(row["dr"][1])))
 
@@ -171,13 +190,14 @@ def history_pages(rows, have):
         for r in part:
             tag, cls = result(r)
             href = "../games/{}.html".format(e(r["id"], quote=True))
+            sd = side(r)
             body.append(('<tr data-href="{h}"><td><a class="row" href="{h}" tabindex="-1">{w}</a></td><td><a class="row" href="{h}">'
-                         '<span class="pl p">{pn}</span> <span class="r">{pr} ({pd})</span> vs <span class="b">BobbyBones</span> '
-                         '<span class="r">{br} ({bd})</span></a></td><td><b>{p}–{b}</b> <span class="tag {c}">{tag}</span></td>'
+                         '<span class="pl p">{pn}</span> <span class="r">{pr}</span> vs <span class="b">BobbyBones</span> '
+                         '<span class="r">{br}</span></a></td><td><b>{p}–{b}</b> <span class="tag {c}">{tag}</span></td>'
                          '<td>{m}</td><td class="n">{ln}</td><td class="n">{aim}</td><td>{v}</td><td>{s}</td>'
                          '<td class="go" aria-hidden="true">›</td></tr>').format(
-                h=href, w=when(r["t0"]), pn=e(pname(r)), pr=num(r["r"][0]), pd=signed(r["dr"][0]), br=num(r["r"][1]),
-                bd=signed(r["dr"][1]), p=r["score"][0], b=r["score"][1], c=cls, tag=e(tag), m=e(map_name(r["map"])),
+                h=href, w=when(r["t0"]), pn=e(pname(r)), pr=NOT_RATED if sd else "{} ({})".format(num(r["r"][0]), signed(r["dr"][0])),
+                br=NOT_RATED if sd else "{} ({})".format(num(r["r"][1]), signed(r["dr"][1])), p=r["score"][0], b=r["score"][1], c=cls, tag=e(tag), m=e(map_name(r["map"])),
                 ln=mmss(r["len"]), aim=e(aim(r) or "–"), v=e(ver(r)), s=e(server_name(r.get("srv")))))
         body.append("</tbody></table></div>")
         pg = ['<div class="pager">']
@@ -187,10 +207,11 @@ def history_pages(rows, have):
         pg.append("</div>")
         body.append("".join(pg) + "</section>")
         body.append('<div class="notes"><p>Times are shown in your own time zone (UTC without scripts). The rating is the '
-                    "leaderboard&rsquo;s (Glicko-1, one update per game), after the game, with its change. A quit is a game the player left "
+                    "leaderboard&rsquo;s (Glicko-1, one update per game), after the game, with its change; a game against a side "
+                    "version of the bot ({}) is kept here but changes no rating. A quit is a game the player left "
                     "or stopped before its end: a loss if they were behind after more than 5 minutes, otherwise it does not count.</p>"
                     "<p>Players are named as on the leaderboard. Type <b>!anonymous</b> in the game to show as Anonymous here "
-                    "(past games too; <b>!anonymous off</b> to undo it). Games appear here 10 to 15 minutes after they end.</p></div>")
+                    "(past games too; <b>!anonymous off</b> to undo it). Games appear here 10 to 15 minutes after they end.</p></div>".format(e(side_names())))
         out[name(i)] = page("BobbyBones Game History" + ("" if i == 1 else " ({})".format(i)), "\n".join(body), "../", ("site.js",),
                             "Every full game against BobbyBones on its Quake Live duel servers")
     return out
@@ -214,10 +235,11 @@ def game_page(row, g, pages=()):
          '<div class="eyebrow">Duel · {} · {} · {}</div>'.format(e(map_name(row["map"])), mmss(row["len"]), when(row["t0"])),
          '<div class="line"><div class="side p"><span class="name">{}</span><span class="n">{}</span></div><span class="dash">–</span>'
          '<div class="side b"><span class="n">{}</span><span class="name">{}</span></div></div>'.format(
-             pn_html, row["score"][0], row["score"][1], '<a class="plink" href="../players/bobby.html">BobbyBones</a>' if pages else "BobbyBones"),
+             pn_html, row["score"][0], row["score"][1], '<a class="plink" href="../players/bobby.html">BobbyBones</a>' if pages and not side(row) else "BobbyBones"),
          '<div class="facts"><span class="tag {}" style="margin:0">{}</span><span>Bobby {}{}</span><span>{} server</span>'
          '<span id="dmgline"></span></div>'.format(cls, e(tag), e(ver(row)), " · aim level {}".format(e(aim(row))) if aim(row) else "", e(srv)),
-         '<div class="facts"><span>Leaderboard after this game: {}</span></div>'.format(ratings(row)),
+         ('<div class="facts"><span>Not rated: a game against {}, a side version, changes no rating</span></div>'.format(e(ver(row))) if side(row)
+          else '<div class="facts"><span>Leaderboard after this game: {}</span></div>'.format(ratings(row))),
          '<div class="facts"><span>Game {}</span><span><a href="../history/index.html">All games</a></span></div></header>'.format(e(row["id"]))]
     if not g:
         b.append('<section><h2>No detailed record</h2><p class="note">This game has its result and ratings only: it was played '
@@ -477,9 +499,10 @@ def games_table(rows):
         o = outcome(r)
         res = "Quit at {}".format(mmss(r["len"])) if r.get("forfeit") else {"w": "Won", "l": "Lost", "d": "Draw"}[o]
         b.append('<tr><td><a href="../games/{}.html">{}</a></td><td class="{}">{}{}</td><td class="n">{}–{}</td><td>{}</td><td class="n">{}</td><td>{}</td>'
-                 '<td class="n">{} <small>({})</small></td></tr>'.format(
+                 '<td class="n">{}</td></tr>'.format(
                      e(r["id"], quote=True), when(r["t0"]), {"w": "p", "l": "b"}.get(o, "mu"), e(res), " (counts as a loss)" if r.get("forfeit") and o == "l" else "",
-                     r["score"][0], r["score"][1], e(map_name(r["map"])), e(aim(r) or "–"), e(ver(r)), num(r["r"][0]), signed(r["dr"][0])))
+                     r["score"][0], r["score"][1], e(map_name(r["map"])), e(aim(r) or "–"), e(ver(r)),
+                     NOT_RATED if side(r) else "{} <small>({})</small>".format(num(r["r"][0]), signed(r["dr"][0]))))
     return "".join(b) + "</tbody></table></div>"
 
 
@@ -502,9 +525,11 @@ def groups_of(rows, key):
 
 def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, maps, t, now_ver):
     """a person's page. rows: their games, newest first; lights: light() of those with a record; heats: {map: Counter of cells};
-    maps: {map: map_file()}; t: typical() or None; now_ver: Bobby's version now"""
-    old = rows[::-1]
-    c = tally(rows)
+    maps: {map: map_file()}; t: typical() or None; now_ver: Bobby's version now. A side version's games (ratings.SIDE) are listed
+    with the rest and counted apart: the rating, its chart and the won-lost tile are the main line's games"""
+    main = [r for r in rows if not side(r)]
+    old = main[::-1]
+    c = tally(main)
     s = style(lights) if lights else None
     if s is None or s["n"] < MIN_GAMES_STYLE:
         t = None                                             # (a game or two says too little to set beside others)
@@ -517,20 +542,20 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
             best = max(best, streak)
         elif o != "q":
             streak = 0
-    rated_rows = [r for r in rows if outcome(r) != "q"]
+    rated_rows = [r for r in main if outcome(r) != "q"]
     facts = ["Rating {} ±{:.0f}".format(num(rating), 2 * rd) if rated_rows else "No rating yet"]
     if rated_rows:
-        facts.append("Peak {}".format(num(max(r["r"][0] for r in rows))))
+        facts.append("Peak {}".format(num(max(r["r"][0] for r in main))))
     facts.append(servers or "–")
     if rows:
-        facts += ["First game {}".format(when(old[0]["t0"])), "Last game {}".format(when(rows[0]["t0"]))]
+        facts += ["First game {}".format(when(rows[-1]["t0"])), "Last game {}".format(when(rows[0]["t0"]))]
     b = [nav("board", "../"), '<header class="pl-head"><div class="eyebrow">Player · {}</div><h1 class="pname">{}</h1><div class="facts">{}</div>'.format(
         e(rank), e(name), "".join("<span>{}</span>".format(f) for f in facts))]
     tg = tags(s, t)
     if tg:
         b.append('<div class="chips">{}</div>'.format("".join('<span class="chip">{}</span>'.format(e(x)) for x in tg)))
     b.append("</header>")
-    tiles = [("{}".format(wl(c)) if rows else "–", "full games, won–lost" + (", and {} quit".format(c["q"]) if c["q"] else "")),
+    tiles = [("{}".format(wl(c)) if main else "–", "full games, won–lost" + (", and {} quit".format(c["q"]) if c["q"] else "")),
              ("{}–{}".format(frags[0], frags[1]), "frags with BobbyBones ({:.0%})".format(frags[0] / max(1, sum(frags))))]
     if rows:
         tiles.append(("{} h {} m".format(played // 3600, played % 3600 // 60), "played in {} game{}".format(len(rows), "" if len(rows) == 1 else "s")))
@@ -538,12 +563,14 @@ def player_page(name, rating, rd, rank, frags, servers, rows, lights, heats, map
         cur = [r for r in rows if ver(r) == now_ver]
         if cur:
             tiles.append((wl(tally(cur)), "against the current BobbyBones ({})".format(e(now_ver))))
+        for v_, rs_ in groups_of([r for r in rows if side(r)], ver):
+            tiles.append((wl(tally(rs_)), "against {}, not rated".format(e(v_))))
     b.append('<section class="pstats"><div class="stats pl-tiles">{}</div></section>'.format(
         "".join('<div class="stat"><b>{}</b><span>{}</span></div>'.format(a, d) for a, d in tiles)))
     if not rows:
         b.append('<section><h2>No full games yet</h2><p class="note">The rating and the rest of this page start from the first full ten-minute duel '
                  "against BobbyBones.</p></section>")
-    if len(rows) >= 2:
+    if len(main) >= 2:
         b.append('<section><h2>Rating over time</h2><p class="sub">After each game. The dashed lines mark a new version of BobbyBones.</p>{}</section>'.format(rating_chart(old)))
     if rows:
         by_map = groups_of(rows, lambda r: map_name(r["map"]))
@@ -954,7 +981,8 @@ def write_site(out_dir, rows, games_dir, maps_dir=None, items_path=None, board=N
             table = R.Table()
             table.players = board["players"]
             n, of = table.rank(bobby, bobby)
-            files["players/{}.html".format(BOBBY_PAGE)] = bobby_page(board, rows, lights, pages, "rank {} of {}".format(n, of), R.version_of(bobby[len(R.BOT):]))
+            files["players/{}.html".format(BOBBY_PAGE)] = bobby_page(board, [r for r in rows if not side(r)], lights, pages,     # (the main line's page)
+                                                                     "rank {} of {}".format(n, of), R.version_of(bobby[len(R.BOT):]))
     for n in ("site.css", "site.js", "report.js"):
         with open(os.path.join(SITE, n), encoding="utf-8") as f:
             files["assets/" + n] = f.read()

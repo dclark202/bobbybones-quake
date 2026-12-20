@@ -15,6 +15,11 @@ the version named from the save's run, the public welcome, the frame-time file t
   timing.txt         2,400 frames make one line in the first repository's format (plugins/duelbot.py time_note at c4a9827), its numbers
                      the frames' own (the median, the percentiles as numpy's, the longest, the shares over 15 and 25 ms)
   ladder's duel line a finished duel's line in duels.jsonl carries the version of the bot playing and no aim field
+  a side version     (owner 2026-12-19, W-234: "no elo change means no elo change for either bobby or the human") a duel against
+                     3.0-rg (ex_3.0_2) is written to duels.jsonl with its version, and leaves the table as it was: every row's rating,
+                     RD and counts equal, no row made for the bot or the person; its record counts under 3.0-rg and not in "all"; a
+                     live frag against it is not rated (ratings.rated); with it playing, the board's Bobby (rated_key) is the main
+                     line's network, !bobby says 3.0-rg is not rated and gives the main line's rating, and the line after a game gives its own record, unrated
   EU                 no plugin's text says a second (EU) server is live
   mind log           the brain's mind log (server/brain.py MindLog): a file over its limit is kept as mind.<date-time>.jsonl, every
                      line written once and in order, every file opening with the meta line"""
@@ -179,6 +184,34 @@ def main():
     dl = [json.loads(x) for x in open(os.path.join(tmp, "duels.jsonl"), encoding="utf-8")]
     C.check(len(dl) == 1 and dl[0]["version"] == "3.0d" and dl[0]["net"] == "duel_gru_3_0d" and "aim" not in dl[0],
             "a finished duel's line: version 3.0d, net duel_gru_3_0d, no aim field ({})".format(sorted(dl[0]) if dl else None))
+    # ---- a side version (ratings.SIDE): written down, rates nothing
+    import copy
+    before = copy.deepcopy(lad.table.players)
+    rec0 = copy.deepcopy(lad.duel_record())
+    bot.P = dict(run="ex_3.0_2", minutes=0, version="3.0-rg")
+    lad.note_duel("k1", 0, 10.0, 9, 4, False, "game", net="ex_3.0_2", version="3.0-rg", t0=time.time() - 600)
+    lad.note_duel("k_new", 0, 10.0, 2, 10, False, "game", net="ex_3.0_2", version="3.0-rg", t0=time.time() - 300)
+    dl = [json.loads(x) for x in open(os.path.join(tmp, "duels.jsonl"), encoding="utf-8")]
+    C.check(len(dl) == 3 and [d["version"] for d in dl[1:]] == ["3.0-rg", "3.0-rg"] and [d["net"] for d in dl[1:]] == ["ex_3.0_2"] * 2,
+            "two duels against 3.0-rg written down: {}".format([(d["net"], d["version"]) for d in dl]))
+    C.check(lad.table.players == before and "k_new" not in lad.table.players and ratings.BOT + "ex_3.0_2" not in lad.table.players,
+            "the table after them is as before, every rating, RD and count ({} rows; k_new and bobby:ex_3.0_2 have none)".format(len(lad.table.players)))
+    lad._rec = None
+    rec1 = lad.duel_record()
+    C.check(rec1["all"] == rec0["all"] and rec1.get("3.0-rg") == [1, 1, 0] and rec1.get("3.0d") == rec0.get("3.0d"),
+            "the record: all {} as before, 3.0-rg {} apart".format(rec1["all"], rec1.get("3.0-rg")))
+    C.check(not ratings.rated(dict(state="in_progress", net="ex_3.0_2")) and ratings.rated(dict(state="in_progress", net="duel_gru_3_0d"))
+            and not ratings.rated(dict(state="warmup", net="duel_gru_3_0d")), "a live frag against 3.0-rg is not rated; 3.0d's is, warmup's is not")
+    C.check(lad.bobby_key() == ratings.BOT + "ex_3.0_2" and lad.rated_key() == ratings.BOT + "duel_gru_3_0d",
+            "3.0-rg playing: the board's Bobby is {}".format(lad.rated_key()))
+    who3 = Person()
+    lad.cmd_bobby(who3, ["!bobby"], None)
+    C.check(who3.told and "3.0-rg" in who3.told[0] and "not rated" in who3.told[0] and len(who3.told) >= 2
+            and "rating ^2{:.0f}^7".format(lad.table.players[ratings.BOT + "duel_gru_3_0d"]["r"]) in who3.told[1],
+            "!bobby under 3.0-rg: {}".format([re.sub(r"\^\d", "", x) for x in who3.told]))
+    el = lad.end_lines()
+    C.check(len(el) == 1 and "3.0-rg" in el[0] and "1-1" in el[0] and "not rated" in el[0], "the line after a game under 3.0-rg: {}".format(el))
+    bot.P = dict(run="duel_gru_3_0d", minutes=0, version="3.0d")
     # ---- the brain's mind log (server/brain.py MindLog)
     from server import brain as BR
     md = tempfile.mkdtemp(prefix="qlbot2_test_mind_")
