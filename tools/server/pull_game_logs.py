@@ -34,6 +34,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ENVF = os.environ.get("QLBOT_SERVER_ENV", os.path.join(os.path.dirname(REPO), "qlbot2-server-public", "private", "server.env"))
@@ -172,6 +173,33 @@ def remote(args):
     return rows
 
 
+GATE = "/root/board/live_gate.sh pull"                      # (the board's gate on the server, W-243: 0 run, 3 a real game is on, 4 warmup play)
+GATE_SLEEP_S, GATE_MAX_S = 60, 4 * 3600
+
+
+def wait_for_gate(stamp):
+    """the owner (2026-12-19, W-243): nothing runs on the server during a match people play. The server's gate says when: a real
+    game waits with no limit, warmup play up to 30 minutes (the gate counts them). True to go on; False after GATE_MAX_S, or when
+    the gate cannot be read (it is installed with the board: private/board/install.sh)"""
+    t0 = time.time()
+    said = None
+    while True:
+        r = subprocess.run(["ssh"] + SSH_OPTS + [HOST, GATE], capture_output=True, creationflags=NOWIN)
+        if r.returncode == 0:
+            return True
+        if r.returncode not in (3, 4):
+            log("pull {}: the server's gate could not be read (exit {}: {}); nothing pulled or deleted".format(
+                stamp, r.returncode, mask((r.stdout + r.stderr).decode(errors="replace")).strip()[-300:]))
+            return False
+        if said != r.returncode:
+            said = r.returncode
+            log("pull {}: waiting: {}".format(stamp, mask(r.stdout.decode(errors="replace")).strip()[-200:]))
+        if time.time() - t0 > GATE_MAX_S:
+            log("pull {}: still waiting after {} h: given up; nothing pulled or deleted".format(stamp, GATE_MAX_S // 3600))
+            return False
+        time.sleep(GATE_SLEEP_S)
+
+
 def sha256_file(p):
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -197,6 +225,8 @@ def main():
     MASKS.extend([HOST, HOST.split("@")[-1]])
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
     try:
+        if not wait_for_gate(stamp):
+            return 1
         # 1. the server's list of finished files, hashed there
         rows = remote(dict(mode="list", dir=REMOTE_D, quiet_s=QUIET_S))
         files, end = rows[:-1], rows[-1]
