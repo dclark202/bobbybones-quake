@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "How the BobbyBones training run is going: progress, checks, weapons, items and maps",
+        "EnabledByDefault": true,
+        "Icon": "view-statistics",
+        "Id": "bobbybones.trainingrun",
+        "Name": "Training Run",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -28,7 +28,8 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
 2. `python tools/sync/drift.py` and `python tools/sync/drift.py --card <run>`: no fault. A fault is put right first (skill `sync`). What the second lists as "in
    the start save" is read from the save by the run's start test.
 3. `docs/runs/<run>/tools.toml`: the replays (`[[prestart.replay]]`), the numbers (`[readout]`), the alarms (`[[monitor.alarm]]`, from the card's
-   "what would show it wrong"), `hourly_minutes = 0`. Missing parts: say which; do not invent them.
+   "what would show it wrong"), `hourly_minutes = 0`, the desktop
+   widget's words (`[widget]` about, against). Missing parts: say which; do not invent them.
 4. The pre-start, over an hour, in the background; it refuses while any run is going:
 
        python tools/run/prestart.py --run <run> --dry      # what it will do
@@ -64,6 +65,7 @@ Asked how it is going between reports: answer from `tools/run/readout.py`, read-
 Only on his word for this run.
 
 - Stop: `bash tools/train30_stop.sh -Run <run> -DryRun`, then without `-DryRun`. Its checks finish; the reaper ends the rest.
+  The script leaves `data/runs/_watch/<run>.stopped`, which the desktop widget (`tools/widget/`) reads: "Stopped", not "Failed".
 - Resume: `bash tools/train30_start.sh -Run <run> -Resume`, `until` at least an hour away.
 - Record: the `WORKLOG.csv` row, `STATE.md`, the card's Status.
 
@@ -81,5 +83,5 @@ Only on his word for this run.
 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
-Describes: tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, docs/runs/README.md
-Checked: 2026-12-20 11:05
+Describes: tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
+Checked: 2026-12-20 12:30

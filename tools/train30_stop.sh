@@ -5,6 +5,7 @@
 # children, except the run's checks (checks.trainer_entry: they finish, under the reaper's grace) and Python's resource tracker, which
 # ends by itself once they are gone and gives the shared memory back (killed, it would leave it in /dev/shm). Nothing else is touched.
 set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
 RUN=""; DRY=0
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -30,6 +31,7 @@ for t in $(pgrep -f 'trainer30\.py'); do
     LINE="trainer $t; workers$KIDS; checks left to finish$CHK"
     if [ $DRY = 1 ]; then echo "DRY RUN, would stop: $LINE"; continue; fi
     kill -KILL "$t" $KIDS 2>/dev/null
+    mkdir -p "$ROOT/data/runs/_watch" && date > "$ROOT/data/runs/_watch/$RUN.stopped"   # the desktop widget says "Stopped", not "Failed"
     echo "stopped: $LINE"
 done
 [ $FOUND = 1 ] || echo "no trainer of run $RUN is running"

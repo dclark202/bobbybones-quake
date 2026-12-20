@@ -200,6 +200,10 @@ check_trend = [
 ]
 
 
+[widget]                              # the desktop widget's words (tools/widget/status.py)
+about = "Rocket exploiter"
+against = "3.0d"
+
 [monitor]
 hourly_minutes = 0                    # no hourly line: the owner's standing plan (W-222), nothing between events
 known_flags = [                       # the trainer's FLAG lines known before the start; each has its own mark among the alarms below
