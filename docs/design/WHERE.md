@@ -1,7 +1,7 @@
 # Where things are
 
 One page: every folder and file group of the repository as it stands on `main` after the clean-up of 2026-12-08, what each does,
-and whether it **stays** after the meld (3.1: the new network, built new) or **leaves** with the teacher (3.0c's network and its
+and whether it **stays** after the meld (4.0: the new network, built new) or **leaves** with the teacher (3.0c's network and its
 trainer, carried from the first repository, with 3.0d's changes). The owner, 12-07 (`WORKLOG.csv` W-064): all of `teacher/` leaves
 at the meld. What is current (runs, the best network) is `STATE.md`'s, not this page's.
 

@@ -1,7 +1,7 @@
-# The head (3.1)
+# The head (4.0)
 
 **Status: revised 12-10 for W-113 and the review (W-110); for the owner's approval. Nothing here is built.** The review is
-`docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
+`docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
 `GEMINI_REVIEW_pages_check.md`. The whole network is `STUDENT.md`; what it reads is `TABLES.md`; the decisions behind this page
 are `WORKLOG.csv` W-022, W-082, W-083, W-090, W-096, W-110 (the review's points adopted), W-113 (the owner's six answers), W-114
 (his and the design session's answers on this page's proposed lines; the map as a graph). A
@@ -38,7 +38,7 @@ review's F-06; `TABLES.md` section 3). It does not read the hands' memory (decid
    those scores through a softmax. **No dice:** the shares are used as they are.
 6. From the memory: the signal, 64 numbers, bounded.
 
-In 3.1 the place rows are context only: they get no share. In 3.2 they join step 5 (decided W-083). **The head chooses over
+In 4.0 the place rows are context only: they get no share. In 4.1 they join step 5 (decided W-083). **The head chooses over
 places; it never chooses an area first** (decided W-114): the area rows are context to it. Because step 5 scores a row
 from the row's own numbers with shared weights, adding rows of a kind adds no weights.
 
@@ -114,8 +114,8 @@ No limit is set on any of these (decided W-096); they are read.
 
 ## 9. Later, with no change of shape
 
-3.2: the place rows get shares (the "where"; over places, never an area first, W-114), and the brain's forecast of what follows at a place is on them. Later still, his
-call: a slow random lean on the signal so that he tries things that last. Neither is in 3.1.
+4.1: the place rows get shares (the "where"; over places, never an area first, W-114), and the brain's forecast of what follows at a place is on them. Later still, his
+call: a slow random lean on the signal so that he tries things that last. Neither is in 4.0.
 
 ## 10. Open on this page
 

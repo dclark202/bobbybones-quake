@@ -1,7 +1,7 @@
-# The meld (3.1)
+# The meld (4.0)
 
 **Status: its seven forks decided by the owner on 2026-12-06 (section 7; `WORKLOG.csv` W-036); two points open (section 8). Nothing here is built. Revised 12-10 for W-113 and the review (W-110); for the owner's
-approval** (the review `docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code
+approval** (the review `docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code
 claims tested in `GEMINI_REVIEW_pages_check.md`; where this page and a block below differ, the latest block wins). First written 2026-12-05; rewritten 2026-12-06 evening
 (`WORKLOG.csv` W-035) for what was decided since: the teacher is 3.0c's end (W-026, W-031); the head weighs the rows and no target
 is drawn (W-022); the game is 3.0c's, brought here by `CARRY_PLAN.md`; the new network's inputs are named and grouped (W-034).
@@ -18,7 +18,7 @@ never acts on the student's seat, and the student is pulled toward what the teac
 zero on the clock. The game and the pay are 3.0c's, unchanged, from the first update. The meld is judged by games against its
 teacher.
 
-3.1 changes the network, not the game. Its two jobs: do the meld, and give the network the shape the later strategy needs.
+4.0 changes the network, not the game. Its two jobs: do the meld, and give the network the shape the later strategy needs.
 
 ## 2. The teacher as it really is (read from code at 3.0b)
 
@@ -244,7 +244,7 @@ they differ, this block wins.
 8. **Seven new inputs** (the enemy's slide across his view in two parts each way, his sideways and closing speed against the
    line to the enemy, the time until he lands): the student has them by name from its first update.
 
-### Decided 12-09 (`WORKLOG.csv` W-082, W-083; the two reviews in `docs/runs/3.1/`)
+### Decided 12-09 (`WORKLOG.csv` W-082, W-083; the two reviews in `docs/runs/4.0/`)
 
 1. **The hands weigh the rows themselves.** Each frame the hands look over the rows with their own attention, starting from
    the head's shares. This replaces point 2's "the hands are given the shares as well as the mix" and section 3.5's mix: no
@@ -265,7 +265,7 @@ they differ, this block wins.
    only the head sees the item timers, the race and fight forecasts and the event list. The owner: "this forces the head to
    decide and pass that decision to the hands".
 6. **The tables:** items, the enemy (one row), weapons, the last 256 events (W-092), the places drawn from the spot facts, 22 to 64 a map (W-104, W-107). The places are live for the brain in
-   3.1; the head's "where" weighing over them opens in 3.2 with the pay change. No masked part is kept.
+   4.0; the head's "where" weighing over them opens in 4.1 with the pay change. No masked part is kept.
 7. **The brain answers per row:** the teacher's brain lessons, the enemy's seconds to each item, one fight forecast (not split
    by weapon), the enemy's health and armor as separate ranges. The student reads these in place of the "where the brain
    expects the enemy" inputs, whose yaw is converted twice (`tests/names/findings.py` 33).
@@ -276,9 +276,9 @@ they differ, this block wins.
    among them. Brain and head tick on a game's first frame. No key budget (closes open point 1).
 9. **The fade's order:** the values first, then the head's shares and turn and pitch, then the rest of the hands. Lengths when
    the code is built. **Changed 12-10 (W-113):** there is no pull on the values; the order is the head's shares with turn and
-   pitch, then the rest of the hands. The two measurements on 3.0d's end are a go; `BACKLOG.md` B-11 is fixed before 3.1's first check.
+   pitch, then the rest of the hands. The two measurements on 3.0d's end are a go; `BACKLOG.md` B-11 is fixed before 4.0's first check.
 
-### Measured on 3.0d's end, 12-09 (`WORKLOG.csv` W-088; `docs/runs/3.1/measure/teacher_targets.*`)
+### Measured on 3.0d's end, 12-09 (`WORKLOG.csv` W-088; `docs/runs/4.0/measure/teacher_targets.*`)
 
 The two measurements of section 6, by a worker; its numbers, not re-derived here. 10 games, one a map, 61,880 target readings.
 

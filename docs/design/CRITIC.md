@@ -1,7 +1,7 @@
-# The critic (3.1)
+# The critic (4.0)
 
 **Status: revised 12-10 for W-113 and the review (W-110); for the owner's approval. Nothing here is built.** The review is
-`docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
+`docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
 `GEMINI_REVIEW_pages_check.md`. The whole network is `STUDENT.md`; the decisions behind this page are `WORKLOG.csv` W-083,
 W-096, W-110 (the review's points adopted), W-113 (the owner's six answers), W-114 (his and the design session's answers on this page's proposed lines). A line marked **(proposed)** is this page's own and
 not yet decided.
@@ -30,7 +30,7 @@ columns: no belief, no belief's age, no seen flags (an item: up, or its true sec
 speed, facing, health, armor, weapons, ammo), so the critic reads the map the way the player does without his senses'
 columns (changed W-110 from "the same tables filled with true values", Gemini's verdict taken; decided W-114: "yes").
 
-Later (3.3, with opponents that differ): which opponent he plays. Not in 3.1.
+Later (4.2, with opponents that differ): which opponent he plays. Not in 4.0.
 
 ## 3. Its shape
 
@@ -42,12 +42,12 @@ Later (3.3, with opponents that differ): which opponent he plays. Not in 3.1.
 
 ## 4. The parts
 
-| Part | Pays for | Horizon (the teacher's) | In 3.1 |
+| Part | Pays for | Horizon (the teacher's) | In 4.0 |
 |---|---|---|---|
 | Items and stack | The item pays | About 87 s (discount 0.9998 a frame: the teacher's long value, `long_gamma`, `settings/train30.toml:150`) | Live |
 | Fight | Damage dealt and taken, frags and deaths; "drops" and "rail" (W-114, below) | About 17 s (0.999: the teacher's hands' value, `gamma`, `settings/train30.toml:139`) | Live |
-| The judge | The teacher's judge pay (41% of his pay in 3.0d) | Not yet chosen: the teacher's hands learn it at 0.999, in their one value of all pay (it is kept out of their long value: `WIN_LONG` is fixed off, `game/game_base2_win.py:132`); its item picker's value learns it with the item pays at 0.9998 (`settings/train30.toml:50`; `teacher/train/rollout30.py:46-47`) | Live in 3.1 only; deleted with the judge in 3.2 |
-| The game's result | Win or loss | To the end of the game | **Learnt but pays nothing in 3.1,** so that it is ready when 3.2 makes the result the win pay |
+| The judge | The teacher's judge pay (41% of his pay in 3.0d) | Not yet chosen: the teacher's hands learn it at 0.999, in their one value of all pay (it is kept out of their long value: `WIN_LONG` is fixed off, `game/game_base2_win.py:132`); its item picker's value learns it with the item pays at 0.9998 (`settings/train30.toml:50`; `teacher/train/rollout30.py:46-47`) | Live in 4.0 only; deleted with the judge in 4.1 |
+| The game's result | Win or loss | To the end of the game | **Learnt but pays nothing in 4.0,** so that it is ready when 4.1 makes the result the win pay |
 
 **Every pay of the game's book goes to exactly one part** (W-110, the review's F-05), with a test that the parts' pays sum to
 the frame's whole pay. The list is made from the game's book of pay terms when the critic is built, each live term named. The
@@ -95,7 +95,7 @@ differently from a quiet one, and the scale of a pay can change without the crit
   live term of the game's book is named in one part's list.
 - No teacher term: the critic's loss reads nothing of the teacher (W-113).
 - The summed advantage equals the parts' advantages times their scales.
-- The game's-result part adds exactly zero to the advantage in 3.1.
+- The game's-result part adds exactly zero to the advantage in 4.0.
 
 ## 7. Set by hand, and what would show each wrong
 

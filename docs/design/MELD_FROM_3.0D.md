@@ -1,6 +1,6 @@
-# What 3.0d changes for the meld (3.1)
+# What 3.0d changes for the meld (4.0)
 
-Written 2026-12-07 by the 3.0d design session for the 3.1 meld discussion session, on the owner's word ("Make sure the 3.1 meld
+Written 2026-12-07 by the 3.0d design session for the 4.0 meld discussion session, on the owner's word ("Make sure the 3.1 meld
 discussion session has the updated info, I will continue the discussion for the movement + aim network there"). It lists what
 was **decided** for 3.0d, what each decision does to `MELD.md`, and what is only **proposed** for the new network. It changes
 nothing in `MELD.md` itself: that page is the meld session's. Sources: `docs/runs/3.0d/CARD.md` (its last section wins),

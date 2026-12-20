@@ -88,7 +88,7 @@ commit `47f2017`; stage 0 needs 3.0c's end.
 - Its inputs that this repository does not keep (those made from the pros' choices, the old movement network's) are built
   inside `teacher/` from the game's state. If one cannot be built from outside the game, that is a line in `DEVIATIONS.md`
   and a question to the owner.
-- The pay 3.1 keeps (the judge, the item table) is not the teacher's; it lives in `game/` until the run that deletes the judge.
+- The pay 4.0 keeps (the judge, the item table) is not the teacher's; it lives in `game/` until the run that deletes the judge.
 
 ## What stays behind
 

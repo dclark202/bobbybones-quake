@@ -1,7 +1,7 @@
 """W-103 (BACKLOG B-17): the engine's traces change after a number of maps loaded in one process. The reproduction, the proof of
 which answer is right against the map's geometry, and the proof of the fix.
 
-    python docs/runs/3.1/measure/engine_state.py [--old data/game/qsim.dll] [--fixed data/game/qsim_fix_b17.dll]
+    python docs/runs/4.0/measure/engine_state.py [--old data/game/qsim.dll] [--fixed data/game/qsim_fix_b17.dll]
                                                  [--diag <a build of the old source with qsim_diag_cvars>] [--work <folder>]
                                                  [--procs 4] [--big 100000] [--small 20000]
 

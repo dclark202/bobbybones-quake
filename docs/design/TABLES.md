@@ -1,8 +1,8 @@
-# The tables (3.1)
+# The tables (4.0)
 
 **Status: decided by the owner on 2026-12-09 in its tables, its event list (section 6), its map knowledge (section 7a) and its six forks (section 12); `WORKLOG.csv` W-084, W-085, W-091 to W-094. Built so far: the spot facts' table (W-095). The columns of sections 4, 5, 7 and 8 are still to be walked through with him (section 3's decided W-114). Revised 12-10 for W-113 and the review
 (W-110), and for the owner's decisions of W-114 (the item rows, a heard pickup, the enemy's weapon, the rocket's inputs as
-weapon columns, the map as a graph); for the owner's approval** (the review `docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer
+weapon columns, the map as a graph); for the owner's approval** (the review `docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer
 `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in `GEMINI_REVIEW_pages_check.md`). The network that reads these is `STUDENT.md`. The first of the meld's
 pages: what the new network reads, laid out as tables of rows. The brain's, head's, hands' and critic's pages are written
 against it. What is **decided** is marked with its row in `WORKLOG.csv`; everything else is **proposed**. The page ends with
@@ -50,13 +50,13 @@ cannot hear changes neither. A test holds the tables to it.
 
 ## 2. The six tables
 
-| Table | A row is | Rows | Read by | New in 3.1's game code |
+| Table | A row is | Rows | Read by | New in 4.0's game code |
 |---|---|---|---|---|
 | Items | A pickup's place: a pad, a group of bubbles or shards, or a dropped weapon | 23 to 32 a map, and the 4 dropped-weapon rows: 27 to 36 (section 3; measured W-110) | Brain, head, hands | Yes: today the items are fixed slots (174 inputs) and only some have a belief |
 | The enemy | The enemy as he believes him | 1 (more later: where the brain expects him) | Brain, head, hands | Partly: the facts exist in five flat groups |
 | Weapons | One of the nine weapons | 9 | Brain, head, hands | Yes: the aim inputs made for every owned weapon (decided W-082) |
 | Events | Something he perceived this game | The last 256 (decided W-092); a meeting's end a row of its own (W-113), so the count a game is to be recounted | Brain, head | Yes: the game keeps only the latest of each kind today |
-| Places | A place of the map, drawn from the spot facts; and an area, a group of places, with a table of pairs between places and between areas (section 7; the graph decided W-114) | 22 to 64 places a map (W-104, W-107); areas about 5 to 10 a map, the count not set | Brain, head (context only in 3.1); the hands: his own place and its neighbours (W-114, section 7) | Yes: the zones exist only as a truth label; the areas and most of the pair table are to be built |
+| Places | A place of the map, drawn from the spot facts; and an area, a group of places, with a table of pairs between places and between areas (section 7; the graph decided W-114) | 22 to 64 places a map (W-104, W-107); areas about 5 to 10 a map, the count not set | Brain, head (context only in 4.0); the hands: his own place and its neighbours (W-114, section 7) | Yes: the zones exist only as a truth label; the areas and most of the pair table are to be built |
 | Projectiles | A rocket, grenade or plasma ball he sees, with whose it is (his or the enemy's; W-110) | Up to 8 | Brain, hands | No: 8 fixed slots (6 the enemy's, 2 his own) become rows |
 
 ## 3. Items
@@ -141,7 +141,7 @@ the route items and small places are looked up). The sight check for every item 
 
 ## 4. The enemy
 
-One row in 3.1. It holds what describes the enemy **as something to go to and to judge**, not what the hands need to hit him.
+One row in 4.0. It holds what describes the enemy **as something to go to and to judge**, not what the hands need to hit him.
 
 | Column | Today's group | Read by |
 |---|---|---|
@@ -158,7 +158,7 @@ One row in 3.1. It holds what describes the enemy **as something to go to and to
 error, apparent size, the enemy's velocity and facing, the slide (3.0d), the dodge inputs, the enemy's shots and reload, the
 rail and lightning line. They are about this frame, not about a choice.
 
-**Later rows of this table** (not in 3.1): where the brain expects him in a few seconds, where he will next come into view,
+**Later rows of this table** (not in 4.0): where the brain expects him in a few seconds, where he will next come into view,
 the item he is headed for. Each is a row of the same kind with a route, so "cut him off" is a row to weigh.
 
 ## 5. Weapons
@@ -251,7 +251,7 @@ pickup's sound decided W-113, to be built.)
 **A row is one place of the map, drawn from the map knowledge** (section 7a), not from the old zone files. The owner: "anywhere
 that used the old fixed map should use the updated version"; "Verticality/height is a natural separator, and the floor is used
 as cover for the ground below ... Not saying never, just saying it's probably not common". Built: `game/places.py`,
-`tests/tables/test_places.py`; pictures and the table in `docs/runs/3.1/places/`.
+`tests/tables/test_places.py`; pictures and the table in `docs/runs/4.0/places/`.
 
 **The rule, the same on every map.** Two standing points are alike by how much they see each other, times a fall with the
 seconds of way between them (0.7 s), times a fall with the height between them (one jump's rise, 47 units; soft, no ban).
@@ -265,7 +265,7 @@ group of under 4 points joins the place it is beside by the shorter one-way rout
 | The median way within a group | 0.51 to 0.57 s | 0.72 to 1.09 s |
 
 Known and left: five places are wider than 2.8 s and two hold one point more than two jumps off their level, each because one
-to ten stray one-way points were joined to the place they are beside (listed in `docs/runs/3.1/places/table.md`).
+to ten stray one-way points were joined to the place they are beside (listed in `docs/runs/4.0/places/table.md`).
 
 **The map as a graph at three levels** (decided W-114; to be built, `BACKLOG.md` B-25). The owner: "it needs to be basically a
 graph not just a static list of places, it's a dense representation of the map"; of the areas: "yes, this makes sense. And he
@@ -288,11 +288,11 @@ should have knowledge about what is in an area, item weapon ammo health, etc."
   row and each item row says which area it is in** (section 3).
 - **The brain says where the enemy is at both levels:** the area, then the place within it (`BRAIN.md` section 5).
 - **The head chooses over places; it never chooses an area first** (decided W-114). Its "where" over the place rows still opens
-  in 3.2 (W-083); the area rows are context to it, as the place rows are in 3.1.
+  in 4.1 (W-083); the area rows are context to it, as the place rows are in 4.0.
 - **How the hands read the graph (decided W-114, the owner 12-10: "map knowledge bit looks excellent, I approve"):** only the
   row of the place he stands in and its neighbours'. This replaces W-083's "in 3.1 the hands read no place row" (below).
 
-| Column | Holds | Read by in 3.1 |
+| Column | Holds | Read by in 4.0 |
 |---|---|---|
 | Where: the centre from him, the route's seconds and next step | From `ways_between` to the centre's standing point | Brain, head |
 | He stands in it; he believes the enemy is in it | From his place and his believed place | Brain, head |
@@ -305,8 +305,8 @@ the spot facts' mean and best), what lies in it, and its pairs with every other 
 
 No number in a row says what a place is worth. The brain adds: the enemy is here now; he passes within 1, 2, 4 seconds.
 
-**In 3.1** the brain reads the place and area rows and answers per row; this replaces its 24-way zone answer. The head reads
-them among its rows as context. Nothing is weighed over them and the hands do not see them: that opens in 3.2 (decided W-083).
+**In 4.0** the brain reads the place and area rows and answers per row; this replaces its 24-way zone answer. The head reads
+them among its rows as context. Nothing is weighed over them and the hands do not see them: that opens in 4.1 (decided W-083).
 
 ## 7a. What a spot is like: the spot facts (decided 12-09, `WORKLOG.csv` W-094)
 
@@ -344,7 +344,7 @@ list (today `tests/tables/test_spot_facts.py:129` reads the code's own `BEST_MIN
 row (the average and the best over the zone's points). They are looked up by row; nothing is stored a frame. Which point sees
 which is kept beside them, for later rows (what a place sees of the enemy's likely ways).
 
-**Later, from 3.2:** the brain reads these with the state of the game and answers on each place row what is likely to follow
+**Later, from 4.1:** the brain reads these with the state of the game and answers on each place row what is likely to follow
 there; the head gives the places shares. The facts are fixed, the forecast changes with the game, the weight is his choice.
 
 ## 8. What stays flat, and what leaves

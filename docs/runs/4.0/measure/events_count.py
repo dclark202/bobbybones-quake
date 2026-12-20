@@ -1,7 +1,7 @@
 """W-086: how many events of each kind of docs/design/TABLES.md section 6 one seat perceives a game-minute in 3.0d's games against
 itself, and how many seconds of a game the most recent 64 events span.
 
-    python docs/runs/3.1/measure/events_count.py [--work <folder>] [--procs 6] [--games 2] [--seed 300]
+    python docs/runs/4.0/measure/events_count.py [--work <folder>] [--procs 6] [--games 2] [--seed 300]
 
 The games: checks/arena.py play(job), driven from outside and unchanged: the jobs are checks/run.py build_jobs' (each side's seats under
 its save's whole [player] block, the save's own delays), 3.0d's end on both sides, whole games of the settings' length, the ten training

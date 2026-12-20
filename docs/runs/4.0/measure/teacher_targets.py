@@ -1,7 +1,7 @@
 """(3.1, WORKLOG.csv W-088) Two measurements on 3.0d's end (the meld's teacher), for MELD.md sections 3.2, 3.3 and 6.
 
-    python docs/runs/3.1/measure/teacher_targets.py [--procs 6] [--maps a,b,...] [--seed 300]
-    python docs/runs/3.1/measure/teacher_targets.py --aggregate          (only the json and the log, from the per-map files)
+    python docs/runs/4.0/measure/teacher_targets.py [--procs 6] [--maps a,b,...] [--seed 300]
+    python docs/runs/4.0/measure/teacher_targets.py --aggregate          (only the json and the log, from the per-map files)
 
 Feeds the decision: is pulling the student's head toward the teacher's target odds without its kept random numbers a lesson (are
 those odds peaked), and do the teacher's hands carry out the target they are given (do their odds move with it)?

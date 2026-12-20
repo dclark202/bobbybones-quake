@@ -2,10 +2,10 @@
 
 Two steps, because the pinned interpreter's matplotlib does not load:
 
-    <pinned python> docs/runs/3.1/places/draw_places.py export DIR     # each map's points, places, old zones, items: DIR/<map>.npz
-    <system python> docs/runs/3.1/places/draw_places.py draw DIR       # docs/runs/3.1/places/<map>.png, <map>_old_zones.png
-    <pinned python> docs/runs/3.1/places/draw_places.py export DIR [places folder]
-    <system python> docs/runs/3.1/places/draw_places.py draw-setting DIR final        # <map>_final.png (the version-4 places)
+    <pinned python> docs/runs/4.0/places/draw_places.py export DIR     # each map's points, places, old zones, items: DIR/<map>.npz
+    <system python> docs/runs/4.0/places/draw_places.py draw DIR       # docs/runs/4.0/places/<map>.png, <map>_old_zones.png
+    <pinned python> docs/runs/4.0/places/draw_places.py export DIR [places folder]
+    <system python> docs/runs/4.0/places/draw_places.py draw-setting DIR final        # <map>_final.png (the version-4 places)
 (<map>_fine.png and <map>_finer.png were drawn by version 3's two settings, which have left the module.)
 
 The export runs one map a process (B-17), hidden, below-normal priority, at most 4 at once, and reads the places' and spot facts'

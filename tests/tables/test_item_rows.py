@@ -25,7 +25,7 @@ up at that frame (before his own clock); "worth" against the game's own pickup (
 weapon owned and lacked); a group: one member taken, members_up one fewer; a dropped weapon: known with its time from a death he saw,
 taken: gone; one from a death he did not perceive: unknown until seen, then known with its time unknown.
 
-Agreement (--agree): 4 whole games of 3.0d's end against itself (checks/arena.py, as docs/runs/3.1/measure/events_count.py runs
+Agreement (--agree): 4 whole games of 3.0d's end against itself (checks/arena.py, as docs/runs/4.0/measure/events_count.py runs
 them), every frame of the regulation and every seat: the new belief's since_taken against the old bel_t (route items) and sm_bel
 (small items); the share of seat-frames equal (within 0.01 s, the old's float32 clock) and every difference put into a class by the
 events that started it."""

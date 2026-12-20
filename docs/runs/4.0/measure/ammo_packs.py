@@ -1,12 +1,12 @@
 """(W-109, B-20) The ammo entities of the ten duel maps, and the ammo items of the pros' duel demos. Feeds the decision: are
 `ammo_pack` entities part of a Quake Live duel (put them in the game, or keep them out), and do the per-weapon boxes match?
 
-    python docs/runs/3.1/measure/ammo_packs.py bsp                      every ammo entity of every map, its keys, placed or not, why
-    python docs/runs/3.1/measure/ammo_packs.py demos [--per 12]          the pros' duel demos (first repository's demo folder, read only):
+    python docs/runs/4.0/measure/ammo_packs.py bsp                      every ammo entity of every map, its keys, placed or not, why
+    python docs/runs/4.0/measure/ammo_packs.py demos [--per 12]          the pros' duel demos (first repository's demo folder, read only):
                                                                          item entities on the map, pickups by item kind, the server's
                                                                          settings (game type, factory, ammo cvars when the demo has them)
 
-Writes docs/runs/3.1/measure/ammo_packs.json (both parts) and prints a log. Read only everywhere; the demos are parsed into a temporary
+Writes docs/runs/4.0/measure/ammo_packs.json (both parts) and prints a log. Read only everywhere; the demos are parsed into a temporary
 folder of the scratch area; below-normal priority, children with no window, at most 2 at a time.
 """
 import collections

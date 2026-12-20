@@ -4,7 +4,7 @@ brain read this list as his events (the later job declares it as inputs)?
 
     python -m tests.tables.test_events                      the scripted situations (one game on Blood Run, one process)
     python -m tests.tables.test_events --rates [--work F]   the rate check: 4 games of 3.0d's end against itself on 2 maps, the list's
-                                                            count of each kind against docs/runs/3.1/measure/events_count.py's hooks run
+                                                            count of each kind against docs/runs/4.0/measure/events_count.py's hooks run
                                                             on the same games (within 15%)
     python -m tests.tables.test_events --identical <tree>   "off = identical" (rule 20): one seeded game of 3.0d's end against itself,
                                                             2,400 frames, played in <tree> (the commit's HEAD, checked out apart) and in
@@ -574,9 +574,9 @@ MAPS_RATE = ("aerowalk", "bloodrun")
 
 
 def _measure():
-    """docs/runs/3.1/measure/events_count.py as a module (its Count, meetings, item_class)"""
+    """docs/runs/4.0/measure/events_count.py as a module (its Count, meetings, item_class)"""
     import importlib.util
-    p = os.path.join(ROOT, "docs", "runs", "3.1", "measure", "events_count.py")
+    p = os.path.join(ROOT, "docs", "runs", "4.0", "measure", "events_count.py")
     spec = importlib.util.spec_from_file_location("events_count", p)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)

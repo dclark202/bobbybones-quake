@@ -27,3 +27,6 @@ docs/runs/*/REVIEW.md
 docs/design/UNHOLY_TRIO.md
 # an editor's file
 *.code-workspace
+# a measurement's raw working files
+docs/runs/*/measure/*_work/
+docs/runs/*/places/*.part

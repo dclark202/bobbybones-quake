@@ -41,12 +41,12 @@ What he knows about weapons and about the map is a table of rows; for every colu
 (`TABLES.md`). One table serves both players: the enemy's weapon rows read the same fixed facts as his own, never a copy.
 
 - **Weapon knowledge:** his nine rows and the enemy's nine rows. **Decided**; built in 3.0f (W-167); 3.0f is its first run.
-- **Map knowledge:** places, routes and what can be seen from where. **Designed** for 3.1 (`WHERE.md`, `TABLES.md`).
+- **Map knowledge:** places, routes and what can be seen from where. **Designed** for 4.0 (`WHERE.md`, `TABLES.md`).
 
 ## 4. What happened comes as an event list
 
 Things that happened (a pickup heard, a shot seen, a meeting's end) are rows in a list he can read, not counters squeezed
-into his memory. **Designed** for 3.1 (`TABLES.md`, `BRAIN.md`).
+into his memory. **Designed** for 4.0 (`TABLES.md`, `BRAIN.md`).
 
 ## 5. Give him the fact directly
 

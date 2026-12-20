@@ -65,7 +65,7 @@ because the teacher's is wrong there. A teacher that fights is worth more than a
 Beside the fixes of W-046 and the aim's dice (`docs/runs/3.0d/DETAILS.md` 1).
 
 **N1. "The enemy" leads to the enemy.** The target's way goes to where the brain believes he is (his seen place while seen). The
-game gets ways between any two points of a map (today it only has ways to items and holding places); 3.1's enemy row needs the
+game gets ways between any two points of a map (today it only has ways to items and holding places); 4.0's enemy row needs the
 same and takes it from here. The fight options' points and the pros' spots no longer stand in for his place.
 
 **WITHDRAWN (owner 12-07, W-057): the movement network stays exactly as in 3.0c, adding on every frame with a way; nothing switches or fades it. See `docs/runs/3.0d/CARD.md`, decision 6.** **N2. The movement network stays exactly as in 3.0c** (decided, W-057): it adds where he has a way, always; nothing switches
@@ -87,7 +87,7 @@ then spends its time only on rows the student has.
 (`docs/runs/3.0d/EVIDENCE.md` 7): the item picker owns all of the learning of his target's scores, and its pay is the item pay
 plus the judge's win pay. Damage, frags and deaths never reach it directly. In 3.0d its pay is his whole pay. This is the
 largest single cause of section 2's fault and was missing from this page's first draft. The pay itself stays 3.0c's; the judge
-stays through 3.1 as decided.
+stays through 4.0 as decided.
 
 **Read at every check, both seats:** the share of time his target is the enemy, in all, in contact and when ahead (today 3.6%,
 5.7% of changes, 4.9%); frags within 10 seconds of a contact that began with the enemy as his target; fights begun ahead against
@@ -119,7 +119,7 @@ on the enemy row too (`MELD.md` 3.4 says "no" today because 3.0c's teacher walks
 - the enemy row holds the brain's forecast of a fight started now (a new brain output trained on what happened: who died first,
   the share of damage over the next 5 seconds). This is how he sees an uneven fight (rule 16) without a judge written by hand.
 
-**The pay.** When the judge goes (decided: the run after 3.1): frags, damage, the game's result. Decided on 12-05 for that run:
+**The pay.** When the judge goes (decided: the run after 4.0): frags, damage, the game's result. Decided on 12-05 for that run:
 "the item pay is the change in the stack difference". Proposed instead, by R4: that item pay starts there and fades to zero on the
 clock within that run; the critic, which sees the truth, carries what a stack is worth.
 

@@ -1,7 +1,7 @@
-# The hands (3.1)
+# The hands (4.0)
 
 **Status: revised 12-10 for W-113 and the review (W-110); for the owner's approval. Nothing here is built.** The review is
-`docs/runs/3.1/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
+`docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code claims tested in
 `GEMINI_REVIEW_pages_check.md`. The whole network is `STUDENT.md`; what it reads is `TABLES.md`; the decisions behind this page
 are `WORKLOG.csv` W-042, W-056, W-058, W-082, W-083, W-096, W-110 (the review's points adopted), W-113 (the owner's six
 answers), W-114 (his and the design session's answers on this page's proposed lines). A line marked **(proposed)** is this page's own and not yet decided.

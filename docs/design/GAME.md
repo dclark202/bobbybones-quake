@@ -8,19 +8,19 @@ finding that the planning session has not read in code itself, it says "(worker)
 **Superseded in part, 2026-12-06 (`WORKLOG.csv` W-035). Where the text below differs, this wins.**
 
 - **The game is 3.0c's, not 3.0b's** (`docs/runs/3.0c/CARD.md`): the hand is `aim_1.0`, the fire finger holds 100 ms, he has
-  the finger inputs, the two truth repairs are made, the brain's lesson is truth only. Sections 3.3 and 3.4 read accordingly.
+  the finger inputs, the two truth repairs are made, the brain's lesson is truth only. Sections 3.2 and 3.4 read accordingly.
 - **How it is carried over** is `CARRY_PLAN.md` (branch `carry`, W-032, W-033); section 4 below is history.
 - **The student's inputs** (3.7) are named and grouped, declared once, and designed on the network's pages (W-034). The group
   table in 3.7 stands as the list of what the teacher has.
 - **Forks answered by the owner:** 1, rounds are 75% whole games and 25% pro starts (W-026; rule 13 now allows a round to start
-  from a recorded moment). 2, the fire finger is 100 ms. 3, the pay is left as it is until the one change after 3.1. 5, the
+  from a recorded moment). 2, the fire finger is 100 ms. 3, the pay is left as it is until the one change after 4.0. 5, the
   jumps stay, the pros' paths and times are dropped. 6, the two absent maps stay out. 7, the map-cell code is kept ("this is
   map knowledge, a crucial part of the game").
 - **Still open:** fork 4 (weapon keys outside the 64-a-second budget; recommended: leave).
 
 ## 1. What is decided
 
-- 3.1 plays the teacher's game: 3.0b's physics, senses, hand, keys, maps and pay, as they stand after its ramp (update 25 on).
+- 4.0 plays the teacher's game: 3.0b's physics, senses, hand, keys, maps and pay, as they stand after its ramp (update 25 on).
 - One settings file is the game. Training, the checks and the server read it. Nothing switched off is kept. One code path for the
   simulator and the server. Every saved network carries its per-player settings.
 - The game is carried over from the first repository by cuts, each proven by a fixed-seed replay.
@@ -66,7 +66,7 @@ a sight error that grows with the enemy's apparent size. Keys read every 25 ms; 
 
 **3.5 Maps.** The ten training maps. Each needs, from the map alone: the map file, the walking map, the zones. (Forks 5 and 6.)
 
-**3.6 The pay in 3.1: 3.0b's, each named for what it pays.**
+**3.6 The pay in 4.0: 3.0b's, each named for what it pays.**
 
 | Pay | Size |
 |---|---|
@@ -79,7 +79,7 @@ a sight error that grows with the enemy's apparent size. Keys read every 25 ms; 
 | A dropped weapon picked up | As the big three |
 | **Living without a big weapon** | A cost of up to 0.25 a minute |
 
-The last line is in 3.0b's command and in no card or list of its pays. It is carried only because 3.1 keeps the teacher's pay;
+The last line is in 3.0b's command and in no card or list of its pays. It is carried only because 4.0 keeps the teacher's pay;
 it is yours to keep or drop (fork 3).
 
 Not carried, because they pay nothing: the flat amounts for mega, red and yellow (never reached: the per-point pay takes every
@@ -143,12 +143,12 @@ Every input the student keeps gets its average and spread measured before the st
 
 1. **Whole games only**, or keep rounds that begin from the pros' recorded moments (49% of 3.0b's time; against rule 13).
    Recommended: whole games only.
-2. **The fire finger: 175 ms or 100 ms.** No recommendation without knowing which was meant; 3.1 keeps 175 unless you say.
-3. **The cost for living without a big weapon** (0.25 a minute): keep in 3.1 as the teacher's pay, or drop now. Recommended:
-   keep in 3.1 and drop it with the judge, in the one pay change after.
+2. **The fire finger: 175 ms or 100 ms.** No recommendation without knowing which was meant; 4.0 keeps 175 unless you say.
+3. **The cost for living without a big weapon** (0.25 a minute): keep in 4.0 as the teacher's pay, or drop now. Recommended:
+   keep in 4.0 and drop it with the judge, in the one pay change after.
 4. **Weapon keys outside the 64-a-second budget**: leave, or count them. Recommended: leave; they have their own hold.
 5. **The pros' recordings in the routes.** Which jumps exist on a map, the pros' ways added to the routes to the big items, and
-   the "next jump on his way" inputs are built from the pros' recordings. Recommended: in 3.1 keep the jumps (a measured limit of
+   the "next jump on his way" inputs are built from the pros' recordings. Recommended: in 4.0 keep the jumps (a measured limit of
    what a person can jump) and drop the pros' ways and times. After the meld, find the jumps with the simulator's own physics
    so no recording is needed.
 6. **The held-out maps:** bring House of Decay and Dismemberment into the simulator (a map build each), or stop calling them

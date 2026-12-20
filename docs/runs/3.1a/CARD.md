@@ -1,9 +1,23 @@
-# 3.0x: the next main line, with the exploiters in his league (the card)
+# 3.1a: the next main line, with the exploiters in his league (the card)
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Still open: the pay, the league's draw, avoid (settled once ex_3.0_3 has results), plasma and grenades (1.3), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+*Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
+
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
+
+**What 3.1 is for (the owner, 2026-12-20, `WORKLOG.csv` W-254):** to prepare for the meld. The network stays the old stack with parts added
+to it until 3.1 succeeds; then the meld (4.0) retrains it as one network. "Success means * multiple weapon usage * reasonable limitations on
+aim * 'avoid' as a viable strategy." 3.1a is its first run; a run of 3.1 is read against these three at every check:
+
+| The owner's words | Read as | Today |
+|---|---|---|
+| "multiple weapon usage" | Each of the three weapons' share in hand, of frags, and owned; at least half of each specialist's use (goal 2 below) | Read at every check |
+| "reasonable limitations on aim" | Time from the enemy entering his view to the shot, and his accuracy by weapon, against people's measured limits (rule 12) | The accuracy is read; the time is not measured yet |
+| "'avoid' as a viable strategy" | How often he chooses it, how long the enemy does not see him, and whether he wins more from there (section 5) | Not built yet |
+
+The middle column is the session's proposal, not the owner's word.
 
 A main line that **owns and uses the three weapons** (the lightning gun, rockets, rail) and beats 3.0d's end, trained by self-play
 with the exploiters in his league so he meets a rail player and a rocket player as well as himself.
@@ -14,12 +28,12 @@ the league"; "select what aspects of _2 and _3 to keep in the main line (rail in
 ## The owner's plan after playing ex_3.0_2 (2026-12-19, `WORKLOG.csv` W-242)
 
 He played the rail specialist (ex_3.0_2 at update 260, `!version rg` on the public server): "he's pretty difficult to beat. the aim is
-really on point, the rail lessons definitely worked that time around." His goals for 3.0x, **before the meld**, in his words: "I believe
+really on point, the rail lessons definitely worked that time around." His goals for 3.1a, **before the meld**, in his words: "I believe
 now he can learn these things in his current form."
 
-1. **Rockets to the rail's level.** ex_3.0_3 (the rocket exploiter) is the step; what it shows works comes into 3.0x (section 1).
+1. **Rockets to the rail's level.** ex_3.0_3 (the rocket exploiter) is the step; what it shows works comes into 3.1a (section 1).
 2. **The three weapons kept in use.** "even 50% of the usage kept between the three weapons versions (calling 3.0d a LG specialist)":
-   3.0x should keep at least half of each specialist's use of its weapon. Measured against: 3.0d's end for the lightning gun, ex_3.0_2
+   3.1a should keep at least half of each specialist's use of its weapon. Measured against: 3.0d's end for the lightning gun, ex_3.0_2
    at update 260 for the rail (70.8% in hand, 93.8% of his frags at its end check), ex_3.0_3's end for rockets. The readout is each
    weapon's share in hand and of frags at every check, beside the three specialists' own numbers (Readouts).
 3. **Avoid: stay out of contact.** "an 'avoid' option (to stay out of contact with the enemy, meaning the enemy should not see him AT
@@ -30,7 +44,7 @@ now he can learn these things in his current form."
 
 **To keep in mind, not a change yet:** "I think the reaction time is maybe a bit too low, I was basically just getting completely
 denied the whole game because he shoots faster than I can react. Maybe that's not all bad, but it's definitely something to keep in
-mind for 3.0x." The rail specialist plays with the decided eyes (react 100 ms, acquire 175 ms, aim_1.0); what to look at before 3.0x
+mind for 3.0x." The rail specialist plays with the decided eyes (react 100 ms, acquire 175 ms, aim_1.0); what to look at before 3.1a
 is his time from the enemy entering his view to his rail shot, against the people's measured limits (rule 12), on the server's
 recorded games (`data/public_server/`).
 
@@ -73,14 +87,14 @@ In the **State** columns:
 
 There is no R3, R6 or R7 (`docs/exploiters/ex_3.0_3.md` section 2). The rows are 71 columns wide. ex_3.0_2's weights on its new columns grew from 0 to 9.94, so he
 reads them. **New here:** in ex_3.0_2 the rail's inputs A1 to A8 still read the old, wrong predictions (section 2.2); in ex_3.0_3 they are right but the rail has
-no lesson. 3.0x is the first run with both.
+no lesson. 3.1a is the first run with both.
 
 ### 1.2 The training method: where to aim, and when to fire
 
 The owner calls it spatial and temporal gradient descent: "It works" (12-19). After the fact, the game works out what each choice he had would have done, and his
 own odds are moved toward the better ones. It is training only: at play he sees nothing of it, nothing is dealt to him and nothing holds him (rules 14, 33).
 
-| Lesson | How it works | Evidence | For 3.0x | State |
+| Lesson | How it works | Evidence | For 3.1a | State |
 |---|---|---|---|---|
 | **Where to aim** (61 x 35 turn and pitch steps) | Each step is scored by what a shot at that view would have hit | Lightning hits 43.5% to 57.5% in 3.0f's pilot | Rail, rockets, machine guns, shotgun, gauntlet. **The lightning gun stays out**: it is his strongest already | Set |
 | **The rail's flick** | From 0.5 s before the rail can fire: scored where his crosshair is when the shot can go. A miss costs -0.1 x log(1 + error / 5 degrees) | Rail hits 54% to 77%; flick error 18 to 13.8 degrees | In | Set |
@@ -98,7 +112,7 @@ usual pay's, each lesson on its own.
 **One difference to decide.** The rail's wait lesson charges the damage he takes while waiting; the rockets' does not (he takes it whether he fires or not, the owner's word of
 12-19). Recommended: leave the rail's as it was in ex_3.0_2, because it worked, and read both in the first checks.
 
-### 1.3 Plasma and grenades: the same method (to consider; the owner, 12-20, W-248)
+### 1.3 Plasma, the shotgun and grenades: the same inputs (decided 12-20, W-252, W-253)
 
 The owner: "We can also consider prefire and aim mechanisms for plasma and grenades for 3.0x." He had left them for after the rail's and rockets' inputs worked (W-219).
 
@@ -118,19 +132,32 @@ Plasma can carry: without the lightning gun it rose from 5% to 13% of ex_3.0_1's
 **The weak point of both:** a lesson only teaches on frames with that weapon in his hand. At 0.7% of frames plasma has little to learn from, and at 0.05% grenades have nothing. The aim
 lesson cannot make him pick them up; the pay and the weapon chooser must.
 
-| | Recommended | Why |
+**Decided (the owner, 12-20, W-252):** plasma and grenades get the rockets' kind of input, the shotgun the rail's: "Not trained explicitly, but they have the same aim types as those weapons,
+so should be 'allowed to aim as well' as them." This takes the place of the plasma lessons recommended in W-248. The shotgun keeps the aim and fire-now-or-wait lessons it has.
+
+| Weapon | Its row is given | Left out, and why |
 |---|---|---|
-| **Plasma, aim** | In: the rockets' lesson with plasma's own flight (2,000 units a second, splash 20 units): each turn and pitch step scored by a ball flown on the recorded game, at most 0.4 s (about 800 units), on every frame it is in his hand | It must all but touch the enemy, and it fires ten times a second, so there is no reload to time |
-| **Plasma, pre-aim** | In: the weapon rows' "where he next appears" inputs (B1 to B4) on plasma's row, and plasma in the pre-aim lesson | The same code with one more weapon |
-| **Plasma, prefire** | In: fire or not while the enemy is hidden, judged by whether a ball fired now would have hit him as he came out (believed under 2.5 s ago) | A stream must be in the doorway before he is; strong players call it the best trap weapon (`docs/research/DUEL_STRATEGY.md`) |
-| **Plasma, fire now or wait** | Out | A reload is 0.1 s: nothing to wait for |
-| **Grenades, aim** | Later, and only for flights under 0.7 s; first the aim point for longer flights is fixed (2.6) | Five shots in 200 games teach nothing |
-| **Grenades, prefire** | Not by this method yet. First an input: where the grenade will lie when the fuse ends, against where and when the brain expects the enemy | The lesson replays a recorded game in which the enemy cannot react. That holds for 0.6 s (`docs/design/PRINCIPLES.md` 7), not for a 2.5 s fuse |
+| **Shotgun** | Where the enemy will be when it can fire, his size, when he crosses the crosshair and for how long (A1 to A8); where he next appears (B1 to B4); the damage a shot along the crosshair deals now, by its spread | |
+| **Plasma** | What a ball along the crosshair hits and its damage, also after the turn; the hit in the air; where he lands; a clear line; where he next appears | The splash spot and the floor point (15 damage within 20 units: it must all but hit him); how long it has been ready (reload 0.1 s) |
+| **Grenades, the direct hit** | What the arc along the crosshair hits, a clear arc, the hit in the air, the arc to where he next appears | The rocket's splash spot: a grenade does not burst on the floor, it goes off after 2.5 s |
 
-**Shown wrong if:** plasma stays under 2% of his time in hand by update 60 (the lesson then has nothing to work on, and the chooser is the fault), or its hits do not rise above 27%. Plasma
-takes over from the big three: any of rockets, rail or lightning under 15% of his frags while plasma is above it.
+These fill cells that are 0 today, so they add no column. To build: each weapon's own flight, a per-player value (older saves keep their zeros), general names for the columns, tests, the frame's time.
+**Shown wrong if:** plasma's hit rate stays near 27% and the shotgun's near 22% once each is used enough to judge.
 
-To build: plasma in `LESSON_W` (`game/cf_common.py`; both lessons refuse it today), the flown ball, the hidden version, the B columns on its row. The start save changes only by what reads them, at zero.
+**Decided (the owner, 12-20, W-253): the grenade trap's inputs, T1 to T3, and nothing more for now:** "just make the inputs so that it's plausible for 3.0x and then to fine tune it later if (the likely scenario) nothing happens with grenade usage." The need (W-252): "laying traps or pressuring spots with grenades is something he's completely blind to today"
+
+| Part | What it is |
+|---|---|
+| **T1. The throw** | For three places, the mega's pad, the red armor's pad and where the enemy next appears: the aim error to the throw that goes off there (the game's own flight, its bounces in it), and what a throw along the crosshair now would be worth there |
+| **T2. The time** | For the two pads: the seconds until the item is back, by his own belief, less the 2.5 s fuse (0: throw now). For where he appears: the brain's chance that he comes within 2 s |
+| **T3. His own grenades out there** | The seconds until the next goes off, and how near it lies to himself, to the enemy's believed place and to the two pads. Today he knows his own grenades only while they are in his view, and never their fuse |
+
+Measured (50,000 recorded moments, ten maps): a pro owns a loaded grenade launcher in 36% of them a seat and holds it in 2.4%; in 26% one of the two owns it while the mega or red is back in 1.5 to 10 s.
+He already starts from these and still fires about 3 grenades an update: what is missing is using it, not having it. A hit 2.5 s after the throw credits the throw directly with 12% (0.979 a frame
+over 100 frames); the rest must come through his value forecast, which cannot know of a grenade he does not see: hence T3.
+No lesson (a recorded enemy cannot stand in for 2.5 s), no pay of its own (rule 14), no grenade pad as a target.
+**Held for later (T4, practice):** a quarter of the recorded starts (about 6% of rounds) drawn from moments where a pro has the grenade launcher in his hand. The first thing to try if he still does not throw.
+**Read, not a pass mark:** his grenades a minute while owning the launcher (about 3 an update today), and how often the enemy is near the place when one goes off against chance. No use of grenades does not fail the run.
 
 ## 2. Every fix since 3.0d
 
@@ -189,12 +216,14 @@ moments, now none; a lift in mid-air counts; no clock runs across a round's end)
 | Own splash costs 0.9 a point, as an enemy hit | It cost 1.0: a surcharge on close rockets | 3.0e | In |
 | Keys, then weapon, then turn and pitch, then fire | Aim and trigger now read the weapon that will be in his hand | 3.0e | In |
 | The weapon rows, the side tables, the two triggers, the weapon chooser, the brain's new readouts | What each weapon needs to be aimed, fired and chosen | 3.0e, 3.0f | In |
+| Eleven direct inputs (918 in all) | The enemy inside the lightning gun's 768 reach; his believed health and armor; the seconds until rockets, rail and lightning could each fire; "a rail would kill him", "a direct rocket would kill him"; his view's final turn on the frame before (two); "nearest lightning gun: exists" | 3.0e | In |
+| Each network holds its own layout | The process took its first save's layout for every network, so two saves of different shapes could not play each other (W-165) | 3.0f | In (the league's copy of the learner: 2.5) |
 | Each match has its own dice | One match's play changed what another drew | 3.0g | In |
 | The fight's close and the enemy's weapon record from his own delayed senses | They read the truth, or with no delay | 3.0g | In |
 | Whether the rocket, rail and lightning pads are up, as he believes it | The item picker could not tell | 3.0g | In |
 | The pickup pay by order turned round: 0.12, 0.16, 0.20 | It paid the first weapon most | 3.0g | In |
 | Pays and parts at zero deleted | Rule 7 | 3.0e to 3.0g | In |
-| The engine reads its settings by name | From a process's fifth map on, traces passed through curved surfaces (B-17) | 3.1's work | In |
+| The engine reads its settings by name | From a process's fifth map on, traces passed through curved surfaces (B-17) | 4.0's work | In |
 | Lost World's ways the same on every machine | A tie broke differently on the server | 3.0d, server | In |
 
 ### 2.4 The trainer
@@ -215,7 +244,7 @@ moments, now none; a lift in mid-air counts; no clock runs across a round's end)
 | Which weapons each lesson judges is a setting | It needed a rebuild | ex_3.0_3 | In |
 | A raised alarm mark fires again | The watcher stayed silent after a mark was raised | ex_3.0_2 | In |
 
-### 2.5 To build for 3.0x
+### 2.5 To build for 3.1a
 
 Known, and **not in the code**. ex_3.0_3 runs without them too.
 
@@ -242,7 +271,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Agreed)** Grenades past 0.7 s of flight at an enemy on the ground deal less with the corrected point (19.6 to 12.7) | Grenades are rare | Fix it in this build: past 0.7 s aim by a share of the enemy's speed |
 | The splash spot's told worth is too high (told 58, dealt 46; hidden told 19, dealt 12) | The network learns to discount it | Leave; read in ex_3.0_3 |
 | "The stack he was short by" is always 0 on the server (`DEVIATIONS.md` 19) | Training and server differ | Build it on the server before he plays there |
-| A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 3.1's event list reads it | One line; fix it in this build |
+| A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 4.0's event list reads it | One line; fix it in this build |
 | Fourteen of his own values, and his reaction times, are not applied seat by seat everywhere (B-9) | None while every save holds the same values; the league must be checked | Check the league's saves; build it if any differs |
 | Two of the hand's state numbers are not given to him; the aim error after the turn is in degrees, not in body widths (`DEVIATIONS.md` 12, 13) | Small | The owner's call |
 
@@ -250,7 +279,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 
 These are **not** the defaults. Left out, the fix is silently off. The trainer refuses a start only where the save and the run file differ, not where both are wrong.
 
-| Setting | Default | 3.0x |
+| Setting | Default | 3.1a |
 |---|---|---|
 | `predicts_enemy_right`, `sees_enemy_right` | false | **true** |
 | `lesson_aim_weapons` | "rg, mg, sg, hmg, g" | **"rg, rl, mg, sg, hmg, g"** |
@@ -261,7 +290,7 @@ These are **not** the defaults. Left out, the fix is silently off. The trainer r
 | `pull_floor` | 0.01 | **0.05** |
 | `f30_click_pull` | 0.01 | 0.01 (the exploiters ran 0.001) |
 | `move_aim`; `aim_dice_memory_ms`; `h2_cpay`; `h2_choice_warm` | as before 3.0d | **true; 127; 1.0; 0** (3.0d's own end) |
-| `dmg_w`, `unowned_in_pay`, `rail_far_pay` | every weapon 1, none, 0.2 | Section 3. The exploiters' pay must not come along with their start save |
+| `dmg_w`, `unowned_in_pay`, `rail_far_pay` | every weapon 1, none, 0.2 | **`mg 0`** (decided, W-251); the rest section 3. The exploiters' pay must not come along with their start save |
 | `league_share`, `anchor_p`, `steps` | 0.5, 0.24, 384 | Section 4; the steps by the memory the pre-start measures |
 
 **His start:** made as ex_3.0_3's (`data/runs/start_ex303_from_30d`: 71 columns, the chooser's bound, four rocket facts after the turn, the new weights at zero), from 3.0d's end, with the values
@@ -270,14 +299,14 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 ### 2.8 The proof before the start
 
 1. One test reads this section: every **Set** value in the run file and in the start save, and every **In** fix by its own test. It fails if one is off.
-2. Every replay in `docs/runs/ex_3.0_3/tools.toml` is in 3.0x's, the three map tests among them.
+2. Every replay in `docs/runs/ex_3.0_3/tools.toml` is in 3.1a's, the three map tests among them.
 3. The trainer's first lines name the lessons' weapons and both corrections for his seats; they are read before the start is called good.
 
 ### 2.9 The server
 
 | What | State on 12-20 |
 |---|---|
-| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | **(Agreed)** Main and the server's branch are merged without waiting for 3.0x; its tests and timing run when no training run does, and it goes live only on the owner's word. Needed (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
+| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | **(Agreed)** Main and the server's branch are merged without waiting for 3.1a; its tests and timing run when no training run does, and it goes live only on the owner's word. Needed (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
 | **Main has none of the server's own fixes** (W-229 to W-243: the stalls removed, the frame made cheaper, `!version`) | The same merge |
 | The frame's time: the corrected inputs took a 16-seat game's input step from 8.3 to 9.8 ms; the splash spot costs 5 to 14% of a game step | Timed on one core, never beside the live server |
 
@@ -296,10 +325,14 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 
 | | Recommended | The owner's earlier thought (W-222) |
 |---|---|---|
-| Damage dealt, a point | **One weight for every weapon**: 1 (as 3.0d), or 0 for all with the judge carrying the fight | The lightning gun 0, the others 1 |
+| **(Decided, W-251)** Machine gun damage dealt, a point | **0**. Its damage taken still costs 0.9; frags and the win judge pay as before; its aim lesson stays (it scores hits, not pay) | 12-20: "stop paying for mg damage" |
+| Damage dealt, a point, every other weapon | **One weight**: 1 (as 3.0d), or 0 for all with the judge carrying the fight | The lightning gun 0, the others 1 |
 | Damage taken | 0.9 | 0.9 |
-| The far-rail bonus (`RAIL_FAR_PAY`, 0.2 by default) | 0: with it the rail is paid more than the others | Not said for 3.0x; taken off ex_3.0_3 |
+| The far-rail bonus (`RAIL_FAR_PAY`, 0.2 by default) | 0: with it the rail is paid more than the others | Not said for 3.1a; taken off ex_3.0_3 |
 | What it changes | The weapon he uses is the one that wins; the league's rail and rocket players punish a lightning-only player in the games he loses | Lightning damage pays nothing: he moves off the lightning gun whether or not that wins |
+
+The machine gun in 3.0d's end (200 games, pre-start 20261220_0317): 13.2% in hand, 2.3% of his frags, 16 of 398 damage a minute, so 0.08 of pay a minute against
+the lightning gun's 1.62. Its 0 pushes him off it toward a real weapon; it does not change lightning against rockets or rail.
 
 The evidence: in ex_3.0_2 the weights by weapon pulled him off the lightning gun before he could win without it (69% at update 80 ->
 17.5% at 160, the training's win part -0.07 to -0.32 a player-minute). An exploiter may trade games for a style; the main line has one
@@ -319,7 +352,7 @@ so at the start it is drawn most; once he beats it, less.
 | The pool | His last 8 snapshots, 3.0d's end, ex_3.0_1, ex_3.0_2 (update 260), ex_3.0_3 |
 | The weight | `(1 - p)^2`, `p` his win rate against that opponent over its last 200 games, at least 0.05 |
 
-**Exploiters go stale.** ex_3.0_2 and ex_3.0_3 exploit 3.0d's weak points. Partway through, a new exploiter trained against 3.0x as it is
+**Exploiters go stale.** ex_3.0_2 and ex_3.0_3 exploit 3.0d's weak points. Partway through, a new exploiter trained against 3.1a as it is
 then (AlphaStar's main exploiters are retrained against the current main agent). Not in this run's card; a decision at its checks.
 
 ## 5. A new place to go: avoid (the owner, 12-18)
@@ -350,6 +383,7 @@ eight holding places (off). New:
 |---|---|
 | Record and frag share against 3.0d's end; against ex_3.0_2 and ex_3.0_3 | Above 3.0d's own against each |
 | The lightning gun, rockets, rail: in hand, share of his frags, damage a minute, by range and by map | All three carry; none under 15% of his frags |
+| His frag share while he owns only the machine gun and gauntlet (new, W-251); the machine gun's share of his frags | Neither falls from the start's |
 | Lostworld (no rail), campgrounds, cure | Not lost as ex_3.0_2 lost them |
 | The chooser's spread, by range and by whether he owns a loaded rail | Large only where one weapon is plainly right |
 | The league's draw weights and his win rate against each opponent | The exploiters drawn most while they win |
@@ -361,6 +395,7 @@ eight holding places (off). New:
 | Value | Set to | Shown wrong if |
 |---|---|---|
 | The chooser's bound and cost | 1.5 either way, 0.01 (as ex_3.0_3) | The spread at the bound on most frames, or the chooser's add near 0 |
+| Machine gun damage's weight | 0 | His frag share while he owns only the machine gun falls, or he stops finishing hurt enemies with it |
 | The click cost | 0.01 | Fired on ready-hit rail frames falls under 30% |
 | The aim lesson's level, with no budget | 1.0 (as ex_3.0_2) | Turn and pitch move more than ex_3.0_2's per update (0.022) |
 | The draw's weight | `(1 - p)^2`, floor 0.05 | One opponent drawn more than half the league's games for 20 updates while his record against it does not move |
