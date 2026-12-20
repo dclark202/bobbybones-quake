@@ -293,7 +293,7 @@ ADD = (
     ("rocket: aim error to the splash spot left-right",
      "degrees from his view to the splash spot: the spot he can hit from his eye (floor, wall, ledge, ceiling, or the enemy himself) whose burst is worth "
      "most on average over the places the enemy can be when the rocket gets there (seen on the ground: he keeps going, stops, turns back, strafes to either "
-     "side, jumps, by weight; seen in the air: his arc; hidden: the brain's place then and four around it as far off as it is unsure); left-right (left +), "
+     "side, jumps, by weight; seen in the air: his arc; hidden: the brain's place then and five around it as far off as it is unsure); left-right (left +), "
      "on the landing point's logarithmic scale"),
     ("rocket: aim error to the splash spot up-down", "the same, up-down (Quake's sign: + = down)"),
     ("rocket: what the splash spot is worth", "that average, points / 100: 100 where the rocket's line meets his box, else its splash by the game's rule (0 behind "

@@ -4,7 +4,8 @@ fact hold what their names say. Feeds the decision: may ex_3.0_3's network read 
     python -m tests.ex303.test_splash_spot [--maps campgrounds,bloodrun,toxicity,sinister] [--frames 1600] [--start folder]
 
 A. Over recorded play (tests/ex303/splash_play.py: ex_3.0_3's start against 3.0d's end, his seats holding a loaded rocket launcher), every rocket the game's own:
-  1. the spot found is worth at least 90% of the best of a brute search (425 or 513 lines) on average: the enemy seen on the ground, in the air, hidden
+  1. what a rocket aimed at the spot and leaving up to a few degrees off deals is at least 90% of a brute search's best (425 or 1,189 lines) on average: seen on the
+     ground, in the air, hidden
   2. flown on the recorded play under 500 units it deals at least what the floor point does, on the ground and in the air, with less splash on himself; hidden, where
      it is told worth 20 or more, at least 12 a rocket, and more than the floor under the believed place
   3. it stands still enough to aim at: the median turn of its direction from frame to frame under 3 degrees
@@ -235,14 +236,14 @@ def main():
     share, flown = {}, {}
     for k, nm in enumerate(SP.KINDS):
         R = [r for r in rows if r["kind"] == k and r["brute"] >= 5.0]
-        share[nm] = (len(R), float(np.mean([r["worth"] for r in R]) / np.mean([r["brute"] for r in R])))
+        share[nm] = (len(R), float(np.mean([r["steady"] for r in R]) / np.mean([r["brute"] for r in R])))
         R = [r for r in rows if r["kind"] == k and r["true"] < 500 and all(v is not None for v in r["shots"].values()) and (k < 2 or r["worth"] >= 20)]
         flown[nm] = {"moments": len(R)}
         for a, an in enumerate(SP.AIMS):
             v = [r["shots"].get(a) or (0.0, False, 0.0) for r in R]
             flown[nm][an] = dict(dealt=round(float(np.mean([x[0] for x in v])), 1), hits=round(float(np.mean([x[0] > 0 for x in v])), 2), own=round(float(np.mean([x[2] for x in v])), 1))
         print("   {} under 500 units: {}".format(nm, flown[nm]), flush=True)
-    C.check(all(n >= 100 and s >= 0.9 for n, s in share.values()), "1. the spot's worth over the brute search's: {}".format({k: (n, round(s, 3)) for k, (n, s) in share.items()}))
+    C.check(all(n >= 100 and s >= 0.9 for n, s in share.values()), "1. what a rocket aimed at the spot deals, off by his hand, over the brute search's best: {}".format({k: (n, round(s, 3)) for k, (n, s) in share.items()}))
     sp, fl = SP.AIMS[0], SP.AIMS[1]
     g, a, h = (flown[k] for k in SP.KINDS)
     C.check(g[sp]["dealt"] >= g[fl]["dealt"] and a[sp]["dealt"] >= a[fl]["dealt"] and g[sp]["own"] <= g[fl]["own"] and a[sp]["own"] <= a[fl]["own"] and h[sp]["dealt"] >= 12.0 and h[sp]["dealt"] > h[fl]["dealt"],

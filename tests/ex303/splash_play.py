@@ -1,6 +1,6 @@
 """(ex_3.0_3, WORKLOG.csv W-244) The splash spot over recorded play, one map: what tests/ex303/test_splash_spot.py judges. ex_3.0_3's start against 3.0d's end (8 matches,
 tests/g30/drive.py), each of his seats given a loaded rocket launcher (not put in his hand). Every fourth frame, for each seat that has places of the enemy (seen within 1,000 units, or hidden
-and believed): the spot's worth against the best of a brute search (425 or 513 lines) valued by the same function; rockets fired by the game's own code (own_shots.py) at the spot and, the
+and believed): the spot against the best of a brute search (425 or 1,189 lines), both by what a rocket leaving up to a few degrees off deals (brute); rockets fired by the game's own code (own_shots.py) at the spot and, the
 enemy seen, at the floor point and at the meeting point, or hidden, at the floor under the believed place. Every frame: how far the spot's direction and the spot itself
 moved since the frame before, and the likeliest place's."""
 import os
@@ -14,18 +14,32 @@ AIMS = ("the splash spot", "the floor point", "the meeting point", "the brute se
 
 
 def brute(env, i, row, hidden):
-    """(the best worth of a fine grid of lines around the likeliest place, its direction): spot_worth's own value of each"""
+    """(the best of a fine grid of lines 2 degrees apart around the likeliest place, its direction, the splash spot's own): each line the average of spot_worth over
+    itself and the eight around it, by the chance a rocket aimed at it leaves along each (HAND_DEG one standard deviation), as a spot is chosen"""
     S_ = env.sp_frame[1]
     eye = env.sp["eye"][row]
     to = S_["middle"][i] - eye
     y0, p0 = np.arctan2(to[1], to[0]), np.arctan2(-to[2], np.hypot(to[0], to[1]))
-    hy, hp, st = (40, 28, 3) if hidden else (24, 16, 2)
+    hy, hp, st = (40, 28, 2) if hidden else (24, 16, 2)
     Y, P = np.meshgrid(y0 + np.radians(np.arange(-hy, hy + .1, st)), np.clip(p0 + np.radians(np.arange(-hp, hp + .1, st)), -1.5, 1.5))
     import splash_spot as SS
-    way = np.concatenate([SS.way_of(Y.ravel(), P.ravel()), (to / np.linalg.norm(to))[None]])
+    side = np.array([[a, b] for a in (-1, 0, 1) for b in (-1, 0, 1)], float)
+    near = np.exp(-0.5 * (side ** 2).sum(1) * (st / SS.HAND_DEG) ** 2)
+    near /= near.sum()
+    way = SS.way_of(Y.ravel(), P.ravel())
     V = env.spot_worth(np.full(len(way), row), way)
-    w = np.where(V["kills"], -np.inf, V["worth"])
-    return float(w.max()), way[int(w.argmax())]
+    w = (V["worth"] - 100.0 * V["kills"]).reshape(Y.shape)
+    q = np.pad(w, 1, mode="edge")
+    mean = sum(n * q[1 + int(a):q.shape[0] - 1 + int(a), 1 + int(b):q.shape[1] - 1 + int(b)] for n, (a, b) in zip(near, side))
+    mean = np.where(V["kills"].reshape(Y.shape) | (w <= 0), -np.inf, mean)
+    j = int(mean.argmax())
+    own = 0.0
+    if S_["has"][i]:
+        to = S_["point"][i] - eye
+        y, p = np.arctan2(to[1], to[0]), np.arctan2(-to[2], np.hypot(to[0], to[1]))
+        V = env.spot_worth(np.full(9, row), SS.way_of(y + np.radians(st) * side[:, 0] / max(np.cos(p), 0.2), p + np.radians(st) * side[:, 1]))
+        own = float((near * (V["worth"] - 100.0 * V["kills"])).sum())
+    return float(mean.ravel()[j]), way[j], own
 
 
 def play(mp, frames, out_path, start, every=4, seed=5):
@@ -91,9 +105,9 @@ def play(mp, frames, out_path, start, every=4, seed=5):
             true = float(np.linalg.norm(S[-1][f, :3] - eye))
             if not hid and np.linalg.norm(np.asarray(F.known[i]) - eye) > 1000.0:
                 continue
-            best, best_way = brute(env, i, row, hid)
+            best, best_way, own = brute(env, i, row, hid)
             kind = 2 if hid else int(bool(env._enemy_as_seen["air"][i]))
-            tag = dict(kind=kind, worth=float(R["worth"][i]) if R["has"][i] else 0.0, brute=max(best, 0.0), true=true, age=float(env.v02_bt_now[i]), map=mp,
+            tag = dict(kind=kind, worth=float(R["worth"][i]) if R["has"][i] else 0.0, steady=own, brute=max(best, 0.0), true=true, age=float(env.v02_bt_now[i]), map=mp,
                        off=float(np.linalg.norm(env.sp["Q"][row, 0, 0] - S[-1][f, :3])), flight=float(R["flight_s"][i]), has=bool(R["has"][i]), shots=[])
             unit = lambda p: (p - eye) / np.linalg.norm(p - eye)   # noqa: E731
             aims = []

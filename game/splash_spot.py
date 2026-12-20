@@ -8,8 +8,10 @@ WHERE THE ENEMY CAN BE when the rocket gets there (_spot_places), places with we
                        SPLASH_CHANGE_S. Walls stop him, he stands on the floor there (one no more than DROP below; past a ledge he is left level)
   seen in the air      his arc alone
   hidden               (not noticed in view, believed under SPLASH_BELIEF_S ago, the brain has answered in this life) the brain's place for him at that moment,
-                       between its place now and its place in half a second (brain_next_in: the seat runner's answer), and four places around it, as far off as
-                       the brain is unsure (SPLASH_SPREAD x its spread); on the floor, stopped by walls. The true place is never read.
+                       between its place now and its place in half a second (brain_next_in: the seat runner's answer), and five places in a ring around it
+                       (SPLASH_SPREAD x the brain's own spread), all six alike: together they lie as far off as the brain is unsure, which is how far off he
+                       really is (W-245: 3.0d's end's error over its spread 1.14 in the middle, 2.2 on one of ten; a normal's 1.18 and 2.15); on the floor,
+                       stopped by walls. The true place is never read.
 Seen places carry his sight error (enemy_ahead.sight_shift), as his aim does. Each place is worked out at three moments around the flight to the middle one;
 between them in a straight line.
 
@@ -20,10 +22,12 @@ not the rocket flies on to the world behind. (Without it a line through the edge
 recorded play, W-244.) A line whose splash would kill himself is never the spot.
 
 THE SEARCH (splash_spots), one a seat a frame: every SPLASH_EVERY frames (and at once when there is no spot yet) lines in a grid over all the places and 110
-units around them, lines to the surfaces by each place (its middle, the floor under it, the walls and the ceiling by the likeliest), then three rounds of finer
-lines around the best. The last spot is always among them, where it was and moved along with the likeliest place, and stays the spot until another is worth
-SPLASH_STAY more: the number he aims at does not jump between two equal places (nothing of his is held: it is an input). On the frames between, the spot is
-traced and valued again and moves to the best of eight lines NEAR_DEG around it."""
+units around them, lines to the surfaces by each place (its middle, the floor under it, the walls and the ceiling by the likeliest); then the four most
+promising with the 24 lines around each. A spot is chosen by what a rocket aimed at it deals when it leaves up to a few degrees off, as his do: the average over
+the lines SPLASH_HAND_DEG around it (_spot_patch), so that it does not lie on a ledge's very edge, where the next line flies past (W-245). The last spot stays
+the spot until another is worth SPLASH_STAY more: the number he aims at does not jump between two equal places (nothing of his is held: it is an input). On the
+frames between, the last spot (where it was, or moved along with the likeliest place) is traced and valued again, with the lines around it. What he is told the
+spot is worth is its own line's worth, as of the spot under his crosshair."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 import rocket_flight as RF  # noqa: E402
 from enemy_ahead import arrives, box_middle  # noqa: E402
@@ -32,24 +36,27 @@ from inputs_weapon_choice import would_kill  # noqa: E402
 MOVES = tuple(float(x) for x in S.SPLASH_MOVES)              # keep going, stop, turn back, strafe left, strafe right, jump
 HOLD_S, CHANGE_S = float(S.SPLASH_HOLD_S), float(S.SPLASH_CHANGE_S)
 BELIEF_S, SPREAD = float(S.SPLASH_BELIEF_S), float(S.SPLASH_SPREAD)
-HID_MIDDLE, HID_AROUND = (float(x) for x in S.SPLASH_HIDDEN)   # the brain's place; each of the four around it
 OFF_SIDE, OFF_UP = (float(x) for x in S.SPLASH_OFF)
 OWN, STAY, EVERY = float(S.SPLASH_OWN), float(S.SPLASH_STAY), int(S.SPLASH_EVERY)
 RUN, JUMP_UP = 320.0, 270.0                                  # units a second: his run; his jump's upward speed
 DROP = 70.0                                                  # units: a floor this far below or nearer is stood on
 NPLACE = 6
+RING_HID = np.array([[0.0, 0.0]] + [[math.cos(a), math.sin(a)] for a in np.arange(NPLACE - 1) * 2 * math.pi / (NPLACE - 1)])   # a hidden enemy's: the brain's place, five around it
 T_STEP = 0.1                                                 # seconds: the moments the places are worked out at, around the middle one
 AROUND = 110.0                                               # units: the grid covers this much beyond the places (a splash of 10 points or more)
 GRID = (9, 7)                                                # the grid's lines across and up
-TIE = 2.0                                                    # points: of lines worth the same to this, the one nearest the likeliest place's middle
+BETTER = 1.0                                                 # points: of the nine lines around one, another takes its place for this much more
 OWN_LEAST = 0.02                                             # of his rockets: a burst less likely than this is not counted against himself
 BRAIN_HALF_S = 0.5                                           # seconds: the brain's second place
 _U = np.linspace(-1.0, 1.0, GRID[0]), np.linspace(-1.0, 1.0, GRID[1])
 GRID_UV = np.stack([x.ravel() for x in np.meshgrid(*_U)], 1)
-RING = np.array([[a, b] for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b], np.float64)
-ROUNDS_FINE = 3
-NEAR_DEG = 2.0                                               # degrees: the lines around the last spot on a frame without a whole search
-BETTER = 0.5                                                 # points: a finer line takes the spot's place for this much more
+HAND_DEG = float(S.SPLASH_HAND_DEG)                          # degrees: how far off a line his rocket leaves
+PATCH = np.array([[a, b] for a in range(-2, 3) for b in range(-2, 3)], np.float64)           # 25 lines, HAND_DEG apart, around a line ...
+INNER = np.nonzero(np.abs(PATCH).max(1) <= 1)[0]             # ... the nine whose own eight neighbours are among them
+_D2 = ((PATCH[INNER][:, None, :] - PATCH[None]) ** 2).sum(2)
+PATCH_W = np.where(np.abs(PATCH[INNER][:, None, :] - PATCH[None]).max(2) <= 1, np.exp(-0.5 * _D2), 0.0)
+PATCH_W /= PATCH_W.sum(1, keepdims=True)                     # [9, 25] the chance his rocket leaves along each of the 25, aiming at each of the nine
+KILLS = 100.0                                                # points: what a neighbour line whose splash would kill him counts against a line
 
 
 _CDF_X = np.linspace(-4.0, 4.0, 257)
@@ -144,13 +151,11 @@ class GameSplashSpotPart:
             for m in range(3):
                 at, sd = self._hidden_place(s_, T[hid, m])
                 Q[hid, m] = at[:, None, :]
-                for a, way in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    Q[hid, m, 1 + a, 0] += way[0] * SPREAD * sd
-                    Q[hid, m, 1 + a, 1] += way[1] * SPREAD * sd
-            W[hid, 0], W[hid, 1:5] = HID_MIDDLE, HID_AROUND
-            walk[hid, :, :5] = stop[hid, :, :5] = True
+                Q[hid, m, :, :2] += RING_HID[None] * (SPREAD * sd)[:, None, None]
+            W[hid] = 1.0
+            walk[hid] = stop[hid] = True
             start[hid] = self._out_of_solid(Q[hid, 1, 0])
-            Q[hid, :, :5, 2] += (start[hid, 2] - Q[hid, 1, 0, 2])[:, None, None]
+            Q[hid, :, :, 2] += (start[hid, 2] - Q[hid, 1, 0, 2])[:, None, None]
         self._stop_at_walls(Q, start, stop, walk)
         for j, i in enumerate(int(i) for i in seats):
             if seen[j]:
@@ -204,7 +209,7 @@ class GameSplashSpotPart:
         P = self.sp
         way = np.asarray(ways, np.float64)
         eye, c = P["eye"][r], len(r)
-        dist = np.asarray(self.w.rays_md(eye.astype(np.float32), way.astype(np.float32), np.full(c, RAIM_FAR, np.float32), mask=self.sight), np.float64) * RAIM_FAR
+        dist = np.asarray(self.w.lines(eye.astype(np.float32), (eye + way * RAIM_FAR).astype(np.float32), mask=self.sight), np.float64) * RAIM_FAR   # (a point, as a rocket is: rays_md's is a box of 2 units)
         # a direct hit: the line meets the box of a place, at the moment the rocket is as far as it, before the wall: by its distance beside the box's middle
         # and its heights over the box's ground (OFF)
         q, W = P["direct"][r], P["W"][r]
@@ -287,20 +292,20 @@ class GameSplashSpotPart:
         out["places"][s_], out["hidden"][s_], out["row"][s_] = True, ~seen[s_], np.arange(len(s_))
         middle = direct[:, 0] + np.array([0.0, 0.0, 1.0]) * box_middle(P["duck"])[:, None]
         out["middle"][s_] = middle
-        best = dict(worth=np.full(len(s_), -np.inf), way=np.zeros((len(s_), 3)), dist=np.zeros(len(s_)), point=np.zeros((len(s_), 3)), flight_s=np.zeros(len(s_)))
-        # the last spot: where it was, and moved along with the likeliest place
+        best = self._spot_none(len(s_))
+        # the last spot: where it was, or moved along with the likeliest place, whichever is worth more now; and the eight lines around it
         old = np.nonzero(K["has"][s_])[0]
         if len(old):
             o_ = s_[old]
-            pts = np.concatenate([K["point"][o_], K["point"][o_] + middle[old] - K["middle"][o_]])
-            self._spot_take(best, np.concatenate([old, old]), pts - eye[np.concatenate([old, old])], middle, tie=False)
+            two = np.stack([K["point"][o_], K["point"][o_] + middle[old] - K["middle"][o_]], 1) - eye[old][:, None, :]
+            two /= np.maximum(np.linalg.norm(two, axis=2, keepdims=True), 1e-6)
+            V = self.spot_worth(np.repeat(old, 2), two.reshape(-1, 3))
+            w = np.where(V["kills"], -np.inf, V["worth"]).reshape(-1, 2)
+            self._spot_patch(best, old, two[np.arange(len(old)), w.argmax(1)])
         K["since"][s_] += 1
         full = np.nonzero(~K["has"][s_] | (best["worth"] <= 0.0) | ((K["since"][s_] + s_) % EVERY == 0))[0]
         if len(full):
             self._spot_search(best, full, middle)
-        rest = np.setdiff1d(np.nonzero(best["worth"] > 0.0)[0], full)
-        if len(rest):
-            self._spot_ring(best, rest, np.full((len(rest), 2), math.radians(NEAR_DEG)), middle)
         has = best["worth"] > 0.0
         h_ = s_[has]
         out["has"][h_], out["worth"][h_], out["flight_s"][h_] = True, best["worth"][has], best["flight_s"][has]
@@ -309,37 +314,39 @@ class GameSplashSpotPart:
         K["point"][h_], K["middle"][h_] = best["point"][has], middle[has]
         return out
 
-    def _spot_take(self, best, r, ways, middle, tie=True, stay=0.0):
-        """the best of these lines (rows r, ways of any length) for each row taken into `best` where it is worth more than what is there plus `stay`; tie: of lines within
-        TIE points of the best, the one that passes nearest `middle`"""
-        ways = np.asarray(ways, np.float64)
-        ways = ways / np.maximum(np.linalg.norm(ways, axis=1, keepdims=True), 1e-6)
-        V = self.spot_worth(r, ways)
-        worth = np.where(V["kills"], -np.inf, V["worth"])
-        m = len(best["worth"])
-        top = np.full(m, -np.inf)
-        np.maximum.at(top, r, worth)
-        near = np.zeros(len(r))
-        if tie:
-            to = middle[r] - self.sp["eye"][r]
-            near = np.linalg.norm(to - ways * (to * ways).sum(1, keepdims=True), axis=1)
-        ok = worth >= top[r] - (TIE if tie else 0.0)
-        ok &= np.isfinite(worth)
-        order = np.lexsort((near, ~ok, r))
-        first = order[np.unique(r[order], return_index=True)[1]]
-        first = first[ok[first]]
-        rr = r[first]
-        better = worth[first] > best["worth"][rr] + np.where(np.isfinite(best["worth"][rr]), stay, 0.0)
-        f_, rr = first[better], rr[better]
-        best["worth"][rr], best["way"][rr], best["dist"][rr] = worth[f_], ways[f_], V["dist"][f_]
-        best["point"][rr], best["flight_s"][rr] = V["point"][f_], V["flight_s"][f_]
+    @staticmethod
+    def _spot_none(k):
+        """no spot yet for k rows: steady (the points a rocket aimed at it deals, off by his hand: what spots are chosen by), worth (the line's own), ..."""
+        return dict(steady=np.full(k, -np.inf), worth=np.full(k, -np.inf), way=np.zeros((k, 3)), dist=np.zeros(k), point=np.zeros((k, 3)), flight_s=np.zeros(k))
 
-    def _spot_ring(self, best, rows, step, middle):
-        """the eight lines `step` [k, 2] radians (turn, pitch) around the best of each of `rows`, taken where worth BETTER more"""
-        yb, pb = angles_of(best["way"][rows])
-        y = yb[:, None] + step[:, None, 0] * RING[None, :, 0]
-        p = np.clip(pb[:, None] + step[:, None, 1] * RING[None, :, 1], -1.55, 1.55)
-        self._spot_take(best, np.repeat(rows, len(RING)), way_of(y, p).reshape(-1, 3), middle, tie=False, stay=BETTER)
+    def _spot_patch(self, best, r, ways):
+        """the lines `ways` [c, 3] (unit) of rows r, each with the 24 lines around it: the best of its inner nine by the average over where his rocket leaves
+        (PATCH_W), the line itself unless another is BETTER; the best of each row taken into `best` where it is more than what is there"""
+        c = len(r)
+        yb, pb = angles_of(ways)
+        step = math.radians(HAND_DEG)
+        turn = np.minimum(step / np.maximum(np.cos(pb), 0.2), 0.5)
+        y = yb[:, None] + turn[:, None] * PATCH[None, :, 0]
+        p = np.clip(pb[:, None] + step * PATCH[None, :, 1], -1.55, 1.55)
+        w25 = way_of(y, p)
+        w25[:, len(PATCH) // 2] = ways
+        V = self.spot_worth(np.repeat(r, len(PATCH)), w25.reshape(-1, 3))
+        worth, kills = V["worth"].reshape(c, -1), V["kills"].reshape(c, -1)
+        steady = (worth - KILLS * kills) @ PATCH_W.T         # [c, 9]
+        steady = np.where(kills[:, INNER] | (worth[:, INNER] <= 0.0), -np.inf, steady)
+        mid = len(INNER) // 2
+        pick = np.where(steady.max(1) > steady[:, mid] + BETTER, steady.argmax(1), mid)
+        ar = np.arange(c)
+        top = steady[ar, pick]
+        order = np.lexsort((-top, r))
+        first = order[np.unique(r[order], return_index=True)[1]]
+        rr = r[first]
+        ok = np.isfinite(top[first]) & (top[first] > best["steady"][rr])
+        first, rr = first[ok], rr[ok]
+        at = first * len(PATCH) + INNER[pick[first]]
+        best["steady"][rr], best["way"][rr] = top[first], w25.reshape(-1, 3)[at]
+        for nm in ("worth", "dist", "point", "flight_s"):
+            best[nm][rr] = V[nm][at]
 
     def _spot_search(self, best, full, middle):
         """the whole search for the rows `full` (see the module's note); the last spot stays unless what is found is worth STAY more"""
@@ -357,9 +364,7 @@ class GameSplashSpotPart:
         lo_p, hi_p = np.maximum(lo_p, -1.5), np.minimum(hi_p, 1.5)
         y = mid_yaw[:, None] + (lo_y + hi_y)[:, None] / 2 + (hi_y - lo_y)[:, None] / 2 * GRID_UV[None, :, 0]
         p = (lo_p + hi_p)[:, None] / 2 + (hi_p - lo_p)[:, None] / 2 * GRID_UV[None, :, 1]
-        new = dict(worth=np.full(len(best["worth"]), -np.inf), way=np.zeros_like(best["way"]), dist=np.zeros_like(best["dist"]), point=np.zeros_like(best["point"]),
-                   flight_s=np.zeros_like(best["flight_s"]))
-        r_grid, ways = np.repeat(full, len(GRID_UV)), way_of(y, p).reshape(-1, 3)
+        ways = way_of(y, p).reshape(-1, 3)
         # the surfaces by the places: each place's middle and the floor under it; the walls and the ceiling by the likeliest
         mids = q + np.array([0.0, 0.0, 1.0]) * box_middle(P["duck"][full])[:, None, None]
         ax = np.array([[math.cos(a), math.sin(a), 0.0] for a in np.arange(8) * math.pi / 4] + [[0.0, 0.0, 1.0]], np.float32)
@@ -369,16 +374,19 @@ class GameSplashSpotPart:
         dn = np.asarray(self.w.rays(mids.reshape(-1, 3).astype(np.float32), np.array([[0.0, 0.0, -1.0]], np.float32), 1024.0, mask=self.sight), np.float64)
         floors = mids - np.array([0.0, 0.0, 1.0]) * (dn.reshape(k, NPLACE)[:, :, None] * 1024.0 - 2.0)
         pts = np.concatenate([mids, floors, walls], 1)
-        r = np.concatenate([r_grid, np.repeat(full, pts.shape[1])])
-        self._spot_take(new, r, np.concatenate([ways, (pts - eye[:, None, :]).reshape(-1, 3)]), middle)
-        step = np.stack([(hi_y - lo_y) / (GRID[0] - 1), (hi_p - lo_p) / (GRID[1] - 1)], 1) / 2.0
-        for _ in range(ROUNDS_FINE):
-            good = np.isfinite(new["worth"][full])
-            if not good.any():
-                break
-            self._spot_ring(new, full[good], step[good], middle)
-            step = step / 2.0
-        take = new["worth"][full] > best["worth"][full] + np.where(best["worth"][full] > 0.0, STAY, 0.0)
+        near = (pts - eye[:, None, :])
+        near /= np.maximum(np.linalg.norm(near, axis=2, keepdims=True), 1e-6)
+        ng, ns = len(GRID_UV), pts.shape[1]
+        lines = np.concatenate([ways.reshape(k, ng, 3), near], 1)
+        V = self.spot_worth(np.repeat(full, ng + ns), lines.reshape(-1, 3))
+        w = (V["worth"] - KILLS * V["kills"]).reshape(k, ng + ns)
+        # the lines looked at closely: the best of all, the best of the grid with its neighbours counted half, the likeliest place's middle, the floor under it
+        g = np.pad(w[:, :ng].reshape(k, GRID[1], GRID[0]), ((0, 0), (1, 1), (1, 1)), constant_values=0.0)
+        g = (g[:, 1:-1, 1:-1] + 0.5 * (g[:, :-2, 1:-1] + g[:, 2:, 1:-1] + g[:, 1:-1, :-2] + g[:, 1:-1, 2:])).reshape(k, ng)
+        pick = np.stack([w.argmax(1), g.argmax(1), np.full(k, ng), np.full(k, ng + NPLACE)], 1)
+        new = self._spot_none(len(best["worth"]))
+        self._spot_patch(new, np.repeat(full, pick.shape[1]), lines[np.arange(k)[:, None], pick].reshape(-1, 3))
+        take = new["steady"][full] > best["steady"][full] + np.where(best["worth"][full] > 0.0, STAY, 0.0)
         t_ = full[take]
         for nm in best:
             best[nm][t_] = new[nm][t_]
