@@ -20,7 +20,7 @@ you. The ones that most often matter:
 - **Nothing switched off is kept; every name gets a test for what it does; one code path for the simulator and the server; inputs by name.**
 - **Tests are sized to minutes**, and each names the decision it feeds.
 - Nothing that runs unattended opens a window.
-- `../BobbyBones`, the first repository, is read-only.
+- `../BobbyBones`, the first repository, is read-only. Run docs, scripts and logs go under this repository's `docs/runs/<run>/`.
 - Git: explicit `git add <files>`, never rebase, never push; commits end with a `Co-Authored-By:` line. The repository is public: no personal data.
 
 Your report: what you did, step by step; each test or measurement with its numbers; every decision you took; under "Not what was asked",

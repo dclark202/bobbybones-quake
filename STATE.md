@@ -19,7 +19,7 @@ strategy that works. Until then the network stays the old stack with parts added
 
 | | |
 |---|---|
-| **Best main line** | **3.0d's end**: `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`. The control of every run since, the meld's teacher today, and the public bot. 93.5% of his frags are the lightning gun's |
+| **Best main line** | **3.0d's end**: `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`. The control of every run since, and the public bot. The meld's teacher is whatever network ends generation 3 (owner, 12-20). 93.5% of his frags are the lightning gun's |
 | **Rail player** | ex_3.0_2 at update 260: `data/exploiters/ex_3.0_2/policy_u260.pt`. 117-83 against 3.0d's end, 94% of his frags the rail's |
 | **Rocket player, no lightning gun** | ex_3.0_1: `data/exploiters/ex_3.0_1/policy.pt`. 15-185 against 3.0d's end |
 
@@ -30,7 +30,7 @@ What every run showed: `docs/HISTORY.md`.
 | | |
 |---|---|
 | **Public** | One server, US Chicago. Live since 2026-12-20 06:31 UTC: image `qlbot:7756e8f`, branch `server-version`. 3.0d by default; `!version rg` is the rail player, shown as 3.0-rg and never rated. How it is run: the private skill `public-server` |
-| **Not the same as `main`** | The server's branch has none of the corrected maps and inputs (W-234 to W-244), and `main` has none of the server's fixes (W-229 to W-243). The merge is agreed (W-248), its tests when nothing trains, live on the owner's word |
+| **Not the same as `main`** | The server's branch has none of the corrected maps and inputs (W-234 to W-244), and `main` has none of the server's fixes (W-229 to W-243). They are merged as soon as ex_3.0_3 ends, before its play test (owner, W-248, W-256); live on the owner's word |
 | **Local play test** | None running. The last: `qlduel_ex302`, aerowalk, ex_3.0_2 at update 260 (`docs/runs/ex_3.0_2/server/SERVER.md`). Skill: `playtest-server` |
 
 ## The game in force

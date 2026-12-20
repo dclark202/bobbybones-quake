@@ -30,4 +30,4 @@ open_days = 10              # an open row older than this is named
 [memory]
 folder = "~/.claude/projects/-home-dac-gh-qlbot2/memory"
 # what a memory may be about; everything else belongs in a skill, a principle, a card or a test
-types = ["user"]
+types = ["user", "reference"]

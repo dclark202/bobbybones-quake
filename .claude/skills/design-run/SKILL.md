@@ -43,11 +43,14 @@ A side run starts when the main line needs an answer or an opponent, and its car
 
 - First the design that is right if everything were built from nothing; then what it costs here. The cost never changes the pick.
 - Be critical. State a doubt once, with numbers, then design for the owner's aim.
-- Each question stands alone: the thing in plain words, a moment in a game, what each answer changes in how he plays, a recommendation and
-  the action that follows. Few questions at a time. What changes nothing in his play, decide yourself and say so.
-- When his words fit two designs, say both in a line each and ask which, before writing it down.
+- Every question and recommendation goes by the skill `ask-owner`.
 - Changes that only work together open together, at a size meant to change how he plays. Never one at a time in small steps.
 - After several rounds on one part, converge: the simplest design that meets what he asked for, and what would show it wrong.
+- Judge every design first by: does this make him fight, and win fights? Items matter only as they win fights.
+- Look for what the simulator can score for choices he did not make (`PRINCIPLES.md` 7); the owner wants it used more.
+- Never take weapons away to teach one: switching weapons inside a fight is part of good play.
+- A lesson or pay that values weapons is shown with what it gives each of rockets, rail and lightning by range before a go: if lightning wins
+  everywhere, say so and say what it misses.
 - Judge rockets by damage a rocket, never by rate of fire: a rocket fired the moment it is ready is easy to read.
 - Say "does not fire", never "hold", for a frame without a shot. Never propose a timed hold, a lock or a drill.
 - Ask of every weapon: what is this weapon's own aim question, and does his input answer it? Good players own rockets, rail and lightning
@@ -73,7 +76,12 @@ A card that changes much can go to an outside review (skill `outside-review`) be
 
 "Build it" covers everything up to ready to start: the code, the tests, the start save, `run.toml`, `tools.toml`, then the skill `run`.
 Work goes to an `opus-worker` with a full brief: the card, the files, what is decided, what must not be touched, the tests that prove it, and
-what to report. Each test names the decision it feeds; no proofs against networks no run still uses. Where the build does less than the card, that is a `DEVIATIONS.md` row and a question to the owner at the time.
+what to report. When a goal needs a part or a stage the plan lacks, add it and say so in a line; do not hand the gap back. Build so that small
+changes (shares, lengths, bounds, which weapons a lesson judges) are settings, not rebuilds.
+
+Tests: each names the decision it feeds; a test whose result would change nothing is not run. Carried or changed code is accepted by running it
+(tests, a dry run, a short run at full size with sane numbers), not by proving it equal to the old to the bit; every difference in behaviour is
+listed to the owner. No proofs for networks no run still uses. Where the build does less than the card, that is a `DEVIATIONS.md` row and a question to the owner at the time.
 
 ## Keeping this skill true
 
@@ -81,4 +89,4 @@ When the owner corrects something this skill covers, edit it in the same turn an
 becomes a check in `tools/sync/drift.py` or a test.
 
 Describes: docs/runs/_template30/CARD.md, docs/design/PRINCIPLES.md
-Checked: 2026-12-20 11:05
+Checked: 2026-12-20 12:01

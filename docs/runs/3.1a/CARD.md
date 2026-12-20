@@ -13,7 +13,7 @@ aim * 'avoid' as a viable strategy." 3.1a is its first run; a run of 3.1 is read
 
 | The owner's words | Read as | Today |
 |---|---|---|
-| "multiple weapon usage" | Each of the three weapons' share in hand, of frags, and owned; at least half of each specialist's use (goal 2 below) | Read at every check |
+| "multiple weapon usage" | Each of the three weapons' share in hand, of frags, and owned, beside the three specialists' own (goal 2 below). Judged by feel; no marks set (owner, 12-20) | Read at every check |
 | "reasonable limitations on aim" | Time from the enemy entering his view to the shot, and his accuracy by weapon, against people's measured limits (rule 12) | The accuracy is read; the time is not measured yet |
 | "'avoid' as a viable strategy" | How often he chooses it, how long the enemy does not see him, and whether he wins more from there (section 5) | Not built yet |
 
@@ -33,7 +33,7 @@ now he can learn these things in his current form."
 
 1. **Rockets to the rail's level.** ex_3.0_3 (the rocket exploiter) is the step; what it shows works comes into 3.1a (section 1).
 2. **The three weapons kept in use.** "even 50% of the usage kept between the three weapons versions (calling 3.0d a LG specialist)":
-   3.1a should keep at least half of each specialist's use of its weapon. Measured against: 3.0d's end for the lightning gun, ex_3.0_2
+   "half" was meant loosely: there are no set marks yet, it is judged by feel (owner, 12-20, W-256). Read beside: 3.0d's end for the lightning gun, ex_3.0_2
    at update 260 for the rail (70.8% in hand, 93.8% of his frags at its end check), ex_3.0_3's end for rockets. The readout is each
    weapon's share in hand and of frags at every check, beside the three specialists' own numbers (Readouts).
 3. **Avoid: stay out of contact.** "an 'avoid' option (to stay out of contact with the enemy, meaning the enemy should not see him AT
@@ -53,7 +53,7 @@ recorded games (`data/public_server/`).
 | | |
 |---|---|
 | Learner | One network, self-play, from 3.0d's end made ex_3.0_3-shaped (the weapon rows 71 wide, every new reader at zero): update 0 plays 3.0d's end but for the corrected inputs (section 2.7) |
-| League | His own recent snapshots; 3.0d's end; ex_3.0_1 (rockets, the lightning gun banned); ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). Each plays under its own saved settings (rule 10) |
+| League | His own recent snapshots; 3.0d's end; ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). Not ex_3.0_1 (owner, 12-20, W-256). Each plays under its own saved settings |
 | Pay | Section 3: one weight for every weapon's damage (open, the owner's) |
 | Checks | 200 games every 20 updates against 3.0d's end (the control, rule 21); 100 games each against ex_3.0_2 and ex_3.0_3 at the same checks |
 | Length | Set at the go |
@@ -256,7 +256,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
 | **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them, unless avoid (section 5) uses them |
 | **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them |
-| **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_1 (36 columns) and ex_3.0_2 (53) must be widened to 71 with the new weights at zero | Convert each, and prove each plays in the league as in its own checks, under its own saved values |
+| **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 
@@ -349,7 +349,7 @@ so at the start it is drawn most; once he beats it, less.
 | Value | Set to |
 |---|---|
 | League matches, share of his matches | 0.5 (as today: the other half self-play) |
-| The pool | His last 8 snapshots, 3.0d's end, ex_3.0_1, ex_3.0_2 (update 260), ex_3.0_3 |
+| The pool | His last 8 snapshots, 3.0d's end, ex_3.0_2 (update 260), ex_3.0_3 |
 | The weight | `(1 - p)^2`, `p` his win rate against that opponent over its last 200 games, at least 0.05 |
 
 **Exploiters go stale.** ex_3.0_2 and ex_3.0_3 exploit 3.0d's weak points. Partway through, a new exploiter trained against 3.1a as it is

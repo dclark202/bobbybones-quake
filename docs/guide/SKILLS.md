@@ -11,6 +11,7 @@ goes wrong. They keep each other in step: `design-run` reads the history, `revie
 | `run` | Starting, watching, stopping and closing a run; the 7am and 7pm reports |
 | `review-run` | What a run showed, written into its card, `docs/HISTORY.md` and the principles |
 | `sync` | Pages, skills, history and code agreeing; the purge of what is finished with. Its script: `tools/sync/drift.py` |
+| `ask-owner` | Putting a question, a decision or a report to the owner |
 | `add-input` | Anything he is told: fair, right on every map, tested, switched on |
 | `outside-review` | A review by another model: the prompt, and testing its claims |
 | `playtest-server` | A local, unlisted server with a saved network to play against |

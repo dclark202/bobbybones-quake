@@ -24,7 +24,7 @@ Main: its end can become the next start. Side: it answers one question against a
 | 3.0g | main | 12-15 | The same, second build | 179-21 at 20, 167-33 at 40, 19-181 at the end (3.0d) | Failed: collapsed after 40; more lightning, not less |
 | 3.0g-nc | main | never run | 3.0g without the copies | - | The base the side runs were built on |
 | 3.0h | main | never run | The weapons run before the meld | - | A draft; became 3.1a |
-| ex_3.0_1 (run 3.0d-rr) | side | 12-16 | Can a player banned from lightning beat 3.0d? | 15-185 (3.0d) | No; kept as a rocket opponent for the league. Not evidence about rockets (owner, 12-19) |
+| ex_3.0_1 (run 3.0d-rr) | side | 12-16 | Can a player banned from lightning beat 3.0d? | 15-185 (3.0d) | No. Not evidence about rockets (owner, 12-19); not in 3.1a's league (owner, 12-20) |
 | ex_3.0_2 | side | 12-17 to 12-18 | Rail and rockets with their own aim inputs, lightning unpaid | 92-108 at 100, 35-165 at 160, 117-83 at 260 (3.0d) | A rail player: 94% of his frags. The owner: "the rail lessons definitely worked". Kept; on the server as `rg` |
 | ex_3.0_3 | side | 12-20, running | The pay moved from the rail to the rockets, rockets with their own lessons | running | running |
 | 3.1a | main | not started | The exploiters in his league, every fix since 3.0d, three weapons in use | - | The card is a draft |
@@ -76,7 +76,7 @@ What moved him was the pay **and** inputs that let him aim the other weapon **an
 
 | Idea | Runs | What happened | Status |
 |---|---|---|---|
-| **`aim_1.0`**: the hand of 2.4i, 100 ms reaction, 175 ms to notice | 3.0c on | Lightning hits 33% to 42%. The owner, 12-19: the reaction is "maybe a bit too low" | In use; time from sight to shot to be measured for 3.1 |
+| **`aim_1.0`**: the hand of 2.4i, 100 ms reaction, 175 ms to notice | 3.0c on | Lightning hits 33% to 42%. The owner, 12-19: the reaction is "maybe a bit too low" | In use, open to change; time from sight to shot to be measured for 3.1 |
 | **Movement and aim decided together** (a part beside the hands) | 3.0d on | Not split. His aim did not get smoother | In use |
 | **A memory in the aim's dice** (127 ms) | 3.0d on | Meant to smooth the view; the shake got worse as it came in (W-076) | In use; its worth is not shown |
 | **Where to aim** (a lesson that tries every aim step of an instant weapon) | 3.0f on | Lightning hits 43.5% to 57.5% in 3.0f's pilot. In 3.0g it helped to update 25, then its limit kept stopping it | In use, with limits |

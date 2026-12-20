@@ -20,8 +20,9 @@ One home for each fact. **Live pages** say only what is true now; what is outdat
 | Open work, no run attached | `BACKLOG.md` |
 | What was done when | `WORKLOG.csv`, a few sentences pointing to the home |
 
-**Not memory.** Memory is only for private or personal things (the repository is public). Anything else you are about to remember goes into
-the table above, now. The server's private details stay in the private `public-server` skill and `private/`.
+**Not memory.** Memory holds only who the owner is and where things are on this machine (private, and the repository is public): no decision,
+no correction, no rule, no state. Anything else you are about to remember goes into the table above, now; a way of working that comes up more
+than once becomes a skill or a part of one. The server's private details stay in the private `public-server` skill and `private/`.
 
 ## Small pass: the same turn as the change
 
@@ -49,8 +50,8 @@ A renamed thing: add the old name to `tools/sync/pages.toml` `[[renamed]]`, so t
    - Every idea in it has its `docs/HISTORY.md` entry first.
    - The owner approves the list once. Tracked files then go with `git rm`, in a commit of their own. Files outside git need his word for that
      exact delete and a backup; a folder with links in it is never deleted recursively.
-   - Code goes only while nothing trains, and the tests of what remains run after it.
-6. **Memory:** move anything that is not private to its home, and list the notes to retire for the owner.
+   - Code goes only while nothing trains, before the next run starts (never left for after it), and the tests of what remains run after it.
+6. **Memory:** anything in it that is not about the owner or this machine goes to its home, and the note is removed (a dated copy of the folder first).
 7. Commit, and tell the owner in a few lines: what was wrong, what is fixed, what waits for him.
 
 **Conflicts go to the owner, not to the newest text.** When two decisions of his disagree, bring both with their dates, what each means in the
@@ -66,4 +67,4 @@ folder: its checks start new processes from this checkout.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml
-Checked: 2026-12-20 11:05
+Checked: 2026-12-20 12:01

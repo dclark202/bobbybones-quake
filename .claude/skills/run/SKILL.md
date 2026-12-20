@@ -12,8 +12,11 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
 
 - **Start when ready.** A run he decided and told you to build starts as soon as its pre-start passes, without asking again. Stop and report
   instead when a test fails, a check is under 40% and the card does not expect it, or the build does other than the card.
-- **He hears** a report at 7am and one at 7pm, a run that has died, and the end report. Nothing else: no line for a check, a quiet hour or
-  an alarm judged known.
+- **He hears**, in the main chat only: a report at 7am and one at 7pm, the end report, and a run that has died. Nothing else: no line for a
+  check, a quiet hour or an alarm judged known. A check under 40% goes in the next report, flagged.
+- **One light agent watches each run** (below): it reads what numbers alone do not say, against the card. Keep it cheap; do not dwell on it.
+- **Tests for a run he decided** (the pre-start, two updates at full size, the 200-game check) are run without asking, when nothing trains. Never
+  beside a running run.
 - **Nobody stops a run but him.** Not for a bad check, not for an alarm.
 - **The running run has the machine.** No build, test, game or measurement beside it without his word.
 - **Nothing is left running** when a run ends.
@@ -47,10 +50,12 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
    reason beside it. Drain old events: `python tools/run/watch.py --run <run> --once` until `NOTHING DUE`.
 2. `bash tools/run/quiet_watch.sh <run>` in the background. It logs the checks and wakes the session for anything else. Do not poll it. Start it again
    after each event until the run's end.
-3. On an event, a Sonnet subagent at low effort (the Agent tool) reads it. Tell the owner only if the run has died.
+3. On an event, a light subagent (the Agent tool, Sonnet at low effort) reads it against the card and writes a few lines with
+   `tools/run/report.py --run <run> --append-note <file> --event <EVENT>` to `docs/runs/<run>/MONITOR.md`. The session says nothing in the chat,
+   unless the run has died.
 4. Two one-time wake-ups in this session, 7am and 7pm, set again each time. **The report:** every check so far (record, win rate), then the card's
    "What the monitoring session reads", item by item: the number, where it was, as expected or not, or "cannot be read". Numbers come from
-   `tools/run/readout.py` only. Flag any check under 40%. Say what moved and what did not; no verdict, no next design.
+   `tools/run/readout.py` only. Flag any check under 40%. Say what moved and what did not, using the agent's notes in `MONITOR.md`; no verdict, no next design.
 
 Asked how it is going between reports: answer from `tools/run/readout.py`, read-only.
 

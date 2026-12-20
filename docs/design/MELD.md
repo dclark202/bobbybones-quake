@@ -1,5 +1,7 @@
 # The meld (4.0)
 
+**The teacher is whatever network ends generation 3 (the owner, 2026-12-20, W-256), not 3.0c's end as written below.**
+
 **Status: its seven forks decided by the owner on 2026-12-06 (section 7; `WORKLOG.csv` W-036); two points open (section 8). Nothing here is built. Revised 12-10 for W-113 and the review (W-110); for the owner's
 approval** (the review `docs/runs/4.0/GEMINI_REVIEW_pages.md`, the design session's answer `CLAUDE_REVIEW_pages_ref.md`, its code
 claims tested in `GEMINI_REVIEW_pages_check.md`; where this page and a block below differ, the latest block wins). First written 2026-12-05; rewritten 2026-12-06 evening

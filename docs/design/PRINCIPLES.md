@@ -87,6 +87,8 @@ The simulator made the truth, so it can show him what a choice he did not make w
 - **Not by copies of the game played on.** Dropped after 3.0g (19-181): a copy shows how well he plays a weapon today, so the weapon he
   already played won every time. The owner: too noisy to learn from.
 - **One moment's answer is not a label.** Over 903 moments the dice moved the outcome more than the choice did (W-162).
+- Look for more of these in every design: the owner, 12-12, "This kind of learning is exactly what I keep sort of forgetting we can do. let's
+  try to exploit it more".
 - Nothing here holds him to an action.
 
 ## 8. New parts are built in the meld's form
@@ -99,15 +101,19 @@ right designs to make". **In use** since 3.0f.
 
 Standing decisions of the owner about what he is.
 
-- **He fights.** Items matter only as they win fights. Nothing steers him to an item, takes a fight from him or overrides his movement in one.
+- **He fights.** Items matter only as they win fights. Nothing steers him to an item or takes a fight from him. No part **replaces** his movement;
+  a part beside the network may **add** to his scores (always present, with a cost on its size, gone at the meld).
+- **Movement and aim are one choice:** people aim by strafing, often mirroring the enemy. Keys (jump and crouch too), turn, pitch and fire are
+  decided together, reading each other. A measurement sizes it; it does not decide whether.
 - **Three roles.** The brain knows the state of the game and learns only from the simulator's truth. The head decides where to go and how to play
   it. The hands move, aim and shoot. Head and hands learn together from pay.
 - **What he believes of the enemy is the brain's:** place, health, weapons and ammunition. The mega and the armors are picked up, never "owned".
 - **With no enemy in view he watches where the enemy will appear.** Only strafe jumping pulls the view.
-- **The hand and the eyes are part of the game.** A change to them retrains him; it never blocks the meld.
+- **The hand and the eyes are part of the game.** `aim_1.0` is the one in use, not settled for good: it is changed when a goal needs it (3.1's
+  "reasonable limits on aim"). A change retrains him; it never blocks the meld.
 - **The meld.** Parts added beside the network to learn a job are folded into one fresh network, taught by the whole stack while it plays its own
   games, the pull to match fading to zero on the clock. The student is built for what he must become, not as a copy: nothing known to be wanted
-  later may need another meld. An old shape survives only inside `teacher/`.
+  later may need another meld. An old shape survives only inside `teacher/`. The teacher is whatever network ends generation 3 (owner, 12-20).
 - **Recordings of people** measure human limits and may start a round. Never a target, a pay, a lesson, or where he stands.
 
 ## Keeping this page
