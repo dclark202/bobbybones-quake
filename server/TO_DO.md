@@ -30,16 +30,19 @@ Blood Run and Lost World):
 
 | Trim | Where | Server only |
 |---|---|---|
-| The training's books not kept: labels, counters, key sets, the way's pay, event lists, item rows | `game_setup_arena.books_unread`, `training_books` read in game_targets, game_keys, game_senses*, weapon_rows, events (`UNKEPT`) | Yes (`ServerGame.reset_session`); training keeps them, its default |
+| The training's books not kept: labels, counters, key sets, the way's pay, event lists, item rows, the small items' pass counter (SM_PASS) | `game_setup_arena.books_unread`, `training_books` read in game_targets, game_keys, game_senses*, weapon_rows, events (`UNKEPT`) | Yes (`ServerGame.reset_session`); training keeps them, its default |
 | Outputs nothing reads not drawn: turn, pitch, the zoom where "off" is certain, the held target, the NO_SWITCH legs' switch | `draw30.unread_outputs`, `draw_outputs(skip=)`, `TorchSide.unread_outputs` | Where no log-probability is read (server, checks) |
 | The delay lines read without stacking | `game_hand._evd` | Shared |
 | No draw at zero drift (VEL_WEBER, RANGE_WEBER 0), the site's counts raised as the draw would | `game_hand._drift`, `game_dice.dice_skip` | Shared |
 | The absent targets' map part made once a map | `game_targets_route.target_absent` | Shared |
 | The item picker's pads made only for the brain's tick | `TorchSide.ticks_next`, `TorchSeats.frame` | Server, checks |
 
-One-core timing on the PC (E-core, the machine loaded by another session; old and new played at the same time on two cores, then
-swapped): rg median 15.4 -> 13.6 ms, p99 18.9 -> 16.9 ms (about 12%); 3.0d median 10.7 -> 9.1 ms, p99 12.2 -> 10.5 ms (about 15%).
-Below the aim of W-243 (about 3 ms off a PC frame for rg's p99 to reach about 20 ms on the public box).
+One-core timing in one process on the PC (2,000 recorded Aerowalk frames; 5d69120 and the new code played at the same time on two
+P-cores, then swapped; the machine otherwise quiet): rg median 9.86 -> 8.66 ms, p99 12.40 -> 11.09 ms (about 12% and 11%); 3.0d median
+7.54 -> 6.40 ms, p99 8.70 -> 7.47 ms (about 15% and 14%). On E-cores under load the shares are the same (rg 15.4 -> 13.6, 3.0d 10.7 ->
+9.1). Below the aim of W-243 (about 3 ms off rg's PC frame for its p99 to reach about 20 ms on the public box): 1.2 to 1.3 ms came off.
+One-CPU check games (server/checks.sh, CPUS=1) pass 3 of 3 for both saves on the new image; their timing.txt could not be compared
+with the old image's: the machine was loaded by another session's jobs and the container's processor moves between core types.
 
 What is left, measured (cProfile ms a frame on rg, inflated by the profiler; real time about 0.6 to 0.8 of it):
 
