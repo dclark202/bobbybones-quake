@@ -70,6 +70,10 @@ main..server-version --oneline` shows what is missing. Say this to him when he c
 | `FAIL (a)`, `(b)` or `(c)` | Tell the owner at once with that check's output, and that the server is up but not proven. `checks.sh`'s head says what each compares. One more run of the check is allowed when another job was loading the machine; say both results |
 | He says it lags | `<data>/timing.txt` (a line a minute: frame median, p99, max, the share over 25 ms); and what else the machine was doing |
 
+## Branches
+
+A play test runs from `main`'s image. Server work tried on a branch goes back into `main` as soon as it is proven (skill `sync`, Branches).
+
 ## Stop
 
 `bash server/stop.sh <name>` on his word. **Success:** `stopped <name> (kept: docker start <name> brings it back)`. It refuses a
@@ -90,4 +94,4 @@ When one of the files below changes, or the owner corrects anything this skill c
 old text, add nothing beside it. No address, id, password or personal path is ever written here: the repository is public.
 
 Describes: server/start.sh, server/checks.sh, server/stop.sh, server/container_marks.sh, server/Dockerfile, server/plugin/duelbot.py, docs/guide/SERVE.md
-Checked: 2026-12-20 11:05
+Checked: 2026-12-20 12:13

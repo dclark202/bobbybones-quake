@@ -75,6 +75,7 @@ A card that changes much can go to an outside review (skill `outside-review`) be
 ## 5. Build and hand over
 
 "Build it" covers everything up to ready to start: the code, the tests, the start save, `run.toml`, `tools.toml`, then the skill `run`.
+A build on a branch is merged into `main` before the pre-start: the run trains from `main`.
 Work goes to an `opus-worker` with a full brief: the card, the files, what is decided, what must not be touched, the tests that prove it, and
 what to report. When a goal needs a part or a stage the plan lacks, add it and say so in a line; do not hand the gap back. Build so that small
 changes (shares, lengths, bounds, which weapons a lesson judges) are settings, not rebuilds.
@@ -89,4 +90,4 @@ When the owner corrects something this skill covers, edit it in the same turn an
 becomes a check in `tools/sync/drift.py` or a test.
 
 Describes: docs/runs/_template30/CARD.md, docs/design/PRINCIPLES.md
-Checked: 2026-12-20 12:01
+Checked: 2026-12-20 12:13

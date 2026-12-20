@@ -27,6 +27,13 @@ kinds = ["run", "decision", "build", "measurement", "research", "audit", "playte
 status = ["open", "running", "waiting", "decided", "done", "stopped", "dropped"]
 open_days = 10              # an open row older than this is named
 
+# A branch is made to try something out and is merged back into main before it drifts (owner, 2026-12-20)
+[branches]
+main = "main"
+keep_prefixes = ["ref"]     # reference trees the replays check against; they never merge
+most_behind = 20            # commits of main a branch with its own work may lack
+most_days = 7               # days since its last commit
+
 [memory]
 folder = "~/.claude/projects/-home-dac-gh-qlbot2/memory"
 # what a memory may be about; everything else belongs in a skill, a principle, a card or a test

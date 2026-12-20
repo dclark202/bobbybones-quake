@@ -271,6 +271,27 @@ def card(root, run, rep):
     return left
 
 
+# ---- the branches
+def git_out(root, *a):
+    return subprocess.run(["git", "-C", root, *a], capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+
+
+def branches(root, b, today, rep):
+    """a branch is for trying something and goes back to main before it drifts: one with work main lacks, far behind main or long unmerged,
+    is a fault; one with nothing main lacks is finished with"""
+    for ln in git_out(root, "for-each-ref", "--format=%(refname:short) %(committerdate:short)", "refs/heads").splitlines():
+        name, day = ln.rsplit(" ", 1)
+        if name == b["main"] or any(name.startswith(k) for k in b["keep_prefixes"]):
+            continue
+        ahead = int(git_out(root, "rev-list", "--count", "{}..{}".format(b["main"], name)).strip() or 0)
+        behind = int(git_out(root, "rev-list", "--count", "{}..{}".format(name, b["main"])).strip() or 0)
+        age = (today - dt.date.fromisoformat(day)).days
+        if not ahead:
+            rep.look("branch " + name, "holds nothing main lacks: finished with (its worktree and the branch go on the purge list)")
+        elif behind > b["most_behind"] or age > b["most_days"]:
+            rep.fault("branch " + name, "{} commits main lacks, {} behind main, last commit {} days ago: merge it into main".format(ahead, behind, age))
+
+
 # ---- the worklog, the settings, the memory
 def number(i):
     m = re.fullmatch(r"W-(\d+)", i)
@@ -338,6 +359,8 @@ def everything(root, cfg, rep, live=None, today=None):
     history(root, rep)
     check_worklog(rows, cfg["worklog"], today or dt.date.today(), rep)
     unread_settings(root, rep)
+    if "branches" in cfg:
+        branches(root, cfg["branches"], today or dt.date.today(), rep)
     if "memory" in cfg:
         memory(cfg["memory"], rep)
 
