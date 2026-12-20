@@ -236,7 +236,7 @@ def learner(W, S, dw, tw):
         w = (dw * S["dealt"].double() - tw * S["own"].double()) / 100.0 - S["kill"].double()
         lost[h] = float(w[d].mean()) * float(S["again_hid" if h else "again"].double()[a].mean()) if bool(d.any()) else 0.0
     lost[True] = max(lost[True], 0.0)
-    want = [(int(W["t"][j]), int(W["seat"][j]), worth("now_", j), (worth("then_", j) if bool(W["came"][j]) else 0.0) - int(W["k"][j]) / 32.0 * lost[bool(W["hid"][j])], bool(W["hid"][j]))
+    want = [(int(W["t"][j]), int(W["seat"][j]), worth("now_", j), (worth("then_", j) - int(W["k"][j]) / 32.0 * lost[bool(W["hid"][j])] if bool(W["came"][j]) else 0.0), bool(W["hid"][j]))
             for j in range(len(W["t"])) if not bool(f[j]) and bool(W["ok"][j])]
     got = list(zip(rows["t"].tolist(), rows["seat"].tolist(), rows["vf"].tolist(), rows["vh"].tolist(), rows["hid"].tolist()))
     worst = max((max(abs(a[2] - b[2]), abs(a[3] - b[3])) for a, b in zip(got, want)), default=9.0)
@@ -244,6 +244,16 @@ def learner(W, S, dw, tw):
     C.check([(x[0], x[1], x[4]) for x in got] == [(x[0], x[1], x[4]) for x in want] and worst < 1e-5 and h["rows"] >= 20,
             "6. the learner's {} wait rows ({} at a hidden enemy) worth what the card says, largest difference {:.1e}; a reload's wait costs {:.3f} in view, {:.3f} hidden".format(
                 len(got), h["rows"], worst, lost[False], lost[True]))
+    # a rocket into nothing is never worth more than waiting with none fired, at a dear rocket time too (his rockets made worth 1 each)
+    S2 = dict(S, dealt=torch.full_like(S["dealt"], 100.0), own=torch.zeros_like(S["own"]), kill=torch.zeros_like(S["kill"]), again=torch.ones_like(S["again"]),
+              again_hid=torch.ones_like(S["again_hid"]))
+    u.F30L["rocket_shots"] = S2
+    r2, rd2 = CF.rocket_wait_rows(None, u)
+    u.F30L["rocket_shots"] = S
+    none = torch.tensor([float(W["now_dealt"][j]) <= 0 and not bool(W["came"][j]) for j in range(len(W["t"])) if not bool(f[j]) and bool(W["ok"][j])])
+    C.check(int(none.sum()) >= 20 and not bool((r2["vf"][none] > r2["vh"][none]).any()) and rd2["hidden"]["time"]["a_reload"] > 0.5,
+            "6. a rocket that deals nothing, none following: {} rows, firing worth more on {}, a reload's wait costing {:.2f}".format(
+                int(none.sum()), int((r2["vf"][none] > r2["vh"][none]).sum()), rd2["hidden"]["time"]["a_reload"]))
     print("   hidden: firing now worth {:.3f}, waiting {:.3f}; firing now worth more on {:.0%}, waiting on {:.0%}; the {} rows where a rocket now would deal nothing: firing {:.3f}, waiting {:.3f}".format(
         h["v_fire"], h["v_wait"], h["fire_better"], h["wait_better"], h["wasted"]["rows"], h["wasted"]["v_fire"], h["wasted"]["v_wait"]))
     print("   in view: firing now worth {:.3f}, waiting {:.3f}; firing now worth more on {:.0%}".format(rd["v_fire"], rd["v_wait"], rd["fire_better"]))

@@ -56,7 +56,7 @@ on its frames, f30_level, only falling; its own minibatch floor f30_click_level_
 g30_mem_cap x the usual pay's apart from the aim label's (ppo_epoch30._memory_cap with its own readout).
 (ex_3.0_3) THE ROCKET LAUNCHER'S ROWS of the same label (rocket_wait_rows; game/cf_rocket.py RocketWaits): fire is worth the judged rocket
 along his real view on this frame, not firing the next rocket he really fired within one reload (32 frames), what that very one dealt when it
-burst, 0 where none came, less the rocket time lost while he waited; the damage he took meanwhile is not charged.
+burst, less the rocket time lost while he waited; 0 where none came; the damage he took meanwhile is not charged.
 
 (ex_3.0_3) ROCKETS AT A HIDDEN ENEMY (lesson_hidden_rockets; game/cf_rocket.py): both labels' rows on frames with no clear line to him are signals of their
 own, "aim_hidden" and "click_hidden": the same terms, each levelled apart (lesson_hidden_level in place of f30_level), gated, capped and held to its own cap
@@ -479,7 +479,7 @@ def rocket_wait_rows(ctx, u):
     within 15 degrees of the meeting point, the floor under it or the landing point) and what the learner stored of them -> (rows as
     click_rows', readouts). A row is taught where his click trigger was asked with the rockets in hand, his fire choice was live, he did not
     fire and its window has closed (a rollout's end leaves it unfinished: not taught). vf the judged rocket along his real view; vh the next
-    rocket he really fired within the reload, what it dealt (0: none came), less frames waited / 32 of rocket_time's a_reload. The rows at a hidden enemy
+    rocket he really fired within the reload, what it dealt, less frames waited / 32 of rocket_time's a_reload; 0 where none came (W-245). The rows at a hidden enemy
     (hid; game/cf_rocket.py, "A HIDDEN ENEMY") the same, with rocket_time's of his rockets at a hidden enemy; their readouts apart, under "hidden"
     (wasted: the rows where a rocket now would have dealt him nothing)"""
     import cf_common  # noqa: F401
@@ -501,7 +501,8 @@ def rocket_wait_rows(ctx, u):
     vf = rocket_worth(R, "now_", dw, tw)
     then = rocket_worth(R, "then_", dw, tw)
     reload_ = torch.where(hid, lost[True]["a_reload"], lost[False]["a_reload"]).double()
-    vh = torch.where(came, then, torch.zeros_like(then)) - R["k"].double() / float(cf_rocket.WAIT_FRAMES) * reload_
+    # (the time lost only where a rocket came, k frames later than one now: with none within the reload his rocket is ready at its end either way)
+    vh = torch.where(came, then - R["k"].double() / float(cf_rocket.WAIT_FRAMES) * reload_, torch.zeros_like(then))
     base = mine & asked & live
     open_ = base & (act == HOLD_V) & ~fired
     lab = open_ & ok

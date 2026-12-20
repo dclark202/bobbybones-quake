@@ -16,7 +16,7 @@ log (the rockets that left, what each burst dealt by the game's damage book, dea
   4. his real rockets' "came ready again": by this test's own log of the frames his rocket could fire with the enemy near and the line clear
   5. the learner (cf_loss30f.rocket_wait_rows): a row only where his click trigger was asked, his choice was live, he did not fire and the row is
      finished; firing now worth (1.5 x dealt - 0.9 x own) / 100, less 1 where it kills him; waiting worth the same of the next rocket (0: none)
-     less frames / 32 of the rocket time lost; the damage he takes while he waits is in neither
+     less frames / 32 of the rocket time lost (none lost where none came); the damage he takes while he waits is in neither
   6. the lessons' weapons (set_lessons with the run file's own): with the rail in hand half the time, no lesson judges a rail frame; a weapon a lesson
      cannot judge is refused"""
 import argparse
@@ -215,7 +215,7 @@ def learner(R, S):
         if s % 2 or not ask[t, s] or lock[t, s] or bool(f[j]) or not bool(R["ok"][j]):
             continue
         worth = lambda p: (1.5 * float(R[p + "dealt"][j]) - 0.9 * float(R[p + "own"][j])) / 100.0 - float(R[p + "kill"][j])   # noqa: E731
-        want.append((t, s, worth("now_"), (worth("then_") if bool(R["came"][j]) else 0.0) - int(R["k"][j]) / 32.0 * lost))
+        want.append((t, s, worth("now_"), (worth("then_") - int(R["k"][j]) / 32.0 * lost if bool(R["came"][j]) else 0.0)))
     got = list(zip(rows["t"].tolist(), rows["seat"].tolist(), rows["vf"].tolist(), rows["vh"].tolist())) if rows is not None else []
     worst = max((max(abs(a[2] - b[2]), abs(a[3] - b[3])) for a, b in zip(got, want)), default=0.0)
     C.check(len(got) >= 20 and [x[:2] for x in got] == [x[:2] for x in want] and worst < 1e-5 and rd["cut"] > 0,
