@@ -64,6 +64,8 @@ What moved him was the pay **and** inputs that let him aim the other weapon **an
 | **"The enemy" as a place that leads to him; the item picker paid for fights too** | 3.0d | Chosen 13.7% of the time against 3.7% before | In use |
 | **Avoid**: a place where the enemy does not see him | 3.1a | One of 3.1's three aims (W-254) | Open |
 | **Grenade traps**: inputs only, tuned later if nothing happens | 3.1a | W-253 | Open |
+| **The brain believes whether the enemy sees him**, and the enemy's health and armor apart | 3.1a | W-257 | Open |
+| "Who dies first in the next 5 s" as a lesson | W-155, no run | Close to fight or leave, where the dice decided more than the choice | Dropped (owner, 12-20) |
 | The league's opponent drawn by results | 3.1a | Today's draw is uniform | Open |
 | A timed hold or lock on a place | to 3.0c | Every one failed or was hated. Deleted from the code in 3.0f | Dropped for good (owner) |
 | A learnt "keep" choice; a "stay" value from forks | 1.7a, 1.9a, 2.1b | Flickered, or never better than chance | Dropped |

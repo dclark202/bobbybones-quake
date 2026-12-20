@@ -258,6 +258,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them |
 | **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
+| **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 
 ### 2.6 Known faults left open
@@ -376,6 +377,17 @@ eight holding places (off). New:
 | Inputs he needs to choose it | His stack against the enemy's believed stack, the items' timers and who took them last (to check that each is an input today: "give him the fact explicitly", the owner 12-11) |
 | A believed place older than the belief's limit | No avoid (as "EN") |
 | Shown wrong if | He avoids with the larger stack or with items to take; or never avoids when the enemy's stack is 100 above his |
+
+**Two new beliefs of the brain (decided by the owner 12-20, W-257; proposed 12-12 in W-155).** Each is a readout the brain learns from the
+simulator's truth in training, and he reads the brain's estimate, never the truth (skill `add-input`):
+
+| Belief | What it is | Why |
+|---|---|---|
+| **The enemy sees him** | Whether the enemy has him in view now, and whether the enemy is turned toward him while he does not see the enemy | Avoid's aim is that the enemy does not see him at all. Without it he cannot tell he is exposed: low on stack, going past a door the enemy watches, he should take the other way. Its readout on avoid frames is the run's measure of avoid |
+| **The enemy's health and armor apart** | Two numbers in place of today's one stack | Armor takes two thirds of each hit: 100 health and no armor dies to a rail and a rocket, 50 and 50 may not. Which weapon finishes him, and whether to fight or leave, turn on it |
+
+Both start at zero weight where they feed his choices. Shown wrong if: the brain's estimate of "the enemy sees him" is no better than chance on
+held-out games; or the health-and-armor estimates are no better than today's single stack belief.
 
 ## Readouts
 
