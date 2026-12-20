@@ -1,6 +1,6 @@
 # 3.0x: the next main line, with the exploiters in his league (the card)
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Nothing decided; nothing built. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Still open: the pay, the league's draw, avoid, and the recommendations in 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -38,38 +38,225 @@ recorded games (`data/public_server/`).
 
 | | |
 |---|---|
-| Learner | One network, self-play, from 3.0d's end made ex_3.0_2-shaped (the weapon rows 53 wide, every new reader at zero: update 0 plays 3.0d's end exactly), with ex_3.0_3's rocket columns if that run shows them used |
+| Learner | One network, self-play, from 3.0d's end made ex_3.0_3-shaped (the weapon rows 71 wide, every new reader at zero): update 0 plays 3.0d's end but for the corrected inputs (section 2.7) |
 | League | His own recent snapshots; 3.0d's end; ex_3.0_1 (rockets, the lightning gun banned); ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). Each plays under its own saved settings (rule 10) |
 | Pay | Section 3: one weight for every weapon's damage (open, the owner's) |
 | Checks | 200 games every 20 updates against 3.0d's end (the control, rule 21); 100 games each against ex_3.0_2 and ex_3.0_3 at the same checks |
 | Length | Set at the go |
 
-## 1. Kept from ex_3.0_2 and ex_3.0_3
+## 1. The inputs and the training method he takes over
 
-| Kept | What it is | The evidence (ex_3.0_2, update 0 to 260) |
+The owner, 12-20 (`WORKLOG.csv` W-247): "3.0x the next main line bot needs to have all the trainer and game bug fixes through 3.0h and then the
+additional ones from the exploiters ... along with the new rockets and rail inputs and training methodology." Sections 1 and 2 are that list, checked
+against the code on 12-20 (commit db427b3). ex_3.0_3's result decides the rocket values in it, not whether its inputs and lessons come in.
+
+In the **State** columns:
+- **In**: in the code, acting for every player; nothing to do.
+- **Set**: in the code, but off unless the run file and his start save say so (section 2.7 lists every such value).
+- **Build**: not in the code yet.
+
+### 1.1 New inputs (the weapon rows, `game/weapon_rows.py`; each with its own "known" flag)
+
+| Inputs | What they tell him | From | State |
+|---|---|---|---|
+| **Rail, A1 to A4** | Aim error to where the enemy will be when the rail can fire (left-right and up-down, coarse and fine) | ex_3.0_2 | In, with his start's shape |
+| **Rail, A5 and A6** | The enemy's size in degrees | ex_3.0_2 | In |
+| **Rail, A7 and A8** | Seconds until the enemy crosses his still crosshair, and for how long | ex_3.0_2 | In |
+| **Rail and rockets, B1 to B4** | Aim error to where the brain says a hidden enemy will next appear | ex_3.0_2 | In |
+| **Rockets, B5 to B9** | Aim error to the floor there, and the rocket's flight time to it | ex_3.0_2 | In |
+| **Rockets, R1 and R2** | How far from the enemy a rocket along his crosshair bursts, and the damage it deals | ex_3.0_3 | In |
+| **Rockets, R4, R5, R8, R15, R16** | Where and when an enemy in the air lands, whether a rocket gets there in time, and a clear line to it | ex_3.0_3 | In |
+| **Rockets, R9 to R13** | The direct hit in the air: the time margin, the box's size, a clear line, "my rocket threw him up" | ex_3.0_3 | In |
+| **Rockets, R14** | How long the rocket has been ready | ex_3.0_3 | In |
+| **Rockets, S1 to S5** | The splash spot: aim error to the best floor, wall, ledge or ceiling point, its worth, its flight time, and the worth of the spot under his crosshair; for an enemy seen or hidden | ex_3.0_3 | In |
+| **The trigger, four rocket facts after the turn** | Burst distance, damage, own splash and spot worth along the view the shot really leaves on | ex_3.0_3 | In |
+
+There is no R3, R6 or R7 (`docs/exploiters/ex_3.0_3.md` section 2). The rows are 71 columns wide. ex_3.0_2's weights on its new columns grew from 0 to 9.94, so he
+reads them. **New here:** in ex_3.0_2 the rail's inputs A1 to A8 still read the old, wrong predictions (section 2.2); in ex_3.0_3 they are right but the rail has
+no lesson. 3.0x is the first run with both.
+
+### 1.2 The training method: where to aim, and when to fire
+
+The owner calls it spatial and temporal gradient descent: "It works" (12-19). After the fact, the game works out what each choice he had would have done, and his
+own odds are moved toward the better ones. It is training only: at play he sees nothing of it, nothing is dealt to him and nothing holds him (rules 14, 33).
+
+| Lesson | How it works | Evidence | For 3.0x | State |
+|---|---|---|---|---|
+| **Where to aim** (61 x 35 turn and pitch steps) | Each step is scored by what a shot at that view would have hit | Lightning hits 43.5% to 57.5% in 3.0f's pilot | Rail, rockets, machine guns, shotgun, gauntlet. **The lightning gun stays out**: it is his strongest already | Set |
+| **The rail's flick** | From 0.5 s before the rail can fire: scored where his crosshair is when the shot can go. A miss costs -0.1 x log(1 + error / 5 degrees) | Rail hits 54% to 77%; flick error 18 to 13.8 degrees | In | Set |
+| **Rockets in view** | From 0.10 s before the rocket is ready: a rocket is flown along every step on the recorded game (enemy within 500 units, at most 0.6 s), worth its damage less 0.9 x his own splash. Every step that misses slopes toward the enemy | ex_3.0_3 is its first run | In | Set |
+| **Rockets at a hidden enemy** | The same for an enemy believed under 2.5 s ago. A miss slopes to the nearest step that hurts him, never into the wall. Its own level, so the many frames in view do not drown it | ex_3.0_3 is its first run | In | Set |
+| **Pre-aim out of sight** (rail, rockets) | The last second before the enemy shows beyond 500 units: scored by where he came out | Rail 37 to 29-33 degrees; rockets 35 to 43 (worse, few frames) | In; read again in ex_3.0_3 | Set |
+| **Fire now or wait, rail and shotgun** | On ready frames he did not fire, a hit on offer or his view within 4 degrees: the shot now against his next real shot within one reload, less 0.9 x the damage taken meanwhile | Fired on ready rail hits 27% to 38% (33% at the end) | In | Set |
+| **Fire now or wait, rockets** | The same within 15 degrees, seen or hidden. Waiting is charged the rocket time lost, only where a rocket really followed (W-245). The damage taken is not charged | ex_3.0_3 is its first run | In | Set |
+| **The rocket trigger kept from becoming certain** | An entropy bonus on his fire choice while a rocket is ready (0.5 x 0.005) | ex_3.0_3 is its first run | In | Set |
+| **"A shot now would hit"** | The every-frame part learns it from the aim lesson, 0 or 1 | 3.0f on | In | In |
+
+**How the lessons are bounded:** each lesson's push is matched to the usual pay's on the same outputs, at most 3 times it, and its push on his memory is at most half the
+usual pay's, each lesson on its own.
+
+**One difference to decide.** The rail's wait lesson charges the damage he takes while waiting; the rockets' does not (he takes it whether he fires or not, the owner's word of
+12-19). Recommended: leave the rail's as it was in ex_3.0_2, because it worked, and read both in the first checks.
+
+## 2. Every fix since 3.0d
+
+### 2.1 The maps (W-234, commit 115f30b; `BUGS.md` 1 to 5)
+
+Before, the main route and the movement network each had their own graph of a map, and they disagreed. Now one walking graph is made per map (`game/map_graph.py`), its jump pads and
+teleporters measured by a player run in the engine.
+
+| Fix | What was wrong | After | State |
+|---|---|---|---|
+| **Jump pads in the movement network's graph** (BUG-1) | It had none. On campgrounds the railgun had no way from 95.7% of the map; battleforged's routes were wrong too | All 20 pads on the ten maps are in, with their measured flight (1.12 to 1.93 s) and landings; no way missing, none over 1 s longer than the main route's | In |
+| **No way means zeros** (BUG-1) | A seat without a way got garbage steering whenever the other seat had one | Zeros, whatever the other seats have | In |
+| **No ways over lava or slime** (BUG-2) | toxicity had 818 such links, lostworld 211 | None | In |
+| **No pad links through walls** (BUG-3) | furiousheights led one point into a wall | Only points a player gets onto the pad from | In |
+| **Every teleporter measured** (BUG-4) | aerowalk's teleporter from the mega hall to the yellow armor was missing | All in | In |
+| **Looked up only at points in use** (BUG-5) | On four maps 0.7 to 1.3% of frames landed on an unreachable roof or ledge point | None | In |
+
+Proof: a plain runner arrives on every way from every spawn to every item, 834 ways on each graph (`tests/d30/test_legs_graph.py`, `test_legs_batch.py`, `test_ways_walked.py`).
+Aerowalk's red armor still has no way without a rocket jump (B-13). The route tables in `data/game/ways_between` were made again and go wherever the code goes.
+
+### 2.2 What he is told of the enemy (W-235, W-238, W-244, W-245; `DEVIATIONS.md` 34 to 36)
+
+**All of this is off by default.** It is on only for a player whose saved values say `PREDICTS_ENEMY_RIGHT` and `SEES_ENEMY_RIGHT`. 3.0d's and ex_3.0_2's ends keep the inputs they
+trained with.
+
+| Fix (`PREDICTS_ENEMY_RIGHT`) | What was wrong | State |
 |---|---|---|
-| The rail's flick inputs A1-A8 | Aim error to where the enemy will be when the rail can fire, his size in degrees, when he crosses the crosshair and for how long | The weights on the new columns 0 -> 9.94 (he reads them); flick error 18 -> 13.8 degrees |
-| The out-of-sight inputs B1-B9 (rail, rockets) | Aim error to where the brain says he will appear, and the floor there for a rocket | Rail pre-aim error 37 -> 29 to 33 degrees |
-| The flick lesson (rail) | The aim label scores his crosshair at the moment the rail can fire, misses on a smooth curve | Rail hit rate 54% -> 77% |
-| The click lesson (rail, shotgun) | "Fire now or wait", judged by the later shot's damage less what he took waiting | Fired on ready-hit rail frames 27% -> 38% (33% at the end) |
-| The pre-aim lesson (rail, rockets) | Out of sight, his crosshair scored by where the enemy came out | Rail as above; rockets 35 -> 43 degrees (worse, on few rocket frames): read again in ex_3.0_3 |
-| The lightning gun out of the aim label | The label judges rail, machine guns, shotgun, gauntlet | 3.0g's collapse began with the label raising lightning accuracy (W-208); the lightning gun is 3.0d's strongest already |
-| ex_3.0_3's rocket columns R1-R8, the rocket lesson and the rocket click | `docs/exploiters/ex_3.0_3.md` | Only if ex_3.0_3's readouts show them used and its rockets carrying |
-| `DMG_W`, `UNOWNED_IN_PAY` as per-player settings | Each save carries its own pay by weapon | Needed so each exploiter plays under its own |
+| Where a rocket, plasma ball or grenade meets him | No fall over his 100 ms delay, the shot's head start left out, the flight sum stopped early. Rocket at the aim point: 30.0 to 34.5 damage on the ground, 37.8 to 46.1 in the air | Set |
+| The rocket's floor point | No carry over the delay; under an enemy on a ledge it lay on the floor far below (9.2 damage there, 27.7 at the right floor) | Set |
+| The instant weapons' aim point, the rail when ready and its crossing | No gravity, floors or walls in the enemy's path | Set |
+| The enemy's place in half a second, and the burst behind him | The same; splash went through walls | Set |
+| The speed never newer than the sight | Once his focus was spent he read a speed one frame fresher than he could see | Set |
+| An enemy lost in the air | Believed on a straight line: 107 units off at 0.3 to 0.6 s, now 44 | Set |
+| Where the brain expects the enemy | Turned by a wrong angle on nearly every frame | Set |
+| His own sight error | Missing from "crosshair on the aim point" and the wall point | Set |
+| The known splash places (wall and lip points) | Blind to walls; now the splash spot's | Set |
 
-## 2. Fixes (each one a fault seen in a run)
-
-| Fix | The fault | Seen in |
+| Fix (`SEES_ENEMY_RIGHT`) | What was wrong | State |
 |---|---|---|
-| **The chooser's scores bounded on its output**: centred over the nine weapons, `3 x tanh(score / 3)`, plus `0.01 x` their mean square in the size cost; `g30_chooser_pull` deleted | The pull held only the last layer's weights; the layers below grew and pushed the spread to 5.94 (rail 380 times another's odds) | ex_3.0_2 (spread 2.9 -> 5.94, last layer 1.12 throughout), 3.0g (0.14 -> 3.5) |
-| **The click trigger's cost back to 0.01** (ex_3.0_2 set 0.001) | Its add grew 0.05 -> 0.77 against ex_3.0_1's 0.114 | ex_3.0_2 |
-| **The aim label runs the whole update** (`_aim_budget` deleted, the label at half the usual pay's push) | The budget stops the label and its pulls mid-update and leaves PPO to move the aim unopposed for the rest | 3.0g (W-208, `docs/runs/3.0h/CARD.md` H1) |
-| **The hold trigger's reading layer in its pull** (`move_aim.v3.read_hold.` added to `G30_FIRE_PULL_PFX`) | It grew to 3.12x outside every pull | 3.0g (`3.0h/CARD.md` H3) |
-| **The holding places** (`HOLD_TARGETS`, false since 3.0d): either on or deleted | A switched-off part kept (rule 7) | settings/game.toml |
-| Kept from W-218 to W-224, already in the code | Graphics memory in pieces (`expandable_segments`); the hold trigger's per-weapon layers in its size cost; the watcher's raised marks | 3.0d-rr, ex_3.0_1, ex_3.0_2 |
+| The enemy forgotten at his death | He went on believing a dead enemy at his old place, on all 19,987 frames looked at | Set |
+| No sightings while dead himself | He noted the enemy while dead | Set |
+| The lightning on him | This frame's beam was judged by a sight 100 ms old | Set |
+| A crouched enemy | Given a standing enemy's height | Set |
+| The reach of the lightning gun and gauntlet | Measured to the enemy's middle, not his box | Set |
 
-The chooser and the click are the same fault twice: a pull on a part's weights does not bound what the part adds to his choice. The
-right form is a cost or a bound on the output, as the keys', the hold trigger's and the aim's adds already have (`ppo_loss30.f30_size_cost`).
+Right for every player who reads them: the rocket inputs R1 to S5 themselves (the hit along the crosshair read 0 on 32% of real direct hits, now 7.5%; clear lines wrong on up to 18% of
+moments, now none; a lift in mid-air counts; no clock runs across a round's end). Tests: `tests/ex303/test_predicts_enemy.py`, `test_enemy_senses.py`, `test_rocket_along.py`, `test_splash_spot.py`.
+
+### 2.3 The game, 3.0e to 3.0h
+
+| Fix or change | What was wrong, or what it does | Run | State |
+|---|---|---|---|
+| A weapon key he cannot use is never drawn | Such a draw was thrown away and blocked a real switch; the entropy bonus paid him for it | 3.0e | In |
+| A target that leads nowhere all round cannot be chosen | He chose items the map does not have | 3.0e | In |
+| Instant shots and his senses trace a thin line | They traced a 2-unit box and caught edges | 3.0e | In |
+| Own splash costs 0.9 a point, as an enemy hit | It cost 1.0: a surcharge on close rockets | 3.0e | In |
+| Keys, then weapon, then turn and pitch, then fire | Aim and trigger now read the weapon that will be in his hand | 3.0e | In |
+| The weapon rows, the side tables, the two triggers, the weapon chooser, the brain's new readouts | What each weapon needs to be aimed, fired and chosen | 3.0e, 3.0f | In |
+| Each match has its own dice | One match's play changed what another drew | 3.0g | In |
+| The fight's close and the enemy's weapon record from his own delayed senses | They read the truth, or with no delay | 3.0g | In |
+| Whether the rocket, rail and lightning pads are up, as he believes it | The item picker could not tell | 3.0g | In |
+| The pickup pay by order turned round: 0.12, 0.16, 0.20 | It paid the first weapon most | 3.0g | In |
+| Pays and parts at zero deleted | Rule 7 | 3.0e to 3.0g | In |
+| The engine reads its settings by name | From a process's fifth map on, traces passed through curved surfaces (B-17) | 3.1's work | In |
+| Lost World's ways the same on every machine | A tie broke differently on the server | 3.0d, server | In |
+
+### 2.4 The trainer
+
+| Fix or change | What was wrong, or what it does | Run | State |
+|---|---|---|---|
+| No decay on the weapon-key and target rows | They were worn down against "keep the weapon" | 3.0e | In |
+| The side part's gradient clipped on its own | It used up the main step's limit | 3.0g | In |
+| The aim's layers, the turn and pitch rows and the hold trigger pulled toward their start | They drifted until his aim fell apart | 3.0g | In |
+| A lesson's push on his memory capped, each on its own | In 3.0f the lessons pushed his memory up to 4.4 times as hard as the pay | 3.0f, 3.0g | In |
+| A lesson on turn alone or pitch alone is levelled right | The level was read over both | 3.0g | In |
+| The item picker's target layer out of the pull, its item facts out of the decay | It could not learn to fetch new weapons | 3.0g | In |
+| The slow plan's floor 0.05 | At 0.01 it pushed a target he rarely picks down by up to 9.2 (the railgun's on every map) | 3.0g | Set |
+| The old weapon rows learn again, entropy on the weapon key back to 0.5 | Both had been cut for lessons that are gone | 3.0g-nc | In |
+| The hold trigger's whole add is in its size cost | Its per-weapon layers grew uncosted, 0.005 to 0.114 | ex_3.0_1 | In |
+| The weapon chooser bounded on its output, 1.5 either way, cost 0.01 | The old pull held only its last layer; the gap between weapons grew to 5.94 | ex_3.0_3 | In, with his start's shape |
+| Graphics memory taken in movable pieces | A run crashed on memory in fragments | 3.0d-rr | In |
+| Which weapons each lesson judges is a setting | It needed a rebuild | ex_3.0_3 | In |
+| A raised alarm mark fires again | The watcher stayed silent after a mark was raised | ex_3.0_2 | In |
+
+### 2.5 To build for 3.0x
+
+Known, and **not in the code**. ex_3.0_3 runs without them too.
+
+| What | The fault | Recommended |
+|---|---|---|
+| **The aim lesson's budget deleted** (`_aim_budget`; 3.0h H1) | Once the aim has moved far enough in an update it stops the lesson and its pulls, and the usual pay moves the aim alone for the rest. 3.0g collapsed with it on. In ex_3.0_2 it stopped the lesson in 1 of 260 updates | Delete it. Keep the lesson's level at 1.0, which held for ex_3.0_2's 260 updates (the draft's 0.5 was set for 3.0g, with its copies) |
+| **The hold trigger's reading layer in the hold trigger's pull** (3.0h H3) | It has only a pull 20 times weaker (0.01 against 0.2) and grew to 3.12 in 3.0g | Add `move_aim.v3.read_hold.` to `G30_FIRE_PULL_PFX` |
+| **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
+| **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
+| **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them, unless avoid (section 5) uses them |
+| **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them |
+| **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_1 (36 columns) and ex_3.0_2 (53) must be widened to 71 with the new weights at zero | Convert each, and prove each plays in the league as in its own checks, under its own saved values |
+| **The draw by results; avoid; the pay** | Sections 3 to 5 | |
+| **One test that every fix is on** | Section 2.8 | |
+
+### 2.6 Known faults left open
+
+| What | Effect | Recommended |
+|---|---|---|
+| Falls into water, or onto surfaces that give no damage, hurt him in the simulator and not in the real game (B-16) | Five maps have such water (cure, furiousheights, hektik, sinister, toxicity), eight have such surfaces | Fix it in this build (rule 9) |
+| The movement network stops before a few steps and corners on sinister, cure and toxicity (28 and 34 stops over 1.5 s in 480 minutes) | He stands still there | Needs its own retraining; not in this build |
+| The movement network's "time to the goal" input says nothing (its scaling was set on broken values) | It follows the next points of the way only | With that retraining |
+| The predicted enemy does not ride jump pads or teleporters, nor swim | Rare: a pad is in the rocket's path on 0.8% of moments | Leave |
+| Grenades past 0.7 s of flight at an enemy on the ground deal less with the corrected point (19.6 to 12.7) | Grenades are rare | Fix it in this build: past 0.7 s aim by a share of the enemy's speed |
+| The splash spot's told worth is too high (told 58, dealt 46; hidden told 19, dealt 12) | The network learns to discount it | Leave; read in ex_3.0_3 |
+| "The stack he was short by" is always 0 on the server (`DEVIATIONS.md` 19) | Training and server differ | Build it on the server before he plays there |
+| A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 3.1's event list reads it | One line; fix it in this build |
+| Fourteen of his own values, and his reaction times, are not applied seat by seat everywhere (B-9) | None while every save holds the same values; the league must be checked | Check the league's saves; build it if any differs |
+| Two of the hand's state numbers are not given to him; the aim error after the turn is in degrees, not in body widths (`DEVIATIONS.md` 12, 13) | Small | The owner's call |
+
+### 2.7 The values his run file and start save must hold
+
+These are **not** the defaults. Left out, the fix is silently off. The trainer refuses a start only where the save and the run file differ, not where both are wrong.
+
+| Setting | Default | 3.0x |
+|---|---|---|
+| `predicts_enemy_right`, `sees_enemy_right` | false | **true** |
+| `lesson_aim_weapons` | "rg, mg, sg, hmg, g" | **"rg, rl, mg, sg, hmg, g"** |
+| `lesson_click_weapons` | "rg, sg" | **"rg, rl, sg"** |
+| `lesson_preaim_weapons` | "rg, rl" | "rg, rl" |
+| `lesson_hidden_rockets`, `lesson_hidden_level` | false, 1.0 | **true**, 1.0 |
+| `rocket_fire_ent` | 0 | **0.5** |
+| `pull_floor` | 0.01 | **0.05** |
+| `f30_click_pull` | 0.01 | 0.01 (the exploiters ran 0.001) |
+| `move_aim`; `aim_dice_memory_ms`; `h2_cpay`; `h2_choice_warm` | as before 3.0d | **true; 127; 1.0; 0** (3.0d's own end) |
+| `dmg_w`, `unowned_in_pay`, `rail_far_pay` | every weapon 1, none, 0.2 | Section 3. The exploiters' pay must not come along with their start save |
+| `league_share`, `anchor_p`, `steps` | 0.5, 0.24, 384 | Section 4; the steps by the memory the pre-start measures |
+
+**His start:** made as ex_3.0_3's (`data/runs/start_ex303_from_30d`: 71 columns, the chooser's bound, four rocket facts after the turn, the new weights at zero), from 3.0d's end, with the values
+above in his saved block. At update 0 he plays 3.0d's end but for the corrected inputs.
+
+### 2.8 The proof before the start
+
+1. One test reads this section: every **Set** value in the run file and in the start save, and every **In** fix by its own test. It fails if one is off.
+2. Every replay in `docs/runs/ex_3.0_3/tools.toml` is in 3.0x's, the three map tests among them.
+3. The trainer's first lines name the lessons' weapons and both corrections for his seats; they are read before the start is called good.
+
+### 2.9 The server
+
+| What | State on 12-20 |
+|---|---|
+| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | Main and the server's branch must be merged before 3.0x goes live (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
+| **Main has none of the server's own fixes** (W-229 to W-243: the stalls removed, the frame made cheaper, `!version`) | The same merge |
+| The frame's time: the corrected inputs took a 16-seat game's input step from 8.3 to 9.8 ms; the splash spot costs 5 to 14% of a game step | Timed on one core, never beside the live server |
+
+### 2.10 Tried and taken out; not to come back unasked
+
+| What | Why it went |
+|---|---|
+| Replay lessons for which weapon, dodge, freelook and the price of a weapon (3.0f) | The recorded enemy never reacts to the swapped choice: 13-187 |
+| Copies of the game, their credit term, the critic that sees the truth (3.0g) | The owner: too noisy to learn from |
+| The trip pay (3.0g) | 27% of all pay by size, most of it for lightning trips |
+| Rounds without the lightning gun; lightning damage paid 0.25 (3.0e) | His rockets fell back once the rounds faded out; every check under 40% |
+| A ban on a weapon (ex_3.0_1) | It makes him worse at everything; no test of a style |
+| The railgun's target raised by hand on campgrounds | By 8: he goes there more and wins no more (56-68 against 58-80 without). By 14: 10-38 (W-237) |
 
 ## 3. The pay (open, the owner's)
 
@@ -77,6 +264,7 @@ right form is a cost or a bound on the output, as the keys', the hold trigger's 
 |---|---|---|
 | Damage dealt, a point | **One weight for every weapon**: 1 (as 3.0d), or 0 for all with the judge carrying the fight | The lightning gun 0, the others 1 |
 | Damage taken | 0.9 | 0.9 |
+| The far-rail bonus (`RAIL_FAR_PAY`, 0.2 by default) | 0: with it the rail is paid more than the others | Not said for 3.0x; taken off ex_3.0_3 |
 | What it changes | The weapon he uses is the one that wins; the league's rail and rocket players punish a lightning-only player in the games he loses | Lightning damage pays nothing: he moves off the lightning gun whether or not that wins |
 
 The evidence: in ex_3.0_2 the weights by weapon pulled him off the lightning gun before he could win without it (69% at update 80 ->
@@ -138,9 +326,9 @@ eight holding places (off). New:
 
 | Value | Set to | Shown wrong if |
 |---|---|---|
-| The chooser's bound and cost | 3, 0.01 | The spread at the bound on most frames, or the chooser's add near 0 |
+| The chooser's bound and cost | 1.5 either way, 0.01 (as ex_3.0_3) | The spread at the bound on most frames, or the chooser's add near 0 |
 | The click cost | 0.01 | Fired on ready-hit rail frames falls under 30% |
-| The aim label's level over the whole update | 0.5 | Turn and pitch move more than 3.0d's per update (0.013 to 0.017) |
+| The aim lesson's level, with no budget | 1.0 (as ex_3.0_2) | Turn and pitch move more than ex_3.0_2's per update (0.022) |
 | The draw's weight | `(1 - p)^2`, floor 0.05 | One opponent drawn more than half the league's games for 20 updates while his record against it does not move |
 | League share | 0.5 | His record against himself's snapshots falls (he forgets self-play) |
 | Avoid's goal | The route goal farthest in seconds from the believed enemy | He is caught on the way (deaths while avoiding above his deaths when behind) |
@@ -167,6 +355,6 @@ Written when the card is decided (`docs/runs/README.md`).
 
 ## Before the start (rules 19, 20)
 
-1. ex_3.0_3 run and read (its parts kept only if used).
-2. Build: the fixes, the draw by results, avoid, the pay; the start save; the run's files.
-3. Tests: every new name has one (rule 8); off = identical against 3.0d's end; the pre-start.
+1. ex_3.0_3 run and read: it sets the rocket values here (its started card: `docs/exploiters/ex_3.0_3.md`).
+2. Build: section 2.5, what the owner takes of 2.6, the draw by results, avoid, the pay; the start save; the run's files with section 2.7's values.
+3. Tests: every new name has one (rule 8); section 2.8; with the corrections off, identical to 3.0d's end; the pre-start.
