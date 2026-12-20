@@ -41,7 +41,9 @@ them? Every comparison is to the bit, against the code before the trims (its for
                        item picker's state, lean, and every array of the game but the books') equal to the bit to the frames played
                        with the books kept and every output drawn; the books do differ (the trim does something), the lists are
                        not kept, the outputs left out are; draw_outputs' drawn outputs equal to the bit with and without the others
-                       drawn, and the zoom drawn where its "off" is not certain
+                       drawn, and the zoom drawn where its "off" is not certain; (checks/torch_seats.py ticks_next) the item picker's
+                       pads (a 3.0f side's f30_in pad) made only for the brain's tick, the one frame pre() reads them, and every
+                       number equal to the bit to the frames with them made every frame
   the delay lines, the zero drift, the absent targets (W-243)   game/game_hand.py _evd: each row read from its frame of the line
                        without stacking the line, equal to the bit to the old stack-and-pick (kept here) over 2,500 calls of lines
                        of each dtype the game keeps (float32, float64, bool, int64, [n] and [n, k]), a line whose dtype or shape changed
@@ -484,12 +486,25 @@ def books_child(save, root, kept, forced, path, frames=300):
     g = SE.ServerGame(save, mp, seed=seed, run=run)          # (first: the game loads the settings under the save's block)
     from item_rows import ItemRows
     from teacher.train import draw30 as D
+    from checks import torch_seats as TS
     skipped = {}
+    pads = dict(tick=0, on_tick=0, off_tick=0)               # (the brain's ticks; the frames the item picker's pads were made, at a tick
+    pre0 = TS.TorchSide.pre                                  # and not)
+
+    def pre(self_, *a_, **k_):
+        given = getattr(self_, "f30_in", None) is not None and self_.f30_in.get("pad") is not None
+        out_ = pre0(self_, *a_, **k_)
+        tick = self_.gv % int(self_.BEL_L["every"]) == 0
+        pads["tick"] += int(tick)
+        pads["on_tick" if tick else "off_tick"] += int(given)
+        return out_
+    TS.TorchSide.pre = pre
     if kept:                                                 # (the books kept from the first played frame, as the code before W-243)
         g.env.books_unread = lambda: None                    # (a new session's reset_session() does not turn them off again)
         g.env.training_books = True
         g.env.item_rows = ItemRows(g.env)
         D.unread_outputs = lambda g_, log_probs: ()
+        TS.TorchSide.ticks_next = lambda self_: True         # (the pads made every frame)
     else:
         f0 = D.unread_outputs
 
@@ -517,7 +532,7 @@ def books_child(save, root, kept, forced, path, frames=300):
     with open(path, "wb") as f:
         import events as EV
         pickle.dump(dict(res=res, seed=seed, map=mp, books=bool(g.env.training_books), lists=EV.keeper(g.env) is not EV.UNKEPT,
-                         rows=type(g.env.item_rows).__name__, skipped=skipped), f)
+                         rows=type(g.env.item_rows).__name__, skipped=skipped, pads=pads, f30=bool(getattr(g.side, "f30", False))), f)
 
 
 def test_draw_outputs_skip():
@@ -675,6 +690,11 @@ def test_books(save, save_rg, root, frames=300):
                     and srv["skipped"].get(3) == frames and srv["skipped"].get(8) == frames and srv["skipped"].get(11, 0) == frames,
                     "{} {}: the server keeps no books (training_books {}, the lists kept {}, the item rows {}); the outputs left out of the draw "
                     "on {} frames: {}".format(nm, fn, srv["books"], srv["lists"], srv["rows"], frames, srv["skipped"]))
+            ps, po = srv["pads"], old["pads"]
+            C.check((not srv["f30"] and ps["on_tick"] + ps["off_tick"] == 0) or
+                    (ps["tick"] > 0 and ps["on_tick"] == ps["tick"] and ps["off_tick"] == 0 and po["on_tick"] + po["off_tick"] == frames),
+                    "{} {}: the item picker's pads made at the brain's ticks alone ({} ticks: made on {}, on {} other frames; with them made "
+                    "every frame: {})".format(nm, fn, ps["tick"], ps["on_tick"], ps["off_tick"], po["on_tick"] + po["off_tick"]))
             same, books_differ = [], set()
             for u, v in zip(srv["res"], old["res"]):
                 ok = all(bits_equal(u[k], v[k]) if isinstance(u[k], np.ndarray) else u[k] == v[k] for k in u if k != "env")

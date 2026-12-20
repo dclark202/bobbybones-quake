@@ -437,6 +437,11 @@ class TorchSide:
             self.gs = np.zeros(self.n, bool)
         return lg, zl
 
+    def ticks_next(self):
+        """(W-243) the coming pre() is the brain's tick (its gv one more, a multiple of BEL_L's every): the frame whose pre() reads the
+        item picker's pads (f30_in's pad)"""
+        return (self.gv + 1) % int(self.BEL_L["every"]) == 0
+
     def unread_outputs(self):
         """(W-243) the outputs of the frame's draw post() puts its own value in on every one of his seats: the legs' switch with
         NO_SWITCH, the target where the held draw is on for every seat (draw30.Group unread)"""
@@ -546,7 +551,8 @@ class TorchSeats:
                     pol.gs = pol.gs | gs_[seats]             # (a game's start: the stack's reset)
                     pol.f30_in = dict(A=seat30f.game_arrays(env, seats), yaw=yaw_[seats], pitch=pit_[seats], lost=lost_[seats],
                                       shots=None if shots_ is None else shots_[seats], alive=np.asarray(env.hp[:n])[seats] > 0,
-                                      pad=seat30f.pad_belief(env, seats))   # (3.0g H3: the item picker's pads, his own item belief)
+                                      pad=seat30f.pad_belief(env, seats) if pol.ticks_next() else None)   # (3.0g H3: the item picker's
+                    #                          pads, his own item belief; W-243: read by pre() at the brain's tick only, made for it alone)
         grp = []
         flat = []                                             # (W-230: each statement's inputs flattened once a frame; the server's two
         for i, (seats, pol) in enumerate(self.sides):        # sides share his)
