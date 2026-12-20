@@ -141,7 +141,8 @@ BOARD_SCHEMA = 1
 
 
 RUN_PREFIX = "duel_gru_"
-RELEASED = {"b1.1a": "b1.1"}            # a version released under another name than its run's (owner, 2026-12-09)
+RELEASED = {"b1.1a": "b1.1",           # a version released under another name than its run's (owner, 2026-12-09)
+            "ex_3.0_2": "3.0-rg"}      # the rail specialist, the version "rg" (owner, 2026-12-19, WORKLOG W-234)
 
 
 def version_of(net):

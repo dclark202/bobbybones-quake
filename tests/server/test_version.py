@@ -121,13 +121,13 @@ def rules_and_records(DB, mq, tmp, saves):
     C.check(bot.bot_version() == "3.0d" and sess0 is not None, "the default plays first: {}".format(bot.bot_version()))
     # ---- the welcome
     w = bot.welcome(person)
-    C.check(any("Current bot version" in x and "3.0d" in x for x in w) and any("!version rg" in x and "ex_3.0_2" in x and "rail" in x for x in w),
-            "the welcome names 3.0d and offers !version rg (ex_3.0_2, a rail specialist): {}".format(w[-2:]))
+    C.check(any("Current bot version" in x and "3.0d" in x for x in w) and any("!version rg" in x and "3.0-rg" in x and "rail" in x for x in w),
+            "the welcome names 3.0d and offers !version rg (3.0-rg, a rail specialist): {}".format(w[-2:]))
     # ---- the command's words
     person.told.clear()
     bot.cmd_version(person, ["!version"], None)
     C.check(len(person.told) == 1 and "3.0d" in person.told[0] and "!version default" in person.told[0] and "!version rg" in person.told[0]
-            and "ex_3.0_2" in person.told[0], "!version alone: {}".format(person.told))
+            and "3.0-rg" in person.told[0], "!version alone: {}".format(person.told))
     person.told.clear()
     bot.cmd_version(person, ["!version", "lg"], None)
     C.check(len(person.told) == 1 and person.told[0].startswith("Usage") and bot.choice == "default", "!version lg: {}".format(person.told))
@@ -157,7 +157,7 @@ def rules_and_records(DB, mq, tmp, saves):
     bot.cmd_version(person, ["!version", "rg"], None)
     C.check(bot.choice == "rg" and old_brain.closed and bot.brain is None and not bot.ready,
             "the person in the duel in warmup: switched to rg, the old brain closed, none ready")
-    C.check(any("someone switched Bobby to" in x and "ex_3.0_2" in x for x in said(mq)), "the chat says who switched: {}".format(said(mq)))
+    C.check(any("someone switched Bobby to" in x and "3.0-rg" in x for x in said(mq)), "the chat says who switched: {}".format(said(mq)))
     lines = [json.loads(x) for x in open(os.path.join(sess0, "events.jsonl")).read().splitlines()]
     C.check(lines[-1]["event"] == "end" and lines[-1]["version"] == "3.0d" and bot.sess is None,
             "the session under 3.0d ended, its end line 3.0d ({})".format(lines[-1].get("version")))
@@ -170,11 +170,11 @@ def rules_and_records(DB, mq, tmp, saves):
             "the brain started has rg's save and run ({}, {})".format(nb and nb.save, nb and nb.run))
     C.check(stood and all(c[2:7] == (0, 0, 0, 0, 0) for c in stood), "Bobby stands while it loads: {}".format(stood[:2]))
     frames(bot, mq, 4, 4)
-    C.check(bot.ready and bot.brain is nb and bot.bot_version() == "ex_3.0_2" and bot.P["version"] == "ex_3.0_2",
-            "ready: ex_3.0_2 plays ({})".format(bot.bot_version()))
-    C.check(any("ex_3.0_2^7 is ready" in x for x in said(mq)), "the chat says it is ready: {}".format(said(mq)))
+    C.check(bot.ready and bot.brain is nb and bot.bot_version() == "3.0-rg" and bot.P["version"] == "3.0-rg",
+            "ready: 3.0-rg plays ({})".format(bot.bot_version()))
+    C.check(any("3.0-rg^7 is ready" in x for x in said(mq)), "the chat says it is ready: {}".format(said(mq)))
     w = bot.welcome(person)
-    C.check(any("Current bot version" in x and "ex_3.0_2" in x and "rail specialist" in x for x in w)
+    C.check(any("Current bot version" in x and "3.0-rg" in x and "rail specialist" in x for x in w)
             and any("!version default" in x and "3.0d" in x and "Back to our main bot" in x for x in w),
             "the welcome under rg: {}".format([x for x in w if "version" in x.lower()]))
     # ---- the records under rg
@@ -184,9 +184,9 @@ def rules_and_records(DB, mq, tmp, saves):
     meta = json.load(open(os.path.join(sess1, "meta.json")))
     ev = [json.loads(x) for x in open(os.path.join(sess1, "events.jsonl")).read().splitlines()]
     vers = {e["event"]: e.get("version") for e in ev if "version" in e}
-    C.check(meta["version"] == "ex_3.0_2" and meta["policy"] == "ex_3.0_2" and vers == {"player_stats": "ex_3.0_2", "end": "ex_3.0_2"},
+    C.check(meta["version"] == "3.0-rg" and meta["policy"] == "ex_3.0_2" and vers == {"player_stats": "3.0-rg", "end": "3.0-rg"},
             "the session under rg: meta version {}, policy {}; events {}".format(meta["version"], meta["policy"], vers))
-    C.check(RA.version_of("ex_3.0_2") == "ex_3.0_2" and RA.version_of("duel_gru_3_0d") == "3.0d", "ratings.version_of: ex_3.0_2 kept, 3.0d")
+    C.check(RA.version_of("ex_3.0_2") == "3.0-rg" and RA.version_of("3.0-rg") == "3.0-rg" and RA.version_of("duel_gru_3_0d") == "3.0d", "ratings.version_of: ex_3.0_2 shown as 3.0-rg, 3.0d")
     table = RA.Table() if hasattr(RA, "Table") else None
     if table is not None:
         for net, sc in (("duel_gru_3_0d", [3, 10]), ("ex_3.0_2", [10, 3])):
@@ -197,7 +197,7 @@ def rules_and_records(DB, mq, tmp, saves):
     recs = {}
     for d in (dict(version="3.0d", net="duel_gru_3_0d"), dict(version="ex_3.0_2", net="ex_3.0_2")):
         recs[RA.line_version(d)] = 1
-    C.check(sorted(recs) == ["3.0d", "ex_3.0_2"], "a duel line of each version counts apart: {}".format(sorted(recs)))
+    C.check(sorted(recs) == ["3.0-rg", "3.0d"], "a duel line of each version counts apart: {}".format(sorted(recs)))
     # ---- a map change keeps the choice
     mq.cvars["mapname"] = "aerowalk"
     bot.on_map("aerowalk", "duel")
