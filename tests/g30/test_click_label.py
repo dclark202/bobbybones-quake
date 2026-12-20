@@ -220,7 +220,7 @@ def scripted():
     # 8b. its own level, with its own minibatch floor (f30_click_level_min_frames)
     from teacher.train import settings30
     Ts = settings30.load()
-    lev = CF.Level(1.0, 1e6, dict(aim=Ts.f30_level_min_frames, click=Ts.f30_click_level_min_frames))
+    lev = CF.Level(1.0, 1e6, {k: Ts.f30_level_min_frames if k == "aim" else Ts.f30_click_level_min_frames for k in CF.SIGNALS})
     sc_c = [lev.scale("click", 0.01, 0.04, 3.0) for _ in range(4)]   # (a label 4 x too weak on 3 frames a minibatch: the warm update)
     sc_a = lev.scale("aim", 0.01, 0.04, 3.0)
     m = lev.end_update()

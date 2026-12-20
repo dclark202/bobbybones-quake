@@ -1,5 +1,5 @@
 """(ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2; CLAUDE.md rules 8 and 12) The rockets' row's 13 new columns (game/weapon_rows.py ADD:
-"rocket: ...") and the trigger's three facts after the turn hold what their names say, in scripted scenes of a real game (Campgrounds, one
+"rocket: ..." less the splash spot's five, tests/ex303/test_splash_spot.py) and the trigger's four facts after the turn hold what their names say, in scripted scenes of a real game (Campgrounds, one
 match, side tables on), and read only what his aim sees. Feeds the decision: may the network read them (ex_3.0_3's start)?
 
     python -m tests.ex303.test_columns_ex303
@@ -7,12 +7,12 @@ match, side tables on), and read only what his aim sees. Feeds the decision: may
 Scenes 1 to 5 take his senses' errors out (his sight's error on the place, his read of the speed: they are his senses', tested with them and
 put back in scene 6), so his seen place is the true place as old as his sight delay. Everything they are held against is worked out here.
 
-1. Splash at the crosshair (R1, R2): he stands, the enemy stands 300 to 500 units off, his view on 30 points of the floor and walls around
-   him: R1 x 120 the distance from where the view's line meets the world (traced here) to the enemy's box 1.5 units wider, within 0.5; then
-   the game's own rocket is fired along that view: what it deals him against R2 x 100, within 3 points (the game bursts it on a
-   whole unit, along a view his hand's noise moved; direct hits are left out: R2 is the splash's, and points at an edge). An enemy on the ground: the nine air columns 0 and unknown. The clear line (R12) to where he stands 1.
-2. After the turn: the three facts for a turn and pitch from one of these views to another equal R1 and R2 the row read there, within
-   0.002, and his own splash is 1 less the traced distance / 120.
+1. Along the crosshair (R1, R2): he stands, the enemy stands 300 to 500 units off, his view on 30 points of the floor and walls around
+   him, some of them behind his body: R1 x 120 is 0 where the view's line meets his box before the world (worked out here), else the distance from where it meets the world (traced
+   here) to the enemy's box 1.5 units wider, within 1.5 (the game bursts a rocket on a whole unit); then the game's own rocket is fired along that view: what it deals him against R2 x 100, direct hits
+   too, within 3 points (along a view his hand's noise moved: points at an edge are left out). An enemy on the ground: the nine air columns 0 and unknown. The clear line (R12) to where he stands 1.
+2. After the turn: the four facts for a turn and pitch from one of these views to another equal R1, R2 and the worth of the spot (S5) the row read there,
+   within 0.002, and his own splash is 1 less the traced distance / 120.
 3. An enemy in the air (R4, R5, R8 to R11, R13, R15, R16): launched up and across, the game moving him; on every frame he is seen in the
    air, against his recorded flight: the seconds until he stands again (R8, within two frames), the turn and pitch to the floor point under
    him there (R4, R5 turned back through their scale, within 2 degrees), the landing shot's margin (R15: that time less the rocket's flight
@@ -39,8 +39,9 @@ from tests.f30.test_side_tables import _hidden, _line, null  # noqa: E402
 AIR = ("aim error to the landing point left-right", "aim error to the landing point up-down", "seconds until he lands", "the air shot's margin",
        "his box at the meeting point, half width", "his box at the meeting point, half height", "launched by him", "the landing shot's margin",
        "a clear line to the landing point")
-SEEN = ("splash at the crosshair, distance", "splash at the crosshair, damage", "a clear line to the meeting point")
+SEEN = ("along the crosshair, distance", "along the crosshair, damage", "a clear line to the meeting point")
 HAND = "how long it has been ready"
+SPOT_HERE = ("what the spot under the crosshair is worth",)
 
 
 class Scene:
@@ -112,6 +113,15 @@ class Scene:
         return eye + u * fr * 8192.0, fr * 8192.0
 
 
+def through(a, b, origin, grow):
+    """(here) does the line a -> b pass through a standing player's box at origin, grow units wider"""
+    import numpy as np
+    lo, hi = origin + np.array([-15.0, -15.0, -24.0]) - grow, origin + np.array([15.0, 15.0, 32.0]) + grow
+    d = np.where(np.abs(b - a) < 1e-9, 1e-9, b - a)
+    t = np.sort(np.stack([(lo - a) / d, (hi - a) / d]), 0)
+    return bool(max(t[0].max(), 0.0) <= min(t[1].min(), 1.0))
+
+
 def look(A, p):
     """(here) the view (yaw, pitch, degrees) from the eye of a player standing at A to the point p"""
     import numpy as np
@@ -154,12 +164,14 @@ def splash_scene(E, WR, A, B):
     g = S.g
     rng = np.random.default_rng(3)
     r1, r2, own, after, air_bad, line = [], [], [], [], 0, []
-    hits = n_direct = 0
+    hits = n_direct = n_on = n_edge = 0
     prev = None
     d = (B - A) / np.linalg.norm(B - A)
     side = np.array([-d[1], d[0], 0.0])
     for k in range(30):
         point = B + side * rng.uniform(-110, 110) + d * rng.uniform(-90, 60) + np.array([0, 0, -24.0])
+        if k % 4 == 1:                                       # (at him and just beside him)
+            point = B + side * rng.uniform(-22, 22) + np.array([0, 0, rng.uniform(-20, 28)])
         view = look(A, point)
         if k % 6 == 5:
             view = (view[0] + rng.uniform(-20, 20), rng.uniform(26, 32))        # (at the floor near himself, the enemy still in view)
@@ -167,10 +179,13 @@ def splash_scene(E, WR, A, B):
             S.step(A, B, view=view)
         v, kn = S.read(SEEN)
         at, dist = S.meets(S.eye(), g.yaw[0], g.pitch[0])
-        want = to_box(at, B.astype(np.float64)) / 120.0
-        r1.append(abs(v[0] - min(want, 2.0)) * 120.0 if kn[0] > 0.5 else 999.0)
+        on = [through(S.eye(), at, B.astype(np.float64), m) for m in (-1.0, 1.0)]      # (the line through his box: a unit smaller, a unit wider)
+        want = 0.0 if on[0] else to_box(at, B.astype(np.float64)) / 120.0
+        if on[0] == on[1]:
+            r1.append(abs(v[0] - min(want, 2.0)) * 120.0 if kn[0] > 0.5 else 999.0)
+            n_on += int(on[0])
         line.append((v[2], kn[2]))
-        now = (float(g.yaw[0]), float(g.pitch[0]), float(v[0]), float(v[1]), float(np.clip(1.0 - dist / 120.0, 0, 1)))
+        now = (float(g.yaw[0]), float(g.pitch[0]), float(v[0]), float(v[1]), float(np.clip(1.0 - dist / 120.0, 0, 1)), float(S.read(SPOT_HERE)[0][0]))
         if prev is not None:                                 # 2. a turn from this view to the one before: what the row read there
             for to in (prev, now):
                 f = g.rocket_after(np.array([0]), np.array([(to[0] - now[0] + 180.0) % 360.0 - 180.0]), np.array([to[1] - now[1]]))[0]
@@ -196,19 +211,20 @@ def splash_scene(E, WR, A, B):
             flew = bool(g.ra[0].any())
             S.step(A, B, view=view)
         S.full()
-        if dealt >= 99.5 or edge:                            # (a direct hit, an edge)
-            n_direct += 1
+        if edge or on[0] != on[1]:
+            n_edge += 1
             continue
+        n_direct += int(dealt >= 99.5)
         hits += int(dealt > 0)
         lo, hi = sorted((v[1] * 100.0, v2[1] * 100.0))       # (the row before the shot's frame and after it: the shot left between them)
         r2.append(max(lo - dealt, dealt - hi, 0.0))
-    C.check(max(r1) <= 0.5, "1. R1 on {} views: the distance from the crosshair's point to the enemy's box, largest difference {:.3f} units".format(
-        len(r1), max(r1)))
-    C.check(len(r2) >= 15 and hits >= 8 and max(r2) <= 3.0, "1. R2 against what the game's own rocket dealt along the view: {} rockets ({} with "
-            "splash, {} direct ones or at an edge left out), largest difference {:.2f} points".format(len(r2), hits, n_direct, max(r2)))
+    C.check(max(r1) <= 1.5 and n_on >= 5 and len(r1) - n_on >= 10, "1. R1 on {} views, {} of them through his body: the distance from the rocket's burst to the enemy's box, largest "
+            "difference {:.3f} units".format(len(r1), n_on, max(r1)))
+    C.check(len(r2) >= 15 and hits >= 8 and n_direct >= 4 and max(r2) <= 3.0, "1. R2 against what the game's own rocket dealt along the view: {} rockets ({} hurt him, {} of them "
+            "directly; {} at an edge left out), largest difference {:.2f} points".format(len(r2), hits, n_direct, n_edge, max(r2)))
     C.check(air_bad == 0 and all(x == (1.0, 1.0) for x in line), "1. an enemy on the ground: the nine air columns 0 and unknown (bad {}), the line to "
             "where he stands clear".format(air_bad))
-    C.check(max(after) <= 0.002 and max(own) > 0.1, "2. the three facts after {} turns equal what the row read at that view, and his own splash (up to "
+    C.check(max(after) <= 0.002 and max(own) > 0.1, "2. the four facts after {} turns equal what the row read at that view, and his own splash (up to "
             "{:.2f}) the traced distance's: largest difference {:.4f}".format(len(after), max(own), max(after)))
     return S.bad_rows
 
@@ -321,7 +337,7 @@ def ready_scene(E, WR, A, B):
 def sight_scene(E, WR, A, B):
     """scene 6"""
     import numpy as np
-    NM = tuple(nm[len("rocket: "):] for nm in WR.EX303_COLS)
+    NM = tuple(nm[len("rocket: "):] for nm in WR.EX303_COLS if nm not in WR.ROCKET_SPOT + WR.ROCKET_PLACES)
     view = None
 
     def run(where, error=(0, 0, 0), still=None, vel=None, frames=16):
@@ -349,7 +365,7 @@ def sight_scene(E, WR, A, B):
             "6b. his seen place held still, the true enemy 60 units aside: none of the 13 moves (known {} / {})".format(int(k0.sum()), int(k1.sum())))
     (v2, k2), s2, b5 = run(up, error=across * 40.0, still=up, vel=lift)
     moved = [NM[i] for i in range(13) if abs(v2[i] - v0[i]) > 1e-3]
-    need = ("splash at the crosshair, distance", "aim error to the landing point left-right")
+    need = ("along the crosshair, distance", "aim error to the landing point left-right")
     C.check(s2 and all(nm in moved for nm in need), "6c. his sight error redrawn, the true enemy still: moved {}".format(moved))
     return b1 + b2 + b3 + b4 + b5
 

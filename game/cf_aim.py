@@ -39,7 +39,9 @@ the step judged.
 
 (ex_3.0_3) The rocket launcher, where the run's setting names it (cf_common.set_lessons): every cell by the rocket flown along it
 (cf_rocket.py), kept as the points it deals the enemy (dealt) and himself (own, + cf_rocket.KILL where those kill him), the rocket rows only,
-in their order; its errors are to the enemy's middle where such a rocket meets him. A hit is a rocket that deals him something.
+in their order; its errors are to the enemy's middle where such a rocket meets him. A hit is a rocket that deals him something. A rocket at a
+HIDDEN enemy (KIND_ROCKET_HID: no clear line; cf_rocket.py says which frames) the same, but a cell that deals nothing slopes to the nearest cell
+whose rocket hurts him and does not kill himself (nearest_error): his own middle lies behind the wall.
 
 Kept for each judged frame (cf.cfa[t]): the seats, the weapon, the 61 x 35 grid of hits packed in bits (numpy packbits of the grid read
 row by row, turn bin first; 3.0g G2: a cell with any share hitting), the grid's share that hits (hitp, uint8, 255 x the share: the spread
@@ -65,8 +67,9 @@ FLICK_FRAMES = int(round(FLICK_S / DT))
 PRE_S = 1.0                                                  # (ex_3.0_2) the pre-aim: the last second before a sighting ...
 PRE_FRAMES = int(round(PRE_S / DT))
 PRE_FAR = 500.0                                              # ... beyond this many units (his eye to the enemy's middle at the sighting)
-KIND_USUAL, KIND_FLICK, KIND_PRE, KIND_ROCKET = 0, 1, 2, 3   # (ex_3.0_2) an entry row's kind: today's rule; the rail's flick; the pre-aim;
-#                                                              (ex_3.0_3) the judged rocket
+KIND_USUAL, KIND_FLICK, KIND_PRE, KIND_ROCKET, KIND_ROCKET_HID = 0, 1, 2, 3, 4   # (ex_3.0_2) an entry row's kind: today's rule; the rail's flick;
+#                                                              the pre-aim; (ex_3.0_3) the judged rocket; the same at a hidden enemy
+ROCKET_KINDS = (KIND_ROCKET, KIND_ROCKET_HID)
 SPREAD_W = (MG, SG, HMG)                                     # (3.0g G2) scored by the share of their spread that hits (hitp)
 MG_K = 64                                                    # (3.0g G2) the machine gun spread's angle in this many even steps (the
 #                                                              chance over its two other numbers worked out exactly at each)
@@ -124,6 +127,18 @@ def run_hand(S, cmds, noises, pads, seen_ts, yaw0, pitch0):
     return shot_yaw, pitch, air
 
 
+def nearest_error(et, ep, good):
+    """[k, 61, 35] degrees from each cell to the nearest cell of its row that is `good` [k, 61, 35] bool, by the settled views' turn et [k, 61] and
+    pitch ep [k, 35] (differences of their errors); inf in a row with none"""
+    far = np.float64(1e12)
+    dp2 = (ep[:, :, None] - ep[:, None, :]) ** 2             # [k, 35, 35]
+    along = np.where(good[:, :, None, :], dp2[:, None, :, :], far).min(3)          # [k, 61, 35] the nearest good pitch on each turn row
+    dt = np.abs(et[:, :, None] - et[:, None, :])
+    dt2 = np.minimum(dt, 360.0 - dt) ** 2
+    d2 = (dt2[:, :, :, None] + along[:, None, :, :]).min(2)
+    return np.where(d2 >= far, np.inf, np.sqrt(d2))
+
+
 def cf_aim_scores(entry, q_turn=None, q_pitch=None):
     """(for the learner) each output's score from a judged frame's entry (cf.cfa[t]) and the odds he had: q_turn [k, 61], q_pitch [k, 35]
     (None: even). A turn bin's score is the chance its shot hits with the pitch drawn by his pitch odds, and the same for a pitch bin
@@ -132,7 +147,8 @@ def cf_aim_scores(entry, q_turn=None, q_pitch=None):
     where no cell hits: each cell (i, j) scores - CLOSER x log(1 + hypot(turn row i's error, pitch row j's error) / CURVE_DEG), and a bin
     its cells' scores under the other axis's odds (as a hit's). (ex_3.0_3) A rocket's row (KIND_ROCKET): each cell its rocket's worth, (dw x
     the points dealt - tw x his own points) / 100, less 1 where those kill him (dw, tw: the entry's, his pay's weights on the rocket's damage
-    and on damage taken), and where it deals the enemy nothing the smooth curve as well; a bin its cells under the other axis's odds.
+    and on damage taken), and where it deals the enemy nothing the smooth curve as well; a bin its cells under the other axis's odds. A rocket at a
+    hidden enemy (KIND_ROCKET_HID): the smooth curve's error is to the nearest cell that hurts him without killing himself.
     -> (turn [k, 61], pitch [k, 35]) float64"""
     k = len(entry["seats"])
     hits = np.unpackbits(entry["hits"], axis=1)[:, :NT * NP].reshape(k, NT, NP).astype(np.float64)
@@ -154,12 +170,17 @@ def cf_aim_scores(entry, q_turn=None, q_pitch=None):
         ct = np.where(cv[:, None], np.einsum("kij,kj->ki", cell, q_pitch), ct)
         cp = np.where(cv[:, None], np.einsum("kij,ki->kj", cell, q_turn), cp)
     ct, cp = np.where(none[:, None], ct, st), np.where(none[:, None], cp, sp)
-    rk = np.nonzero(kind == KIND_ROCKET)[0]
+    rk = np.nonzero(np.isin(kind, ROCKET_KINDS))[0]
     if len(rk):
         own = np.asarray(entry["own"]).reshape(-1, NT, NP)
         dealt = np.asarray(entry["dealt"]).reshape(-1, NT, NP).astype(np.float64)
         dw, tw = (np.asarray(entry[nm], np.float64)[rk][:, None, None] for nm in ("dw", "tw"))
-        worth = (dw * dealt - tw * (own & 127)) / 100.0 - (own >= 128) + np.where(dealt > 0, 0.0, cell[rk])
+        miss = cell[rk]
+        h = np.nonzero(kind[rk] == KIND_ROCKET_HID)[0]
+        if len(h):
+            e_ = nearest_error(entry["err_turn"][rk[h]].astype(np.float64), entry["err_pitch"][rk[h]].astype(np.float64), (dealt[h] > 0) & (own[h] < 128))
+            miss[h] = -CLOSER * np.log1p(e_ / CURVE_DEG)
+        worth = (dw * dealt - tw * (own & 127)) / 100.0 - (own >= 128) + np.where(dealt > 0, 0.0, miss)
         ct[rk] = np.einsum("kij,kj->ki", worth, q_pitch[rk])
         cp[rk] = np.einsum("kij,ki->kj", worth, q_turn[rk])
     return ct, cp
@@ -208,7 +229,9 @@ class GameCFAimPart:
         flick = base & clear & rail & ((k_ready <= FLICK_FRAMES) | C.rg_raise)
         lag = np.where(flick, np.maximum(2, k_ready), 2)
         judged = judged | flick
-        rocket = base & clear & (held == RL) & (RL in aim_w) & (k_ready <= READY_LEAD_FRAMES)   # (ex_3.0_3: cf_rocket.py)
+        rocket = base & (held == RL) & (RL in aim_w) & (k_ready <= READY_LEAD_FRAMES)   # (ex_3.0_3: cf_rocket.py)
+        hid = rocket & ~clear & self._cf_hidden_now()
+        rocket = rocket & (clear | hid)
         C.view[t] = dict(eye1=self._eye(rec.state_sub1)[:n].astype(np.float32), yaw_start=s0["yaw"], seen_t=s0["seen_t"],
                          en1=rec.state_sub1[enemy, :3].astype(np.float32),
                          en_duck=np.asarray(self.duck)[enemy].copy(), pitch_start=s0["pitch"],
@@ -235,7 +258,7 @@ class GameCFAimPart:
             leave = t + np.maximum(2, k_ready)
             for L in np.unique(leave[rocket]):
                 C.settle_rocket.setdefault(int(L) + FLIGHT_FRAMES - 1, []).append(
-                    (t, int(L), dict(seats=np.nonzero(rocket & (leave == L))[0], hand=hs)))
+                    (t, int(L), dict(seats=np.nonzero(rocket & (leave == L))[0], hand=hs, hid=hid[rocket & (leave == L)])))
         C.hand.pop(t - SHOT_RING, None)
         # (ex_3.0_2) the pre-aim's candidates: the rail or the rocket launcher in his hand, the enemy not noticed in his view and the line
         # to him not clear (the in-sight label's frames are the others), not strafe jumping; judged once a sighting comes (_cf_pre_end)
@@ -417,6 +440,17 @@ class GameCFAimPart:
                        np.asarray(entry.get("kind", np.zeros(len(entry["seats"]), np.uint8)))[q],
                        np.asarray(entry.get("lag", np.full(len(entry["seats"]), 2, np.uint8)))[q])
         del k
+
+    def _cf_drop_pre(self, t0, seats):
+        """(ex_3.0_3) the pre-aim's rows of these seats taken out of frame t0's entry: the flown rocket judges the frame"""
+        E = self.cf.cfa.get(t0)
+        if E is None or not len(seats):
+            return
+        gone = np.isin(E["seats"], seats) & (E["kind"] == KIND_PRE)
+        if gone.any():                                       # (dealt, own, apart hold the rockets' rows alone: no pre-aim row is among them)
+            for nm in E:
+                if nm not in ("dealt", "own", "apart"):
+                    E[nm] = E[nm][~gone]
 
     def _cf_write(self, t0, seats, weapon, eye, target, cy, cp, hits, hitp, kind, lag, rocket=None):
         """rows of frame t0's entry (cf.cfa[t0]) written: the grid of hits and its share, the settled rows' errors to the target point

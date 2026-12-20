@@ -162,6 +162,13 @@ class GameInputsPart:
         self._delay_history_frames = self.react_frames + FOCUS_LOSS + 1
         delays = (delay_frames if self.focus_on else np.broadcast_to(np.asarray(reaction_frames, np.int64), (n_seats,)))
         self.sight_delay_frames = np.asarray(delays, np.int64).copy()   # (W-128: how old his seen place is this frame, frames: the weapon rows)
+        # (ex_3.0_3, DEVIATIONS.md 36) his reading of the enemy's speed is never newer than his sight of him, for a seat whose PREDICTS_ENEMY_RIGHT is on:
+        # on a frame his focus is spent the place is a frame older than vel_frames, and the speed told one frame of an enemy no longer in view
+        self.vel_age_frames = np.where(self.predicts(np.arange(n_seats)), np.maximum(self.sight_delay_frames, self.vel_frames), self.vel_frames)
+        older = np.nonzero(self.vel_age_frames > self.vel_frames)[0]
+        if len(older):
+            enemy_vel = np.array(enemy_vel)
+            enemy_vel[older] = _hist_pick(self.opp_hist, 2, np.maximum(0, len(self.opp_hist) - 1 - self.vel_age_frames[older]), older)
         self._sight_delay_rows = np.clip(self._delay_history_frames - 1 - np.asarray(delays, np.int64), 0, self._delay_history_frames - 1)
         self._sm_note(enemy, reaction_frames, focus_pick if self.focus_on else None)
         enemy_vel = self._vel_percept(enemy_vel)
@@ -314,8 +321,10 @@ class GameInputsPart:
         if brain_future is None or len(brain_future) < n_seats:
             return out
         has_answer = np.asarray(getattr(self, "brain_ok", np.zeros(n_seats, bool)), bool)[:n_seats].astype(np.float32)
-        # (F.yaw is in radians already: the old game turned these places by his yaw read as degrees, and so does this)
-        turn_rad = np.radians(np.asarray(F.yaw, np.float64)[:n_seats])
+        # (F.yaw is in radians already: the old game turned these places by his yaw read as degrees, about a right angle wrong; right for a seat whose
+        # PREDICTS_ENEMY_RIGHT is on, DEVIATIONS.md 36)
+        yaw_rad = np.asarray(F.yaw, np.float64)[:n_seats]
+        turn_rad = np.where(self.predicts(np.arange(n_seats)), yaw_rad, np.radians(yaw_rad))
         turn_cos, turn_sin = np.cos(turn_rad), np.sin(turn_rad)
         eye64 = np.asarray(F.eye, np.float64)[:n_seats]
         for step in range(3):

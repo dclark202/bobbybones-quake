@@ -36,6 +36,7 @@ def learner_block(ctx):
         UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay),
         RAIL_FAR_PAY=float(ctx.a.rail_far_pay),            # (ex_3.0_3) his far-rail bonus, the run's rail_far_pay (the same)
         PREDICTS_ENEMY_RIGHT=bool(ctx.a.predicts_enemy_right),   # (ex_3.0_3) his predictions of the enemy, the run's predicts_enemy_right (the same)
+        SEES_ENEMY_RIGHT=bool(ctx.a.sees_enemy_right),       # (ex_3.0_3) his senses and memory of the enemy, the run's sees_enemy_right (the same)
     )
 
 
@@ -139,13 +140,14 @@ def league_layout(w_group, w_match, share):
 
 def his_values(ctx):
     """(3.0d-rr; ex_3.0_2) his seats' own per-player values the run names: NO_LG (no_lg), DMG_W (dmg_w), UNOWNED_IN_PAY (unowned_in_pay),
-    (ex_3.0_3) RAIL_FAR_PAY (rail_far_pay), PREDICTS_ENEMY_RIGHT (predicts_enemy_right)"""
+    (ex_3.0_3) RAIL_FAR_PAY (rail_far_pay), PREDICTS_ENEMY_RIGHT (predicts_enemy_right), SEES_ENEMY_RIGHT (sees_enemy_right)"""
     return dict(NO_LG=bool(ctx.a.no_lg), DMG_W=str(ctx.a.dmg_w), UNOWNED_IN_PAY=str(ctx.a.unowned_in_pay),
-                RAIL_FAR_PAY=float(ctx.a.rail_far_pay), PREDICTS_ENEMY_RIGHT=bool(ctx.a.predicts_enemy_right))
+                RAIL_FAR_PAY=float(ctx.a.rail_far_pay), PREDICTS_ENEMY_RIGHT=bool(ctx.a.predicts_enemy_right),
+                SEES_ENEMY_RIGHT=bool(ctx.a.sees_enemy_right))
 
 
 def his_seats_no_lg(ctx):
-    """(3.0d-rr; ex_3.0_2) the run's no_lg, dmg_w, unowned_in_pay and (ex_3.0_3) rail_far_pay and predicts_enemy_right (his_values) laid over every
+    """(3.0d-rr; ex_3.0_2) the run's no_lg, dmg_w, unowned_in_pay and (ex_3.0_3) rail_far_pay, predicts_enemy_right and sees_enemy_right (his_values) laid over every
     seat of every worker (the league's odd seats then take their opponent's own block, which lays its own values over them,
     at the first draw: pre_rollout); the start save's own values must be the run's (a save keeps its own: CLAUDE.md rule 10), else the
     trainer refuses to start"""
@@ -167,9 +169,9 @@ def his_seats_no_lg(ctx):
 
 def lesson_weapons(a):
     """(ex_3.0_3) the weapons each lesson judges, the run's lesson_aim_weapons, lesson_click_weapons, lesson_preaim_weapons ("rl, sg": weapons'
-    names, comma separated; "": none) -> (aim, click, preaim) lists of names"""
+    names, comma separated; "": none), and lesson_hidden_rockets -> (aim, click, preaim: lists of names; hidden: bool)"""
     return tuple([w.strip() for w in str(x).split(",") if w.strip()] for x in (a.lesson_aim_weapons, a.lesson_click_weapons,
-                                                                              a.lesson_preaim_weapons))
+                                                                              a.lesson_preaim_weapons)) + (bool(a.lesson_hidden_rockets),)
 
 
 def send_lessons(ctx):
@@ -179,8 +181,9 @@ def send_lessons(ctx):
         p.send(("lessons", lesson_weapons(ctx.a)))
     for p in ctx.pipes:
         p.recv()
-    print("lessons: the aim lesson judges {}; the fire-now-or-wait lesson {}; the out-of-sight aim lesson {}".format(
-        *(", ".join(w) or "none" for w in lesson_weapons(ctx.a))), flush=True)
+    aim, click, pre, hidden = lesson_weapons(ctx.a)
+    print("lessons: the aim lesson judges {}; the fire-now-or-wait lesson {}; the out-of-sight aim lesson {}; rockets at a hidden enemy in the first two: {}".format(
+        *(", ".join(w) or "none" for w in (aim, click, pre)), "yes, level {}".format(ctx.a.lesson_hidden_level) if hidden else "no"), flush=True)
 
 
 def setup_league(ctx):
@@ -189,9 +192,9 @@ def setup_league(ctx):
     w_off, is_odd, league, ctx.LEAGUE_M0 = league_layout(ctx.w_group[:a.workers], ctx.w_match[:a.workers], a.league_share)
     assert w_off[-1] == ctx.N, (w_off[-1], ctx.N)
     ctx.w_off, ctx.is_odd, ctx.league = w_off, is_odd, league
-    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}, DMG_W {!r}, UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, PREDICTS_ENEMY_RIGHT {}".format(
+    print("league: {} of {} matches ({:.0%} of each worker's, league_share {}); his seats' NO_LG {}, DMG_W {!r}, UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, PREDICTS_ENEMY_RIGHT {}, SEES_ENEMY_RIGHT {}".format(
         int((league & is_odd).sum()), int(len(league) // 2), float((league & is_odd).sum()) / max(1, len(league) // 2), a.league_share,
-        bool(a.no_lg), str(a.dmg_w), str(a.unowned_in_pay), float(a.rail_far_pay), bool(a.predicts_enemy_right)), flush=True)
+        bool(a.no_lg), str(a.dmg_w), str(a.unowned_in_pay), float(a.rail_far_pay), bool(a.predicts_enemy_right), bool(a.sees_enemy_right)), flush=True)
     his_seats_no_lg(ctx)
     send_lessons(ctx)
     ctx.n_groups, ctx.NP = int(sum(ctx.w_match[:a.workers])), int(w_off[a.workers])

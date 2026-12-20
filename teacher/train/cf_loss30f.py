@@ -58,6 +58,10 @@ g30_mem_cap x the usual pay's apart from the aim label's (ppo_epoch30._memory_ca
 along his real view on this frame, not firing the next rocket he really fired within one reload (32 frames), what that very one dealt when it
 burst, 0 where none came, less the rocket time lost while he waited; the damage he took meanwhile is not charged.
 
+(ex_3.0_3) ROCKETS AT A HIDDEN ENEMY (lesson_hidden_rockets; game/cf_rocket.py): both labels' rows on frames with no clear line to him are signals of their
+own, "aim_hidden" and "click_hidden": the same terms, each levelled apart (lesson_hidden_level in place of f30_level), gated, capped and held to its own cap
+on his memory, so the many frames in view do not drown them nor the other way round; the aim's budget stops both aim signals.
+
 THE EVERY-FRAME PART'S LESSON (3d): its hit answer of the held weapon against "a shot now would hit", taken from the aim label's grid at the
 cell he played (judged frames), binary cross entropy. Its inputs are detached (side30f.SidePart.efp): its gradient stays in the part (his
 memory gets none from it). x f30_efp_w. It is not a signal on his play and is not levelled. (3.0g G3's worth answer, taught from the
@@ -68,7 +72,7 @@ import os
 import torch
 import torch.nn.functional as F
 
-SIGNALS = ("aim", "click")
+SIGNALS = ("aim", "click", "aim_hidden", "click_hidden")
 TURN_J, PITCH_J = 3, 4
 FIRE_J = 5                                                   # (3.0g-nc, the click label) the fire output: value 0 "do not fire", 1 "fire"
 HOLD_V, FIRE_V = 0, 1                                        # (move_aim.FIRE_ON: the value the triggers add to)
@@ -111,11 +115,11 @@ def _curve_consts():
 
 
 def _rocket_consts():
-    """(ex_3.0_3) the rocket's rows' kind and the flag of a cell whose own splash kills him: cf_aim.KIND_ROCKET, cf_rocket.KILL"""
+    """(ex_3.0_3) the rocket's rows' two kinds and the flag of a cell whose own splash kills him: cf_aim.KIND_ROCKET, KIND_ROCKET_HID, cf_rocket.KILL"""
     import cf_common  # noqa: F401
     import cf_aim
     import cf_rocket
-    return int(cf_aim.KIND_ROCKET), int(cf_rocket.KILL)
+    return int(cf_aim.KIND_ROCKET), int(cf_aim.KIND_ROCKET_HID), int(cf_rocket.KILL)
 
 
 # ---------------------------------------------------------------------------------------------------------------- the pieces
@@ -133,23 +137,41 @@ def ev_grad(P, v):
 
 
 ROCKET_CHUNK = 2048                                          # (rows of 61 x 35 cells worked out at once: the card's memory)
+NEAREST_CHUNK = 256                                          # (the same for nearest_error's 61 x 61 x 35 a row)
 
 
-def rocket_scores(R, et, ep, qt, qp):
+def nearest_error(et, ep, good):
+    """game/cf_aim.py nearest_error in torch: [k, 61, 35] degrees from each cell to the nearest `good` cell of its row (1e6 in a row with none)"""
+    far, out = 1e12, []
+    for i in range(0, len(et), NEAREST_CHUNK):
+        a, b, g = et[i:i + NEAREST_CHUNK], ep[i:i + NEAREST_CHUNK], good[i:i + NEAREST_CHUNK]
+        dp2 = (b[:, :, None] - b[:, None, :]) ** 2
+        along = torch.where(g[:, :, None, :], dp2[:, None, :, :], torch.full((), far, dtype=b.dtype, device=b.device)).amin(3)
+        dt = (a[:, :, None] - a[:, None, :]).abs()
+        dt2 = torch.minimum(dt, 360.0 - dt) ** 2
+        out.append((dt2[:, :, :, None] + along[:, None, :, :]).amin(2).clamp(max=far).sqrt())
+    return torch.cat(out)
+
+
+def rocket_scores(R, et, ep, qt, qp, hidden=None):
     """(ex_3.0_3) the rocket launcher's rows of cf_aim.cf_aim_scores in torch: R dict(dealt, own [k, 61, 35] uint8 the points each cell's
     rocket deals the enemy and himself (own + cf_rocket.KILL where those kill him), dw, tw [k] his pay's weights on them), et, ep the
-    errors, qt, qp his odds -> (turn [k, 61], pitch [k, 35]): a cell is worth (dw x dealt - tw x own) / 100, less 1 where his own splash
-    kills him, and where it deals nothing the smooth curve - CLOSER x log(1 + error / CURVE_DEG) as well; a bin its cells under the other
-    axis's odds"""
+    errors, qt, qp his odds, hidden [k] bool (None: none) the rows at a hidden enemy -> (turn [k, 61], pitch [k, 35]): a cell is worth (dw x dealt - tw x own) / 100, less 1 where his own splash
+    kills him, and where it deals nothing the smooth curve - CLOSER x log(1 + error / CURVE_DEG) as well (a hidden enemy's row: the error to the nearest
+    cell that hurts him without killing himself); a bin its cells under the other axis's odds"""
     closer, _, _, _ = _cf_aim_consts()
     curve_deg, _, _ = _curve_consts()
-    _, kill = _rocket_consts()
+    _, _, kill = _rocket_consts()
     dt = qt.dtype
     ts, ps = [], []
     for i in range(0, len(et), ROCKET_CHUNK):
         s = slice(i, i + ROCKET_CHUNK)
         own, dealt = R["own"][s], R["dealt"][s].to(dt)
-        miss = -closer * torch.log1p(torch.hypot(et[s].to(dt)[:, :, None], ep[s].to(dt)[:, None, :]) / curve_deg)
+        err = torch.hypot(et[s].to(dt)[:, :, None], ep[s].to(dt)[:, None, :])
+        if hidden is not None and bool(hidden[s].any()):
+            h = hidden[s]
+            err[h] = nearest_error(et[s][h].to(dt), ep[s][h].to(dt), (dealt[h] > 0) & (own[h] < kill))
+        miss = -closer * torch.log1p(err / curve_deg)
         w = (R["dw"][s].to(dt)[:, None, None] * dealt - R["tw"][s].to(dt)[:, None, None] * (own & (kill - 1)).to(dt)) / 100.0
         w = w - (own >= kill).to(dt) + torch.where(dealt > 0, torch.zeros_like(miss), miss)
         ts.append(torch.einsum("kij,kj->ki", w, qp[s]))
@@ -166,13 +188,14 @@ def aim_scores(hits, et, ep, qt, qp, kind=None, rocket=None):
     closer, cdeg, _, _ = _cf_aim_consts()
     st = torch.einsum("kij,kj->ki", hits, qp)
     sp = torch.einsum("kij,ki->kj", hits, qt)
+    et_, ep_ = et, ep                                        # (signed: the settled views' places against each other, nearest_error)
     et, ep = et.abs(), ep.abs()
     none = hits.flatten(1).amax(1) == 0
     ct = -closer * (torch.hypot(et, ep.min(1, keepdim=True).values) / cdeg).clamp(max=1.0)
     cp = -closer * (torch.hypot(ep, et.min(1, keepdim=True).values) / cdeg).clamp(max=1.0)
     if kind is not None:
         curve_deg, k_usual, _ = _curve_consts()
-        rk = kind == _rocket_consts()[0]
+        rk = (kind == _rocket_consts()[0]) | (kind == _rocket_consts()[1])
         cv = (kind != k_usual) & ~rk
         if bool(cv.any()):
             cell = -closer * torch.log1p(torch.hypot(et[:, :, None], ep[:, None, :]) / curve_deg)
@@ -180,7 +203,7 @@ def aim_scores(hits, et, ep, qt, qp, kind=None, rocket=None):
             cp = torch.where(cv[:, None], torch.einsum("kij,ki->kj", cell, qt.to(cell.dtype)).to(cp.dtype), cp)
     out_t, out_p = torch.where(none[:, None], ct, st), torch.where(none[:, None], cp, sp)
     if kind is not None and bool(rk.any()):
-        rt, rp = rocket_scores(rocket, et[rk], ep[rk], qt[rk], qp[rk])
+        rt, rp = rocket_scores(rocket, et_[rk], ep_[rk], qt[rk], qp[rk], hidden=kind[rk] == _rocket_consts()[1])
         out_t[rk], out_p[rk] = rt.to(out_t.dtype), rp.to(out_p.dtype)
     return out_t, out_p
 
@@ -212,11 +235,13 @@ class Level:
     so far (at most scale_max). At each update's end (end_update) its whole-update measure m = level x U / S sets the multiplier of the
     updates after: the warm update's m, then the smaller of it and each later update's (it may only fall). A minibatch with fewer frames is
     left unscaled (1) and counted. Kept on ctx, saved in the run folder (f30_level.json) after every update, so a resume continues it.
-    min_frames: one floor for every signal, or {signal: floor} (3.0g-nc: the click label's own, f30_click_level_min_frames)"""
+    level: one for every signal, or {signal: its own} (ex_3.0_3: the hidden enemy's, lesson_hidden_level); min_frames: one floor for every signal, or
+    {signal: floor} (3.0g-nc: the click label's own, f30_click_level_min_frames)"""
     FILE = "f30_level.json"
 
     def __init__(self, level, scale_max, min_frames):
-        self.level, self.smax = float(level), float(scale_max)
+        self.level = {k: float(level[k] if isinstance(level, dict) else level) for k in SIGNALS}
+        self.smax = float(scale_max)
         self.minf = ({k: float(min_frames[k]) for k in SIGNALS} if isinstance(min_frames, dict)
                      else {k: float(min_frames) for k in SIGNALS})
         self.st = {k: dict(s=None, U=0.0, S=0.0, n=0, updates=0, measured=None) for k in SIGNALS}
@@ -230,14 +255,14 @@ class Level:
         e["S"] += float(ns)
         e["n"] += 1
         if e["s"] is None:                                   # (the warm update: the update so far)
-            return min(self.level * e["U"] / max(e["S"], 1e-30), self.smax), True
+            return min(self.level[name] * e["U"] / max(e["S"], 1e-30), self.smax), True
         return e["s"], True
 
     def end_update(self):
         """the update's whole measure sets the multiplier of the next (the warm one's, then only falling) -> {name: (measured, in force)}"""
         out = {}
         for k, e in self.st.items():
-            m = min(self.level * e["U"] / max(e["S"], 1e-30), self.smax) if e["n"] else None
+            m = min(self.level[k] * e["U"] / max(e["S"], 1e-30), self.smax) if e["n"] else None
             if m is not None:
                 e["s"] = m if e["s"] is None else min(e["s"], m)
             e["measured"] = m
@@ -314,16 +339,17 @@ def _bound(acc, lev, name, gg, gu, frames, gated, cap):
     return gl * c
 
 
-def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
-    """the aim's term on one minibatch (see the module's note). X: the minibatch's pieces (ppo_epoch30.f30_pieces): P (the turn's and the
+def signal_loss(a, ctx, X, acc, lev, stop=(False, False), name="aim"):
+    """the aim's term on one minibatch (see the module's note): the judged rows of signal `name` ("aim"; (ex_3.0_3) "aim_hidden": the rockets at a hidden
+    enemy, rows of their own, X["rows"][name]). X: the minibatch's pieces (ppo_epoch30.f30_pieces): P (the turn's and the
     pitch's odds), A, hm1 (masks), wgt, wsum, a_lp (dpg/dlp), r (the played values' ratios), the judged rows (rows["aim"]), the aim's add
     recomputed from his memory (adds["aim"]); lev the level's running averages (Level) -> the surrogate loss"""
     clip, cap = float(ctx.clip), float(a.f30_cap)
     wn = X["wgt"] / X["wsum"]
     total = X["wgt"].new_zeros(())
-    rows = X["rows"]["aim"]
+    rows = X["rows"].get(name)
     if rows is None:
-        acc.add("aim", 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
+        acc.add(name, 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
         acc.ran = (False, False)
         return total
     t_, i_ = rows["t"], rows["i"]
@@ -350,17 +376,18 @@ def signal_loss(a, ctx, X, acc, lev, stop=(False, False)):
     run = torch.cat([torch.full((nt,), not stop[0], device=gu_all.device),   # so U and S of the level are the same outputs' when one
                      torch.full((Pp.shape[-1],), not stop[1], device=gu_all.device)]).to(gu_all.dtype)   # has stopped)
     gu = gu_all * (mk > 0)[..., None] * run
-    out = _bound(acc, lev, "aim", gg, gu, float((mk > 0).sum()), float(((mk > 0) & ~(okt & okp)).sum()), cap)
+    out = _bound(acc, lev, name, gg, gu, float((mk > 0).sum()), float(((mk > 0) & ~(okt & okp)).sum()), cap)
     acc.ran = (bool(float(out[..., :nt].norm()) > 0.0), bool(float(out[..., nt:].norm()) > 0.0))
-    acc.aim_grad["c2c"] += float(out.norm())
-    acc.aim_grad["ppo"] += float(gu_all.norm())
-    acc.aim_grad["n"] += 1
+    if name == "aim":
+        acc.aim_grad["c2c"] += float(out.norm())
+        acc.aim_grad["ppo"] += float(gu_all.norm())
+        acc.aim_grad["n"] += 1
     return total - (out * X["adds"]["aim"]).sum()
 
 
 def efp_lesson(a, X):
     """3d: the every-frame part's own lesson (see the module's note): its hit answer -> (loss, readouts: the hit's summed BCE and frames).
-    (ex_3.0_3) A rocket's row teaches 1 where the rocket along his played view damages the enemy and 0 where it does not, never its worth"""
+    (ex_3.0_3; not the rows at a hidden enemy: those are only the frames where some rocket would hurt him) A rocket's row teaches 1 where the rocket along his played view damages the enemy and 0 where it does not, never its worth"""
     efp = X["efp"]                                            # [T, n, 9, 1] with its gradient (inputs detached)
     out = {}
     lh = efp.new_zeros(())
@@ -390,10 +417,12 @@ DT_S = 0.025                                                 # (a frame, seconds
 
 def click_rows(ctx, u):
     """the update's rows of the click label: the instant weapons' (instant_click_rows) and (ex_3.0_3) the rocket launcher's
-    (rocket_wait_rows), one lesson of the fire output -> (rows: t, seat, vf, vh, weapon, None where none; readouts, the rockets' under
-    "rl")"""
+    (rocket_wait_rows), one lesson of the fire output -> (rows: t, seat, vf, vh, weapon, hid (a rocket's row at a hidden enemy), None where none; readouts,
+    the rockets' under "rl")"""
     rows, rd = instant_click_rows(ctx, u)
     rr, rd["rl"] = rocket_wait_rows(ctx, u)
+    if rows is not None:
+        rows["hid"] = torch.zeros(len(rows["t"]), dtype=torch.bool)
     if rows is not None and rr is not None:
         rows = {k: torch.cat([rows[k], rr[k]]) for k in rows}
     return (rr if rows is None else rows), rd
@@ -417,23 +446,30 @@ def rocket_worth(R, pfx, dw, tw):
     return (dw * R[pfx + "dealt"].double() - tw * R[pfx + "own"].double()) / 100.0 - R[pfx + "kill"].double()
 
 
+def _belief_s():
+    import cf_common  # noqa: F401
+    import cf_rocket
+    return float(cf_rocket.BELIEF_S)
+
+
 NEAR_UNITS = 500.0                                           # (game/cf_rocket.py NEAR_UNITS, checked in rocket_wait_rows)
 
 
-def rocket_time(S, mine):
+def rocket_time(S, mine, hidden=False):
     """(ex_3.0_3, card section 3, "less the rocket time lost") measured on the rollout's own rockets S (rocket_shots; mine: his learner
     seats'): the average worth of those he fired in view (clear line) within 500 units, and the share of those after which his rocket came
     ready again with the enemy still in view within 500 units -> dict(shots, worth, again, a_reload: their product, what a reload's wait
-    costs; 0 with no such rocket)"""
+    costs; 0 with no such rocket). hidden: the same of those he fired at a hidden enemy (no clear line, believed under 2.5 s ago, within 500 units),
+    after which the enemy was still in view or hidden and believed there; never under 0 (a time that is worth less than nothing is not a gain of waiting)"""
     out = dict(shots=0, worth=0.0, again=0.0, a_reload=0.0)
     if S is None:
         return out
-    near = mine & (S["view"] > 0.5) & (S["dist"] <= NEAR_UNITS)
+    near = mine & (S["dist"] <= NEAR_UNITS) & (((S["view"] < 0.5) & (S["belief_s"] < _belief_s())) if hidden else (S["view"] > 0.5))
     done, told = near & S["burst"].bool(), near & S["again_done"].bool()
     if bool(done.any()) and bool(told.any()):
         w = float(rocket_worth(S, "", S["dw"].double(), S["tw"].double())[done].mean())
-        g = float(S["again"].bool()[told].double().mean())
-        out.update(shots=int(done.sum()), worth=w, again=g, a_reload=w * g)
+        g = float(S["again_hid" if hidden else "again"].bool()[told].double().mean())
+        out.update(shots=int(done.sum()), worth=w, again=g, a_reload=max(w * g, 0.0) if hidden else w * g)
     return out
 
 
@@ -443,7 +479,9 @@ def rocket_wait_rows(ctx, u):
     within 15 degrees of the meeting point, the floor under it or the landing point) and what the learner stored of them -> (rows as
     click_rows', readouts). A row is taught where his click trigger was asked with the rockets in hand, his fire choice was live, he did not
     fire and its window has closed (a rollout's end leaves it unfinished: not taught). vf the judged rocket along his real view; vh the next
-    rocket he really fired within the reload, what it dealt (0: none came), less frames waited / 32 of rocket_time's a_reload"""
+    rocket he really fired within the reload, what it dealt (0: none came), less frames waited / 32 of rocket_time's a_reload. The rows at a hidden enemy
+    (hid; game/cf_rocket.py, "A HIDDEN ENEMY") the same, with rocket_time's of his rockets at a hidden enemy; their readouts apart, under "hidden"
+    (wasted: the rows where a rocket now would have dealt him nothing)"""
     import cf_common  # noqa: F401
     import cf_rocket
     if float(cf_rocket.NEAR_UNITS) != NEAR_UNITS:
@@ -451,40 +489,48 @@ def rocket_wait_rows(ctx, u):
     L = u.F30L or {}
     R, S = L.get("wait_rows"), L.get("rocket_shots")
     mine_s = (u.b_w.cpu()[S["t"].long(), S["seat"].long()] > 0) if S is not None else None
-    lost = rocket_time(S, mine_s)
-    rd = dict(cand=0, fired=0, rows=0, time=lost)
+    lost = {h: rocket_time(S, mine_s, hidden=h) for h in (False, True)}
+    rd = dict(cand=0, fired=0, rows=0, time=lost[False], hidden=dict(cand=0, fired=0, rows=0, time=lost[True]))
     if R is None:
         return None, rd
     t_, s_ = R["t"].long(), R["seat"].long()
+    hid = R["hid"].bool()
     asked, live, act, mine = _asked(u, t_, s_, torch.zeros_like(t_))   # (0: the rocket launcher)
     fired, came, ok = R["fired"].bool(), R["came"].bool(), R["ok"].bool()
     dw, tw = R["dw"].double(), R["tw"].double()
     vf = rocket_worth(R, "now_", dw, tw)
     then = rocket_worth(R, "then_", dw, tw)
-    vh = torch.where(came, then, torch.zeros_like(then)) - R["k"].double() / float(cf_rocket.WAIT_FRAMES) * lost["a_reload"]
+    reload_ = torch.where(hid, lost[True]["a_reload"], lost[False]["a_reload"]).double()
+    vh = torch.where(came, then, torch.zeros_like(then)) - R["k"].double() / float(cf_rocket.WAIT_FRAMES) * reload_
     base = mine & asked & live
     open_ = base & (act == HOLD_V) & ~fired
     lab = open_ & ok
+    p = None
     lp = getattr(u, "LPJ_PX", None)                          # his chance to fire, at the played weights (the log-chance of what was played)
     if lp is not None:
         p = lp[..., FIRE_J].float().cpu()[t_, s_].exp().double()
         p = torch.where(act == HOLD_V, 1.0 - p, p)
-        m = base & (act < 2)
-        rd.update(p_fire=float(p[m].mean()) if bool(m.any()) else None,
-                  p_fire_over_99=float((p[m] > 0.99).double().mean()) if bool(m.any()) else None)
-    f_ = mine & fired & ok
-    n = int(lab.sum())
-    rd.update(cand=int((mine & ~fired).sum()), fired=int((mine & fired).sum()), not_fired=int(open_.sum()), cut=int((open_ & ~ok).sum()),
-              locked=int((mine & asked & ~live).sum()), rows=n)
-    if bool(f_.any()):                                       # (the judged rocket on the frames he fired, against what that rocket dealt)
-        rd["honest"] = dict(n=int(f_.sum()), judged=float(vf[f_].mean()), real=float(then[f_].mean()),
-                            judged_dealt=float(R["now_dealt"][f_].double().mean()), real_dealt=float(R["then_dealt"][f_].double().mean()))
-    if not n:
+    for of, g in ((~hid, rd), (hid, rd["hidden"])):          # (the readouts: the frames in view; those of a hidden enemy)
+        m = base & (act < 2) & of
+        if p is not None:
+            g.update(p_fire=float(p[m].mean()) if bool(m.any()) else None,
+                     p_fire_over_99=float((p[m] > 0.99).double().mean()) if bool(m.any()) else None)
+        f_, l_ = mine & fired & ok & of, lab & of
+        g.update(cand=int((mine & ~fired & of).sum()), fired=int((mine & fired & of).sum()), not_fired=int((open_ & of).sum()),
+                 cut=int((open_ & ~ok & of).sum()), locked=int((mine & asked & ~live & of).sum()), rows=int(l_.sum()))
+        if bool(f_.any()):                                   # (the judged rocket on the frames he fired, against what that rocket dealt)
+            g["honest"] = dict(n=int(f_.sum()), judged=float(vf[f_].mean()), real=float(then[f_].mean()),
+                               judged_dealt=float(R["now_dealt"][f_].double().mean()), real_dealt=float(R["then_dealt"][f_].double().mean()))
+        if bool(l_.any()):
+            now, wait = vf[l_], vh[l_]
+            g.update(v_fire=float(now.mean()), v_wait=float(wait.mean()), wait_better=float((wait > now).double().mean()),
+                     fire_better=float((wait < now).double().mean()), none_came=float((~came[l_]).double().mean()), frames_waited=float(R["k"][l_].double().mean()))
+            waste = l_ & (R["now_dealt"] <= 0)               # (a rocket now would have dealt him nothing)
+            if bool(waste.any()):
+                g["wasted"] = dict(rows=int(waste.sum()), v_fire=float(vf[waste].mean()), v_wait=float(vh[waste].mean()))
+    if not bool(lab.any()):
         return None, rd
-    now, wait = vf[lab], vh[lab]
-    rd.update(v_fire=float(now.mean()), v_wait=float(wait.mean()), wait_better=float((wait > now).double().mean()),
-              none_came=float((~came[lab]).double().mean()), frames_waited=float(R["k"][lab].double().mean()))
-    return dict(t=t_[lab], seat=s_[lab], vf=now.float(), vh=wait.float(), weapon=torch.zeros(n, dtype=torch.long)), rd
+    return dict(t=t_[lab], seat=s_[lab], vf=vf[lab].float(), vh=vh[lab].float(), weapon=torch.zeros(int(lab.sum()), dtype=torch.long), hid=hid[lab]), rd
 
 
 def instant_click_rows(ctx, u):
@@ -534,16 +580,17 @@ def instant_click_rows(ctx, u):
     return rows, rd
 
 
-def click_loss(a, ctx, X, acc, lev, rd=None):
+def click_loss(a, ctx, X, acc, lev, rd=None, name="click"):
     """(3.0g-nc) the click label's term on one minibatch (see the module's note). X: the minibatch's pieces (ppo_epoch30.f30_pieces): P
     (the fire output's odds, P[FIRE_J]), A, hm1, wgt, wsum, a_lp, r, the labelled rows of these seats (rows["click"]: t, i, vf, vh), the fire
-    output's scores recomputed under the gradient (adds["click"]); rd: the readout's sums (his p_fire on the rows; None: not counted)
+    output's scores recomputed under the gradient (adds["click"]); name: the signal, its rows X["rows"][name] ((ex_3.0_3) "click_hidden": the rockets' rows at
+    a hidden enemy); rd: the readout's sums (his p_fire on the rows; None: not counted)
     -> the surrogate loss"""
     clip, cap = float(ctx.clip), float(a.f30_cap)
     total = X["wgt"].new_zeros(())
-    rows = X["rows"].get("click")
+    rows = X["rows"].get(name)
     if rows is None:
-        acc.add("click", 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
+        acc.add(name, 0.0, 0.0, 0.0, 1.0, False, False, 0.0, 0.0)
         return total
     wn = X["wgt"] / X["wsum"]
     t_, i_ = rows["t"], rows["i"]
@@ -561,7 +608,7 @@ def click_loss(a, ctx, X, acc, lev, rd=None):
     on = (mk > 0)
     gg = G * (okf & on)[..., None].to(G.dtype)
     gu = usual_grad(X["a_lp"], P.detach(), Af, X["hm1"][FIRE_J]) * on[..., None].to(G.dtype)
-    out = _bound(acc, lev, "click", gg, gu, float(on.sum()), float((on & ~okf).sum()), cap)
+    out = _bound(acc, lev, name, gg, gu, float(on.sum()), float((on & ~okf).sum()), cap)
     if rd is not None:
         rd["p_fire"] += float(Pr[:, FIRE_V].sum())
         rd["p_n"] += float(len(t_))

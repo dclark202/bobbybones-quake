@@ -1,14 +1,14 @@
 # ex_3.0_3's own file (docs/exploiters/ex_3.0_3.md, the card; WORKLOG.csv W-226, W-227): the rocket exploiter. ex_3.0_2's start, its weapon rows
-# widened for the rockets' inputs (their readers at zero: at update 0 he plays as 3.0d's end but for the corrected aim point), his pay moved from the rail to the rockets,
+# widened for the rockets' inputs (their readers at zero: at update 0 he plays as 3.0d's end but for the corrected inputs about the enemy), his pay moved from the rail to the rockets,
 # the rockets' two lessons, the weapon chooser's bound; sparring against 3.0d's end frozen in every match. How to start and stop it:
 # START.md beside this file. The trainer's other values are settings/train30.toml's, the game's settings/game.toml's (CLAUDE.md rule 6: no
-# game setting here; dmg_w, unowned_in_pay, rail_far_pay and predicts_enemy_right are his network's own per-player values, written into his saves).
+# game setting here; dmg_w, unowned_in_pay, rail_far_pay, predicts_enemy_right and sees_enemy_right are his network's own per-player values, written into his saves).
 
 [run]
 name = "duel_gru_ex_3_0_3"                # the run folder: data/runs/duel_gru_ex_3_0_3 (outside git)
-start = "data/runs/start_ex303_from_30d"  # teacher/train/make_start_ex303.py: ex_3.0_2's start, its weapon-row readers widened to 66 columns (the 13
-#                                           rocket columns and their known flags at zero), the triggers' facts after the turn to 8, the chooser's bound,
-#                                           its player block's DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY and PREDICTS_ENEMY_RIGHT as below; opt.pt, metrics.jsonl (3.0d's record),
+start = "data/runs/start_ex303_from_30d"  # teacher/train/make_start_ex303.py: ex_3.0_2's start, its weapon-row readers widened to 71 columns (the 18
+#                                           rocket columns and their known flags at zero), the triggers' facts after the turn to 9, the chooser's bound,
+#                                           its player block's DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY, PREDICTS_ENEMY_RIGHT and SEES_ENEMY_RIGHT as below; opt.pt, metrics.jsonl (3.0d's record),
 #                                           control_30d_end.pt; snapshots/ holds one file, anchor_30d_end.pt: the league's one opponent
 updates = 250                             # the card (the owner's word, W-226) ...
 until = "2026-12-01 00:00"                # ... or this local time ("YYYY-MM-DD HH:MM"): START TIME PLUS THE RUN'S LENGTH, set at the start. A
@@ -38,13 +38,19 @@ unowned_in_pay = "lg"                     # (the card, section 1, as ex_3.0_2) t
 #                                           his; he owns, holds and fires it as any weapon. The start save's own must equal it
 rail_far_pay = 0.0                        # (the card, section 1) his seats' RAIL_FAR_PAY: no far-rail bonus, no loss for being hit by one. The start
 #                                           save's own must equal it
-predicts_enemy_right = true               # (the card, section 2; DEVIATIONS.md 34, 35) his seats' PREDICTS_ENEMY_RIGHT: every input that tells where the
+predicts_enemy_right = true               # (the card, section 2; DEVIATIONS.md 34 to 36) his seats' PREDICTS_ENEMY_RIGHT: every input that tells where the
 #                                           enemy he sees will be reads the enemy's path (game/enemy_ahead.py): the aim points, the floor point,
 #                                           the rail when it is ready, the distance in half a second; 3.0d's seats keep their own (off). The
 #                                           start save's own must equal it
+sees_enemy_right = true                   # (the card, section 2; DEVIATIONS.md 36) his seats' SEES_ENEMY_RIGHT: what he senses of the enemy now and
+#                                           remembers of him: the old place forgotten when the enemy's death is told him, nothing noted while he is
+#                                           dead himself, a crouched enemy's height, the lightning on him, the reach to the enemy's box; 3.0d's
+#                                           seats keep their own (off). The start save's own must equal it
 lesson_aim_weapons = "rl, mg, sg, hmg, g" # (the card, sections 3 and 5) the weapons the aim lesson judges: the rockets in, the rail out
 lesson_click_weapons = "rl, sg"           # (the same) the fire-now-or-wait lesson: the rockets' and the shotgun's; the rail out
 lesson_preaim_weapons = "rl"              # (the same) the pre-aim lesson: the rockets'; the rail out
+lesson_hidden_rockets = true              # (the card, section 3, "The same two lessons for a hidden enemy") both rocket lessons judge an enemy behind a wall too
+lesson_hidden_level = 1.0                 # (the same) the weight of those frames, levelled apart from the frames in view
 rocket_fire_ent = 0.5                     # (the card, section 3) the entropy bonus on his fire output while the rocket in his hand can fire: 0.5 x ent_coef
 #                                           (0.005), the weapon key's weight
 f30_click_pull = 0.001                    # (as ex_3.0_2) the click trigger's pull toward its start

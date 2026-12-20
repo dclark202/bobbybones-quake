@@ -9,18 +9,21 @@ the same methods in the same order:
                                                      (side30f.pack); A the game's arrays of the seats (game_arrays), yaw / pitch his view
                                                      as the game's truth row holds it (view_of)
     R.after_step(alive, game_start, lost_now)        after the step: the stack he was short by
-    R.tick(net, sb, tin, ah_L, yaw, trk)             at the brain's tick: its answers held for the fill until the next tick
+    R.tick(net, sb, tin, ah_L, pose, trk)            at the brain's tick: its answers held for the fill until the next tick; pose [n, 4] his place and
+                                                     yaw at it (teacher/btoken.py pose_from_env, pose_from_aux: the truth row's numbers)
     R.h2_seat(pad, names), R.lever_seat()            the item picker's seat numbers by its layout's names (pad: the game's pad_belief,
                                                      pad_belief() below; 3.0g H3) and the lever's (fill30f)
     R.end_life(gone)                                 a death or a game's end: the brain's answers are no longer known in this life
-    R.next_answer()                                  (ex_3.0_2) after the network's step: the brain's next-appearance answer, handed to
-                                                     the game (its brain_next_in) for the next frame's weapon rows
+                                                     (SeatRunner(n, forgets=True), his SEES_ENEMY_RIGHT: nor read by the picker and the lever)
+    R.next_answer()                                  (ex_3.0_2) after the network's step: the brain's next-appearance answer and (ex_3.0_3) its places for the enemy
+                                                     now and in half a second, handed to the game (its brain_next_in) for the next frame's weapon rows
 
 What the drivers give it is read from the game by the functions below (game_arrays, view_of, shots_of, lost_now, died_of, pad_belief),
 so a
 driver adds no computation of its own. Nothing here draws a random number. Moved here from rollout_step30.Side30f (stage S5) unchanged in its numbers."""
 import numpy as np
 
+from teacher import btoken as btoken_
 from teacher import fill30f as fill30f_
 from teacher import tracker as tracker_                      # (numpy at module level: the trainer's workers import this module, which
 #                                                              never import torch at module level; side30f's torch is imported in tables())
@@ -31,13 +34,16 @@ SHOT_ARRAY = "fr_shot"                                       # (game/fair_record
 
 class SeatRunner:
     """per seat: the brain's last answers (fill30f.answers / tracker_answers), whether they are known in this life, his yaw at that tick,
-    the stack he was short by [n]"""
+    the stack he was short by [n]. forgets: his SEES_ENEMY_RIGHT (DEVIATIONS.md 36): at a life's end the tracker's answers held for the item
+    picker and the lever are 0 until the brain's next tick; the margin of the life that ended is still read by the stack he was short by"""
 
-    def __init__(self, n):
-        self.n = int(n)
+    def __init__(self, n, forgets=False):
+        self.n, self.forgets = int(n), bool(forgets)
+        self.ended, self.margin = np.zeros(self.n, bool), np.zeros(self.n)   # (a life ended since the last step; the margin held then)
         self.short = np.zeros(self.n)
         self.known = np.zeros(self.n, bool)
         self.yaw_tick = np.zeros(self.n)
+        self.pos_tick, self.age = np.zeros((self.n, 3)), 0     # (his place at the brain's tick; the frames since it)
         self.ans = None
         self.trk = np.zeros((self.n, len(tracker_.OUTS)))
         self.trk_x = np.zeros((self.n, len(tracker_.OUTS30F)))
@@ -45,13 +51,19 @@ class SeatRunner:
 
     def end_life(self, gone):
         """a death or a round's end: the brain's answers are no longer known in this life"""
-        self.known &= ~np.asarray(gone, bool)
+        gone = np.asarray(gone, bool)
+        self.known &= ~gone
+        if self.forgets and gone.any():
+            self.margin = np.where(gone & ~self.ended, np.asarray(self.trk_x, np.float64)[:, tracker_.X_MARGIN], self.margin)
+            self.ended = self.ended | gone
+            self.trk, self.trk_x = (np.where(gone[:, None], 0.0, x) for x in (self.trk, self.trk_x))
 
     def tables(self, A, yaw_now, pitch_now, tables, x=None, x_names=None):
         """the frame's tables as the network reads them (side30f.pack), the brain's placeholders filled from its last answers
         (fill30f.fill) on copies of the game's arrays A (wrows, wrows_add, wrows_known, erows, erows_known, sit, sit_known)"""
         import situation as SI_                              # (the game's: every driver has game/ on its path)
         from teacher import side30f as side30f_
+        self.age += 1                                        # (once a frame, before the network's step)
         sit, sk = np.array(A["sit"], np.float64), np.array(A["sit_known"], np.float64)
         er, ek = np.array(A["erows"], np.float64), np.array(A["erows_known"], np.float64)
         if self.ans is not None:
@@ -62,7 +74,7 @@ class SeatRunner:
                    erows_known=ek.astype(np.float32), sit=self.sit, sit_known=self.sit_known)
         return side30f_.pack(src, tables, x=x, x_names=x_names)
 
-    def tick(self, net, sb, tin, ah_L, yaw, trk_mod):
+    def tick(self, net, sb, tin, ah_L, pose, trk_mod):
         """the brain ticked: its answers held for the fill until the next tick"""
         if not hasattr(net.ahead, "both") or not hasattr(trk_mod, "both"):
             raise ValueError("a 3.0f network's seat runner fills the block from the brain's new readouts (S4b): its save holds no widened "
@@ -71,22 +83,41 @@ class SeatRunner:
         self.trk, self.trk_x = fill30f_.tracker_answers(trk_mod, tin)
         ans.update(trk=self.trk, trk_x=self.trk_x)
         self.ans = ans
-        self.yaw_tick = np.asarray(yaw, np.float64).copy()
+        pose = np.asarray(pose, np.float64)
+        self.yaw_tick, self.pos_tick, self.age = pose[:, 3].copy(), pose[:, :3].copy(), 0
         self.known[:] = True
 
     def next_answer(self):
         """(ex_3.0_2) the brain's answer of where the enemy next appears, as held from its last tick, for the game (its brain_next_in: the
         weapon rows' "where he appears" columns): d [n, 3] the readout's direction (fill30f's ax[:, 5:8], his facing at the tick), yaw_tick
         [n], dist [n] its distance in half a second (thousands of units: |ax[:, 0:3]|, as the block's "his distance in half a second"),
-        known [n] (answered in this life). Every driver hands it to the game after the network's step (rule 9)"""
+        known [n] (answered in this life). Every driver hands it to the game after the network's step (rule 9). (ex_3.0_3, for the splash spot of a
+        hidden enemy, game/splash_spot.py) now [n, 3] the place its tracker (net.track) gives the enemy at the tick, half [n, 3] its place for him half a
+        second after it, in the map's units; sd [n, 2] the spread across each gives itself; age [n] the frames since the tick. The half second's
+        place is two answers of the readout ahead, each counted by how sure it is of itself (1 / its spread squared): its own answer for half a
+        second, and halfway from the place now to its answer for one second. (3.0d's end never learnt the first: it answers his own place with a
+        spread of 800 units until the run has taught it; alone it would put the enemy on himself)"""
         if self.ans is None:
-            return dict(d=np.zeros((self.n, 3)), yaw_tick=np.zeros(self.n), dist=np.zeros(self.n), known=np.zeros(self.n, bool))
-        ax = np.asarray(self.ans["ahead_x"], np.float64)[:self.n]
-        return dict(d=ax[:, 5:8].copy(), yaw_tick=self.yaw_tick.copy(), dist=np.linalg.norm(ax[:, 0:3], axis=1), known=self.known.copy())
+            return no_answer(self.n)
+        from teacher import ahead as ahead_                  # (torch: not at module level, see above)
+        ax, tk = (np.asarray(self.ans[k], np.float64)[:self.n] for k in ("ahead_x", "track"))
+        place, sd = [], []
+        a1 = np.asarray(self.ans["ahead"], np.float64)[:self.n, 0:5]   # (the readout ahead's first horizon: one second)
+        for o, ls in ((tk, btoken_.TRK_LS["ls_xy"]), (ax, ahead_.LS_XY), (a1, ahead_.LS_XY)):
+            x, y = btoken_._turn(self.yaw_tick, o[:, 0] * 1000.0, o[:, 1] * 1000.0)   # (forward, left, up in his facing at the tick -> the map)
+            place.append(self.pos_tick + np.stack([x, y, o[:, 2] * 1000.0], 1))
+            sd.append(np.exp(btoken_._squash(o[:, 3], *ls)) * 1000.0)
+        between, sd_b = (place[0] + place[2]) / 2.0, (sd[0] + sd[2]) / 2.0
+        w = (sd_b ** 2 / (sd_b ** 2 + sd[1] ** 2))[:, None]   # (the half second's own answer's share)
+        return dict(d=ax[:, 5:8].copy(), yaw_tick=self.yaw_tick.copy(), dist=np.linalg.norm(ax[:, 0:3], axis=1), known=self.known.copy(),
+                    now=place[0], half=place[1] * w + between * (1.0 - w), sd=np.stack([sd[0], sd[1] * w[:, 0] + sd_b * (1.0 - w[:, 0])], 1),
+                    age=np.full(self.n, float(self.age)))
 
     def after_step(self, alive, game_start, lost_now):
         """after the network's step: the stack he was short by (fill30f.short_step)"""
-        self.short = fill30f_.short_step(self.short, lost_now, self.trk_x[:, tracker_.X_MARGIN] * tracker_.STACK_U, alive, game_start)
+        margin = np.where(self.ended, self.margin, self.trk_x[:, tracker_.X_MARGIN])
+        self.ended = np.zeros(self.n, bool)
+        self.short = fill30f_.short_step(self.short, lost_now, margin * tracker_.STACK_U, alive, game_start)
 
     def h2_seat(self, pad, names):
         """the item picker's seat numbers by its layout's names (names: L["x30f_seat"]); pad [n, 6] the big three's pads from his own item
@@ -95,6 +126,12 @@ class SeatRunner:
 
     def lever_seat(self):
         return fill30f_.lever_seat(self.short, self.sit, self.sit_known, self.trk_x)
+
+
+def no_answer(n):
+    """next_answer() of n seats whose brain has not answered"""
+    return dict(d=np.zeros((n, 3)), yaw_tick=np.zeros(n), dist=np.zeros(n), known=np.zeros(n, bool), now=np.zeros((n, 3)), half=np.zeros((n, 3)),
+                sd=np.zeros((n, 2)), age=np.zeros(n))
 
 
 class _Src:

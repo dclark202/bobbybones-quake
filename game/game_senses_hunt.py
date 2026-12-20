@@ -346,6 +346,7 @@ class GameSensesHuntPart:
             q_[0][done] = False
         self._es_set(done, slice(None), spawn=True)
         _events.keeper(self).clear(done)                     # (W-101) a new round: the lists of what they perceived start empty
+        self._rocket_round(np.asarray(done, bool))           # (ex_3.0_3) the rockets' clocks start again (game/rocket_row.py)
         self._fr_round(done)                                 # (3.0f S1) the fair records of the enemy's weapons start empty (game/fair_records.py)
 
     # ---- B-257: the enemy's stack, believed (see EN_STACK)

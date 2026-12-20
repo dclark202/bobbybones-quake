@@ -84,7 +84,9 @@ class TrendMemory:
         self.since[who, slot] = 0.0
         return closing, none_
 
-    def forget(self, seat, slot_of_seat, mates):
-        """a new life of `seat`: he remembers no sound, and the others of his group remember none of his"""
-        self.since[seat] = NO_SOUND
+    def forget(self, seat, slot_of_seat, mates, his=True):
+        """a new life of `seat`: he remembers no sound (his; not where only others are told of his death), and `mates` of his group remember none of
+        his"""
+        if his:
+            self.since[seat] = NO_SOUND
         self.since[np.asarray(mates, np.int64), slot_of_seat] = NO_SOUND

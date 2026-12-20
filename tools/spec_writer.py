@@ -341,10 +341,12 @@ def f30_parts(G, S, T, val):
              SF.WIDTHS["read"], SF.WIDTHS["mem"], SF.WIDTHS["efp"], SF.WIDTHS["chooser"],
              ", ".join(G.WEAPONS[w] for w in SF.CLICK), SF.HAND_O, SF.HAND_O + SF.HAND_D, SF.CHOOSER_BOUND, SF.CHOOSER_BOUND,
              2 * SF.CHOOSER_BOUND, val("chooser_cost")), "",
-         "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers; xin at zero) are given by "
+         "The item picker's item facts ({}; head2.xinp at zero) and the fight lever's fight facts ({} numbers: the {} of his own inputs {}, then "
+         "{} of the seat runner's: {}; xin at zero) are given by "
          "the one seat runner (teacher/seat30f.py: the stack he was short by; the brain's answers; the big three's pads from his own item "
          "belief, the game's pad_belief, never the truth; 3.0g-nc deleted the price of a missing weapon).".format(
-             ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS) + "; " + ", ".join(H2N.X30F_SEAT), len(FN.X30F_SEAT)), "",
+             ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS) + "; " + ", ".join(H2N.X30F_SEAT), len(H2N.X30F_OBS) + len(FN.X30F_SEAT),
+             len(H2N.X30F_OBS), ", ".join("{}: {}".format(*x) for x in H2N.X30F_OBS), len(FN.X30F_SEAT), ", ".join(FN.X30F_SEAT)), "",
          "### 3.0f: the brain's new readouts and its shot count (the card's section 4)", "",
          "The tracker's new outputs ({}), the readout ahead's ({}: his place in half a second; where he next appears and its chance "
          "within 2 s), trained on the simulator's truth, cut from the game's losses; the brain reads the count of the enemy's shots he "
@@ -401,6 +403,10 @@ def card18(G):
         L.append("| {} | {} | {} (from {}) | {} |".format(j, cell(nm), cell(desc), cell(src), ", ".join("{:.4g}".format(v) for v in vals)))
     for j, (nm, desc) in enumerate(WR.LIVE):
         L.append("| {} | {} | {} | |".format(WR.N_FIXED + j, cell(nm), cell(desc)))
+    L += ["", "The columns added to each row for a seat whose SIDE_TABLES is on (game/weapon_rows.py ADD, wrows_add: 3.0f's, ex_3.0_2's rail and "
+          "out-of-sight ones, ex_3.0_3's rocket ones), each with its known flag:", "", "| Column | Name | Holds |", "|---|---|---|"]
+    for j, (nm, desc) in enumerate(WR.ADD):
+        L.append("| {} | {} | {} |".format(WR.WIDTH + j, cell(nm), cell(desc)))
     L += ["", "The trigger's facts after the turn (W-128; game/weapon_rows.py after_turn on game/game_hand.py shot_view_change: the game's "
           "own hand code without its noise, on a copy of his hand's state, gives how far his view will have moved when a shot fired this "
           "frame leaves: the frame's yaw turn x its first substep's share, the end pitch):", "",

@@ -56,6 +56,7 @@ class CFState:
         self.fcd0 = z((R, n), np.float32)                    # the last shot's lock at the frame's start (fire_cd: a switch waits it out)
         self.vis0 = z((R, n), b)                             # the enemy noticed in his view at the frame's start (his senses: visible)
         self.fast0 = z((R, n), b)                            # strafe jumping at the frame's start: in the air, ground speed over 330
+        self.bt0 = z((R, n), np.float32)                     # (ex_3.0_3) how old his belief of the enemy is at the frame's start, seconds
         self.clear = z((R, n), b)                            # the line from his eye to the enemy's middle clear at the frame's end
         self.taken_e = z((R, n), np.float32)                 # the damage the enemy dealt him this frame
         self.rg_raise = np.zeros(n, b)                       # the rail being raised: switched to since it last could fire
@@ -88,17 +89,21 @@ class GameCFCommonPart:
     # lesson_preaim_weapons), given by set_lessons; as it stands here, those of ex_3.0_2. With the rocket launcher in "aim" and "click" those
     # lessons fly the judged rocket (cf_rocket.py); with the rail in "aim" its flick (cf_aim.py)
     cf_lesson_w = dict(aim=(RG, MG, SG, HMG, G), click=(RG, SG), preaim=(RG, RL))
+    cf_hidden = False                                        # (ex_3.0_3) lesson_hidden_rockets: the rockets' two lessons for a hidden enemy too
 
-    def set_lessons(self, aim, click, preaim):
+    def set_lessons(self, aim, click, preaim, hidden=False):
         """(ex_3.0_3) the weapons each lesson judges from now on, by their names (WEAPONS: "rl", "rg", ...); a name a lesson cannot judge is
-        refused -> the weapons as numbers"""
+        refused; hidden: the rockets' aim and fire-now-or-wait lessons judge an enemy he has no clear line to as well (cf_rocket.py), refused
+        where the rocket launcher is in neither -> the weapons as numbers"""
         out = {}
         for nm, given in (("aim", aim), ("click", click), ("preaim", preaim)):
             w = tuple(WEAPONS.index(x) for x in given)
             if len(set(w)) != len(w) or any(x not in LESSON_W[nm] for x in w):
                 raise ValueError("the lesson {!r} cannot judge {}: it judges some of {}".format(nm, given, [WEAPONS[x] for x in LESSON_W[nm]]))
             out[nm] = w
-        self.cf_lesson_w = out
+        if hidden and not (RL in out["aim"] and RL in out["click"]):
+            raise ValueError("lesson_hidden_rockets needs the rocket launcher in the aim lesson and in the fire-now-or-wait lesson")
+        self.cf_lesson_w, self.cf_hidden = out, bool(hidden)
         return out
 
     def cf_live(self):
@@ -135,6 +140,7 @@ class GameCFCommonPart:
         C.held0[r], C.cool0[r] = self.weapon[:n], self.cool[:n]
         C.fcd0[r] = np.asarray(self.fire_cd[:n], np.float32)
         C.vis0[r] = np.asarray(self.visible[:n], bool)
+        C.bt0[r] = np.asarray(getattr(self, "v02_bt_now", np.full(n, 99.0)), np.float32)[:n]
         st_ = self.state[:n]
         C.fast0[r] = (np.hypot(st_[:, 3], st_[:, 4]) > FAST_SPEED) & (st_[:, 6] < 0.5)   # (the rollout's air_fast: worker30._build_delta)
         C.alive0[r], C.en_alive0[r] = alive, alive[enemy]

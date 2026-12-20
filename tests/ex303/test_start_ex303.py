@@ -8,7 +8,7 @@ enemy, does he play as 3.0d's end to the bit with them off, and do they, on, cha
 1. policy.pt: every entry but the model, the side config, the movement-and-aim config and the player block ex_3.0_2's start's to the bit;
    every weight but the seven row readers and the six trigger weights on the facts after the turn equal to the bit, and one new one, the
    chooser's bound 1.5; each widened weight its old columns in their names' places to the bit, every new column zero; the names the game's
-   66 and 8; it loads strictly and through the checks' player with its side part on.
+   71 and 9; it loads strictly and through the checks' player with its side part on.
 2. The block: ex_3.0_2's start's with DMG_W "rl 1.5, rg 1, lg 0, ...", RAIL_FAR_PAY 0 and PREDICTS_ENEMY_RIGHT true, nothing else changed; the checks' reader reads so.
 3. opt.pt: ex_3.0_2's start's but for two states of zeros padded to the widened weights' shapes; the copied files its bytes; snapshots/
    holds anchor_30d_end.pt alone, the control's bytes.
@@ -41,15 +41,21 @@ ARC = ("the aim point is known", "inside the reach")          # (the grenade's: 
 INSTANT = ("rg", "lg", "mg", "sg", "hmg", "g")
 
 
+PLACE = ("the enemy's place known", "the enemy's distance against the reach", "inside the reach", "the aim point is known", "crosshair on the point",
+         "expected damage of a hit", "a hit would kill")
+ENEMY_GROUPS = ("enemy", "dodge", "lead", "grenade arc", "where the brain expects the enemy", "splash places", "what he knows of the enemy", "weapon choice")
+
+
 def may(k):
-    """a column that PREDICTS_ENEMY_RIGHT may change, the enemy in view (k: what differs, its weapon or group, its column)"""
+    """a column that the two values of his senses (PREDICTS_ENEMY_RIGHT, SEES_ENEMY_RIGHT) may change (k: what differs, its weapon or group, its
+    column): what tells of the enemy; and the clock of his goal, which read below 0 in its first 100 ms"""
     table, who, col = (tuple(k) + (None, None))[:3]
     if table == "group":
-        return who in ("lead", "grenade arc") or (who == "rocket aim" and (col.startswith(("floor point", "wall by him")) or col in (
-            "backstop: against the enemy", "backstop: splash on him")))
+        return who in ENEMY_GROUPS or (who == "rocket aim" and (col.startswith(("floor point", "wall by him")) or col in (
+            "backstop: against the enemy", "backstop: splash on him"))) or (who, col) == ("intention", "seconds since chosen")
     if table == "wrows":
-        return (who in INSTANT and col in AIM) or (who in ("rl", "pg") and col in AIM + FLY + ("the floor under the meeting point",)) or (
-            who == "gl" and col in AIM + FLY + ARC) or (who == "rl" and col in FLOOR)
+        return col in PLACE or (who in INSTANT and col in AIM) or (who in ("rl", "pg") and col in AIM + FLY + ("the floor under the meeting point",)) or (
+            who == "gl" and col in AIM + FLY + ARC) or (who == "rl" and col in FLOOR + ("the floor point is known",))
     if table == "waim":
         return True
     if table == "wrows_add":
@@ -88,7 +94,7 @@ def lead_child(main_root, dst, mp, mode, work):
     G = CheckGame(mp, 8, 9, os.path.join(dst, "policy.pt"), os.path.join(dst, "control_30d_end.pt"))
     env = G.env
     n, his = env.n, np.arange(0, env.n, 2)
-    env.set_seat_values(his, {"PREDICTS_ENEMY_RIGHT": mode == "on"})
+    env.set_seat_values(his, {"PREDICTS_ENEMY_RIGHT": mode == "on", "SEES_ENEMY_RIGHT": False})   # (what the second changes: tests/ex303/test_enemy_senses.py)
     tape_p = os.path.join(work, mp + "_tape.pkl")
     tape = [] if mode == "record" else pickle.load(open(tape_p, "rb"))
     names = ("brain_in", "brain_next_in")
@@ -246,13 +252,13 @@ def main():
     ma_a, ma_b = dict(a["move_aim"]), dict(b["move_aim"])
     v3a, v3b = dict(ma_a.pop("v3")), dict(ma_b.pop("v3"))
     af_a, af_b = list(ma_a.pop("after")), list(ma_b.pop("after"))
-    C.check(same(ma_a, ma_b) and v3a.pop("row") == 106 and v3b.pop("row") == 132 and v3b.pop("chooser_bound") == 1.5 and same(v3a, v3b)
-            and af_b == list(WR.AFTER_COLUMNS) and af_b[:5] == af_a and len(af_b) == 8,
-            "1. the movement-and-aim config: the row width 106 -> 132, the facts after the turn 5 -> 8, the chooser's bound 1.5, nothing else")
+    C.check(same(ma_a, ma_b) and v3a.pop("row") == 106 and v3b.pop("row") == 142 and v3b.pop("chooser_bound") == 1.5 and same(v3a, v3b)
+            and af_b == list(WR.AFTER_COLUMNS) and af_b[:5] == af_a and len(af_b) == 9,
+            "1. the movement-and-aim config: the row width 106 -> 142, the facts after the turn 5 -> 9, the chooser's bound 1.5, nothing else")
     sa, sb = dict(a["side"]), dict(b["side"])
     ta, tb = dict(sa.pop("tables")), dict(sb.pop("tables"))
     old, new = ta.pop("row"), tb.pop("row")
-    C.check(same(sa, sb) and same(ta, tb) and list(new) == list(WR.TABLE_COLUMNS) and len(new) == 66 and set(old) <= set(new),
+    C.check(same(sa, sb) and same(ta, tb) and list(new) == list(WR.TABLE_COLUMNS) and len(new) == 71 and set(old) <= set(new),
             "1. the side config: the row names the game's {} (the start's {} among them), nothing else changed".format(len(new), len(old)))
     ma, mb = a["model"], b["model"]
     wide = MK2.ROW_READERS + MK.AFTER_READERS
@@ -272,8 +278,8 @@ def main():
                     k, tuple(wa.shape), tuple(wb.shape), len(fresh)))
     for k in MK.AFTER_READERS:
         wa, wb = ma[k], mb[k]
-        C.check(wb.shape[-1] == wa.shape[-1] + 3 and torch.equal(wb[..., :-3], wa) and float(wb[..., -3:].abs().max()) == 0.0,
-                "1. {}: {} -> {}; the rocket's three facts after the turn at zero".format(k, tuple(wa.shape), tuple(wb.shape)))
+        C.check(wb.shape[-1] == wa.shape[-1] + 4 and torch.equal(wb[..., :-4], wa) and float(wb[..., -4:].abs().max()) == 0.0,
+                "1. {}: {} -> {}; the rocket's four facts after the turn at zero".format(k, tuple(wa.shape), tuple(wb.shape)))
     net, _, _ = PC.load(b)
     C.check(net.plays_f30() and net.move_aim.v3.bound == 1.5,
             "1. policy.pt loads strictly into its own network (policy_check.load); its 3.0f parts play, its chooser bounded at 1.5")
@@ -282,28 +288,28 @@ def main():
 
     # ---- 2. the block
     diff = {k: (a["player"].get(k), b["player"].get(k)) for k in set(a["player"]) | set(b["player"]) if a["player"].get(k) != b["player"].get(k)}
-    C.check(diff == {"DMG_W": (a["player"]["DMG_W"], MK.DMG_W), "RAIL_FAR_PAY": (None, 0.0), "PREDICTS_ENEMY_RIGHT": (None, True)},
+    C.check(diff == {"DMG_W": (a["player"]["DMG_W"], MK.DMG_W), "RAIL_FAR_PAY": (None, 0.0), "PREDICTS_ENEMY_RIGHT": (None, True), "SEES_ENEMY_RIGHT": (None, True)},
             "2. the block's differences from ex_3.0_2's start's: {}".format(diff))
     _, lst = save30.statement_of(b, "policy.pt")
     blk = save30.player_flat(save30.player_block(save30.record_of(b), lst)[0])
     W = WT.weapon_weights(blk["DMG_W"])
     C.check(list(W) == [1.5, 1, 0, 1, 1, 1, 1, 1, 1] and float(blk["RAIL_FAR_PAY"]) == 0.0 and blk["NO_LG"] is False
-            and blk["PREDICTS_ENEMY_RIGHT"] is True
+            and blk["PREDICTS_ENEMY_RIGHT"] is True and blk["SEES_ENEMY_RIGHT"] is True
             and list(WT.weapon_set(blk["UNOWNED_IN_PAY"])) == [False, False, True] + [False] * 6,
-            "2. the checks' reader: DMG_W {} (the game's weapon order), RAIL_FAR_PAY {}, UNOWNED_IN_PAY {!r}, NO_LG {}, PREDICTS_ENEMY_RIGHT {}".format(
-                list(W), blk["RAIL_FAR_PAY"], blk["UNOWNED_IN_PAY"], blk["NO_LG"], blk["PREDICTS_ENEMY_RIGHT"]))
+            "2. the checks' reader: DMG_W {} (the game's weapon order), RAIL_FAR_PAY {}, UNOWNED_IN_PAY {!r}, NO_LG {}, PREDICTS_ENEMY_RIGHT {}, SEES_ENEMY_RIGHT {}".format(
+                list(W), blk["RAIL_FAR_PAY"], blk["UNOWNED_IN_PAY"], blk["NO_LG"], blk["PREDICTS_ENEMY_RIGHT"], blk["SEES_ENEMY_RIGHT"]))
     _, lst = save30.statement_of(a, "policy.pt")
     blk = save30.player_flat(save30.player_block(save30.record_of(a), lst)[0])
-    C.check(float(blk["RAIL_FAR_PAY"]) == 0.2 and blk["PREDICTS_ENEMY_RIGHT"] is False, "2. a save made before them (ex_3.0_2's start) is read with "
-            "RAIL_FAR_PAY 0.2 and PREDICTS_ENEMY_RIGHT false, the game it had")
+    C.check(float(blk["RAIL_FAR_PAY"]) == 0.2 and blk["PREDICTS_ENEMY_RIGHT"] is False and blk["SEES_ENEMY_RIGHT"] is False, "2. a save made before them (ex_3.0_2's start) is read with "
+            "RAIL_FAR_PAY 0.2, PREDICTS_ENEMY_RIGHT and SEES_ENEMY_RIGHT false, the game it had")
 
     # ---- 3. the files
     oa, ob = (torch.load(os.path.join(d, "opt.pt"), weights_only=False, map_location="cpu") for d in (src, dst))
     moved = [i for i in oa["state"] if not same(oa["state"][i], ob["state"].get(i))]
-    ok = all(tuple(ob["state"][i][k].shape) == tuple(oa["state"][i][k].shape)[:-1] + (oa["state"][i][k].shape[-1] + 3,)
+    ok = all(tuple(ob["state"][i][k].shape) == tuple(oa["state"][i][k].shape)[:-1] + (oa["state"][i][k].shape[-1] + 4,)
              and float(ob["state"][i][k].abs().sum()) == 0.0 for i in moved for k in ("exp_avg", "exp_avg_sq"))
     C.check(len(moved) == 2 and ok and oa["state"].keys() == ob["state"].keys() and same(oa["param_groups"], ob["param_groups"])
-            and oa["names"] == ob["names"], "3. opt.pt: ex_3.0_2's start's but for {} states of zeros, 3 wider".format(len(moved)))
+            and oa["names"] == ob["names"], "3. opt.pt: ex_3.0_2's start's but for {} states of zeros, 4 wider".format(len(moved)))
     for f in MK.COPIED:
         C.check(filecmp.cmp(os.path.join(src, f), os.path.join(dst, f), shallow=False), "3. {}: ex_3.0_2's start's bytes".format(f))
     snaps = sorted(os.listdir(os.path.join(dst, "snapshots")))
@@ -316,12 +322,12 @@ def main():
         import tempfile
         ctl = torch.load(os.path.join(dst, "control_30d_end.pt"), weights_only=False, map_location="cpu")
         cp = os.path.join(tempfile.mkdtemp(prefix="startex303_"), "policy_3_0d_block.pt")
-        torch.save(dict(b, player=dict(ctl["player"], SIDE_TABLES=True, AIM_LABEL=True, PREDICTS_ENEMY_RIGHT=False)), cp)
+        torch.save(dict(b, player=dict(ctl["player"], SIDE_TABLES=True, AIM_LABEL=True, PREDICTS_ENEMY_RIGHT=False, SEES_ENEMY_RIGHT=False)), cp)
         r = subprocess.run([sys.executable, "-m", "tests.f30.test_part_v3_replay", "--save", cp, "--frames", str(o.frames),
                             "--maps", o.maps], cwd=ROOT, creationflags=C.child_flags(), capture_output=True, text=True)
         print(r.stdout[-6000:], r.stderr[-3000:], flush=True)
         C.check(r.returncode == 0, "4. tests/f30/test_part_v3_replay.py --save (the widened policy.pt, 3.0d's block, side tables and labels "
-                "on, PREDICTS_ENEMY_RIGHT off; {} frames, {}): exit {}".format(o.frames, o.maps, r.returncode))
+                "on, the two values of his senses off; {} frames, {}): exit {}".format(o.frames, o.maps, r.returncode))
         for mp in o.maps.split(","):
             lead_games(mp, o.dst)
     C.finish()

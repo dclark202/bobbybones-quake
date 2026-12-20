@@ -94,6 +94,7 @@ class GameSetupPart(GameSetupArenaPart):
         self.yaw[i], self.pitch[i] = yaw, 0.0
         self.brain_draw(i)
         self.brain_next_forget(i)                            # (ex_3.0_2) the brain's next-appearance answer is not known in a new life
+        self.splash_forget(i)                                # (ex_3.0_3) no splash spot of the life before
         self.lava_t[i] = 0.0
         self.rsp_wait[i] = 0                                 # (RESPAWN_QL) a new life is in play
         self.mv[i] = 0.0

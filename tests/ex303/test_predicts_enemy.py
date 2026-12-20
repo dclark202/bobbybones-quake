@@ -2,7 +2,7 @@
 tells where the enemy he sees will be reads one path of the enemy (game/enemy_ahead.py), and a shot fired at the point it gives meets him there.
 Feeds the decision: may ex_3.0_3's seats read these inputs, beside 3.0d's seats reading their own older sums?
 
-    python -m tests.ex303.test_predicts_enemy [--frames 2500] [--maps bloodrun,toxicity,campgrounds,aerowalk,sinister,lostworld]
+    python -m tests.ex303.test_predicts_enemy [--frames 2500] [--maps bloodrun,toxicity,campgrounds,aerowalk,sinister,lostworld] [--start folder]
 
 Real games (a process a map, 8 matches of the trainer's set-up through the checks' player, tests/g30/drive.py): ex_3.0_3's start on the even
 seats under its own block (the value on), 3.0d's end on the odd (off). Every fourth frame, for every seat that sees the enemy, each point is asked
@@ -77,13 +77,13 @@ def direction(yaw_deg, pitch_deg):
     return np.array([np.cos(p) * np.cos(y), np.cos(p) * np.sin(y), -np.sin(p)])
 
 
-def child(mp, frames, out_path):
+def child(mp, frames, out_path, given):
     root = C.setup()
     import numpy as np
     import torch
     torch.set_num_threads(1)
     from tests.g30.drive import CheckGame
-    start = os.path.join(root, "data", "runs", "start_ex303_from_30d")
+    start = given or os.path.join(root, "data", "runs", "start_ex303_from_30d")
     G = CheckGame(mp, 8, 5, os.path.join(start, "policy.pt"), os.path.join(start, "control_30d_end.pt"))
     env, E = G.env, G.E
     import enemy_ahead as EA                                 # (after the game's settings are loaded)
@@ -115,14 +115,16 @@ def child(mp, frames, out_path):
                 L = env._lead(F, np.full(n, w), s)
                 got = env._lead_cols(L)
                 has = (env.has[s, w] | np.asarray(env.seat("SIDE_TABLES"), bool)[s]) & (env.wrows[s, w, ix["the aim point is known"]] > 0.5)
-                row = env.wrows[s][:, w][:, cols]
+                row = env.wrows[s][:, w][:, cols].copy()
+                got = np.array(got)
+                got[mine[s], 5] = row[mine[s], 5]            # (his own rows' floor column is from the enemy's feet: tests/ex303/test_enemy_senses.py 5)
                 R["row_n"] += int(has.sum())
                 R["row_bad"] += int((row[has] != got[has].astype(row.dtype)).sum()) + int(
                     (env.waim[s, w, 0][has] != L["yaw_off_deg"][has].astype(np.float32)).sum()
                     + (env.waim[s, w, 1][has] != L["pitch_off_deg"][has].astype(np.float32)).sum())
                 h = env.weapon[s] == w
                 R["hand_n"] += int(h.sum())
-                R["hand_bad"] += int((np.asarray(G.groups["lead"])[s][h] != got[h].astype(G.groups["lead"].dtype)).sum())
+                R["hand_bad"] += int((np.asarray(G.groups["lead"])[s][h] != env._lead_cols(L)[h].astype(G.groups["lead"].dtype)).sum())
             for i in s[mine[s]]:
                 A, K = env.wrows_add[i, E.RL], env.wrows_known[i, E.RL, WR.WIDTH:]
                 r8, r9 = A[ax["rocket: seconds until he lands"]], A[ax["rocket: the air shot's margin"]]
@@ -134,8 +136,9 @@ def child(mp, frames, out_path):
                     mid = np.array([0, 0, float(EA.box_middle(env._enemy_as_seen["duck"][i]))])
                     ready = ready_seconds(env.weapon, np.asarray(env.cool[:n], np.float64), env.fire_cd, np.ones((n, E.NW), bool), np.ones((n, E.NW)), (E.RG,),
                                           float(E.SWITCH))[i, 0]
-                    now = env.turn_to(F, [i], (path.at(age) + err + mid)[None])
-                    then = env.turn_to(F, [i], (path.at(age + ready) + err + mid)[None])
+                    leaves = env._shot_eye(F, np.array([i]))     # (from where his eye is when the shot leaves)
+                    now = env.turn_to(F, [i], (path.at(age) + err + mid)[None], leaves)
+                    then = env.turn_to(F, [i], (path.at(age + ready) + err + mid)[None], leaves)
                     R["rail_n"] += 1
                     R["rail_worst"] = max(R["rail_worst"], abs(float(now[0][0] - env.waim[i, E.RG, 0])), abs(float(now[1][0] - env.waim[i, E.RG, 1])),
                                           abs(float(np.clip(then[0][0] / 30, -1, 1) - env.wrows_add[i, E.RG, ax["rail ready: aim error left-right, coarse"]])) * 30,
@@ -346,10 +349,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", type=int, default=2500)
     ap.add_argument("--maps", default="bloodrun,toxicity,campgrounds,aerowalk,sinister,lostworld")
+    ap.add_argument("--start", default="")
     ap.add_argument("--child", nargs=2)
     a = ap.parse_args()
     if a.child:
-        return child(a.child[0], a.frames, a.child[1])
+        return child(a.child[0], a.frames, a.child[1], a.start)
     C.setup()
     import numpy as np
     work = tempfile.mkdtemp(prefix="predicts_enemy_")
@@ -358,7 +362,7 @@ def main():
     ps = []
     for m in maps:
         with open(os.path.join(work, m + ".log"), "w") as fh:
-            ps.append(subprocess.Popen([sys.executable, "-m", "tests.ex303.test_predicts_enemy", "--frames", str(a.frames), "--child", m,
+            ps.append(subprocess.Popen([sys.executable, "-m", "tests.ex303.test_predicts_enemy", "--frames", str(a.frames), "--start", a.start, "--child", m,
                                         os.path.join(work, m + ".pkl")], cwd=ROOT, env=env_, stdout=fh, stderr=subprocess.STDOUT, creationflags=C.child_flags()))
     for p in ps:
         p.wait()

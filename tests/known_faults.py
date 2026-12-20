@@ -33,7 +33,8 @@ FAULTS = {
     "every enemy death is known": dict(
         where="game/game_senses_hearing.py, note_death",
         does="every death of the enemy is known to him wherever it happens (as the game's frag message tells it): 'enemy's last "
-             "death known' and its clock",
+             "death known' and its clock, and what that death ends: the memory of the enemy's stack, weapons and items (groups 'enemy stack', "
+             "'memory') and the believed place (group 'what he knows of the enemy')",
         test="tests/names/test_inputs_memory.py::test_enemy_death_known_anywhere"),
     "one game a process": dict(
         where="game/duel_env_ffa.py and the engine library (data's qsim.dll)",

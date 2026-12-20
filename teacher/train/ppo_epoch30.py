@@ -77,16 +77,16 @@ def _clip_and_step(ctx, u):
 
 
 # ---- (3.0f, stage S5; 3.0g G0) the aim signal's pieces, the decays after the step
-def _rows(ctx, u, chunk):
+def _rows(ctx, u, chunk, hidden=False):
     """the aim label's judged rows (cfa) for the seats of `chunk`: t, i (their place in the chunk), their grids, errors, weapons, (ex_3.0_2)
-    kinds and lags"""
+    kinds and lags; hidden: (ex_3.0_3) the rockets' rows at a hidden enemy, a signal of their own; else every other row"""
     R_ = u.F30L.get("cfa_rows")
     if R_ is None:
         return None
     pos = torch.full((ctx.N,), -1, dtype=torch.long)
     pos[ctx30.hchunk(ctx, chunk)] = torch.arange(len(chunk))
     i_ = pos[R_["seat"]]
-    k_ = torch.nonzero(i_ >= 0, as_tuple=True)[0]
+    k_ = torch.nonzero((i_ >= 0) & ((R_["kind"] == CF_._rocket_consts()[1]) == bool(hidden)), as_tuple=True)[0]
     if len(k_) == 0:
         return None
     dev = ctx.dev
@@ -103,7 +103,7 @@ def _rows(ctx, u, chunk):
         if bool(sk_.any()):
             hp_ = R_["hitp"][at_[k_][sk_]].to(dev).float().div(255.0).reshape(-1, nt_, np_)
             out["hits"][sk_.to(dev)] = hp_.to(out["hits"].dtype)
-    rk_all = R_["kind"] == CF_._rocket_consts()[0]           # (ex_3.0_3) the rocket launcher's rows: the points each cell's rocket deals
+    rk_all = torch.isin(R_["kind"].long(), torch.as_tensor(CF_._rocket_consts()[:2]))   # (ex_3.0_3) the rocket launcher's rows: the points each cell's rocket deals
     if bool(rk_all.any()):
         at_ = (torch.cumsum(rk_all.long(), 0) - 1)[k_][rk_all[k_]]   # (each rocket row's place among R_["dealt"]'s rows)
         if len(at_):
@@ -112,16 +112,16 @@ def _rows(ctx, u, chunk):
     return out
 
 
-def _click_rows(ctx, u, chunk):
+def _click_rows(ctx, u, chunk, hidden=False):
     """(3.0g-nc) the click label's labelled rows (cf_loss30f.click_rows, u.CLICK_ROWS) for the seats of `chunk`: t, i (their place in the
-    chunk), vf, vh"""
+    chunk), vf, vh; hidden: (ex_3.0_3) the rockets' rows at a hidden enemy; else every other row"""
     R_ = getattr(u, "CLICK_ROWS", None)
     if R_ is None:
         return None
     pos = torch.full((ctx.N,), -1, dtype=torch.long)
     pos[ctx30.hchunk(ctx, chunk)] = torch.arange(len(chunk))
     i_ = pos[R_["seat"]]
-    k_ = torch.nonzero(i_ >= 0, as_tuple=True)[0]
+    k_ = torch.nonzero((i_ >= 0) & (R_["hid"] == bool(hidden)), as_tuple=True)[0]
     if len(k_) == 0:
         return None
     dev = ctx.dev
@@ -145,7 +145,8 @@ def f30_pieces(ctx, u, chunk, ds, A, hm, wgt, wsum, a_lp, lg=None):
     if lg is not None:
         o5 = sum(ctx.ACTION_DIMS[:CF_.FIRE_J])
         adds["click"] = lg[..., o5:o5 + ctx.ACTION_DIMS[CF_.FIRE_J]]
-    return dict(P=P, r=r, A=A, hm1=hm1, wgt=wgt, wsum=wsum, a_lp=a_lp, rows=dict(aim=_rows(ctx, u, chunk), click=_click_rows(ctx, u, chunk)),
+    return dict(P=P, r=r, A=A, hm1=hm1, wgt=wgt, wsum=wsum, a_lp=a_lp, rows=dict(aim=_rows(ctx, u, chunk), click=_click_rows(ctx, u, chunk),
+                          **(dict(aim_hidden=_rows(ctx, u, chunk, True), click_hidden=_click_rows(ctx, u, chunk, True)) if ctx.a.lesson_hidden_rockets else {})),
                 adds=adds, efp=f3["efp"])
 
 
@@ -204,7 +205,7 @@ def _memory_cap(ctx, u, pg, sig, hs, cap, acc="G30_MEM"):
     """(3.0g G3; H1) a label's push on his memory (its gradient on his memory hs) at most `cap` (g30_mem_cap) x the usual pay's (pg's
     gradient on hs): above it, an added term scales that label's gradient into his memory down to the cap (its gradient on the parts it
     reaches after his memory is untouched). Each label capped on its own (the aim label's readout u.G30_MEM, 3.0g-nc's click label's
-    u.G30_MEM_CLICK: acc): its push before the cap, after it, the usual's, minibatches capped, minibatches -> the added term (0: not
+    u.G30_MEM_CLICK, ex_3.0_3's hidden enemy's two u.G30_MEM_HID[name]: acc): its push before the cap, after it, the usual's, minibatches capped, minibatches -> the added term (0: not
     capped)"""
     if not (torch.is_tensor(sig) and sig.requires_grad):
         return 0.0
@@ -214,7 +215,11 @@ def _memory_cap(ctx, u, pg, sig, hs, cap, acc="G30_MEM"):
     gu = torch.autograd.grad(pg, hs, retain_graph=True, allow_unused=True)[0]
     ns, nu = float(gs.norm()), (float(gu.norm()) if gu is not None else 0.0)
     c = min(1.0, float(cap) * nu / ns) if ns > 0 else 1.0
-    setattr(u, acc, getattr(u, acc) + torch.tensor([ns, ns * c, nu, float(c < 1.0), 1.0], dtype=torch.float64))
+    add_ = torch.tensor([ns, ns * c, nu, float(c < 1.0), 1.0], dtype=torch.float64)
+    if acc in getattr(u, "G30_MEM_HID", {}):
+        u.G30_MEM_HID[acc] += add_
+    else:
+        setattr(u, acc, getattr(u, acc) + add_)
     if c >= 1.0:
         return 0.0
     return (hs * ((c - 1.0) * gs).detach()).sum()
@@ -309,7 +314,9 @@ def run_ppo_epochs(ctx, u):
         if u.F30L is None:
             raise ValueError("a 3.0f rollout came without its labels (the workers' games make none: AIM_LABEL off?)")
         if getattr(ctx, "F30_LEVEL", None) is None:          # (3.0g G3) the aim label's multiplier: the run folder's if saved
-            ctx.F30_LEVEL = CF_.Level(a.f30_level, a.f30_scale_max, dict(aim=a.f30_level_min_frames, click=a.f30_click_level_min_frames))
+            ctx.F30_LEVEL = CF_.Level(dict(aim=a.f30_level, click=a.f30_level, aim_hidden=a.lesson_hidden_level, click_hidden=a.lesson_hidden_level), a.f30_scale_max,
+                                      dict(aim=a.f30_level_min_frames, click=a.f30_click_level_min_frames, aim_hidden=a.f30_click_level_min_frames,
+                                           click_hidden=a.f30_click_level_min_frames))   # (the hidden rows are few: the click label's floor)
             ru_ = ctx.F30_LEVEL.load(ctx.out)
             if ru_ is not None:
                 print("3.0g level: the aim label's multiplier loaded from {} (saved after run-update {})".format(
@@ -320,6 +327,7 @@ def run_ppo_epochs(ctx, u):
         u.AIM_RAN, u.AIM_RAN_N = (False, False), [0, 0]      # (H1: the aim label ran this step, by output; the steps it ran)
         u.G30_MEM = torch.zeros(5, dtype=torch.float64)      # (H1: the aim label's push: before, after, the usual's, capped, all)
         u.G30_MEM_CLICK = torch.zeros(5, dtype=torch.float64)   # (3.0g-nc: the click label's, its own cap)
+        u.G30_MEM_HID = {k_: torch.zeros(5, dtype=torch.float64) for k_ in ("aim_hidden", "click_hidden")}   # (ex_3.0_3: the hidden enemy's signals', each its own cap)
         u.CLICK_ROWS, u.CLICK_RD = CF_.click_rows(ctx, u)   # (3.0g-nc) the click label's labelled rows and its readouts' sums
     for epoch in range(3):
         u.HO_[2] = (epoch == 0)
@@ -402,6 +410,12 @@ def run_ppo_epochs(ctx, u):
                 loss = loss + sa_ + _memory_cap(ctx, u, pg, sa_, hs_all, a.g30_mem_cap)
                 sc_ = CF_.click_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, u.CLICK_RD if epoch == 0 else None)   # (3.0g-nc) the click label
                 loss = loss + sc_ + _memory_cap(ctx, u, pg, sc_, hs_all, a.g30_mem_cap, acc="G30_MEM_CLICK")
+                if a.lesson_hidden_rockets:                  # (ex_3.0_3) the rockets at a hidden enemy: the same two terms, levelled and capped apart
+                    sh_ = CF_.signal_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, stop=stop_, name="aim_hidden")
+                    u.AIM_RAN = tuple(x_ or y_ for x_, y_ in zip(u.AIM_RAN, u.F30_PUSH.ran))
+                    loss = loss + sh_ + _memory_cap(ctx, u, pg, sh_, hs_all, a.g30_mem_cap, acc="aim_hidden")
+                    sh_ = CF_.click_loss(a, ctx, X3, u.F30_PUSH, ctx.F30_LEVEL, name="click_hidden")
+                    loss = loss + sh_ + _memory_cap(ctx, u, pg, sh_, hs_all, a.g30_mem_cap, acc="click_hidden")
                 le_, eo_ = CF_.efp_lesson(a, X3)
                 loss = loss + le_
                 if epoch == 0:

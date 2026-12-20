@@ -1,5 +1,6 @@
 """World, clock, items, map, sight, hazards, belief, and intention input groups (from inputs_groups)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
+from enemy_ahead import Path  # noqa: E402
 
 
 class GameInputGroupsWorldPart:
@@ -272,6 +273,7 @@ class GameInputGroupsWorldPart:
         bel_ok = belief_age_s < V02_KNOWN
         # where he believes the enemy is: the last known place moved on by the enemy's last seen velocity (at most 1 s)
         believed = (F.known + self.last_vel * np.minimum(belief_age_s, 1.0)[:, None]).astype(np.float32)
+        self._believed_on_path(F, believed, belief_age_s, self.v02_ht[rows, enemy_slot])
         self.v02_bel, self.v02_bel_ok = believed, bel_ok          # (the rules, the truth labels and his legs read these)
         self.v02_bt_now = belief_age_s                                 # (how old his belief is, seconds: the rules read it)
         belief = dict(
@@ -308,6 +310,26 @@ class GameInputGroupsWorldPart:
         self.v02_took = np.minimum(self.v02_took + DT, 99.0).astype(np.float32)
         self.v02_by = np.minimum(self.v02_by + DT, 99.0).astype(np.float32)
         self.v02_loud = (self.v02_loud * (1.0 - DT / V02_LOUD_T)).astype(np.float32)
+
+    def _believed_on_path(self, F, believed, belief_age_s, heard_age_s):
+        """(ex_3.0_3, DEVIATIONS.md 36) a seat whose PREDICTS_ENEMY_RIGHT is on believes an enemy lost from sight on his path (game/enemy_ahead.py
+        Path: gravity, floors, walls, from where he was last seen, at the speed he read and the age of both), for the second the belief is moved
+        on; after it where the path then was. Heard later than seen: the rough place, as every seat. Fills believed [n, 3] in place"""
+        n = len(believed)
+        S = self.__dict__.get("_bel_path")
+        if S is None or len(S["since"]) != n:
+            S = self._bel_path = dict(since=np.full(n, 99.0), seen=[None] * n)
+        visible, right = np.asarray(F.visible, bool)[:n], self.predicts(np.arange(n))
+        S["since"] = np.where(visible, 0.0, S["since"] + DT)
+        for i in np.nonzero(visible & right)[0]:             # (the last sight of him: the path is made only once he is out of view)
+            S["seen"][i] = self.seen_start(F, int(i))
+        for i in np.nonzero(right & ~visible & (S["since"] < 5.0) & (np.asarray(F.since_seen)[:n] < 5.0) & (heard_age_s > belief_age_s))[0]:
+            if S["seen"][i] is None:
+                continue
+            if not isinstance(S["seen"][i][0], Path):
+                S["seen"][i] = (Path(self.w, *S["seen"][i][0]), S["seen"][i][1])
+            path, age_s = S["seen"][i]
+            believed[i] = path.at(age_s + min(float(S["since"][i]), 1.0))
 
     # ---------------------------------------------------------------- his goal
     def _in_intention(self, F):
@@ -354,6 +376,7 @@ class GameInputGroupsWorldPart:
                 )
             respawn_s = route_items[2][item_row]
             since_taken_s = self.bel_t[np.arange(n_seats), item_row]
+            since_taken_s = np.where(self.sees_right(np.arange(n_seats)), np.maximum(since_taken_s, 0.0), since_taken_s)   # (before he can know it: 0)
             out[:, 4] = (since_taken_s >= respawn_s) * valid
             out[:, 5] = np.minimum(np.maximum(0.0, respawn_s - since_taken_s) / 30.0, 2.0) * valid
         out[intent >= EN_INTENT, 4:6] = 0.0                      # (the enemy, a holding place: no item, nothing to be "up")

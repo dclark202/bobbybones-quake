@@ -256,7 +256,7 @@ def _init_f30(ctx, rs, net, C, T, N, dev):
     rs.f30_arr = C["f30"]
     rs.FS = C.get("f30_seats")
     if rs.FS is None:
-        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N)
+        rs.FS = C["f30_seats"] = seat30f_.SeatRunner(N, forgets=bool(ctx.a.sees_enemy_right))
     cfg = net.side.cfg
     tb = cfg["tables"]
     rs.F30_NV = (len(tb["row"]), len(tb["erow"]), len(tb["sit"]))
@@ -303,8 +303,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
     xc_ = torch.from_numpy(PR_.norm(ctx, rs.obs))
     x = xc_.to(dev)
     bt_t = None
+    from teacher import btoken as btoken_
     if rs.TOK_ is not None:
-        from teacher import btoken as btoken_
         pose_, zm_ = btoken_.pose_from_aux(rs.aux, rs.AUXC_)
         rs.TOK_.see(rs.obs)
         bt16_ = torch.from_numpy(rs.TOK_.features(pose_, zm_))
@@ -335,7 +335,8 @@ def run_net_and_draw_step(ctx, rs, net, onet, upd, t, has_snaps, opp_ns):
                   if (rs.f30_arr is not None and hasattr(net.belief, "shots")) else None)
         bt_ = rs.BS_ is not None and rs.BS_.frame(net.belief, x, (t + 1) % BK == 0, shots=shots_)
         if bt_ and rs.F30:                                   # (3.0f) the brain ticked: its answers held for the block's fill
-            rs.FS.tick(net, rs.BS_.s, tracker_.inp(ctx.TRK_L, rs.BS_.s, x), ctx.AH_L, rs.aux[:, rs.AUXI_["yaw"]], net.head2.trk)
+            rs.FS.tick(net, rs.BS_.s, tracker_.inp(ctx.TRK_L, rs.BS_.s, x), ctx.AH_L, btoken_.pose_from_aux(rs.aux, tuple(E_.AUX_COLS))[0],
+                       net.head2.trk)
         if bt_ and not ctx.O22_OFF[0]:
             try:
                 if ctx.TRK_RING[0].kept(ctx.TRK_G0[upd] + t):

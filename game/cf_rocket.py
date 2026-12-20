@@ -15,6 +15,13 @@ choice and the first frame it can fire (his hand run through the frames between 
 the turn and pitch grid: the points dealt to the enemy, the points to himself, whether those kill him (cf_aim.cf_aim_scores makes the worth).
 The miss curve's errors are to the enemy's middle where a rocket flown that distance meets his recorded path.
 
+A HIDDEN ENEMY (cf_common.set_lessons hidden, the run's lesson_hidden_rockets; the card, "The same two lessons for a hidden enemy"): no clear line to him at
+the frame's end, his own belief of him under splash_spot.BELIEF_S (2.5 s) old, the enemy truly within NEAR_UNITS. Both lessons judge those frames too, by
+the same flown rocket on the recorded game, told apart from the frames in view (cf_aim.KIND_ROCKET_HID; the wait rows' hid). The aim: only frames where
+some cell's rocket hurts the enemy without killing himself. Where the pre-aim lesson judged the same frame, the flown rocket's row takes its place.
+Fire now or wait: a rocket now would hurt him, or the view is within NEAR_VIEW_DEG of the splash spot he read that frame (splash_spot.py): the rockets
+that would have been wasted are among them.
+
 THE WAIT LESSON'S ROWS (RocketWaits): a frame the rocket could fire (or fired), both alive, clear line, the enemy within 500 units, and
 either a rocket along his view after the frame's turn would damage the enemy or that view is within NEAR_VIEW_DEG (15) degrees of the meeting
 point (the enemy's middle where such a rocket meets his recorded path), the floor under it, or where an enemy in the air lands (on his
@@ -23,8 +30,10 @@ recorded path, within the flight). Firing now: the judged rocket along that view
 the round ended or the window passed. A row whose rocket has not burst, or whose window is open, when the rollout ends is unfinished.
 
 HIS REAL ROCKETS: every one, with what it dealt, whether it was fired in view (clear line) within 500 units, and whether his rocket came
-ready again (within AGAIN_FRAMES) with the enemy in view within 500 units: the rocket time lost is worked out from them (the learner), and the
-readouts."""
+ready again (within AGAIN_FRAMES) with the enemy in view within 500 units (again), or in view or hidden and believed there (again_hid): the rocket time
+lost is worked out from them (the learner: in view by the first, at a hidden enemy by the second), and the readouts. For those also: how far his shot
+left from the splash spot he read and what that spot and the one he shot at were worth, and the surface a rocket burst on that hurt the enemy without
+meeting him (splash_spot.SURFACES)."""
 import time  # noqa: E402
 
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
@@ -42,6 +51,7 @@ WAIT_FRAMES = int(round(float(W_REFIRE[RL]) / DT))           # one reload: 32
 AGAIN_FRAMES = 48                                            # 1.2 s: a reload, its jitter and a switch there and back fall inside it
 KILL = 128                                                   # the flag on a cell's own points: his own splash kills him
 STEP = DT * RF.RL_SPEED                                      # 25 units a frame
+BELIEF_S = float(S.SPLASH_BELIEF_S)                          # (a hidden enemy: believed this short a time ago, as the splash spot's places)
 REACH_BOX = 60.0                                             # units: no point of a player's box is farther from its origin (42), with room
 
 
@@ -50,13 +60,22 @@ def sq(x):
     return np.einsum("ij,ij->i", x, x)
 
 
+def angle_deg(a, b):
+    """[k] degrees between the directions a and b [k, 3]"""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    cos = (a * b).sum(1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + 1e-9)
+    return np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))
+
+
 class RocketWaits:
     """the wait lesson's frames and his real rockets, rings of LABEL_RING frames (ring index t % LABEL_RING)"""
     ROW = dict(cand=(bool, 0), fired=(bool, 0), judged=(bool, 0), closed=(bool, 0), came=(bool, 0), k=(np.int16, 0), shot=(np.int64, -1),
-               dealt=(np.float32, 0), own=(np.float32, 0), kill=(bool, 0), near=(bool, 0))
+               dealt=(np.float32, 0), own=(np.float32, 0), kill=(bool, 0), near=(bool, 0), hid=(bool, 0))
     SHOT = dict(left=(bool, 0), burst=(bool, 0), s_dealt=(np.float32, 0), s_own=(np.float32, 0), s_kill=(bool, 0), direct=(bool, 0),
-                again=(bool, 0), again_done=(bool, 0))
-    NOTE = ("view", "seen", "dist", "air", "feet_up", "r1", "r9", "r13", "ready_s", "ground")   # (the shot's facts for the readouts: _cf_rocket_pre)
+                again=(bool, 0), again_hid=(bool, 0), again_done=(bool, 0), surface=(np.int8, 0))
+    NOTE = ("view", "seen", "dist", "air", "feet_up", "r1", "r9", "r13", "ready_s", "ground",   # (the shot's facts for the readouts: _cf_rocket_pre)
+            "belief_s", "spot_off", "spot_worth", "shot_worth")    # (his belief's age; degrees from the splash spot he read, its worth / 100, the
+    #                                                                shot's own line's by the same average; nan: there was no spot)
 
     def __init__(self, n):
         self.n, self.lab_t = n, np.full(LABEL_RING, -1, np.int64)
@@ -105,13 +124,14 @@ class RocketWaits:
         have = came | self.fired[g]
         real = {nm: np.where(have, getattr(self, "s_" + nm)[q], 0) for nm in ("dealt", "own", "kill")}
         rows = dict(t=fr.astype(np.int16), seat=se.astype(np.int16), fired=self.fired[g], came=came, k=self.k[g],
-                    now_dealt=self.dealt[g], now_own=self.own[g], now_kill=self.kill[g], near=self.near[g],
+                    now_dealt=self.dealt[g], now_own=self.own[g], now_kill=self.kill[g], near=self.near[g], hid=self.hid[g],
                     then_dealt=real["dealt"].astype(np.float32), then_own=real["own"].astype(np.float32), then_kill=real["kill"].astype(bool),
                     ok=self.judged[g] & (self.fired[g] | self.closed[g]) & (~have | self.burst[q]))
         fr, se = np.nonzero(self.left[ii] & kept)
         g = (ii[fr], se)
         shots = dict(t=fr.astype(np.int16), seat=se.astype(np.int16), dealt=self.s_dealt[g], own=self.s_own[g], kill=self.s_kill[g],
-                     direct=self.direct[g], burst=self.burst[g], again=self.again[g], again_done=self.again_done[g])
+                     direct=self.direct[g], burst=self.burst[g], again=self.again[g], again_hid=self.again_hid[g], again_done=self.again_done[g],
+                     surface=self.surface[g])
         shots.update({nm: self.note[g][:, j] for j, nm in enumerate(self.NOTE)})
         return rows, shots
 
@@ -280,19 +300,24 @@ class GameCFRocketPart:
         land = pos[ar, np.where(lands, stands.argmax(1), 0)] + np.array([0.0, 0.0, MINS[2] + PF_LIFT])
         return dict(base=base, mid=mid[ar, k], floor=floor, land=land, lands=lands)
 
+    def _cf_hidden_now(self):
+        """[n] bool: the hidden enemy's lessons are on and he believed the enemy's place under BELIEF_S ago at this frame's start (his own belief)"""
+        C = self.cf
+        return np.asarray(C.bt0[C.t % SHOT_RING] < BELIEF_S) & bool(self.cf_hidden)
+
     # ------------------------------------------------------------------ the aim lesson's rows
     def _cf_rocket_aim(self, t0, leave, H):
         """frame t0's judged seats with the rocket launcher whose rocket leaves on frame `leave`, its flight now recorded: their settled views
-        for every bin, each cell's rocket flown (H: dict(seats, hand, ...) of _cf_aim_keep)"""
-        from cf_aim import KIND_ROCKET, NT, NP
-        C, seats, lag = self.cf, H["seats"], leave - t0
+        for every bin, each cell's rocket flown (H: dict(seats, hand, hid ...) of _cf_aim_keep; hid: no clear line to the enemy on t0)"""
+        from cf_aim import KIND_ROCKET, KIND_ROCKET_HID, NT, NP
+        C, seats, hid, lag = self.cf, H["seats"], H["hid"], leave - t0
         li = t0 % LABEL_RING
         r = leave % SHOT_RING
         gone = self._cf_aim_gone(t0, seats, lag)
         apart = np.linalg.norm(C.rk_shots[r][np.asarray(self._cf_enemy)[seats]] - C.rk_shots[r][seats], axis=1)
         gone |= apart > NEAR_UNITS
-        C.cfa_due[li][seats[gone]] = False
-        seats, apart = seats[~gone], apart[~gone]
+        C.cfa_due[li][seats[gone]] = C.cfa_ok[li][seats[gone]]   # (a hidden frame the pre-aim judged stays its)
+        seats, apart, hid = seats[~gone], apart[~gone], hid[~gone]
         if not len(seats):
             return
         t_ = time.perf_counter()
@@ -302,9 +327,15 @@ class GameCFRocketPart:
         way = np.stack([np.cos(pr) * np.cos(yr), np.cos(pr) * np.sin(yr), -np.sin(pr)], -1).astype(np.float32)
         J = self.rockets_judged(seats, leave, way)
         M = self._rk_meets(seats, leave)
-        self._cf_write(t0, seats, np.full(k, RL), M["base"], M["mid"], cy, cp, None, J["dealt"].reshape(k, NT, NP) > 0,
-                       np.full(k, KIND_ROCKET, np.uint8), np.full(k, lag, np.uint8),
-                       rocket=(J["dealt"].astype(np.uint8), (J["own"] + KILL * J["kill"]).astype(np.uint8), apart.astype(np.float32)))
+        keep = ~hid | ((J["dealt"] > 0) & ~J["kill"]).any(1)   # (a hidden enemy no cell's rocket would hurt: nothing to teach)
+        C.cfa_due[li][seats[~keep]] = C.cfa_ok[li][seats[~keep]]
+        if keep.any():
+            self._cf_drop_pre(t0, seats[keep])
+            C.cfa_due[li][seats[keep]] = True
+            self._cf_write(t0, seats[keep], np.full(int(keep.sum()), RL), M["base"][keep], M["mid"][keep], cy[keep], cp[keep], None,
+                           (J["dealt"].reshape(k, NT, NP) > 0)[keep], np.where(hid, KIND_ROCKET_HID, KIND_ROCKET).astype(np.uint8)[keep],
+                           np.full(int(keep.sum()), lag, np.uint8),
+                           rocket=(J["dealt"].astype(np.uint8)[keep], (J["own"] + KILL * J["kill"]).astype(np.uint8)[keep], apart.astype(np.float32)[keep]))
         self._rk_stats()[4] += time.perf_counter() - t_
 
     def _rk_stats(self):
@@ -346,7 +377,7 @@ class GameCFRocketPart:
         for s in np.nonzero(left)[0]:
             C.rw.flying[(int(s), int(free[s].argmax()))] = C.t
         self._rw_now = dict(pre=C.on[r] & C.alive0[r] & C.en_alive0[r] & ready & (apart <= NEAR_UNITS), near=apart <= NEAR_UNITS, way=way,
-                            shot=shot, could=ready)
+                            shot=shot, could=ready, hid=self._cf_hidden_now(), spot=self._cf_spot_now(eye) if ready.any() else None)
         if left.any():                                       # (the shot's facts, as he read them before it: the readouts)
             N_ = C.rw.note[i]
             A, K = self.wrows_add, self.wrows_known
@@ -355,13 +386,30 @@ class GameCFRocketPart:
             feet = C.rk_shots[r][foe[s]].astype(np.float64) + np.array([0.0, 0.0, MINS[2]]) - eye[s]
             N_[s, 4] = np.degrees(-pitch[s]) - np.degrees(np.arctan2(feet[:, 2], np.hypot(feet[:, 0], feet[:, 1]) + 1e-6))
             N_[s, 9] = C.rk_ground[r][foe[s]]
+            N_[s, 10] = C.bt0[r][s]
+            N_[s, 11:] = np.nan
+            spot = self._rw_now["spot"]
+            k = s[spot["has"][s]] if spot is not None else s[:0]
+            if len(k):
+                N_[k, 11] = angle_deg(spot["to"][k], way[k])
+                N_[k, 12] = spot["worth"][k] / 100.0
+                N_[k, 13] = self.spot_along(k, np.degrees(np.arctan2(way[k, 1], way[k, 0])), np.degrees(-np.arctan2(way[k, 2], np.hypot(way[k, 0], way[k, 1]))))
             if A is not None:
                 from weapon_rows import ADD_IX, WIDTH
-                for col, nm in ((5, "rocket: splash at the crosshair, distance"), (6, "rocket: the air shot's margin"),
+                for col, nm in ((5, "rocket: along the crosshair, distance"), (6, "rocket: the air shot's margin"),
                                 (7, "rocket: launched by him")):
                     c_ = ADD_IX[nm]
                     N_[s, col] = np.where(K[s, RL, WIDTH + c_] > 0.5, A[s, RL, c_], np.nan)
                 N_[s, 8] = self.rk_ready_t[s]
+
+    def _cf_spot_now(self, eye):
+        """the splash spots he read for this frame's choice (splash_spot.py) from the eye the shot leaves from: dict(has [n] bool, to [n, 3], worth
+        [n]); None where the game works none out"""
+        kept = self.__dict__.get("sp_frame")
+        if kept is None or not len(kept[1]["has"]):
+            return None
+        S_ = kept[1]
+        return dict(has=S_["has"], to=S_["point"] - np.asarray(eye, np.float64)[:self.n], worth=S_["worth"])
 
     def _cf_rocket_fly(self, rec):
         """(after the frame's shots, before the projectiles fly) the places the flight tests (a hit's knock moved them)"""
@@ -381,18 +429,22 @@ class GameCFRocketPart:
         st_ = self._rk_stats()
         seen = C.on[r] & C.alive0[r] & C.en_alive0[r] & clear & (np.asarray(C.held1[r]) == RL)
         st_[:4] += (seen.sum(), (seen & N["near"]).sum(), (seen & W.left[i]).sum(), (seen & N["near"] & W.left[i]).sum())
-        cand = N["pre"] & clear & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r]
+        hid = ~clear & N["hid"]                              # (no clear line, believed: cf_hidden on)
+        cand = N["pre"] & (clear | hid) & ~C.me_died[r] & ~C.en_died[r] & ~C.done[r]
+        W.hid[i] = cand & hid
         W.cand[i], W.fired[i] = cand, cand & N["shot"] & W.left[i]
         W.cand[i] &= ~N["shot"] | W.left[i]
         close = C.me_died[r] | C.done[r] | ~C.alive0[r]
         W.close_rows(t, W.left[i], close)
         if cand.any():
-            W.todo[t + FLIGHT_FRAMES - 1] = (t, np.nonzero(W.cand[i])[0], N["way"])
+            W.todo[t + FLIGHT_FRAMES - 1] = (t, np.nonzero(W.cand[i])[0], N["way"], N["spot"])
         for b in rec.damage_book.get("bursts", ()):          # (each of his rockets: what that very one dealt)
             f = W.flying.pop((b["seat"], b["slot"]), None)
             if f is not None and W.lab_t[f % LABEL_RING] == f:
                 g = (f % LABEL_RING, b["seat"])
                 W.burst[g], W.s_dealt[g], W.s_own[g], W.s_kill[g], W.direct[g] = True, b["dealt"], b["own"], b["own_kill"], b["direct"]
+                if b["dealt"] > 0 and not b["direct"]:
+                    W.surface[g] = self.burst_on(b["at"], C.rk_fly[r][self._cf_enemy[b["seat"]], 2] + float(MINS[2]))[0]
         for (s, q), f in list(W.flying.items()):             # (taken out of the air by the round's end or his respawn: it dealt nothing)
             if not self.ra[s, q]:
                 del W.flying[(s, q)]
@@ -405,6 +457,7 @@ class GameCFRocketPart:
             if op.any():
                 up = op & (N["could"] & ~close)[None, :]
                 W.again[ii] |= up & (clear & N["pre"])[None, :]
+                W.again_hid[ii] |= up & ((clear | hid) & N["pre"])[None, :]
                 W.again_done[ii] |= up | (op & (close[None, :] | ((t - ts)[:, None] >= AGAIN_FRAMES)))
         job = W.todo.pop(t, None)
         if job is not None:
@@ -412,8 +465,9 @@ class GameCFRocketPart:
             self._cf_rocket_judge(*job)
             st_[5] += time.perf_counter() - t_
 
-    def _cf_rocket_judge(self, t0, seats, way):
-        """frame t0's rows: the judged rocket along his real view; kept where it damages the enemy or the view is near one of the three points"""
+    def _cf_rocket_judge(self, t0, seats, way, spot):
+        """frame t0's rows: the judged rocket along his real view; kept where it damages the enemy or the view is near one of the three points (the
+        enemy hidden: near the splash spot he read, `spot`: _cf_spot_now)"""
         C, W, i = self.cf, self.cf.rw, t0 % LABEL_RING
         if W.lab_t[i] != t0 or not len(seats):
             return
@@ -421,11 +475,11 @@ class GameCFRocketPart:
         M = self._rk_meets(seats, t0)
         near = np.zeros(len(seats), bool)
         u = way[seats].astype(np.float64)
-        for point, there in ((M["mid"], None), (M["floor"], None), (M["land"], M["lands"])):
-            to = point - M["base"]
-            cos = (to * u).sum(1) / (np.linalg.norm(to, axis=1) * np.linalg.norm(u, axis=1) + 1e-9)
-            ok = np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))) <= NEAR_VIEW_DEG
-            near |= ok if there is None else (ok & there)
+        hid = W.hid[i, seats]
+        for point, there in ((M["mid"], ~hid), (M["floor"], ~hid), (M["land"], M["lands"] & ~hid)):
+            near |= (angle_deg(point - M["base"], u) <= NEAR_VIEW_DEG) & there
+        if spot is not None:
+            near |= hid & spot["has"][seats] & (angle_deg(spot["to"][seats], u) <= NEAR_VIEW_DEG)
         dealt = J["dealt"][:, 0]
         W.dealt[i, seats], W.own[i, seats], W.kill[i, seats], W.near[i, seats] = dealt, J["own"][:, 0], J["kill"][:, 0], near
         W.judged[i, seats] = True

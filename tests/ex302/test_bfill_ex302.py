@@ -22,7 +22,10 @@ rr's 80 updates of it) into the start's network in memory; nothing is written.
 2. The trainer: one rollout of the tiny run (its own workers, league and start) on the CPU, the seat runner's answer recorded as the
    rollout hands it to the workers and the tables recorded as the network reads them (seat30f.tables, the workers' arrays): on every
    learner seat-frame where B is known, B1 to B4 equal the error columns of the answer handed on the frame before from his view on this
-   frame (the yaw and pitch the rollout reads, float32 tables: to 1e-4)."""
+   frame (the yaw and pitch the rollout reads, float32 tables: to 1e-4).
+3. (ex_3.0_3, the places game/splash_spot.py reads for a hidden enemy) In both drivers, on the frames the brain ticked with the enemy in his view: the brain's place
+   for the enemy now, in the map's units, lies where the rail's aim error on his row points (within 8 degrees in the middle) and as far off as the row's distance says
+   (within 150 units in the middle): the two drivers turn and place the answers alike, from the pose of the tick."""
 import argparse
 import os
 import sys
@@ -59,6 +62,42 @@ def learnt_next(net):
             p_.copy_(sd["ahead.x30f." + k].to(p_.device, p_.dtype))
 
 
+def spy_places(seen):
+    """the seat runner's answers recorded from now on, in this process: on each tick's frame, for the seats with the enemy's aim point known on the rail's row,
+    (degrees between the brain's place now and that row's aim error, units between its distance and that row's) into the list `seen`"""
+    import numpy as np
+    import weapon_rows as WR
+    from game_base3 import RG
+    from teacher import seat30f
+    cols = list(WR.COLUMNS)
+    j_turn, j_dist, j_known = (cols.index(x) for x in ("aim error left-right, coarse", "the enemy's distance against the reach", "the aim point is known"))
+    reach = float(WR.REACH[RG])
+    na, tb = seat30f.SeatRunner.next_answer, seat30f.SeatRunner.tables
+
+    def tables(self, A, yaw_now, pitch_now, *args, **kw):
+        self.spy_row = (np.array(A["wrows"], np.float64)[:, RG], np.array(yaw_now, np.float64))
+        return tb(self, A, yaw_now, pitch_now, *args, **kw)
+
+    def next_answer(self):
+        a = na(self)
+        if self.ans is not None and self.age == 0:
+            row, yaw = self.spy_row
+            to = a["now"] - self.pos_tick
+            turn = (np.degrees(np.arctan2(to[:, 1], to[:, 0])) - yaw + 180.0) % 360.0 - 180.0
+            k = (row[:, j_known] > 0.5) & (np.abs(row[:, j_turn]) < 0.99)
+            seen.extend(zip(np.abs(turn - row[:, j_turn] * 30.0)[k], np.abs(np.linalg.norm(to, axis=1) - row[:, j_dist] * reach)[k]))
+        return a
+    seat30f.SeatRunner.next_answer, seat30f.SeatRunner.tables = next_answer, tables
+
+
+def places(seen, who):
+    import numpy as np
+    v = np.array(seen).reshape(-1, 2)
+    m = np.median(v, 0) if len(v) else (999.0, 999.0)
+    C.check(len(v) >= 20 and m[0] < 8.0 and m[1] < 150.0, "3. {}: the brain's place for an enemy in his view, on {} readings: {:.1f} degrees and {:.0f} units from where his row says "
+            "(medians)".format(who, len(v), *m))
+
+
 def part1(run, mp, frames):
     import numpy as np
     from tests.g30.drive import CheckGame
@@ -74,6 +113,8 @@ def part1(run, mp, frames):
     he_side = [pol for seats, pol in G.drv.sides if getattr(pol, "f30", False)]
     C.check(len(he_side) == 1, "1. one side of the game is the run's start (the side tables' network)")
     learnt_next(he_side[0].net)
+    spied = []
+    spy_places(spied)
     he_s = np.arange(0, n, 2)
     handed = {}
     orig = env.brain_next_in
@@ -125,6 +166,7 @@ def part1(run, mp, frames):
     C.check(res["known_outside"] == 0 and res["n"] >= 0.5 * res["want_known"],
             "1. known on {} of the {} seat-frames he is alive, the enemy not noticed, the answer known with a direction (the rest: alone, "
             "the side tables' own condition); known outside them on {}".format(res["n"], res["want_known"], res["known_outside"]))
+    places(spied, "the checks' player")
 
 
 def part2(run):
@@ -147,7 +189,8 @@ def part2(run):
     learnt_next(ctx.pol)                                     # (launch copies the learner's weights into ctx.ACT, the rollout's: pre_rollout30)
     learnt_next(ctx.ACT)
     from teacher import seat30f
-    rec = dict(ans=[], tab=[])
+    rec, spied = dict(ans=[], tab=[]), []
+    spy_places(spied)
     na0, tb0 = seat30f.SeatRunner.next_answer, seat30f.SeatRunner.tables   # (the rollout's runner is made inside it: its class's methods
     #                                                                          recorded, in the trainer's process)
 
@@ -192,6 +235,7 @@ def part2(run):
                 res["bad"] += int(d > 1e-4)
     C.check(res["n"] > 100 and res["bad"] == 0, "2. the trainer: B1 to B4 on {} known learner seat-frames of {} frames equal the answer handed "
             "on the frame before, from his view on the frame (largest difference {:.1e})".format(res["n"], res["frames"], res["worst"]))
+    places(spied, "the trainer")
 
 
 def main():
