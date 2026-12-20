@@ -17,9 +17,8 @@ enemy, does he play as 3.0d's end to the bit with them off, and do they, on, cha
    off none).
 5. PREDICTS_ENEMY_RIGHT on: the start on the even seats against 3.0d's end plays a game with it off; its actions and the networks' answers to the game are
    played again in two games, off (everything equal to the first: the replay is exact) and on. On against off, every input, side table and
-   attribute of the game, every frame: what differs is the columns that tell where the enemy will be (MAY, MAY_UNSEEN below), on his own seats, where
-   he sees the enemy; with the enemy out of view only the distance in half a second (his own eye's fall) and the grenade's arc to the old place
-   (the game's own grenade); nothing else of the game."""
+   attribute of the game, every frame: what differs is the columns that tell where the enemy is or will be (may, may_unseen below), on his own seats, where
+   he sees the enemy; with the enemy out of view only what reads the place he believes; nothing else of the game."""
 import argparse
 import filecmp
 import os
@@ -43,7 +42,13 @@ INSTANT = ("rg", "lg", "mg", "sg", "hmg", "g")
 
 PLACE = ("the enemy's place known", "the enemy's distance against the reach", "inside the reach", "the aim point is known", "crosshair on the point",
          "expected damage of a hit", "a hit would kill")
+# (W-244: the enemy's place lost in the air on his arc, his speed no newer than the sight, the floor that holds his box: what reads them)
+BELIEVED = ("my distance against its reach", "I am inside its reach")   # (the enemy's rows)
+SITUATION = ("the enemy's distance", "the enemy's speed toward me", "the enemy's speed across my view", "the height between us", "the enemy higher", "I am higher",
+             "the enemy turned toward me", "the enemy's facing off me", "cover: in cover", "the believed enemy: turn to him", "the believed enemy: pitch to him")
+ROCKET = ("rocket: ",)                                       # (ex_3.0_3's own columns; read by nobody before him)
 ENEMY_GROUPS = ("enemy", "dodge", "lead", "grenade arc", "where the brain expects the enemy", "splash places", "what he knows of the enemy", "weapon choice")
+SLIDE = ("slide left-right: the enemy's part", "slide up-down: the enemy's part")
 
 
 def may(k):
@@ -52,26 +57,32 @@ def may(k):
     table, who, col = (tuple(k) + (None, None))[:3]
     if table == "group":
         return who in ENEMY_GROUPS or (who == "rocket aim" and (col.startswith(("floor point", "wall by him")) or col in (
-            "backstop: against the enemy", "backstop: splash on him"))) or (who, col) == ("intention", "seconds since chosen")
+            "backstop: against the enemy", "backstop: splash on him"))) or (who == "slide" and col in SLIDE) or (who, col) == ("intention", "seconds since chosen")
     if table == "wrows":
         return col in PLACE or (who in INSTANT and col in AIM) or (who in ("rl", "pg") and col in AIM + FLY + ("the floor under the meeting point",)) or (
             who == "gl" and col in AIM + FLY + ARC) or (who == "rl" and col in FLOOR + ("the floor point is known",))
     if table == "waim":
         return True
     if table == "wrows_add":
-        return col in HALF or (who == "rg" and col.startswith("rail ready: ")) or (who == "rl" and col == "crosshair on the floor point's square")
+        return col in HALF or (who == "rg" and col.startswith("rail ready: ")) or (who == "rl" and (col == "crosshair on the floor point's square" or col.startswith(ROCKET)))
     if table == "wrows_known":                               # (the grenade's columns are known where its arc gets there)
-        return who == "gl" and col in AIM + FLY
-    return table == "waim_floor" or (table == "erows" and col in EHALF)
+        return (who == "gl" and col in AIM + FLY) or (who == "rl" and (col in FLOOR + ("crosshair on the floor point's square",) or col.startswith(ROCKET)))
+    if table == "sit":
+        return who in SITUATION
+    return table == "waim_floor" or (table == "erows" and col in EHALF + BELIEVED)
 
 
 EHALF = ("my distance against its reach in half a second", "I am inside its reach in half a second")
 
 
 def may_unseen(k):
-    """the same with the enemy out of view: the distance in half a second (his own eye falls too) and the grenade's arc to the old place"""
+    """the same with the enemy out of view: the distance in half a second (his own eye falls too), the grenade's arc to the old place, and what reads the
+    believed place or keeps the last speed he read: his distance, the floor point under it, the turn to him, the splash spot, the brain's places"""
     table, who, col = (tuple(k) + (None, None))[:3]
-    return (table == "wrows_add" and col in HALF) or (table == "erows" and col in EHALF) or (may(k) and (who == "gl" or who == "grenade arc"))
+    return (table == "wrows_add" and col in HALF) or (table == "erows" and col in EHALF + BELIEVED) or table in ("sit", "waim_floor") or (may(k) and (
+        who in ("gl", "grenade arc", "rocket aim", "weapon choice", "where the brain expects the enemy", "splash places", "what he knows of the enemy", "slide") or (
+            table == "group" and col.startswith(("last known speed", "dodge: the crossing's change"))) or (
+            who == "rl" and col.startswith(("floor point", "the floor point", "crosshair on the floor", "rocket: "))) or (col in PLACE and col not in ("the aim point is known", "crosshair on the point"))))
 
 
 LEAD_FRAMES = 800
@@ -151,6 +162,7 @@ def lead_games(mp, dst):
     import tempfile
     import numpy as np
     import enemy_rows as ER
+    import situation as SI
     import weapon_readouts as WS
     import weapon_rows as WR
     from weapon_tables import WEAPON_ORDER
@@ -185,7 +197,9 @@ def lead_games(mp, dst):
                 out.setdefault(("waim_floor",), []).append((t, int(s)))
             for s, j in zip(*np.nonzero(x["wsplit"] != y["wsplit"])):
                 out.setdefault(("wsplit", int(j)), []).append((t, int(s)))
-            for k in ("erows_known", "sit", "sit_known", "pay"):
+            for s, j in zip(*np.nonzero(x["sit"] != y["sit"])):
+                out.setdefault(("sit", SI.COLUMNS[j]), []).append((t, int(s)))
+            for k in ("erows_known", "sit_known", "pay"):
                 if not np.array_equal(x[k], y[k]):
                     out.setdefault((k,), []).append((t, -1))
             for k in set(x["st"]) | set(y["st"]):
@@ -203,7 +217,8 @@ def lead_games(mp, dst):
     # the weapon readouts (game/weapon_readouts.py, numbers for the checks only): his shots with the crosshair off the point, and on its crossing
     reads = {i + w for i in (WS.WS_TRIG_OFF, WS.WS_XCROSS) for w in range(WS.NW)}
     holds = set(TABLES) | {"waim_floor", "wr_now", "wr_seen", "_wr", "seat_settings", "_rk_F", "_ahead",
-                           "_ws_on", "wsplit", "_wsplit_his", "_fr_his_w", "stats"}
+                           "_ws_on", "wsplit", "_wsplit_his", "_fr_his_w", "stats",
+                           "_bel_path", "sit", "v02_bel", "last_vel", "dg_st", "vel_age_frames", "_splash_places", "sp_kept", "sp_frame", "sp"}
     # (the attributes that hold those columns, the setting and the paths; the readouts' ring of the crosshair on each weapon's point, their
     # counts and the sums of them (wsplit's own columns are compared above); the columns' own counters, weapon_rows._col_stats)
     other = {k: len(v) for k, v in d1.items() if k not in intended and not (k[0] == "attribute" and k[1] in holds | LEAVE) and not (
@@ -218,7 +233,7 @@ def lead_games(mp, dst):
         ("wrows_add", "rg"), ("wrows_add", "rl"), ("erows", "rl")}
     C.check(not other and want <= kinds and not bad and len(where) >= 200, "5. {}: on, only the columns that tell where the enemy will be differ, on {} "
             "seat-frames, every one his own seat, seeing the enemy where the column asks it (elsewhere {}; other things differing: {}; none of {})".format(
-                mp, len(where), bad[:3], other, want - kinds))
+                mp, len(where), sorted({str(k) for k, _, _ in bad})[:12], other, want - kinds))
 
 
 def main():
