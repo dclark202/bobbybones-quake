@@ -11,7 +11,7 @@ with the exploiters in his league so he meets a rail player and a rocket player 
 The owner, 12-18: "train a 3.0x model with the additional inputs and changes since 3.0d, with exploiters making up a 'decent' chunk of
 the league"; "select what aspects of _2 and _3 to keep in the main line (rail inputs seem good, etc.)".
 
-## The owner's plan after playing ex_3.0_2 (2026-12-19, `WORKLOG.csv` W-235)
+## The owner's plan after playing ex_3.0_2 (2026-12-19, `WORKLOG.csv` W-242)
 
 He played the rail specialist (ex_3.0_2 at update 260, `!version rg` on the public server): "he's pretty difficult to beat. the aim is
 really on point, the rail lessons definitely worked that time around." His goals for 3.0x, **before the meld**, in his words: "I believe
@@ -105,7 +105,7 @@ then (AlphaStar's main exploiters are retrained against the current main agent).
 The owner: "as a choice 'avoid' in addition to 'chase' in the item list where he chooses to go to a place where he believes the enemy
 WON'T be. This would be the right decision to do when for instance he is low on stack and has no control of items."
 
-Sharpened 12-19 (W-235): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". The rule below (the goal
+Sharpened 12-19 (W-242): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". The rule below (the goal
 farthest in seconds) is to be redrawn so that avoid's way keeps him out of the enemy's believed view; its readout is the share of
 frames on avoid in which the enemy sees him (the aim: zero).
 
