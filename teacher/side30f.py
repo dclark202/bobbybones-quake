@@ -4,8 +4,8 @@ holding them plays as 3.0d's end to the bit (the click trigger's forced-off fram
 
 THE TABLES (game/weapon_rows.py, enemy_rows.py, situation.py: docs/runs/3.0f/TABLES_BUILT.md), as the network reads them, packed by
 pack() and rounded to half precision (the precision the trainer stores them in, so the learner reads what the player read):
-    trow  [n, 9, 132] his nine weapon rows: the 66 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS; ex_3.0_2 added 17, ex_3.0_3
-                      13), then their 66 known flags
+    trow  [n, 9, 142] his nine weapon rows: the 71 columns (wrows then wrows_add: weapon_rows.TABLE_COLUMNS; ex_3.0_2 added 17, ex_3.0_3
+                      18), then their 71 known flags
     terow [n, 9, 46]  the enemy's nine weapon rows: the 23 columns (enemy_rows.COLUMNS), then their 23 known flags
     tsit  [n, 108]    the situation block: the 54 columns (situation.COLUMNS), then their 54 known flags. No item timer is in it (ANSWERS 17)
     town  [n, 152]    (stage S1b; card section 1, F-13, G-09) his own facts: the 76 columns of TOWN taken by name from the flat input vector
@@ -43,8 +43,8 @@ THE SIDE PART (net.side, its weights "side.*"; the network's own: Policy.parts "
 
 THE VERSION-3 BLOCK OF THE MOVEMENT-AND-AIM PART (part.v3, its weights "move_aim.v3.*"; teacher/train/move_aim.py):
   - four reading layers at zero (weights and biases), one for each part of the aim-and-fire mechanism (card section 1): the body keys,
-    the aim, the hold trigger, the click trigger, each reading rd = [sf, the row (72) of the weapon that will be in his hand] (388 wide:
-    256 and 132) into its hidden layer's sum.
+    the aim, the hold trigger, the click trigger, each reading rd = [sf, the row (142) of the weapon that will be in his hand] (398 wide:
+    256 and 142) into its hidden layer's sum.
   - the chooser (card 3a; hidden 64, ANSWERS 13): one network shared over the nine weapons, reading his memory z, that weapon's row, the
     enemy's row of that weapon, the every-frame part's answer for it (detached) and sf through a reading layer at zero; one score a
     weapon; its last layer zero; (ex_3.0_3) bounded as above. Its score for the weapon in his hand goes onto "press nothing" and onto that weapon's key (one action:
@@ -116,7 +116,7 @@ TOWN = (
 
 # -------------------------------------------------------------------- the tables, by name
 def game_names():
-    """the tables' columns by name, as the game makes them now: {"row": 66 names, "erow": 23, "sit": 54}"""
+    """the tables' columns by name, as the game makes them now: {"row": 71 names, "erow": 23, "sit": 54}"""
     import enemy_rows as ER
     import situation as SI
     import weapon_rows as WR
@@ -472,7 +472,7 @@ def efp_read(efp):
 
 
 def reader_input(sf, row_full):
-    """a reading layer's input: [the side features, the full row (132) of the weapon that will be in his hand]"""
+    """a reading layer's input: [the side features, the full row (142) of the weapon that will be in his hand]"""
     return torch.cat([sf, row_full.to(sf.dtype)], -1)
 
 

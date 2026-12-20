@@ -5,7 +5,7 @@ start folder with its run file?
     python -m tests.ex303.test_runfile_ex303
 
 1. settings/train30.toml declares ex_3.0_3's names at the values before it: rail_far_pay the game's 0.2, predicts_enemy_right and sees_enemy_right off, the lessons' weapons ex_3.0_2's
-   ("rg, mg, sg, hmg, g"; "rg, sg"; "rg, rl"), rocket_fire_ent 0; g30_chooser_pull is gone, chooser_cost is the card's 0.01.
+   ("rg, mg, sg, hmg, g"; "rg, sg"; "rg, rl"), the lessons for a hidden enemy off, rocket_fire_ent 0; g30_chooser_pull is gone, chooser_cost is the card's 0.01.
 2. docs/runs/ex_3.0_3/run.toml: 250 updates from data/runs/start_ex303_from_30d, until a placeholder in the past; every [settings] value the
    card's, no other name; checks every 20 of 200 against the start folder's control_30d_end.pt, the baseline, 100 games at 5 and 10.
 3. docs/runs/ex_3.0_3/replay_small.toml: the same start and the same [settings] but the machine's size (the tests that use it test the
@@ -14,7 +14,7 @@ start folder with its run file?
 5. The start save's own player block: DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY, PREDICTS_ENEMY_RIGHT, SEES_ENEMY_RIGHT the run's, NO_LG false; the trainer's check passes with the run's
    values, hands every worker exactly those for every seat, and refuses (NOT STARTED) a run where one of the six differs; the block the
    trainer writes into his saves carries the run's values.
-6. The lessons' weapons go to every worker as the run file names them, and the game's side refuses a weapon a lesson cannot judge."""
+6. The lessons' weapons go to every worker as the run file names them, with the lessons for a hidden enemy on, and the game's side refuses a weapon a lesson cannot judge and the lessons for a hidden enemy without the rockets'."""
 import argparse
 import filecmp
 import glob
@@ -59,6 +59,7 @@ def main():
     for k, v in toml("settings", "train30.toml").items():
         flat.update(v if isinstance(v, dict) else {k: v})
     want1 = dict(rail_far_pay=0.2, predicts_enemy_right=False, sees_enemy_right=False, lesson_aim_weapons="rg, mg, sg, hmg, g", lesson_click_weapons="rg, sg", lesson_preaim_weapons="rg, rl",
+                 lesson_hidden_rockets=False, lesson_hidden_level=1.0,
                  rocket_fire_ent=0.0, chooser_cost=0.01)
     C.check(all(flat.get(k) == v for k, v in want1.items()) and "g30_chooser_pull" not in flat,
             "1. settings/train30.toml: {}; g30_chooser_pull gone".format({k: flat.get(k) for k in want1}))
@@ -66,7 +67,7 @@ def main():
     s_, ck = rr["settings"], rr["checks"]
     want2 = dict(move_aim=True, move_aim_cost=0.01, aim_dice_memory_ms=127.0, h2_cpay=1.0, h2_choice_warm=0, lr_warm_start=28635.88381752173,
                  pull_floor=0.05, dmg_w=EX303_DMG_W, unowned_in_pay="lg", rail_far_pay=0.0, predicts_enemy_right=True, sees_enemy_right=True, lesson_aim_weapons="rl, mg, sg, hmg, g",
-                 lesson_click_weapons="rl, sg", lesson_preaim_weapons="rl", rocket_fire_ent=0.5, f30_click_pull=0.001, league_share=1.0,
+                 lesson_click_weapons="rl, sg", lesson_preaim_weapons="rl", lesson_hidden_rockets=True, lesson_hidden_level=1.0, rocket_fire_ent=0.5, f30_click_pull=0.001, league_share=1.0,
                  anchor_p=1.0, steps=480)
     differ = {k: (s_.get(k), want2.get(k)) for k in set(s_) | set(want2) if s_.get(k) != want2.get(k)}
     past = datetime.datetime.strptime(rr["run"]["until"], "%Y-%m-%d %H:%M") < datetime.datetime.now()
@@ -100,7 +101,7 @@ def main():
 
     def ctx_of(**kw):
         val = dict(dmg_w=s_["dmg_w"], unowned_in_pay=s_["unowned_in_pay"], no_lg=False, rail_far_pay=s_["rail_far_pay"], predicts_enemy_right=s_["predicts_enemy_right"], sees_enemy_right=s_["sees_enemy_right"],
-                   **{k: s_[k] for k in names})
+                   lesson_hidden_rockets=s_["lesson_hidden_rockets"], lesson_hidden_level=s_["lesson_hidden_level"], **{k: s_[k] for k in names})
         val.update(kw)
         return SimpleNamespace(a=SimpleNamespace(**val), out=os.path.join(main_root, START), pipes=[Pipe(), Pipe()], w_off=[0, 6, 10])
     good = ctx_of()
@@ -123,11 +124,11 @@ def main():
     C.check(all(lb[k] == v for k, v in run_vals.items()), "5. the block written into his saves: {}".format({k: lb[k] for k in run_vals}))
     ls = ctx_of()
     SL.send_lessons(ls)
-    want6 = (["rl", "mg", "sg", "hmg", "g"], ["rl", "sg"], ["rl"])
+    want6 = (["rl", "mg", "sg", "hmg", "g"], ["rl", "sg"], ["rl"], True)
     import duel_env_ffa as E
     g = E.new_game("bloodrun", 1, 3)
     ref = []
-    for bad in ((["lg"], [], []), ([], ["mg"], []), ([], [], ["sg"])):
+    for bad in ((["lg"], [], []), ([], ["mg"], []), ([], [], ["sg"]), (["rg"], ["rl"], [], True), (["rl"], ["rg"], [], True)):
         try:
             g.set_lessons(*bad)
             ref.append(False)

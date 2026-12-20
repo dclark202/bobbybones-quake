@@ -387,7 +387,7 @@ class TorchSide:
             if tick:
                 sb = self.BS.s
                 if self.f30:                                  # (3.0f) the brain's answers held for the block's fill until the next tick
-                    R_.tick(net, sb, tracker_.inp(self.TRK_L, sb, x), net.layouts["AH_L"], F_["yaw"], net.head2.trk)
+                    R_.tick(net, sb, tracker_.inp(self.TRK_L, sb, x), net.layouts["AH_L"], np.asarray(pose, np.float32), net.head2.trk)
                 o1, o2, ah = net.track(sb), net.trackz(sb), net.ahead(sb)
                 self.TOK.answer(None, o1.float().cpu().numpy(), o2.float().cpu().numpy(), np.asarray(pose, np.float32), np.asarray(zmap))
                 if self.ahead_in:
@@ -573,7 +573,7 @@ class TorchSeats:
         env.fg_score = fs_
         env.brain_in(ans_)
         if any(getattr(pol, "f30", False) for _, pol in self.sides):   # (ex_3.0_2) the brain's next-appearance answer, the seat runner's,
-            nx_ = dict(d=np.zeros((n, 3)), yaw_tick=np.zeros(n), dist=np.zeros(n), known=np.zeros(n, bool))   # for the game's weapon rows
+            nx_ = seat30f.no_answer(n)                      # for the game's weapon rows
             for seats, pol in self.sides:                    # (the rollout's, rule 9: handed after the network's step)
                 if getattr(pol, "f30", False):
                     a_ = pol.runner.next_answer()

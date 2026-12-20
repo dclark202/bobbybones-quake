@@ -1,9 +1,9 @@
 """(ex_3.0_3, docs/exploiters/ex_3.0_3.md "What it is", the start) ex_3.0_3's start folder made from ex_3.0_2's
 (teacher/train/make_start_ex302.py: data/runs/start_ex302_from_30d, 3.0d's end made ex_3.0_2-shaped), read only. What changes:
 
-  the weapon rows   widened by ex_3.0_3's 13 columns and their known flags (game/weapon_rows.py ADD: "rocket: ..."): every weight that reads a
+  the weapon rows   widened by ex_3.0_3's 18 columns and their known flags (game/weapon_rows.py ADD: "rocket: ..."): every weight that reads a
                     weapon row gets a column at zero for each (make_start_ex302.widen_rows, by name)
-  the facts after   the trigger's facts after the turn grow by the rocket's own three (weapon_rows.AFTER_ROCKET, at their end): the two fire
+  the facts after   the trigger's facts after the turn grow by the rocket's own four (weapon_rows.AFTER_ROCKET, at their end): the two fire
   the turn          triggers' weights on them (move_aim.wrow.fire_in, fire_w; the click trigger's and its kept start's) get them at zero
   the chooser's     its v3 config's "chooser_bound" and the weight beside it (move_aim.v3.ch_bound), teacher/side30f.py CHOOSER_BOUND; its
   bound             scores are zero at this start, bounded or not
@@ -154,8 +154,8 @@ def main():
         shutil.copy2(os.path.join(src, f), os.path.join(dst, f))
     shutil.copy2(os.path.join(src, "control_30d_end.pt"), os.path.join(dst, ANCHOR))
     json.dump(dict(src=o.src, made_by="teacher/train/make_start_ex303.py",
-                   policy="ex_3.0_2's start, its weapon-row readers widened to {} columns (ex_3.0_3's 13 at zero), its triggers' facts after "
-                          "the turn to {} (the rocket's three at zero), its chooser's bound {}, its player block's DMG_W {!r}, "
+                   policy="ex_3.0_2's start, its weapon-row readers widened to {} columns (ex_3.0_3's 18 at zero), its triggers' facts after "
+                          "the turn to {} (the rocket's four at zero), its chooser's bound {}, its player block's DMG_W {!r}, "
                           "UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, PREDICTS_ENEMY_RIGHT {}, SEES_ENEMY_RIGHT {}".format(len(WR.TABLE_COLUMNS), len(WR.AFTER_COLUMNS), net.move_aim.v3.bound,
                                                                         DMG_W, UNOWNED, FAR_PAY, PREDICTS_ENEMY_RIGHT, SEES_ENEMY_RIGHT),
                    opt="ex_3.0_2's start's, {} weights' state padded with zeros".format(n_pad),

@@ -1,6 +1,6 @@
-"""(ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2) The rockets' row's own inputs: the thirteen columns "rocket: ..." of the weapon rows
-(game/weapon_rows.py ADD, R1 to R16 on the card) and the trigger's three facts along the view after the turn (weapon_rows.AFTER, the last
-three). Methods of the game (DuelEnv), run by observe() through _wr_tables; the trainer, the checks and the server read the same ones.
+"""(ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2) The rockets' row's own inputs: the eighteen columns "rocket: ..." of the weapon rows
+(game/weapon_rows.py ADD, R1 to R16 and S1 to S5 on the card) and the trigger's four facts along the view after the turn (weapon_rows.AFTER, the last
+four). Methods of the game (DuelEnv), run by observe() through _wr_tables; the trainer, the checks and the server read the same ones.
 
 Everything of the enemy here is what his aim sees (CLAUDE.md rule 12): his place as his aim reads it (Frame.known_for_aim: as old as his
 reaction delay, with his sight error), his velocity as he reads it (Frame.enemy_vel), whether he is crouched and in the air as seen
@@ -19,7 +19,8 @@ seat with side tables on, whatever its PREDICTS_ENEMY_RIGHT: no network before e
            by it (enemy_ahead.rocket_gets_there).
   R13      _rocket_lift: from what the game and the server both know each frame (his rocket gone, or fired and burst at once, close to the
            enemy; damage he dealt on that frame, the hit feedback; the enemy in the air within LIFT_FRAMES, thrown up by it).
-  R14      _rocket_ready_clock: the trigger's own test each frame (game_weapons.fire_ready)."""
+  R14      _rocket_ready_clock: the trigger's own test each frame (game_weapons.fire_ready).
+  S1 .. S5 game/splash_spot.py: the spot a rocket is worth most at over the places the enemy, seen or hidden, can be, and the crosshair's own."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 import rocket_flight as RF  # noqa: E402
 from enemy_ahead import arrives  # noqa: E402
@@ -66,11 +67,12 @@ class GameRocketRowPart:
         return out
 
     def rocket_after(self, seats, dyaw_deg, dpitch_deg):
-        """the trigger's three facts after the turn [k, 3] (weapon_rows.AFTER's last three): rocket_along on his view moved by dyaw_deg,
-        dpitch_deg [k] (game_hand.shot_view_change), from the same eyes and the same sight as this frame's rows"""
+        """the trigger's four facts after the turn [k, 4] (weapon_rows.AFTER's last four): rocket_along and (S5) splash_spot.spot_along on his view
+        moved by dyaw_deg, dpitch_deg [k] (game_hand.shot_view_change), from the same eyes and the same sight as this frame's rows"""
         seats, F = np.asarray(seats, np.int64), self._rk_F
-        return self.rocket_along(seats, np.degrees(np.asarray(F.yaw, np.float64)[seats]) + np.asarray(dyaw_deg, np.float64),
-                                 np.degrees(np.asarray(F.pitch, np.float64)[seats]) + np.asarray(dpitch_deg, np.float64))
+        yaw = np.degrees(np.asarray(F.yaw, np.float64)[seats]) + np.asarray(dyaw_deg, np.float64)
+        pitch = np.degrees(np.asarray(F.pitch, np.float64)[seats]) + np.asarray(dpitch_deg, np.float64)
+        return np.concatenate([self.rocket_along(seats, yaw, pitch), self.spot_along(seats, yaw, pitch)[:, None]], 1)
 
     def _rocket_lift(self, F):
         """[n] seconds since that seat's own rocket last threw its enemy up (from the ground, or in the air: higher), 0 from his next landing on
@@ -135,7 +137,7 @@ class GameRocketRowPart:
 
     def _wr_rockets(self, F, A, on, seen):
         """the rockets' row's columns "rocket: ..." written into A (wrows_add) for the seats `on` (side tables on); seen [n]: the enemy noticed
-        in view, he alive and not alone -> {column's known rule: [n] bool} (weapon_rows._known_flags): "seen", "air", "hand" """
+        in view, he alive and not alone -> {column's known rule: [n] bool} (weapon_rows._known_flags): "seen", "air", "hand", "spot", "places" """
         from weapon_rows import ADD_IX, _box_half_deg
         n = self.n
         self._rk_F, self._rk_seen = F, np.asarray(seen, bool).copy()
@@ -146,11 +148,21 @@ class GameRocketRowPart:
         put("how long it has been ready", h_, np.minimum(ready_t[h_] / READY_S, 1.0))
         see = on & seen
         air = see & np.asarray(self._enemy_as_seen["air"], bool)[:n]
-        known = dict(seen=see, air=air, hand=hand)
+        yaw, pitch = np.degrees(np.asarray(F.yaw, np.float64)[:n]), np.degrees(np.asarray(F.pitch, np.float64)[:n])
+        SP = self.splash_spots(F)                            # (S1 to S5: the enemy seen, or hidden and believed)
+        known = dict(seen=see, air=air, hand=hand, spot=on & SP["has"], places=on & SP["places"])
+        h_, p_ = np.nonzero(known["spot"])[0], np.nonzero(known["places"])[0]
+        if len(h_):
+            turn, up = self.turn_to(F, h_, SP["point"][h_])
+            put("aim error to the splash spot left-right", h_, log_err(turn))
+            put("aim error to the splash spot up-down", h_, log_err(up))
+            put("what the splash spot is worth", h_, np.minimum(SP["worth"][h_] / 100.0, 1.0))
+            put("flight time to the splash spot", h_, np.minimum(SP["flight_s"][h_], 1.0))
+        if len(p_):
+            put("what the spot under the crosshair is worth", p_, self.spot_along(p_, yaw[p_], pitch[p_]))
         s_ = np.nonzero(see)[0]
         if not len(s_):
             return known
-        yaw, pitch = np.degrees(np.asarray(F.yaw, np.float64)[:n]), np.degrees(np.asarray(F.pitch, np.float64)[:n])
         eye = np.asarray(F.eye, np.float64)[:n]
         along = self.rocket_along(s_, yaw[s_], pitch[s_])
         put("along the crosshair, distance", s_, along[:, 0])

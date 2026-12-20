@@ -85,7 +85,7 @@ def f30_lost_now(env):
 def f30_labels(env, T):
     """(3.0f, stage S5; 3.0g G0) the finished aim labels of the last T steps (env.cf_take) as the trainer stores them: cfa_ok [seats, T]
     and the judged frames' entries flattened to rows (frame index in the rollout 0 .. T-1, seat, the grid, the errors, the weapon; ex_3.0_2:
-    each row's kind, cf_aim.KIND_USUAL / KIND_FLICK / KIND_PRE / KIND_ROCKET, and its shot frame's lag; 3.0g G2:
+    each row's kind, cf_aim.KIND_USUAL / KIND_FLICK / KIND_PRE / KIND_ROCKET / KIND_ROCKET_HID, and its shot frame's lag; 3.0g G2:
     hitp, the spread weapons' rows' share that hits, those rows only, in the rows' order; ex_3.0_3: dealt, own, apart, rk_dw, rk_tw, the same for
     the rocket's rows: the points each cell's rocket deals him and itself, his pay's weights on them); (3.0g-nc) click_rows: the click
     label's frames (game/cf_click.py ClickWindows.take: frame index in the rollout, seat, weapon, fire, fired, real, hold, k, ok);
@@ -115,7 +115,7 @@ def f30_labels(env, T):
             cols[k_].append(np.asarray(e_[k_])[keep])
         sp_ = keep & np.isin(np.asarray(e_["weapon"]), CA_.SPREAD_W)
         hp.append(np.asarray(e_["hitp"])[sp_])
-        r_ = np.asarray(e_["kind"]) == CA_.KIND_ROCKET
+        r_ = np.isin(np.asarray(e_["kind"]), CA_.ROCKET_KINDS)
         for k_ in ("dealt", "own", "apart"):
             rk[k_].append(np.asarray(e_[k_])[keep[r_]])
         for k_ in ("dw", "tw"):

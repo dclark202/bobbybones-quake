@@ -169,9 +169,9 @@ def his_seats_no_lg(ctx):
 
 def lesson_weapons(a):
     """(ex_3.0_3) the weapons each lesson judges, the run's lesson_aim_weapons, lesson_click_weapons, lesson_preaim_weapons ("rl, sg": weapons'
-    names, comma separated; "": none) -> (aim, click, preaim) lists of names"""
+    names, comma separated; "": none), and lesson_hidden_rockets -> (aim, click, preaim: lists of names; hidden: bool)"""
     return tuple([w.strip() for w in str(x).split(",") if w.strip()] for x in (a.lesson_aim_weapons, a.lesson_click_weapons,
-                                                                              a.lesson_preaim_weapons))
+                                                                              a.lesson_preaim_weapons)) + (bool(a.lesson_hidden_rockets),)
 
 
 def send_lessons(ctx):
@@ -181,8 +181,9 @@ def send_lessons(ctx):
         p.send(("lessons", lesson_weapons(ctx.a)))
     for p in ctx.pipes:
         p.recv()
-    print("lessons: the aim lesson judges {}; the fire-now-or-wait lesson {}; the out-of-sight aim lesson {}".format(
-        *(", ".join(w) or "none" for w in lesson_weapons(ctx.a))), flush=True)
+    aim, click, pre, hidden = lesson_weapons(ctx.a)
+    print("lessons: the aim lesson judges {}; the fire-now-or-wait lesson {}; the out-of-sight aim lesson {}; rockets at a hidden enemy in the first two: {}".format(
+        *(", ".join(w) or "none" for w in (aim, click, pre)), "yes, level {}".format(ctx.a.lesson_hidden_level) if hidden else "no"), flush=True)
 
 
 def setup_league(ctx):

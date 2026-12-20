@@ -49,11 +49,13 @@ def _phi(x):
 def answers(net, sb, ah_L):
     """the brain's answers of a tick for the fill (torch, no gradient): sb [n, 256] the brain's state; ah_L the network's ahead layout.
     -> dict of numpy arrays: ahead [n, 42] (3.0d's outputs), ahead_x [n, 9] (the new ones), trk [n, 18] and trk_x [n, 27] (the tracker's
-    readable outputs; its input needs his inputs: given by the caller as tin, see tracker_answers)"""
+    readable outputs; its input needs his inputs: given by the caller as tin, see tracker_answers); (ex_3.0_3) track [n, 27] 3.0d's tracker's outputs (net.track:
+    the enemy's place now, forward, left, up in thousands of units, and its log spread)"""
     import torch
     with torch.no_grad():
         o, ox = net.ahead.both(sb)
-    return dict(ahead=o.float().cpu().numpy(), ahead_x=ox.float().cpu().numpy(), ah_L=ah_L)
+        t = net.track(sb)
+    return dict(ahead=o.float().cpu().numpy(), ahead_x=ox.float().cpu().numpy(), ah_L=ah_L, track=t.float().cpu().numpy())
 
 
 def tracker_answers(trk, tin):

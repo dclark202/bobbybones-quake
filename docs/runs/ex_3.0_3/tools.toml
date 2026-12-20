@@ -30,8 +30,26 @@ module = "tests.ex303.test_judged_rocket"         # the judged rocket against th
 args = []                                         # kill of himself); a rocket that kills him is worth less than a miss
 
 [[prestart.replay]]
-module = "tests.ex303.test_columns_ex303"         # the 13 new columns in scripted scenes, 0 and unknown on every other row; none moves with what
-args = []                                         # he cannot see; the sight error redrawn moves them
+module = "tests.ex303.test_columns_ex303"         # the 13 columns R1 to R16 in scripted scenes, 0 and unknown on every other row; none moves with what
+args = []                                         # he cannot see; the sight error redrawn moves them; the four facts after the turn the row's own
+
+[[prestart.replay]]
+module = "tests.ex303.test_rocket_along"          # what R1, R2 and the facts after the turn say a rocket along his crosshair does, against the game's own
+args = []                                         # rocket flown there over recorded play, on the path he is predicted on and on the one he took; the floor
+#                                                   under a ledge; the clear lines
+
+[[prestart.replay]]
+module = "tests.ex303.test_enemy_senses"          # SEES_ENEMY_RIGHT (DEVIATIONS.md 36): what he is told of the enemy now and remembers of him, on against off:
+args = []                                         # his speed never newer than his sight, the dead forgotten, the lightning on him, a crouched enemy, the reach
+
+[[prestart.replay]]
+module = "tests.ex303.test_splash_spot"           # the splash spot, S1 to S5 and the fourth fact: against a brute search and flown by the game's own rocket
+args = []                                         # over recorded play; its worth worked out apart; walls, ledges, ceilings, the air; never one that kills
+#                                                   himself; a hidden enemy moved changes no number
+
+[[prestart.replay]]
+module = "tests.ex303.test_hidden_lessons"        # the two rocket lessons at a hidden enemy: which frames, the miss curve to the nearest cell that hurts him,
+args = []                                         # wasted rockets among the wait rows, the time lost apart, their own level; off: the game and the rest as they were
 
 [[prestart.replay]]
 module = "tests.ex303.test_predicts_enemy"        # PREDICTS_ENEMY_RIGHT (W-238, DEVIATIONS.md 34, 35): every aim point of a weapon with travel
@@ -40,7 +58,7 @@ args = []                                         # time judged by the game's ow
 #                                                   inputs read one point; nothing from what he cannot see
 
 [[prestart.replay]]
-module = "tests.ex303.test_network_ex303"         # the new columns reach the aim and the triggers; the facts after the turn (the game's own
+module = "tests.ex303.test_network_ex303"         # the 18 new columns reach the aim and the triggers; the facts after the turn (the game's own
 args = []                                         # splash rule along the turned view); the chooser's bound and cost; the brain's hit lesson 0 or
 #                                                   1; the trigger's entropy; the rocket time lost
 
@@ -120,9 +138,17 @@ update = [
   "ex303.ground.{feet_pitch,direct_share}",
   "ex303.air.{n,hit_rate,direct_a_minute,own_lift_share,r9_above_0}",
   "ex303.reload_used.{in_view,near}",
+  "ex303.spot.view.{n,off,worth,shot,shot_over_worth,took}",
+  "ex303.spot.hidden.{n,off,worth,shot,shot_over_worth,took}",
+  "ex303.surface.{floor,ledge,wall,ceiling,off_share}",
+  "ex303.hidden.{aim_rows,aim_per_minibatch,shots,damage,hit_rate,own,worth}",
+  "ex303.hidden.wait.{rows,fire_better,wait_better,worth_now,worth_wait,none_came,p_fire}",
+  "ex303.hidden.wait.wasted.{rows,worth_now,worth_wait}",
+  "ex303.hidden.wait.time_lost.a_reload",
+  "ex303.hidden.honest.{n,judged,real}",
   "ex303.chooser.{gap,gap_summed,at_bound}",
   "ex303.pay.{rocket,rocket_net,rail}",
-  "ex303.new_cols.{all,side_rows,efp_w,read_keys,read_aim,read_hold,read_click,ch_w,after}",
+  "ex303.new_cols.{all,side_rows,efp_w,read_keys,read_aim,read_hold,read_click,ch_w,after,spot}",
   "ex303.secs.{aim,wait}",
   "d30f.aim_err_before_ready.rl",
   "d30rr.his.rl_blind.{shots_a_minute,hit_share}",
@@ -183,7 +209,7 @@ known_flags = [                       # the trainer's FLAG lines known before th
 ]
 morning = "07:00"                     # the morning report's local time (or the run's end, if before)
 clock = "nothing scheduled: every value fixed for the run's 250 updates or until its stop time, whichever comes first; checks against 3.0d's end of 200 games at update 0 (the start, before any learning) and every 20 (and at the end if it stops between), of 100 at updates 5 and 10"
-expect = "the card's readouts table ('Working'): rockets past 50% of his frags, their damage a minute past 3.0d's lightning (260 to 290); damage a rocket and hit rate both rise (ex_3.0_2 28.1 and 52% at update 160; the start 22 and 41 to 43%); the time from ready to shot rises from near 0 and spreads out while damage a rocket rises (the start: median 0.05 s, 48% at once); the wait lesson's rows thousands an update and the share where waiting is worth more neither near 0 nor near 1 (the start 0.41); his chance to fire on ready frames near the enemy not at 1 (the start 0.21); rockets paid over the rail from the first 100 updates on; the rail's shots a minute while owning it and the rail pad's share of his targets flat; plasma and shotgun not in the rockets' place; the weights on the new columns grow from 0; his frag share and record past 50% by the end (ex_3.0_2 fell to 17.5% at update 160 before it rose); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"
+expect = "the card's readouts table ('Working'): rockets past 50% of his frags, their damage a minute past 3.0d's lightning (260 to 290); damage a rocket and hit rate both rise (ex_3.0_2 28.1 and 52% at update 160; the start 22 and 41 to 43%); the time from ready to shot rises from near 0 and spreads out while damage a rocket rises (the start: median 0.05 s, 48% at once); the wait lesson's rows thousands an update and the share where waiting is worth more neither near 0 nor near 1 (the start 0.41); his chance to fire on ready frames near the enemy not at 1 (the start 0.21); rockets paid over the rail from the first 100 updates on; the rail's shots a minute while owning it and the rail pad's share of his targets flat; plasma and shotgun not in the rockets' place; the weights on the new columns grow from 0; his frag share and record past 50% by the end (ex_3.0_2 fell to 17.5% at update 160 before it rose); the damage of a rocket at a hidden enemy rises and the share of hidden frames where firing now is worth more sits neither near 0 nor near 1; his shots come nearer the splash spot (ex303.spot off falls, shot_over_worth rises); kl under 0.05. The league's opponent is anchor_30d_end.pt every update"
 # the marks with no machine test (a trend or a compound): read by the session at each check
 wrong_if = [
   "the card: 'Rockets' damage weight 1.5: shown wrong if rocket damage rises while his frag share falls (chip splash farmed)' (summary.seats.he.fights.damage_dealt_a_minute.under_500.rl beside summary.frag_share)",
@@ -195,6 +221,9 @@ wrong_if = [
   "the card: 'The trigger's entropy weight: shown wrong if ... he fires at random moments and damage a rocket falls' (ex303.ready_to_shot.spread rising while ex303.shots.damage falls)",
   "the card: 'The rocket time lost: shown wrong if he stops firing with the enemy in view (rockets a minute in view under half of what the reload allows) and damage a minute falls' (ex303.reload_used.in_view beside d30rr.his.damage_dealt_a_minute.under_500.rl)",
   "the card: 'The chooser's bound: shown wrong if the gap sits at the bound on most frames and he cannot settle on rockets' (ex303.chooser.at_bound beside d30rr.his.weapons.rl.in_hand)",
+  "the card: 'What the enemy may do next (S1 to S5): shown wrong if the splash spot deals no more than the floor point on real games' (ex303.spot.view.shot_over_worth and took rising while ex303.shots.damage does not)",
+  "the card: 'How old a belief may be, 2.5 s: shown wrong if S3 for a hidden enemy is far from what rockets there really deal' (ex303.spot.hidden.worth beside ex303.hidden.damage / 100)",
+  "the card: 'The hidden lessons' range, 500 units: shown wrong if too few rows' (ex303.hidden.{aim_rows,wait.rows})",
   "the card: 'Length, 250 updates: shown wrong if still rising at 250' (summary.win_rate, summary.seats.he.weapons.frag_share.rl over the last checks)",
   "the card: 'His own splash damage a minute; his self-kills a game: do not rise faster than his rockets' (ex303.shots.{own_splash_a_minute,self_kills_ten_minutes} beside d30rr.his.weapons.rl.shots_a_minute; the start 5.7 and 0.14 at 2.7 rockets a minute)",
 ]

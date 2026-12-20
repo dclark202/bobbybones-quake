@@ -164,6 +164,17 @@ OUT_LIVE = 1.5                           # (code's note) (1.7b, OUT_LIVE=s; docs
 RAIM_BELIEF = 1.0                        # (code's note) (no note in the code) [number]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 SIGHT24_G = 1.0                          # (code's note) (no note in the code) [gate, 0 to 1]; ramped by 3.0c over updates 0 to 25 (0 -> 1): held here at its end
 SPACE_GATE = 1.0                         # (code's note) (no note in the code) [number]
+# (ex_3.0_3, docs/exploiters/ex_3.0_3.md section 2, game/splash_spot.py) the weights of what an enemy he sees on the ground may do next, for the rockets' splash spot: keep going, stop, turn back, strafe left, strafe right, jump [shares, scaled to sum 1]
+SPLASH_MOVES = [0.4, 0.1, 0.1, 0.15, 0.15, 0.1]
+SPLASH_HOLD_S = 0.1                      # (the same) he goes on as he is for this long from the moment he was seen [s]
+SPLASH_CHANGE_S = 0.1                    # (the same) ... and comes to his new speed within this [s]
+SPLASH_BELIEF_S = 2.5                    # (the same) a hidden enemy: places only while he was believed this short a time ago [s]
+SPLASH_HIDDEN = [0.4, 0.15]              # (the same) a hidden enemy: the weight of the brain's place, and of each of the four around it [shares]
+SPLASH_SPREAD = 1.0                      # (the same) ... which lie this many of the brain's own spreads off
+SPLASH_OFF = [20.0, 8.0]                  # (the same) how far each of those places may be off where he really is, sideways and up-down: the chance that a rocket on its line meets his box [units, one standard deviation]
+SPLASH_OWN = 0.9                         # (the same) a point of his own splash counts this much against a point dealt [points a point]
+SPLASH_STAY = 4.0                        # (the same) last frame's spot stays the spot unless another is worth this much more [points]
+SPLASH_EVERY = 4                         # (the same) the whole search is made every this many frames; the spot's own worth and his aim error to it every frame [frames]
 
 [rounds]
 # The round mix of training and the rounds' set-up (the trainer's worker and curriculum included)

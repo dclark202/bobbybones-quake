@@ -216,26 +216,57 @@ class GameInputsBeliefPart:
                 )
                 out[clear_seats, 12] = _clip(flight_s / 1.5, 0.0, 2.0) * belief_gain
                 out[clear_seats, 13] = belief_gain
-            middle = (floor_point + np.array([0.0, 0.0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
-            angles8 = np.linspace(0.0, 2 * np.pi, 8, endpoint=False)
-            dirs8 = _stack([np.cos(angles8), np.sin(angles8), np.zeros(8)], 1).astype(np.float32)
-            wall_frac8 = self._sense_rays_each(unseen_seats, middle, np.repeat(dirs8[None], len(unseen_seats), 0), 110.0, mask=self.sight)
-            candidates = middle[:, None, :] + dirs8[None, :, :] * (np.minimum(wall_frac8, 0.65) * 110.0)[:, :, None]
-            candidates[:, :, 2] = np.where(wall_frac8 < 0.99, middle[:, 2:3], floor_point[:, 2:3])
-            eye_rep = np.repeat(eyes[:, None, :], 8, 1).reshape(-1, 3).astype(np.float32)
-            clear8 = self._v02_clear(eye_rep, candidates.reshape(-1, 3).astype(np.float32)).reshape(len(unseen_seats), 8)
-            dist8 = _norm(candidates - believed[:, None, :], axis=2)
-            overlap8 = _clip(1.0 - dist8 / float(P_RADIUS[RL]), 0.0, 1.0)
-            valid8 = clear8 & (dist8 <= float(P_RADIUS[RL]))
-            best = np.where(valid8, overlap8, -1.0).argmax(1)
-            rows = np.arange(len(unseen_seats))
-            has_point = valid8[rows, best]
-            lip_yaw_deg, lip_pitch_deg = self._aim_at(eyes, candidates[rows, best], F.yaw[unseen_seats], F.pitch[unseen_seats])
-            has_point_f = has_point.astype(np.float32)
-            self._splash_places[unseen_seats, 0] = has_point_f * belief_weight
-            self._splash_places[unseen_seats, 1] = _clip(lip_yaw_deg / 30.0, -1.0, 1.0) * has_point_f * belief_gain
-            self._splash_places[unseen_seats, 2] = _clip(lip_pitch_deg / 15.0, -1.0, 1.0) * has_point_f * belief_gain
-            self._splash_places[unseen_seats, 3] = overlap8[rows, best].astype(np.float32) * has_point_f * belief_gain
+            right = self.predicts(unseen_seats)
+            if right.any():
+                self._splash_places_of_spot(F, unseen_seats[right], belief_weight[right])
+            if not right.all():
+                o = ~right
+                self._splash_places_around(F, unseen_seats[o], eyes[o], believed[o], floor_point[o], belief_weight[o], belief_gain)
+
+    def _splash_places_of_spot(self, F, seats, belief_weight):
+        """the group "splash places" of seats whose PREDICTS_ENEMY_RIGHT is on (ex_3.0_3, DEVIATIONS.md 36): the splash spot of the enemy they believe out of
+        view (splash_spot.py, the rockets' row's S1), where it lies on a wall, a ceiling or a floor at another height than the one under the brain's place for
+        him; on the floor he stands on it is no corner's and the group stays 0 (the rocket aim's floor point and S1 say that one). Writes _splash_places"""
+        S_ = self.splash_spots(F)
+        k = np.nonzero(S_["has"][seats] & S_["hidden"][seats])[0]
+        if not len(k):
+            return
+        s_ = seats[k]
+        at, mid = S_["point"][s_], S_["middle"][s_]
+        k = k[self.burst_on(at, mid[:, 2] + float(MINS[2]) - 4.0) >= 2]   # (the enemy's middle 4 above his origin, his feet 24 below)
+        if not len(k):
+            return
+        s_ = seats[k]
+        at, mid = S_["point"][s_], S_["middle"][s_]
+        yaw_deg, pitch_deg = self._aim_at(np.asarray(F.eye, np.float32)[s_], at.astype(np.float32), F.yaw[s_], F.pitch[s_])
+        self._splash_places[s_, 0] = belief_weight[k]
+        self._splash_places[s_, 1] = _clip(yaw_deg / 30.0, -1.0, 1.0) * float(RAIM_BELIEF)
+        self._splash_places[s_, 2] = _clip(pitch_deg / 15.0, -1.0, 1.0) * float(RAIM_BELIEF)
+        self._splash_places[s_, 3] = _clip(1.0 - _norm(at - mid, axis=1) / float(P_RADIUS[RL]), 0.0, 1.0) * float(RAIM_BELIEF)
+
+    def _splash_places_around(self, F, unseen_seats, eyes, believed, floor_point, belief_weight, belief_gain):
+        """the group "splash places" of the other seats (3.0d's end plays with it): the best of 8 points around the believed place, 71.5 units out on open floor
+        or by the wall there. Writes _splash_places"""
+        middle = (floor_point + np.array([0.0, 0.0, 24.0 - PF_LIFT], np.float32)).astype(np.float32)
+        angles8 = np.linspace(0.0, 2 * np.pi, 8, endpoint=False)
+        dirs8 = _stack([np.cos(angles8), np.sin(angles8), np.zeros(8)], 1).astype(np.float32)
+        wall_frac8 = self._sense_rays_each(unseen_seats, middle, np.repeat(dirs8[None], len(unseen_seats), 0), 110.0, mask=self.sight)
+        candidates = middle[:, None, :] + dirs8[None, :, :] * (np.minimum(wall_frac8, 0.65) * 110.0)[:, :, None]
+        candidates[:, :, 2] = np.where(wall_frac8 < 0.99, middle[:, 2:3], floor_point[:, 2:3])
+        eye_rep = np.repeat(eyes[:, None, :], 8, 1).reshape(-1, 3).astype(np.float32)
+        clear8 = self._v02_clear(eye_rep, candidates.reshape(-1, 3).astype(np.float32)).reshape(len(unseen_seats), 8)
+        dist8 = _norm(candidates - believed[:, None, :], axis=2)
+        overlap8 = _clip(1.0 - dist8 / float(P_RADIUS[RL]), 0.0, 1.0)
+        valid8 = clear8 & (dist8 <= float(P_RADIUS[RL]))
+        best = np.where(valid8, overlap8, -1.0).argmax(1)
+        rows = np.arange(len(unseen_seats))
+        has_point = valid8[rows, best]
+        lip_yaw_deg, lip_pitch_deg = self._aim_at(eyes, candidates[rows, best], F.yaw[unseen_seats], F.pitch[unseen_seats])
+        has_point_f = has_point.astype(np.float32)
+        self._splash_places[unseen_seats, 0] = has_point_f * belief_weight
+        self._splash_places[unseen_seats, 1] = _clip(lip_yaw_deg / 30.0, -1.0, 1.0) * has_point_f * belief_gain
+        self._splash_places[unseen_seats, 2] = _clip(lip_pitch_deg / 15.0, -1.0, 1.0) * has_point_f * belief_gain
+        self._splash_places[unseen_seats, 3] = overlap8[rows, best].astype(np.float32) * has_point_f * belief_gain
 
     def _rocket_aim_in_view(self, F, out, who, sees, own_eye, known_who):
         """the rocket aim's part for the enemy in view: the floor aim point under where he will be when the rocket gets there

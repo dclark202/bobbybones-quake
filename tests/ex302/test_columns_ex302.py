@@ -291,7 +291,7 @@ def main():
         dvec = np.array([h * np.cos(yr), h * np.sin(yr), to[2]]) * (0.5 + k % 3)       # (any length)
         known = k % 10 != 9
         ans = dict(d=np.tile(dvec, (g3.n, 1)), yaw_tick=np.full(g3.n, yaw_tick), dist=np.full(g3.n, np.linalg.norm(to) / 1000.0),
-                   known=np.full(g3.n, known))
+                   known=np.full(g3.n, known), now=np.tile(tgt, (g3.n, 1)), half=np.tile(tgt, (g3.n, 1)), sd=np.full((g3.n, 2), 40.0), age=np.zeros(g3.n))
         g3.brain_next_in(ans)
         g3.step(null(E, g3.n))
         others_zero(WR, g3, bad_other)
