@@ -24,9 +24,9 @@ Unless he says otherwise for a run:
   the watcher again. Nothing reaches the chat between events: no recurring job, no "no problems" line. Each alarm fires once; an alarm
   the session judged known (on from the start, or explained by the run's design) gets its mark in `tools.toml` set at the level where it
   matters again, with the reason beside it, before the watcher starts.
-- **What the owner hears:** a major problem, at once, with the numbers; a new check's result in one line (record, frag share, and the
-  card's main number); the 7am report; the end report. Nothing else.
-- **A 7am report** from the session itself, in its chat, if the run is still going then: how it is going against its card (checks,
+- **What the owner hears** (changed by him 2026-12-20): the 7am and 7pm reports, a run that has died, the end report. Nothing else: no
+  line for a check, so the watcher runs in a loop that logs a CHECK event and goes on, and wakes the session for the others only.
+- **A 7am and a 7pm report** from the session itself, in its chat, if the run is still going then: how it is going against its card (checks,
   the card's readouts), from the run's numbers.
 - **When the run ends:** the full report from the session, the watcher stopped, and every run helper stopped (the
   reaper, watchers, a check left running), then the Close steps below.
