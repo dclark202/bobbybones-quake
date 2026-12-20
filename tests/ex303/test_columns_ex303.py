@@ -16,8 +16,9 @@ put back in scene 6), so his seen place is the true place as old as his sight de
 3. An enemy in the air (R4, R5, R8 to R11, R13, R15, R16): launched up and across, the game moving him; on every frame he is seen in the
    air, against his recorded flight: the seconds until he stands again (R8, within two frames), the turn and pitch to the floor point under
    him there (R4, R5 turned back through their scale, within 2 degrees), the landing shot's margin (R15: that time less the rocket's flight
-   there, within 0.06 s), the air shot's margin (R9: that time less the flight to the first recorded place a rocket fired now can reach,
-   within 0.06 s), the box's half width and height there / 15 degrees (R10, R11, within 0.5 degree), the clear lines (R12, R16) as traced here; never launched by him (R13 0).
+   there, within 0.03 s), the air shot's margin (R9: that time less the flight to the first recorded place a rocket fired now can reach,
+   within 0.03 s; the game's rocket is 56 units from his eye at the end of the frame it leaves on, tests/ex303/test_predicts_enemy.py 1, and flies
+   25 more a frame), the box's half width and height there / 15 degrees (R10, R11, within 0.5 degree), the clear lines (R12, R16) as traced here; never launched by him (R13 0).
 4. Launched by him (R13): his own rocket at the enemy's feet throws the enemy up: R13 x 0.5 s is the time since the enemy left the ground,
    as late as his sight delay, within two frames, and 0 once he is seen on the ground; an enemy who jumps by himself reads 0 (scene 3).
 5. How long it has been ready (R14): the rocket launcher in hand: 0 from the shot until the frame it can fire again, then a frame more each
@@ -130,6 +131,11 @@ def to_box(p, origin, grow=1.5):
     return float(np.linalg.norm(np.maximum(np.maximum(lo - p, p - hi), 0.0)))
 
 
+def rocket_s(units):
+    """(here) the seconds from now until a rocket fired now is `units` from his eye"""
+    return max((units - 56.0) / 1000.0, 0.0) + 0.025
+
+
 def turn_to(eye, yaw, pitch, p):
     import numpy as np
     d = p - eye
@@ -240,12 +246,11 @@ def air_scene(E, WR, A, B, vel):
         out["secs"].append(abs(v[2] - min(left, 1.0)))
         ty, tp = turn_to(o["eye"], o["yaw"], o["pitch"], floor)
         out["turn"].append(max(abs(unlog(v[0]) - ty), abs(unlog(v[1]) - tp)))
-        out["ground"].append(abs(v[7] - np.clip(left - np.linalg.norm(floor - o["eye"]) / 1000.0, -1, 1)))
-        k = next((k for k in range(len(rec) - f) if np.linalg.norm(rec[f + k]["p"] + np.array([0, 0, 4.0]) - o["eye"]) <= 25.0 * k), None)
-        if k is not None and k < lands - f and np.linalg.norm(rec[f + k]["p"][:2] - o["p"][:2] - np.asarray(vel[:2]) * k * E.DT) < 2.0:
-            # (the rocket meets him in the air, no wall met on his way: the lead knows no walls, as a person's)
+        out["ground"].append(abs(v[7] - np.clip(left - rocket_s(np.linalg.norm(floor - o["eye"])), -1, 1)))
+        k = next((k for k in range(len(rec) - f) if np.linalg.norm(rec[f + k]["p"] + np.array([0, 0, 4.0]) - o["eye"]) <= 31.0 + 25.0 * k and k), None)
+        if k is not None and k < lands - f:                  # (the rocket meets him in the air)
             m = rec[f + k]["p"] + np.array([0, 0, 4.0])
-            out["airm"].append(abs(v[3] - np.clip(left - np.linalg.norm(m - o["eye"]) / 1000.0, -1, 1)))
+            out["airm"].append(abs(v[3] - np.clip(left - rocket_s(np.linalg.norm(m - o["eye"])), -1, 1)))
             b = np.arctan2(m[1] - o["eye"][1], m[0] - o["eye"][0])
             hw = np.degrees(np.arctan2(15.0 * (abs(np.cos(b)) + abs(np.sin(b))), np.linalg.norm(m - o["eye"])))
             hh = np.degrees(np.arctan2(28.0, np.linalg.norm(m - o["eye"])))
@@ -374,7 +379,7 @@ def main():
     top = {k: float(max(v)) if v else None for k, v in tot.items() if isinstance(v, list)}
     C.check(top["secs"] <= 2 * E.DT + 1e-6, "3. R8: the seconds until he lands against his recorded flight, largest difference {:.3f} s".format(top["secs"]))
     C.check(top["turn"] <= 2.0, "3. R4, R5: the turn and pitch to where he landed, largest difference {:.2f} degrees".format(top["turn"]))
-    C.check(top["ground"] <= 0.06 and len(tot["airm"]) >= 20 and top["airm"] <= 0.06, "3. R15, the landing shot's margin: {:.3f} s; R9, the air shot's "
+    C.check(top["ground"] <= 0.03 and len(tot["airm"]) >= 20 and top["airm"] <= 0.03, "3. R15, the landing shot's margin: {:.3f} s; R9, the air shot's "
             "margin ({} frames a rocket meets him in the air): {:.3f} s".format(top["ground"], len(tot["airm"]), top["airm"]))
     C.check(top["box"] <= 0.5 and not line, "3. R10, R11: his box there, largest difference {:.3f} degrees; R12, R16: the clear lines as traced "
             "here (wrong: {})".format(top["box"], line[:6]))

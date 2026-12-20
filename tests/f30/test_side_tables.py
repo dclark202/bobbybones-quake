@@ -91,7 +91,7 @@ def part1_real(E, maps, frames):
                         tot["floor_bad"] += 1
             seen = np.asarray(env.wr_seen, bool)
             for s in np.nonzero(seen & ~np.asarray(env.has[:, E.RL], bool))[0]:
-                L = env._lead(F, np.full(n, E.LEAD_SPEED[E.RL], np.float32), np.array([s]))
+                L = env._lead(F, np.full(n, E.RL), np.array([s]))
                 cols = env._lead_cols(L)[0]
                 row = env.wrows[s, E.RL, WR.IX["aim error left-right, coarse"]:WR.IX["aim error up-down, fine"] + 1]
                 tot["lead"] += 1

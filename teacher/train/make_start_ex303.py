@@ -8,12 +8,12 @@
   the chooser's     its v3 config's "chooser_bound" and the weight beside it (move_aim.v3.ch_bound), teacher/side30f.py CHOOSER_BOUND; its
   bound             scores are zero at this start, bounded or not
   his [player]      DMG_W "rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1" (the card's section 1), RAIL_FAR_PAY 0 (no far-rail bonus
-  block             and no loss by it), LEAD_FALL true (his rockets' and plasma's meeting point carries the enemy's fall over the sight
-                    delay, DEVIATIONS.md 34); UNOWNED_IN_PAY "lg" and every other value as ex_3.0_2's start
+  block             and no loss by it), PREDICTS_ENEMY_RIGHT true (every input that tells where the enemy will be reads the enemy's path,
+                    game/enemy_ahead.py, DEVIATIONS.md 34, 35); UNOWNED_IN_PAY "lg" and every other value as ex_3.0_2's start
   opt.pt            the optimiser's state of the two widened triggers' weights (no step taken on them: zeros) to their new shapes
 
-Every other entry is ex_3.0_2's start's to the bit. Every new weight is zero, so with LEAD_FALL off he plays as 3.0d's end to the bit (the
-tests' replays); under his own block his aim columns for an airborne enemy differ from 3.0d's, and so does his play where they matter (the
+Every other entry is ex_3.0_2's start's to the bit. Every new weight is zero, so with PREDICTS_ENEMY_RIGHT off he plays as 3.0d's end to the bit (the
+tests' replays); under his own block his inputs that tell where the enemy will be differ from 3.0d's, and so does his play where they matter (the
 owner, 12-19: "whether they start exactly as 3.0d is irrelevant").
 
     python -m teacher.train.make_start_ex303 [--src data/runs/start_ex302_from_30d] [--dst data/runs/start_ex303_from_30d]
@@ -39,7 +39,7 @@ ANCHOR = os.path.join("snapshots", "anchor_30d_end.pt")
 DMG_W = "rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"
 UNOWNED = "lg"
 FAR_PAY = 0.0
-LEAD_FALL = True
+PREDICTS_ENEMY_RIGHT = True
 AFTER_READERS = ("move_aim.wrow.fire_in", "move_aim.wrow.fire_w", "move_aim.v3.click.fire_in", "move_aim.v3.click.fire_w",
                  "move_aim.v3.click.start_fire_in", "move_aim.v3.click.start_fire_w")   # (each reads [..., the row, the facts after the turn])
 
@@ -102,15 +102,15 @@ def _part_params():
 
 
 def his_block(pol, S):
-    """ex_3.0_2's start's [player] block with DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY and LEAD_FALL the run's; refused unless every other name is the
+    """ex_3.0_2's start's [player] block with DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY and PREDICTS_ENEMY_RIGHT the run's; refused unless every other name is the
     settings file's value (or the trainer's own: AIM_DICE_MEMORY_MS, HOLD_TARGETS)"""
     blk = dict(pol["player"])
-    own = ("AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "NO_LG", "DMG_W", "UNOWNED_IN_PAY", "RAIL_FAR_PAY", "LEAD_FALL")
+    own = ("AIM_DICE_MEMORY_MS", "HOLD_TARGETS", "NO_LG", "DMG_W", "UNOWNED_IN_PAY", "RAIL_FAR_PAY", "PREDICTS_ENEMY_RIGHT")
     file_ = {k: getattr(S, k) for p in S.parts if p.startswith("player.") for k in S.parts[p]}
     diff = {k: (blk.get(k), v) for k, v in file_.items() if k not in own and blk.get(k) != v}
     if diff:
         raise SystemExit("ex_3.0_2's start's block differs from the settings file's: {}".format(diff))
-    blk.update(NO_LG=False, DMG_W=DMG_W, UNOWNED_IN_PAY=UNOWNED, RAIL_FAR_PAY=FAR_PAY, LEAD_FALL=LEAD_FALL)
+    blk.update(NO_LG=False, DMG_W=DMG_W, UNOWNED_IN_PAY=UNOWNED, RAIL_FAR_PAY=FAR_PAY, PREDICTS_ENEMY_RIGHT=PREDICTS_ENEMY_RIGHT)
     return blk
 
 
@@ -136,7 +136,7 @@ def main():
     pol = dict(pol, player=his_block(pol, S))
     _, lst = save30.statement_of(pol, "policy.pt")
     blk = save30.player_flat(save30.player_block(save30.record_of(pol), lst)[0])
-    want = dict(NO_LG=False, DMG_W=DMG_W, UNOWNED_IN_PAY=UNOWNED, RAIL_FAR_PAY=FAR_PAY, LEAD_FALL=LEAD_FALL)
+    want = dict(NO_LG=False, DMG_W=DMG_W, UNOWNED_IN_PAY=UNOWNED, RAIL_FAR_PAY=FAR_PAY, PREDICTS_ENEMY_RIGHT=PREDICTS_ENEMY_RIGHT)
     bad = {k: (blk[k], v) for k, v in want.items() if not WT.same_value(k, blk[k], v)}
     if bad:
         raise SystemExit("the checks' reader reads from the new save (read, wanted): {}".format(bad))
@@ -153,14 +153,14 @@ def main():
     json.dump(dict(src=o.src, made_by="teacher/train/make_start_ex303.py",
                    policy="ex_3.0_2's start, its weapon-row readers widened to {} columns (ex_3.0_3's 13 at zero), its triggers' facts after "
                           "the turn to {} (the rocket's three at zero), its chooser's bound {}, its player block's DMG_W {!r}, "
-                          "UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, LEAD_FALL {}".format(len(WR.TABLE_COLUMNS), len(WR.AFTER_COLUMNS), net.move_aim.v3.bound,
-                                                                        DMG_W, UNOWNED, FAR_PAY, LEAD_FALL),
+                          "UNOWNED_IN_PAY {!r}, RAIL_FAR_PAY {}, PREDICTS_ENEMY_RIGHT {}".format(len(WR.TABLE_COLUMNS), len(WR.AFTER_COLUMNS), net.move_aim.v3.bound,
+                                                                        DMG_W, UNOWNED, FAR_PAY, PREDICTS_ENEMY_RIGHT),
                    opt="ex_3.0_2's start's, {} weights' state padded with zeros".format(n_pad),
                    copied=list(COPIED), league=[ANCHOR.replace(os.sep, "/") + " (control_30d_end.pt's bytes)"]),
               open(os.path.join(dst, "start_record.json"), "w", encoding="utf-8"), indent=1)
-    print("done: {} (policy.pt: {} row columns, {} facts after the turn, the chooser's bound {}, DMG_W {!r}, RAIL_FAR_PAY {}, LEAD_FALL {}; opt.pt: {} "
+    print("done: {} (policy.pt: {} row columns, {} facts after the turn, the chooser's bound {}, DMG_W {!r}, RAIL_FAR_PAY {}, PREDICTS_ENEMY_RIGHT {}; opt.pt: {} "
           "states padded; {} copied; the league: {})".format(dst, len(WR.TABLE_COLUMNS), len(WR.AFTER_COLUMNS), net.move_aim.v3.bound, DMG_W,
-                                                             FAR_PAY, LEAD_FALL, n_pad, ", ".join(COPIED), ANCHOR), flush=True)
+                                                             FAR_PAY, PREDICTS_ENEMY_RIGHT, n_pad, ", ".join(COPIED), ANCHOR), flush=True)
 
 
 if __name__ == "__main__":

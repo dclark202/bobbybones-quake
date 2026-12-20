@@ -6,6 +6,7 @@ game_senses: enemy stack, small items, dodge; game_inputs_belief: rocket aim; ga
 where the brain expects the enemy, keys held and waits, ways)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from inputs_groups_world import GameInputGroupsWorldPart  # noqa: E402
+from enemy_ahead import PRESTEP_S, grenade_turn  # noqa: E402
 
 
 class GameInputGroupsPart(GameInputGroupsWorldPart):
@@ -203,48 +204,66 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
 
     def _in_lead(self, F):
         """where a rocket or a plasma ball fired now would meet the enemy he sees: at the speed of the projectile weapon in his hand. The
-        lead itself: _lead (one computation, read here and by the weapon rows, game/weapon_rows.py, at each projectile's own speed)"""
-        shot_speed = LEAD_SPEED[self.weapon]
-        shown = F.visible & (shot_speed > 0) & (self.hp > 0)
-        return self._lead_cols(self._lead(F, shot_speed, np.arange(self.n))) * shown[:, None]
+        lead itself: _lead (one computation, read here and by the weapon rows, game/weapon_rows.py, for each projectile weapon)"""
+        shown = F.visible & (LEAD_SPEED[self.weapon] > 0) & (self.hp > 0)
+        return self._lead_cols(self._lead(F, self.weapon, np.arange(self.n))) * shown[:, None]
 
-    def _lead(self, F, shot_speed, seats, now=None):
-        """the lead for the seats `seats` (indices), each at its own speed (shot_speed [seats of the game], units a second): where a shot
-        fired now meets the enemy he sees (his place as he knows it, his velocity as he reads it, the floor under the meeting point) ->
-        dict(yaw_off_deg, pitch_off_deg (from his view to the meeting point, with his aim's own sight error), floor_pitch_deg (to the floor
-        under it), floor_frac (the floor ray's; 1: none within 1024), flight_s (capped at 3), meet [k, 3]), one row a seat of `seats`.
-        Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3) now: (the enemy's place now, his velocity
-        now) [seats of the game, 3] each, both carried over the age of his seen place already (his fall with them), to lead from in place of
-        F.known and F.enemy_vel with AIM3_LEAD's share of it; the rockets' inputs read meet and flight_s so (rocket_row.py).
-        (ex_3.0_3, DEVIATIONS.md 34) AIM3_LEAD carries the seen place over the reaction delay d in a straight line; for a seat whose
-        LEAD_FALL is on, an enemy seen in the air is carried over the same d with his fall: his place 400 x d x d lower, and the velocity
-        he is led at from there 800 x d lower. Off (every save before it): that fall is left out, and the point lies about
-        400 x (d x d + 2 x d x flight) units too high. `now` holds the fall already: it is never added to it"""
-        known = F.known if now is None else now[0]
+    def _lead(self, F, weapons, seats):
+        """the lead for the seats `seats` (indices), each for its own weapon (weapons [seats of the game]: the rocket launcher or the plasma
+        gun; another weapon's numbers mean nothing): where a shot fired now meets the enemy he sees -> dict(yaw_off_deg, pitch_off_deg (from his
+        view to the meeting point, with his aim's own sight error), floor_pitch_deg (to the floor under it), floor_frac (below 1: there is
+        one within 1024), flight_s (capped at 3), meet [k, 3] (the middle of his box there), place [k, 3] (his origin there)), one row a seat
+        of `seats`. Seat by seat: a seat's numbers do not depend on which other seats are asked. (ex_3.0_3, DEVIATIONS.md 34, 35) A seat whose
+        PREDICTS_ENEMY_RIGHT is on: the enemy's path and the game's own shot (game/enemy_ahead.py shot_meets); off (every save before
+        it): _lead_straight, the sum they trained with"""
         seats = np.asarray(seats, np.int64)
-        speed_ups = np.maximum(np.asarray(shot_speed)[seats], 1.0)
+        right = self.predicts(seats)
+        if not right.any():
+            return self._lead_straight(F, weapons, seats)
+        k = len(seats)                                       # (the kinds of number _lead_straight gives: a seat's do not depend on the others')
+        out = dict(yaw_off_deg=np.zeros(k, np.float32), pitch_off_deg=np.zeros(k), floor_pitch_deg=np.zeros(k), floor_frac=np.ones(k, np.float32),
+                   flight_s=np.zeros(k, np.float32), meet=np.zeros((k, 3), np.float32), place=np.zeros((k, 3), np.float32))
+        if not right.all():
+            for nm, v in self._lead_straight(F, weapons, seats[~right]).items():
+                out[nm][~right] = v
+        held, sees = np.asarray(weapons)[seats], np.asarray(F.visible, bool)[seats]
+        for w in (RL, PG):
+            k_ = np.nonzero(right & sees & (held == w))[0]
+            if not len(k_):
+                continue
+            who = seats[k_]
+            M = self.shot_meets(F, who, w)
+            out["meet"][k_], out["place"][k_], out["flight_s"][k_] = M["point"], M["place"], M["flight_s"]
+            out["yaw_off_deg"][k_], out["pitch_off_deg"][k_] = self.turn_to(F, who, M["point"] + M["error"])
+            below = np.stack([M["point"][:, 0], M["point"][:, 1], M["floor_z"] + 2.0], 1)
+            out["floor_pitch_deg"][k_] = self.turn_to(F, who, below + M["error"])[1]
+            out["floor_frac"][k_] = np.where(M["floor_found"], 0.0, 1.0)
+        return out
+
+    def _lead_straight(self, F, weapons, seats):
+        """_lead for a seat whose PREDICTS_ENEMY_RIGHT is off: his seen place led by AIM3_LEAD's share of the reaction delay in a straight line
+        (without the fall of that time), three rounds of the flight's time from his eye, the floor under the meeting point"""
+        seats = np.asarray(seats, np.int64)
+        speed_ups = np.maximum(LEAD_SPEED[np.asarray(weapons)[seats]], 1.0)
         eye = F.eye[seats]
-        to_enemy = known[seats] + np.array([0, 0, 4.0], np.float32) - eye
+        to_enemy = F.known[seats] + np.array([0, 0, 4.0], np.float32) - eye
         in_air = self._enemy_as_seen["air"][seats]
-        enemy_vel = (F.enemy_vel if now is None else now[1])[seats]
-        enemy_vel_led, fall_s = enemy_vel, np.zeros(len(seats), np.float32)
+        enemy_vel = F.enemy_vel[seats]
+        enemy_vel_led = enemy_vel
         aim3_lead_share = np.asarray(self._sa("AIM3_LEAD"), np.float64)
-        if now is None and np.any(aim3_lead_share > 0):
+        if np.any(aim3_lead_share > 0):
             aim3_lead_s = ((
                 aim3_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
             ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
-            fall_s = np.where(np.asarray(self._sa("LEAD_FALL"), bool)[seats] & in_air, aim3_lead_s, np.float32(0.0))   # (his fall's)
             to_enemy = to_enemy + np.stack(
-                [enemy_vel[:, 0] * aim3_lead_s, enemy_vel[:, 1] * aim3_lead_s,
-                 np.where(in_air, enemy_vel[:, 2] * aim3_lead_s - 400.0 * fall_s * fall_s, 0.0)],
+                [enemy_vel[:, 0] * aim3_lead_s, enemy_vel[:, 1] * aim3_lead_s, np.where(in_air, enemy_vel[:, 2] * aim3_lead_s, 0.0)],
                 1,
             ).astype(np.float32)
-            enemy_vel_led = _stack([enemy_vel[:, 0], enemy_vel[:, 1], enemy_vel[:, 2] - 800.0 * fall_s], 1).astype(np.float32)
         aim5_lead_share = np.asarray(self._sa("AIM5_LEAD"), np.float64)
-        if now is None and np.any(aim5_lead_share > 0):
+        if np.any(aim5_lead_share > 0):
             aim5_lead_s = ((
                 aim5_lead_share * np.asarray(self.react_frames if self.react_seat is None else self.react_seat, np.float64) * DT
-            ).astype(np.float32) * np.ones(self.n, np.float32))[seats] * (fall_s == 0)   # (LEAD_FALL's seats have the fall already)
+            ).astype(np.float32) * np.ones(self.n, np.float32))[seats]
             to_enemy = (
                 to_enemy
                 - _stack(
@@ -253,7 +272,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
                 )
             ).astype(np.float32)
             enemy_vel_led = _stack(
-                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel_led[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
+                [enemy_vel[:, 0], enemy_vel[:, 1], np.where(in_air, enemy_vel[:, 2] - 800.0 * aim5_lead_s, enemy_vel[:, 2])], 1
             ).astype(np.float32)
         flight_s = _norm(to_enemy, axis=1) / speed_ups
         for _ in range(3):                                   # the flight time and the enemy's place by then, each from the other
@@ -263,7 +282,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             flight_s = _norm(meet_rel, axis=1) / speed_ups
         flight_s = np.minimum(flight_s, 3.0)
         meet = eye + meet_rel
-        ray_top_z = np.maximum(meet[:, 2], known[seats, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
+        ray_top_z = np.maximum(meet[:, 2], F.known[seats, 2]) + 16.0     # the floor under the meeting point: he does not fall through it
         ray_start = _stack([meet[:, 0], meet[:, 1], ray_top_z], 1).astype(np.float32)
         floor_frac = self._sense_rays(seats, ray_start, np.array([[0, 0, -1.0]], np.float32), 1024.0,
                                       mask=self.sight)[:, 0]                 # (each seat's own trace: SENSE_POINT)
@@ -280,7 +299,7 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
             floor_pitch_deg + self._aim_vs_world_deg[seats, 1],
         )
         return dict(yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg, floor_pitch_deg=floor_pitch_deg, floor_frac=floor_frac,
-                    flight_s=flight_s, meet=meet)
+                    flight_s=flight_s, meet=meet, place=(np.asarray(meet, np.float32) - np.array([0, 0, 4.0], np.float32)).astype(np.float32))
 
     @staticmethod
     def _lead_cols(L):
@@ -313,7 +332,9 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
     def _grenade_aim(self, F):
         """the grenade's arc for every seat (numpy, no trace): the view that lands a grenade at the floor by the enemy's place as he
         knows it (F.known), on the low arc, lofted by 0.2 as the game lofts it -> dict(yaw_off_deg, pitch_off_deg, flight_s, discriminant
-        (>= 0: the arc reaches), target_dist (from his eye)); kept for the weapon rows (game/weapon_rows.py)"""
+        (>= 0: the arc reaches), target_dist (from his eye)); kept for the weapon rows (game/weapon_rows.py). (ex_3.0_3, DEVIATIONS.md 35) A seat whose
+        PREDICTS_ENEMY_RIGHT is on: the arc of the game's own grenade (its muzzle, its loft: game/enemy_ahead.py grenade_turn), to the middle of
+        his box where he will be when it gets there (shot_meets) for an enemy in view, to the floor by his old place for one out of view"""
         to_target = F.known - np.array([0, 0, 20.0], np.float32) - F.eye       # (the floor at his feet, about)
         flat_dist = np.hypot(to_target[:, 0], to_target[:, 1]) + 1e-6
         speed_ups, gravity = float(P_SPEED[GL]), 800.0
@@ -325,6 +346,18 @@ class GameInputGroupsPart(GameInputGroupsWorldPart):
         flight_s = flat_dist / np.maximum(speed_ups * np.cos(elev_rad), 1.0)
         A = dict(yaw_off_deg=yaw_off_deg, pitch_off_deg=pitch_off_deg, flight_s=flight_s, discriminant=discriminant,
                  target_dist=_norm(to_target, axis=1))
+        right = np.nonzero(self.predicts(np.arange(len(yaw_off_deg))))[0]
+        if len(right):
+            see = right[np.asarray(F.visible, bool)[right]]
+            if len(see):
+                M = self.shot_meets(F, see, GL)
+                at = M["point"] + M["error"]
+                A["yaw_off_deg"][see], A["pitch_off_deg"][see] = self.turn_to(F, see, at)[0], np.degrees(M["turn_up"])
+                A["flight_s"][see], A["discriminant"][see] = M["flight_s"], np.where(M["reaches"], 0.0, -1.0)
+                A["target_dist"][see] = np.linalg.norm(at - np.asarray(F.eye, np.float64)[see], axis=1)
+            for i in right[~np.asarray(F.visible, bool)[right]]:
+                turn_up, flight, A["discriminant"][i] = grenade_turn(np.asarray(to_target[i], np.float64), float(F.pitch[i]))
+                A["pitch_off_deg"][i], A["flight_s"][i] = np.degrees(turn_up), max(flight - PRESTEP_S[GL], DT)
         self._wr_keep("grenade", A)
         return A
 

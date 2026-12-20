@@ -6,26 +6,22 @@ Everything of the enemy here is what his aim sees (CLAUDE.md rule 12): his place
 reaction delay, with his sight error), his velocity as he reads it (Frame.enemy_vel), whether he is crouched and in the air as seen
 (_enemy_as_seen), for an enemy he has noticed in view. The walls are the map's.
 
+Where the enemy will be is one computation's, game/enemy_ahead.py (his path from where he was seen; what a rocket has flown by then), for every
+seat with side tables on, whatever its PREDICTS_ENEMY_RIGHT: no network before ex_3.0_3's reads these columns.
+
   R1, R2   rocket_along: where the line along his view meets the world (_backstop_frac, the backstop's own trace), and what a rocket that
-           bursts there deals the enemy then: his seen place carried over its own age and the rocket's flight there (_seen_now, the group
-           "enemy"'s lead code: gravity and the floor while he is in the air), the game's own splash rule (rocket_flight.splash_on).
-  R4 .. R8, R15, R16   _landing: the arc of an enemy seen in the air, from his seen place at his seen velocity under gravity, his box traced
-           through the map in steps of ARC_STEP: a wall turns him along it, a ceiling stops his rise, a floor ends it.
-  R9 .. R12   the meeting point: the row's own lead computation (_lead) from his seen place and velocity carried over their own age first
-           (_seen_now), his fall over that age with it. The row's older aim error columns carry that part of the fall for a seat whose
-           LEAD_FALL is on (ex_3.0_3's), and the two points agree; off (3.0d's), theirs lies 400 x (age x age + 2 x age x flight) units
-           too high for an enemy in the air, about 44 at 0.5 s of flight.
+           bursts there deals the enemy where he is when it gets there (enemy_ahead), the game's own splash rule (rocket_flight.splash_on).
+  R4 .. R8, R15, R16   enemy_lands: the end of the fall of an enemy seen in the air.
+  R9 .. R12   shot_meets: the meeting point. The row's aim error columns turn to the same point for a seat whose PREDICTS_ENEMY_RIGHT is on
+           (ex_3.0_3's); off (3.0d's), theirs is the older sum (inputs_groups._lead_straight).
   R13      _rocket_lift: from what the game and the server both know each frame (his rocket gone, or fired and burst at once, close to the
            enemy; damage he dealt on that frame, the hit feedback; the enemy on the ground then and in the air within LIFT_FRAMES).
   R14      _rocket_ready_clock: the trigger's own test each frame (game_weapons.fire_ready)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 import rocket_flight as RF  # noqa: E402
+from enemy_ahead import arrives  # noqa: E402
 from game_weapons import fire_ready  # noqa: E402
 
-ARC_STEP = 0.05                                              # seconds: a step of the landing's arc
-ARC_S = 2.0                                                  # seconds: the arc is followed this long (a fall of 1,600 units); past it, the
-#                                                              floor straight under where it has come to
-FLOOR_Z = 0.7                                                # a surface whose normal points up more than this is stood on (Quake's)
 LAND_LOG_FULL = math.log(1.0 + 90.0 / 2.0)                   # R4, R5: 90 degrees reads 1
 MARGIN_S, LIFT_S, READY_S = 1.0, 0.5, 0.8                    # the scales of R8, R9, R15; R13; R14, seconds
 BOX_DEG = 15.0                                               # R10, R11's scale
@@ -58,14 +54,11 @@ class GameRocketRowPart:
         out[:, 2] = np.clip(1.0 - dist / float(P_RADIUS[RL]), 0.0, 1.0)
         see = self._rk_seen[seats]
         if see.any():
-            frames = np.asarray(self.sight_delay_frames, np.float64)[:n].copy()      # (over the age of his seen place, and the flight)
-            frames[seats] = frames[seats] + dist / RF.RL_SPEED / DT
-            place = np.asarray(self._seen_now(F, np.float64(1.0), frames), np.float32)[seats]
-            burst = (eye + way * dist[:, None]).astype(np.float32)
-            duck = np.asarray(self._enemy_as_seen["duck"], bool)[:n][seats]
-            d, points, reached = RF.splash_on(self.w, self.sight, burst, place, duck)
-            out[:, 0] = np.minimum(d / P_RADIUS[RL], 2.0) * see
-            out[:, 1] = points * reached / 100.0 * see
+            place = self.enemy_ahead(F, seats[see], arrives(RL, dist[see])).astype(np.float32)
+            burst = (eye + way * dist[:, None]).astype(np.float32)[see]
+            d, points, reached = RF.splash_on(self.w, self.sight, burst, place, np.asarray(self._enemy_as_seen["duck"], bool)[:n][seats[see]])
+            out[see, 0] = np.minimum(d / P_RADIUS[RL], 2.0)
+            out[see, 1] = points * reached / 100.0
         return out
 
     def rocket_after(self, seats, dyaw_deg, dpitch_deg):
@@ -74,36 +67,6 @@ class GameRocketRowPart:
         seats, F = np.asarray(seats, np.int64), self._rk_F
         return self.rocket_along(seats, np.degrees(np.asarray(F.yaw, np.float64)[seats]) + np.asarray(dyaw_deg, np.float64),
                                  np.degrees(np.asarray(F.pitch, np.float64)[seats]) + np.asarray(dpitch_deg, np.float64))
-
-    def _landing(self, place, vel, duck):
-        """where each of k falling players lands: place, vel [k, 3] (origin, units a second), duck [k]: the box traced along the arc ->
-        (origin at the landing [k, 3], seconds until it [k])"""
-        at, secs = np.asarray(place, np.float64).copy(), np.zeros(len(place))
-        for j in range(len(at)):
-            p, v, t = at[j].astype(np.float32), np.asarray(vel[j], np.float64).copy(), 0.0
-            top = np.array([MAXS[0], MAXS[1], TOP_DUCK if duck[j] else TOP], np.float32)
-            for _step in range(int(round(ARC_S / ARC_STEP))):
-                left = ARC_STEP
-                for _ in range(3):                           # (a wall met within the step: the rest of it along the wall)
-                    end = (p + v * left).astype(np.float32)
-                    end[2] -= 400.0 * left * left
-                    T = self.w.trace(p, end, MINS, top)
-                    if T["startsolid"]:                      # (the seen place, with its error, inside a wall: as a point then)
-                        T = self.w.trace(p, end)
-                    went = left * T["fraction"]
-                    p, t, left = T["endpos"].astype(np.float32), t + went, left - went
-                    v[2] -= 800.0 * went
-                    if T["fraction"] >= 1.0 or T["normal"][2] > FLOOR_Z:
-                        break
-                    v = v - min(0.0, float(v @ T["normal"])) * T["normal"]
-                if T["fraction"] < 1.0 and T["normal"][2] > FLOOR_Z:
-                    break
-                t += left                                    # (pressed against walls for the rest of the step: the time still runs)
-            else:
-                T = self.w.trace(p, p - np.array([0.0, 0.0, 4096.0], np.float32), MINS, top)
-                p = T["endpos"]
-            at[j], secs[j] = p, t
-        return at, secs
 
     def _rocket_lift(self, F):
         """[n] seconds since the enemy of each seat was lifted off the ground by that seat's own rocket, 0 while he was not (the truth of
@@ -175,30 +138,22 @@ class GameRocketRowPart:
         along = self.rocket_along(s_, yaw[s_], pitch[s_])
         put("splash at the crosshair, distance", s_, along[:, 0])
         put("splash at the crosshair, damage", s_, along[:, 1])
-        old_s = np.asarray(self.sight_delay_frames, np.float64)[:n]
-        vel_now = np.array(F.enemy_vel, np.float32)          # (his seen place and velocity carried to now, his fall with them)
-        vel_now[:n, 2] -= np.where(np.asarray(self._enemy_as_seen["air"], bool)[:n], 800.0 * old_s * DT, 0.0).astype(np.float32)
-        place_now = np.asarray(self._seen_now(F, np.float64(1.0), old_s.copy()), np.float32)
-        L = self._lead(F, np.full(n, RF.RL_SPEED, np.float32), s_, now=(place_now, vel_now))
-        meet = np.asarray(L["meet"], np.float64)
-        put("a clear line to the meeting point", s_, self._v02_clear(eye[s_].astype(np.float32), meet.astype(np.float32)))
+        M = self.shot_meets(F, s_, RL)
+        put("a clear line to the meeting point", s_, self._v02_clear(eye[s_].astype(np.float32), M["point"].astype(np.float32)))
         in_air = air[s_]
         a_ = s_[in_air]
         if len(a_):
             duck = np.asarray(self._enemy_as_seen["duck"], bool)[:n][a_]
-            where, secs = self._landing(np.asarray(F.known_for_aim)[a_], np.asarray(F.enemy_vel)[a_], duck)
-            secs = np.maximum(secs - np.asarray(self.sight_delay_frames, np.float64)[a_] * DT, 0.0)   # (from now: his seen place is old)
+            where, error, secs = self.enemy_lands(F, a_)
             floor = where + np.array([0.0, 0.0, MINS[2] + PF_LIFT])
-            to = floor - eye[a_]
-            turn = (np.degrees(np.arctan2(to[:, 1], to[:, 0])) - yaw[a_] + 180.0) % 360.0 - 180.0
-            up = -np.degrees(np.arctan2(to[:, 2], np.hypot(to[:, 0], to[:, 1]) + 1e-6)) - pitch[a_]
+            turn, up = self.turn_to(F, a_, floor + error)
             put("aim error to the landing point left-right", a_, log_err(turn))
             put("aim error to the landing point up-down", a_, log_err(up))
             put("seconds until he lands", a_, np.minimum(secs / MARGIN_S, 1.0))
-            put("the landing shot's margin", a_, np.clip((secs - np.linalg.norm(to, axis=1) / RF.RL_SPEED) / MARGIN_S, -1.0, 1.0))
+            put("the landing shot's margin", a_, np.clip((secs - arrives(RL, np.linalg.norm(floor - eye[a_], axis=1))) / MARGIN_S, -1.0, 1.0))
             put("a clear line to the landing point", a_, self._v02_clear(eye[a_].astype(np.float32), floor.astype(np.float32)))
-            put("the air shot's margin", a_, np.clip((secs - np.asarray(L["flight_s"], np.float64)[in_air]) / MARGIN_S, -1.0, 1.0))
-            to_m = meet[in_air] - eye[a_]
+            put("the air shot's margin", a_, np.clip((secs - M["flight_s"][in_air]) / MARGIN_S, -1.0, 1.0))
+            to_m = (M["point"] + M["error"])[in_air] - eye[a_]
             half_w, half_h = _box_half_deg(np.arctan2(to_m[:, 1], to_m[:, 0]), to_m, np.where(duck, 20.0, 28.0))
             put("his box at the meeting point, half width", a_, np.minimum(half_w / BOX_DEG, 1.0))
             put("his box at the meeting point, half height", a_, np.minimum(half_h / BOX_DEG, 1.0))

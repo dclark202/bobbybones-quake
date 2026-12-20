@@ -40,7 +40,7 @@ PLAYER_NAMES = dict(
     senses=("ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED",                 # (3.0d) what he is told
             "SENSE_POINT",                                                    # (3.1, W-105) the trace his senses use
             "SIDE_TABLES",                                                    # (3.0f S1) the side tables beside his inputs
-            "LEAD_FALL"),                                                     # (ex_3.0_3) the meeting point with the enemy's fall
+            "PREDICTS_ENEMY_RIGHT"),                                          # (ex_3.0_3) where the enemy will be, from his path
     targets=("ENEMY_WAY", "HOLD_TARGETS",                                     # (3.0d) where his targets lead
              "ABSENT_TARGET_MASK"),                                           # (3.0e, change 19) the targets that lead nowhere
     weapons=("WEAPON_KEY_MASK",                                               # (3.0e) the weapon keys he may draw
@@ -51,7 +51,7 @@ PLAYER_NAMES = dict(
 _OLD_NAMES = tuple(k for part in ("eyes", "hand", "keys") for k in PLAYER_NAMES[part] if k != "AIM_DICE_MEMORY_MS")
 INT_NAMES = ("FIRE_HOLD",)
 BOOL_NAMES = ("KEY_SETS", "NO_WALK", "ENEMY_ITEM_SEEN", "HEAR_TREND", "NOISE_DELAYED", "ENEMY_WAY", "HOLD_TARGETS", "SENSE_POINT",
-              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL", "NO_LG", "LEAD_FALL")
+              "WEAPON_KEY_MASK", "ABSENT_TARGET_MASK", "SIDE_TABLES", "AIM_LABEL", "NO_LG", "PREDICTS_ENEMY_RIGHT")
 TEXT_NAMES = ("DMG_W", "UNOWNED_IN_PAY")                       # (ex_3.0_2) a row of the nine weapons written as text (game/weapon_tables.py)
 
 

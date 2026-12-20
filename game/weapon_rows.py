@@ -11,6 +11,8 @@ the same function, for the other weapons he owns:
   - the instant weapons' aim point: where the enemy would be now (W-128): his seen place as his aim reads it carried over how old it
     is this frame (his reaction delay with his focus in it) by the group "enemy"'s own lead code (_seen_now, AIM5_LEAD's, called at the share 1; the group keeps its own share, 0); the
     error by the group's own rule (_aim_rad);
+  - (ex_3.0_3, DEVIATIONS.md 35) for a seat whose PREDICTS_ENEMY_RIGHT is on, every place of an enemy in view at another moment than he was seen
+    (now, in half a second, when the rail can fire, at a shot's meeting) is one computation's, game/enemy_ahead.py; off, each sum below as it was;
   - the rocket's and the plasma gun's lead: _lead (inputs_groups.py, the group "lead"'s one computation), at each one's own speed;
   - the grenade's arc: _grenade_aim (the group "grenade arc"'s);
   - the rocket's floor point by him and the backstop along his view: the group "rocket aim" (game_inputs_belief.py); the backstop is
@@ -28,6 +30,7 @@ touch; _grenade_aim's "the arc reaches" is the live fact)."""
 from game_base3 import *  # noqa: F401,F403  (the game's shared names)
 from inputs_weapon_choice import READY_CAP, STACK_SCALE, ready_seconds, would_kill  # noqa: E402,F401
 from game_weapons import sg_pellets_landing  # noqa: E402
+from enemy_ahead import Path, box_middle  # noqa: E402
 
 REACH_FAR = float(W_RANGE[RG])                               # 8,192: the longest line the game traces for a shot
 GRAVITY = 800.0                                              # the grenade's (game_weapons_proj._fly_point)
@@ -521,15 +524,23 @@ class GameWeaponRowsPart:
         # _seen_now, at the share 1; the group itself keeps the seen place)
         if seen.any():
             now = self._seen_now(F, np.float64(1.0), np.asarray(self.sight_delay_frames)[:n])[:n]
+            right = np.nonzero(seen & self.predicts(np.arange(n)))[0]
+            if len(right):
+                now = np.array(now)
+                now[right] = self.enemy_ahead(F, right, 0.0)
             self.wr_now = np.where(seen[:, None], np.asarray(now, np.float32), np.float32(0.0))   # (the instant weapons' aim point: where
             #                                              he would be now; 0 where he does not see, as on a frame nobody sees: 3.0g G1a)
             yaw_rad, pitch_rad = self._aim_rad(F, now)
             yaw_deg = np.degrees((np.asarray(yaw_rad)[:n] + np.pi) % (2 * np.pi) - np.pi)
             pitch_deg = np.degrees(np.asarray(pitch_rad)[:n])
+            if len(right):                                   # (to the middle of the box he has: crouched, 4 below his origin)
+                yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, now[right] + self._middle_up(right))
             err = _err_cols(yaw_deg, pitch_deg) * seen[:, None] + 0.0   # (3.0g G1a: + 0, never -0 where not seen: a match's rows the
             #                                              same to the bit whatever the other matches see)
             on_i = self._seg_box(eye, far_end, np.asarray(now, np.float32), top) & seen
-            pd = np.linalg.norm(np.asarray(now, np.float64) + np.array([0, 0, 4.0]) - eye, axis=1)
+            mid_up = np.tile(np.array([0, 0, 4.0]), (n, 1))
+            mid_up[right] = self._middle_up(right)
+            pd = np.linalg.norm(np.asarray(now, np.float64) + mid_up - eye, axis=1)
             all_ = np.arange(n)
             for w in INSTANT_W:
                 R[:, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = err
@@ -540,14 +551,13 @@ class GameWeaponRowsPart:
 
         # ---- the rocket and the plasma gun: the lead at each one's own speed (the group "lead"'s computation)
         def lead_rows(who, w):
-            L = self._lead(F, np.full(n, LEAD_SPEED[w], np.float32), who)
+            L = self._lead(F, np.full(n, w), who)
             cols = self._lead_cols(L)
             R[who, w, c("aim error left-right, coarse"):c("aim error up-down, fine") + 1] = cols[:, :4]
             R[who, w, c("flight time to him now")] = cols[:, 4]
             R[who, w, c("the floor under the meeting point")] = cols[:, 5]
             R[who, w, c("the aim point is known")] = 1.0
-            box = (np.asarray(L["meet"], np.float32) - np.array([0, 0, 4.0], np.float32)).astype(np.float32)
-            on_pt[who, w] = self._seg_box(eye[who], far_end[who], box, top[who])
+            on_pt[who, w] = self._seg_box(eye[who], far_end[who], L["place"], top[who])
             keep_raw(who, w, L["yaw_off_deg"], L["pitch_off_deg"], np.linalg.norm(np.asarray(L["meet"], np.float64) - eye[who], axis=1),
                      inside[who, w])
         for w in (RL, PG):
@@ -630,6 +640,12 @@ class GameWeaponRowsPart:
             self._wr_tables(F, R, T, on, has, alive, known, dist, alone, pl, eye, view_dir, fl_point, made, fl_deg)
         return R
 
+    def _middle_up(self, seats):
+        """[k, 3] from the origin of the enemy each of `seats` sees up to the middle of his box (crouched as seen: 4 below it)"""
+        up = np.zeros((len(seats), 3))
+        up[:, 2] = box_middle(np.asarray(self._enemy_as_seen["duck"], bool)[seats])
+        return up
+
     def _rl_floor_off_hand(self, F, want, seen, eye, fl_deg, fl_made, fl_point):
         """(3.0f S1) the rocket's floor point for the seats `want` (SIDE_TABLES on, alive, not made by the group this frame), by the
         group's own computation: an enemy noticed in view by rocket_floor_seen; an unseen one believed under 2.5 s ago (the group's
@@ -675,6 +691,13 @@ class GameWeaponRowsPart:
         carry_s = HALF_S + np.asarray(self.sight_delay_frames, np.float64)[:n] * DT
         place_half = place + np.where(vis[:, None], carry_s[:, None] * np.asarray(F.enemy_vel, np.float64)[:n], 0.0)
         eye_half = np.asarray(eye, np.float64) + HALF_S * np.asarray(F.vel, np.float64)[:n]
+        # (ex_3.0_3, DEVIATIONS.md 35) PREDICTS_ENEMY_RIGHT on: the enemy on his path (gravity, floors, walls), and his own eye on his own the same way
+        right = on & alive & known & self.predicts(np.arange(n))
+        for s in np.nonzero(right)[0]:
+            if vis[s]:
+                place_half[s] = self.enemy_ahead(F, [s], HALF_S, aim=False)[0]
+            body = np.asarray(F.pos[s], np.float64)
+            eye_half[s] = eye[s] + Path(self.w, body, F.vel[s], not F.ground[s] > 0.5, self.duck[s]).at(HALF_S) - body
         dist_half = np.linalg.norm(place_half - eye_half, axis=1)
         A = self.wrows_add
         A[:, :, ADD_IX["the enemy's distance in half a second against the reach"]] = np.minimum(
@@ -722,22 +745,30 @@ class GameWeaponRowsPart:
         delay = np.asarray(self.sight_delay_frames, np.float64)[:n] + ready / DT
         point = np.asarray(self._seen_now(F, np.float64(1.0), delay)[:n], np.float64)   # (the group "enemy"'s lead code, over the delay
         #                                                     and the seconds until ready: where he will be when the rail can fire)
+        right = s_[self.predicts(s_)]
+        mid_up = np.tile(np.array([0.0, 0.0, 4.0]), (n, 1))
+        if len(right):                                       # (ex_3.0_3, DEVIATIONS.md 35: the enemy's path, game/enemy_ahead.py)
+            point[right], mid_up[right] = self.enemy_ahead(F, right, ready[right]), self._middle_up(right)
         yaw_rad, pitch_rad = self._aim_rad(F, point.astype(np.float32))
         yaw_deg = np.degrees((np.asarray(yaw_rad, np.float64)[:n] + np.pi) % (2 * np.pi) - np.pi)
         pitch_deg = np.degrees(np.asarray(pitch_rad, np.float64)[:n])
+        if len(right):
+            yaw_deg[right], pitch_deg[right] = self.turn_to(F, right, point[right] + mid_up[right])
         j0 = ADD_IX["rail ready: aim error left-right, coarse"]
         A[s_, RG, j0:j0 + 4] = _err_cols(yaw_deg[s_], pitch_deg[s_])
         duck = np.asarray(self._enemy_as_seen["duck"][:n], bool)
         hh_units = np.where(duck, 20.0, 28.0)
         yaw_view = np.asarray(F.yaw, np.float64)[:n]
-        half_w, half_h = _box_half_deg(yaw_view + np.radians(yaw_deg), point + np.array([0.0, 0.0, 4.0]) - np.asarray(eye, np.float64)[:n],
-                                       hh_units)
+        half_w, half_h = _box_half_deg(yaw_view + np.radians(yaw_deg), point + mid_up - np.asarray(eye, np.float64)[:n], hh_units)
         A[s_, RG, ADD_IX["rail ready: the target's half width"]] = np.minimum(half_w[s_] / 2.0, 1.0)
         A[s_, RG, ADD_IX["rail ready: the target's half height"]] = np.minimum(half_h[s_] / 2.0, 1.0)
         # the crossing: his view held still, the enemy from where he would be now (wr_now) at his velocity as he reads it
-        first, length = crossing(np.asarray(self.wr_now, np.float64)[s_], np.asarray(F.enemy_vel, np.float64)[:n][s_],
-                                 np.asarray(self._enemy_as_seen["air"], bool)[:n][s_], np.asarray(eye, np.float64)[:n][s_],
-                                 yaw_view[s_], np.asarray(F.pitch, np.float64)[:n][s_], hh_units[s_])
+        ways = straight_on(np.asarray(self.wr_now, np.float64)[s_], np.asarray(F.enemy_vel, np.float64)[:n][s_],
+                           np.asarray(self._enemy_as_seen["air"], bool)[:n][s_])
+        for j in np.nonzero(self.predicts(s_))[0]:           # (... on his path)
+            ways[j] = self.enemy_ahead(F, np.full(len(CROSS_T), s_[j]), CROSS_T)
+        first, length = crossing(ways + mid_up[s_][:, None, :], np.asarray(eye, np.float64)[:n][s_], yaw_view[s_],
+                                 np.asarray(F.pitch, np.float64)[:n][s_], hh_units[s_])
         A[s_, RG, ADD_IX["rail ready: seconds until the enemy crosses the crosshair"]] = first / CROSS_S
         A[s_, RG, ADD_IX["rail ready: how long that crossing lasts"]] = np.minimum(length / CROSS_LEN_S, 1.0)
 
@@ -845,20 +876,27 @@ def _box_half_deg(bearing_rad, to_mid, half_h_units):
     return np.degrees(np.arctan2(hw, dist)), np.degrees(np.arctan2(np.asarray(half_h_units, np.float64), dist))
 
 
-def crossing(p0, vel, air, eye, yaw_view_rad, pitch_view_rad, half_h_units):
-    """(ex_3.0_2, A7 and A8) for k seats: the enemy from p0 [k, 3] (his origin) at vel [k, 3] (gravity while in the air; never below his
-    start on the ground), his view held still (yaw, pitch radians, from eye [k, 3]): at each frame of 25 ms from 0 to CROSS_S, whether the
-    view is inside the box's apparent half width and half height about its middle (4 above the origin; half height half_h_units) ->
+CROSS_T = np.arange(int(round(CROSS_S / DT)) + 1) * DT         # seconds from now: the frames the crossing looks at
+
+
+def straight_on(p0, vel, air):
+    """[k, len(CROSS_T), 3] the enemy from p0 [k, 3] (his origin) at vel [k, 3] on every frame of CROSS_T: gravity while in the air; never below his
+    start on the ground (the crossing of a seat whose PREDICTS_ENEMY_RIGHT is off)"""
+    p0, t = np.asarray(p0, np.float64), CROSS_T
+    pos = p0[:, None, :] + np.asarray(vel, np.float64)[:, None, :] * t[None, :, None]
+    pos[:, :, 2] = np.where(np.asarray(air, bool)[:, None], pos[:, :, 2] - 400.0 * t[None, :] ** 2, p0[:, None, 2])
+    return pos
+
+
+def crossing(middles, eye, yaw_view_rad, pitch_view_rad, half_h_units):
+    """(ex_3.0_2, A7 and A8) for k seats: the middle of the enemy's box on every frame of CROSS_T (middles [k, frames, 3]), his view held still (yaw,
+    pitch radians, from eye [k, 3]): at each of those frames, 25 ms apart from 0 to CROSS_S, whether the view is inside the box's apparent half
+    width and half height (half_h_units) ->
     (first [k] seconds until the first frame inside, CROSS_S when none; length [k] seconds the view stays inside from there, 0 when none)"""
-    k = len(p0)
+    k, nf = len(middles), len(CROSS_T) - 1
     if not k:
         return np.zeros(0), np.zeros(0)
-    nf = int(round(CROSS_S / DT))
-    t = np.arange(nf + 1) * DT                                  # [F]
-    pos = np.asarray(p0, np.float64)[:, None, :] + np.asarray(vel, np.float64)[:, None, :] * t[None, :, None]
-    air = np.asarray(air, bool)
-    pos[:, :, 2] = np.where(air[:, None], pos[:, :, 2] - 400.0 * t[None, :] ** 2, np.asarray(p0, np.float64)[:, None, 2])
-    to = pos + np.array([0.0, 0.0, 4.0]) - np.asarray(eye, np.float64)[:, None, :]
+    to = middles - np.asarray(eye, np.float64)[:, None, :]
     bear = np.arctan2(to[..., 1], to[..., 0])
     flat = np.hypot(to[..., 0], to[..., 1]) + 1e-6
     yaw_err = np.degrees((bear - np.asarray(yaw_view_rad, np.float64)[:, None] + np.pi) % (2 * np.pi) - np.pi)

@@ -4,14 +4,14 @@ start folder with its run file?
 
     python -m tests.ex303.test_runfile_ex303
 
-1. settings/train30.toml declares ex_3.0_3's names at the values before it: rail_far_pay the game's 0.2, lead_fall off, the lessons' weapons ex_3.0_2's
+1. settings/train30.toml declares ex_3.0_3's names at the values before it: rail_far_pay the game's 0.2, predicts_enemy_right off, the lessons' weapons ex_3.0_2's
    ("rg, mg, sg, hmg, g"; "rg, sg"; "rg, rl"), rocket_fire_ent 0; g30_chooser_pull is gone, chooser_cost is the card's 0.01.
 2. docs/runs/ex_3.0_3/run.toml: 250 updates from data/runs/start_ex303_from_30d, until a placeholder in the past; every [settings] value the
    card's, no other name; checks every 20 of 200 against the start folder's control_30d_end.pt, the baseline, 100 games at 5 and 10.
 3. docs/runs/ex_3.0_3/replay_small.toml: the same start and the same [settings] but the machine's size (the tests that use it test the
    run's own values).
 4. The start folder's league: one file, anchor_30d_end.pt, the control's bytes.
-5. The start save's own player block: DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY, LEAD_FALL the run's, NO_LG false; the trainer's check passes with the run's
+5. The start save's own player block: DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY, PREDICTS_ENEMY_RIGHT the run's, NO_LG false; the trainer's check passes with the run's
    values, hands every worker exactly those for every seat, and refuses (NOT STARTED) a run where one of the five differs; the block the
    trainer writes into his saves carries the run's values.
 6. The lessons' weapons go to every worker as the run file names them, and the game's side refuses a weapon a lesson cannot judge."""
@@ -58,14 +58,14 @@ def main():
     flat = {}
     for k, v in toml("settings", "train30.toml").items():
         flat.update(v if isinstance(v, dict) else {k: v})
-    want1 = dict(rail_far_pay=0.2, lead_fall=False, lesson_aim_weapons="rg, mg, sg, hmg, g", lesson_click_weapons="rg, sg", lesson_preaim_weapons="rg, rl",
+    want1 = dict(rail_far_pay=0.2, predicts_enemy_right=False, lesson_aim_weapons="rg, mg, sg, hmg, g", lesson_click_weapons="rg, sg", lesson_preaim_weapons="rg, rl",
                  rocket_fire_ent=0.0, chooser_cost=0.01)
     C.check(all(flat.get(k) == v for k, v in want1.items()) and "g30_chooser_pull" not in flat,
             "1. settings/train30.toml: {}; g30_chooser_pull gone".format({k: flat.get(k) for k in want1}))
     rr = toml("docs", "runs", "ex_3.0_3", "run.toml")
     s_, ck = rr["settings"], rr["checks"]
     want2 = dict(move_aim=True, move_aim_cost=0.01, aim_dice_memory_ms=127.0, h2_cpay=1.0, h2_choice_warm=0, lr_warm_start=28635.88381752173,
-                 pull_floor=0.05, dmg_w=EX303_DMG_W, unowned_in_pay="lg", rail_far_pay=0.0, lead_fall=True, lesson_aim_weapons="rl, mg, sg, hmg, g",
+                 pull_floor=0.05, dmg_w=EX303_DMG_W, unowned_in_pay="lg", rail_far_pay=0.0, predicts_enemy_right=True, lesson_aim_weapons="rl, mg, sg, hmg, g",
                  lesson_click_weapons="rl, sg", lesson_preaim_weapons="rl", rocket_fire_ent=0.5, f30_click_pull=0.001, league_share=1.0,
                  anchor_p=1.0, steps=480)
     differ = {k: (s_.get(k), want2.get(k)) for k in set(s_) | set(want2) if s_.get(k) != want2.get(k)}
@@ -93,13 +93,13 @@ def main():
     pk = torch.load(os.path.join(main_root, START, "policy.pt"), weights_only=False, map_location="cpu")
     _, lst = save30.statement_of(pk, "policy.pt")
     own = save30.player_flat(save30.player_block(save30.record_of(pk), lst)[0])
-    run_vals = dict(NO_LG=False, DMG_W=EX303_DMG_W, UNOWNED_IN_PAY="lg", RAIL_FAR_PAY=0.0, LEAD_FALL=True)
+    run_vals = dict(NO_LG=False, DMG_W=EX303_DMG_W, UNOWNED_IN_PAY="lg", RAIL_FAR_PAY=0.0, PREDICTS_ENEMY_RIGHT=True)
     C.check(all(WT.same_value(k, own[k], v) for k, v in run_vals.items()),
             "5. the start save's block: {}".format({k: own[k] for k in run_vals}))
     names = ("lesson_aim_weapons", "lesson_click_weapons", "lesson_preaim_weapons")
 
     def ctx_of(**kw):
-        val = dict(dmg_w=s_["dmg_w"], unowned_in_pay=s_["unowned_in_pay"], no_lg=False, rail_far_pay=s_["rail_far_pay"], lead_fall=s_["lead_fall"],
+        val = dict(dmg_w=s_["dmg_w"], unowned_in_pay=s_["unowned_in_pay"], no_lg=False, rail_far_pay=s_["rail_far_pay"], predicts_enemy_right=s_["predicts_enemy_right"],
                    **{k: s_[k] for k in names})
         val.update(kw)
         return SimpleNamespace(a=SimpleNamespace(**val), out=os.path.join(main_root, START), pipes=[Pipe(), Pipe()], w_off=[0, 6, 10])
@@ -111,7 +111,7 @@ def main():
             "5. the run's values pass and are handed to every worker for every seat: {}".format([m[0][1][1] for m in sent]))
     refused = {}
     for name, v in (("dmg_w", "rl 1.25, rg 1.75, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1"), ("unowned_in_pay", ""), ("no_lg", True),
-                    ("rail_far_pay", 0.2), ("lead_fall", False)):
+                    ("rail_far_pay", 0.2), ("predicts_enemy_right", False)):
         c_ = ctx_of(**{name: v})
         try:
             SL.his_seats_no_lg(c_)
