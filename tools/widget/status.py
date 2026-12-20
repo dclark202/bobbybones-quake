@@ -181,7 +181,7 @@ def pick(name=None, root=ROOT, finder=W.find_trainer):
             run = W.Run(r, root)
         except (W.NotStarted, ValueError, KeyError):
             continue
-        found.append((W.mtime(run.p("metrics.jsonl")) or run.started, run))
+        found.append((max(W.mtime(run.p("metrics.jsonl")) or 0, run.started), run))   # (a new run's copied records keep their old date)
     found.sort(key=lambda x: -x[0])
     for _, run in found[:3]:
         tr = finder(run)

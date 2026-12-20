@@ -4,6 +4,7 @@ widget's state? Seconds, no games.
 
     python -m pytest tests/run_tools/test_widget.py      (or: python -m tests.run_tools.test_widget)"""
 import os
+import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -84,6 +85,22 @@ def test_alarms():
     assert _status(f)["alarm"] is None                # ten updates later it has gone
     f.write("trainer.log", "Traceback (most recent call last):\n", "a")
     assert _status(f)["alarm"] == "The trainer's log holds an error"
+
+
+def test_a_new_run_is_shown_before_its_first_update():
+    f = _fake()
+    for k in range(4):                                # its records are the start save's, older than every other run's
+        d, g = os.path.join(f.root, "docs", "runs", "n%d" % k), os.path.join(f.root, "data", "runs", "new_%d" % k)
+        shutil.copytree(os.path.join(f.root, "docs", "runs", "9.9t"), d)
+        shutil.copytree(f.folder, g)
+        with open(os.path.join(d, "run.toml")) as fh:
+            text = fh.read().replace("duel_test", "new_%d" % k)
+        with open(os.path.join(d, "run.toml"), "w") as fh:
+            fh.write(text)
+        os.utime(os.path.join(g, "metrics.jsonl"), (T0 - 9e5, T0 - 9e5) if k == 0 else (T0 - k, T0 - k))
+        os.utime(os.path.join(g, "start.json"), (T0 + 60, T0 + 60) if k == 0 else (T0 - 9e5, T0 - 9e5))
+    run, tr = S.pick(None, f.root, lambda r: (1, T0 + 60) if r.run == "n0" else None)
+    assert run.run == "n0" and tr
 
 
 def test_nothing_is_written():
