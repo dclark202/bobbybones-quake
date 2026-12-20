@@ -48,7 +48,8 @@ them? Every comparison is to the bit, against the code before the trims (its for
                        without stacking the line, equal to the bit to the old stack-and-pick (kept here) over 2,500 calls of lines
                        of each dtype the game keeps (float32, float64, bool, int64, [n] and [n, k]), a line whose dtype or shape changed
                        between frames, and a call of fewer rows than seats (those two by the old path); _drift (the speed and range
-                       errors' drift): at scale 0 the site not drawn and the value equal to the bit to the old formula's, with +0,
+                       errors' drift): at scale 0 the site not drawn (game_dice dice_skip: its counts raised as the draw would, the
+                       next draw of the site equal) and the value equal to the bit to the old formula's, with +0,
                        -0 (drawn there: the old sum's sign follows the draw's) and other kept values; at a scale above 0 drawn and
                        equal; game/game_targets_route.py target_absent: equal to the old formula on the server's game, made again
                        when intent_gi or intent_more change, a new array every call
@@ -622,7 +623,7 @@ def test_evd_drift_absent(env):
     C.check(same == calls and slow > 50 and one_row,
             "_evd: {} of {} calls equal to the bit to the old stack-and-pick (C-contiguous), {} by the old path (a line whose dtype changed); "
             "fewer rows than seats: the old path's broadcast ({})".format(same, calls, slow, one_row))
-    drawn = []
+    drawn, skipped = [], []
 
     def draw():
         d = rng.normal(size=4)
@@ -631,17 +632,33 @@ def test_evd_drift_absent(env):
     ok_ = True
     for kept in (np.zeros(4, np.float32), np.array([0.5, -0.25, 1e-40, 3.0], np.float32), np.array([0.0, -0.0, 1.0, -0.0], np.float32)):
         for sc in (0.0, 0.07):
-            n0 = len(drawn)
-            got = GH._drift(kept, sc, draw)
+            n0, s0 = len(drawn), len(skipped)
+            got = GH._drift(kept, sc, draw, lambda: skipped.append(1))
             d = drawn[-1] if len(drawn) > n0 else rng.normal(size=4)
             want = (kept + sc * d).astype(np.float32)
             neg0 = bool((np.signbit(kept) & (kept == 0)).any())
-            ok_ = ok_ and bits_equal(got, want) and (len(drawn) > n0) == (sc != 0.0 or neg0)
+            ok_ = ok_ and bits_equal(got, want) and (len(drawn) > n0) == (sc != 0.0 or neg0) and (len(skipped) > s0) == (len(drawn) == n0)
             if sc == 0.0 and neg0:                           # (-0 kept: every sign of the draw gives the old formula's)
                 for sg in (1.0, -1.0):
-                    ok_ = ok_ and bits_equal(GH._drift(kept, 0.0, lambda: np.full(4, sg)), (kept + 0.0 * np.full(4, sg)).astype(np.float32))
-    C.check(ok_, "_drift: at scale 0 not drawn and equal to the bit to the old formula (kept 0, values, denormals); -0 kept: drawn and "
-                 "equal for either sign; at scale 0.07 drawn and equal")
+                    ok_ = ok_ and bits_equal(GH._drift(kept, 0.0, lambda: np.full(4, sg), None), (kept + 0.0 * np.full(4, sg)).astype(np.float32))
+    C.check(ok_, "_drift: at scale 0 not drawn (its counts raised instead) and equal to the bit to the old formula (kept 0, values, "
+                 "denormals); -0 kept: drawn and equal for either sign; at scale 0.07 drawn and equal")
+    import game_dice as GD
+    me = types.SimpleNamespace(n=4, M=2, G=2, dice_key=np.array([5, 9], np.uint64), dice_f=np.array([3, 3], np.int64), _dice_cnt={})
+    for nm_ in ("_dice_owner", "_dice_occ", "_dice_arr", "dice_n", "dice_skip"):
+        setattr(me, nm_, types.MethodType(getattr(GD.GameDicePart, nm_), me))
+    ref_ = types.SimpleNamespace(**{k: v for k, v in vars(me).items() if not callable(v)})
+    ref_._dice_cnt = {}
+    for nm_ in ("_dice_owner", "_dice_occ", "_dice_arr", "dice_n"):
+        setattr(ref_, nm_, types.MethodType(getattr(GD.GameDicePart, nm_), ref_))
+    me.dice_skip("speed error", np.arange(4))
+    me.dice_skip("speed error", np.array([1, 3]))
+    ref_.dice_n("speed error", np.arange(4))
+    ref_.dice_n("speed error", np.array([1, 3]))
+    after_ = bits_equal(me.dice_n("speed error", np.arange(4)), ref_.dice_n("speed error", np.arange(4)))
+    C.check(set(me._dice_cnt) == set(ref_._dice_cnt) and all(bits_equal(me._dice_cnt[k], ref_._dice_cnt[k]) for k in ref_._dice_cnt) and after_,
+            "dice_skip: the frame's counts raised as the draws would (twice, the second on two seats), and the next draw of the site "
+            "equal to the bit to the one after the draws made ({})".format(after_))
     import game_targets_route as GT
     gi = np.asarray(env.intent_gi, np.int64)
 

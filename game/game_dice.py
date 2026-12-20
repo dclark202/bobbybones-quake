@@ -143,6 +143,11 @@ class GameDicePart:
         out = fn(key[:, None], fr[:, None], sid, side[:, None], idx)
         return out.reshape((len(own),) + ((int(k),) if np.ndim(k) == 0 else tuple(k)))
 
+    def dice_skip(self, site, seats=None):
+        """(W-243) a draw of site for the seats not made: this frame's counts raised as dice_u's or dice_n's would (one a seat), no
+        number worked out: every later draw of the frame, and the counts themselves, the same as if it had been made"""
+        self._dice_occ(_dice.site_id(site), self._dice_owner(seats)[3])
+
     def dice_u(self, site, seats=None, k=None):
         """uniforms in (0, 1) of site: one a seat [len(seats)] (k None) or k a seat [len(seats), k] (k may be a shape); seats None: all"""
         return self._dice_arr("u", site, seats, k)
