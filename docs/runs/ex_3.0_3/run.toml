@@ -11,7 +11,7 @@ start = "data/runs/start_ex303_from_30d"  # teacher/train/make_start_ex303.py: e
 #                                           its player block's DMG_W, UNOWNED_IN_PAY, RAIL_FAR_PAY, PREDICTS_ENEMY_RIGHT and SEES_ENEMY_RIGHT as below; opt.pt, metrics.jsonl (3.0d's record),
 #                                           control_30d_end.pt; snapshots/ holds one file, anchor_30d_end.pt: the league's one opponent
 updates = 250                             # the card (the owner's word, W-226) ...
-until = "2026-12-01 00:00"                # ... or this local time ("YYYY-MM-DD HH:MM"): START TIME PLUS THE RUN'S LENGTH, set at the start. A
+until = "2026-12-22 19:30"                # ... or this local time ("YYYY-MM-DD HH:MM"): START TIME PLUS THE RUN'S LENGTH, set at the start. A
 #                                           placeholder in the past: the start script refuses a stop time less than an hour away, so the run cannot
 #                                           start with this one
 
