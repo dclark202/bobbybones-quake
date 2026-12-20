@@ -206,9 +206,13 @@ class GameTargetsRoutePart:
         Never "none" (0) and never "the enemy" (EN_INTENT): where they lead depends on the moment. A target whose item is taken and comes
         back, or that leads nowhere for a moment only (a jump run's ways without the holding places' rows), is not absent. The map's part
         is read from intent_gi and intent_more (the map's, set at the set-up) at every call"""
-        gi = np.asarray(self.intent_gi, np.int64)
-        on_map = np.array([k not in (0, EN_INTENT) and gi[k] < 0 and k not in self.intent_more for k in range(len(INTENTS))], bool)
-        return np.repeat(on_map[None, :], self.n, 0)
+        key_ = (tuple(self.intent_gi), tuple(self.intent_more))
+        made_ = self.__dict__.get("_tabsent_made")           # (W-243: the map's part worked out again only when intent_gi or intent_more
+        if made_ is None or made_[0] != key_:                # changed; a new array every call)
+            gi = np.asarray(self.intent_gi, np.int64)
+            on_map = np.array([k not in (0, EN_INTENT) and gi[k] < 0 and k not in self.intent_more for k in range(len(INTENTS))], bool)
+            made_ = self._tabsent_made = (key_, on_map)
+        return np.repeat(made_[1][None, :], self.n, 0)
 
     def _alt(self):
         """the players whose ways are not the walking map's, with their ways: those of a jump run (every jump in use), and

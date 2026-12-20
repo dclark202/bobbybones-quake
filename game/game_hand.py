@@ -155,6 +155,16 @@ def shot_view_change(S, turn_idx, pitch_idx, pad_held):
     return dyaw, dpitch
 
 
+def _drift(kept, scale, draw):
+    """a drifting error's next value: (kept + scale x draw()) as float32, kept a float32 array [n], scale a number, draw() the site's
+    bell-curve numbers (float64 [n]). (W-243) At scale 0 the draw is not made: kept + 0 x d is kept to the bit, as float32, for every
+    finite d (a draw is finite: dice.normal_np), but where kept holds -0.0 (-0 + 0 x d is -0 or +0 by d's sign): there it is drawn. A
+    site not drawn changes no other number: the dice are by site (game/game_dice.py), and these sites are drawn once a frame"""
+    if scale == 0.0 and not (np.signbit(kept) & (kept == 0)).any():
+        return kept.astype(np.float32)
+    return (kept + scale * draw()).astype(np.float32)
+
+
 class GameHandPart:
     """his hand and eyes: the mouse, the pad, the sight error, the flinch, the perceived speed and range"""
 
@@ -174,7 +184,13 @@ class GameHandPart:
         while len(H_) < K_:
             H_.insert(0, H_[0])
         x_ = np.asarray(x)
-        return np.stack(H_, 0)[self._sight_delay_rows, np.arange(len(x_))].astype(x_.dtype)
+        R_ = self._sight_delay_rows
+        if len(R_) == len(x_) and all(h_.dtype == x_.dtype and h_.shape == x_.shape for h_ in H_):
+            out = np.empty(x_.shape, x_.dtype)               # (W-243: each row read from its frame of the line, as the stacked line's pick
+            for i_, r_ in enumerate(R_.tolist()):            # gives it: the same values in the same dtype, without the stack)
+                out[i_] = H_[r_][i_]
+            return out
+        return np.stack(H_, 0)[R_, np.arange(len(x_))].astype(x_.dtype)
 
     def pad_turn(self, turn, dpit, lift, zs, who):
         """the mouse pad (see PAD_DEG): pad_turn on the game itself"""
@@ -197,7 +213,7 @@ class GameHandPart:
         if getattr(self, "vf_w", None) is None or len(self.vf_w) != n:
             self.vf_w = np.zeros(n, np.float32)
         rho = math.exp(-DT / max(VEL_TAU, 1e-3))
-        self.vf_w = (rho * self.vf_w + math.sqrt(1.0 - rho * rho) * VEL_WEBER * self.dice_n("speed error", np.arange(n))).astype(np.float32)
+        self.vf_w = _drift(rho * self.vf_w, math.sqrt(1.0 - rho * rho) * VEL_WEBER, lambda: self.dice_n("speed error", np.arange(n)))
         v = np.asarray(v, np.float32) * (1.0 + self.vf_w)[:, None]
         return v.astype(np.float32)
 
@@ -303,7 +319,7 @@ class GameHandPart:
         if getattr(self, "rf_e", None) is None or len(self.rf_e) != n:
             self.rf_e = np.zeros(n, np.float32)
         rho = math.exp(-DT / max(RANGE_TAU, 1e-3))
-        self.rf_e = (rho * self.rf_e + math.sqrt(1.0 - rho * rho) * RANGE_WEBER * self.dice_n("range error", np.arange(n))).astype(np.float32)
+        self.rf_e = _drift(rho * self.rf_e, math.sqrt(1.0 - rho * rho) * RANGE_WEBER, lambda: self.dice_n("range error", np.arange(n)))
         g_ = (np.asarray(visible, bool)[:n] & (self.script[:n] == 0)).astype(np.float32) * _clip(self.rf_e, -0.5, 0.5)
         self._rf_g = g_                                      # (AIM2_SPLIT: the same share for the world's place)
         return (known + (known - eye) * g_[:, None]).astype(np.float32)

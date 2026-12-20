@@ -42,6 +42,14 @@ them? Every comparison is to the bit, against the code before the trims (its for
                        with the books kept and every output drawn; the books do differ (the trim does something), the lists are
                        not kept, the outputs left out are; draw_outputs' drawn outputs equal to the bit with and without the others
                        drawn, and the zoom drawn where its "off" is not certain
+  the delay lines, the zero drift, the absent targets (W-243)   game/game_hand.py _evd: each row read from its frame of the line
+                       without stacking the line, equal to the bit to the old stack-and-pick (kept here) over 2,500 calls of lines
+                       of each dtype the game keeps (float32, float64, bool, int64, [n] and [n, k]), a line whose dtype or shape changed
+                       between frames, and a call of fewer rows than seats (those two by the old path); _drift (the speed and range
+                       errors' drift): at scale 0 the site not drawn and the value equal to the bit to the old formula's, with +0,
+                       -0 (drawn there: the old sum's sign follows the draw's) and other kept values; at a scale above 0 drawn and
+                       equal; game/game_targets_route.py target_absent: equal to the old formula on the server's game, made again
+                       when intent_gi or intent_more change, a new array every call
   the small items      game/game_senses_hunt.py _in_small_items (the places, the counter SM_PASS, the slots: every place and slot at once),
                        _sm_update's and _belief_items' looks at the items' places (every item at once, one call of the sight): on Blood
                        Run, Aerowalk and Campgrounds (a child process a map), six seats (the sight by the box ray on three of Blood Run's and all of Aerowalk's, by
@@ -539,6 +547,112 @@ def test_draw_outputs_skip():
                                                                                        D.unread_outputs(g, True), D.unread_outputs(g2, False)))
 
 
+def ref_evd(H_, rows, x):
+    """game/game_hand.py _evd's pick before W-243 (the line H_ as kept, its newest entry x)"""
+    import numpy as np
+    x_ = np.asarray(x)
+    return np.stack(H_, 0)[rows, np.arange(len(x_))].astype(x_.dtype)
+
+
+def test_evd_drift_absent(env):
+    import types
+    import numpy as np
+    import game_hand as GH
+    rng = np.random.default_rng(43)
+    me = types.SimpleNamespace(evd_hist={}, _delay_history_frames=7, _sight_delay_rows=np.array([6, 2], np.int64))
+    me._evd = types.MethodType(GH.GameHandPart._evd, me)
+    ref_hist, same, calls, slow = {}, 0, 0, 0
+
+    def make(kind, n):
+        if kind == "f32":
+            v = rng.normal(size=(n, 3)).astype(np.float32)
+            v[rng.random(v.shape) < 0.1] = -0.0
+            return v
+        if kind == "f64":
+            return rng.normal(size=n)
+        if kind == "bool":
+            return rng.random((n, 2)) < 0.5
+        return rng.integers(-5, 5, size=n)
+    for t in range(500):
+        me._sight_delay_rows = rng.integers(0, 7, size=2)
+        for kind in ("f32", "f64", "bool", "i64"):
+            x = make(kind, 2)
+            ref_hist.setdefault(kind, []).append(np.array(x, copy=True))
+            H_ = ref_hist[kind]
+            while len(H_) > 7:
+                H_.pop(0)
+            while len(H_) < 7:
+                H_.insert(0, H_[0])
+            want = ref_evd(H_, me._sight_delay_rows, x)
+            got = me._evd(kind, x)
+            same += int(bits_equal(got, want) and got.flags.c_contiguous)
+            calls += 1
+        x = make("f32", 2) if t % 3 else make("f64", 2)[:, None].repeat(3, 1)   # (a line whose dtype changes)
+        ref_hist.setdefault("mix", []).append(np.array(x, copy=True))
+        H_ = ref_hist["mix"]
+        while len(H_) > 7:
+            H_.pop(0)
+        while len(H_) < 7:
+            H_.insert(0, H_[0])
+        same += int(bits_equal(me._evd("mix", x), ref_evd(H_, me._sight_delay_rows, x)))
+        calls += 1
+        slow += int(any(h.dtype != x.dtype for h in H_))
+    me2 = types.SimpleNamespace(evd_hist={}, _delay_history_frames=3, _sight_delay_rows=np.array([0, 2], np.int64))
+    one_row = False
+    try:
+        GH.GameHandPart._evd(me2, "one", np.ones((1, 2), np.float32))   # (one row, two seats: the old pick broadcast it to two)
+        one_row = GH.GameHandPart._evd(me2, "one", np.ones((1, 2), np.float32)).shape == (2, 2)
+    except Exception:
+        one_row = False
+    C.check(same == calls and slow > 50 and one_row,
+            "_evd: {} of {} calls equal to the bit to the old stack-and-pick (C-contiguous), {} by the old path (a line whose dtype changed); "
+            "fewer rows than seats: the old path's broadcast ({})".format(same, calls, slow, one_row))
+    drawn = []
+
+    def draw():
+        d = rng.normal(size=4)
+        drawn.append(d)
+        return d
+    ok_ = True
+    for kept in (np.zeros(4, np.float32), np.array([0.5, -0.25, 1e-40, 3.0], np.float32), np.array([0.0, -0.0, 1.0, -0.0], np.float32)):
+        for sc in (0.0, 0.07):
+            n0 = len(drawn)
+            got = GH._drift(kept, sc, draw)
+            d = drawn[-1] if len(drawn) > n0 else rng.normal(size=4)
+            want = (kept + sc * d).astype(np.float32)
+            neg0 = bool((np.signbit(kept) & (kept == 0)).any())
+            ok_ = ok_ and bits_equal(got, want) and (len(drawn) > n0) == (sc != 0.0 or neg0)
+            if sc == 0.0 and neg0:                           # (-0 kept: every sign of the draw gives the old formula's)
+                for sg in (1.0, -1.0):
+                    ok_ = ok_ and bits_equal(GH._drift(kept, 0.0, lambda: np.full(4, sg)), (kept + 0.0 * np.full(4, sg)).astype(np.float32))
+    C.check(ok_, "_drift: at scale 0 not drawn and equal to the bit to the old formula (kept 0, values, denormals); -0 kept: drawn and "
+                 "equal for either sign; at scale 0.07 drawn and equal")
+    import game_targets_route as GT
+    gi = np.asarray(env.intent_gi, np.int64)
+
+    def old():
+        on_map = np.array([k not in (0, GT.EN_INTENT) and gi[k] < 0 and k not in env.intent_more for k in range(len(GT.INTENTS))], bool)
+        return np.repeat(on_map[None, :], env.n, 0)
+    a1, a2 = env.target_absent(), env.target_absent()
+    first = bits_equal(a1, old()) and a1 is not a2 and bits_equal(a1, a2)
+    gi0, more0 = list(env.intent_gi), dict(env.intent_more)
+    try:
+        k_ = next(k for k in range(1, len(GT.INTENTS)) if k != GT.EN_INTENT and gi[k] >= 0)
+        env.intent_gi = list(env.intent_gi)
+        env.intent_gi[k_] = -1
+        gi = np.asarray(env.intent_gi, np.int64)
+        second = bits_equal(env.target_absent(), old()) and bool(env.target_absent()[0, k_])
+        env.intent_more = dict(env.intent_more)
+        env.intent_more[k_] = [0]
+        third = bits_equal(env.target_absent(), old()) and not bool(env.target_absent()[0, k_])
+    finally:
+        env.intent_gi, env.intent_more = gi0, more0
+    gi = np.asarray(env.intent_gi, np.int64)
+    C.check(first and second and third and bits_equal(env.target_absent(), old()),
+            "target_absent: equal to the old formula ({} absent), a new array a call; made again when intent_gi changed ({}) and when "
+            "intent_more changed ({})".format(int(a1[0].sum()), second, third))
+
+
 def test_books(save, save_rg, root, frames=300):
     import pickle
     import tempfile
@@ -851,6 +965,7 @@ def main():
     test_legs_read(g)
     test_rows(a.save, a.save_rg, root)
     test_draw_outputs_skip()
+    test_evd_drift_absent(g.env)
     test_books(a.save, a.save_rg, root)
     for m in SMALL_MAPS:
         r = subprocess.run([sys.executable, "-m", "tests.server.test_frame_trims", "--small-map", m], cwd=C.ROOT, capture_output=True, text=True,
