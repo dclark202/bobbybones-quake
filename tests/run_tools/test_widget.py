@@ -77,6 +77,8 @@ def test_alarms():
     f.check(22, 30, 70)                               # the run's update 20 (two records before it): under the 40% its alarm names
     d = _status(f)
     assert d["alarm"] == "Win rate under 40% at update 20" and d["checks"][-1]["update"] == 20
+    os.utime(os.path.join(f.folder, "checks", "u22", "check.json"), (f.now - 150 * M,) * 2)
+    assert _status(f)["checks"][-1]["when"].endswith(", 2 h ago")   # the check's time, so that an old one is told from a new one
     f = _fake()
     f.rec(11, d30e={"x": {"a": 0.5, "b": 2.0}})       # an update's alarm
     assert "x.a is 0.5, over 0, at update 11" in _status(f)["alarm"]

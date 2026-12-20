@@ -180,6 +180,10 @@ Rectangle {
                 text: card.last ? "Latest check, update " + card.last.update + ", against " + card.run.against : ""
                 color: card.muted
             }
+            T {
+                text: card.last && card.last.when ? "Finished " + card.last.when : ""
+                color: card.muted
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 16

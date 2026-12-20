@@ -160,7 +160,9 @@ def status(run, trainer, now):
         d = W.check_result(run, u)
         if d is not None:
             s = d["summary"]
-            pts.append(dict(update=run.update_of(u), win=s["win_rate"], frag=s["frag_share"]))
+            done = os.path.getmtime(run.p("checks", "u{}".format(u), "check.json"))    # when its result was written
+            pts.append(dict(update=run.update_of(u), win=s["win_rate"], frag=s["frag_share"], when="{}, {} ago".format(
+                (clock(done) + " today") if day(done) == day(now) else "{}, {}".format(day(done), clock(done)), span((now - done) / 60))))
             doc, doc_u = d, run.update_of(u)
     out["checks"] = pts
     if doc:
