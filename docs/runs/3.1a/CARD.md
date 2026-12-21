@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), several ways to a target (2.5, the owner 12-20, W-264), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -261,7 +261,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 | **(Proposed, the owner 12-20, W-261)** **He sees through plasma and explosions** | Below | Below |
-| **(The owner's aim 12-20, W-264; the design open)** **Several ways to a target** | He has one way to each target: the shortest in seconds. A choice of three ways exists in the code but is off (`WAYS = False`, `game/game_base1_aim.py:153`); its second and third ways are the pros' (`sim/pro_ways`), which rule 4 now rules out as targets; its inputs were deleted in 3.0d; no result of it is recorded in either history | To design: ways made from the map itself (for example ways through other places than the shortest's, within a cap on the extra seconds), each with its seconds, how much of it the enemy's believed place sees, and the items on it; chosen with the target and credited by the critic (section 6) |
+| **Not in 3.1a: a 3.2 run before the meld (the owner 12-20, W-265)** **Several ways to a target** | He has one way to each target, the shortest in seconds (`WAYS = False`, `game/game_base1_aim.py:153`: the old three-way choice was built on the pros' ways, against rule 4, and has no recorded result) | The owner: "another choice mechanism ... it should be in say a 3.2 run before we meld"; and "having him 'learn' what route to take and how to do it would be really impressive. Meaning, he comes up with the route". Designed for 3.2, not now |
 
 **He sees through plasma and explosions (the owner, 12-20, W-261; proposed, the fix not decided).** The owner: "one problem with the
 current rail exploiter's aim is that there's no way to 'blind' him. For people, when you get a trail of plasma balls shot at you it

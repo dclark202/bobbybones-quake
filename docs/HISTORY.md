@@ -83,6 +83,7 @@ What moved him was the pay **and** inputs that let him aim the other weapon **an
 | **A memory in the aim's dice** (127 ms) | 3.0d on | Meant to smooth the view; the shake got worse as it came in (W-076) | In use; its worth is not shown |
 | **Where to aim** (a lesson that tries every aim step of an instant weapon) | 3.0f on | Lightning hits 43.5% to 57.5% in 3.0f's pilot. In 3.0g it helped to update 25, then its limit kept stopping it | In use, with limits |
 | **Cover from plasma and explosions**: projectiles and explosions on his line of sight raise his sight error, and past a share he does not notice the enemy | 3.1a | Proposed by the owner 12-20 (W-261): he is blind to it today, so a plasma trail gives no cover from his rail | Open |
+| **He comes up with his own route** to a target, in place of the one shortest way | 3.2 | The owner 12-20 (W-265): another choice mechanism, left out of 3.1a; to be in a 3.2 run before the meld, learnt by him rather than drawn from a set of ways | Open, for 3.2 |
 | **Where to aim before he appears** | ex_3.0_2, ex_3.0_3 | Rail error at first sight 37 to 29 degrees once he held the rail (100 to 200), then 33 | In use |
 | Looking where he will appear, as a lesson from replays | 3.0f | Judged in hindsight; the owner: "fine with it out". The aim itself still stands: he should watch where the enemy will appear | Dropped as a lesson |
 | A hand that cannot shake the view (aim7) | 3.0b | Lightning "dreadful" (owner) | Dropped |
