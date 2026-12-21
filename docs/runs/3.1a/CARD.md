@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), how the critic that sees the truth is used (section 6; decided that it comes in, W-263), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), several ways to a target (2.5, the owner 12-20, W-264), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -261,6 +261,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 | **(Proposed, the owner 12-20, W-261)** **He sees through plasma and explosions** | Below | Below |
+| **(The owner's aim 12-20, W-264; the design open)** **Several ways to a target** | He has one way to each target: the shortest in seconds. A choice of three ways exists in the code but is off (`WAYS = False`, `game/game_base1_aim.py:153`); its second and third ways are the pros' (`sim/pro_ways`), which rule 4 now rules out as targets; its inputs were deleted in 3.0d; no result of it is recorded in either history | To design: ways made from the map itself (for example ways through other places than the shortest's, within a cap on the extra seconds), each with its seconds, how much of it the enemy's believed place sees, and the items on it; chosen with the target and credited by the critic (section 6) |
 
 **He sees through plasma and explosions (the owner, 12-20, W-261; proposed, the fix not decided).** The owner: "one problem with the
 current rail exploiter's aim is that there's no way to 'blind' him. For people, when you get a trail of plasma balls shot at you it
@@ -435,19 +436,31 @@ mega and the red armor, the items' clocks, projectiles in flight, dropped weapon
 learns the same returns as his value outputs, on held-out matches it is judged, and it is used only once it explains 0.60 of the short
 return there (it passed that mark in 3.0g). It lives only in training: never in his save, the checks, the league or the server.
 
-**Its new role.** In 3.0g it valued the copies' ends. Here it is the expectation in his advantages, in place of his own value outputs
-once past its mark. The policy is unchanged in kind: it still reads only his senses, and the average push on every choice is the same;
-what changes is how much noise rides on it.
+**Its new role (decided by the owner 12-20, W-264).** The owner: "it should be the natural extension of the aim lessons (a sort of
+'critic' in this design really) to the things which do not have as concrete of an outcome. That covers choices for weapon (at
+different ranges), what item/target to chose, what route to take." In 3.0g it valued the copies' ends. Here it is the expectation
+in his credit, in place of his own value outputs:
 
-**Open (the owner's):**
-- Which advantages it serves: the head's alone (where to go), or the hands' too.
-- Whether it also reads his own memories (the meld's critic does, `docs/design/CRITIC.md` section 2: two moments alike in truth
-  differ by what he is about to do).
-- The critic that also reads the next seconds' dice (`game/game_dice.py`: every draw a pure function of the match, the frame and the
-  site): after a check on W-162's branches of how much of the noise the dice explain.
+| Credit (the code) | What it teaches | The critic's output |
+|---|---|---|
+| The head's own (`u.ADV_H`, `teacher/train/ppo_prep30.py:365`; items, fights and the judge at 0.9998) | Where he goes | A new third output: the head's return |
+| The hands' (`u.adv`, `_gae`: the short value at 0.999 and the long value's share) | Every other output: movement, the weapon key (which weapon at which range), when to leave; aim and fire have their lessons besides | The 3.0g critic's two: the short return and the long value's |
 
-**Readouts:** the share of the held-out short return it explains, beside his own value's; the spread of the head's advantages with it
-against without. **Shown wrong if:** it explains little more than his own value does, or the head's advantages are no less spread.
+- **Each output switches on its own:** his own value stays the expectation for that credit until the critic, on matches it never
+  trains on, explains at least 0.60 of the return and more than his own value explains there; then it switches for the rest of the
+  run. No staged plan by hand.
+- **It reads** the truth of both players and the items (as 3.0g) **and his head's slow memory** (256 numbers), so that two moments
+  alike in truth are told apart by what he is about to do (as the meld's critic, `docs/design/CRITIC.md` section 2, W-096).
+- **It lives in the run folder** (`critic.pt`), never in his save: the checks, the league, the server and a weights release never
+  see it. The policy still reads only his senses; the average push on every choice is the same, only the noise on it falls.
+- **In the build:** every other place that turns pay into credit is found in the code (the fight lever's lesson among them) and
+  gets the same switch.
+- **Open:** the critic that also reads the next seconds' dice (`game/game_dice.py`: every draw a pure function of the match, the
+  frame and the site), after a check on W-162's branches of how much of the noise the dice explain.
+
+**Readouts:** for each output, the share of the held-out return it explains, beside his own value's; the spread of the head's
+credit with it against without; how well it forecasts game results, beside the judge's forecast (the evidence for dropping the
+judge's pay in the next run; the judge stays in 3.1a's pay unless the owner takes it out). **Shown wrong if:** it explains little more than his own value does, or the head's advantages are no less spread.
 
 ## Readouts
 
