@@ -63,7 +63,8 @@ What moved him was the pay **and** inputs that let him aim the other weapon **an
 |---|---|---|---|
 | **The place chosen again five times a second, no hold** | 3.0d on | 3.0d is the best network. The owner: "the correct one" | In use |
 | **"The enemy" as a place that leads to him; the item picker paid for fights too** | 3.0d | Chosen 13.7% of the time against 3.7% before | In use |
-| **Avoid**: a place where the enemy does not see him | 3.1a | One of 3.1's three aims (W-254) | Open |
+| **Avoid**: a learnt pointer names a hiding place among the map's places; a charge while avoiding for being seen | 3.1a | One of 3.1's three aims (W-254). Its form agreed 12-21, pending the review (W-274) | Open |
+| **Areas**: the places grouped into 6 to 10 a map; the brain's odds of where the enemy is over them | 3.1a | The owner 12-21 (W-274): 50 places "might be 'too many' for those odds to read meaningfully". Drawn, pending his review | Open |
 | **Grenade traps**: inputs only, tuned later if nothing happens | 3.1a | W-253 | Open |
 | **The brain believes whether the enemy sees him**, and the enemy's health and armor apart | 3.1a | W-257 | Open |
 | "Who dies first in the next 5 s" as a lesson | W-155, no run | Close to fight or leave, where the dice decided more than the choice | Dropped (owner, 12-20) |

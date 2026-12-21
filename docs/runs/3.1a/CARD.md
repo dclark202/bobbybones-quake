@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1 (section 3: an experiment, its value and whether it changes in the run open, W-270); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Decided 12-21 (W-273): the new maps' places come in for the enemy's place, each target's exposure and avoid's hiding places (2.5). Still open: the lightning experiment's form (parked by the owner), the 6 to 10 areas a map (2.5), avoid (in 3.1a, its form not decided: section 5, W-266), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1 (section 3: an experiment, its value and whether it changes in the run open, W-270); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Decided 12-21 (W-273): the new maps' places come in for the enemy's place, each target's exposure and avoid's hiding places (2.5). Still open: the lightning experiment's form (parked by the owner), **pending the owner's review together (W-274):** the areas as drawn (2.5) and avoid's form and charge (section 5), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -255,7 +255,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Agreed)** **The hold trigger's reading layer in the hold trigger's pull** (3.0h H3) | It has only a pull 20 times weaker (0.01 against 0.2) and grew to 3.12 in 3.0g | Add `move_aim.v3.read_hold.` to `G30_FIRE_PULL_PFX` |
 | **(Agreed)** **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
 | **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
-| **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them, unless avoid (section 5) uses them |
+| **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them: avoid uses the map's places (section 5) |
 | **(Decided, W-268)** **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them, once ex_3.0_3 has ended |
 | **(Decided, W-268)** **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
@@ -297,21 +297,40 @@ fights with no projectile near change (the cover is computed where there is none
 
 **The new maps' places (the owner, 12-21, W-273: "Makes sense, 1,2,3 should be in").** The places are `game/places.py`'s, 22 to 64 a map, with
 the share of each seen from every other (`docs/design/TABLES.md` section 7). Three uses:
-1. **Where the enemy is, by place:** a new answer of the brain, odds over the map's places, learnt from the simulator's truth. Pre-aim and "the
-   enemy" as a target read it. The old zones' odds stay beside it, because 3.0d's hands and head learnt on them; they go at the meld.
+1. **Where the enemy is:** a new answer of the brain in two steps, which area, then which place within it, learnt from the simulator's truth.
+   He reads the odds over the 5 to 10 areas; the odds over the places he does not read, they only make the exposure numbers of 2 and 3. The old zones' odds stay beside it, because 3.0d's hands and head learnt on them; they go at the meld.
 2. **How exposed each target is:** for each item he can choose, how much of the way there and of the spot itself the enemy probably sees: the
    place odds times the seen-shares. From his own belief, never the truth. Used as the whole spread of odds, not the likeliest place.
 3. **Hiding places for avoid** (section 5).
 
-Each new input starts at zero weight (skill `add-input`). Before the build the ten maps' places are drawn again on the route graphs as corrected
-12-19 (campgrounds' file is older than its last graph) and shown to the owner. Not in 3.1a: the spot facts of his own place, and the map graph
-read row by row (the meld).
+Each new input starts at zero weight (skill `add-input`). The ten maps' places are drawn on the route graphs as corrected 12-19: checked
+12-21, every map's file is current. Not in 3.1a: the spot facts of his own place, and the map graph read row by row (the meld).
+
+**The areas: first thoughts, pending the owner's review (W-274).** The owner: "The granular ~50 places per map and then the top level summary
+5-10 places per map (which merge the small cells). The brain predicts where he is as odds over the top level areas, my feeling is 50 might
+be 'too many' for those odds to read meaningfully. The exact place is still predicted 1,2,4 out." Before the meld, so that the teacher knows
+the new maps. The session added the second step (which place within the area): an area cannot tell a ledge that sees his doorway from the
+floor below it that does not.
+
+| Map | Areas | Places | | Map | Areas | Places |
+|---|---|---|---|---|---|---|
+| aerowalk | 8 | 22 | | furiousheights | 8 | 64 |
+| battleforged | 10 | 41 | | hektik | 9 | 38 |
+| bloodrun | 7 | 43 | | lostworld | 6 | 49 |
+| campgrounds | 9 | 64 | | sinister | 9 | 51 |
+| cure | 8 | 49 | | toxicity | 8 | 30 |
+
+Pictures, the draft rule and each place's area: `docs/runs/3.1a/areas/` (`draw_areas.py`; nothing in the game reads it). One rule for every map:
+places that touch on foot are joined, tightest in seconds of way first, while the area's mean way stays within 0.44 of the map's own; an area
+under 5% of the map joins a neighbour. To look at together: aerowalk's A (the lightning gun's floor, the red armor's ledge and the lane below
+it are one area, 3.1 s from point to point against 1.4 s in the average area); toxicity's mega, its own pillar, joined to the grenades' side
+(H) and not to the floor around it (F); lostworld's C and F, each about a quarter of the map.
 
 *Shown wrong if:* the place odds, summed back into the old zones, are right less often than the old zones' own answer (ex_3.0_3 at update 169: 57%
 at 5 to 10 s unseen, 52% past 10 s); or, low on stack, he picks exposed items as often as before.
 
-*Open:* the places grouped into 6 to 10 areas a map (the owner, 12-21; decided for the meld as "about 5 to 10", W-114, never drawn), and a forecast
-of the enemy's area about 10 s ahead.
+*Open:* the areas as drawn; a forecast of the enemy's area 8 s ahead beside the exact place at 1, 2 and 4 s (the session's proposal; a stretch of
+training is 9.6 s, so its lesson would have to reach into the next one).
 
 ### 2.6 Known faults left open
 
@@ -414,40 +433,29 @@ then (AlphaStar's main exploiters are retrained against the current main agent).
 The owner: "as a choice 'avoid' in addition to 'chase' in the item list where he chooses to go to a place where he believes the enemy
 WON'T be. This would be the right decision to do when for instance he is low on stack and has no control of items."
 
-Sharpened 12-19 (W-242): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". The rule below (the goal
-farthest in seconds) is to be redrawn so that avoid's way keeps him out of the enemy's believed view; its readout is the share of
-frames on avoid in which the enemy sees him (the aim: zero).
+Sharpened 12-19 (W-242): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". Its readout is the share of frames on avoid in which the enemy sees him (the aim: zero).
 
-**In 3.1a; its form not decided (the owner 12-20, W-266):** "I think 'avoid' should still be in 3.1a - my point earlier was that I wasn't
-sure of the form." What he wants it to be: "I'm low on hp or understacked or so far out of control I'll die instantly, so I need to stay
-hidden and pick up items when I can steal them"; it "should lead him to places where the enemy cannot see him, this is the mechanism I'm
-not sure of how to perfect". The table below (the goal farthest in seconds) is the first draft and does not meet that aim.
+**Its form: first thoughts, agreed 12-21 ("that seems right"), pending the owner's review with the areas (W-274).** What he wants it to be
+(12-20, W-266): "I'm low on hp or understacked or so far out of control I'll die instantly, so I need to stay hidden and pick up items when I
+can steal them"; the place is "a specific point named, but that the point being named is learned. So that while he chooses avoid he's also
+optimizing how to avoid."
 
-Discussed 12-20, none decided (`WORKLOG.csv` W-261 and this row):
-
-| Form | How | Where the talk left it |
-|---|---|---|
-| One avoid target, a rule names the place | The nearest place (`game/places.py`, 22 to 64 a map) least seen from where he believes the enemy is and from the big items up or due; the way prefers steps out of view | Simple; he cannot learn which hiding place is best |
-| Every place as a target | Each place a row of its own, scored by one shared scorer with the items and the enemy (the meld's 4.1 design brought forward) | The owner is not sold on it |
-| **An avoid target, and a learnt pointer that names the place** | The owner's: "a specific point named, but that the point being named is learned. So that while he chooses avoid he's also optimizing how to avoid." The pointer scores the places by their seconds from him and from the believed enemy, how much each is seen from the enemy's believed place and from the big items, and the items in it; it learns on avoid frames only; it starts as the rule above (two weights set by hand) so that early trips are not random | The last form discussed |
-
-The pay discussed, none decided: a charge for each moment the enemy sees him (the simulator's truth), teaching only where he hides and
-how he moves while avoiding, never whether he avoids (a charge on the choice itself is a tax on avoiding, a pay on "the enemy" for
-sighting a bribe to fight); the owner's alternative, a pay when the enemy's brain is far off where he is (it covers sound too, but
-depends on the other network and can be fooled), proposed as a readout first. Routes (several ways) are not in 3.1a (W-265).
-
-Today his places (`INTENTS`, `game/game_base1_aim.py`) are "none", the big items (mega, red armor, the rockets, rail and lightning gun,
-the yellow armors), "EN" (chase: his way leads to the route goal nearest, in seconds of way, to where he believes the enemy is), and the
-eight holding places (off). New:
+At 40 health, the enemy probably around the red armor:
+1. **He chooses "AV", avoid,** from the same list as the mega or "the enemy". Every target carries its exposure (2.5), so he can tell when
+   no item is safe to take.
+2. **A learnt pointer names a hiding place** among the map's places. It weighs each one's chance of being seen, there and on the way, its
+   seconds from him and from the enemy, and the items near it. It starts as a hand-set rule, the place least likely to be seen, and learns
+   on avoid frames only.
+3. **He goes there, read again five times a second** as every target. No hold, no least time (rule 5).
+4. **He steals:** an item's exposure falls as the enemy moves off, and he switches from avoid to it. Avoid is where he waits between steals.
 
 | | |
 |---|---|
-| "AV", avoid | His way leads to the route goal farthest, in seconds of way, from where he believes the enemy is (the same belief as "EN": the brain's answer within `BRAIN_KNOWN` seconds), among the goals he can reach before the enemy can |
-| Reached | Never: it holds while chosen; the head reads again on its usual turns, as for every place |
-| Pay | None of its own: it pays by what it brings (rule 14). No hold, no minimum time (rule 33) |
-| Inputs he needs to choose it | His stack against the enemy's believed stack, the items' timers and who took them last (to check that each is an input today: "give him the fact explicitly", the owner 12-11) |
-| A believed place older than the belief's limit | No avoid (as "EN") |
-| Shown wrong if | He avoids with the larger stack or with items to take; or never avoids when the enemy's stack is 100 above his |
+| Pay | A small charge for each moment on avoid in which the enemy sees him (the simulator's truth). It teaches the pointer and his movement, never the choice of avoid itself: that would be a tax on avoiding. Whether avoiding was right is judged by what follows (deaths, items, frags, wins), with the truth critic (section 6). Hiding pays nothing |
+| Not pay, a readout | How far off the enemy's brain is about where he is (the owner's idea): it depends on the other network and can be fooled |
+| No belief of the enemy's place | The odds over the areas are always there (the enemy's usual areas when nothing is known), so avoid is always open |
+| Shown wrong if | The enemy sees him as often on avoid as when he is low and does something else; he avoids with the larger stack; he hides and never steals |
+| Talked about and left | A place named by a rule alone (he cannot learn which is best); every place a target of its own (the owner not sold); the goal farthest in seconds (far is not hidden); a pay on "the enemy" for sighting him (a bribe to fight) |
 
 **Two new beliefs of the brain (decided by the owner 12-20, W-257; proposed 12-12 in W-155).** Each is a readout the brain learns from the
 simulator's truth in training, and he reads the brain's estimate, never the truth (skill `add-input`):
@@ -527,7 +535,9 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 | The draw's weight | `(1 - p)^2`, floor 0.05 | One opponent drawn more than half the league's games for 20 updates while his record against it does not move |
 | League share | 0.5 | His record against himself's snapshots falls (he forgets self-play) |
 | Cover from plasma and explosions (2.5): the drawn sizes, the error's factor, the share at which he does not notice | To be measured from Quake Live and from people | His rail hits through a plasma trail not below his hits without it |
-| Avoid's goal | The route goal farthest in seconds from the believed enemy | He is caught on the way (deaths while avoiding above his deaths when behind) |
+| Avoid's first rule (the pointer's start) | The place least likely to be seen, there and on the way; its weights to be set | He is caught on the way (deaths while avoiding above his deaths when behind) |
+| Avoid's charge for being seen | Small, to be set | He freezes in corners, or the share seen on avoid does not fall |
+| The areas' two limits (2.5) | 0.44 of the map's mean way; 5% of its points | The owner's look: an area that is two rooms, or a room cut in two |
 
 ## Weaknesses, unasked
 
