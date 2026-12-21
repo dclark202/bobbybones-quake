@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (in 3.1a, its form not decided: section 5, W-266), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Still open: the rest of the pay (the owner leans to a lower lightning weight), the league's draw (he leans to the two exploiters at up to 20% of his games each), avoid (in 3.1a, its form not decided: section 5, W-266), the wait lesson's charge (1.2), his reaction time (the aim, W-268), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -255,15 +255,15 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Agreed)** **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
 | **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
 | **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them, unless avoid (section 5) uses them |
-| **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them |
-| **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
+| **(Decided, W-268)** **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them, once ex_3.0_3 has ended |
+| **(Decided, W-268)** **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
 | **The draw by results; avoid; the pay** | Sections 3 to 5 | |
 | **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
-| **(Proposed, the owner 12-20, W-261)** **He sees through plasma and explosions** | Below | Below |
+| **(Decided, W-268)** **He sees through plasma and explosions** | Below | In 3.1a, as below |
 | **Not in 3.1a: a 3.2 run before the meld (the owner 12-20, W-265)** **Several ways to a target** | He has one way to each target, the shortest in seconds (`WAYS = False`, `game/game_base1_aim.py:153`: the old three-way choice was built on the pros' ways, against rule 4, and has no recorded result) | The owner: "another choice mechanism ... it should be in say a 3.2 run before we meld"; and "having him 'learn' what route to take and how to do it would be really impressive. Meaning, he comes up with the route". Designed for 3.2, not now |
 
-**He sees through plasma and explosions (the owner, 12-20, W-261; proposed, the fix not decided).** The owner: "one problem with the
+**He sees through plasma and explosions (the owner, 12-20, W-261; in 3.1a, the owner 12-21, W-268).** The owner: "one problem with the
 current rail exploiter's aim is that there's no way to 'blind' him. For people, when you get a trail of plasma balls shot at you it
 makes for some amount of cover when you try to leave, because the opponent cannot see through them. Bobby is basically invincible to
 this."
@@ -303,10 +303,10 @@ fights with no projectile near change (the cover is computed where there is none
 | The predicted enemy does not ride jump pads or teleporters, nor swim | Rare: a pad is in the rocket's path on 0.8% of moments | Leave |
 | **(Agreed)** Grenades past 0.7 s of flight at an enemy on the ground deal less with the corrected point (19.6 to 12.7) | Grenades are rare | Fix it in this build: past 0.7 s aim by a share of the enemy's speed |
 | The splash spot's told worth is too high (told 58, dealt 46; hidden told 19, dealt 12) | The network learns to discount it | Leave; read in ex_3.0_3 |
-| "The stack he was short by" is always 0 on the server (`DEVIATIONS.md` 19) | Training and server differ | Build it on the server before he plays there |
-| A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 4.0's event list reads it | One line; fix it in this build |
+| **(Decided, W-268)** "The stack he was short by" is always 0 on the server (`DEVIATIONS.md` 19) | Training and server differ | Build it on the server before he plays there |
+| **(Decided, W-268)** A life's start clears the wrong row of the damage book (B-18) | None in a duel: only 4.0's event list reads it | One line; fix it in this build |
 | Fourteen of his own values, and his reaction times, are not applied seat by seat everywhere (B-9) | None while every save holds the same values; the league must be checked | Check the league's saves; build it if any differs |
-| Two of the hand's state numbers are not given to him; the aim error after the turn is in degrees, not in body widths (`DEVIATIONS.md` 12, 13) | Small | The owner's call |
+| **(Decided, W-268)** Two of the hand's state numbers are not given to him; the aim error after the turn is in degrees, not in body widths (`DEVIATIONS.md` 12, 13) | Small | Fixed for 3.1a (the owner 12-21), each through the skill `add-input` |
 
 ### 2.7 The values his run file and start save must hold
 

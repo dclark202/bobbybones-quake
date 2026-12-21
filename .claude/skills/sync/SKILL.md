@@ -100,4 +100,4 @@ folder: its checks start new processes from this checkout.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml, tools/sync/worklog.py
-Checked: 2026-12-20 20:24
+Checked: 2026-12-21 15:18
