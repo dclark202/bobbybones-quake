@@ -33,7 +33,7 @@ the people's measured limits whenever aim got better: a hit rate no person has i
 1. The card's **Result** section, and its Status. Nothing above Result changes any more. (Older cards without one: `RESULT.md` beside them.)
 2. `docs/HISTORY.md`: the run's row, and every idea's entry it touched: what happened, and In use, Open or Dropped.
 3. `docs/design/PRINCIPLES.md`: a point the run proved or broke is moved or struck out. A new point needs the owner's word.
-4. The `WORKLOG.csv` row: two or three sentences and the card's path.
+4. The `WORKLOG.csv` row, with `tools/sync/worklog.py` (skill `sync`): two or three sentences and the card's path.
 5. Then the full pass of the skill `sync`, before the next card is written.
 
 After the owner plays him, his words go into the Result too: fun, weapons, aim, whether he avoids fights he should. His play tests have shown
@@ -44,4 +44,4 @@ faults the win rate did not.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: docs/runs/_template30/CARD.md, tools/run/readout.py
-Checked: 2026-12-20 11:05
+Checked: 2026-12-20 20:24

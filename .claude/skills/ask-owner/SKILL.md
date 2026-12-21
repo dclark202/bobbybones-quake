@@ -42,4 +42,4 @@ He has no time to read the pages closely, and a question he cannot answer from t
 When the owner corrects how something was put to him, edit this skill in the same turn and replace the old text.
 
 Describes: .claude/skills/sync/SKILL.md
-Checked: 2026-12-20 13:01
+Checked: 2026-12-20 20:24

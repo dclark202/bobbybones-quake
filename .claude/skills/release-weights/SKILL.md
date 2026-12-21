@@ -18,7 +18,7 @@ deletes or replaces an earlier release or its assets.
 
 1. **His word**, quoted, for version `<run>` (the folder `docs/runs/<run>/`). Its `run.toml` must name `[run] name` (the data
    folder `data/runs/<name>/`) and `[checks] control`; the save is that folder's `policy.pt` (the run's end). A run going
-   (`STATE.md` "Running"): packing reads hundreds of MB; ask before step 2. Write the `WORKLOG.csv` row now (kind `build`).
+   (`STATE.md` "Running"): packing reads hundreds of MB; ask before step 2. Write the `WORKLOG.csv` row now (kind `build`, with `tools/sync/worklog.py` (skill `sync`)).
 2. **Pack**: `python tools/release/pack.py --run <run>` (into `data/release/`, outside git): `bobbybones-game-data.zip` (`data/game/`
    without maps or built files) and `bobbybones-<run>.zip` (`policy.pt` as a run's start, `opt.pt`, `metrics.jsonl`, the last 8
    `snap_*.pt` and every `anchor_*.pt`, the control), each with `<zip>.sha256.txt`. Unchanged for 3.0d (`tests/release/test_pack.py`).
@@ -46,4 +46,4 @@ deletes or replaces an earlier release or its assets.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/release/pack.py, tools/setup/maps.py, docs/guide/SERVE.md, docs/guide/TRAIN.md, WEIGHTS_LICENSE.md
-Checked: 2026-12-20 11:05
+Checked: 2026-12-20 20:24

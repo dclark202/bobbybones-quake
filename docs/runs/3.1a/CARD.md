@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (in 3.1a, its form not decided: section 5, W-266), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -396,6 +396,24 @@ WON'T be. This would be the right decision to do when for instance he is low on 
 Sharpened 12-19 (W-242): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". The rule below (the goal
 farthest in seconds) is to be redrawn so that avoid's way keeps him out of the enemy's believed view; its readout is the share of
 frames on avoid in which the enemy sees him (the aim: zero).
+
+**In 3.1a; its form not decided (the owner 12-20, W-266):** "I think 'avoid' should still be in 3.1a - my point earlier was that I wasn't
+sure of the form." What he wants it to be: "I'm low on hp or understacked or so far out of control I'll die instantly, so I need to stay
+hidden and pick up items when I can steal them"; it "should lead him to places where the enemy cannot see him, this is the mechanism I'm
+not sure of how to perfect". The table below (the goal farthest in seconds) is the first draft and does not meet that aim.
+
+Discussed 12-20, none decided (`WORKLOG.csv` W-261 and this row):
+
+| Form | How | Where the talk left it |
+|---|---|---|
+| One avoid target, a rule names the place | The nearest place (`game/places.py`, 22 to 64 a map) least seen from where he believes the enemy is and from the big items up or due; the way prefers steps out of view | Simple; he cannot learn which hiding place is best |
+| Every place as a target | Each place a row of its own, scored by one shared scorer with the items and the enemy (the meld's 4.1 design brought forward) | The owner is not sold on it |
+| **An avoid target, and a learnt pointer that names the place** | The owner's: "a specific point named, but that the point being named is learned. So that while he chooses avoid he's also optimizing how to avoid." The pointer scores the places by their seconds from him and from the believed enemy, how much each is seen from the enemy's believed place and from the big items, and the items in it; it learns on avoid frames only; it starts as the rule above (two weights set by hand) so that early trips are not random | The last form discussed |
+
+The pay discussed, none decided: a charge for each moment the enemy sees him (the simulator's truth), teaching only where he hides and
+how he moves while avoiding, never whether he avoids (a charge on the choice itself is a tax on avoiding, a pay on "the enemy" for
+sighting a bribe to fight); the owner's alternative, a pay when the enemy's brain is far off where he is (it covers sound too, but
+depends on the other network and can be fooled), proposed as a readout first. Routes (several ways) are not in 3.1a (W-265).
 
 Today his places (`INTENTS`, `game/game_base1_aim.py`) are "none", the big items (mega, red armor, the rockets, rail and lightning gun,
 the yellow armors), "EN" (chase: his way leads to the route goal nearest, in seconds of way, to where he believes the enemy is), and the

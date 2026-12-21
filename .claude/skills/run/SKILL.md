@@ -41,7 +41,7 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
 6. Set `until` in `run.toml` (`"YYYY-MM-DD HH:MM"`, local).
 7. `bash tools/train30_start.sh -Run <run> -DryRun` ends with `DRY RUN: every check passed`; then `bash tools/train30_start.sh -Run <run>`. The time is the
    `trainer started` line of `docs/runs/<run>/start.log`.
-8. Record in one commit: the `WORKLOG.csv` row (kind `run`, status `running`), `STATE.md`'s "Running" row, the run's row in `docs/HISTORY.md`, the
+8. Record in one commit: the `WORKLOG.csv` row (kind `run`, status `running`, with `tools/sync/worklog.py` (skill `sync`)), `STATE.md`'s "Running" row, the run's row in `docs/HISTORY.md`, the
    card's Status, `run.toml`, the pre-start files (`git add -f` for `.log`).
 9. Start watching (below). Tell him the start time. Do not wait for the first update.
 

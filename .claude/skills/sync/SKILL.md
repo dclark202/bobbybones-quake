@@ -31,15 +31,17 @@ than once becomes a skill or a part of one. The server's private details stay in
    Fix each live page, the running card included.
 3. A correction from the owner: edit the skill that should have prevented it. No skill fits: the principle, or a rule put to him. The second time
    it happens, make it a test or a check in `tools/sync/drift.py`.
-4. A `WORKLOG.csv` row: the next free id, a few sentences, his words quoted short, a status from `tools/sync/pages.toml`. Append with Python's
-   csv writer.
+4. A `WORKLOG.csv` row: a few sentences, his words quoted short. Only through `python tools/sync/worklog.py add --kind ... --title ...
+   --status ...` (and `set <id> --field ...` to change one): it takes the next free id under a lock, so two sessions writing at once cannot
+   take the same number, and refuses a kind, a status or a length that `tools/sync/pages.toml` does not allow. Never write the file by hand.
+   When the rules themselves look wrong (a fair kind missing from the list), that is a proposal to the owner, not a way round the tool.
 5. `python tools/sync/drift.py`: no new fault.
 
 A renamed thing: add the old name to `tools/sync/pages.toml` `[[renamed]]`, so that it cannot come back.
 
 ## Full pass
 
-1. **The script:** `python tools/sync/drift.py`. Every FAULT is fixed; every LOOK is fixed or explained to the owner.
+1. **The script:** `python tools/sync/drift.py`. Every FAULT is fixed (the mechanical ones as below); every LOOK is fixed or explained to the owner.
 2. **Read each live page against the truth,** not for style: `STATE.md` against the running processes and the last check; `PRINCIPLES.md` and the
    history's statuses against the last results; the next card against the code; `BACKLOG.md` row by row (done, dropped, still wanted?).
 3. **Read each skill against what it describes.** If it is right, set its `Checked:` line to now; if not, rewrite the wrong part first. Never
@@ -57,6 +59,23 @@ A renamed thing: add the old name to `tools/sync/pages.toml` `[[renamed]]`, so t
 
 **Conflicts go to the owner, not to the newest text.** When two decisions of his disagree, bring both with their dates, what each means in the
 game or the work, and a recommendation.
+
+## Mechanical faults: a light agent fixes them and proposes the prevention
+
+The owner, 12-20: a Sonnet agent may correct mistakes like these, and proposes what in a skill would have stopped them. Mechanical means
+the fix changes no meaning and decides nothing: a worklog row's kind, length or clashing id; a skill's `Checked:` line when nothing it
+describes changed in substance; a file named on a live page that was renamed; an old name back on a live page.
+
+- One `Agent` with `model: sonnet`, low effort, briefed with the drift lines and this section. It fixes, runs `drift.py` again, and returns,
+  for each fault: what was wrong, what it changed, and **the skill or rule that would have prevented it, with the exact words proposed**.
+- **It never touches a file another session is still working in:** one with changes not yet committed that this session did not make, or
+  committed in the last 30 minutes by another session. It reports those and leaves them.
+- **History keeps its meaning.** A worklog row over the limit is shortened by moving its detail to the card it names, nothing lost; a row is
+  never reworded otherwise. Cards are not touched.
+- The proposals go to the owner by the skill `ask-owner`. A skill changes only on his word; the second time the same fault comes back, it
+  becomes a check in `drift.py` or a test (small pass, step 3).
+- Anything that needs judging (a decision on a page, a conflict, a stale skill whose files really changed) is not mechanical: it stays with
+  the session and the owner.
 
 ## Branches
 
@@ -80,5 +99,5 @@ folder: its checks start new processes from this checkout.
 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
-Describes: tools/sync/drift.py, tools/sync/pages.toml
-Checked: 2026-12-20 13:01
+Describes: tools/sync/drift.py, tools/sync/pages.toml, tools/sync/worklog.py
+Checked: 2026-12-20 20:24

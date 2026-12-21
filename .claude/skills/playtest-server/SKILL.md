@@ -83,8 +83,8 @@ public server's container and one this repository did not start.
 
 - `docs/runs/<run>/server/SERVER.md` (an exploiter's too: `docs/runs/ex_3.0_2/server/SERVER.md` is the pattern): container, image,
   commit, save, map, port, data folder, the checks' result lines; at the stop, when, and what he said about playing him, in his words.
-- `WORKLOG.csv`: one short row when it goes up (kind `build`, the next free `W-` number, written with Python's csv writer,
-  `lineterminator='\r\n'`), its result filled in at the end.
+- `WORKLOG.csv`: one short row when it goes up (kind `build`, added with `tools/sync/worklog.py` (skill `sync`)), its result filled
+  in at the end with its `set`.
 - `STATE.md`, the "Server" row: what is up, or what was stopped and kept. The old text is replaced, not added to.
 - One commit of these with explicit `git add`; no push.
 
@@ -94,4 +94,4 @@ When one of the files below changes, or the owner corrects anything this skill c
 old text, add nothing beside it. No address, id, password or personal path is ever written here: the repository is public.
 
 Describes: server/start.sh, server/checks.sh, server/stop.sh, server/container_marks.sh, server/Dockerfile, server/plugin/duelbot.py, docs/guide/SERVE.md
-Checked: 2026-12-20 12:13
+Checked: 2026-12-20 20:24

@@ -30,3 +30,5 @@ docs/design/UNHOLY_TRIO.md
 # a measurement's raw working files
 docs/runs/*/measure/*_work/
 docs/runs/*/places/*.part
+WORKLOG.csv.lock
+WORKLOG.csv.tmp
