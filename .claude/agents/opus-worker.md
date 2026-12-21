@@ -11,6 +11,8 @@ Read `CLAUDE.md` and `STATE.md` first, then the card and the skill the brief nam
 you. The ones that most often matter:
 
 - **Never delete anything**: no `rm`, `git clean`, `git reset --hard`, `git checkout --`, `git worktree remove`. `git mv` on tracked files is fine.
+- **Never make a branch or a worktree**: work in the folder the brief names, on the branch it is on. A reference to old code is read with
+  `git show <commit>:<path>`.
 - **A run may be training** (`STATE.md` "Running"). Then do not touch `game/`, `teacher/`, `checks/`, `settings/`, `runtime/`, `tools/run/` or its folder in this
   checkout, and run no test, build, game or measurement, unless the brief says the owner agreed to exactly that.
 - **Do only what the brief asks.** No training run, server, docker, ssh or job on the graphics card without the owner's go named in the brief. Never

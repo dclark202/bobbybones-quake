@@ -277,19 +277,46 @@ def git_out(root, *a):
 
 
 def branches(root, b, today, rep):
-    """a branch is for trying something and goes back to main before it drifts: one with work main lacks, far behind main or long unmerged,
-    is a fault; one with nothing main lacks is finished with"""
+    """main is the one long-lived branch. A branch is for trying something and is closed when done: merged into main, or dropped, and
+    deleted. One with work main lacks, far behind main or long unmerged, is a fault; one with nothing main lacks is finished and still
+    there, a fault (delete it); one open within the limits is a look. A reference that is not on main is kept as a tag, never a branch"""
     for ln in git_out(root, "for-each-ref", "--format=%(refname:short) %(committerdate:short)", "refs/heads").splitlines():
         name, day = ln.rsplit(" ", 1)
-        if name == b["main"] or any(name.startswith(k) for k in b["keep_prefixes"]):
+        if name == b["main"]:
             continue
         ahead = int(git_out(root, "rev-list", "--count", "{}..{}".format(b["main"], name)).strip() or 0)
         behind = int(git_out(root, "rev-list", "--count", "{}..{}".format(name, b["main"])).strip() or 0)
         age = (today - dt.date.fromisoformat(day)).days
         if not ahead:
-            rep.look("branch " + name, "holds nothing main lacks: finished with (its worktree and the branch go on the purge list)")
+            rep.fault("branch " + name, "holds nothing main lacks: finished; delete it and remove its worktree")
         elif behind > b["most_behind"] or age > b["most_days"]:
             rep.fault("branch " + name, "{} commits main lacks, {} behind main, last commit {} days ago: merge it into main".format(ahead, behind, age))
+        else:
+            rep.look("branch " + name, "open ({} commits main lacks, last commit {} days ago): merge or drop it, then delete it".format(ahead, age))
+
+
+def worktrees(root, b, rep):
+    """the repository's one folder is its own; any other worktree is closed when its job ends. A worktree with no branch (a reference copy,
+    a worker's folder) is a fault: remove it; one whose folder is gone is a fault: prune; one on a branch is a fault once the branch is
+    finished, else a look while the branch is open"""
+    top = os.path.realpath(git_out(root, "rev-parse", "--show-toplevel").strip() or root)
+    cur = {}
+    for ln in git_out(root, "worktree", "list", "--porcelain").splitlines() + [""]:
+        if not ln.strip():
+            if cur.get("worktree") and os.path.realpath(cur["worktree"]) != top:
+                path, branch = cur["worktree"], cur.get("branch", "").replace("refs/heads/", "")
+                if "prunable" in cur:
+                    rep.fault("worktree " + path, "its folder is gone: git worktree prune")
+                elif not branch:
+                    rep.fault("worktree " + path, "a folder on no branch: remove it (git worktree remove)")
+                elif not int(git_out(root, "rev-list", "--count", "{}..{}".format(b["main"], branch)).strip() or 0):
+                    rep.fault("worktree " + path, "its branch {} is finished: remove the folder and delete the branch".format(branch))
+                else:
+                    rep.look("worktree " + path, "open for branch {}: removed when the branch is closed".format(branch))
+            cur = {}
+            continue
+        k, _, v = ln.partition(" ")
+        cur[k] = v
 
 
 # ---- the worklog, the settings, the memory
@@ -361,6 +388,7 @@ def everything(root, cfg, rep, live=None, today=None):
     unread_settings(root, rep)
     if "branches" in cfg:
         branches(root, cfg["branches"], today or dt.date.today(), rep)
+        worktrees(root, cfg["branches"], rep)
     if "memory" in cfg:
         memory(cfg["memory"], rep)
 

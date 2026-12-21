@@ -91,27 +91,39 @@ def test_a_card_whose_setting_is_off_is_a_fault(tmp_path):
     assert len(rep.faults) == 2 and "click must be 0.01" in said(rep.faults) and "gone is in no run file" in said(rep.faults)
 
 
-def test_a_branch_that_drifts_is_a_fault_and_a_merged_one_is_finished(tmp_path):
+def test_a_branch_is_closed_when_done_and_no_worktree_is_left_open(tmp_path):
     import subprocess
+    repo = tmp_path / "repo"
+    repo.mkdir()
 
     def g(*a):
-        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
     g("init", "-q", "-b", "main")
     g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "0")
-    for b in ("try", "done", "ref-x"):
+    for b in ("try", "done"):
         g("branch", b)
     g("checkout", "-q", "try")
-    g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "work")
+    g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "work try")
     g("checkout", "-q", "main")
     for i in range(3):
         g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", str(i))
-    b = dict(main="main", keep_prefixes=["ref"], most_behind=2, most_days=7)
+    g("checkout", "-q", "-b", "fresh")
+    g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "work fresh")
+    g("checkout", "-q", "main")
+    b = dict(main="main", most_behind=2, most_days=7)
     rep = D.Report()
-    D.branches(str(tmp_path), b, dt.date.today(), rep)
-    assert [w for w, _ in rep.faults] == ["branch try"] and [w for w, _ in rep.looks] == ["branch done"]
+    D.branches(str(repo), b, dt.date.today(), rep)
+    assert sorted(w for w, _ in rep.faults) == ["branch done", "branch try"] and [w for w, _ in rep.looks] == ["branch fresh"]
+    g("worktree", "add", "-q", str(tmp_path / "wt_fresh"), "fresh")
+    g("worktree", "add", "-q", str(tmp_path / "wt_done"), "done")
+    g("worktree", "add", "-q", "--detach", str(tmp_path / "wt_ref"), "main")
+    g("worktree", "add", "-q", "--detach", str(tmp_path / "wt_gone"), "main")
+    subprocess.run(["rm", "-rf", str(tmp_path / "wt_gone")], check=True)
     rep = D.Report()
-    D.branches(str(tmp_path), dict(b, most_behind=5), dt.date.today(), rep)
-    assert not rep.faults
+    D.worktrees(str(repo), b, rep)
+    said_f = {w.rsplit("/", 1)[1]: m for w, m in rep.faults}
+    assert set(said_f) == {"wt_done", "wt_ref", "wt_gone"} and "prune" in said_f["wt_gone"]
+    assert [w.rsplit("/", 1)[1] for w, _ in rep.looks] == ["wt_fresh"]
 
 
 def test_the_worklogs_rules_hold_for_new_rows_only(tmp_path):

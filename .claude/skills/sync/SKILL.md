@@ -46,7 +46,7 @@ A renamed thing: add the old name to `tools/sync/pages.toml` `[[renamed]]`, so t
    history's statuses against the last results; the next card against the code; `BACKLOG.md` row by row (done, dropped, still wanted?).
 3. **Read each skill against what it describes.** If it is right, set its `Checked:` line to now; if not, rewrite the wrong part first. Never
    set the line without reading. The two server skills count, the private one too.
-4. **Branches:** each one merged or on the purge list (above).
+4. **Branches and worktrees:** none but `main` and its folder, or each closed now (above).
 5. **Skills against each other:** two that say different things about the same step is a fault. One keeps the step, the other points to it.
 6. **The purge list.** Find what is finished with: code no run or test reaches, settings nothing reads, parts at zero, pages for work that is
    over, start saves' old copies, merged branches and worktrees. For each: what it is, why it is dead, what proves it, its size.
@@ -77,18 +77,26 @@ describes changed in substance; a file named on a live page that was renamed; an
 - Anything that needs judging (a decision on a page, a conflict, a stale skill whose files really changed) is not mechanical: it stays with
   the session and the owner.
 
-## Branches
+## Branches and worktrees: one branch, one folder, everything else closed when done
 
-A branch is made to try something out, and goes back into `main` before it drifts: as soon as its work is proven (a server image live and
-working, a build passing its tests), and at the latest at each full pass. `main` is the one truth: runs train from it and the server's image is
-built from it. Long-lived branches drifted here: the server's branch reached 21 commits of its own and 57 behind `main`, so the live bots
-played on maps `main` had corrected, and `main` lacked the server's fixes.
+`main` is the one long-lived branch and `~/gh/qlbot2` the one folder (the owner, 12-21, W-270: "I don't like having all these random
+worktrees laying around"). `main` is the one truth: runs train from it and the server's image is built from it. Long-lived branches drifted
+here: the server's branch reached 21 commits of its own and 57 behind `main`, so the live bots played on maps `main` had corrected; and the
+pre-start, the builds and old workers left eleven worktrees nobody closed.
 
-- `tools/sync/drift.py` makes a branch with its own work a fault once it is more than 20 commits behind `main` or a week old, and lists a branch
-  with nothing `main` lacks as finished with. Reference trees for the replays (`ref...`) are left alone.
-- To merge: `git merge` into `main` (never rebase), the tests of both sides run, a merge that touches `game/`, `teacher/`, `checks/`,
-  `settings/` or `server/` waits until nothing trains.
-- A finished branch and its worktree go on the purge list.
+- **No branch without the owner's word**, and only for something that may be thrown away (a server change tried live). Builds go on `main`.
+  While a run trains from this folder, code it reads is not changed until it ends (below); a build that cannot wait is a branch, on his word.
+- **Whatever opens a branch or a worktree names the step that closes it, and the job is not done until it is closed:** merged into `main`
+  (never rebase) or dropped, the branch deleted, the worktree removed (`git worktree remove`), `git worktree prune`. A branch goes back as
+  soon as its work is proven (a server image live and working, a build passing its tests).
+- **A reference that is not on `main` is a tag** (`ref-...`), never a branch: it needs no folder and cannot drift.
+- **The pre-start's reference copies** (`tools/run/prestart.py`, `../qlbot2_trees/<commit>`) are removed when the pre-start ends (skill
+  `run`, step 4); they are made again from the commit at the next one. Until the pre-start uses temporary copies (`CLEANUP_TODO.md`).
+- **Workers make no branch and no worktree** (`.claude/agents/opus-worker.md`); an agent is never started with worktree isolation.
+- `tools/sync/drift.py`: a branch with its own work is a fault once it is more than 20 commits behind `main` or a week old, and a branch
+  with nothing `main` lacks is a fault until deleted; an open one is a look. A worktree on no branch, one whose folder is gone, or one whose
+  branch is finished is a fault; one on an open branch is a look.
+- To merge: the tests of both sides run; a merge that touches `game/`, `teacher/`, `checks/`, `settings/` or `server/` waits until nothing trains.
 
 ## While a run trains
 
@@ -100,4 +108,4 @@ folder: its checks start new processes from this checkout.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml, tools/sync/worklog.py
-Checked: 2026-12-21 15:18
+Checked: 2026-12-21 16:10

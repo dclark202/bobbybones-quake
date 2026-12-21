@@ -2,7 +2,8 @@
 
 [pages]
 live = ["CLAUDE.md", "README.md", "STATE.md", "BACKLOG.md", "docs/HISTORY.md", "docs/design/*.md", "docs/guide/*.md", "docs/runs/README.md",
-        "docs/runs/_template30/CARD.md", "docs/exploiters/README.md", ".claude/skills/*/SKILL.md", ".claude/agents/*.md"]
+        "docs/runs/_template30/CARD.md", "docs/exploiters/README.md", ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
+        "CLEANUP_TODO.md"]
 # outside the repository; looked at only where they exist (the private server skill)
 live_private = ["~/.claude/skills/public-server/SKILL.md"]
 # private/ is in no git; it lives in the server's worktree
@@ -30,7 +31,6 @@ open_days = 10              # an open row older than this is named
 # A branch is made to try something out and is merged back into main before it drifts (owner, 2026-12-20)
 [branches]
 main = "main"
-keep_prefixes = ["ref"]     # reference trees the replays check against; they never merge
 most_behind = 20            # commits of main a branch with its own work may lack
 most_days = 7               # days since its last commit
 

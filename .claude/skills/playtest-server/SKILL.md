@@ -72,7 +72,8 @@ main..server-version --oneline` shows what is missing. Say this to him when he c
 
 ## Branches
 
-A play test runs from `main`'s image. Server work tried on a branch goes back into `main` as soon as it is proven (skill `sync`, Branches).
+A play test runs from `main`'s image. Server work tried on a branch goes back into `main` as soon as it is proven, and the branch and its worktree
+are closed (skill `sync`, Branches and worktrees).
 
 ## Stop
 
@@ -94,4 +95,4 @@ When one of the files below changes, or the owner corrects anything this skill c
 old text, add nothing beside it. No address, id, password or personal path is ever written here: the repository is public.
 
 Describes: server/start.sh, server/checks.sh, server/stop.sh, server/container_marks.sh, server/Dockerfile, server/plugin/duelbot.py, docs/guide/SERVE.md
-Checked: 2026-12-20 20:24
+Checked: 2026-12-21 16:10

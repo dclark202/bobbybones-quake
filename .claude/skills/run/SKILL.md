@@ -35,7 +35,8 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
        python tools/run/prestart.py --run <run> --dry      # what it will do
        python tools/run/prestart.py --run <run>            # the replays, the dry run, two updates at full size, the 200-game check
 
-   Results: `docs/runs/<run>/pre_start/<stamp>/accept_tests_summary.txt`.
+   Results: `docs/runs/<run>/pre_start/<stamp>/accept_tests_summary.txt`. When it ends, remove the reference worktrees it made
+   (`git worktree list`: the folders under `../qlbot2_trees/`, `git worktree remove <folder>`, then `git worktree prune`; skill `sync`, Branches and worktrees).
 5. Every path in the card's "What the monitoring session reads" holds a number:
    `python tools/run/readout.py --run <run> --folder data/runs/<name>_accept_<stamp> --paths` (`--check u<n>` for a check's).
 6. Set `until` in `run.toml` (`"YYYY-MM-DD HH:MM"`, local).
