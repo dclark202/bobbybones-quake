@@ -26,6 +26,7 @@ of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WOR
 | The size of avoid's charge and the pointer's starting weights | 5 |
 | A forecast of the enemy's area 8 s ahead | 2.5 |
 | The rows of 2.5 and 2.6 with no mark; the critic that reads the dice | 2.5, 2.6, 6 |
+| How the run is structured, one leg or two: a proposed approach below | "How it could be run" |
 | The run's length | Set at the go |
 
 ## The aim
@@ -71,6 +72,27 @@ mind for 3.0x." The rail specialist plays with the decided eyes (react 100 ms, a
 is his time from the enemy entering his view to his rail shot, against the people's measured limits (rule 12), on the server's
 recorded games (`data/public_server/`). 12-21 (W-269): one server tick (25 ms) more to notice, 175 to 200 ms, is what he would "probably
 accept", "not committed yet"; the reaction to an enemy already in view stays 100 ms.
+
+## How it could be run: a proposed approach, not decided (W-276)
+
+The session's proposal; the owner 12-21: "I think it makes sense. Just add that as a proposed approach. We'll decide on it fully later." He is
+fine with "several days if that's needed". Two legs, each from the best save of the one before:
+
+| Step | What | Roughly |
+|---|---|---|
+| Build and check | The fixes and leg 1's parts; the pre-start | Before the start |
+| **Leg 1, weapons (3.1a)** | From 3.0d's end: the two exploiters at 20% each, the weapons' inputs and lessons, cover, the truth critic. The brain learns the areas and places, and nothing reads them yet | 250 updates, 2 days |
+| Decision | Does he use the three weapons and beat 3.0d's end? The owner's | |
+| **Leg 2, strategy (3.1b)** | From leg 1's best save: each target's exposure and avoid switch on, on a brain that knows the maps by then | 300 to 400 updates, 3 days |
+| Play test, then the meld | | |
+
+*Why:* ex_3.0_2 and ex_3.0_3 changed one main thing and learnt it; 3.0f and 3.0g carried more at once and collapsed. *Not what was asked:* avoid
+starts in the second leg, because it hides by the brain's guess of the enemy's area, which is random at first. *The other way:* one run of about
+five days, the brain first trained on games 3.0d plays; simpler, and harder to learn from if it goes wrong.
+
+*When to look:* updates 20 to 60, is anything broken; 100 to 150, are the weapons spreading (a dip is normal: ex_3.0_2 fell to 17.5% at 160 and
+ended at 58.5%); 250, better or not. Every check's save is kept. The lengths are at ex_3.0_3's pace (12.3 minutes an update, 117 a day); the
+new parts' cost is measured in the pre-start.
 
 ## What it is
 
