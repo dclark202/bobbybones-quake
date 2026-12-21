@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Still open: the rest of the pay, the league's draw, avoid (settled once ex_3.0_3 has results), cover from plasma and explosions (2.5, proposed 12-20, W-261), how the critic that sees the truth is used (section 6; decided that it comes in, W-262), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -347,7 +347,7 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 | What | Why it went |
 |---|---|
 | Replay lessons for which weapon, dodge, freelook and the price of a weapon (3.0f) | The recorded enemy never reacts to the swapped choice: 13-187 |
-| Copies of the game, their credit term, the critic that sees the truth (3.0g) | The owner: too noisy to learn from |
+| Copies of the game and their credit term (3.0g) | The owner: too noisy to learn from. (The critic that sees the truth comes back in another role: section 6, W-262) |
 | The trip pay (3.0g) | 27% of all pay by size, most of it for lightning trips |
 | Rounds without the lightning gun; lightning damage paid 0.25 (3.0e) | His rockets fell back once the rounds faded out; every check under 40% |
 | A ban on a weapon (ex_3.0_1) | It makes him worse at everything; no test of a style |
@@ -419,6 +419,35 @@ simulator's truth in training, and he reads the brain's estimate, never the trut
 
 Both start at zero weight where they feed his choices. Shown wrong if: the brain's estimate of "the enemy sees him" is no better than chance on
 held-out games; or the health-and-armor estimates are no better than today's single stack belief.
+
+## 6. The critic that sees the truth (decided by the owner 12-20, W-262: "we should use the truth critic in 3.1")
+
+**Why.** A choice of where to go is credited by what came after it less what was expected at the time. Today the expectation is his
+own value outputs, which see only what he senses. When the outcome turns on something he could not see (the enemy stacked and
+nearer the mega, unseen), the whole surprise is credited to his choice, in every moment that looked the same to him. W-162 measured
+how much: from the same moments, the dice and the unseen moved the outcome of fight or leave far more than the choice did. The aim
+lessons work because each aim step's answer is exact; strategy has no such answer (PRINCIPLES 7), so the noise is taken out of its
+credit instead: an expectation that knows the truth.
+
+**What it is.** The 3.0g critic (`teacher/train/critic30g.py`, `game/critic_truth.py`, removed in `58aae55`; to be brought back from
+`58aae55^`): it reads the simulator's truth of both seats (places, stack, weapons and ammo, sight and aim either way, the races to the
+mega and the red armor, the items' clocks, projectiles in flight, dropped weapons, the frag lead and time left), no belief of his. It
+learns the same returns as his value outputs, on held-out matches it is judged, and it is used only once it explains 0.60 of the short
+return there (it passed that mark in 3.0g). It lives only in training: never in his save, the checks, the league or the server.
+
+**Its new role.** In 3.0g it valued the copies' ends. Here it is the expectation in his advantages, in place of his own value outputs
+once past its mark. The policy is unchanged in kind: it still reads only his senses, and the average push on every choice is the same;
+what changes is how much noise rides on it.
+
+**Open (the owner's):**
+- Which advantages it serves: the head's alone (where to go), or the hands' too.
+- Whether it also reads his own memories (the meld's critic does, `docs/design/CRITIC.md` section 2: two moments alike in truth
+  differ by what he is about to do).
+- The critic that also reads the next seconds' dice (`game/game_dice.py`: every draw a pure function of the match, the frame and the
+  site): after a check on W-162's branches of how much of the noise the dice explain.
+
+**Readouts:** the share of the held-out short return it explains, beside his own value's; the spread of the head's advantages with it
+against without. **Shown wrong if:** it explains little more than his own value does, or the head's advantages are no less spread.
 
 ## Readouts
 
