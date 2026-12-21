@@ -45,7 +45,7 @@ exactly what he is given.
 
 ## The project's own records
 
-`STATE.md` (where everything stands), `WORKLOG.csv` (every run, build, measurement and decision), `BACKLOG.md`, `DEVIATIONS.md`
+`STATE.md` (where everything stands), `WORKLOG.csv` (every run, build, measurement and decision; kept on the owner's machine since 2026-12-21, so the newer W-numbers on these pages have no public row), `BACKLOG.md`, `DEVIATIONS.md`
 (where what is built differs from what was asked) and `CLAUDE.md` (the rules the work follows) are the working records of the
 project, kept public.
 

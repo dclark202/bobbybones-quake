@@ -42,7 +42,7 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
 6. Set `until` in `run.toml` (`"YYYY-MM-DD HH:MM"`, local).
 7. `bash tools/train30_start.sh -Run <run> -DryRun` ends with `DRY RUN: every check passed`; then `bash tools/train30_start.sh -Run <run>`. The time is the
    `trainer started` line of `docs/runs/<run>/start.log`.
-8. Record in one commit: the `WORKLOG.csv` row (kind `run`, status `running`, with `tools/sync/worklog.py` (skill `sync`)), `STATE.md`'s "Running" row, the run's row in `docs/HISTORY.md`, the
+8. Record: the `WORKLOG.csv` row (kind `run`, status `running`, with `tools/sync/worklog.py` (skill `sync`); not in git), and in one commit `STATE.md`'s "Running" row, the run's row in `docs/HISTORY.md`, the
    card's Status, `run.toml`, the pre-start files (`git add -f` for `.log`).
 9. Start watching (below). Tell him the start time. Do not wait for the first update.
 
@@ -76,7 +76,7 @@ Only on his word for this run.
    processes.
 2. A side run's end save copied to `data/exploiters/<run>/policy.pt`, and any check's save worth keeping beside it.
 3. The review: skill `review-run`. It writes the card's Result, `docs/HISTORY.md` and the principles.
-4. `STATE.md` and the `WORKLOG.csv` row in the same commit.
+4. `STATE.md` committed, and the `WORKLOG.csv` row (not in git).
 5. The full report to the owner.
 6. What the run left on disk, with sizes, for the purge list (skill `sync`). This skill deletes nothing.
 
@@ -85,4 +85,4 @@ Only on his word for this run.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
-Checked: 2026-12-21 16:12
+Checked: 2026-12-21 16:17

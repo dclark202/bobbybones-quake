@@ -30,5 +30,7 @@ docs/design/UNHOLY_TRIO.md
 # a measurement's raw working files
 docs/runs/*/measure/*_work/
 docs/runs/*/places/*.part
+# the worklog stays on the owner's machine (owner 12-21); its rows up to then are in the history
+WORKLOG.csv
 WORKLOG.csv.lock
 WORKLOG.csv.tmp

@@ -375,8 +375,12 @@ def memory(m, rep):
 
 def everything(root, cfg, rep, live=None, today=None):
     pages = live_pages(root, cfg)
-    with open(os.path.join(root, "WORKLOG.csv"), newline="", encoding="utf-8") as fh:
-        rows = list(csv.reader(fh))[1:]
+    rows, log = [], os.path.join(root, "WORKLOG.csv")
+    if os.path.exists(log):                    # in no git: a fresh clone has none
+        with open(log, newline="", encoding="utf-8") as fh:
+            rows = list(csv.reader(fh))[1:]
+    else:
+        rep.look("WORKLOG.csv", "not here: it is kept on the owner's machine only")
     missing_files(root, pages, rep, cfg["pages"].get("private_root"))
     old_names(root, pages, cfg.get("renamed", []), rep)
     too_long(root, cfg.get("limits", {}), rep)

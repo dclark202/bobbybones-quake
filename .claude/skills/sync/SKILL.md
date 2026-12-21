@@ -18,7 +18,7 @@ One home for each fact. **Live pages** say only what is true now; what is outdat
 | A rule for every job | `CLAUDE.md`, only with the owner's approval of the exact words |
 | Built differently from what was asked | `DEVIATIONS.md` |
 | Open work, no run attached | `BACKLOG.md` |
-| What was done when | `WORKLOG.csv`, a few sentences pointing to the home |
+| What was done when | `WORKLOG.csv`, a few sentences pointing to the home. On this machine only: git ignores it (the owner, 12-21), so it is never added to a commit |
 
 **Not memory.** Memory holds only who the owner is and where things are on this machine (private, and the repository is public): no decision,
 no correction, no rule, no state. Anything else you are about to remember goes into the table above, now; a way of working that comes up more
@@ -108,4 +108,4 @@ folder: its checks start new processes from this checkout.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml, tools/sync/worklog.py
-Checked: 2026-12-21 16:12
+Checked: 2026-12-21 16:17

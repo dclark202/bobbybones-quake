@@ -13,11 +13,13 @@ deleted (merged); the two reference branches made tags (`ref-2835a32-maps`, `ref
 - [x] "tool" is an allowed worklog kind (W-262).
 - [x] W-267 relabelled "decided".
 - [x] `.claude/skills/run/SKILL.md` read against `tools/widget/status.py`: it holds.
-- [ ] The privacy scan of every unpushed commit (not only the final state: a push publishes them all), the drift check, then `git push origin main`. Never push `server-public`.
+- [x] `WORKLOG.csv` out of git, kept on this machine; what is already in the history stays there (the owner, 12-21).
+- [ ] The drift check and a scan for addresses, ids and passwords, then `git push origin main`. Never push `server-public`.
 
 ## Once ex_3.0_3 has ended, nothing training (in this order)
 
-1. [ ] **Merge `server-version` into `main`** (it holds all of `server-speed`). The tests of both sides; `server/check_ways.py` names any
+1. [ ] **Merge `server-version` into `main`** (it holds all of `server-speed`). First copy `WORKLOG.csv` outside the folder: git ignores it
+   now, the server branches still hold an old copy, and a merge or a checkout may put that one over it. Compare after; it stays out of git. The tests of both sides; `server/check_ways.py` names any
    map table missing.
 2. [ ] **`server-public`'s six commits of 12-10** (W-S05 to W-S07) are in neither `main` nor `server-version` in the same form. Read each
    against `main` after step 1; bring in what is still missing, drop the rest, and show the owner the list before the branch goes.
