@@ -42,6 +42,7 @@ Main: its end can become the next start. Side: it answers one question against a
 | **Fire now or wait** (a lesson for click weapons: would waiting a little pay more?) | ex_3.0_2, ex_3.0_3 | Fired on ready rail hits: 33% at the start, 27% at 100, 38% at 200, 34% at 260. No clear rise by itself | In use |
 | **A bound on the weapon chooser's output** | ex_3.0_3 | A pull on its weights failed twice (below) | In use, not judged yet |
 | Lightning taken out of half the games, then faded back in; its damage paid 0.25 | 3.0e | Rocket frags 16% to 32% while it lasted, 9.5% once it ended; every check under 40% | Dropped |
+| Lightning damage paid a little less (0.5 or 0.8), held for the whole run, with the rail and rocket exploiters in his league | 3.1a | What differs from 3.0e: no rounds without lightning, no fade, a smaller cut, and opponents that punish lightning alone. The owner 12-21 (W-269): "It warrants an experiment for me" | Open: decided for 3.1a |
 | A ban on a weapon | ex_3.0_1 | Worse at everything. "Never propose a ban" (owner, 12-19) | Dropped |
 | Replay lessons for which weapon, which dodge, where to look and a weapon's price | 3.0f | The recorded enemy never reacts to the swapped choice: 13-187 | Dropped |
 | Copies of the game played on, with their credit term | 3.0g | A copy can only show how well he plays a weapon now, so lightning won every class of moment and the loop grew. The owner: too noisy | Dropped |

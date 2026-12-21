@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Still open: the rest of the pay (the owner leans to a lower lightning weight), the league's draw (he leans to the two exploiters at up to 20% of his games each), avoid (in 3.1a, its form not decided: section 5, W-266), the wait lesson's charge (1.2), his reaction time (the aim, W-268), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1, held for the whole run, as an experiment (section 3; 0.5 or 0.8 still to choose); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Still open: the lightning weight's value, the far-rail bonus, avoid (in 3.1a, its form not decided: section 5, W-266), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -109,8 +109,9 @@ own odds are moved toward the better ones. It is training only: at play he sees 
 **How the lessons are bounded:** each lesson's push is matched to the usual pay's on the same outputs, at most 3 times it, and its push on his memory is at most half the
 usual pay's, each lesson on its own.
 
-**One difference to decide.** The rail's wait lesson charges the damage he takes while waiting; the rockets' does not (he takes it whether he fires or not, the owner's word of
-12-19). Recommended: leave the rail's as it was in ex_3.0_2, because it worked, and read both in the first checks.
+**One wait rule for both (decided by the owner 12-21, W-269).** Until now the rail's wait lesson charged all the damage he took while waiting and the rockets' none. Firing now does not stop the enemy
+shooting unless the shot kills him, so the rule for both: waiting is charged the damage he took after the moment the shot now would have killed (the enemy's
+health and armor within the shot's damage), and nothing otherwise. Shown wrong if: fired on ready rail frames with a hit on offer falls under 30%.
 
 ### 1.3 Plasma, the shotgun and grenades: the same inputs (decided 12-20, W-252, W-253)
 
@@ -359,7 +360,7 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 | | Recommended | The owner's earlier thought (W-222) |
 |---|---|---|
 | **(Decided, W-251)** Machine gun damage dealt, a point | **0**. Its damage taken still costs 0.9; frags and the win judge pay as before; its aim lesson stays (it scores hits, not pay) | 12-20: "stop paying for mg damage" |
-| Damage dealt, a point, every other weapon | **One weight**: 1 (as 3.0d), or 0 for all with the judge carrying the fight | The lightning gun 0, the others 1 |
+| **(Decided, W-269)** Damage dealt, a point, every other weapon | **The lightning gun below 1, the others 1**, held for the whole run, never faded (3.0e's fade let him fall back). The owner 12-21: "a pay of say .5 or .8 on LG to discount it just slightly. It warrants an experiment for me"; the value is still to choose. Read against: 3.0d's end, lightning 85% of his damage and 89% of his frags, rockets 11% and 7% (the ex_3.0_3 pre-start check); the league (section 4) pushes the same way, so the readouts cannot tell the two apart | The lightning gun 0, the others 1 |
 | Damage taken | 0.9 | 0.9 |
 | The far-rail bonus (`RAIL_FAR_PAY`, 0.2 by default) | 0: with it the rail is paid more than the others | Not said for 3.1a; taken off ex_3.0_3 |
 | What it changes | The weapon he uses is the one that wins; the league's rail and rocket players punish a lightning-only player in the games he loses | Lightning damage pays nothing: he moves off the lightning gun whether or not that wins |
@@ -382,6 +383,7 @@ so at the start it is drawn most; once he beats it, less.
 | Value | Set to |
 |---|---|
 | League matches, share of his matches | 0.5 (as today: the other half self-play) |
+| **(Decided, W-269)** The two exploiters | ex_3.0_2 and ex_3.0_3 at 20% of all his games each, each until he wins more than half his games against it; then it joins the draw by results. 3.0d's end and his snapshots share the other 10%. The owner 12-21: "we need to get him off the LG or bust routine" |
 | The pool | His last 8 snapshots, 3.0d's end, ex_3.0_2 (update 260), ex_3.0_3 |
 | The weight | `(1 - p)^2`, `p` his win rate against that opponent over its last 200 games, at least 0.05 |
 
@@ -500,6 +502,7 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 |---|---|---|
 | The chooser's bound and cost | 1.5 either way, 0.01 (as ex_3.0_3) | The spread at the bound on most frames, or the chooser's add near 0 |
 | Machine gun damage's weight | 0 | His frag share while he owns only the machine gun falls, or he stops finishing hurt enemies with it |
+| The lightning gun's damage weight | 0.5 or 0.8, held (W-269) | His win rate against 3.0d's end falls below the start's while his lightning share falls, or his lightning share does not move |
 | The click cost | 0.01 | Fired on ready-hit rail frames falls under 30% |
 | The aim lesson's level, with no budget | 1.0 (as ex_3.0_2) | Turn and pitch move more than ex_3.0_2's per update (0.022) |
 | The draw's weight | `(1 - p)^2`, floor 0.05 | One opponent drawn more than half the league's games for 20 updates while his record against it does not move |
