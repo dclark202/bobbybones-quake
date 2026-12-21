@@ -24,7 +24,7 @@ new = "3.1a"
 [worklog]
 rules_from = 255            # rows from this number on keep the rules below; older ones are history
 most_characters = 1500      # a whole row: the story is on the card
-kinds = ["run", "decision", "build", "measurement", "research", "audit", "playtest", "discussion", "correction", "sync"]
+kinds = ["run", "decision", "build", "measurement", "research", "audit", "playtest", "discussion", "correction", "sync", "tool"]
 status = ["open", "running", "waiting", "decided", "done", "stopped", "dropped"]
 open_days = 10              # an open row older than this is named
 

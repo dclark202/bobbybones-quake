@@ -9,11 +9,11 @@ deleted (merged); the two reference branches made tags (`ref-2835a32-maps`, `ref
 
 ## Tonight, before the push (each on the owner's word)
 
-- [ ] `WORKLOG.csv` W-259: cut to a short public row; its server detail (system, kernel, update times) moved to the private server skill.
-- [ ] W-262's kind "tool": add "tool" to `tools/sync/pages.toml` kinds (recommended), or relabel the row.
-- [ ] W-267's status "standing": relabel "decided".
-- [ ] `.claude/skills/run/SKILL.md` read against `tools/widget/status.py`, then its Checked line.
-- [ ] The privacy scan of everything unpushed, the drift check, then `git push origin main`. Never push `server-public`.
+- [x] `WORKLOG.csv` W-259: a short public row; its detail is in the private server skill.
+- [x] "tool" is an allowed worklog kind (W-262).
+- [x] W-267 relabelled "decided".
+- [x] `.claude/skills/run/SKILL.md` read against `tools/widget/status.py`: it holds.
+- [ ] The privacy scan of every unpushed commit (not only the final state: a push publishes them all), the drift check, then `git push origin main`. Never push `server-public`.
 
 ## Once ex_3.0_3 has ended, nothing training (in this order)
 

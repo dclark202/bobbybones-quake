@@ -85,4 +85,4 @@ Only on his word for this run.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
-Checked: 2026-12-20 12:30
+Checked: 2026-12-21 16:12
