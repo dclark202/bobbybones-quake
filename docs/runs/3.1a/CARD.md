@@ -2,7 +2,7 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1 (section 3: an experiment, its value and whether it changes in the run open, W-270); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Still open: the lightning experiment's form, avoid (in 3.1a, its form not decided: section 5, W-266), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
+**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1 (section 3: an experiment, its value and whether it changes in the run open, W-270); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Decided 12-21 (W-273): the new maps' places come in for the enemy's place, each target's exposure and avoid's hiding places (2.5). Still open: the lightning experiment's form (parked by the owner), the 6 to 10 areas a map (2.5), avoid (in 3.1a, its form not decided: section 5, W-266), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
 name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
 
 ## The aim
@@ -262,6 +262,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Decided, W-257)** **Two new beliefs: the enemy sees him; the enemy's health and armor apart** | Section 5 | Build with avoid |
 | **(Agreed)** **One test that every fix is on** | Section 2.8 | |
 | **(Decided, W-268)** **He sees through plasma and explosions** | Below | In 3.1a, as below |
+| **(Decided, W-273)** **The new maps' places** | He knows the map by 16 to 24 old zones, some spanning floors or rooms that cannot see each other, and nothing tells him what one place sees of another | The enemy's place, each target's exposure and avoid's hiding places, as below |
 | **Not in 3.1a: a 3.2 run before the meld (the owner 12-20, W-265)** **Several ways to a target** | He has one way to each target, the shortest in seconds (`WAYS = False`, `game/game_base1_aim.py:153`: the old three-way choice was built on the pros' ways, against rule 4, and has no recorded result) | The owner: "another choice mechanism ... it should be in say a 3.2 run before we meld"; and "having him 'learn' what route to take and how to do it would be really impressive. Meaning, he comes up with the route". Designed for 3.2, not now |
 
 **He sees through plasma and explosions (the owner, 12-20, W-261; in 3.1a, the owner 12-21, W-268).** The owner: "one problem with the
@@ -293,6 +294,24 @@ limit). Until then the factor and the share are hand-set (Hand-set table).
 fights with no projectile near change (the cover is computed where there is none).
 
 *Cost:* a few projectiles against one line a seat each frame; the explosions' short list; the same on the server.
+
+**The new maps' places (the owner, 12-21, W-273: "Makes sense, 1,2,3 should be in").** The places are `game/places.py`'s, 22 to 64 a map, with
+the share of each seen from every other (`docs/design/TABLES.md` section 7). Three uses:
+1. **Where the enemy is, by place:** a new answer of the brain, odds over the map's places, learnt from the simulator's truth. Pre-aim and "the
+   enemy" as a target read it. The old zones' odds stay beside it, because 3.0d's hands and head learnt on them; they go at the meld.
+2. **How exposed each target is:** for each item he can choose, how much of the way there and of the spot itself the enemy probably sees: the
+   place odds times the seen-shares. From his own belief, never the truth. Used as the whole spread of odds, not the likeliest place.
+3. **Hiding places for avoid** (section 5).
+
+Each new input starts at zero weight (skill `add-input`). Before the build the ten maps' places are drawn again on the route graphs as corrected
+12-19 (campgrounds' file is older than its last graph) and shown to the owner. Not in 3.1a: the spot facts of his own place, and the map graph
+read row by row (the meld).
+
+*Shown wrong if:* the place odds, summed back into the old zones, are right less often than the old zones' own answer (ex_3.0_3 at update 169: 57%
+at 5 to 10 s unseen, 52% past 10 s); or, low on stack, he picks exposed items as often as before.
+
+*Open:* the places grouped into 6 to 10 areas a map (the owner, 12-21; decided for the meld as "about 5 to 10", W-114, never drawn), and a forecast
+of the enemy's area about 10 s ahead.
 
 ### 2.6 Known faults left open
 
