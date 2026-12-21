@@ -94,7 +94,7 @@ What moved him was the pay **and** inputs that let him aim the other weapon **an
 | **A new part starts at exactly zero** | 3.0c on | Every one replayed to the bit. Exception (owner, 12-19): a wrong input is corrected even if the start changes | In use |
 | **Facts given directly to the part that chooses** (reach, time until he can fire) | 3.0f on | 3.0e gave them through his memory: the weapon in hand did not change with distance. Not enough alone: 3.0g had them | In use |
 | **The enemy's predicted place and senses corrected** | ex_3.0_3 | W-235, W-238, W-244 | In use, for his seats |
-| A critic that sees the truth | 3.0g, 3.1a | Built and passed its mark in 3.0g, valuing the copies; left with them. In 3.1a the expectation in his advantages, to take the unseen out of the credit for his choices (W-262) | Open: decided for 3.1a |
+| A critic that sees the truth | 3.0g, 3.1a | Built and passed its mark in 3.0g, valuing the copies; left with them. In 3.1a the expectation in his advantages, to take the unseen out of the credit for his choices (W-263) | Open: decided for 3.1a |
 | A pull on weights to hold an output | 3.0g, ex_3.0_2 | The weights held and the output grew (chooser 22.5 against 5; spread 5.94). Bound the output itself | Dropped |
 | Lessons matched to the pay again on every small batch | 3.0f | The multiplier ran from 42 to 2,462 | Dropped |
 | A network copied first, then swapped in | 1.3a | 87% copied, 37% of games won. Hand over on the learner's own games | Dropped |
