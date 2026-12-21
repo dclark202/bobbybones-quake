@@ -2,8 +2,31 @@
 
 *Called 3.0x until 2026-12-20 (W-253); the owner's quoted words and older records keep that name.*
 
-**Status: a draft for the owner, 2026-12-18 (`WORKLOG.csv` W-225). Decided 12-20 (W-247): every fix since 3.0d, the new rail and rocket inputs and their lessons come in (sections 1 and 2). Agreed 12-20 (W-248): the rows marked so in 2.5 and 2.6, and the test of 2.8. Decided 12-20 (W-251): machine gun damage pays 0 (section 3). Decided 12-21 (W-268): cover from plasma and explosions comes in (2.5); the cleanup rows of 2.5 and 2.6 marked so, built once ex_3.0_3 has ended; `DEVIATIONS.md` 12 and 13 fixed for 3.1a. Decided 12-21 (W-269): lightning damage paid below 1 (section 3: an experiment, its value and whether it changes in the run open, W-270); the league's draw with the two exploiters at 20% of his games each until he beats each (section 4); one wait rule for the rail and the rockets (1.2). Decided 12-21 (W-273): the new maps' places come in for the enemy's place, each target's exposure and avoid's hiding places (2.5). Still open: the lightning experiment's form (parked by the owner), **pending the owner's review together (W-274):** the areas as drawn (2.5) and avoid's form and charge (section 5), his reaction time (probably one tick more to notice, not committed: W-269), and the other rows of 2.5 and 2.6. Nothing is built for this run yet. The name is the owner's working
-name; the weapons run the owner set as a condition of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`) is this run.**
+**Status: a draft; nothing is built for this run yet.** The name is the owner's working name. This is the weapons run he set as a condition
+of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WORKLOG.csv`'s; the draft began as W-225.
+
+| Decided | Where | Row |
+|---|---|---|
+| Every fix since 3.0d; the new rail and rocket inputs and their lessons | 1, 2 | W-247 |
+| The rows marked "Agreed" or "Decided" in 2.5 and 2.6; the test of 2.8 | 2 | W-248, W-268 |
+| Plasma, shotgun and grenade inputs | 1.3 | W-252, W-253 |
+| One wait rule for the rail and the rockets | 1.2 | W-269 |
+| Cover from plasma and explosions | 2.5 | W-268 |
+| The new maps: the areas as drawn, the enemy's place in two steps, each target's exposure | 2.5 | W-273, W-275 |
+| Machine gun damage pays 0; the far-rail bonus stays at 0.2; lightning pays less than 1 | 3 | W-251, W-272, W-269 |
+| The rail and rocket exploiters at 20% of his games each until he beats each | 4 | W-269 |
+| Avoid: a learnt pointer over the places, a charge for being seen that never taxes the choice | 5 | W-274 |
+| Two new beliefs: the enemy sees him; the enemy's health and armor apart | 5 | W-257 |
+| The critic that sees the truth | 6 | W-263, W-264 |
+
+| Still open | Where |
+|---|---|
+| Lightning's weight, 0.1 to 0.5, and whether it changes in the run: an experiment, parked by the owner | 3 |
+| His time to notice: probably 175 to 200 ms, reaction 100 ms unchanged; not committed | The owner's plan |
+| The size of avoid's charge and the pointer's starting weights | 5 |
+| A forecast of the enemy's area 8 s ahead | 2.5 |
+| The rows of 2.5 and 2.6 with no mark; the critic that reads the dice | 2.5, 2.6, 6 |
+| The run's length | Set at the go |
 
 ## The aim
 
@@ -37,8 +60,8 @@ now he can learn these things in his current form."
    at update 260 for the rail (70.8% in hand, 93.8% of his frags at its end check), ex_3.0_3's end for rockets. The readout is each
    weapon's share in hand and of frags at every check, beside the three specialists' own numbers (Readouts).
 3. **Avoid: stay out of contact.** "an 'avoid' option (to stay out of contact with the enemy, meaning the enemy should not see him AT
-   ALL)". This sharpens section 5: the goal of avoid is that the enemy never has him in view, not only distance. Section 5's rule is
-   to be redrawn to this (open).
+   ALL)". This sharpens section 5: the goal of avoid is that the enemy never has him in view, not only distance. Section 5 is
+   drawn to this.
 
 "If we can get [these] we will have an incredible bot. This seems to be the plan to me, before the meld."
 
@@ -46,15 +69,16 @@ now he can learn these things in his current form."
 denied the whole game because he shoots faster than I can react. Maybe that's not all bad, but it's definitely something to keep in
 mind for 3.0x." The rail specialist plays with the decided eyes (react 100 ms, acquire 175 ms, aim_1.0); what to look at before 3.1a
 is his time from the enemy entering his view to his rail shot, against the people's measured limits (rule 12), on the server's
-recorded games (`data/public_server/`).
+recorded games (`data/public_server/`). 12-21 (W-269): one server tick (25 ms) more to notice, 175 to 200 ms, is what he would "probably
+accept", "not committed yet"; the reaction to an enemy already in view stays 100 ms.
 
 ## What it is
 
 | | |
 |---|---|
 | Learner | One network, self-play, from 3.0d's end made ex_3.0_3-shaped (the weapon rows 71 wide, every new reader at zero): update 0 plays 3.0d's end but for the corrected inputs (section 2.7) |
-| League | His own recent snapshots; 3.0d's end; ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). Not ex_3.0_1 (owner, 12-20, W-256). Each plays under its own saved settings |
-| Pay | Section 3: one weight for every weapon's damage (open, the owner's) |
+| League | His own recent snapshots; 3.0d's end; ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). The two exploiters 20% of his games each (section 4). They are meant to overuse their weapon, "so he always has a stream of LG/rocket/rail opponents" (the owner, 12-21). Not ex_3.0_1 (owner, 12-20, W-256). Each plays under its own saved settings |
+| Pay | Section 3: machine gun 0, lightning below 1 (an experiment), every other weapon 1, the far-rail bonus 0.2 |
 | Checks | 200 games every 20 updates against 3.0d's end (the control, rule 21); 100 games each against ex_3.0_2 and ex_3.0_3 at the same checks |
 | Length | Set at the go |
 
@@ -306,7 +330,7 @@ the share of each seen from every other (`docs/design/TABLES.md` section 7). Thr
 Each new input starts at zero weight (skill `add-input`). The ten maps' places are drawn on the route graphs as corrected 12-19: checked
 12-21, every map's file is current. Not in 3.1a: the spot facts of his own place, and the map graph read row by row (the meld).
 
-**The areas: first thoughts, pending the owner's review (W-274).** The owner: "The granular ~50 places per map and then the top level summary
+**The areas (drawn W-274; the owner 12-21 on the pictures, W-275: "I think these are fine").** The owner: "The granular ~50 places per map and then the top level summary
 5-10 places per map (which merge the small cells). The brain predicts where he is as odds over the top level areas, my feeling is 50 might
 be 'too many' for those odds to read meaningfully. The exact place is still predicted 1,2,4 out." Before the meld, so that the teacher knows
 the new maps. The session added the second step (which place within the area): an area cannot tell a ledge that sees his doorway from the
@@ -320,16 +344,16 @@ floor below it that does not.
 | campgrounds | 9 | 64 | | sinister | 9 | 51 |
 | cure | 8 | 49 | | toxicity | 8 | 30 |
 
-Pictures, the draft rule and each place's area: `docs/runs/3.1a/areas/` (`draw_areas.py`; nothing in the game reads it). One rule for every map:
+Pictures, the rule and each place's area: `docs/runs/3.1a/areas/` (`draw_areas.py`; the build moves the rule into `game/places.py`, with a test). One rule for every map:
 places that touch on foot are joined, tightest in seconds of way first, while the area's mean way stays within 0.44 of the map's own; an area
-under 5% of the map joins a neighbour. To look at together: aerowalk's A (the lightning gun's floor, the red armor's ledge and the lane below
+under 5% of the map joins a neighbour. Shown to the owner and left as drawn: aerowalk's A (the lightning gun's floor, the red armor's ledge and the lane below
 it are one area, 3.1 s from point to point against 1.4 s in the average area); toxicity's mega, its own pillar, joined to the grenades' side
 (H) and not to the floor around it (F); lostworld's C and F, each about a quarter of the map.
 
 *Shown wrong if:* the place odds, summed back into the old zones, are right less often than the old zones' own answer (ex_3.0_3 at update 169: 57%
 at 5 to 10 s unseen, 52% past 10 s); or, low on stack, he picks exposed items as often as before.
 
-*Open:* the areas as drawn; a forecast of the enemy's area 8 s ahead beside the exact place at 1, 2 and 4 s (the session's proposal; a stretch of
+*Open:* a forecast of the enemy's area 8 s ahead beside the exact place at 1, 2 and 4 s (the session's proposal; a stretch of
 training is 9.6 s, so its lesson would have to reach into the next one).
 
 ### 2.6 Known faults left open
@@ -393,7 +417,7 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 | A ban on a weapon (ex_3.0_1) | It makes him worse at everything; no test of a style |
 | The railgun's target raised by hand on campgrounds | By 8: he goes there more and wins no more (56-68 against 58-80 without). By 14: 10-38 (W-237) |
 
-## 3. The pay (open, the owner's)
+## 3. The pay (only lightning's weight is open)
 
 | | Recommended | The owner's earlier thought (W-222) |
 |---|---|---|
@@ -435,7 +459,7 @@ WON'T be. This would be the right decision to do when for instance he is low on 
 
 Sharpened 12-19 (W-242): "to stay out of contact with the enemy, meaning the enemy should not see him AT ALL". Its readout is the share of frames on avoid in which the enemy sees him (the aim: zero).
 
-**Its form: first thoughts, agreed 12-21 ("that seems right"), pending the owner's review with the areas (W-274).** What he wants it to be
+**Its form (agreed by the owner 12-21, "that seems right", W-274; the sizes are not set).** What he wants it to be
 (12-20, W-266): "I'm low on hp or understacked or so far out of control I'll die instantly, so I need to stay hidden and pick up items when I
 can steal them"; the place is "a specific point named, but that the point being named is learned. So that while he chooses avoid he's also
 optimizing how to avoid."
@@ -520,6 +544,10 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 | The chooser's spread, by range and by whether he owns a loaded rail | Large only where one weapon is plainly right |
 | The league's draw weights and his win rate against each opponent | The exploiters drawn most while they win |
 | Avoid: chosen share, by his stack against the enemy's; his deaths in the 10 s after | Chosen when behind; fewer deaths after than when behind and not avoiding |
+| Avoid: the share of its frames in which the enemy sees him; items taken in the 10 s after it; the longest stay | Seen less than when low and not avoiding, falling toward zero; he steals; no camping |
+| How far off the enemy's brain is about where he is, on avoid and off it | Farther off on avoid |
+| The enemy's area and his place in it: right how often, by seconds unseen; summed into the old zones, beside the old zones' answer | No worse than the old zones' |
+| The exposure of the items he picks, by his stack; and how often the enemy really saw him there, by the exposure told | Lower when he is low; seen more where the told number is higher |
 | His rail and lightning hits with the enemy behind cover, against without; his plasma used while leaving a fight | Lower behind cover; plasma used to leave |
 | kl; the click add; the aim's layers against their start | Under the marks set at the go |
 
@@ -537,7 +565,7 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 | Cover from plasma and explosions (2.5): the drawn sizes, the error's factor, the share at which he does not notice | To be measured from Quake Live and from people | His rail hits through a plasma trail not below his hits without it |
 | Avoid's first rule (the pointer's start) | The place least likely to be seen, there and on the way; its weights to be set | He is caught on the way (deaths while avoiding above his deaths when behind) |
 | Avoid's charge for being seen | Small, to be set | He freezes in corners, or the share seen on avoid does not fall |
-| The areas' two limits (2.5) | 0.44 of the map's mean way; 5% of its points | The owner's look: an area that is two rooms, or a room cut in two |
+| The areas' two limits (2.5) | 0.44 of the map's mean way; 5% of its points | On a map, the enemy's area is right far less often than on the others |
 
 ## Weaknesses, unasked
 
