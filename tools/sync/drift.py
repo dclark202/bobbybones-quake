@@ -80,13 +80,12 @@ def section(text, title):
 
 
 # ---- the pages
-def missing_files(root, pages, rep, private_root=None):
-    """a live page names a file that is not there (private/ is in no git: it is looked for in the server's worktree as well)"""
+def missing_files(root, pages, rep):
+    """a live page names a file that is not there"""
     for p in pages:
         text = read(p)
         for m in sorted(set(PATH.findall(text))):
-            kept = private_root and m.startswith("private/") and os.path.exists(os.path.join(os.path.expanduser(private_root), m))
-            if not kept and not os.path.exists(os.path.join(root, m)):
+            if not os.path.exists(os.path.join(root, m)):
                 rep.fault(short(root, p), "names `{}`, which does not exist".format(m))
         for m in sorted(set(ROOTPAGE.findall(text))):
             here = (os.path.join(root, m), os.path.join(os.path.dirname(p), m), os.path.join(root, "docs", "design", m), os.path.join(root, "docs", "research", m))
@@ -381,7 +380,7 @@ def everything(root, cfg, rep, live=None, today=None):
             rows = list(csv.reader(fh))[1:]
     else:
         rep.look("WORKLOG.csv", "not here: it is kept on the owner's machine only")
-    missing_files(root, pages, rep, cfg["pages"].get("private_root"))
+    missing_files(root, pages, rep)
     old_names(root, pages, cfg.get("renamed", []), rep)
     too_long(root, cfg.get("limits", {}), rep)
     stale_skills(root, pages, rep)

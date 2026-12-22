@@ -23,7 +23,7 @@ The steps, each refusing to go on after a failure:
   4. on the server, each checked file deleted only if the server still counts it as finished and its size and mtime are those
      it had when it was hashed; then the session folders left empty are removed.
 Every run appends its lines to data/public_server/pull.log and keeps its list in data/public_server/manifests/. The server's
-address is read at run time from the server worktree's private/server.env (PUBLIC_HOST_US) and never printed or logged.
+address is read at run time from private/server.env (PUBLIC_HOST_US) and never printed or logged.
 """
 import base64
 import datetime
@@ -37,7 +37,7 @@ import sys
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ENVF = os.environ.get("QLBOT_SERVER_ENV", os.path.join(os.path.dirname(REPO), "qlbot2-server-public", "private", "server.env"))
+ENVF = os.environ.get("QLBOT_SERVER_ENV", os.path.join(REPO, "private", "server.env"))
 DEST = os.path.join(REPO, "data", "public_server")
 REMOTE_D = "/root/qlbot2/duellive"
 QUIET_S = 2 * 3600                       # a session or rotated mind log must have been left alone this long to count as finished

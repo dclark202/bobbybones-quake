@@ -6,8 +6,6 @@ live = ["CLAUDE.md", "README.md", "STATE.md", "BACKLOG.md", "docs/HISTORY.md", "
         "CLEANUP_TODO.md"]
 # outside the repository; looked at only where they exist (the private server skill)
 live_private = ["~/.claude/skills/public-server/SKILL.md"]
-# private/ is in no git; it lives in the server's worktree
-private_root = "~/gh/qlbot2-server-public"
 # pages kept as records although they sit among the live ones
 history = ["docs/design/CARRY_*.md", "docs/design/UNHOLY_TRIO.md"]
 

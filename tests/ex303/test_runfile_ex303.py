@@ -6,7 +6,7 @@ start folder with its run file?
 
 1. settings/train30.toml declares ex_3.0_3's names at the values before it: rail_far_pay the game's 0.2, predicts_enemy_right and sees_enemy_right off, the lessons' weapons ex_3.0_2's
    ("rg, mg, sg, hmg, g"; "rg, sg"; "rg, rl"), the lessons for a hidden enemy off, rocket_fire_ent 0; g30_chooser_pull is gone, chooser_cost is the card's 0.01.
-2. docs/runs/ex_3.0_3/run.toml: 250 updates from data/runs/start_ex303_from_30d, until a placeholder in the past; every [settings] value the
+2. docs/runs/ex_3.0_3/run.toml: 300 updates (the card's 250, W-279) from data/runs/start_ex303_from_30d, until a placeholder in the past; every [settings] value the
    card's, no other name; checks every 20 of 200 against the start folder's control_30d_end.pt, the baseline, 100 games at 5 and 10.
 3. docs/runs/ex_3.0_3/replay_small.toml: the same start and the same [settings] but the machine's size (the tests that use it test the
    run's own values).
@@ -71,7 +71,7 @@ def main():
                  anchor_p=1.0, steps=480)
     differ = {k: (s_.get(k), want2.get(k)) for k in set(s_) | set(want2) if s_.get(k) != want2.get(k)}
     past = datetime.datetime.strptime(rr["run"]["until"], "%Y-%m-%d %H:%M") < datetime.datetime.now()
-    C.check(not differ and rr["run"]["updates"] == 250 and rr["run"]["start"] == START.replace(os.sep, "/"),
+    C.check(not differ and rr["run"]["updates"] == 300 and rr["run"]["start"] == START.replace(os.sep, "/"),
             "2. run.toml: {} updates from {}, {} settings as the card (differ: {})".format(rr["run"]["updates"], rr["run"]["start"], len(s_), differ))
     print("      until {} ({})".format(rr["run"]["until"], "the placeholder, in the past: the start script refuses it" if past else "set"))
     C.check(ck.get("control") == os.path.join(START, "control_30d_end.pt").replace(os.sep, "/") and ck.get("baseline") is True

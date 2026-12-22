@@ -11,7 +11,7 @@ export QLX_LOG_DIR=/tmp/practice                           # minqlx.log beside s
 # maps in the duel factory (mappool_lab_duel.txt; the name is read by server/plugin/powerups.py). The server is 1v1 only.
 # The plugins: the same on every server (server/plugin/; powerups and ratings are modules the others import), but the one-weapon
 # modes (weaponmode, !weapon: a play-test tool, W-202) are the local play test's only: a public server (DUEL_PUBLIC=1) runs without them,
-# as the public image did before them (branch server-public).
+# as the public image did before them (12-10).
 PLUGINS="botctl, banlist, ladder, banter, botmode, duelbot"
 [ "${DUEL_PUBLIC:-}" = "1" ] || PLUGINS="$PLUGINS, weaponmode"
 cd /ql

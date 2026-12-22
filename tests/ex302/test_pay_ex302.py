@@ -141,7 +141,7 @@ def part3():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="campgrounds")
-    ap.add_argument("--frames", type=int, default=2000)
+    ap.add_argument("--frames", type=int, default=8000)
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args()
     C.setup()

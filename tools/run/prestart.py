@@ -11,8 +11,8 @@ a. the "off = identical" replay tests the run names in docs/runs/<run>/tools.tom
        [[prestart.replay]]
        module = "tests.e30.test_identical_30e"
        args = ["{tree:4f91e25d}"]
-   each run as `<pinned python> -m <module> <args>` from the repository's root; "{tree:<commit>}" is a checkout of that commit apart
-   (an existing git worktree at it, else one made with `git worktree add --detach` in <repository>/../qlbot2_trees/<commit>). Passed =
+   each run as `<pinned python> -m <module> <args>` from the repository's root; "{tree:<commit or tag>}" is that commit's files in a
+   temporary folder (tools/run/frozen.py tree: no worktree), taken away when the pre-start ends. Passed =
    exit 0. None named: said so, nothing guessed.
 b. the start script's dry run on the run's own file (tools/train30_start.sh, on Windows .ps1, -Run <run> -DryRun) with its `until` set for the dry run to
    now + 3 h (the start script refuses a stop time under an hour away) and the file's bytes put back exactly afterwards (written as
@@ -39,10 +39,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import frozen  # noqa: E402
 import runfiles as RF  # noqa: E402
 
 ROOT = RF.ROOT
@@ -52,6 +54,7 @@ UNTIL_HOURS = 3
 WAIT_UPDATES_MIN = 90          # the longest wait for the two updates (W-129: 15 minutes)
 WAIT_EXIT_MIN = 15             # the longest wait for the test's trainer to exit after its last update
 CHECK_LIMIT_MIN = 240          # the longest wait for the check (W-129: 47 minutes on 8 processes)
+TREE = re.compile(r"\{tree:([\w.\-/]+)\}")                  # (a commit or a tag)
 FAULT = re.compile(r"Traceback|REFUSED|\w*Error\b")
 
 
@@ -152,11 +155,11 @@ def names_folder(name):
 
 
 def tree_commits(args):
-    return [m.group(1) for a in args for m in re.finditer(r"\{tree:([0-9a-fA-F]{6,40})\}", a)]
+    return [m.group(1) for a in args for m in TREE.finditer(a)]
 
 
 def fill_trees(args, trees):
-    return [re.sub(r"\{tree:([0-9a-fA-F]{6,40})\}", lambda m: trees[m.group(1)], a) for a in args]
+    return [TREE.sub(lambda m: trees[m.group(1)], a) for a in args]
 
 
 def record_line(s):
@@ -209,41 +212,6 @@ def stop_tree(pid, say):
         except psutil.Error:
             pass
     say("stopped {} (and {} below it): {}".format(pid, len(kids), desc))
-
-
-def worktrees():
-    """{commit: path} of the repository's worktrees that exist on disk"""
-    out = subprocess.run(["git", "-C", ROOT, "worktree", "list", "--porcelain"], capture_output=True, text=True,
-                         creationflags=NO_WINDOW).stdout
-    res, path = {}, None
-    for ln in out.splitlines():
-        if ln.startswith("worktree "):
-            path = ln[9:].strip()
-        elif ln.startswith("HEAD ") and path and os.path.isdir(path) and _clean(path):
-            res.setdefault(ln[5:].strip(), os.path.normpath(path))
-    return res
-
-
-def _clean(path):
-    """a worktree with no change to a tracked file (a reference must be its commit's bytes: a worker's working copy at the same commit is not)"""
-    r = subprocess.run(["git", "-C", path, "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True,
-                       creationflags=NO_WINDOW)
-    return r.returncode == 0 and not r.stdout.strip()
-
-
-def tree_for(commit, dry, say):
-    for full, path in worktrees().items():
-        if full.startswith(commit.lower()):
-            return path, None
-    path = os.path.normpath(os.path.join(ROOT, "..", "qlbot2_trees", commit))
-    cmd = ["git", "-C", ROOT, "worktree", "add", "--detach", path, commit]
-    if dry:
-        return path, cmd
-    say("making a checkout of {} apart: {}".format(commit, " ".join(cmd)))
-    r = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW)
-    if r.returncode != 0:
-        raise RuntimeError("git worktree add failed: {}".format((r.stdout + r.stderr).strip()))
-    return path, cmd
 
 
 def start_script(args):
@@ -314,15 +282,14 @@ def main(argv=None):
         say("   the run names none (no [[prestart.replay]] in its tools.toml): none run, none guessed")
         results["replay"] = "none named"  # (said so; nothing guessed)
     ok_all = True
+    trees, apart = {}, None
+    for c in sorted({c for rp in reps for c in tree_commits(rp.get("args", []))}):
+        apart = apart or ("<temporary folder>" if o.dry else tempfile.mkdtemp(prefix="qlbot2_trees_"))
+        trees[c] = os.path.join(apart, re.sub(r"[^\w.\-]", "_", c))
+        say("   {}the files of {} in {}".format(tag, c, trees[c]))
+        if not o.dry:
+            frozen.tree(c, trees[c])
     for i, rp in enumerate(reps):
-        trees = {}
-        for c in tree_commits(rp.get("args", [])):
-            path, made = tree_for(c, o.dry, say)
-            trees[c] = path
-            if made and o.dry:
-                say("   {}would make a checkout of {} apart: {}".format(tag, c, " ".join(made)))
-            elif not made:
-                say("   the checkout of {}: {} (exists)".format(c, path))
         cmd = [py, "-m", rp["module"]] + fill_trees(rp.get("args", []), trees)
         log = os.path.join(out_dir, "accept_replay_{}.log".format(rp["module"].split(".")[-1]))
         say("   {}{} > {}".format(tag, " ".join(cmd), log))
@@ -337,6 +304,10 @@ def main(argv=None):
         ok_all &= r.returncode == 0
     if reps and not o.dry:
         results["replay"] = "passed" if ok_all else "FAILED"
+        for path in trees.values():
+            frozen.remove(path)
+        if apart:
+            os.rmdir(apart)
 
     # b. the dry run on the real run file
     say("")
@@ -512,8 +483,7 @@ def main(argv=None):
         say("  {:12s} {}".format(k, results.get(k, "(dry: not run)" if o.dry else "not run")))
     if not o.dry:
         say("  files: {}".format(out_dir))
-        say("  left on disk outside git: the test's run folder {}{}".format(test_folder, " (and the checkouts apart named above)"
-                                                                            if reps else ""))
+        say("  left on disk outside git: the test's run folder {}, its frozen copy {}".format(test_folder, frozen.folder(o.run + "__test")))
         open(os.path.join(out_dir, "accept_tests_summary.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     return 0
 
