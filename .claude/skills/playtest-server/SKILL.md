@@ -23,6 +23,8 @@ nothing here. What a newcomer reads about the same server: `docs/guide/SERVE.md`
 - His request to put a server up is the go for the build, the start and the checks together: do not ask again when they pass
   (12-14). Ask only when a check fails, the server would play something else than he named, or a training run is going.
 - 3.0c and later saves play here; nothing is built for older ones (12-07).
+- The server runs on the four cores kept free for him, 16 to 19 (12-21); `start.sh` sets it. Prove it when a run is going: `docker inspect <name>
+  --format '{{.HostConfig.CpusetCpus}}'` prints `16-19`.
 - He plays with the save's own settings, whole: no aim or game setting is ever given on the command line.
 
 ## Start
@@ -95,4 +97,4 @@ When one of the files below changes, or the owner corrects anything this skill c
 old text, add nothing beside it. No address, id, password or personal path is ever written here: the repository is public.
 
 Describes: server/start.sh, server/checks.sh, server/stop.sh, server/container_marks.sh, server/Dockerfile, server/plugin/duelbot.py, docs/guide/SERVE.md
-Checked: 2026-12-21 16:10
+Checked: 2026-12-21 19:49

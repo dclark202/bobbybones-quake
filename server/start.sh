@@ -73,6 +73,8 @@ if [ "$PUBLIC" = "1" ]; then
 else
     MODE=(${RM:+--rm} -e DUEL_OPP="${DUEL_OPP:-}" -e DUEL_BOT_SKILL="${DUEL_BOT_SKILL:-5}" -e BOBBY_RECORD="${BOBBY_RECORD:-}")
     LISTED=0; HOST_NAME="${HOSTNAME_QL:-BobbyBones playtest}"
+    # on the PC, the owner's four free cores: no training and no check uses them (checks/trainer_entry.py OWNER_CORES)
+    [ "$(nproc --all)" != 20 ] || MODE+=(--cpuset-cpus 16-19)
 fi
 docker run -d --name "$NAME" --label qlbot2.start=server/start.sh "${MODE[@]}" -e LAB_MAP="$MAP" -e QLX_OWNER="$QLX_OWNER" -e DUEL_MIND=1 \
     -e BOBBY_SAVE=/save/policy.pt -e BOBBY_RUN="$RUN" -e BOBBY_UPDATED="${BOBBY_UPDATED:-}" \
