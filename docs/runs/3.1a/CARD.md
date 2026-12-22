@@ -11,6 +11,7 @@ of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WOR
 | The rows marked "Agreed" or "Decided" in 2.5 and 2.6; the test of 2.8 | 2 | W-248, W-268 |
 | Plasma, shotgun and grenade inputs | 1.3 | W-252, W-253 |
 | One wait rule for the rail and the rockets | 1.2 | W-269 |
+| When to change weapon: the fact reader given a real say, two new facts a weapon, "a shot now would hit" taught for every weapon, a switch lesson for the rail | 1.4 | W-280 |
 | Cover from plasma and explosions | 2.5 | W-268 |
 | The new maps: the areas as drawn, the enemy's place in two steps, each target's exposure | 2.5 | W-273, W-275 |
 | Machine gun damage pays 0; the far-rail bonus stays at 0.2; lightning pays less than 1 | 3 | W-251, W-272, W-269 |
@@ -24,6 +25,8 @@ of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WOR
 | Lightning's weight, 0.1 to 0.5, and whether it changes in the run: an experiment, parked by the owner | 3 |
 | His time to notice: probably 175 to 200 ms, reaction 100 ms unchanged; not committed | The owner's plan |
 | The size of avoid's charge and the pointer's starting weights | 5 |
+| The specialists as aim teachers (their cost in graphics memory first); the switch lesson's second step, rockets | 1.4 |
+| Two suggestions of the session's on weapons: his own weapon's hum, more starts with several weapons | 1.4 |
 | A forecast of the enemy's area 8 s ahead | 2.5 |
 | The rows of 2.5 and 2.6 with no mark; the critic that reads the dice | 2.5, 2.6, 6 |
 | How the run is structured, one leg or two: a proposed approach below | "How it could be run" |
@@ -206,6 +209,72 @@ No lesson (a recorded enemy cannot stand in for 2.5 s), no pay of its own (rule 
 **Held for later (T4, practice):** a quarter of the recorded starts (about 6% of rounds) drawn from moments where a pro has the grenade launcher in his hand. The first thing to try if he still does not throw.
 **Read, not a pass mark:** his grenades a minute while owning the launcher (about 3 an update today), and how often the enemy is near the place when one goes off against chance. No use of grenades does not fail the run.
 
+### 1.4 When to change weapon (put on the card by the owner 12-21, W-280; the sizes are not set)
+
+The owner: "a spot where he will be lacking in inputs is 'when to change weapon' ... We can start between just the main 3"; then "maybe some type of aim lesson for *if you
+switched here this is what you could do* during a fight. It seems in line with what we have for the aim lessons on the specialists."
+
+**How he chooses today.** On every frame each weapon he owns with ammo gets a score, and so does "keep this one". The score is the sum of two parts: the old scores, read from
+his memory, and the **fact reader** (the code's "chooser", `teacher/side30f.py`), which reads that weapon's row, the enemy's row and "a shot now would hit". A switch costs 0.425 s
+without a shot, after any reload left.
+
+**The fault.** The gap between the main three weapons' scores:
+
+| | The fact reader's | The two summed |
+|---|---|---|
+| ex_3.0_2, update 260: no bound, no cost | 6.06, grown in step with his move to the rail | not logged |
+| ex_3.0_3, updates 1 to 182: bound 1.5, cost 0.01 | 0.00 to 0.12, now 0.07; never at the bound | 8.9 to 4.7, now 5.6 |
+
+In ex_3.0_3 the choice moved through his memory, and rockets are in hand 89, 90 and 85% of the time at close, middle and long range: it does not turn on the facts. New inputs
+on the rows would go unread. The cost is the likely cause (it never came near the bound); that is not proven.
+
+| Change | What it is |
+|---|---|
+| **The fact reader gets a real say** | Its bound 1.5 to about 4 either way, its cost 0 (`CHOOSER_BOUND`, `chooser_cost`), an alarm on its gap. Which of the two held it down is tested before the build |
+| **New fact: seconds to finish him** | For rockets, rail and lightning: the time until it can fire, and the reloads between the hits the enemy's believed health and armor still need. The enemy at 30: one rail in 0.43 s against lightning's several hits |
+| **New fact: still in the air when it can fire** | For the three: seconds until the enemy lands less seconds until the weapon can fire. Only the rocket's row has such facts today |
+| **"A shot now would hit" taught for every weapon** | It learns only from the weapon in his hand and only from weapons the aim lesson judges, so never for the lightning gun, and a weapon he rarely holds is a guess. To teach: each instant weapon he owns, on every frame the enemy is in view, from his view as it is |
+
+Each input through the skill `add-input`.
+
+**The switch lesson: "if you had switched here".** Training only, scored after the fact from the game as it was played. Principle 7 allows a replay only where nothing can react inside
+it, so it judges two kinds of moment and no other:
+
+| Moment | Why the answer can be trusted |
+|---|---|
+| **The finisher:** one hit of the other weapon would kill (the enemy's true health and armor when he would have switched) | A hit ends the fight: no reload to pay for, nobody left to react |
+| **The enemy in the air** until the other weapon can fire | Quake Live's duel has no air control: his path is set until he lands |
+
+*First step, the rail only.* The rail is loaded on his back; an instant weapon that holds the view on the body (lightning, a machine gun) is in his hand; the rail could fire within 0.5 s.
+- **Switched:** the rail fires on the first frame it can, along **the view he really had on that frame**. It hits or it does not; no perfect shot is assumed.
+- **Stayed:** the damage his weapon really dealt from the switch on, less the damage he took after the moment the rail would have killed (the wait rule of 1.2, W-269).
+- **A rail that misses** is worth nothing against what staying dealt, so the lesson teaches him to stay as well as to switch.
+- **A rail that hits and does not kill** (in the air) is charged all his weapon really dealt until the rail could fire again.
+- The enemy's path in the air is worked out again without the pushes of the lightning hits he would not have landed. On the ground it is left as recorded: an error, small in 0.43 s.
+- It moves the fact reader only, not his memory, levelled and capped as the other lessons (1.2).
+
+*Second step, rockets, and the rail after a rocket.* With rockets in play his real view does not say where the other shot would have gone (it is at the floor for one, on the body for
+the other). It needs the aim teachers below to say it. Built once the first step's predictions hold. **So rocket to rail is not taught by the first step.**
+
+*What is different from what failed.* 3.0f replayed whole fights with another weapon: 13-187. It assumed the rail fired on the exact crossing, left out reloads past its window and the enemy's
+damage back, and promised 6.96 where a real switch to the rail dealt 3.41 (W-183). 3.0g's copies played on were too noisy, and lightning won every time. This judges one shot, along his own view, in
+moments that end there; everything else about weapons stays with the pay and the truth critic (section 6).
+
+**First, a count (no training; after ex_3.0_3 ends):** how often these moments come in games of 3.0d's end and ex_3.0_2, and how often the rail would have hit. Under about one a minute of play the
+lesson is too rare to carry a run, and the question goes back to the owner.
+
+**The specialists as aim teachers (proposed, open).** While the rail is in his hand his aim and trigger are pulled toward ex_3.0_2's, with rockets toward ex_3.0_3's, the pull fading to zero on the clock, as the
+meld does. Every failed attempt at his weapons pushed the choice while the weapon was worse in his hands (`docs/HISTORY.md`). Two more networks run beside his in training, and the graphics card is
+nearly full: measured first.
+
+**Left out:** what a weapon is worth from here, learnt from the specialists' games (the switch lesson does most of it more simply).
+
+**Suggested by the session, not decided:**
+- *His own weapon's hum.* The enemy hears a railgun or lightning gun in his hand within 500 units, always (`HUM_RANGE`). He is told the enemy's hum and not that his own weapon makes one: a fixed column on the row.
+  It bears on avoid too: hiding with lightning in hand gives him away.
+- *Starts with several weapons.* All three were loaded in 10% of ex_3.0_3's time and 26% of ex_3.0_2's, and a weapon he does not have cannot be changed to. A quarter of rounds start from recorded moments
+  already: a share of those drawn where the players hold two or three. Counted first: how many do now.
+
 ## 2. Every fix since 3.0d
 
 ### 2.1 The maps (W-234, commit 115f30b; `BUGS.md` 1 to 5)
@@ -286,7 +355,7 @@ moments, now none; a lift in mid-air counts; no clock runs across a round's end)
 | The slow plan's floor 0.05 | At 0.01 it pushed a target he rarely picks down by up to 9.2 (the railgun's on every map) | 3.0g | Set |
 | The old weapon rows learn again, entropy on the weapon key back to 0.5 | Both had been cut for lessons that are gone | 3.0g-nc | In |
 | The hold trigger's whole add is in its size cost | Its per-weapon layers grew uncosted, 0.005 to 0.114 | ex_3.0_1 | In |
-| The weapon chooser bounded on its output, 1.5 either way, cost 0.01 | The old pull held only its last layer; the gap between weapons grew to 5.94 | ex_3.0_3 | In, with his start's shape |
+| The weapon chooser bounded on its output, 1.5 either way, cost 0.01 | The old pull held only its last layer; the gap between weapons grew to 5.94 | ex_3.0_3 | In, and wrong as set: it hardly speaks (1.4). Its new values: Build |
 | Graphics memory taken in movable pieces | A run crashed on memory in fragments | 3.0d-rr | In |
 | Which weapons each lesson judges is a setting | It needed a rebuild | ex_3.0_3 | In |
 | A raised alarm mark fires again | The watcher stayed silent after a mark was raised | ex_3.0_2 | In |
@@ -300,7 +369,7 @@ Known, and **not in the code**. ex_3.0_3 runs without them too.
 | **(Agreed)** **The aim lesson's budget deleted** (`_aim_budget`; 3.0h H1) | Once the aim has moved far enough in an update it stops the lesson and its pulls, and the usual pay moves the aim alone for the rest. 3.0g collapsed with it on. In ex_3.0_2 it stopped the lesson in 1 of 260 updates | Delete it. Keep the lesson's level at 1.0, which held for ex_3.0_2's 260 updates (the draft's 0.5 was set for 3.0g, with its copies) |
 | **(Agreed)** **The hold trigger's reading layer in the hold trigger's pull** (3.0h H3) | It has only a pull 20 times weaker (0.01 against 0.2) and grew to 3.12 in 3.0g | Add `move_aim.v3.read_hold.` to `G30_FIRE_PULL_PFX` |
 | **(Agreed)** **The click trigger bounded on its output** | Its add grew 0.05 to 0.77 in ex_3.0_2 at a cost of 0.001 | Cost 0.01 |
-| **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lie 8.6 to 8.9 apart at ex_3.0_3's start | Read it in ex_3.0_3 (`ex303.chooser.gap_summed`) before setting a bound |
+| **The older weapon scores have no bound** | Only the chooser is bounded; the two summed lay 8.9 apart at ex_3.0_3's start and 5.6 at update 182 | Left without one: the fact reader is given more say instead (1.4). Read `ex303.chooser.gap_summed` beside its own gap |
 | **The holding places** (`HOLD_TARGETS`, off since 3.0d) | A part that is off (rule 7) | Delete them: avoid uses the map's places (section 5) |
 | **(Decided, W-268)** **Pays still in the settings at zero** (`LG_QUIET_COST`, `RG_FAR_PRICE`, `PREAIM_PAY`) | Rule 7 | Delete them, once ex_3.0_3 has ended |
 | **(Decided, W-268)** **The league holds saves of different shapes** | The trainer plays a league file in a copy of the learner, so ex_3.0_2 (53 columns) must be widened to 71 with the new weights at zero | Convert it, and prove it plays in the league as in its own checks, under its own saved values |
@@ -564,6 +633,10 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 | His frag share while he owns only the machine gun and gauntlet (new, W-251); the machine gun's share of his frags | Neither falls from the start's |
 | Lostworld (no rail), campgrounds, cure | Not lost as ex_3.0_2 lost them |
 | The chooser's spread, by range and by whether he owns a loaded rail | Large only where one weapon is plainly right |
+| Weapon in hand by range: close, middle, far | Not flat across them |
+| The switch lesson: moments a minute; what it promised against what his real switches dealt | Enough to learn from; the two alike |
+| Lightning, then a rail or rocket that kills within 1 s; a rocket hit, then a rail or lightning hit within 1.5 s: each per 10 minutes | Rising; the first before the second |
+| All three weapons loaded, share of his time; seconds a minute in view that a switch keeps him from firing | The first up; the second not above ex_3.0_3's |
 | The league's draw weights and his win rate against each opponent | The exploiters drawn most while they win |
 | Avoid: chosen share, by his stack against the enemy's; his deaths in the 10 s after | Chosen when behind; fewer deaths after than when behind and not avoiding |
 | Avoid: the share of its frames in which the enemy sees him; items taken in the 10 s after it; the longest stay | Seen less than when low and not avoiding, falling toward zero; he steals; no camping |
@@ -577,7 +650,8 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 
 | Value | Set to | Shown wrong if |
 |---|---|---|
-| The chooser's bound and cost | 1.5 either way, 0.01 (as ex_3.0_3) | The spread at the bound on most frames, or the chooser's add near 0 |
+| The chooser's bound and cost | About 4 either way, 0 (1.4; ex_3.0_3's 1.5 and 0.01 left it near 0) | The spread at the bound on most frames, or under 0.5 at update 60 |
+| The switch lesson's two limits (the rail ready within 0.5 s; its level) | 0.5 s; the level as the other lessons' | On his real switches it promises more than 1.5 times what they dealt |
 | Machine gun damage's weight | 0 | His frag share while he owns only the machine gun falls, or he stops finishing hurt enemies with it |
 | The lightning gun's damage weight | An experiment, 0.1 to 0.5 (W-270) | His win rate against 3.0d's end falls below the start's while his lightning share falls, or his lightning share does not move |
 | The click cost | 0.01 | Fired on ready-hit rail frames falls under 30% |
@@ -593,6 +667,8 @@ judge's pay in the next run; the judge stays in 3.1a's pay unless the owner take
 
 - The exploiters are frozen: whatever he learns against them is learnt against 3.0d's weak points, not his own.
 - Every change opens together (rule 5): if his weapons spread, the readouts say which part moved, not the run.
+- Combos may stay out of reach: a rail can fire 1.23 s after a rocket, and a pop-up at 450 units a second upward lasts 1.13 s, so rocket to rail is mostly a shot as he lands; and the
+  first step of the switch lesson does not teach it (1.4).
 - The league's pool is wider than any run before (five fixed saves with three shapes of weapon row): memory and the start's load to be
   measured in the pre-start.
 - Avoid leans on the brain's belief of the enemy's place; where the belief is wrong he runs into him.
@@ -612,5 +688,5 @@ Written when the card is decided (`docs/runs/README.md`).
 ## Before the start (rules 19, 20)
 
 1. ex_3.0_3 run and read: it sets the rocket values here (its started card: `docs/exploiters/ex_3.0_3.md`).
-2. Build: section 2.5, what the owner takes of 2.6, the draw by results, avoid, the pay; the start save; the run's files with section 2.7's values.
+2. The count and the fact reader's test (1.4). Build: 1.4, section 2.5, what the owner takes of 2.6, the draw by results, avoid, the pay; the start save; the run's files with section 2.7's values.
 3. Tests: every new name has one (rule 8); section 2.8; with the corrections off, identical to 3.0d's end; the pre-start.
