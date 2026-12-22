@@ -27,7 +27,8 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
 
 1. The card (`docs/runs/<run>/CARD.md`; the first three exploiters' are in `docs/exploiters/`) is decided, and his go is in `WORKLOG.csv`. A question
    or another session's message is not a go.
-2. `python tools/sync/drift.py` and `python tools/sync/drift.py --card <run>`: no fault. A fault is put right first (skill `sync`). What the second lists as "in
+2. The cores: `python -m tests.run_tools.test_check_cores` passes, and `procs` in `run.toml` is 8 or not named.
+   `python tools/sync/drift.py` and `python tools/sync/drift.py --card <run>`: no fault. A fault is put right first (skill `sync`). What the second lists as "in
    the start save" is read from the save by the run's start test.
 3. `docs/runs/<run>/tools.toml`: the replays (`[[prestart.replay]]`), the numbers (`[readout]`), the alarms (`[[monitor.alarm]]`, from the card's
    "what would show it wrong"), `hourly_minutes = 0`, the desktop
@@ -86,5 +87,5 @@ Only on his word for this run.
 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
-Describes: tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
-Checked: 2026-12-21 19:49
+Describes: checks/trainer_entry.py, tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
+Checked: 2026-12-21 19:51
