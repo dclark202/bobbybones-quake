@@ -66,7 +66,8 @@ A new part or signal:
 1. starts at exactly zero, so the network plays as before until it learns;
 2. learns through its own clipped step, with a cap on how hard it may push against the usual pay on the same output;
 3. has its **output** bounded. A pull on its weights does not hold the output: the chooser's last layer reached 22.5 against a mark of 5
-   in 3.0g, and in ex_3.0_2 the weights held while the output grew to 5.94. **Proven.** ex_3.0_3 is the first run with the bound;
+   in 3.0g, and in ex_3.0_2 the weights held while the output grew to 5.94. **Proven.** ex_3.0_3 bounded the output at 1.5 with
+   a cost of 0.01, and the part stayed near zero (0.12 at the most) and unread: a bound with a cost can also silence a part;
 4. has a readout of its push from the first update, with an alarm line.
 
 - The owner, 12-12: "I think anything needs to have regularization, I want no risk of these factors blowing up".
@@ -81,7 +82,8 @@ The simulator made the truth, so it can show him what a choice he did not make w
 - **Only where nothing can react inside the replay's time:** each aim step of an instant weapon (the shot leaves 50 ms after the step; the
   enemy sees him 100 ms late). **Proven** in 3.0f's pilot (lightning's hit rate 43.5% to 57.5%). The owner: "that's the only appropriate use". (said 12-13, before the rocket lessons)
 - **A shot, flown by the game's own rule:** whether to fire a click weapon now or wait, and where to aim a rocket. **In use** in ex_3.0_2
-  (the rail, the shotgun) and ex_3.0_3 (rockets), whose end says what it is worth.
+  (the rail, the shotgun) and ex_3.0_3 (rockets). For rockets at an enemy in view it held: the judged rocket dealt what the real one did (0.846 against 0.849), and
+  damage a rocket rose from 24 to 35. At a hidden enemy it did not (13 to 9, with three times the rockets).
 - **Not by replay with one thing swapped** in a fight. **Proven** wrong in 3.0f (13-187): the recorded enemy never reacts to the swapped choice
   (W-183, W-184).
 - **Not by copies of the game played on.** Dropped after 3.0g (19-181): a copy shows how well he plays a weapon today, so the weapon he

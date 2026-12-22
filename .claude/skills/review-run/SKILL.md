@@ -16,6 +16,10 @@ numbers, what they mean and a recommendation.
 3. `docs/HISTORY.md`: every earlier attempt at the same aim.
 4. The code path of any part you will blame or credit.
 
+**A review reads what the run already recorded. It plays nothing new.** No test game, probe or measurement without the owner's word, however short
+and even with the machine idle (the owner, 12-22: "Running those test games without me asking was not correct"). Where the records do not answer a
+question, write "cannot be read", then ask him: what would be played, how long, and what the answer would change.
+
 ## 2. Answer, in this order
 
 1. **Did it do what the card asked?** Each line of the card: met, not met, or cannot be read, with its number.
@@ -44,4 +48,4 @@ faults the win rate did not.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: docs/runs/_template30/CARD.md, tools/run/readout.py
-Checked: 2026-12-20 20:24
+Checked: 2026-12-22 16:55

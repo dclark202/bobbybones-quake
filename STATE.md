@@ -1,7 +1,7 @@
 # State
 
 What is true now, on one page. It changes in the same commit as the thing it describes; what is over is deleted from here (`docs/HISTORY.md` and
-`WORKLOG.csv` keep it). Last updated: 2026-12-21.
+`WORKLOG.csv` keep it). Last updated: 2026-12-22.
 
 **The goal of 3.1** (the owner, 2026-12-20, W-254): prepare for the meld. Several weapons in use, reasonable limits on his aim, and "avoid" as a
 strategy that works. Until then the network stays the old stack with parts added. Then the meld, 4.0, retrains it as one network.
@@ -10,9 +10,9 @@ strategy that works. Until then the network stays the old stack with parts added
 
 | | |
 |---|---|
-| **Running** | **ex_3.0_3**, a side run: the rocket exploiter against 3.0d's end. Started 2026-12-20 07:18; made 300 updates from 250 on 12-21, continued at update 182, or until 12-23 12:00 (W-279). Card: `docs/exploiters/ex_3.0_3.md` |
-| **Next** | **3.1a**, the next main line, with the exploiters in his league: `docs/runs/3.1a/CARD.md`, a draft. Its pay, its league and "avoid" are settled once ex_3.0_3 has a result |
-| **Waiting on the owner** | 3.1a's open points, after ex_3.0_3. For 4.0, the approval of `docs/design/BRAIN.md`, `HEAD.md`, `HANDS.md` and `CRITIC.md` (W-113, W-114); no network code for it before that |
+| **Running** | Nothing. The last: ex_3.0_3, the rocket exploiter, stopped by the owner on 2026-12-22 after update 271, a success: `docs/runs/ex_3.0_3/RESULT.md` |
+| **Next** | **3.1a**, the next main line, with the exploiters in his league: `docs/runs/3.1a/CARD.md`, a draft; its open points are on its first page. Before its build: the repository's clean-up, `CLEANUP_TODO.md` |
+| **Waiting on the owner** | 3.1a's open points, and the clean-up's go. For 4.0, the approval of `docs/design/BRAIN.md`, `HEAD.md`, `HANDS.md` and `CRITIC.md` (W-113, W-114); no network code for it before that |
 | **The machine** | Linux (CachyOS), 62 GB of memory, one 16 GB graphics card. The trainer with a check beside it fills the memory: no second job beside a run without the owner's word |
 
 ## The networks
@@ -20,8 +20,9 @@ strategy that works. Until then the network stays the old stack with parts added
 | | |
 |---|---|
 | **Best main line** | **3.0d's end**: `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`. The control of every run since, and the public bot. The meld's teacher is whatever network ends generation 3 (owner, 12-20). 93.5% of his frags are the lightning gun's |
-| **Rail player** | ex_3.0_2 at update 260: `data/exploiters/ex_3.0_2/policy_u260.pt`. 117-83 against 3.0d's end, 94% of his frags the rail's |
-| **Rocket player, no lightning gun** | ex_3.0_1: `data/exploiters/ex_3.0_1/policy.pt`. 15-185 against 3.0d's end |
+| **Lightning exploiter** | 3.0d's end, the same file |
+| **Rail exploiter** | ex_3.0_2 at update 260: `data/exploiters/ex_3.0_2/policy_u260.pt`. 117-83 against 3.0d's end, 94% of his frags the rail's |
+| **Rocket exploiter** | ex_3.0_3 at update 271: `data/exploiters/ex_3.0_3/policy.pt`. 122-78 against 3.0d's end at update 260, 97% of his frags the rockets' |
 
 What every run showed: `docs/HISTORY.md`.
 
@@ -30,7 +31,7 @@ What every run showed: `docs/HISTORY.md`.
 | | |
 |---|---|
 | **Public** | One server, US Chicago. Live since 2026-12-20 06:31 UTC: image `qlbot:7756e8f`, branch `server-version`. 3.0d by default; `!version rg` is the rail player, shown as 3.0-rg and never rated. How it is run: the private skill `public-server` |
-| **Not the same as `main`** | The server's branch has none of the corrected maps and inputs (W-234 to W-244), and `main` has none of the server's fixes (W-229 to W-243). They are merged as soon as ex_3.0_3 ends, before its play test (owner, W-248, W-256); live on the owner's word |
+| **Not the same as `main`** | The server's branch has none of the corrected maps and inputs (W-234 to W-244), and `main` has none of the server's fixes (W-229 to W-243). Nothing trains, so they can be merged now (`CLEANUP_TODO.md`, step 1); live on the owner's word |
 | **Local play test** | None running. The last: `qlduel_ex303`, ex_3.0_3 at update 177 (`docs/runs/ex_3.0_3/server/SERVER.md`). He is too slow for the four free cores beside a run until the server's trims are in `main`. Skill: `playtest-server` |
 
 ## The game in force

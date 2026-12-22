@@ -14,9 +14,9 @@ deleted (merged); the two reference branches made tags (`ref-2835a32-maps`, `ref
 - [x] W-267 relabelled "decided".
 - [x] `.claude/skills/run/SKILL.md` read against `tools/widget/status.py`: it holds.
 - [x] `WORKLOG.csv` out of git, kept on this machine; what is already in the history stays there (the owner, 12-21).
-- [ ] The drift check and a scan for addresses, ids and passwords, then `git push origin main`. Never push `server-public`.
+- [x] The drift check and a scan for addresses, ids and passwords, then `git push origin main` (12-21, 27b3409). Never push `server-public`.
 
-## Once ex_3.0_3 has ended, nothing training (in this order)
+## Now that ex_3.0_3 has ended (12-22), nothing training (in this order)
 
 1. [ ] **Merge `server-version` into `main`** (it holds all of `server-speed`). First copy `WORKLOG.csv` outside the folder: git ignores it
    now, the server branches still hold an old copy, and a merge or a checkout may put that one over it. Compare after; it stays out of git. Both sides changed `server/start.sh`:

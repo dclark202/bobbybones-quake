@@ -16,6 +16,7 @@ of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WOR
 | The new maps: the areas as drawn, the enemy's place in two steps, each target's exposure | 2.5 | W-273, W-275 |
 | Machine gun damage pays 0; the far-rail bonus stays at 0.2; lightning pays less than 1 | 3 | W-251, W-272, W-269 |
 | The rail and rocket exploiters at 20% of his games each until he beats each | 4 | W-269 |
+| The three exploiters named: rail ex_3.0_2, rockets ex_3.0_3, lightning 3.0d's end; the shares of his games as they were | 4 | W-281 |
 | Avoid: a learnt pointer over the places, a charge for being seen that never taxes the choice | 5 | W-274 |
 | Two new beliefs: the enemy sees him; the enemy's health and armor apart | 5 | W-257 |
 | The critic that sees the truth | 6 | W-263, W-264 |
@@ -102,7 +103,7 @@ new parts' cost is measured in the pre-start.
 | | |
 |---|---|
 | Learner | One network, self-play, from 3.0d's end made ex_3.0_3-shaped (the weapon rows 71 wide, every new reader at zero): update 0 plays 3.0d's end but for the corrected inputs (section 2.7) |
-| League | His own recent snapshots; 3.0d's end; ex_3.0_2 at update 260 (rail); ex_3.0_3 (rockets). The two exploiters 20% of his games each (section 4). They are meant to overuse their weapon, "so he always has a stream of LG/rocket/rail opponents" (the owner, 12-21). Not ex_3.0_1 (owner, 12-20, W-256). Each plays under its own saved settings |
+| League | His own recent snapshots; the three exploiters: rail ex_3.0_2, rockets ex_3.0_3, lightning 3.0d's end (section 4 has their files). The rail and the rocket exploiter 20% of his games each (section 4). They are meant to overuse their weapon, "so he always has a stream of LG/rocket/rail opponents" (the owner, 12-21). Not ex_3.0_1 (owner, 12-20, W-256). Each plays under its own saved settings |
 | Pay | Section 3: machine gun 0, lightning below 1 (an experiment), every other weapon 1, the far-rail bonus 0.2 |
 | Checks | 200 games every 20 updates against 3.0d's end (the control, rule 21); 100 games each against ex_3.0_2 and ex_3.0_3 at the same checks |
 | Length | Set at the go |
@@ -111,7 +112,7 @@ new parts' cost is measured in the pre-start.
 
 The owner, 12-20 (`WORKLOG.csv` W-247): "3.0x the next main line bot needs to have all the trainer and game bug fixes through 3.0h and then the
 additional ones from the exploiters ... along with the new rockets and rail inputs and training methodology." Sections 1 and 2 are that list, checked
-against the code on 12-20 (commit db427b3). ex_3.0_3's result decides the rocket values in it, not whether its inputs and lessons come in.
+against the code on 12-20 (commit db427b3). ex_3.0_3's result (`docs/runs/ex_3.0_3/RESULT.md`) decides the rocket values in it, not whether its inputs and lessons come in.
 
 In the **State** columns:
 - **In**: in the code, acting for every player; nothing to do.
@@ -147,12 +148,12 @@ own odds are moved toward the better ones. It is training only: at play he sees 
 |---|---|---|---|---|
 | **Where to aim** (61 x 35 turn and pitch steps) | Each step is scored by what a shot at that view would have hit | Lightning hits 43.5% to 57.5% in 3.0f's pilot | Rail, rockets, machine guns, shotgun, gauntlet. **The lightning gun stays out**: it is his strongest already | Set |
 | **The rail's flick** | From 0.5 s before the rail can fire: scored where his crosshair is when the shot can go. A miss costs -0.1 x log(1 + error / 5 degrees) | Rail hits 54% to 77%; flick error 18 to 13.8 degrees | In | Set |
-| **Rockets in view** | From 0.10 s before the rocket is ready: a rocket is flown along every step on the recorded game (enemy within 500 units, at most 0.6 s), worth its damage less 0.9 x his own splash. Every step that misses slopes toward the enemy | ex_3.0_3 is its first run | In | Set |
-| **Rockets at a hidden enemy** | The same for an enemy believed under 2.5 s ago. A miss slopes to the nearest step that hurts him, never into the wall. Its own level, so the many frames in view do not drown it | ex_3.0_3 is its first run | In | Set |
+| **Rockets in view** | From 0.10 s before the rocket is ready: a rocket is flown along every step on the recorded game (enemy within 500 units, at most 0.6 s), worth its damage less 0.9 x his own splash. Every step that misses slopes toward the enemy | ex_3.0_3: damage a rocket 24 to 35 by update 160, then flat | In | Set |
+| **Rockets at a hidden enemy** | The same for an enemy believed under 2.5 s ago. A miss slopes to the nearest step that hurts him, never into the wall. Its own level, so the many frames in view do not drown it | ex_3.0_3: better to update 160, then lost (13.5 to 9.2 a rocket) | Open | Set |
 | **Pre-aim out of sight** (rail, rockets) | The last second before the enemy shows beyond 500 units: scored by where he came out | Rail 37 to 29-33 degrees; rockets 35 to 43 (worse, few frames) | In; read again in ex_3.0_3 | Set |
 | **Fire now or wait, rail and shotgun** | On ready frames he did not fire, a hit on offer or his view within 4 degrees: the shot now against his next real shot within one reload, less 0.9 x the damage taken meanwhile | Fired on ready rail hits 27% to 38% (33% at the end) | In | Set |
-| **Fire now or wait, rockets** | The same within 15 degrees, seen or hidden. Waiting is charged the rocket time lost, only where a rocket really followed (W-245). The damage taken is not charged | ex_3.0_3 is its first run | In | Set |
-| **The rocket trigger kept from becoming certain** | An entropy bonus on his fire choice while a rocket is ready (0.5 x 0.005) | ex_3.0_3 is its first run | In | Set |
+| **Fire now or wait, rockets** | The same within 15 degrees, seen or hidden. Waiting is charged the rocket time lost, only where a rocket really followed (W-245). The damage taken is not charged | ex_3.0_3: fired at once 46% to 32%; at a hidden enemy he fired three times as often from 160 to 271 | In | Set |
+| **The rocket trigger kept from becoming certain** | An entropy bonus on his fire choice while a rocket is ready (0.5 x 0.005) | ex_3.0_3: his chance to fire stayed at 0.18 to 0.2 | In | Set |
 | **"A shot now would hit"** | The every-frame part learns it from the aim lesson, 0 or 1 | 3.0f on | In | In |
 
 **How the lessons are bounded:** each lesson's push is matched to the usual pay's on the same outputs, at most 3 times it, and its push on his memory is at most half the
@@ -223,7 +224,7 @@ without a shot, after any reload left.
 | | The fact reader's | The two summed |
 |---|---|---|
 | ex_3.0_2, update 260: no bound, no cost | 6.06, grown in step with his move to the rail | not logged |
-| ex_3.0_3, updates 1 to 182: bound 1.5, cost 0.01 | 0.00 to 0.12, now 0.07; never at the bound | 8.9 to 4.7, now 5.6 |
+| ex_3.0_3, updates 1 to 271: bound 1.5, cost 0.01 | 0.00 to 0.12, 0.04 at the end; never at the bound | 8.9 to 4.7, 6.7 at the end |
 
 In ex_3.0_3 the choice moved through his memory, and rockets are in hand 89, 90 and 85% of the time at close, middle and long range: it does not turn on the facts. New inputs
 on the rows would go unread. The cost is the likely cause (it never came near the bound); that is not proven.
@@ -260,7 +261,7 @@ the other). It needs the aim teachers below to say it. Built once the first step
 damage back, and promised 6.96 where a real switch to the rail dealt 3.41 (W-183). 3.0g's copies played on were too noisy, and lightning won every time. This judges one shot, along his own view, in
 moments that end there; everything else about weapons stays with the pay and the truth critic (section 6).
 
-**First, a count (no training; after ex_3.0_3 ends):** how often these moments come in games of 3.0d's end and ex_3.0_2, and how often the rail would have hit. Under about one a minute of play the
+**First, a count (no training; ex_3.0_3 has ended, so it can be done now):** how often these moments come in games of 3.0d's end and ex_3.0_2, and how often the rail would have hit. Under about one a minute of play the
 lesson is too rare to carry a run, and the question goes back to the owner.
 
 **The specialists as aim teachers (proposed, open).** While the rail is in his hand his aim and trigger are pulled toward ex_3.0_2's, with rockets toward ex_3.0_3's, the pull fading to zero on the clock, as the
@@ -535,8 +536,9 @@ so at the start it is drawn most; once he beats it, less.
 
 | Value | Set to |
 |---|---|
+| **(Decided, W-281)** The three exploiters | **Rail: ex_3.0_2** at update 260, `data/exploiters/ex_3.0_2/policy_u260.pt`. **Rockets: ex_3.0_3** at update 271, `data/exploiters/ex_3.0_3/policy.pt`. **Lightning: 3.0d's end**, `data/runs/duel_gru_3_0d/keep/policy_end_30d.pt`. The owner 12-22, on 3.0d: "even though it's what we're trying to get him off of it, it is beneficial to have a specific exploiter for that weapon too. The ratio of the enemies in 3.1a shouldn't change though" |
 | League matches, share of his matches | 0.5 (as today: the other half self-play) |
-| **(Decided, W-269)** The two exploiters | ex_3.0_2 and ex_3.0_3 at 20% of all his games each, each until he wins more than half his games against it; then it joins the draw by results. 3.0d's end and his snapshots share the other 10%. The owner 12-21: "we need to get him off the LG or bust routine" |
+| **(Decided, W-269)** Their shares | ex_3.0_2 and ex_3.0_3 at 20% of all his games each, each until he wins more than half his games against it; then it joins the draw by results. 3.0d's end and his snapshots share the other 10%. The owner 12-21: "we need to get him off the LG or bust routine" |
 | The pool | His last 8 snapshots, 3.0d's end, ex_3.0_2 (update 260), ex_3.0_3 |
 | The weight | `(1 - p)^2`, `p` his win rate against that opponent over its last 200 games, at least 0.05 |
 
@@ -687,6 +689,6 @@ Written when the card is decided (`docs/runs/README.md`).
 
 ## Before the start (rules 19, 20)
 
-1. ex_3.0_3 run and read: it sets the rocket values here (its started card: `docs/exploiters/ex_3.0_3.md`).
+1. Done: ex_3.0_3 run and read (`docs/runs/ex_3.0_3/RESULT.md`). Its rocket inputs and its lessons in view hold; its lessons at a hidden enemy did not, and what to do about them is open.
 2. The count and the fact reader's test (1.4). Build: 1.4, section 2.5, what the owner takes of 2.6, the draw by results, avoid, the pay; the start save; the run's files with section 2.7's values.
 3. Tests: every new name has one (rule 8); section 2.8; with the corrections off, identical to 3.0d's end; the pre-start.

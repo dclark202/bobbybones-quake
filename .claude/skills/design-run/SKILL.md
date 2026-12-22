@@ -91,4 +91,4 @@ When the owner corrects something this skill covers, edit it in the same turn an
 becomes a check in `tools/sync/drift.py` or a test.
 
 Describes: docs/runs/_template30/CARD.md, docs/design/PRINCIPLES.md
-Checked: 2026-12-21 16:10
+Checked: 2026-12-22 16:55

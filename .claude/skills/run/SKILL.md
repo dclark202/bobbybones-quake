@@ -16,7 +16,7 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
   check, a quiet hour or an alarm judged known. A check under 40% goes in the next report, flagged.
 - **One light agent watches each run** (below): it reads what numbers alone do not say, against the card. Keep it cheap; do not dwell on it.
 - **Tests for a run he decided** (the pre-start, two updates at full size, the 200-game check) are run without asking, when nothing trains. Never
-  beside a running run.
+  beside a running run. Only those three: any other game, probe or measurement needs his word first, also when the machine is idle (12-22).
 - **Nobody stops a run but him.** Not for a bad check, not for an alarm.
 - **The running run has the machine, but for four cores that are always his.** The training holds the 8 fast cores (0 to 7), a check 8 of the others
   (8 to 15), and 16 to 19 stay free for his own work (`checks/trainer_entry.py` `OWNER_CORES`; `tests/run_tools/test_check_cores.py`). No build, test, game or
@@ -88,4 +88,4 @@ Only on his word for this run.
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: checks/trainer_entry.py, tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
-Checked: 2026-12-21 19:51
+Checked: 2026-12-22 16:55
