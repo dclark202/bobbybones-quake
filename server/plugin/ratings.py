@@ -62,21 +62,39 @@ class Table:
     def __init__(self, path=None):
         self.path = path
         self.players = {}        # key -> dict(name, r, rd, won, lost (frags), games, gw, gl, gd, t, since, bot)
+        self.names = {}          # key -> dict(name, t): a person's last name seen against a side version (note_name); never a rating row
         self.dirty = False
         if path and os.path.exists(path):
             try:
-                self.players = json.load(open(path, encoding="utf-8"))["players"]
+                d = json.load(open(path, encoding="utf-8"))
+                self.players = d["players"]
+                self.names = d.get("names") or {}
             except Exception:                                # noqa: BLE001 - a broken file is set aside, not written over
                 os.replace(path, path + ".broken-{}".format(int(time.time())))
+
+    def payload(self):
+        """what ratings.json holds: the rating rows and the names-only record"""
+        return dict(schema=1, saved=round(time.time(), 1), players=self.players, names=self.names)
 
     def save(self):
         if not self.path or not self.dirty:
             return
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(dict(schema=1, saved=round(time.time(), 1), players=self.players), f, indent=1, ensure_ascii=False)
+            json.dump(self.payload(), f, indent=1, ensure_ascii=False)
         os.replace(tmp, self.path)
         self.dirty = False
+
+    def note_name(self, key, name, now=None):
+        """a person seen playing a side version (SIDE), which makes no row: his name is kept apart, in `names`, so that the board
+        and its site can name him and give him a page (owner, 2026-12-19, W-234). Rates nothing; a bot's key is never kept."""
+        if not key or str(key).startswith(BOT) or not name:
+            return
+        now = time.time() if now is None else now
+        old = self.names.get(key)
+        if old is None or old.get("name") != name or now - float(old.get("t") or 0) > 3600.0:
+            self.names[key] = dict(name=name, t=round(now, 1))
+            self.dirty = True
 
     def entry(self, key, name, now=None):
         """a player's row, made at the first frag or game; a new network of Bobby takes over the last one's number"""
@@ -85,7 +103,7 @@ class Table:
         if e is None:
             r, rd = R0, RD0
             if key.startswith(BOT):
-                last = max((p for k, p in self.players.items() if k.startswith(BOT)), key=lambda p: p["t"], default=None)
+                last = max((p for k, p in self.players.items() if k.startswith(BOT) and not is_side(k)), key=lambda p: p["t"], default=None)
                 if last is not None:
                     r, rd = last["r"], max(last["rd"], RD_NEW_NET)
             e = self.players[key] = dict(name=name, r=r, rd=rd, won=0, lost=0, games=0, gw=0, gl=0, gd=0, t=now, since=now, bot=key.startswith(BOT))
@@ -132,8 +150,14 @@ class Table:
         return None, len(rows)
 
     def earlier(self, bobby):
-        """Bobby's networks before the current one, newest first"""
-        return sorted(((k, p) for k, p in self.players.items() if k.startswith(BOT) and k != bobby), key=lambda kp: -kp[1]["t"])
+        """Bobby's main-line networks before the current one, newest first (a side version has no row: SIDE)"""
+        return sorted(((k, p) for k, p in self.players.items() if k.startswith(BOT) and k != bobby and not is_side(k)),
+                      key=lambda kp: -kp[1]["t"])
+
+    def main_now(self):
+        """the main line's network on the table now: the key of the main-line row that played last, or None"""
+        rows = [(k, p) for k, p in self.players.items() if k.startswith(BOT) and not is_side(k)]
+        return max(rows, key=lambda kp: float(kp[1].get("t") or 0))[0] if rows else None
 
 
 # ---------------------------------------------------------------------- the shared board (several servers, one table)
@@ -141,7 +165,28 @@ BOARD_SCHEMA = 1
 
 
 RUN_PREFIX = "duel_gru_"
-RELEASED = {"b1.1a": "b1.1"}            # a version released under another name than its run's (owner, 2026-12-09)
+RELEASED = {"b1.1a": "b1.1",           # a version released under another name than its run's (owner, 2026-12-09)
+            "ex_3.0_2": "3.0-rg"}      # the rail specialist, the version "rg" (owner, 2026-12-19, WORKLOG W-234)
+# Side versions (owner, 2026-12-19, WORKLOG W-234: "no elo change means no elo change for either bobby or the human"): networks the
+# server offers beside the main line for people to pick, by their run's name. Their games and frags are written down as any other (frags.jsonl,
+# duels.jsonl, the session logs, the game history and its pages) but rate nothing: no row of the table is made or moved by them, the
+# person's included (rated, apply_game), and they are out of the main line's record ("all"). Bobby's rating, his row on the board and
+# his chart by version are the main line's alone. A network is the main line unless it is named here: a network that is promoted is
+# taken out of this set, whatever its run is called.
+SIDE = {"ex_3.0_2"}
+
+
+def is_side(name):
+    """is this a side version? name: a run's name, Bobby's key (bobby:<run>) or a shown version name (3.0-rg)"""
+    s = str(name or "")
+    if s.startswith(BOT):
+        s = s[len(BOT):]
+    return s in SIDE or version_of(s) in {version_of(x) for x in SIDE}
+
+
+def line_side(d):
+    """is a frag or duel line one of a side version's? (its network's run, else its "version")"""
+    return isinstance(d, dict) and is_side(d.get("net") or d.get("version") or "")
 
 
 def version_of(net):
@@ -250,8 +295,9 @@ def read_tail(path, offset=0):
 
 
 def rated(f):
-    """a frag line that counts: one in a live game (owner, 2026-10-26: "ladder should be actual games only")"""
-    return (f.get("state") or "in_progress") == "in_progress"
+    """a frag line that counts: one in a live game (owner, 2026-10-26: "ladder should be actual games only") against the main
+    line (a side version's frags rate nothing: SIDE)"""
+    return (f.get("state") or "in_progress") == "in_progress" and not line_side(f)
 
 
 def replay(table, frags, names=None):
@@ -274,9 +320,10 @@ def replay(table, frags, names=None):
 
 
 def apply_game(table, d, names=None):
-    """a duels.jsonl line onto a table, if it counts (duel_result); returns (person's row, Bobby's row) or None"""
+    """a duels.jsonl line onto a table, if it counts (duel_result) and was against the main line (a side version's game rates
+    nothing: SIDE); returns (person's row, Bobby's row) or None"""
     res = duel_result(d)
-    if res is None:
+    if res is None or line_side(d):
         return None
     names = names or {}
     try:

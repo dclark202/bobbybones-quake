@@ -293,6 +293,20 @@ PyObject* PyMinqlx_ViewAngles(PyObject* self, PyObject* args) {
     return Py_BuildValue("(fff)", a[0], a[1], a[2]);
 }
 
+// on_ground(client_id) -> bool: the game's own "on the ground", ps->groundEntityNum != ENTITYNUM_NONE (as the simulator's,
+// game/engine/sim_api.c qsim_get); None for a seat with no client
+#define BOTCTL_ENTITYNUM_NONE (MAX_GENTITIES - 1)
+PyObject* PyMinqlx_OnGround(PyObject* self, PyObject* args) {
+    int id;
+    if (!PyArg_ParseTuple(args, "i:on_ground", &id))
+        return NULL;
+    if (!valid_client(id))
+        return NULL;
+    if (!g_entities || !g_entities[id].client)
+        Py_RETURN_NONE;
+    return PyBool_FromLong(g_entities[id].client->ps.groundEntityNum != BOTCTL_ENTITYNUM_NONE);
+}
+
 // last_usercmd(client_id) -> (serverTime, buttons, weapon, forward, right, up, think_calls)
 PyObject* PyMinqlx_LastUsercmd(PyObject* self, PyObject* args) {
     int id;
@@ -336,7 +350,8 @@ PyObject* PyMinqlx_KeyCounts(PyObject* self, PyObject* args) {
     return Py_BuildValue("(LLLLLL)", k[0], k[1], k[2], k[3], k[4], k[5]);
 }
 
-// item_states() -> (level_time, [(entity_num, classname, x, y, z, available, nextthink), ...])
+// item_states() -> (level_time, [(entity_num, classname, x, y, z, available, nextthink, dropped), ...]); dropped: the game's
+// FL_DROPPED_ITEM (a weapon a dead player left, gone after it is taken or after its time), never one of the map's own items
 PyObject* PyMinqlx_ItemStates(PyObject* self, PyObject* args) {
     PyObject* list = PyList_New(0);
     for (int i = 0; i < MAX_GENTITIES; i++) {
@@ -344,8 +359,8 @@ PyObject* PyMinqlx_ItemStates(PyObject* self, PyObject* args) {
         if (!ent->inuse || ent->s.eType != ET_ITEM || ent->item == NULL)
             continue;
         float* o = ent->s.pos.trBase;
-        PyObject* t = Py_BuildValue("(isfffii)", i, ent->classname ? ent->classname : "",
-            o[0], o[1], o[2], (ent->s.eFlags & EF_NODRAW) ? 0 : 1, ent->nextthink);
+        PyObject* t = Py_BuildValue("(isfffiii)", i, ent->classname ? ent->classname : "",
+            o[0], o[1], o[2], (ent->s.eFlags & EF_NODRAW) ? 0 : 1, ent->nextthink, (ent->flags & FL_DROPPED_ITEM) ? 1 : 0);
         PyList_Append(list, t);
         Py_DECREF(t);
     }

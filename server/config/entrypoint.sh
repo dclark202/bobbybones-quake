@@ -9,13 +9,17 @@ export QLX_LOG_DIR=/tmp/practice                           # minqlx.log beside s
 # The map pool (the maps of the vote at a game's end) is set on the command line and not only in duel.cfg: the game reads its pool
 # before it runs duel.cfg, and the vote offered maps from the game's own list of 173 (owner, 2026-10-09). The pool is the ten duel
 # maps in the duel factory (mappool_lab_duel.txt; the name is read by server/plugin/powerups.py). The server is 1v1 only.
-# The plugins: the same on every server (server/plugin/; powerups and ratings are modules the others import).
+# The plugins: the same on every server (server/plugin/; powerups and ratings are modules the others import), but the one-weapon
+# modes (weaponmode, !weapon: a play-test tool, W-202) are the local play test's only: a public server (DUEL_PUBLIC=1) runs without them,
+# as the public image did before them (branch server-public).
+PLUGINS="botctl, banlist, ladder, banter, botmode, duelbot"
+[ "${DUEL_PUBLIC:-}" = "1" ] || PLUGINS="$PLUGINS, weaponmode"
 cd /ql
 ./run_server_x64_minqlx.sh \
     +set net_ip 0.0.0.0 \
     +set net_port 27960 \
     +set fs_homepath /ql/home \
-    +set qlx_plugins "botctl, banlist, ladder, banter, botmode, duelbot, weaponmode" \
+    +set qlx_plugins "$PLUGINS" \
     +set qlx_pluginsPath /ql/minqlx-plugins \
     +set qlx_database none \
     +set qlx_owner "${QLX_OWNER:-}" \

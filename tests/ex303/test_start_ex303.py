@@ -98,6 +98,7 @@ def lead_child(main_root, dst, mp, mode, work):
     import numpy as np
     import torch
     torch.set_num_threads(2)
+    from checks.torch_seats import legs_read
     from tests.g30.drive import CheckGame
     from tests.replay import common as Dg
     from teacher.train import draw30
@@ -138,9 +139,10 @@ def lead_child(main_root, dst, mp, mode, work):
             env.brain_in(pickle.loads(T["brain_in"]))
             if "brain_next_in" in T:
                 env.brain_next_in(pickle.loads(T["brain_next_in"]))
-            env.legs_prep()
-            env.legs_lg = T["legs_lg"].copy()
             act = T["act"]
+            if legs_read(env, act):                          # (W-230: the driver's own rule for its second call)
+                env.legs_prep()
+            env.legs_lg = T["legs_lg"].copy()
         G.groups, pay, G.done, G.info = env.step(act)
         G.died = G.seat30f.died_of(G.info)
         st = Dg.state_digest(env, slow=slow, full=(t % 100 == 0)) if t % 10 == 0 else {}

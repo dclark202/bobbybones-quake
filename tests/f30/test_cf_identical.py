@@ -32,8 +32,12 @@ from tests.d30 import common as C  # noqa: E402
 LABEL_ATTRS = ("cf", "_cf_on_now", "_cf_kept", "_cf_s0", "_cf_enemy", "_cf_clear_now", "_ck_pre",   # (3.0g-nc: the click label's two)
                "cf_lesson_w", "_rw_now", "stats: ex303_rl")   # (ex_3.0_3: which weapons each lesson judges; the rockets' rows; their readouts)
 LESSONS = (("rl", "rg", "mg", "sg", "hmg", "g"), ("rl", "rg", "sg"), ("rl", "rg"))   # (aim, fire now or wait, out of sight)
-LEAVE = ("events_kept", "item_rows", "_pvs_key")              # (held by identity, not by value: their hash differs between any two games, as
+LEAVE = ("events_kept", "item_rows", "_pvs_key", "_sm_facts_held")              # (held by identity, not by value: their hash differs between any two games, as
 #                                                             tests/e30/test_identical_30e.py leaves them)
+UNASKED = ("fg_F", "cmb_cok", "cmb_crt", "cmb_clk", "cmb_citem", "legs_x", "stats: brain_read", "_en_row_cache")   # (W-230: the checks' player
+#                                                             no longer asks the game's fight options or his legs' inputs where nothing reads them: a
+#                                                             tree before that merge (12-22) holds them, the ways it looked up for them and a counter of
+#                                                             who read the brain; no input or action does)
 BY_ID = {                                                    # (caches keyed by an object's identity: hashed by their values, as 3.0e's test)
     "_en_ways_tables": lambda d: list(d.values()),
     "_en_row_cache": lambda d: [(k[1], v) for k, v in d.items()],
@@ -164,7 +168,7 @@ def main():
                 print(p.stdout[-2000:], p.stderr[-4000:])
                 C.check(False, "{} {}: the game ran".format(mp, mode))
         R = {m: json.load(open(out[m])) for m in out}
-        bad, only = compare(R["ref"], R["off"], skip=LEAVE)
+        bad, only = compare(R["ref"], R["off"], skip=LEAVE + UNASKED)
         C.check(not bad, "off = identical, {}, {} frames: every input group, action, pay, done flag, info and attribute equal to the commit "
                 "before's{}".format(mp, len(R["off"]), "" if not bad else ": " + str(bad[:8])))
         print("      attributes only one tree has (off):", only)

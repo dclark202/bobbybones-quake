@@ -140,7 +140,7 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
         to_other = rec.state[other, :3] - eye
         dist = _norm(to_other, axis=1) + 1e-6
         aiming = np.nonzero(sees & (self.script == 0))[0]    # aim quality while the enemy is in view
-        if len(aiming):
+        if len(aiming) and self.training_books:              # (W-243: the aim's counters and the closing speed's, the trainer's readouts)
             cos_off = _clip((to_other[aiming] * view_dir[aiming]).sum(1) / dist[aiming], -1, 1)
             self.stats["aim_err"] += float(np.degrees(np.arccos(cos_off)).sum())
             self.stats["aim_frames"] += len(aiming)
@@ -155,6 +155,7 @@ class GameSensesPart(GameSensesSightPart, GameSensesHearingPart, GameSensesHuntP
             normal_aiming = aiming[seat_kind[aiming] == NORMAL]
             np.add.at(self.stats["w_dist"], (np.digitize(dist[normal_aiming], [300.0, 700.0]), self.weapon[normal_aiming]), 1)
             self._note_close(aiming, rec.state, to_other, dist)
-        self._teach_update()
+        if self.training_books:                              # (W-243: the movement and weapon teachers' labels, the trainer's alone)
+            self._teach_update()
         _events.keeper(self).tick()                         # (W-101) the frame's end for the lists: meetings opened and closed
         rec.info = dict(events=rec.events)

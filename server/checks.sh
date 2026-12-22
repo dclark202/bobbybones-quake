@@ -3,7 +3,8 @@
 # line each. It plays a game: only on the owner's word, and while a training run goes only on his word for that (CLAUDE.md rule 23).
 #   bash server/checks.sh <container|image>
 #     <container>  a play-test container this repository's start started (server/container_marks.sh): check (a) on what its own brain
-#                  serves, then (a), (b), (c) on a check game of its image with its save, on its map
+#                  serves, then (a), (b), (c) on a check game of its image with its save, on its map. The save is the version its brain
+#                  serves now (!version, W-229): the rail specialist's (/save/rg.pt) when its served_<map>.json names BOBBY_RUN_RG
 #     <image>      (a), (b), (c) on a check game of that image (SAVE: default server/start.sh's; MAP: default bloodrun)
 # The check game: server/start.sh with DUEL_OPP=bot DUEL_BOT_SKILL=5 BOBBY_RECORD=1 (Bobby against the game's Nightmare bot, every frame
 # recorded), container qlcheck_<time> on CHECK_PORT (27972), data folder <data root>/server_checks/<time>; the time limit set to 5
@@ -41,6 +42,11 @@ if docker container inspect "$WHAT" >/dev/null 2>&1; then
     SAVE="$(bind_src "$WHAT" /save/policy.pt)" || { echo "REFUSED: no save mounted in $WHAT"; exit 1; }
     CDATA="$(bind_src "$WHAT" /tmp/practice)" || { echo "REFUSED: no data folder mounted in $WHAT"; exit 1; }
     SERVED="$(ls -t "$CDATA"/served_*.json 2>/dev/null | head -1)"
+    RUN_RG="$(env_of "$WHAT" BOBBY_RUN_RG)"
+    if [ -n "$SERVED" ] && [ -n "$RUN_RG" ] && grep -qE "\"run\": ?\"$RUN_RG\"" "$SERVED"; then
+        SAVE="$(bind_src "$WHAT" /save/rg.pt)" || { echo "REFUSED: $WHAT serves $RUN_RG and has no /save/rg.pt mounted"; exit 1; }
+        echo "its brain serves the second version, $RUN_RG: the checks are of $SAVE"
+    fi
     MAP="${MAP:-$(env_of "$WHAT" LAB_MAP)}"
     echo "container $WHAT ($HOW): image $IMAGE, save $SAVE, data $CDATA"
 elif docker image inspect "$WHAT" >/dev/null 2>&1; then
@@ -66,7 +72,7 @@ fi
 
 NAME="qlcheck_$STAMP"; PORT="${CHECK_PORT:-27972}"; DATA="$DATA_ROOT/server_checks/$STAMP"
 echo "== the check game: $NAME, port $PORT, data $DATA"
-DATA_ROOT="$DATA_ROOT" IMAGE="$IMAGE" SAVE="$SAVE" DATA="$DATA" NAME="$NAME" PORT="$PORT" DUEL_OPP=bot DUEL_BOT_SKILL=5 BOBBY_RECORD=1 \
+DATA_ROOT="$DATA_ROOT" IMAGE="$IMAGE" SAVE="$SAVE" SAVE_RG=none DATA="$DATA" NAME="$NAME" PORT="$PORT" DUEL_OPP=bot DUEL_BOT_SKILL=5 BOBBY_RECORD=1 \
     bash server/start.sh "$MAP"
 docker container inspect "$NAME" >/dev/null 2>&1 || { echo "FAIL: the check game did not start"; exit 1; }
 docker exec "$NAME" python3 /qlbot2/server/rcon.py "set timelimit 5" || echo "the time limit was not set: the game runs its ten minutes"

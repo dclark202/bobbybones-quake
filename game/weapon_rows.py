@@ -794,8 +794,9 @@ class GameWeaponRowsPart:
         next_ok, next_floor_ok = self._wr_next(F, A, on & alive & ~alone & ~vis, eye)  # (ex_3.0_2) the out-of-sight inputs
         rocket = self._wr_rockets(F, A, on, vis & alive & ~alone)                      # (ex_3.0_3) the rockets' own inputs
         self.wrows_known[:] = _known_flags(R, A, has, alive, on, fl_known, alone, next_ok, next_floor_ok, rocket, self.sees_right(np.arange(n)))
-        self._col_stats("ex302_cols", EX302_COLS, A, on & alive)
-        self._col_stats("ex303_cols", EX303_COLS, A, on & alive)
+        if self.training_books:                              # (W-243: counters of the trainer's readouts)
+            self._col_stats("ex302_cols", EX302_COLS, A, on & alive)
+            self._col_stats("ex303_cols", EX303_COLS, A, on & alive)
         off = ~on
         self.wrows_add[off] = 0.0
         self.wrows_known[off] = 0.0

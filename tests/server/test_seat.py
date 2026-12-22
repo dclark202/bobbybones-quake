@@ -44,6 +44,7 @@ def main():
     cf.score(7, 3)
     C.check(cf.score(7, 5) == 2.0, "outside a real game the score is counted from the clock's start")
     # ---- ServerGame
+    import torch
     g = SE.ServerGame(a.save, "bloodrun", seed=5, run="duel_gru_3_0d")
     C.check(g.block == block, "the game's block is the save's own, whole ({} names)".format(sum(len(v) for v in block.values())))
     C.check("aim" not in g.describe() and "aim" not in g.served(), "describe() and served() name no aim level")
@@ -64,9 +65,10 @@ def main():
         return dict(id=i, alive=True if i == 0 else alive1[0], pos=[float(v) for v in pos], vel=[0.0, 0.0, 0.0], view=[0.0, 90.0 * i],
                     health=125 if (i == 0 or alive1[0]) else -20, armor=0, weapon=5,
                     has={n: n in ("rl", "mg", "g") for n in names}, ammo={n: (10 if n == "rl" else 100 if n == "mg" else 0) for n in names},
-                    ducked=False, buttons=0, up=0, score=kills[i], kills=kills[i], deaths=0, dmg_dealt=0)
+                    ducked=False, buttons=0, up=0, score=kills[i], kills=kills[i], deaths=0, dmg_dealt=0, dmg_taken=0, ground=True)
     near = int(np.argmin(np.linalg.norm(env.item_pos - p0[None], axis=1)))
-    items = [[100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0] for k in range(env.nI)]
+    cls_of = {v: k for k, v in E.ITEM_DEFS.items()}              # (each map item as the game names its class)
+    items = [[100 + k, cls_of[tuple(env.item_def[k])], *[float(v) for v in env.item_pos[k]], True, 0, False] for k in range(env.nI)]
     t = [1000.0]
 
     def frame(forced=None, item_down=None):
@@ -77,7 +79,8 @@ def main():
             its[item_down][6] = int(t[0] * 1000) + 25000
         snap = dict(t=t[0], seats=[seat(0, p0), seat(1, p1)], missiles=[], items_now_ms=int(t[0] * 1000), items=[tuple(x) for x in its],
                     game=dict(t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False))
-        return g.frame(snap, forced=forced)
+        with torch.inference_mode():                         # (as the brain plays a frame: server/brain.py; its load's trace is made so)
+            return g.frame(snap, forced=forced)
     out = frame()
     C.check(out["ms_inputs"] > 0.0 and out["ms_network"] > 0.0,
             "the frame's times: inputs {:.2f} ms, network {:.2f} ms".format(out["ms_inputs"], out["ms_network"]))
@@ -99,7 +102,7 @@ def main():
     took = frame(forced=row, item_down=near)
     C.check(float(env.v02_took[0, near]) < 0.1 and took_before > 1.0,
             "an item taken next to him is his pickup: since he took it {:.2f} s (was {:.0f})".format(float(env.v02_took[0, near]), took_before))
-    C.check(before["pickups"] == [] and took["pickups"] == [(0, "item_armor_shard")],
+    C.check(before["pickups"] == [] and took["pickups"] == [(0, items[near][1])],
             "the frame's pickups: none before, his own of the item then ({} / {})".format(before["pickups"], took["pickups"]))
     alive1[0] = False
     kills[0] = 1

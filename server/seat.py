@@ -13,13 +13,14 @@ One frame, in step()'s own order (game/game_step.py), with the real game in plac
   his respawn (the game's own _fresh) and every seat filled from the real game (place, speed, ground, view, health, armor, weapons, ammo,
   crouch); step's costs-and-sounds phase's clocks, jumps and teleports heard, the speed history; the trigger phase's shots (the real
   game's: a weapon's ammunition fell), the lightning gun's deafness, reloads, footsteps, hear(), note_noise(), note_shots(); the damage
-  phase from the game's counts of damage dealt (the dodge's marks, pain sounds, the damage per member, note_dealt, the flinch, the hit
-  feedback, the keep choice's clocks); the items (back: note_respawn; taken: the pickup sound, note_take, note_pickup, his target reached);
-  the dropped weapons and the projectiles in flight; the way's phase itself (_step_way_pay: the target given up, the hunt, the holding
-  places); deaths (note_death, the respawn wait) and the game's clock and score; the sight-and-hearing phase itself
-  (_step_sight_and_hearing); observe(). Then the network and the draw (TorchSeats.frame), and the action phases themselves
-  (_step_take_actions: his legs' switch, walk-and-jump, the fingers; _step_target: his target; _step_keys_mouse_and_weapon: his keys,
-  the mouse with its smoothing, the hand's limits and noise, the pad, the weapon key), whose result is the command sent to the game.
+  phase from the game's counters of damage dealt and taken (taken(): as the simulator books it) (the dodge's marks, pain sounds, the
+  damage per member, note_dealt, the flinch, the hit feedback, the keep choice's clocks); the items (back: note_respawn; taken: the
+  pickup sound, note_take, note_pickup, his target reached); the dropped weapons and the projectiles in flight; the way's phase
+  itself (_step_way_pay: the target given up, the hunt, the holding places); deaths (note_death, the respawn wait) and the game's
+  clock and score; the sight-and-hearing phase itself (_step_sight_and_hearing); observe(). Then the network and the draw
+  (TorchSeats.frame), and the action phases themselves (_step_take_actions: his legs' switch, walk-and-jump, the fingers; _step_target:
+  his target; _step_keys_mouse_and_weapon: his keys, the mouse with its smoothing, the hand's limits and noise, the pad, the weapon key),
+  whose result is the command sent to the game.
 
 What the real game does here and the simulator does differently is listed in docs/runs/3.0d/server/SERVER.md ("Differences from
 training") and DEVIATIONS.md."""
@@ -99,13 +100,25 @@ def save_block(path):
     return block, ck
 
 
+def rows_read(side, env):
+    """(W-230) whether the server's save reads the weapon side of observe() (game/game_inputs.py observe: the group ROWS_GROUP, the
+    weapon rows, the side tables): its statement reads the group, its movement-and-aim part reads the weapon row (a version-2 part:
+    draw30's rows and aim points), it plays the side tables (3.0f), or a seat's SIDE_TABLES is on. Nothing else of the server reads
+    them (the person's seat flattens his statement; the checks' readouts, which read the rows' aim points, are not played here)"""
+    import game_inputs as GI
+    return bool(GI.ROWS_GROUP in side.statement.groups or (side.part is not None and side.part.reads_row) or side.f30
+                or np.asarray(env.seat("SIDE_TABLES"), bool).any())
+
+
 class NullSide:
     """The person's seat in the checks' one player (TorchSeats): draw30.frame needs every seat of the frame drawn by a group, and this
     seat is the real game's person, played by nobody here. Scores of zero (every value even odds), no memory, no part, no adds; its draws are
     thrown away (post() gives the row of no keys, no turn, no fire) and nothing of it reaches the game, which fills that seat from the real
-    game every frame."""
+    game every frame. Its group's draws are not read (draws_read False, W-230): draw30 does not draw them (its outputs 0); every number
+    of his is the same (tests/server/test_server_bugs.py: a recorded game played with and without)."""
 
     part, r, rfg, rf_read, fight_due, needs_xl, needs_pose, keep_on = None, 0.0, 0.0, False, False, True, True, True
+    draws_read = False                                       # (nothing reads its draws: draw30 leaves them out)
 
     def __init__(self, statement, dims, turn_mid, pitch_mid, device="cpu"):
         import torch
@@ -121,6 +134,9 @@ class NullSide:
         import torch
         n = len(obs)
         return torch.zeros(n, int(sum(self.dims)), device=self.dev), torch.zeros(n, 512, device=self.dev)
+
+    def unread_outputs(self):
+        return ()
 
     def post(self, act):
         n = int(act.shape[0])
@@ -151,8 +167,7 @@ class ServerGame:
         settings.use(settings.DEFAULT, player=self.block)    # (rule 10: every name of his block, the ones the game takes for all seats too)
         self.S = settings.game()
         import duel_env_ffa as E
-        from checks import arena as arena_
-        from checks.torch_seats import TorchSeats, TorchSide, device as device_
+        from checks.torch_seats import device as device_
         self.E = E
         if abs(float(E.GAME_LEN) - GAME_SECS) > 1e-6:
             raise RuntimeError("the game's GAME_LEN {} is not the server's {}".format(E.GAME_LEN, GAME_SECS))
@@ -161,8 +176,26 @@ class ServerGame:
         self.round_secs = float(ck.get("round_secs") or 120.0)
         if self.round_secs < GAME_SECS:
             raise RuntimeError("a network of rounds ({} s): every save of 3.0c's line plays whole games".format(self.round_secs))
-        nav = settings.repo("data/maps/nav_{}_sim.json".format(self.mapname))
+        self.nav = settings.repo("data/maps/nav_{}_sim.json".format(self.mapname))
         self.bsp = settings.repo("data/maps/{}.bsp".format(self.mapname))
+        self.ck_ahead = dict(ck["ahead"])                    # (the mind view's readout ahead: its layout)
+        del ck
+        self.side = None
+        self.build(seed, ways_make)
+        self.warm = self.warm_up()                           # (the trace made and checked, every first call made: on a game of its own)
+        self.build(seed, ways_make)                          # (that game thrown away: the game he plays is built again from nothing)
+        self.reset_session()
+
+    def build(self, seed, ways_make):
+        """(start-up) his game, the person's seat and the driver, built from nothing (a game built before is let go first); the network
+        (self.side) loaded with the first build and kept: drv.start gives it a fresh memory, as every new game does"""
+        E = self.E
+        from checks import arena as arena_
+        from checks.torch_seats import TorchSeats, TorchSide
+        self.env = self.drv = self.null = None
+        import gc
+        gc.collect()                                         # (the game before gone before this one is made: one game's memory at a time)
+        nav = self.nav
         env = self.env = E.DuelEnv(self.bsp, n_matches=1, seed=int(seed), loadout="all", nav=nav if os.path.exists(nav) else None)
         eyes = self.block["eyes"]
         self.delays = arena_.set_delays(E, env, [(np.arange(2), eyes["REACT_MS"], eyes["ACQUIRE_MS"])])
@@ -187,16 +220,75 @@ class ServerGame:
         if not (env.game > 0).all():
             raise RuntimeError("the server's game did not begin a whole game")
         env.round_len = env.arena_len = 1e9
-        self.side = TorchSide(self.save, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
-        self.side.ahead_L = dict(ck["ahead"])                  # (the mind view's readout ahead: its layout)
+        if self.side is None:
+            self.side = TorchSide(self.save, device=self.device[0], trace=True)   # (the network's step traced, checked to the bit first)
+            self.side.ahead_L = dict(self.ck_ahead)
         self.null = NullSide(self.side.statement, self.side.dims, len(E.TURN) // 2, len(E.PITCH) // 2, device=self.device[0])
         self.drv = TorchSeats([(np.array([0]), self.side), (np.array([1]), self.null)], self.mapname,
                               device=self.device[0])
+        env.rows_read = rows_read(self.side, env)              # (W-230: the weapon side of observe() made only where his save reads it)
         self.drv.start(env)
         self.weapons = tuple(E.WEAPONS)
         self.ql_of = np.array([QLNUM[w] for w in self.weapons], np.int64)
         self.idx_of_ql = {QLNUM[w]: k for k, w in enumerate(self.weapons)}
-        self.reset_session()
+
+    WARM_EXTRA = 8                                           # (frames the trace plays alone after its check, in the warm-up)
+
+    def warm_up(self):
+        """(start-up, before the brain says it is ready) frames of a game of its own played through this game's frame(): the person
+        walking up to him, firing the lightning gun now and then, a rocket of his in flight, the map's items up; his view his own command's.
+        What it does: the network's trace made and checked to the bit against the eager step on its first TRACE_CHECK_FRAMES calls
+        (checks/torch_seats.py TracedStep: one difference and the eager step plays, said in the log), then WARM_EXTRA frames on the trace
+        alone; every lazy first call of a frame made (imports, torch's first runs of each shape) and one mind view's line. Its game is
+        then thrown away and built again (build): nothing of it reaches the game he plays, whose state is a cold brain's
+        (tests/server/test_warm_up.py: a recorded game played by a warmed brain and by one that did no warm-up, equal to the bit from
+        its first frame). -> dict(frames, trace, ms)"""
+        import torch
+        from checks import torch_seats as TS
+        E, env = self.E, self.env
+        t0 = time.perf_counter()
+        cls_of = {}
+        for cls, spec in E.ITEM_DEFS.items():
+            cls_of.setdefault(tuple(spec), cls)
+        items = [(100 + k, cls_of[tuple(d)], *[float(v) for v in env.item_pos[k]], True, 0, False)
+                 for k, d in enumerate(env.item_def) if tuple(d) in cls_of]
+        p0, p1 = env.state[0, :3].astype(np.float64), env.state[1, :3].astype(np.float64)
+        n_ = TS.TRACE_CHECK_FRAMES + self.WARM_EXTRA
+        have = ("rl", "rg", "lg", "mg", "g")
+        view0, ammo_lg, cmd = [0.0, 0.0], 100, None
+
+        def seat(i, pos, vel, view, weapon, ammo_lg_, buttons):
+            return dict(id=i, alive=True, pos=[float(v) for v in pos], vel=[float(v) for v in vel], view=[float(view[0]), float(view[1])],
+                        ground=True, health=125 if i == 0 else 100, armor=0 if i == 0 else 50, weapon=weapon,
+                        has={w: w in have for w in self.weapons}, ammo={w: (ammo_lg_ if w == "lg" else 10 if w in ("rl", "rg") else
+                                                                        100 if w == "mg" else 0) for w in self.weapons if w != "g"},
+                        ducked=False, buttons=buttons, up=0, score=0, kills=0, deaths=0, dmg_dealt=0, dmg_taken=0)
+        with torch.inference_mode():
+            for k in range(n_):
+                t = 1000.0 + 0.025 * k
+                a_ = min(1.0, k / float(n_))
+                q1 = p1 + (p0 - p1) * a_                      # (the person walks up to him)
+                v1 = (p0 - p1) / float(n_) * 40.0
+                d = p0 - q1
+                yaw1 = math.degrees(math.atan2(d[1], d[0]))
+                fire = k % 10 < 3
+                ammo_lg -= int(fire)
+                if cmd is not None:
+                    view0 = [cmd[5], cmd[6]]
+                w0 = int(cmd[4]) if cmd is not None and int(cmd[4]) in (5, 7, 6, 2) else 5
+                ms = [(900 + k // 20, 1, 5, *(q1 + (d * (k % 20) / 20.0)).tolist(), *(d / max(1e-3, np.linalg.norm(d)) * 1000.0).tolist())] \
+                    if k % 20 < 10 else []
+                snap = dict(t=t, seats=[seat(0, p0, (0.0, 0.0, 0.0), view0, w0, 100, 0), seat(1, q1, v1, (0.0, yaw1), 6, ammo_lg, int(fire))],
+                            missiles=ms, items_now_ms=int(t * 1000), items=items,
+                            game=dict(state="warmup", t0=None, timelimit_s=600.0, overtime_s=0.0, level_s=None, scoreboard=False),
+                            new_session=k == 0, new_game=False)
+                out = self.frame(snap)
+                cmd = out["cmd"]
+                if k == n_ - 1:
+                    self.mind_line(t, out)                   # (its first call's imports)
+        ts = self.side.traced
+        return dict(frames=n_, trace=ts.state if ts is not None else "none", checked=ts.checked if ts is not None else 0,
+                    ms=round(1000.0 * (time.perf_counter() - t0), 1))
 
     # ------------------------------------------------------------------ what the plugin is told once
     def describe(self):
@@ -243,6 +335,7 @@ class ServerGame:
     # ------------------------------------------------------------------ a session, a game
     def reset_session(self):
         """a new opponent or a new server session: a fresh memory, nothing believed (a new game for both seats)"""
+        self.env.books_unread()                              # (W-243: nothing here reads the training's books: the game keeps none)
         self.clock = None
         self.alive = [None, None]                            # each seat alive on the last frame (None: not seen yet)
         self.prev = None                                     # the last frame's per-seat numbers from the game
@@ -352,17 +445,20 @@ class ServerGame:
         env.hear(noisy | footstep, foot=footstep & ~noisy)
         env.note_noise(shot, hop, ground & (np.hypot(env.state[:, 3], env.state[:, 4]) > E.HF_STEP_SPEED) & ~env.duck)
         env.note_shots(shooters)
-        # ---- step's _step_damage_pay, from the game's counts of the damage each dealt (in a duel: to the other)
+        # ---- step's _step_damage_pay, from the game's counters of the damage each dealt (in a duel: to the other) and took (taken())
         dealt = np.zeros(n, np.float32)
-        taken = np.zeros(n, np.float32)
+        dmg_taken = np.zeros(n, np.float32)
         if prev is not None:
             for i in range(2):
                 dealt[i] = max(0.0, float(S[i]["dmg_dealt"]) - float(prev["dmg_dealt"][i]))
-                if alive[i] and not respawned[i] and self.alive[i]:
-                    taken[i] = max(0.0, float(prev["stack"][i]) - float(max(0, S[i]["health"]) + S[i]["armor"]))
+            arrived = np.linalg.norm(env.state[:, :3] - state_before[:, :3], axis=1) > 200     # (a teleport, as step's)
+            for i in range(2):
+                if self.alive[i]:                            # (alive on the last frame: the hit that kills him counts, a body's do not)
+                    dmg_taken[i], tele = self.taken(S[i], prev["seats"][i], float(dealt[i ^ 1]), bool(arrived[i ^ 1]) and not alive[i])
+                    if tele:                                 # (a telefrag: the arriver's hit of the victim's whole stack and one, as step's)
+                        dealt[i ^ 1] += dmg_taken[i]
         enemy_dmg = dealt[seats ^ 1]                          # what the other dealt him
         hit_by_enemy = enemy_dmg > 0
-        dmg_taken = np.maximum(taken, enemy_dmg)
         env.dg_fire = shot & ((shot_w == E.LG) | (shot_w == E.RG))
         env.dg_fire_lg = shot & (shot_w == E.LG)
         env.dg_lghit = np.zeros(n, np.float32)
@@ -463,15 +559,14 @@ class ServerGame:
         pitch = float(np.clip(float(env.pitch[0]) * level_pull + float(rec.pitch_turn[0]), -89.0, 89.0))   # (step's _step_move: the view)
         yaw = (float(env.yaw[0]) + float(rec.yaw_turn[0]) + 180.0) % 360.0 - 180.0
         weapon = int(env.weapon[0])
-        self.want_w = (weapon, self.want_w[1])
+        self.chose(weapon)
         dead = not alive[0]
         self.sent_up = 0 if dead else int(moves[2])
         if dead:                                             # (waiting to respawn: he presses nothing; the game wants a press of fire)
             cmd = (0, 0, 0, int(now * 4) % 2, 0, 0.0, 0.0)
         else:
             cmd = (int(moves[0]), int(moves[1]), int(moves[2]), 1 if fire else 0, int(QLNUM[self.weapons[weapon]]), pitch, yaw)
-        self.prev = dict(ammo=env.ammo.copy(), dmg_dealt=[float(p["dmg_dealt"]) for p in S], kills=[int(p["kills"]) for p in S],
-                         stack=[float(max(0, p["health"]) + p["armor"]) for p in S])
+        self.prev = dict(ammo=env.ammo.copy(), dmg_dealt=[float(p["dmg_dealt"]) for p in S], kills=[int(p["kills"]) for p in S], seats=S)
         self.alive = alive
         self.first = False
         return dict(cmd=cmd, a=a, logits=logits, groups=groups, events=events, visible=bool(np.asarray(env.visible)[0]),
@@ -487,12 +582,12 @@ class ServerGame:
         return rec
 
     def fill(self, i, p):
-        """seat i from the real game: place, speed, on the ground, view, health, armor, the weapon in hand (his: held()), weapons, ammo, crouch"""
+        """seat i from the real game: place, speed, on the ground (the game's own: groundEntityNum is not ENTITYNUM_NONE, as the
+        simulator's qsim_get), view, health, armor, the weapon in hand (his: held()), weapons, ammo, crouch"""
         env, E = self.env, self.E
         pos = np.asarray(p["pos"], np.float32)
         vel = np.asarray(p["vel"], np.float32)
-        floor = env.w.rays(pos[None], np.array([[0, 0, -1.0]], np.float32), 30.0)[0, 0] < 1
-        ground = 1.0 if (abs(float(vel[2])) < 1 and floor) else 0.0
+        ground = 1.0 if p["ground"] else 0.0
         pitch, yaw = float(p["view"][0]), float(p["view"][1])
         env.state[i] = [*pos, *vel, ground, yaw]
         env.yaw[i], env.pitch[i] = yaw, pitch
@@ -506,10 +601,48 @@ class ServerGame:
         if p.get("ducked") is not None:
             env.duck[i] = bool(p["ducked"])
 
+    def taken(self, p, q, enemy, telefrag):
+        """the damage a seat took this frame as the simulator books it (step's damage_book dmg_taken: every hit at its full value, the
+        armor's share in it, his own splash, lava and slime, a telefrag; never a fall nor the tick-down above 100), from the real game
+        (p: this frame's seat, q: the last frame's; enemy: the other's counter of damage dealt this frame; telefrag: he died as the
+        other arrived by a teleporter) -> (damage, a telefrag).
+        The game's counter of damage taken (the minqlx stats' damage_taken) counts every hit by the other, lava and slime, falls and a
+        telefrag, the armor's share in, and never his own splash nor the tick-down; on the hit that kills him it counts only the stack he
+        had, where the other's counter of damage dealt counts the hit's whole value (tests/server/test_server_bugs.py; the probe of
+        WORKLOG W-S07). So: the other's hit at its whole value; the rest of the counter is the world's, kept in lava or slime, a telefrag
+        (the stack and one, the other's hit), else a fall and not counted; his own splash is what his health and armor lost beyond the
+        counter and the tick-down (one a second from each of health and armor above 100; a pickup on the same frame hides as much).
+        A seat the game takes out of play without a death (its count of deaths not risen: the reset at a match's countdown, where
+        health, place and weapon go to 0) took nothing"""
+        if not p["alive"] and int(p["deaths"]) <= int(q["deaths"]):
+            return 0.0, False
+        c = max(0.0, float(p["dmg_taken"]) - float(q["dmg_taken"]))
+        h0, a0, h1, a1 = float(q["health"]), float(q["armor"]), float(p["health"]), float(p["armor"])
+        tick = float(h0 > 100 and h1 < h0) + float(a0 > 100 and a1 < a0)
+        own = max(0.0, (max(0.0, h0) + a0) - (max(0.0, h1) + a1) - c - tick)
+        world = max(0.0, c - enemy)
+        if world > 0 and not self.in_liquid(q["pos"], p["pos"]):
+            if telefrag and enemy <= 0:
+                return max(0.0, h0) + a0 + 1.0, True
+            world = 0.0                                      # (a fall: the simulator keeps falls out of the damage taken)
+        return enemy + world + own, False
+
+    def in_liquid(self, *places):
+        """any of these places (a player's origin) with his feet in lava or slime (the contents one unit above his box's bottom, as the
+        simulator's _step_telefrags_falls_lava)"""
+        E = self.E
+        pts = np.array([[x, y, z + float(E.MINS[2]) + 1.0] for x, y, z in places], np.float32)
+        return bool(((self.env.w.contents_n(pts) & (E.C_LAVA | E.C_SLIME)) != 0).any())
+
+    def chose(self, weapon):
+        """his weapon chosen this frame (the game's index): kept with the count of frames the game has disagreed with it (held()); a new
+        choice starts the count again"""
+        self.want_w = (int(weapon), self.want_w[1] if weapon == self.want_w[0] else 0)
+
     def held(self, real):
         """(first repository plugins/duelbot.py held(), as 3.0c's server) the weapon he has chosen, as the game shows it in the simulator
         (where a switch is at once, the reload apart); the game's own weapon when nothing was chosen, the chosen one is not owned, or the
-        game has disagreed for over a second (80 frames)"""
+        game has disagreed with this choice for over two seconds (80 frames at 40 a second; the count starts again with each new choice)"""
         want, since = self.want_w
         if want is None:
             want = real
@@ -521,23 +654,24 @@ class ServerGame:
 
     def sync_items(self, snap):
         """the items from the real game (step's _items_respawn: one that came back is heard; the clocks; the pickups by the nearer player)
-        and the dropped weapons (the game removes one 30 s after it fell) -> [(seat, item, class)] taken this frame"""
+        and the dropped weapons (the game's dropped flag, FL_DROPPED_ITEM: a weapon a dead player left, removed 30 s after it fell) ->
+        [(seat, item, class)] taken this frame. A dropped item is never one of the map's items; a map's item entity is bound once to his
+        game's item of the same class within 40 units, or to none (bind_item)"""
         env, E = self.env, self.E
         now_ms = int(snap["items_now_ms"])
         taken, drops = [], []
         dropped = {"weapon_rocketlauncher": E.RL, "weapon_railgun": E.RG, "weapon_lightning": E.LG, "weapon_shotgun": E.SG,
                    "weapon_grenadelauncher": E.GL, "weapon_plasmagun": E.PG, "weapon_hmg": E.HMG}
         if env.nI:
-            for num, cls, x, y, z, up, back_ms in snap["items"]:
+            for num, cls, x, y, z, up, back_ms, is_drop in snap["items"]:
                 up = bool(up)
-                if up and cls.startswith("weapon_") and 0 < back_ms - now_ms <= 30500:
-                    if cls in dropped:
-                        drops.append((dropped[cls], (x, y, z), (back_ms - now_ms) / 1000.0))
+                if is_drop:
+                    if up and cls in dropped:
+                        drops.append((dropped[cls], (x, y, z), max(0.0, (back_ms - now_ms) / 1000.0)))
                     continue
                 k = self.item_ent.get(num)
                 if k is None:
-                    d = np.linalg.norm(env.item_pos - np.array([x, y, z], np.float32), axis=1)
-                    k = self.item_ent[num] = int(d.argmin()) if d.min() < 40 else -1
+                    k = self.item_ent[num] = self.bind_item(cls, (x, y, z))
                 if k >= 0:
                     if up and not env.item_up[0, k] and self.item_was.get(num) is not None:
                         env.note_respawn(k, np.arange(env.n))
@@ -555,6 +689,18 @@ class ServerGame:
             env.drop_t[0, j] = t_
             env.drop_kn[:, j] = True                         # (in a duel each knows of the death that left it: his own, or his frag)
         return taken
+
+    def bind_item(self, cls, pos):
+        """the item of his game that a map's item entity of the real game is (class cls at pos): the nearest of the same class (its
+        ITEM_DEFS entry) within 40 units; -1 when there is none (a class his game does not have, or none of it there)"""
+        env = self.env
+        spec = self.E.ITEM_DEFS.get(cls)
+        same = np.array([tuple(d) == tuple(spec) for d in env.item_def], bool) if spec is not None else np.zeros(env.nI, bool)
+        if not same.any():
+            return -1
+        d = np.linalg.norm(env.item_pos - np.array(pos, np.float32), axis=1)
+        d[~same] = np.inf
+        return int(d.argmin()) if d.min() < 40 else -1
 
     def pickup(self, seat, item):
         """seat took item (step's _items_pickups, what it does for the inputs): the pickup's sound, note_take, the mega's or red armor's

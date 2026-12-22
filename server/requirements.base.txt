@@ -1,0 +1,12 @@
+# (W-230) The server image's Python libraries from PyPI, every one pinned (server/Dockerfile.base installs them with --no-deps, then
+# pip check): the brain's numpy and scipy, minqlx's redis, the ladder's requests, minqlx's pyzmq, and their own dependencies. The set
+# of qlbot:ad8ef00 (pip freeze), so the image's numbers are those the earlier images computed.
+numpy==2.0.2
+scipy==1.13.1
+redis==8.1.0
+requests==2.34.2
+pyzmq==27.2.0
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.0

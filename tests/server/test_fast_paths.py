@@ -7,11 +7,14 @@ bit to the code before them)?
   draw30's switch      teacher/train/draw30.py frame(log_probs=False): step 6 is not computed (no distribution made, no log-probability
                        asked: each group's .ds and .lps None) and nothing else changes against log_probs=True: the actions, the keys that
                        will play, the leans, every group's final scores and its own draws (3.0g G1a: the draws are the seats' dice, no
-                       stream: the draw makes no distribution, log_probs=True makes them once a network). Two cases:
+                       stream: the draw makes no distribution, log_probs=True makes them once a network); step 1's draws (each group's
+                       .act) the same but for the outputs nothing reads, not drawn with it off (W-243, draw30.unread_outputs: turn and
+                       pitch at least; 0 there). Two cases:
                        60,000 seats of one network without the part; the server's shape (two seats, one row a network, the
                        movement-and-aim part with non-zero weights on one, the fingers of the built game)
-  the trace            checks/torch_seats.py TracedStep, the server's step (ServerGame, Blood Run, frames made here): the eager step
-                       plays its first 80 calls with the trace compared beside it, then the trace plays; every later call's logits,
+  the trace            checks/torch_seats.py TracedStep, the server's step (ServerGame, Blood Run, frames made here): made and checked
+                       in the game's load (ServerGame.warm_up, 2026-12-19: the eager step plays its first 80 calls with the trace
+                       compared beside it, on frames of a game of its own), so that every played frame's call is the trace's; every call's logits,
                        memory and the movement part's add equal to the bit to the eager step's on the same arguments; the trace reads
                        the network's own weights (a weight changed in place: the trace's answer is eager's); a difference while it is
                        checked drops it for good (the eager step answers); a condition it holds as fixed changed (the brain token's
@@ -66,8 +69,15 @@ def draw_both(make_groups, fingers, who, N, sample_seed, dice_seed):
     res = []
     classes = (FastCat, TP.KeyCat, TP.JumpCat)
     dists0, lp0 = D.TP.dists, [c.__dict__["log_prob"] for c in classes]
+    unread0 = D.unread_outputs
     for on in (True, False):
         cnt = dict(dists=0, log_prob=0)
+        skips = []
+
+        def unread(g, log_probs, _s=skips):              # (W-243: the outputs each group's draw left undrawn, in order of the groups)
+            out_ = unread0(g, log_probs)
+            _s.append(out_)
+            return out_
 
         def dists(lg, _c=cnt):
             _c["dists"] += 1
@@ -79,6 +89,7 @@ def draw_both(make_groups, fingers, who, N, sample_seed, dice_seed):
                 return f(self, v)
             return log_prob
         D.TP.dists = dists
+        D.unread_outputs = unread
         for c, f in zip(classes, lp0):
             c.log_prob = counted(f)
         try:
@@ -89,27 +100,33 @@ def draw_both(make_groups, fingers, who, N, sample_seed, dice_seed):
                               log_probs=on)
         finally:
             D.TP.dists = dists0
+            D.unread_outputs = unread0
             for c, f in zip(classes, lp0):
                 c.log_prob = f
-        res.append((out, cnt, None))
-    assert TP.dists is dists0
+        res.append((out, cnt, skips))
+    assert TP.dists is dists0 and D.unread_outputs is unread0
     return res
 
 
 def check_draw(label, res):
     import torch
-    (o1, c1, _), (o0, c0, _) = res
+    (o1, c1, s1), (o0, c0, s0) = res
     n_groups = len(o1["groups"])
     C.check(c1["dists"] == n_groups and c1["log_prob"] == 13 * n_groups and c0["dists"] == 0 and c0["log_prob"] == 0,
             "{}: log_probs on makes the distributions once a network and asks {} log-probabilities; off makes none (the draw is the "
             "seats' dice, 3.0g G1a) and asks none (on {} / {}, off {} / {})".format(label, 13 * n_groups, c1["dists"], c1["log_prob"], c0["dists"], c0["log_prob"]))
     C.check(all(g.ds is None and g.lps is None for g in o0["groups"]) and all(g.ds is not None and len(g.lps) == 13 for g in o1["groups"]),
             "{}: off leaves each group's .ds and .lps None; on fills them".format(label))
+    def drawn_equal(a, b, skip):                         # (W-243: with the switch off the outputs nothing reads are not drawn: 0 in step
+        keep = [i for i in range(a.shape[1]) if i not in skip]   # 1's draws, every other output's draw equal to the bit)
+        return bits_equal(a[:, keep], b[:, keep]) and bool((b[:, list(skip)] == 0).all())
     same = bits_equal(o1["act"], o0["act"]) and bits_equal(o1["lean"], o0["lean"]) and \
         ((o1["keys"] is None and o0["keys"] is None) or bits_equal(o1["keys"], o0["keys"])) and \
-        all(bits_equal(a.logits, b.logits) and bits_equal(a.own, b.own) and bits_equal(a.act, b.act) for a, b in zip(o1["groups"], o0["groups"]))
-    C.check(same, "{}: the actions, keys that will play, leans, every network's final scores, its draws and its own draws equal to the bit "
-            "with the switch off".format(label))
+        all(bits_equal(a.logits, b.logits) and bits_equal(a.own, b.own) and drawn_equal(a.act, b.act, sk)
+            for a, b, sk in zip(o1["groups"], o0["groups"], s0))
+    C.check(same and s1 == [()] * n_groups and len(s0) == n_groups and all({3, 4} <= set(sk) for sk in s0),
+            "{}: the actions, keys that will play, leans, every network's final scores and its own draws equal to the bit with the switch "
+            "off; step 1's draws equal but for the outputs not drawn with it off (0: {}; on: none undrawn)".format(label, s0))
 
 
 def test_draw_switch_many():
@@ -170,8 +187,8 @@ def server_frames(g):
         return dict(id=i, alive=True, pos=[float(v) for v in pos], vel=[0.0, 0.0, 0.0], view=[0.0, (90.0 * i + 3.0 * k) % 360.0 - 180.0],
                     health=125, armor=0, weapon=5, has={n: n in ("rl", "mg", "g") for n in names},
                     ammo={n: (10 if n == "rl" else 100 if n == "mg" else 0) for n in names}, ducked=False, buttons=0, up=0, score=0, kills=0,
-                    deaths=0, dmg_dealt=0)
-    items = [(100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0) for k in range(env.nI)]
+                    deaths=0, dmg_dealt=0, dmg_taken=0, ground=True)
+    items = [(100 + k, "item_armor_shard", *[float(v) for v in env.item_pos[k]], True, 0, False) for k in range(env.nI)]
     count = [0]
 
     def frame():
@@ -191,7 +208,9 @@ def test_trace(g):
     side = g.side
     ts = side.traced
     net = side.net
-    C.check(isinstance(ts, TS.TracedStep) and ts.state == "new", "the server's side steps through TracedStep, not made before the first frame")
+    C.check(isinstance(ts, TS.TracedStep) and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES and (g.warm or {}).get("trace") == "on",
+            "the server's side steps through TracedStep, made and checked on {} calls in the game's load (state {}, checked {}; the "
+            "warm-up {})".format(TS.TRACE_CHECK_FRAMES, ts.state, ts.checked, g.warm))
     said = []
     ts.say = said.append
     seen = dict(checked_at=[], cmp=[], args=None)
@@ -216,13 +235,12 @@ def test_trace(g):
             frame()
     side.traced = ts
     n_check = sum(1 for s in seen["checked_at"] if s in ("new", "checking"))
-    C.check(n_check == TS.TRACE_CHECK_FRAMES and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES,
-            "the eager step played the first {} calls with the trace checked beside it, then the trace plays (state {}, checked {})".format(
+    C.check(n_check == 0 and ts.state == "on" and ts.checked == TS.TRACE_CHECK_FRAMES,
+            "every played frame's call is the trace's: none made or checked in play (made or checked in play: {}; state {}, checked {})".format(
                 n_check, ts.state, ts.checked))
-    C.check(len(seen["cmp"]) == 200 - TS.TRACE_CHECK_FRAMES and all(seen["cmp"]),
+    C.check(len(seen["cmp"]) == 200 and all(seen["cmp"]),
             "the trace's {} answers (logits, memory, the movement part's add) each equal to the bit to the eager step's on the same "
             "arguments".format(len(seen["cmp"])))
-    C.check(any("trace on" in m for m in said), "its switch to the trace is said: {}".format(said[-1:] if said else said))
     x, h, xl, bt, g2, ab = seen["args"]
     with torch.no_grad():                                    # (the network's own weights: a weight changed in place, the trace answers as eager)
         t0 = ts.fn(x, h, xl, bt, *g2, ab)[0]

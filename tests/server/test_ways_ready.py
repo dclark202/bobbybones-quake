@@ -9,11 +9,13 @@ the tables training made?
                        of the field to the bit; `made` true, `unsaved` names the error; "WAYS TABLE MISSING" said on stderr; nothing
                        written. With make=False the same raises FileNotFoundError naming the file
   ways_ready           game/enemy_way.py, in the brain's game (server/seat.py ServerGame, the save's block) on the map (default Lost
-                       World, the map whose table was missing): it names the field his ways come from (route_o) and the movement
-                       network's own field with the open jumps (t_field_o), each read from the data folder (made false), Lost World's
-                       legs table lostworld_legs_1272_38685422.npz (the one training made); then the frame's own path for a seat
-                       hunting the enemy (_en_slot, then _ways_rows on both fields, as step() and the legs ask) builds no table (no
-                       Ways made) and its rows are the tables' rows; with ENEMY_WAY off on every seat it names nothing
+                       World, the map whose table was missing): it names the field his ways come from (route_o), the walking map's
+                       (route: a trip's goal is read on it, _trip_goal; 2026-12-19, W-243: it was read at its first use in a frame, 60
+                       to 100 ms once a brain) and the movement network's own field with the open jumps (t_field_o), each read from
+                       the data folder (made false), Lost World's legs table lostworld_legs_1272_38685422.npz (the one training made);
+                       then the frame's own path for a seat hunting the enemy (_en_slot, then _ways_rows on the three fields, as
+                       step(), the trip's goal and the legs ask) builds no table (no Ways made) and its rows are the tables' rows; with
+                       ENEMY_WAY off on every seat it names nothing
   the brain's game refuses a missing table when asked   ServerGame(ways_make=False) with the data folder pointed at an empty folder
                        raises FileNotFoundError naming the table (server/check_ways.py relies on it)"""
 import argparse
@@ -86,10 +88,10 @@ def part_ready(save, mapname):
     env = g.env
     names = [(f, os.path.basename(p), m) for f, p, m, u in g.ways]
     print("ways_ready:", names)
-    C.check([f for f, _, _ in names] == ["route_o", "t_field_o"] and not any(m for _, _, m in names),
-            "ways_ready names route_o and t_field_o, each read from the data folder: {}".format(names))
+    C.check([f for f, _, _ in names] == ["route_o", "route", "t_field_o"] and not any(m for _, _, m in names),
+            "ways_ready names route_o, route and t_field_o, each read from the data folder: {}".format(names))
     if mapname == "lostworld":
-        C.check(names[1][1] == "lostworld_legs_1272_38685422.npz", "Lost World's legs table is training's: {}".format(names[1][1]))
+        C.check(names[2][1] == "lostworld_legs_1272_38685422.npz", "Lost World's legs table is training's: {}".format(names[2][1]))
     made = []
     init_ = WB.Ways.__init__
 
@@ -103,12 +105,15 @@ def part_ready(save, mapname):
         k = env._en_slot(0, place)
         X1 = env._ways_rows(env.route_o)
         X2 = env._ways_rows(env.t_field_o)
+        X3 = env._ways_rows(env.route)
     finally:
         WB.Ways.__init__ = init_
-    C.check(not made, "a hunting seat's rows on both fields made no table in the frame's path ({} made)".format(len(made)))
+    C.check(not made, "a hunting seat's rows on the three fields made no table in the frame's path ({} made)".format(len(made)))
     W1, _ = env._en_tables(env.route_o)
     W2, _ = env._en_tables(env.t_field_o)
-    C.check(np.array_equal(X1.T[X1.en_rows + k], W1.T[X1.en_b[k]]) and np.array_equal(X2.T[X2.en_rows + k], W2.T[X2.en_b[k]]),
+    W3, _ = env._en_tables(env.route)
+    C.check(np.array_equal(X1.T[X1.en_rows + k], W1.T[X1.en_b[k]]) and np.array_equal(X2.T[X2.en_rows + k], W2.T[X2.en_b[k]])
+            and np.array_equal(X3.T[X3.en_rows + k], W3.T[X3.en_b[k]]),
             "the rows added are the tables' rows of the believed place's standing point")
     env.seat_settings["ENEMY_WAY"] = np.zeros_like(np.asarray(env.seat_settings["ENEMY_WAY"]))
     C.check(env.ways_ready() == [], "with ENEMY_WAY off on every seat ways_ready names nothing")

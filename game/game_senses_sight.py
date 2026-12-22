@@ -52,6 +52,8 @@ class GameSensesSightPart:
 
     def _brain_count(self, key, rows):
         """(BRAIN_READ) a reader read these seats: his seats counted, those on the brain"""
+        if not self.training_books:                          # (W-243: a counter of the trainer's readouts)
+            return
         r = np.asarray(rows, np.int64)
         if not len(r) or key not in BRAIN_READERS:
             return

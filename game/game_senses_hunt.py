@@ -32,27 +32,33 @@ class GameSensesHuntPart:
         yaw_rad, pitch_rad = np.radians(self.yaw), np.radians(self.pitch)
         view_dir = np.stack([np.cos(pitch_rad) * np.cos(yaw_rad), np.cos(pitch_rad) * np.sin(yaw_rad), -np.sin(pitch_rad)], 1)
         cone_cos = self.fov()[2][:n_seats]
-        for slot, item in enumerate(item_ids):
-            to_item = self.item_pos[item][None, :] - eye
-            dist = np.linalg.norm(to_item, axis=1) + 1e-6
-            item_dir = (to_item / dist[:, None]).astype(np.float32)
-            facing = np.nonzero(((item_dir * view_dir).sum(1) > cone_cos) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
-            if not len(facing):
-                continue
-            target = np.broadcast_to(self.item_pos[item][None, :], (len(facing), 3))     # (each seat's own trace: SENSE_POINT)
-            seers = facing[self._sense_sees(facing, eye[facing], target, item_dir[facing], dist[facing], BELIEF_SEE)]
-            if not len(seers):
-                continue
-            is_up = items_up[group[seers], slot]
-            respawn_s = float(self.item_def[item][2])
-            since_s = self.sm_bel[seers, slot]
-            self.sm_bel[seers, slot] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
+        # every item at once (W-230: the item-by-item loop's numbers; the sight of every (item, facing seat) in one call, each trace its
+        # own row: game/game_sense_trace.py)
+        ids = np.asarray(item_ids, np.int64)
+        to_item = self.item_pos[ids][:, None, :] - eye[None]                     # items x players x 3
+        dist = np.linalg.norm(to_item, axis=2) + 1e-6
+        item_dir = (to_item / dist[..., None]).astype(np.float32)
+        slot_of, facing = np.nonzero(((item_dir * view_dir[None]).sum(2) > cone_cos[None, :]) & (dist < BELIEF_SEE) & (self.hp > 0)[None, :])
+        if not len(facing):
+            return
+        target = self.item_pos[ids[slot_of]]                 # (each seat's own trace: SENSE_POINT)
+        sees = self._sense_sees(facing, eye[facing], target, item_dir[slot_of, facing], dist[slot_of, facing], BELIEF_SEE)
+        slot_of, seers = slot_of[sees], facing[sees]
+        if not len(seers):
+            return
+        is_up = items_up[group[seers], slot_of]
+        respawn_s = np.array([float(self.item_def[item][2]) for item in item_ids], np.float64).astype(self.sm_bel.dtype)[slot_of]
+        since_s = self.sm_bel[seers, slot_of]
+        self.sm_bel[seers, slot_of] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
     def _sm_facts(self):
         """the small items' places' fixed facts on this map, worked out once a map (from item_pos, item_def, sm_ids and sm_places as
         _setup_items made them; made again when any of the four is another object): (each place's point: its member nearest its
         middle [places, 3], read-only; each place's kind [places]; per place: its first member's item_def entry, each member's respawn
-        seconds, each member's item number)"""
+        seconds, each member's item number; (W-230) the same as flat arrays for _in_small_items' numbers worked out for every place at
+        once: dict(hp [places] the place gives health, cap, amount [places] its first member's, start [places] its first member's index
+        in the members laid end to end, col [members] each member's column of sm_bel, item [members] its item number, respawn [members]
+        its respawn seconds; all read-only))"""
         key = (self.item_pos, self.item_def, self.sm_ids, self.sm_places)
         held = getattr(self, "_sm_facts_held", None)
         if held is not None and all(a is b for a, b in zip(held[0], key)):
@@ -68,7 +74,16 @@ class GameSensesHuntPart:
         kinds.flags.writeable = False
         per_place = tuple((self.item_def[item_ids[members[0]]], tuple(float(self.item_def[item_ids[member]][2]) for member in members),
                            [item_ids[member] for member in members]) for members in places)
-        facts = (place_points, kinds, per_place)
+        flat = dict(hp=np.array([pp[0][0] == "hp" for pp in per_place], bool),
+                    cap=np.array([float(pp[0][3]) for pp in per_place], np.float64),
+                    amount=np.array([float(pp[0][1]) for pp in per_place], np.float64),
+                    start=np.cumsum([0] + [len(members) for members in places[:-1]]).astype(np.int64),
+                    col=np.array([member for members in places for member in members], np.int64),
+                    item=np.array([item_ids[member] for members in places for member in members], np.int64),
+                    respawn=np.array([float(self.item_def[item_ids[member]][2]) for members in places for member in members], np.float64))
+        for v in flat.values():
+            v.flags.writeable = False
+        facts = (place_points, kinds, per_place, flat)
         self._sm_facts_held = (key, facts)                   # (the four objects held with the facts: an object's id is never reused)
         return facts
 
@@ -81,7 +96,7 @@ class GameSensesHuntPart:
             return out
         route = self.route
         seats = np.arange(n_seats)
-        place_points, kinds, per_place = self._sm_facts()     # (a place's point: its member nearest its middle; see _sm_facts)
+        place_points, kinds, per_place, flat = self._sm_facts()   # (a place's point: its member nearest its middle; see _sm_facts)
         if route is not None and self.sm_g0 is None:
             self.sm_g0 = route.add_goals(place_points)
         if route is not None:
@@ -91,26 +106,25 @@ class GameSensesHuntPart:
         else:
             way_s = np.linalg.norm(place_points[:, None, :] - F.pos[None, :, :], axis=2) / 320.0
         order = np.argsort(way_s, axis=0)[:SM_SLOTS]         # slots x players: nearest first
-        is_up = np.zeros((len(places), n_seats), bool)
-        gives = np.zeros((len(places), n_seats), np.float32)
-        for place_idx, members in enumerate(places):
-            (kind, amount, respawn_s, cap, _), member_respawn_s, _ = per_place[place_idx]
-            member_up = np.stack([self.sm_bel[:, member] >= member_respawn_s[j] for j, member in enumerate(members)], 0)
-            is_up[place_idx] = member_up.any(0)
-            own = self.hp if kind == "hp" else self.armor
-            gives[place_idx] = np.minimum(np.maximum(float(cap) - own, 0.0), float(amount) * member_up.sum(0)) / 50.0
-        if SM_PASS:                                          # (SM_PASS, a counter) by the truth, not by what he knows
+        # every place at once (W-230: the place-by-place loop's numbers, each element by the same float32 / float64 operations): a place
+        # is up where any member is believed up; it gives min(cap - his own, amount x the members up) / 50
+        is_hp = flat["hp"][:, None]
+        member_up = self.sm_bel[:, flat["col"]] >= flat["respawn"].astype(self.sm_bel.dtype)[None, :]   # players x members
+        n_up = np.add.reduceat(member_up.astype(np.int64), flat["start"], axis=1).T                   # places x players
+        is_up = n_up > 0
+        own = np.where(is_hp, self.hp[None, :], self.armor[None, :])
+        gives = (np.minimum(np.maximum(flat["cap"].astype(own.dtype)[:, None] - own, 0.0), flat["amount"][:, None] * n_up) / 50.0
+                 ).astype(np.float32)
+        if SM_PASS and self.training_books:                  # (SM_PASS, a counter) by the truth, not by what he knows (W-243: a training
+            #                                                  book: sm_open and sm_took feed the counter alone)
             if self.sm_open is None or self.sm_open.shape != (len(places), n_seats):
                 self.sm_open, self.sm_took = np.zeros((len(places), n_seats), bool), np.zeros((n_seats, len(places)), bool)
             group_size = self._others_arr().shape[1] + 1
             items_up_truth = self.item_up[seats // group_size]
-            gives_truth = np.zeros((len(places), n_seats), np.float32)
-            for place_idx in range(len(places)):
-                (kind, amount, respawn_s, cap, _), _, member_items = per_place[place_idx]
-                own = self.hp[:n_seats] if kind == "hp" else self.armor[:n_seats]
-                gives_truth[place_idx] = np.minimum(
-                    np.maximum(float(cap) - own, 0.0), float(amount) * items_up_truth[:, member_items].sum(1)
-                )
+            n_up_truth = np.add.reduceat(items_up_truth[:, flat["item"]].astype(np.int64), flat["start"], axis=1).T   # places x players
+            own_truth = np.where(is_hp, self.hp[None, :n_seats], self.armor[None, :n_seats])
+            gives_truth = np.minimum(np.maximum(flat["cap"].astype(own_truth.dtype)[:, None] - own_truth, 0.0),
+                                     flat["amount"][:, None] * n_up_truth).astype(np.float32)
             alive = (self.hp[:n_seats] > 0)[None, :]
             new_open = ~self.sm_open & (way_s < 1.0) & (gives_truth > 0) & alive
             took_open = (self.sm_open | new_open) & self.sm_took.T
@@ -119,23 +133,33 @@ class GameSensesHuntPart:
             np.add.at(pass_counts, 5 + kinds, took_open.sum(1))
             self.sm_open = (self.sm_open | new_open) & ~self.sm_took.T & (way_s < 2.0) & alive
             self.sm_took[:] = False
-        for slot in range(order.shape[0]):
-            col = slot * SM_F
-            if slot == SM_SLOTS - 1:                         # the last slot holds a place (fewer places on a map: zero)
-                out[:, col] = 1.0
-                col += 1
-            place = order[slot]
-            out[seats, col + kinds[place]] = 1.0
-            place_point = place_points[place]
-            out[:, col + 5:col + 8] = np.clip(F.rot(place_point - F.pos) / 1000.0, -3, 3)
-            slot_way_s = way_s[place, seats]
-            out[:, col + 8] = np.where(slot_way_s < 1e8, np.minimum(slot_way_s / 10.0, 3.0), 3.0)
-            if route is not None:
-                next_node = route.next[self.sm_g0 + place, node]
-                step_dir = F.rot(np.where((next_node >= 0)[:, None], route.nodes[np.maximum(next_node, 0)], place_point) - F.pos)[:, :2]
-                out[:, col + 9:col + 11] = step_dir / (np.linalg.norm(step_dir, axis=1, keepdims=True) + 1e-6)
-            out[:, col + 11] = is_up[place, seats]
-            out[:, col + 12] = gives[place, seats]
+        # every slot at once (W-230: the slot-by-slot loop's numbers; F.rot's operations on slots x players)
+        n_slots = order.shape[0]
+        slot_ids = np.arange(n_slots)
+        col = slot_ids * SM_F + (slot_ids == SM_SLOTS - 1)   # each slot's first column (the last slot's first holds a place)
+        if n_slots == SM_SLOTS:                              # the last slot holds a place (fewer places on a map: zero)
+            out[:, (SM_SLOTS - 1) * SM_F] = 1.0
+        out[np.broadcast_to(seats, order.shape), col[:, None] + kinds[order]] = 1.0
+        place_point = place_points[order]                    # slots x players x 3
+
+        def rot(v):                                          # (F.rot on slots x players x 3)
+            fwd, left, up = F.yaw_cos * v[..., 0] + F.yaw_sin * v[..., 1], -F.yaw_sin * v[..., 0] + F.yaw_cos * v[..., 1], v[..., 2]
+            r = np.empty(fwd.shape + (3,), np.result_type(fwd, left, up))
+            r[..., 0], r[..., 1], r[..., 2] = fwd, left, up
+            return r
+
+        def put(first, vals):                                # vals slots x players x k into columns col + first ... col + first + k - 1
+            k = vals.shape[2]
+            out[:, ((col + first)[:, None] + np.arange(k)[None, :]).reshape(-1)] = vals.transpose(1, 0, 2).reshape(n_seats, -1)
+        put(5, np.clip(rot(place_point - F.pos[None]) / 1000.0, -3, 3))
+        slot_way_s = way_s[order, seats[None, :]]
+        out[:, col + 8] = np.where(slot_way_s < 1e8, np.minimum(slot_way_s / 10.0, 3.0), 3.0).T
+        if route is not None:
+            next_node = route.next[self.sm_g0 + order, node[None, :]]
+            step_dir = rot(np.where((next_node >= 0)[..., None], route.nodes[np.maximum(next_node, 0)], place_point) - F.pos[None])[..., :2]
+            put(9, step_dir / (np.linalg.norm(step_dir, axis=-1, keepdims=True) + 1e-6))
+        out[:, col + 11] = is_up[order, seats[None, :]].T
+        out[:, col + 12] = gives[order, seats[None, :]].T
         return out
 
     PAD_W = ("RL", "RG", "LG")                               # (3.0g H3) the big three in this order (the item picker's pad inputs, the readouts)
@@ -207,7 +231,8 @@ class GameSensesHuntPart:
         if not self.route_item:
             return
         self._belief_items()
-        self._pad_bel_count()                                # (3.0g H3: his belief of the big three's pads against the truth, counted)
+        if self.training_books:                              # (W-243: a counter of the trainer's readouts)
+            self._pad_bel_count()                            # (3.0g H3: his belief of the big three's pads against the truth, counted)
 
     def _belief_items(self):
         """ITEM_BELIEF: the route items' belief (bel_t) this frame: an item taken heard within earshot, the items' places looked at"""
@@ -238,21 +263,24 @@ class GameSensesHuntPart:
         self.bel_tick += 1
         if self.bel_tick % 4:                                # the look at the items' places: ten times a second
             return
-        for goal, item in enumerate(route_items):
-            to_item = self.item_pos[item][None, :] - eye
-            dist = _norm(to_item, axis=1) + 1e-6
-            item_dir = (to_item / dist[:, None]).astype(np.float32)
-            facing = np.nonzero(((item_dir * view_dir).sum(1) > self.fov()[2][:n_seats]) & (dist < BELIEF_SEE) & (self.hp > 0))[0]
-            if not len(facing):
-                continue
-            target = np.broadcast_to(self.item_pos[item][None, :], (len(facing), 3))     # (each seat's own trace: SENSE_POINT)
-            seers = facing[self._sense_sees(facing, eye[facing], target, item_dir[facing], dist[facing], BELIEF_SEE)]
-            if not len(seers):
-                continue
-            is_up = items_up[group[seers], goal]
-            respawn_s = float(self.item_def[item][2])
-            since_s = self.bel_t[seers, goal]
-            self.bel_t[seers, goal] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
+        # every item at once (W-230: the item-by-item loop's numbers; the sight of every (item, facing seat) in one call, each trace
+        # its own row: game/game_sense_trace.py)
+        to_item = self.item_pos[route_items][:, None, :] - eye[None]             # items x players x 3
+        dist = _norm(to_item, axis=2) + 1e-6
+        item_dir = (to_item / dist[..., None]).astype(np.float32)
+        goal_of, facing = np.nonzero(((item_dir * view_dir[None]).sum(2) > self.fov()[2][:n_seats][None, :]) & (dist < BELIEF_SEE)
+                                     & (self.hp > 0)[None, :])
+        if not len(facing):
+            return
+        target = self.item_pos[route_items[goal_of]]         # (each seat's own trace: SENSE_POINT)
+        sees = self._sense_sees(facing, eye[facing], target, item_dir[goal_of, facing], dist[goal_of, facing], BELIEF_SEE)
+        goal_of, seers = goal_of[sees], facing[sees]
+        if not len(seers):
+            return
+        is_up = items_up[group[seers], goal_of]
+        respawn_s = np.array([float(self.item_def[item][2]) for item in route_items], np.float64).astype(self.bel_t.dtype)[goal_of]
+        since_s = self.bel_t[seers, goal_of]
+        self.bel_t[seers, goal_of] = np.where(is_up, 99.0, np.where(since_s >= respawn_s, respawn_s / 2.0, since_s))
 
     def _v02_init(self, bsp):
         """the memory and the map tables of the inputs of his belief of the enemy"""

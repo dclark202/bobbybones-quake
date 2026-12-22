@@ -14,17 +14,36 @@ server/plugin/) find the bot's plugin by that name.
 He plays with the save's own per-player block, whole: one aim, his own. One brain a map: a map change starts a new one (his memory starts
 over with it); Bobby stands while it builds. His version's name is his run's (server/plugin/ratings.py version_of: duel_gru_3_0d -> 3.0d).
 
-Chat: !help, !maps, !map <name> (botmode's), !note <text>, !mind on|off (the owner).
+Versions (owner 2026-12-19, WORKLOG W-229: "!version <default|rg> where default remains our main line of bots (currently 3.0d) and rg
+is the current rail exploiter"): the server may hold a second save, the rail specialist (BOBBY_SAVE_RG). !version says the one playing
+and the choices; !version default | !version rg switches. Who may: the person in the duel, or anyone while no person plays. When: not
+while a real game counts down or runs (between games, in warmup). A switch ends the session (its events keep the old version), closes
+the brain and starts one with the other save (one brain at a time: the box has one core and little memory); Bobby stands while it
+loads, as at a map change. Each save plays with its own per-player block (the brain reads it from the save; rule 10), and every record
+carries the version playing (bot_version(): the board keeps each version's rating and record apart: ratings' key is the run's). The
+choice stays across map changes and restarts of the game; the server goes back to default once no person has been connected for
+IDLE_DEFAULT_S seconds (nobody on, nobody spectating), and on a restart of the plugin or the container.
+
+Chat: !help, !maps, !map <name> (botmode's), !note <text>, !version [default|rg], !mind on|off (the owner).
 Environment: BOBBY_SAVE (the save, default /save/policy.pt), BOBBY_RUN (its run's name: the version said in the welcome and written in every
 record; without it, the save's folder's name), BOBBY_UPDATED (YYYY-MM-DD, the day the welcome says he was updated; without it, the save's
-file date), DUEL_OPP=bot (the game's own bot fills in with no person), DUEL_BOT_SKILL (5 Nightmare), DUEL_MIND=1 (the mind view's log on
+file date); BOBBY_SAVE_RG, BOBBY_RUN_RG, BOBBY_UPDATED_RG (the same for the rail specialist; without BOBBY_SAVE_RG, or no file there,
+there is one version and !version says so), DUEL_OPP=bot (the game's own bot fills in with no person), DUEL_BOT_SKILL (5 Nightmare), DUEL_MIND=1 (the mind view's log on
 from the start), BOBBY_RECORD=1 (the brain records every frame for the input check), LAB_MAP (the start map), QLX_OWNER (the owner's Steam
 id, given at the container's start; never in the repository).
 
 Every frame on which he played: the whole frame hook's time, his inputs' (observe) and the network's go to timing.txt in the data folder,
 a line every 2,400 such frames (a minute), in the first repository's format (its plugins/duelbot.py time_note), with the plugin's own
-garbage collections since. The plugin's live objects are moved out of the collector's sight once a brain is ready (gc.freeze, as the
-first repository's servers did with DUEL_GC_FREEZE=1); the brain does the same with its game (server/brain.py)."""
+garbage collections since, then (2026-12-19) the time between the hook's calls (a late server frame from any cause) and the brain's frame,
+its wall time against its CPU time (time_note). A played frame whose hook took, or came, over 50 ms after the last is said in duelbot.log
+(at most one line every 2 s). The plugin's live objects are moved out of the collector's sight where no frame of his is played: at the
+plugin's load, at a map's load and at a version switch (gc_settle; gc.freeze, as the first repository's servers did with DUEL_GC_FREEZE=1);
+the brain does the same with its game before it says ready (server/brain.py). Nothing of a brain's load is in a played frame: the brain
+makes and checks its network's trace and the map file check before it says ready, and the frame on which it becomes ready plays nothing
+(brain_frame); one brain at a time (a map's load and a version switch close the playing one at once).
+
+live.json in the data folder (live_note): the server's state for the box's maintenance jobs (idle, a person in warmup, a real game on),
+rewritten every 5 s and on each change (the owner, 2026-12-19: maintenance waits until a match is over)."""
 import gc
 import importlib
 import json
@@ -37,7 +56,6 @@ import subprocess
 import sys
 import threading
 import time
-import zipfile
 
 import minqlx
 
@@ -57,8 +75,10 @@ PY = "/usr/local/bin/python3.12"                            # the pinned interpr
 BRAIN = "/qlbot2/server/brain.py"
 SAVE = os.environ.get("BOBBY_SAVE", "/save/policy.pt")
 RUN = os.environ.get("BOBBY_RUN", "").strip()
+IDLE_DEFAULT_S = 120.0                                       # (versions) no person connected this long: back to the default version
 MAPS = ("bloodrun", "aerowalk", "lostworld", "sinister", "furiousheights", "battleforged", "campgrounds", "hektik", "toxicity", "cure")
 QLNUM = {"rl": 5, "rg": 7, "lg": 6, "mg": 2, "sg": 3, "gl": 4, "pg": 8, "hmg": 14, "g": 1}
+NAME_OF_QL = {v: k for k, v in QLNUM.items()}                # the game's weapon number -> its name
 WEAPON_NAMES = ("rl", "rg", "lg", "mg", "sg", "gl", "pg", "hmg", "g")
 BOT_NAMES = ("BobbyBones", "Mr Skeleton", "THE JUGGERNAUT", "Dr Evil")
 SCHEMA = 3
@@ -70,6 +90,9 @@ FRAME_COLS = ["t", "server_ms", "drill"] + ["b_" + c for c in _P] + ["o_" + c fo
 AFTER_GAME = 90.0
 MONTHS = ("Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec.")
 TIMING_EVERY = 2400                                          # frames a line of timing.txt (a minute)
+LATE_MS = 50.0                                               # (timing.txt, the frames' log) a frame hook called this long after the last: a late frame
+LIVE_EVERY = 5.0                                             # (live.json) seconds between its writes when nothing changes
+EVENTS_FLUSH = 20                                            # a session's events.jsonl is flushed every this many lines, and once a second
 
 
 def pct(v, q):
@@ -89,13 +112,31 @@ def is_bobby(p):
     return is_bot(p) and any(n in p.clean_name for n in BOT_NAMES)
 
 
-class Brain:
-    """the brain process for one map (server/brain.py): started at once, ready when it says so"""
+def versions_from_env(env=None):
+    """the versions this server holds: {"default": ..., ["rg": ...]}, each dict(save, run, updated, what). default: BOBBY_SAVE, BOBBY_RUN,
+    BOBBY_UPDATED; rg (the rail specialist): BOBBY_SAVE_RG, BOBBY_RUN_RG, BOBBY_UPDATED_RG, offered only when its save is a file"""
+    env = os.environ if env is None else env
+    out = {"default": dict(save=env.get("BOBBY_SAVE", "/save/policy.pt"), run=env.get("BOBBY_RUN", "").strip(),
+                           updated=env.get("BOBBY_UPDATED", "").strip(), what="our main bot")}
+    rg = env.get("BOBBY_SAVE_RG", "").strip()
+    if rg and os.path.isfile(rg):
+        out["rg"] = dict(save=rg, run=env.get("BOBBY_RUN_RG", "").strip(), updated=env.get("BOBBY_UPDATED_RG", "").strip(),
+                         what="a rail specialist")
+    return out
 
-    def __init__(self, mapname, mind, log):
-        self.map, self.log = mapname, log
+
+def run_of(v):
+    """a version's run: BOBBY_RUN(_RG), else its save's folder's name (as server/seat.py names a run)"""
+    return v["run"] or os.path.basename(os.path.dirname(os.path.abspath(v["save"])))
+
+
+class Brain:
+    """the brain process for one map (server/brain.py) with one save (and its run's name): started at once, ready when it says so"""
+
+    def __init__(self, mapname, mind, log, save=SAVE, run=RUN):
+        self.map, self.log, self.save, self.run = mapname, log, save, run
         self.desc, self.failed, self.t0 = None, None, time.time()
-        args = [PY, "-u", BRAIN, "--save", SAVE, "--map", mapname, "--data", D] + (["--run", RUN] if RUN else [])
+        args = [PY, "-u", BRAIN, "--save", save, "--map", mapname, "--data", D] + (["--run", run] if run else [])
         if os.environ.get("BOBBY_RECORD", "") == "1":
             args.append("--record")
         if mind:
@@ -106,7 +147,8 @@ class Brain:
         env.pop("LD_LIBRARY_PATH", None)
         env.pop("LD_PRELOAD", None)                         # (the game server's own: minqlx)
         self.err = open(os.path.join(D, "brain_{}.log".format(mapname)), "a")
-        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env, cwd="/qlbot2")
+        self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env,
+                                     cwd=os.path.dirname(os.path.dirname(BRAIN)))   # (/qlbot2 in the image)
 
     def poll(self):
         """True once ready; the reply read without waiting"""
@@ -198,10 +240,17 @@ class duelbot(minqlx.Plugin):
         self.add_hook("game_end", self.on_game_end)
         self.add_hook("stats", self.on_stats)
         self.add_hook("unload", self.on_unload)
+        self.add_hook("player_connect", self.on_roster_change)
+        self.add_hook("player_disconnect", self.on_roster_change)
+        self.add_hook("team_switch", self.on_roster_change)
         self.add_command("help", self.cmd_help, 0)
         self.add_command("maps", self.cmd_maps, 0)
         self.add_command("note", self.cmd_note, 0, usage="<anything you noticed>")
         self.add_command("mind", self.cmd_mind, 5, usage="<on|off>")
+        self.add_command("version", self.cmd_version, 0, usage="[default|rg]")
+        self.versions = versions_from_env()                  # (versions) what this server holds; the one playing; when a person was last on
+        self.choice, self.person_t, self.idle_check = "default", time.time(), 0.0
+        self.switched = None                                 # (versions) a switch's version name, said in the chat once its brain is ready
         self.ready, self.P, self.room, self.desc = False, None, None, None
         self.brain, self.next_brain = None, None
         self.mind_on = os.environ.get("DUEL_MIND", "") == "1"
@@ -217,14 +266,26 @@ class duelbot(minqlx.Plugin):
         self.next_summary = time.time() + 60
         self.err_t, self.brain_errs, self.autohop_next = 0.0, 0, 0.0
         self.t_rows, self.t_frame = [], None                 # (timing.txt) the frames since the last line; this frame's (inputs, network) ms
+        self.frame_no, self.gs = 0, (-1, None)              # (game_state_now) the frames played through; the game's state read on which one
+        self.t_call, self.slow_t = None, 0.0                 # (timing.txt) when the frame hook was last called; (duelbot.log) the last slow frame's line
+        self.live = dict(state=None, since=0.0, ended=0.0, t=0.0, start=0.0)   # (live.json) the server's state for the maintenance jobs
         self.gc_n = [0.0, [0, 0, 0], 0.0, 0.0]               # (timing.txt) a collection's start, collections by generation, the longest, the total ms
+        self.events_f, self.events_n = None, 0               # (the session's events.jsonl, kept open) its file, lines not flushed yet
+        self.roster_l, self.roster_t = None, 0.0             # (roster()) the players, when they were read (None: read them again)
+        self.cv, self.cv_t = {}, 0.0                         # (cvars()) mapname, timelimit and g_overtime, when they were read
+        self.reads = None                                    # (snapshot -> log_frame) what this frame read of the game
         gc.callbacks.append(self.gc_cb)
-        self.log("plugin loaded: qlbot2 server/, save {}, run {}".format(SAVE, RUN or "(the save's folder)"))
+        self.log("plugin loaded: qlbot2 server/, save {}, run {}; versions: {}".format(
+            SAVE, RUN or "(the save's folder)", ", ".join("{} {} ({})".format(k, v["save"], run_of(v)) for k, v in self.versions.items())))
+        if os.environ.get("BOBBY_SAVE_RG", "").strip() and "rg" not in self.versions:
+            self.log("versions: BOBBY_SAVE_RG {} is not a file: one version only".format(os.environ.get("BOBBY_SAVE_RG")))
+        self.gc_settle("the plugin's load")
 
     # ------------------------------------------------------------------ what the other plugins read (ladder, banter, botmode)
     def run_name(self):
-        """the save's run: as the brain read it (BOBBY_RUN, else the save's folder), before a brain is ready BOBBY_RUN"""
-        return str((self.desc or {}).get("run") or RUN)
+        """the run of the version playing: as its brain read it (BOBBY_RUN(_RG), else the save's folder), before a brain is ready the
+        version's own (run_of)"""
+        return str((self.desc or {}).get("run") or run_of(self.versions[self.choice]))
 
     def bot_version(self):
         """his version's name, from his run's (the board's rule, ratings.version_of: duel_gru_3_0d -> 3.0d); "" while no run is known"""
@@ -234,11 +295,12 @@ class duelbot(minqlx.Plugin):
     def bot_updated(self):
         """the day he was put on this server, as "9 Dec. 2026": BOBBY_UPDATED (YYYY-MM-DD) if the server sets it, else the save's file date"""
         try:
-            d = os.environ.get("BOBBY_UPDATED", "").strip()
+            v = self.versions[self.choice]
+            d = v["updated"]
             if d:
                 y, mo, da = (int(x) for x in d[:10].split("-"))
             else:
-                t = time.localtime(os.path.getmtime(SAVE))
+                t = time.localtime(os.path.getmtime(v["save"]))
                 y, mo, da = t.tm_year, t.tm_mon, t.tm_mday
             return "{} {} {}".format(da, MONTHS[mo - 1], y)
         except Exception:                                    # noqa: BLE001 - no date: the line goes without it
@@ -253,28 +315,91 @@ class duelbot(minqlx.Plugin):
             pass
 
     def record(self, **rec):
+        """an event line: to the session's events.jsonl (kept open, flushed every EVENTS_FLUSH lines, once a second (housekeeping) and
+        when the session ends), outside a session to duel_live.jsonl"""
         rec["t"] = round(time.time(), 2)
-        rec["map"] = (minqlx.get_cvar("mapname") or "").lower()
-        path = os.path.join(self.sess, "events.jsonl") if self.sess else os.path.join(D, "duel_live.jsonl")
+        rec["map"] = self.cvars()["mapname"]
+        line = json.dumps(rec) + "\n"
         try:
-            with open(path, "a") as f:
-                f.write(json.dumps(rec) + "\n")
+            if self.sess:
+                if self.events_f is None:
+                    self.events_f = open(os.path.join(self.sess, "events.jsonl"), "a")
+                self.events_f.write(line)
+                self.events_n += 1
+                if self.events_n >= EVENTS_FLUSH:
+                    self.events_f.flush()
+                    self.events_n = 0
+            else:
+                with open(os.path.join(D, "duel_live.jsonl"), "a") as f:
+                    f.write(line)
         except OSError:
             pass
+
+    def flush_events(self, close=False):
+        f = self.events_f
+        if f is None:
+            return
+        try:
+            if close:
+                f.close()
+            elif self.events_n:
+                f.flush()
+        except (OSError, ValueError):
+            pass
+        self.events_n = 0
+        if close:
+            self.events_f = None
+
+    # ------------------------------------------------------------------ what is read of the game less often than every frame
+    def roster(self, fresh=False):
+        """the players (minqlx's Player objects), read again once a second, after a connect, a disconnect, a team change or a load, after
+        a command of this plugin that adds, moves or kicks one, or when asked (fresh); a player's state and stats are read live from them"""
+        now = time.time()
+        if fresh or self.roster_l is None or now - self.roster_t >= 1.0:
+            self.roster_l, self.roster_t = self.players(), now
+        return self.roster_l
+
+    def on_roster_change(self, *args):
+        self.roster_l = None
+
+    def console(self, cmd):
+        """a console command that may add, move or kick a player: the roster is read again"""
+        minqlx.console_command(cmd)
+        self.roster_l = None
+
+    def cvars(self, fresh=False):
+        """the map's name, the time limit (s) and the overtime (s): read once a second, at a map's load and a game's start, and when this
+        plugin sets the time limit. Each read also flushes the session's events (record())"""
+        now = time.time()
+        if fresh or not self.cv or now - self.cv_t >= 1.0:
+            def cv(name, scale=1.0):
+                try:
+                    return max(0.0, float(minqlx.get_cvar(name) or 0) * scale)
+                except (TypeError, ValueError):
+                    return 0.0
+            self.cv = dict(mapname=(minqlx.get_cvar("mapname") or "").lower(), timelimit_s=cv("timelimit", 60.0) or 600.0,
+                           overtime_s=cv("g_overtime"))
+            self.cv_t = now
+            self.flush_events()
+        return self.cv
 
     # ------------------------------------------------------------------ the brain
     def start_brain(self, mapname):
         """a brain for this map, started now; it takes over once ready"""
         if self.next_brain is not None:
             self.next_brain.close()
-        self.next_brain = Brain(mapname, self.mind_on, self.log)
-        self.log("brain starting: map {}".format(mapname))
+        v = self.versions[self.choice]
+        self.next_brain = Brain(mapname, self.mind_on, self.log, save=v["save"], run=v["run"])
+        self.log("brain starting: map {}, version {} ({})".format(mapname, self.choice, v["save"]))
 
     def brain_frame(self):
-        """the brain's turn-over: a brain that has become ready takes the place of the one before"""
+        """the brain's turn-over: a brain that has become ready takes the place of the one before -> True on the frame it did (that frame
+        plays nothing: frame() returns, Bobby standing; his first frame is the next one). Everything of a load is the brain's, done before
+        it says ready (server/brain.py: the trace made and checked, the map file check); the plugin's collector settles where no frame is
+        played (gc_settle: the plugin's load, a map's load, a version switch)"""
         nb = self.next_brain
         if nb is None:
-            return
+            return False
         if nb.poll():
             old, self.brain, self.next_brain = self.brain, nb, None
             if old is not None:
@@ -285,24 +410,26 @@ class duelbot(minqlx.Plugin):
             self.ready = True
             self.new_session = True                          # (a new brain: a new memory, said to it with the first frame)
             self.log("brain ready in {:.1f} s: {}".format(time.time() - nb.t0, json.dumps({k: v for k, v in d.items() if k != "block_alike"})))
-            self.check_bsp(d)
-            self.gc_settle()
-        elif nb.failed is not None:
+            self.log(self.map_check_line(d))
+            if self.switched:
+                self.msg("^2{}^7 is ready.".format(self.switched))
+                self.switched = None
+            return True
+        if nb.failed is not None:
             self.log("brain failed: {}".format(nb.failed))
             self.next_brain = None
             nb.close()
+        return False
 
-    def check_bsp(self, d):
-        """the real game's map file against the one his game is built from (sha256)"""
-        try:
-            mapname = d.get("map")
-            data = zipfile.ZipFile("/ql/baseq3/pak00.pk3").read("maps/{}.bsp".format(mapname))
-            import hashlib
-            h = hashlib.sha256(data).hexdigest()
-            self.log("map file check {}: the game's {} his game's {}: {}".format(mapname, h[:16], str(d.get("bsp_sha256"))[:16],
-                                                                               "same" if h == d.get("bsp_sha256") else "DIFFERENT"))
-        except Exception as e:                               # noqa: BLE001
-            self.log("map file check: {!r}".format(e))
+    @staticmethod
+    def map_check_line(d):
+        """the map file check's line: the real game's map file against the one his game is built from (sha256), as the brain found them
+        in its load (server/brain.py map_check)"""
+        mc = d.get("map_check") or {}
+        if "game" not in mc:
+            return "map file check: {}".format(mc.get("error", "not made"))
+        return "map file check {}: the game's {} his game's {}: {}".format(d.get("map"), str(mc["game"])[:16], str(mc.get("his"))[:16],
+                                                                          "same" if mc.get("same") else "DIFFERENT")
 
     # ------------------------------------------------------------------ commands
     HELP = ["^3What I can do:^7 I learned to play from scratch in a simulator, with human limits on my eyes and hands: movement, aim, "
@@ -322,11 +449,33 @@ class duelbot(minqlx.Plugin):
         lad = minqlx.Plugin._loaded_plugins.get("ladder")    # the leaderboard, where it is loaded (server/plugin/ladder.py)
         if lad is not None:
             player.tell(lad.HELP)
+        ch = self.choices_line()
+        if ch:
+            player.tell(ch)
 
     def version_line(self):
-        """the welcome's last line, as "Current bot version: 3.0d (last updated 9 Dec. 2026)" """
+        """the welcome's version line, as "Current bot version: 3.0d (last updated 9 Dec. 2026)"; the rail specialist's says what he is:
+        "Current bot version: ex_3.0_2, a rail specialist (last updated 18 Dec. 2026)" """
         up = self.bot_updated()
-        return "^3Current bot version:^7 ^2{}^7{}".format(self.bot_version() or "unknown", " (last updated ^5{}^7)".format(up) if up else "")
+        what = ", {}".format(self.versions[self.choice]["what"]) if self.choice != "default" else ""
+        return "^3Current bot version:^7 ^2{}^7{}{}".format(self.bot_version() or "unknown", what,
+                                                            " (last updated ^5{}^7)".format(up) if up else "")
+
+    def name_of(self, key):
+        """a version's name as the board shows it (ratings.version_of of its run)"""
+        return _ra.version_of(run_of(self.versions[key]))
+
+    def choices_line(self):
+        """(versions) the line that offers the other version, or None when the server holds one: under default "Want a rail specialist?
+        !version rg (ex_3.0_2); !version default (3.0d) for our main bot. Switch between games."; under rg "Back to our main bot: !version
+        default (3.0d). !version rg (ex_3.0_2) is the rail specialist. Switch between games." """
+        if len(self.versions) < 2:
+            return None
+        if self.choice == "rg":
+            return "^3Back to our main bot:^7 ^2!version default^7 ({}). ^2!version rg^7 ({}) is the rail specialist. Switch between games.".format(
+                self.name_of("default"), self.name_of("rg"))
+        return "^3Want a rail specialist?^7 ^2!version rg^7 ({}); ^2!version default^7 ({}) for our main bot. Switch between games.".format(
+            self.name_of("rg"), self.name_of("default"))
 
     def welcome(self, player):
         """what a person reads on joining (the public server's welcome, first repository c4a9827 on_player_loaded, without its aim,
@@ -339,6 +488,9 @@ class duelbot(minqlx.Plugin):
             except Exception as e:                           # noqa: BLE001 - the rest of the welcome still goes
                 self.log("welcome: ladder {!r}".format(e))
         out += [self.PROJECT, self.DISCORD, self.version_line()]
+        ch = self.choices_line()
+        if ch:
+            out.append(ch)
         return out
 
     def cmd_maps(self, player, msg, channel):
@@ -350,6 +502,109 @@ class duelbot(minqlx.Plugin):
         self.record(event="note", text=" ".join(msg[1:]), state=self.last, **self.score)
         player.tell("noted")
 
+    # ------------------------------------------------------------------ versions (!version)
+    def cmd_version(self, player, msg, channel):
+        """!version: the version playing and the choices; !version <default|rg>: switch (may_switch's rules)"""
+        arg = msg[1].lower().strip() if len(msg) > 1 else ""
+        now_ = "^3Bot version now:^7 ^2{}^7 ({}).".format(self.bot_version() or self.name_of(self.choice),
+                                                        self.versions[self.choice]["what"])
+        if len(self.versions) < 2:
+            player.tell(now_ + " It is the only version on this server.")
+            return minqlx.RET_STOP_ALL
+        if not arg:
+            player.tell(now_ + " Choices: ^2!version default^7 ({}, our main bot), ^2!version rg^7 ({}, a rail specialist).".format(
+                self.name_of("default"), self.name_of("rg")))
+            return minqlx.RET_STOP_ALL
+        if arg not in self.versions:
+            player.tell("Usage: ^2!version default^7 or ^2!version rg^7 (now: {})".format(self.choice))
+            return minqlx.RET_STOP_ALL
+        why = self.may_switch(player)
+        if why:
+            player.tell(why)
+            return minqlx.RET_STOP_ALL
+        if arg == self.choice:
+            player.tell("^2{}^7 is playing already.".format(self.name_of(arg)))
+            return minqlx.RET_STOP_ALL
+        self.switch(arg)
+        self.msg("^3{} switched Bobby to ^2{}^7 ({}): he stands still while it loads.".format(
+            player.clean_name, self.name_of(arg), self.versions[arg]["what"]))
+        return minqlx.RET_STOP_ALL
+
+    def may_switch(self, player):
+        """None when player may switch the version now, else the line that says why not: only between games (a real game counting down
+        or running, or F3's start under way, refuses), and only the person in the duel, or anyone while no person plays"""
+        state = self.game.state if self.game is not None else None
+        if state in ("countdown", "in_progress") or self.go_f3:
+            return "^3Switch versions between games^7 (in warmup): a game is on now."
+        playing = [p for p in self.roster(fresh=True) if not is_bot(p) and p.team in ("free", "red", "blue")]
+        if playing and player.id not in [p.id for p in playing]:
+            return "^3Only the player in the duel can switch versions^7 (anyone can while nobody plays)."
+        return None
+
+    def switch(self, key):
+        """the version key plays from now: the session under the old one ended, its brain closed (one brain at a time), and a brain of
+        the new save started by the frame (setup), Bobby standing while it loads"""
+        old = self.choice
+        self.end_session()                                   # (its end line carries the old version)
+        self.choice = key
+        for b in (self.next_brain, self.brain):
+            if b is not None:
+                b.close()
+        self.next_brain = self.brain = None
+        self.desc, self.ready, self.setup_map = None, False, None
+        self.gc_settle("a version switch")                   # (Bobby stands from here until the new brain is ready: no frame of his)
+        self.switched = self.name_of(key)
+        self.next_check = 0.0
+        self.person_t = time.time()                          # (the idle clock counts from the switch: one made with nobody on, by the
+        #                                                      server's console, stays IDLE_DEFAULT_S like any other)
+        self.log("version {} -> {} ({})".format(old, key, self.versions[key]["save"]))
+
+    def idle_frame(self, now):
+        """(once a second) no person connected for IDLE_DEFAULT_S seconds (nobody on, nobody spectating): the default version again"""
+        if any(not is_bot(p) for p in self.roster()):
+            self.person_t = now
+        elif self.choice != "default" and now - self.person_t > IDLE_DEFAULT_S:
+            self.log("versions: nobody on for {:.0f} s: back to default".format(now - self.person_t))
+            self.switch("default")
+            self.switched = None
+
+    def game_state_now(self, fresh=False):
+        """the game's state (minqlx.Game, its configstring), read once a frame (the frame's own and live_note's), and again after this
+        frame's own command (fresh)"""
+        if fresh or self.gs[0] != self.frame_no:
+            g_ = self.game
+            self.gs = (self.frame_no, g_.state if g_ is not None else None)
+        return self.gs[1]
+
+    def live_note(self, now, mapname, force=False):
+        """(once a second, and at a real game's start and end) the server's state for the box's maintenance jobs (the owner, 2026-12-19:
+        "the actual match that people play needs to run as smoothly as possible"): live.json in the data folder, rewritten whole (a
+        new file renamed over it) on each change of state and every LIVE_EVERY seconds: {t: when written, state, since: when the state
+        began, ended: when a real game last ended (0: none since the plugin's load), map}. state: "game" while a real game counts down
+        or runs (or F3's start is under way; a game ended since it began is not on), "warmup" while a person plays outside one (in the
+        duel: free, red or blue), else "idle". The jobs read it through the box's live_gate.sh (a file older than 60 s is idle)"""
+        L = self.live
+        try:
+            st = self.game_state_now(fresh=force)            # (a game's start or end, its hook: read now)
+        except Exception:                                    # noqa: BLE001 - no game (a map loading): not a real game
+            st = None
+        game_on = bool(self.go_f3) or st == "countdown" or (st == "in_progress" and not L["ended"] > L["start"])
+        people = any(not is_bot(p) and p.team in ("free", "red", "blue") for p in self.roster())
+        state = "game" if game_on else "warmup" if people else "idle"
+        if state != L["state"]:
+            L["state"], L["since"] = state, now
+            force = True
+        if not force and now - L["t"] < LIVE_EVERY:
+            return
+        L["t"] = now
+        try:
+            path = os.path.join(D, "live.json")
+            with open(path + ".tmp", "w") as f:
+                json.dump(dict(t=round(now, 1), state=state, since=round(L["since"], 1), ended=round(L["ended"], 1), map=mapname), f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+
     def cmd_mind(self, player, msg, channel):
         on = len(msg) < 2 or msg[1].lower() not in ("off", "0", "stop")
         self.mind_on = on
@@ -359,13 +614,15 @@ class duelbot(minqlx.Plugin):
 
     # ------------------------------------------------------------------ hooks
     def on_player_loaded(self, player):
+        self.roster_l = None
         if not is_bot(player):
             for line in self.welcome(player):
                 player.tell(line)
 
     def on_unload(self, plugin):
-        """(a reload of the plugin) its garbage collector's counter goes with it"""
+        """(a reload of the plugin) its garbage collector's counter goes with it; the session's events written out"""
         if plugin == self or getattr(plugin, "name", plugin) == "duelbot":
+            self.flush_events(close=True)
             try:
                 gc.callbacks.remove(self.gc_cb)
             except ValueError:
@@ -399,18 +656,24 @@ class duelbot(minqlx.Plugin):
             self.real_game = True
             self.go_f3 = time.time()
             self.set_cvar("timelimit", "10")
+            self.cvars(fresh=True)
 
     def on_game_start(self, data):
+        self.cvars(fresh=True)
         self.ready_ids = set()
         self.new_game = True
         self.game_t0 = time.time()
         self.game_over_t = 0.0
+        self.live["start"] = self.game_t0
+        self.live_note(self.game_t0, self.cvars()["mapname"], force=True)
 
     def on_game_end(self, data):
         if self.real_game and not (isinstance(data, dict) and data.get("ABORTED")):
             self.game_over_t = time.time()
             self.vote_map_ok = True
         self.real_game = False
+        self.live["ended"] = time.time()                     # (live.json: the match is over, the maintenance may run)
+        self.live_note(self.live["ended"], self.cvars()["mapname"], force=True)
 
     def on_stats(self, stats):
         try:
@@ -431,12 +694,16 @@ class duelbot(minqlx.Plugin):
 
     def on_map(self, mapname, factory):
         self.end_session()
+        self.cvars(fresh=True)
+        self.roster_l = None
         self.ready = False
         self.alive = {}
         self.game_over_t, self.go_f3 = 0.0, 0.0
-        if self.next_brain is not None:
-            self.next_brain.close()
-            self.next_brain = None
+        for b in (self.next_brain, self.brain):             # (one brain at a time, as a version switch: the playing one closed now, not
+            if b is not None:                                # when the next is ready; the box has one core and 2 GB)
+                b.close()
+        self.next_brain = self.brain = None
+        self.gc_settle("a map's load")                       # (inside the engine's own map load: no frame is played)
 
     def after_game(self, now):
         return now - self.game_over_t < AFTER_GAME
@@ -444,6 +711,8 @@ class duelbot(minqlx.Plugin):
     # ------------------------------------------------------------------ the frame
     def on_frame(self):
         t0_ = time.perf_counter()
+        gap = None if self.t_call is None else 1000.0 * (t0_ - self.t_call)   # (since the last call of the hook: the server's frame as it came)
+        self.t_call = t0_
         self.t_frame = None
         try:
             self.frame()
@@ -453,7 +722,13 @@ class duelbot(minqlx.Plugin):
                 import traceback
                 self.log("frame error: {!r} | {}".format(e, " | ".join(l_.strip() for l_ in traceback.format_exc().splitlines()[-6:-1])))
         if self.t_frame is not None:
-            self.time_note(1000.0 * (time.perf_counter() - t0_), *self.t_frame)
+            total = 1000.0 * (time.perf_counter() - t0_)
+            self.time_note(total, *self.t_frame[:4], gap if gap is not None else 0.0)
+            if (total > LATE_MS or (gap or 0.0) > LATE_MS) and t0_ - self.slow_t > 2.0:
+                self.slow_t = t0_                            # (at most one line every 2 s)
+                ins, net, wall, cpu, first = self.t_frame
+                self.log("slow frame: the hook {:.1f} ms, {:.1f} ms after the last call; the brain {:.1f} ms ({:.1f} ms of its CPU; inputs {:.1f}, "
+                         "network {:.1f}){}".format(total, gap or 0.0, wall, cpu, ins, net, first))
 
     # ------------------------------------------------------------------ the frame's time (timing.txt) and the garbage collector
     def gc_cb(self, phase, info):
@@ -465,14 +740,19 @@ class duelbot(minqlx.Plugin):
             c[1][info["generation"]] += 1
             c[2], c[3] = max(c[2], ms), c[3] + ms
 
-    def gc_settle(self):
-        """a brain is ready: the last map's objects let back (gc.unfreeze) and collected, then what is alive moved out of the collector's
-        sight (gc.freeze), so that a full collection inside a frame looks only at what was made since"""
+    def gc_settle(self, why):
+        """(the plugin's load, a map's load, a version switch: where no frame of his is played) the objects of before let back
+        (gc.unfreeze) and collected, then what is alive moved out of the collector's sight (gc.freeze), so that a full collection inside a
+        frame looks only at what was made since. Its own collections are not counted in timing.txt's gc figures (those are the played
+        frames')"""
+        c = self.gc_n
+        kept = (list(c[1]), c[2], c[3])
         t_ = time.perf_counter()
         gc.unfreeze()
         gc.collect()
         gc.freeze()
-        self.log("gc: {} objects frozen after the load ({:.0f} ms)".format(gc.get_freeze_count(), (time.perf_counter() - t_) * 1000.0))
+        c[1], c[2], c[3] = kept
+        self.log("gc: {} objects frozen at {} ({:.0f} ms)".format(gc.get_freeze_count(), why, (time.perf_counter() - t_) * 1000.0))
 
     def gc_note(self):
         """the collections since the last timing line: counts by generation, the longest and the total, in ms"""
@@ -481,30 +761,39 @@ class duelbot(minqlx.Plugin):
         c[1], c[2], c[3] = [0, 0, 0], 0.0, 0.0
         return s
 
-    def time_note(self, total, inputs, network):
-        """a frame on which he played: the whole frame hook's time, his inputs' (the brain's observe) and the network's, in ms. Every
-        TIMING_EVERY such frames a line to timing.txt in the first repository's format (plugins/duelbot.py time_note at c4a9827): the
-        median, 90th and 99th percentiles and the longest of the frame, its shares over 15 and 25 ms, the median and 99th percentile of the
-        inputs and of the network, then the plugin's garbage collections since"""
+    def time_note(self, total, inputs, network, wall, cpu, gap):
+        """a frame on which he played: the whole frame hook's time, his inputs' (the brain's observe) and the network's, the brain's frame
+        (its wall time and its thread's CPU time over it) and the time since the hook's last call (the server's frame as it came: 25 ms
+        on time; a late frame from any cause, the engine, another plugin, the box), in ms. Every TIMING_EVERY such frames a line to
+        timing.txt in the first repository's format (plugins/duelbot.py time_note at c4a9827): the median, 90th and 99th percentiles and
+        the longest of the frame, its shares over 15 and 25 ms, the median and 99th percentile of the inputs and of the network, then the
+        plugin's garbage collections since; then (2026-12-19, after the old fields) the time between calls: median, 99th percentile,
+        longest and the count over LATE_MS (50 ms); the brain's frame: its wall time's median, 99th percentile and longest, its CPU time's
+        median and 99th percentile, and its wall time beyond its CPU time (the brain off the processor: preempted, the box's other work,
+        the host's steal; not slow code), 99th percentile and longest"""
         T = self.t_rows
-        T.append((total, inputs, network))
+        T.append((total, inputs, network, wall, cpu, gap, wall - cpu))
         if len(T) < TIMING_EVERY:
             return
         self.t_rows = []
-        fr, ins, net = (sorted(r[k] for r in T) for k in range(3))
+        fr, ins, net, wl, cp, gp, off = (sorted(r[k] for r in T) for k in range(7))
         try:
             with open(os.path.join(D, "timing.txt"), "a") as f:
                 f.write("{} {} bobbys {} frames | frame median {:.2f} p90 {:.2f} p99 {:.2f} max {:.2f}, over 15 ms {:.1%}, over 25 ms {:.1%} | "
-                        "inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}{}\n".format(
+                        "inputs median {:.2f} p99 {:.2f} | network median {:.2f} p99 {:.2f}{} | between calls median {:.2f} p99 {:.2f} max "
+                        "{:.2f}, over {:.0f} ms {} | brain wall median {:.2f} p99 {:.2f} max {:.2f}, cpu median {:.2f} p99 {:.2f}, off the "
+                        "processor p99 {:.2f} max {:.2f}\n".format(
                             time.strftime("%H:%M:%S"), 1, len(fr), pct(fr, 50), pct(fr, 90), pct(fr, 99), fr[-1],
                             sum(1 for v in fr if v > 15.0) / len(fr), sum(1 for v in fr if v > 25.0) / len(fr),
-                            pct(ins, 50), pct(ins, 99), pct(net, 50), pct(net, 99), self.gc_note()))
+                            pct(ins, 50), pct(ins, 99), pct(net, 50), pct(net, 99), self.gc_note(),
+                            pct(gp, 50), pct(gp, 99), gp[-1], LATE_MS, sum(1 for v in gp if v > LATE_MS),
+                            pct(wl, 50), pct(wl, 99), wl[-1], pct(cp, 50), pct(cp, 99), pct(off, 99), off[-1]))
         except OSError:
             pass
 
     def cast(self):
         bobby, human, filler = None, None, None
-        for p in sorted(self.players(), key=lambda q: q.id):
+        for p in sorted(self.roster(), key=lambda q: q.id):
             if p.team == "spectator":
                 continue
             if is_bot(p):
@@ -513,7 +802,7 @@ class duelbot(minqlx.Plugin):
                         bobby = p
                     elif time.time() > self.next_check:
                         self.next_check = time.time() + 3
-                        minqlx.console_command("clientkick {}".format(p.id))
+                        self.console("clientkick {}".format(p.id))
                 else:
                     filler = p
             elif human is None:
@@ -532,12 +821,19 @@ class duelbot(minqlx.Plugin):
 
     def frame(self):
         now = time.time()
-        mapname = (minqlx.get_cvar("mapname") or "").lower()
-        self.brain_frame()
-        if not self.ready or getattr(self, "setup_map", None) != mapname:
-            for p in self.players():
+        self.frame_no += 1                                   # (game_state_now: the game's state read anew this frame)
+        mapname = self.cvars()["mapname"]
+        turned = self.brain_frame()
+        if now > self.idle_check:
+            self.idle_check = now + 1.0
+            self.idle_frame(now)
+            self.live_note(now, mapname)
+        if turned or not self.ready or getattr(self, "setup_map", None) != mapname:
+            for p in self.roster():
                 if is_bobby(p):
                     minqlx.set_bot_input(p.id, 0, 0, 0, 0, 0, 0.0, 0.0)
+            if turned:                                       # (the frame a brain became ready on: he stands, his first frame is the next)
+                return
             if now > self.next_check:
                 self.next_check = now + 2
                 if self.vote_map_ok and mapname in MAPS:
@@ -563,43 +859,46 @@ class duelbot(minqlx.Plugin):
             except Exception:                                # noqa: BLE001
                 pass
         bobby, human, filler = self.cast()
+        game_state = self.game_state_now
         real_human = human is not None and not is_bot(human)
         if real_human:
             self.human_t = now
         elif now - getattr(self, "human_t", 0.0) > 3.0:
             self.real_game = False
         if self.go_f3:
-            state_ = self.game.state if self.game is not None else None
+            state_ = game_state()
             if state_ in ("countdown", "in_progress"):
                 self.go_f3 = 0.0
             elif not self.go_sent or self.go_sent < self.go_f3:
                 self.go_sent = now
                 minqlx.console_command("allready")
+                game_state(fresh=True)
             elif now - self.go_f3 > 5.0:
                 self.go_f3, self.real_game = 0.0, False
                 self.msg("^3The game did not start.^7 Press F3 again.")
         if self.vote_map_ok and not self.after_game(now):
             self.vote_map_ok = False
-        if real_human and not self.real_game and self.game is not None and self.game.state not in ("warmup", None) \
+        if real_human and not self.real_game and game_state() not in ("warmup", None) \
                 and now - self.last_abort > 30 and not self.after_game(now):
             self.last_abort = now
-            self.log("game state {} - back to warmup".format(self.game.state))
+            self.log("game state {} - back to warmup".format(game_state()))
             minqlx.console_command("abort")
+            game_state(fresh=True)
         if bobby is None:
-            spec_ = [p_ for p_ in self.players() if is_bobby(p_)]
+            spec_ = [p_ for p_ in self.roster() if is_bobby(p_)]
             if spec_:
                 t_ = self.__dict__.setdefault("bobby_spec_t", now)
                 if now - t_ > 3.0:
                     self.bobby_spec_t = now
-                    minqlx.console_command("put {} free".format(spec_[0].id))
+                    self.console("put {} free".format(spec_[0].id))
                 return
             self.__dict__.pop("bobby_spec_t", None)
             if now > self.next_check:
                 self.next_check = now + 5
-                minqlx.console_command("addbot bones 5 free 0 \"^6BOT ^5BobbyBones\"")
-                for p_ in self.players():
+                self.console("addbot bones 5 free 0 \"^6BOT ^5BobbyBones\"")
+                for p_ in self.roster(fresh=True):
                     if is_bobby(p_):
-                        minqlx.console_command("put {} free".format(p_.id))
+                        self.console("put {} free".format(p_.id))
                 self.log("BobbyBones added")
             return
         self.__dict__.pop("bobby_spec_t", None)
@@ -607,19 +906,20 @@ class duelbot(minqlx.Plugin):
         if human is not None and filler is not None:
             if now > self.next_check:
                 self.next_check = now + 5
-                minqlx.console_command("clientkick {}".format(filler.id))
+                self.console("clientkick {}".format(filler.id))
             return
         opp = human or filler
         if opp is None:
             if self.opp_bot and now > self.next_check:
                 self.next_check = now + 5
-                minqlx.console_command("addbot sarge {}".format(os.environ.get("DUEL_BOT_SKILL") or 5))
+                self.console("addbot sarge {}".format(os.environ.get("DUEL_BOT_SKILL") or 5))
             minqlx.set_bot_input(bobby.id, 0, 0, 0, 0, 0, 0.0, 0.0)
             if self.sess:
                 self.end_session()
             return
         bs, os_ = bobby.state, opp.state
         if bs is None or os_ is None:
+            self.roster_l = None                             # (a player of the roster gone: it is read again next frame)
             return
         if self.sess is None or self.sess_opp != opp.id:
             self.start_session(opp)
@@ -635,7 +935,8 @@ class duelbot(minqlx.Plugin):
                 self.score["opp" if who == "bobby" else "bobby"] += 1
                 self.record(event="death", who=who, state=self.last, **self.score)
             self.alive[p.id] = up
-        snap = self.snapshot(now, bobby, opp, bs, os_)
+        snap = self.snapshot(now, bobby, opp, bs, os_, game_state())
+        first = "".join(s_ for s_, on_ in (("; the first frame of a session", self.new_session), ("; the first frame of a game", self.new_game)) if on_)
         ans = self.brain.ask("frame", snap) if self.brain is not None else None
         if ans is None:
             minqlx.set_bot_input(bobby.id, 0, 0, 0, 0, 0, 0.0, 0.0)
@@ -655,7 +956,7 @@ class duelbot(minqlx.Plugin):
         fwd, side, upk, buttons, weapon, pitch, yaw = r["cmd"]
         minqlx.set_bot_input(bobby.id, int(fwd), int(side), int(upk), int(buttons), int(weapon), float(pitch), float(yaw))
         self.new_session = self.new_game = False
-        self.t_frame = (float(r["ms_inputs"]), float(r["ms_network"]))
+        self.t_frame = (float(r["ms_inputs"]), float(r["ms_network"]), float(r["ms"]), float(r.get("ms_cpu", r["ms"])), first)
         for seat_, cls_ in r["pickups"]:                     # (the items taken this frame, by the nearer player: the board's game reports read them)
             self.record(event="pickup", item=cls_, by=("bobby", "opp")[int(seat_)])
         self.log_frame(now, bobby, opp, bs, os_, [int(fwd), int(side), int(upk), int(buttons) & 1], r)
@@ -664,7 +965,7 @@ class duelbot(minqlx.Plugin):
         c["visible"] += int(r["visible"])
         c["fire"] += int(buttons) & 1
         c["brain_ms"] += float(r["ms"])
-        wn_ = {v: k for k, v in QLNUM.items()}.get(int(weapon), "?")
+        wn_ = NAME_OF_QL.get(int(weapon), "?")
         c["w"][wn_] = c["w"].get(wn_, 0) + 1
         if now > self.next_summary:
             self.next_summary = now + 60
@@ -700,12 +1001,13 @@ class duelbot(minqlx.Plugin):
         except Exception as e:                               # noqa: BLE001
             self.log("loadout error: {!r}".format(e))
 
-    def snapshot(self, now, bobby, opp, bs, os_):
-        """the real game this frame, as plain values (server/seat.py ServerGame.frame reads it)"""
-        seats = []
+    def snapshot(self, now, bobby, opp, bs, os_, state):
+        """the real game this frame, as plain values (server/seat.py ServerGame.frame reads it); what it reads of the game that the
+        frame's log row also shows (the views, the other's keys, the projectiles, the level time) is kept in self.reads for log_frame"""
+        seats, views, ucs = [], {}, {}
         for p, st in ((bobby, bs), (opp, os_)):
-            va = minqlx.view_angles(p.id)
-            uc = minqlx.ran_usercmd(p.id)
+            va = views[p.id] = minqlx.view_angles(p.id)
+            uc = ucs[p.id] = minqlx.ran_usercmd(p.id)
             try:
                 pf = int(minqlx.pm_flags(p.id)) if hasattr(minqlx, "pm_flags") else -1
             except Exception:                                # noqa: BLE001
@@ -713,16 +1015,19 @@ class duelbot(minqlx.Plugin):
             own, am = st.weapons, st.ammo
             stats = p.stats
             seats.append(dict(id=int(p.id), alive=bool(st.health > 0), pos=[float(v) for v in st.position],
-                              vel=[float(v) for v in st.velocity], view=[float(va[0]), float(va[1])], health=int(st.health),
-                              armor=int(st.armor), weapon=int(st.weapon), has={w: bool(getattr(own, w)) for w in WEAPON_NAMES},
+                              vel=[float(v) for v in st.velocity], view=[float(va[0]), float(va[1])], ground=bool(minqlx.on_ground(p.id)),
+                              health=int(st.health), armor=int(st.armor), weapon=int(st.weapon),
+                              has={w: bool(getattr(own, w)) for w in WEAPON_NAMES},
                               ammo={w: int(getattr(am, w)) for w in WEAPON_NAMES if w != "g"},
                               ducked=(bool(pf & 1) if pf >= 0 else (int(uc[5]) < 0)), buttons=int(uc[1]), up=int(uc[5]),
-                              score=int(stats.score), kills=int(stats.kills), deaths=int(stats.deaths), dmg_dealt=int(stats.damage_dealt)))
+                              score=int(stats.score), kills=int(stats.kills), deaths=int(stats.deaths), dmg_dealt=int(stats.damage_dealt),
+                              dmg_taken=int(stats.damage_taken)))
         ids = {bobby.id: 0, opp.id: 1}
+        raw_ms = minqlx.missiles()
         ms = [(int(m[0]), ids.get(m[1], -1), int(m[2]), float(m[3]), float(m[4]), float(m[5]), float(m[6]), float(m[7]), float(m[8]))
-              for m in minqlx.missiles()]
+              for m in raw_ms]
         now_ms, items = minqlx.item_states()
-        state = self.game.state if self.game is not None else None
+        self.reads = dict(views=views, opp_uc=ucs[opp.id], missiles=raw_ms, level_ms=now_ms)
         t0g = self.game_t0
         if t0g is not None and state != "in_progress" and now - t0g > 3.0:
             t0g = self.game_t0 = None
@@ -732,30 +1037,26 @@ class duelbot(minqlx.Plugin):
                 level = (int(now_ms) - int(minqlx.get_configstring(13))) / 1000.0
             except Exception:                                # noqa: BLE001
                 level = None
-
-        def cv(name, scale=1.0):
-            try:
-                return max(0.0, float(minqlx.get_cvar(name) or 0) * scale)
-            except (TypeError, ValueError):
-                return 0.0
-        game = dict(state=state, t0=t0g, timelimit_s=cv("timelimit", 60.0) or 600.0, overtime_s=cv("g_overtime"), level_s=level,
+        cv = self.cvars()
+        game = dict(state=state, t0=t0g, timelimit_s=cv["timelimit_s"], overtime_s=cv["overtime_s"], level_s=level,
                     scoreboard=(minqlx.get_configstring(14) or "") == "1")
         self.last = dict(bobby=[round(v) for v in bs.position], opp=[round(v) for v in os_.position], bobby_hp=[bs.health, bs.armor],
                          opp_hp=[os_.health, os_.armor])
         return dict(t=now, seats=seats, missiles=ms, items_now_ms=int(now_ms),
-                    items=[(int(a), str(b), float(x), float(y), float(z), bool(u), int(bk)) for a, b, x, y, z, u, bk in items],
+                    items=[(int(a), str(b), float(x), float(y), float(z), bool(u), int(bk), bool(dr)) for a, b, x, y, z, u, bk, dr in items],
                     game=game, new_session=self.new_session, new_game=self.new_game)
 
     # ------------------------------------------------------------------ the session logs (first repository docs/guides/LOGS.md, schema 3)
     def start_session(self, opp):
         self.end_session()
         kind = "spar" if is_bot(opp) else "human"
-        mapname = (minqlx.get_cvar("mapname") or "").lower()
+        mapname = self.cvars()["mapname"]
         self.sess = os.path.join(D, "sessions", "{}_{}_{}".format(time.strftime("%Y%m%d-%H%M%S"), mapname, kind))
         os.makedirs(self.sess, exist_ok=True)
         self.sess_opp = opp.id
         self.score, self.tot = dict(bobby=0, opp=0), {}
         self.new_session = True
+        self.events_f, self.events_n = None, 0
         d = self.desc or {}
         meta = dict(schema=SCHEMA, started=round(time.time(), 2), map=mapname, opponent=kind,
                     opponent_name=opp.clean_name if is_bot(opp) else "human", policy=str(d.get("run", "")), train_minutes=0,
@@ -793,6 +1094,7 @@ class duelbot(minqlx.Plugin):
     def end_session(self):
         if self.sess:
             self.record(event="end", version=self.bot_version(), **self.score)
+            self.flush_events(close=True)
             for f in (self.frames_f, self.missiles_f):
                 try:
                     f.close()
@@ -800,8 +1102,7 @@ class duelbot(minqlx.Plugin):
                     pass
         self.sess, self.frames_f, self.missiles_f, self.sess_opp = None, None, None, None
 
-    def player_row(self, p, st, cmd):
-        va = minqlx.view_angles(p.id)
+    def player_row(self, p, st, cmd, va):
         own, am = st.weapons, st.ammo
         return [*[round(float(v), 1) for v in st.position], *[round(float(v), 1) for v in st.velocity],
                 round(float(va[0]), 2), round(float(va[1]), 2), st.health, st.armor, int(st.weapon),
@@ -819,13 +1120,15 @@ class duelbot(minqlx.Plugin):
         return round(math.degrees(math.acos(max(-1.0, min(1.0, c)))), 2)
 
     def log_frame(self, now, bobby, opp, bs, os_, bcmd, r):
-        """one frames.csv row (the los column: -1, not worked out here) and the hits from the drops of health and armor"""
-        oc = minqlx.ran_usercmd(opp.id)
-        ms_ = minqlx.missiles()
-        row = [round(now, 3), minqlx.item_states()[0], "-",
-               *self.player_row(bobby, bs, bcmd), *self.player_row(opp, os_, [oc[3], oc[4], oc[5], oc[1] & 1]),
-               int(r["visible"]), -1, -1, self.aim_err(bs.position, os_.position, minqlx.view_angles(bobby.id)),
-               self.aim_err(os_.position, bs.position, minqlx.view_angles(opp.id)), len(ms_), oc[1],
+        """one frames.csv row (the los column: -1, not worked out here) and the hits from the drops of health and armor. The views, the
+        other's keys, the projectiles and the level time are the snapshot's own reads of this frame (self.reads): nothing of the game
+        moves between the snapshot and this row"""
+        rd = self.reads
+        oc, ms_, va = rd["opp_uc"], rd["missiles"], rd["views"]
+        row = [round(now, 3), rd["level_ms"], "-",
+               *self.player_row(bobby, bs, bcmd, va[bobby.id]), *self.player_row(opp, os_, [oc[3], oc[4], oc[5], oc[1] & 1], va[opp.id]),
+               int(r["visible"]), -1, -1, self.aim_err(bs.position, os_.position, va[bobby.id]),
+               self.aim_err(os_.position, bs.position, va[opp.id]), len(ms_), oc[1],
                *(minqlx.key_counts(opp.id) if hasattr(minqlx, "key_counts") else (0, 0, 0, 0, 0, 0))]
         try:
             self.frames_f.write(",".join(str(v) for v in row) + "\n")

@@ -19,8 +19,8 @@ class botctl(minqlx.Plugin):
             self.add_command("follow", self.cmd_follow, usage="<spectator_id> <target_id>", permission=5)
             self.add_command("autospec", self.cmd_autospec, usage="<on|off>", permission=5)
             self.add_command("record", self.cmd_record, usage="<on|off>", permission=5)
-        self.add_hook("player_loaded", self.on_player_loaded)
-        self.add_hook("frame", self.on_frame)
+            self.add_hook("frame", self.on_frame)          # (its frame work serves only these tools: !range's history, !record, !drive;
+        self.add_hook("player_loaded", self.on_player_loaded)   # a public server runs none of it, no hook: 2026-12-19)
         self.recording = False
         self.hits = []
         self.hist = {}

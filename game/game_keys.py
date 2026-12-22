@@ -34,8 +34,9 @@ class GameKeysPart:
             self.wkey_hold = np.full(len(a), 4, np.int64)
         fingers_before = None
         key_sets_on = self.seat("KEY_SETS")
-        if key_sets_on.any() and getattr(self, "_ks_drawn", None) is not None and len(self._ks_drawn) == len(a):   # (KEY_SETS) the fingers' state
-            fingers_before = _KeyState(self, len(KEY_SET_OUTS), who)    # before they act, for the counterfactual draws (_key_sets)
+        if key_sets_on.any() and self.training_books and getattr(self, "_ks_drawn", None) is not None and len(self._ks_drawn) == len(a):   # (KEY_SETS) the fingers' state
+            fingers_before = _KeyState(self, len(KEY_SET_OUTS), who)    # before they act, for the counterfactual draws (_key_sets; W-243: only
+            #                                                    where the training's books are kept: the trainer alone reads key_set)
         self._fingers(self, a, who, reads_keys, True)
         if fingers_before is not None:
             self.key_set = self._key_sets(fingers_before, a, who)
