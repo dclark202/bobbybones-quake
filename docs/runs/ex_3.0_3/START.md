@@ -3,7 +3,7 @@
 Only on the owner's word (CLAUDE.md rule 17); stopped only on his word (rule 18). From the main checkout on `main` (the repository's
 root, which holds `data/`), on Linux, in a shell. The card: `docs/exploiters/ex_3.0_3.md`; the run's values: `run.toml`; the run tools'
 settings (the replays, the readouts, the alarms): `tools.toml`; what the monitoring session reads: `MONITOR.md`. The mechanical steps are
-the `run` skill's (`.claude/skills/run/SKILL.md`); this page gives ex_3.0_3's own commands and values. Built 12-19 (W-227); started 12-20 07:18, until 12-22 19:30 (W-246).
+the `run` skill's (`.claude/skills/run/SKILL.md`); this page gives ex_3.0_3's own commands and values. Built 12-19 (W-227); started 12-20 07:18 (W-246); continued 12-21 20:25 at update 182 for 300 updates, until 12-23 12:00 (W-279).
 
 **The folders.** The run: `data/runs/duel_gru_ex_3_0_3`. Its start: `data/runs/start_ex303_from_30d`. The run is called ex_3.0_3
 everywhere (`-Run ex_3.0_3`, `docs/runs/ex_3.0_3/`). Its network at the end is copied to `data/exploiters/ex_3.0_3/policy.pt`, its checks'

@@ -70,7 +70,7 @@ main..server-version --oneline` shows what is missing. Say this to him when he c
 | `NOT READY` or `brain failed` | `docker logs <name>` and the newest `<data>/brain_*.log`; report the first error; `bash server/stop.sh <name>` |
 | `map file check` is not `same` | His game maps differ from the ones he trained on: report it; he does not play on it as if it were right |
 | `FAIL (a)`, `(b)` or `(c)` | Tell the owner at once with that check's output, and that the server is up but not proven. `checks.sh`'s head says what each compares. One more run of the check is allowed when another job was loading the machine; say both results |
-| He says it lags | `<data>/timing.txt` (a line a minute: frame median, p99, max, the share over 25 ms); and what else the machine was doing |
+| He says it lags | First his own frame time: over 25 ms at p99 is the player too slow for the cores, not the run (ex_3.0_3 on 16 to 19, `docs/runs/ex_3.0_3/server/SERVER.md`). `<data>/timing.txt` (a line a minute: frame median, p99, max, the share over 25 ms); and what else the machine was doing |
 
 ## Branches
 

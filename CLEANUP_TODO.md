@@ -20,7 +20,8 @@ deleted (merged); the two reference branches made tags (`ref-2835a32-maps`, `ref
 
 1. [ ] **Merge `server-version` into `main`** (it holds all of `server-speed`). First copy `WORKLOG.csv` outside the folder: git ignores it
    now, the server branches still hold an old copy, and a merge or a checkout may put that one over it. Compare after; it stays out of git. Both sides changed `server/start.sh`:
-   keep `main`'s `--cpuset-cpus 16-19` for a local server (W-278). The tests of both sides; `server/check_ways.py` names any
+   keep `main`'s `--cpuset-cpus 16-19` for a local server (W-278). Then time ex_3.0_3 on cores 16 to 19: it holds when p99 is under
+   25 ms with rockets in the air (before the merge 30 to 36: `docs/runs/ex_3.0_3/server/SERVER.md`). The tests of both sides; `server/check_ways.py` names any
    map table missing.
 2. [ ] **`server-public`'s six commits of 12-10** (W-S05 to W-S07) are in neither `main` nor `server-version` in the same form. Read each
    against `main` after step 1; bring in what is still missing, drop the rest, and show the owner the list before the branch goes.
