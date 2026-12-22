@@ -96,8 +96,10 @@ def resume(run, root=ROOT):
                            "(its start.log): python -c \"import sys; sys.path.insert(0, 'tools/run'); import frozen; "
                            "frozen.tree('<commit>', frozen.folder('{}'))\"".format(dest, run))
     here, there = run_file(run, root), run_file(run, dest)
-    new = open(here, "rb").read()
     said = "the frozen copy of {}".format(open(os.path.join(dest, MARK)).read().strip()[:7])
+    if not os.path.exists(here):                             # (a test's: its run file is named by -RunFile)
+        return dest, said
+    new = open(here, "rb").read()
     if new != open(there, "rb").read():
         with open(there, "wb") as fh:
             fh.write(new)
