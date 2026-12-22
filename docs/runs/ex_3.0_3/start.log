@@ -37,3 +37,42 @@
 12-20 07:18:47 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/ex_3.0_3/run.toml
 12-20 07:18:49 trainer started: 342245, cores FF, log <repo>/data/runs/duel_gru_ex_3_0_3/trainer.log
 12-20 07:18:49 reaper started: 342506, watching trainer 342245; its log <repo>/data/runs/duel_gru_ex_3_0_3/watch/reaper.log
+12-21 20:25:34 3.0c's trainer, run ex_3.0_3: START (RESUME) (python = "3.12.7")
+12-21 20:25:37 start30: the game's settings: <repo>/settings/game.toml (322 names)
+12-21 20:25:37 start30: the trainer's settings: <repo>/settings/train30.toml (141 names)
+12-21 20:25:37 start30: the run's file: <repo>/docs/runs/ex_3.0_3/run.toml: run duel_gru_ex_3_0_3, start data/runs/start_ex303_from_30d, at most 300 updates, until 2026-12-23 12:00; 0 schedules
+12-21 20:25:37 start30:   the run's own setting: move_aim = True
+12-21 20:25:37 start30:   the run's own setting: move_aim_cost = 0.01
+12-21 20:25:37 start30:   the run's own setting: aim_dice_memory_ms = 127.0
+12-21 20:25:37 start30:   the run's own setting: h2_cpay = 1.0
+12-21 20:25:37 start30:   the run's own setting: h2_choice_warm = 0
+12-21 20:25:37 start30:   the run's own setting: lr_warm_start = 28635.88381752173
+12-21 20:25:37 start30:   the run's own setting: pull_floor = 0.05
+12-21 20:25:37 start30:   the run's own setting: dmg_w = 'rl 1.5, rg 1, lg 0, mg 1, sg 1, gl 1, pg 1, hmg 1, g 1'
+12-21 20:25:37 start30:   the run's own setting: unowned_in_pay = 'lg'
+12-21 20:25:37 start30:   the run's own setting: rail_far_pay = 0.0
+12-21 20:25:37 start30:   the run's own setting: predicts_enemy_right = True
+12-21 20:25:37 start30:   the run's own setting: sees_enemy_right = True
+12-21 20:25:37 start30:   the run's own setting: lesson_aim_weapons = 'rl, mg, sg, hmg, g'
+12-21 20:25:37 start30:   the run's own setting: lesson_click_weapons = 'rl, sg'
+12-21 20:25:37 start30:   the run's own setting: lesson_preaim_weapons = 'rl'
+12-21 20:25:37 start30:   the run's own setting: lesson_hidden_rockets = True
+12-21 20:25:37 start30:   the run's own setting: lesson_hidden_level = 1.0
+12-21 20:25:37 start30:   the run's own setting: rocket_fire_ent = 0.5
+12-21 20:25:37 start30:   the run's own setting: f30_click_pull = 0.001
+12-21 20:25:37 start30:   the run's own setting: league_share = 1.0
+12-21 20:25:37 start30:   the run's own setting: anchor_p = 1.0
+12-21 20:25:37 start30:   the run's own setting: steps = 480
+12-21 20:25:37 start30: SPEC.md: what the code and the settings give
+12-21 20:25:37 start30: the run folder: <repo>/data/runs/duel_gru_ex_3_0_3
+12-21 20:25:37 start30: the checks: every 20 updates and at the end, 20 games a map against control_30d_end (<repo>/data/runs/start_ex303_from_30d/control_30d_end.pt)
+12-21 20:25:37 start30: the run folder's save: <repo>/data/runs/duel_gru_ex_3_0_3/policy.pt (3.0c's network)
+12-21 20:25:37 start30: the learning rate at the save's minute 30810.01: 1.000 x lr (warm-up from minute 28635.88381752173 over 60.0 minutes; full lr from minute 28695.88)
+12-21 20:25:37 start30: resume: the run folder's save has learnt 182 run-updates; the trainer continues at run-update 182
+12-21 20:25:37 start30: dial turn_mid_g: the save 1.0 (turn_mid30.g), the settings file 1.0
+12-21 20:25:37 start30: dial turn_mid_g: the save 1.0 (turn_mid_g), the settings file 1.0
+12-21 20:25:37 start30: LOG <repo>/data/runs/duel_gru_ex_3_0_3/trainer.log
+12-21 20:25:37 start30: MASK FF
+12-21 20:25:37 start30: COMMAND <repo>/.venv/bin/python <repo>/teacher/train/trainer30.py <repo>/docs/runs/ex_3.0_3/run.toml
+12-21 20:25:39 trainer started: 677801, cores FF, log <repo>/data/runs/duel_gru_ex_3_0_3/trainer.log
+12-21 20:25:39 reaper started: 678071, watching trainer 677801; its log <repo>/data/runs/duel_gru_ex_3_0_3/watch/reaper.log
