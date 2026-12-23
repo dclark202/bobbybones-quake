@@ -16,31 +16,33 @@ deleted (merged); the two reference branches made tags (`ref-2835a32-maps`, `ref
 - [x] `WORKLOG.csv` out of git, kept on this machine; what is already in the history stays there (the owner, 12-21).
 - [x] The drift check and a scan for addresses, ids and passwords, then `git push origin main` (12-21, 27b3409). Never push `server-public`.
 
-## Now that ex_3.0_3 has ended (12-22), nothing training (in this order)
+## Now that ex_3.0_3 has ended (12-22), nothing training
 
-1. [ ] **Merge `server-version` into `main`** (it holds all of `server-speed`). First copy `WORKLOG.csv` outside the folder: git ignores it
-   now, the server branches still hold an old copy, and a merge or a checkout may put that one over it. Compare after; it stays out of git. Both sides changed `server/start.sh`:
-   keep `main`'s `--cpuset-cpus 16-19` for a local server (W-278). Then time ex_3.0_3 on cores 16 to 19: it holds when p99 is under
-   25 ms with rockets in the air (before the merge 30 to 36: `docs/runs/ex_3.0_3/server/SERVER.md`). The tests of both sides; `server/check_ways.py` names any
-   map table missing.
-2. [ ] **`server-public`'s six commits of 12-10** (W-S05 to W-S07) are in neither `main` nor `server-version` in the same form. Read each
-   against `main` after step 1; bring in what is still missing, drop the rest, and show the owner the list before the branch goes.
-3. [ ] **`private/` moves into this folder.** Copy it first to a backup outside the repository; move it from `~/gh/qlbot2-server-public/private/`
-   to `~/gh/qlbot2/private/` (already in `.gitignore`: prove it with `git check-ignore`). Then change every reader of the old place:
-   `tools/sync/pages.toml` (`private_root`), `tools/server/pull_game_logs.py`, `tools/sync/drift.py`, the private server skill,
-   `.claude/skills/playtest-server/SKILL.md` (the live image's worktree), `STATE.md`'s server row, and any timer or job that names the old
-   path (`systemctl --user list-timers`). The log pull and the board's jobs run once from the new place before the old copy goes.
-4. [ ] **Close the server branches:** delete `server-version`, `server-speed`, `server-public`; remove their three worktrees; delete
-   `server-version` on GitHub (a push, on the owner's word). The server's next image is built from `main`.
-5. [ ] **A run trains from its own frozen copy of its commit** (`git archive` into its run folder at the start; resume and checks use it), so
-   `main` is free to build on while a run trains: `tools/train30_start.sh`, the resume, the checks' processes; skill `run`, `sync` ("While a
-   run trains") and `design-run` updated; tested with a short start.
-6. [ ] **The pre-start's references in temporary folders** (`tools/run/prestart.py`: `git archive <commit>` in place of `git worktree add`,
-   removed when it ends; `{tree:<commit>}` takes a tag too); the `run` skill's removal step and `sync`'s note taken out. Tested on
-   ex_3.0_3's replays, which 3.1a's pre-start runs again (card 2.8).
-7. [ ] **The start script refuses a run while `tools/sync/drift.py` finds a fault.**
-8. [ ] **The purge list** for the owner (skill `sync`, full pass step 6): old containers and images, old start saves, finished run folders
-   in `data/`, each with what it is, what proves it dead, and its size. Nothing deleted without his word for each.
-9. [ ] **The full pass** (skill `sync`): the drift check names no branch and no worktree; `STATE.md` says the server is built from `main`.
+- [x] **`server-version` merged into `main`** (bc4da69). His game is equal to the bit to `main`'s before it; both sides' tests pass; the server's checks pass
+  with ex_3.0_3, 13.5 to 17.8 ms a frame on cores 16 to 19 (21 to 25 before).
+- [x] **`server-public`'s six commits:** all on `main` through `server-version` (9e8e577, 20d4611). Left out: the advance of the random stream for the person's
+  seat, which the seats' own dice replaced.
+- [x] **`private/` is in this folder,** its readers changed; the log pull has run from here. The old copy goes with its worktree (below).
+- [x] **A run trains from its own frozen copy** (`tools/run/frozen.py`): a start, three updates, a check and a resume tested.
+- [x] **The pre-start's references in temporary folders.**
+- [x] **The start script refuses a run while the drift check finds a fault.**
+- [x] **The tests take their temporary files away** (they had left 11 GB in memory in three days).
+- [ ] **The deletes below,** on the owner's word for the list.
+- [ ] Then: the drift check without a fault, and this file deleted.
+- [ ] Not looked at yet: tracked code that no run, test or server reaches any more (skill `sync`, full pass step 6).
 
-Not here: 3.1a's own build (its card, 2.5 to 2.9) waits on its card.
+## To delete (nothing of it deleted yet)
+
+Backups made first, checksums compared: every branch and tag as one git bundle, `private/`, the worklog, all saves in `data/exploiters/`, and the three exploiters.
+
+| # | What | Size | Why it is dead |
+|---|---|---|---|
+| 1 | Branches `server-version`, `server-speed`, `server-public`, their three folders; `server-version` on GitHub (a push) | 76 MB | All on `main` |
+| 2 | 71 folders of tests and trials in `data/runs/` (3.0e to ex_3.0_3: `_accept_`, `_tiny_`, `_smoke`, `_stopped_`, `_before_`, `_frozentest`, and the test's code copy) | 57 GB | Short tests of runs that are over; no test or tool reads them |
+| 3 | Copies of start folders: `start_30d_from_30c_backup`, `start_30f_tiny_w173`, `start_ex303_from_30d_before_W235`, `_W238`, `_W244`, and four of the six in `start_30e_from_30d_backup` | 7 GB | Replaced by the folders in use; a test reads the other two |
+| 4 | 32 recordings of server check games in `data/server_checks/` (all but the two the tests read) | 4 GB | The checks they were made for have passed |
+| 5 | In `/tmp`: 47 folders of old tests (11 GB) and the working files of two sessions of 12-19 (16 GB) | 27 GB | Finished work; it is held in memory |
+| 6 | 43 stopped containers and 17 server images on this PC | under 5 GB | Kept: the live image, today's, and the two play tests' (ex_3.0_2, ex_3.0_3) |
+| 7 | Old versions and proposals beside the private scripts, and a copy from before the 12-20 push | 1 MB | The scripts in use replaced them |
+
+**Kept:** every real run's folder (3.0d to ex_3.0_3) with its saves, checks and records; the start folders in use; the people's games; the release files; the recordings the tests read.

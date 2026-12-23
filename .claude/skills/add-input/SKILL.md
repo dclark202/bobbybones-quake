@@ -52,4 +52,4 @@ The commonest fault: built, tested and left off. Put it in the card's "Settings 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: game/inputs_declared.py, game/weapon_rows.py, game/enemy_ahead.py, game/duel_env_ffa.py, teacher/policy_check.py, tests/test_inputs_declared.py
-Checked: 2026-12-20 11:05
+Checked: 2026-12-22 18:02

@@ -38,11 +38,11 @@ repository's root, on `main`, with `.venv/bin/python` as `python`.
        python tools/run/prestart.py --run <run> --dry      # what it will do
        python tools/run/prestart.py --run <run>            # the replays, the dry run, two updates at full size, the 200-game check
 
-   Results: `docs/runs/<run>/pre_start/<stamp>/accept_tests_summary.txt`. When it ends, remove the reference worktrees it made
-   (`git worktree list`: the folders under `../qlbot2_trees/`, `git worktree remove <folder>`, then `git worktree prune`; skill `sync`, Branches and worktrees).
+   Results: `docs/runs/<run>/pre_start/<stamp>/accept_tests_summary.txt`. It makes its reference copies in a temporary folder and takes them away.
 5. Every path in the card's "What the monitoring session reads" holds a number:
    `python tools/run/readout.py --run <run> --folder data/runs/<name>_accept_<stamp> --paths` (`--check u<n>` for a check's).
-6. Set `until` in `run.toml` (`"YYYY-MM-DD HH:MM"`, local).
+6. Set `until` in `run.toml` (`"YYYY-MM-DD HH:MM"`, local) and commit it with every change to the code: the run trains from a frozen copy of
+   `HEAD` in `data/run_code/<run>` (`tools/run/frozen.py`), and the start is refused while something is not committed or the drift check finds a fault.
 7. `bash tools/train30_start.sh -Run <run> -DryRun` ends with `DRY RUN: every check passed`; then `bash tools/train30_start.sh -Run <run>`. The time is the
    `trainer started` line of `docs/runs/<run>/start.log`.
 8. Record: the `WORKLOG.csv` row (kind `run`, status `running`, with `tools/sync/worklog.py` (skill `sync`); not in git), and in one commit `STATE.md`'s "Running" row, the run's row in `docs/HISTORY.md`, the
@@ -70,7 +70,8 @@ Only on his word for this run.
 
 - Stop: `bash tools/train30_stop.sh -Run <run> -DryRun`, then without `-DryRun`. Its checks finish; the reaper ends the rest.
   The script leaves `data/runs/_watch/<run>.stopped`, which the desktop widget (`tools/widget/`) reads: "Stopped", not "Failed".
-- Resume: `bash tools/train30_start.sh -Run <run> -Resume`, `until` at least an hour away.
+- Resume: `bash tools/train30_start.sh -Run <run> -Resume`, `until` at least an hour away. It goes on with the run's own frozen copy and takes only `run.toml`
+  from this folder. ex_3.0_3 and older runs have no copy: the script says how to make one from the commit.
 - Record: the `WORKLOG.csv` row, `STATE.md`, the card's Status.
 
 ## Close, unasked, when it has ended
@@ -87,5 +88,5 @@ Only on his word for this run.
 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
-Describes: checks/trainer_entry.py, tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
-Checked: 2026-12-22 16:55
+Describes: checks/trainer_entry.py, tools/run/frozen.py, tools/run/prestart.py, tools/run/readout.py, tools/run/watch.py, tools/run/quiet_watch.sh, tools/run/reaper.py, tools/train30_start.sh, tools/train30_stop.sh, tools/widget/status.py, docs/runs/README.md
+Checked: 2026-12-22 18:02

@@ -24,7 +24,7 @@ Measurements: the W-230 worker's per-function timing (`fn_old_low.txt`, `fn_new_
 
 ## Stalls at a map change or a version switch, and the box's own work (WORKLOG W-243; SERVER_REVIEW.md)
 
-Done on branch `server-version` (2026-12-19), every played number equal to the bit (tests/server/test_warm_up.py, `server/checks.sh`):
+Done (2026-12-19), every played number equal to the bit (tests/server/test_warm_up.py, `server/checks.sh`):
 
 - The brain makes and checks its network trace in its load, on 88 frames of a game of its own that it then throws away
   (`ServerGame.warm_up`; the game is built again from nothing after it), and writes its served file, its gc collect and freeze before
@@ -53,7 +53,7 @@ Still open:
 
 ## W-243: the frame's cost after the review (SERVER_REVIEW.md ranks 3-8, 10, 11)
 
-Done on branch server-speed, every number he plays equal to the bit (six replays of 4,000 recorded frames, 3.0d and rg, Aerowalk free
+Done, every number he plays equal to the bit (six replays of 4,000 recorded frames, 3.0d and rg, Aerowalk free
 and forced, Blood Run free; the trainer's own set-up games equal; `tests/f30/test_identical_30f` against 5d69120: "off" identical on
 Blood Run and Lost World):
 

@@ -53,7 +53,7 @@ A renamed thing: add the old name to `tools/sync/pages.toml` `[[renamed]]`, so t
    - Every idea in it has its `docs/HISTORY.md` entry first.
    - The owner approves the list once. Tracked files then go with `git rm`, in a commit of their own. Files outside git need his word for that
      exact delete and a backup; a folder with links in it is never deleted recursively.
-   - Code goes only while nothing trains, before the next run starts (never left for after it), and the tests of what remains run after it.
+   - Code goes before the next run starts (never left for after it), and the tests of what remains run after it.
 7. **Memory:** anything in it that is not about the owner or this machine goes to its home, and the note is removed (a dated copy of the folder first).
 8. Commit, and tell the owner in a few lines: what was wrong, what is fixed, what waits for him.
 
@@ -84,28 +84,27 @@ worktrees laying around"). `main` is the one truth: runs train from it and the s
 here: the server's branch reached 21 commits of its own and 57 behind `main`, so the live bots played on maps `main` had corrected; and the
 pre-start, the builds and old workers left eleven worktrees nobody closed.
 
-- **No branch without the owner's word**, and only for something that may be thrown away (a server change tried live). Builds go on `main`.
-  While a run trains from this folder, code it reads is not changed until it ends (below); a build that cannot wait is a branch, on his word.
+- **No branch without the owner's word**, and only for something that may be thrown away (a server change tried live). Builds go on `main`,
+  also while a run trains: it reads its own frozen copy (below).
 - **Whatever opens a branch or a worktree names the step that closes it, and the job is not done until it is closed:** merged into `main`
   (never rebase) or dropped, the branch deleted, the worktree removed (`git worktree remove`), `git worktree prune`. A branch goes back as
   soon as its work is proven (a server image live and working, a build passing its tests).
 - **A reference that is not on `main` is a tag** (`ref-...`), never a branch: it needs no folder and cannot drift.
-- **The pre-start's reference copies** (`tools/run/prestart.py`, `../qlbot2_trees/<commit>`) are removed when the pre-start ends (skill
-  `run`, step 4); they are made again from the commit at the next one. Until the pre-start uses temporary copies (`CLEANUP_TODO.md`).
+- **Another commit's files** for a comparison: `tools/run/frozen.py` `tree()` into a temporary folder, `remove()` after; no worktree.
 - **Workers make no branch and no worktree** (`.claude/agents/opus-worker.md`); an agent is never started with worktree isolation.
 - `tools/sync/drift.py`: a branch with its own work is a fault once it is more than 20 commits behind `main` or a week old, and a branch
   with nothing `main` lacks is a fault until deleted; an open one is a look. A worktree on no branch, one whose folder is gone, or one whose
   branch is finished is a fault; one on an open branch is a look.
-- To merge: the tests of both sides run; a merge that touches `game/`, `teacher/`, `checks/`, `settings/` or `server/` waits until nothing trains.
+- To merge: the tests of both sides run; `tests/f30/test_cf_identical.py` against the commit before shows whether his game changed.
 
 ## While a run trains
 
-Pages, skills and `tools/sync/` are safe to change. Do not touch `game/`, `teacher/`, `checks/`, `settings/`, `runtime/`, `tools/run/` or the run's own
-folder: its checks start new processes from this checkout.
+The run, its checks and its resume read `data/run_code/<run>`, a frozen copy of the commit it started from (`tools/run/frozen.py`). Everything in this folder
+may be changed; do not touch that copy, the run's data folder or its start folder. What is changed is not tested beside the run without his word.
 
 ## Keeping this skill true
 
 When the owner corrects something this skill covers, edit it in the same turn and replace the old text.
 
 Describes: tools/sync/drift.py, tools/sync/pages.toml, tools/sync/worklog.py
-Checked: 2026-12-21 16:17
+Checked: 2026-12-22 18:02

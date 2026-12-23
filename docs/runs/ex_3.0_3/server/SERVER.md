@@ -26,4 +26,6 @@ He could not be played at first: the owner, "It's fine when nothing is happening
 
 - **The cause:** this player costs 16 to 18 ms a frame on a fast core and 21 to 25 on a slower one; a rocket in the air adds 2 to 3 ms, which takes the
   slower cores past 25. No log or trace is behind it (a replay of 2,000 recorded frames, profiled). Pausing the run did not cure it by itself.
-- **What would:** the frame trims of branch `server-version` (W-230, W-243), which `main` does not have (`CLEANUP_TODO.md`, step 1). Not tried with him yet.
+- **Cured on 12-22 by the server's frame trims** (W-230, W-243), merged into `main`: his last save (update 271) on image `qlbot:fa0b8d2`, cores 16 to 19, aerowalk, against
+  the game's own bot, nothing training: frame median 13.5 to 17.8 ms, p99 15 to 27 ms, 0 to 2.8% over 25 ms, a minute at a time (the two worst minutes the first
+  two). `server/checks.sh`: 3 passed, 0 failed, his inputs and outputs equal to the bit. Beside a run it has not been tried.

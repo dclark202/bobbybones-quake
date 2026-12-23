@@ -30,8 +30,8 @@ What every run showed: `docs/HISTORY.md`.
 
 | | |
 |---|---|
-| **Public** | One server, US Chicago. Live since 2026-12-20 06:31 UTC: image `qlbot:7756e8f`, branch `server-version`. 3.0d by default; `!version rg` is the rail player, shown as 3.0-rg and never rated. How it is run: the private skill `public-server` |
-| **Not the same as `main`** | The server's branch has none of the corrected maps and inputs (W-234 to W-244), and `main` has none of the server's fixes (W-229 to W-243). Nothing trains, so they can be merged now (`CLEANUP_TODO.md`, step 1); live on the owner's word |
+| **Public** | One server, US Chicago. Live since 2026-12-20 06:31 UTC: image `qlbot:7756e8f`. 3.0d by default; `!version rg` is the rail player, shown as 3.0-rg and never rated. How it is run: the private skill `public-server` |
+| **Older than `main`** | The live image has none of the corrected maps and inputs (W-234 to W-244). `main` has the server's fixes and those since 12-22; an image from it goes live on the owner's word |
 | **Local play test** | None running. The last: `qlduel_ex303`, ex_3.0_3 at update 177 (`docs/runs/ex_3.0_3/server/SERVER.md`). He is too slow for the four free cores beside a run until the server's trims are in `main`. Skill: `playtest-server` |
 
 ## The game in force

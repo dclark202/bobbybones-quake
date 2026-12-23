@@ -11,6 +11,7 @@ of the meld (W-209, the draft `docs/runs/3.0h/CARD.md`). The rows named are `WOR
 | The rows marked "Agreed" or "Decided" in 2.5 and 2.6; the test of 2.8 | 2 | W-248, W-268 |
 | Plasma, shotgun and grenade inputs | 1.3 | W-252, W-253 |
 | One wait rule for the rail and the rockets | 1.2 | W-269 |
+| His own splash: "own splash risk" corrected, and "this rocket would kill you" told to the trigger; no change to the pay | 1.1 | W-283 |
 | When to change weapon: the fact reader given a real say, two new facts a weapon, "a shot now would hit" taught for every weapon, a switch lesson for the rail | 1.4 | W-280 |
 | Cover from plasma and explosions | 2.5 | W-268 |
 | The new maps: the areas as drawn, the enemy's place in two steps, each target's exposure | 2.5 | W-273, W-275 |
@@ -138,6 +139,16 @@ In the **State** columns:
 There is no R3, R6 or R7 (`docs/exploiters/ex_3.0_3.md` section 2). The rows are 71 columns wide. ex_3.0_2's weights on its new columns grew from 0 to 9.94, so he
 reads them. **New here:** in ex_3.0_2 the rail's inputs A1 to A8 still read the old, wrong predictions (section 2.2); in ex_3.0_3 they are right but the rail has
 no lesson. 3.1a is the first run with both.
+
+**His own splash, so that he knows of it (decided by the owner 12-22, W-283).** "I'm really not too concerned about the self damage, it happens. Mostly I think we need the minimal
+inputs/changes to make sure he *is aware* of the self damage as a possible issue." Two things, no change to the pay:
+
+| Change | What it is | State |
+|---|---|---|
+| **"Own splash risk" corrected,** and the same fact after the turn | Today measured from his eye to the burst, against 120; the game measures from his body and halves it. It reads 0 for some bursts that hurt him (10% of ex_3.0_3's self-damage). To be: the points he would really take, by the game's own rule | Build |
+| **New fact for the trigger: this rocket would kill you** | 1 when that damage is at least what his health and armor can take now; at 42 health and under only. No input says it today; ex_3.0_3 killed himself 1.1 times a game | Build |
+
+Watched: his self-damage a rocket and self-kills a game (ex_3.0_3's end: 2.7 and 1.1).
 
 ### 1.2 The training method: where to aim, and when to fire
 
@@ -494,8 +505,7 @@ above in his saved block. At update 0 he plays 3.0d's end but for the corrected 
 
 | What | State on 12-20 |
 |---|---|
-| **The server's branch (`server-version`) has none of 2.1's map fixes and none of 2.2's corrected inputs.** Both bots live today, 3.0d and 3.0-rg, play on the old map graphs | **(Agreed)** Main and the server's branch are merged without waiting for 3.1a; its tests and timing run when no training run does, and it goes live only on the owner's word. Needed (rule 9), with the new tables in `data/game/ways_between` (`server/check_ways.py` names any that are missing) |
-| **Main has none of the server's own fixes** (W-229 to W-243: the stalls removed, the frame made cheaper, `!version`) | The same merge |
+| **The server and `main` are one code again** (merged 12-22): the server's fixes, and the corrected maps and inputs | Done. The live server still plays the old map graphs until a new image goes up, on the owner's word |
 | The frame's time: the corrected inputs took a 16-seat game's input step from 8.3 to 9.8 ms; the splash spot costs 5 to 14% of a game step | Timed on one core, never beside the live server |
 
 ### 2.10 Tried and taken out; not to come back unasked

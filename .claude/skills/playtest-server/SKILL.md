@@ -57,9 +57,8 @@ Work in the main checkout, `~/gh/qlbot2`. Needed from him: the save. None named:
 **Bring one back:** `docker start <name>`, then read the end of `<its data folder>/duelbot.log` for a new `brain ready`. It plays the
 image and save it was made with, not today's code: say so. No new checks are needed for an unchanged container.
 
-**The public server's own code here** (its `!version`, its fixes): the same command run in the worktree `STATE.md` names as the live
-image's ("On the public servers"). An image made from main does not have what that branch has until it is merged; `git log
-main..server-version --oneline` shows what is missing. Say this to him when he compares the two.
+**The public server's own image here:** `STATE.md`'s "Public" row names the live image; this folder's image has the same server code or newer. Say to him
+which commits differ (`git log <live commit>..main --oneline -- server game teacher checks`) when he compares the two.
 
 ## When something fails
 
@@ -97,4 +96,4 @@ When one of the files below changes, or the owner corrects anything this skill c
 old text, add nothing beside it. No address, id, password or personal path is ever written here: the repository is public.
 
 Describes: server/start.sh, server/checks.sh, server/stop.sh, server/container_marks.sh, server/Dockerfile, server/plugin/duelbot.py, docs/guide/SERVE.md
-Checked: 2026-12-21 19:49
+Checked: 2026-12-22 18:02
